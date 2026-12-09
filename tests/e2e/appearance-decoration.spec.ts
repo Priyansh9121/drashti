@@ -90,10 +90,8 @@ for (const id of ['dhaja', 'tiranga']) {
     expect(await style(header, 'background-color')).toBe(rgb(d.header));
     expect(await style(header.getByRole('heading', { level: 1 }), 'color')).toBe(rgb(d['on-header']));
     expect(await style(header.getByTestId('open-stream'), 'color')).toBe(rgb(d['on-header-muted']));
-    // What is this?: its words and its edge in the header's own.
-    const help = header.getByTestId('what-is-this-stream');
-    expect(await style(help, 'color')).toBe(rgb(d['on-header-muted']));
-    expect(await style(help, 'border-top-color')).toBe(rgb(d['header-field']));
+    // (Its What is this? beside Stream, in the header's own words and edge until alpha.27, went to the Stream panel's
+    // header: ui-top11, the lead's call A. The header has no ? now; top-bar-still.spec.ts holds that.)
     // LIVE, ON AIR and the network are read on the appearance's panel, never on the header's colour.
     expect(await style(win.getByTestId('header-states'), 'background-color')).toBe(rgb(a.colours.panel));
     await expect(win.getByTestId('header-states').getByTestId('live-status')).toBeVisible();

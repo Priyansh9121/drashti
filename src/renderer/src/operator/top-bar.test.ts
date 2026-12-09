@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMPACT_HEADER_GAP,
-  HELP_ROOM,
-  HIDDEN_IF_NARROWER,
   iconClass,
   MAY_SHOW_ICON_ALONE,
   type IconAloneButton,
@@ -50,8 +48,6 @@ const PX = {
    */
   words: { simple: 134, pip: 164, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
   icon: 32,
-  /** A ? beside Stream and Phones, and the gap before it. */
-  help: 20 + 2,
   screens: 100,
   /** Audience On and Stage On, each with its dot, and the gap between them. */
   switches: 103 + 2 + 82,
@@ -70,10 +66,10 @@ const shows = (b: IconAloneButton, width: number, crowded: boolean) =>
 /** How wide the group is at this width (`force`: that button with its words whatever the rule says). */
 function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): number {
   const button = (b: IconAloneButton) => (b === force || shows(b, width, crowded) ? PX.words[b] : PX.icon);
-  const help = crowded && width < 1280 ? 0 : PX.help;
+  // No ? beside Stream and Phones since alpha.27 (ui-top11, the lead's call A): they are in their panels' headers.
   const parts = [
-    button('stream') + help,
-    button('phones') + help,
+    button('stream'),
+    button('phones'),
     PX.divider,
     button('pip'),
     PX.divider,
@@ -135,8 +131,7 @@ describe('the top bar’s words', () => {
         expect(wordsClass(b, crowded)).toBe(`max-[${from}px]:sr-only`);
         expect(iconClass(b, crowded)).toBe(`max-[${from}px]:w-8 max-[${from}px]:px-0`);
       }
-    // Below 1280 px with Phones on, the ? go and the network's badge says its count alone, as before.
-    expect(HIDDEN_IF_NARROWER).toBe('max-[1280px]:hidden');
+    // Below 1280 px with Phones on, the network's badge says its count alone, as before.
     expect(WORDS_IF_NARROWER).toBe('max-[1280px]:sr-only');
   });
 
@@ -164,9 +159,5 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
   it('Phones on below 1280 px gives the live states 8 px more with two 12 px outer gaps; the button group’s target sizes and spacing stay as they were', () => {
     expect(COMPACT_HEADER_GAP).toBe('max-[1280px]:gap-3');
     expect(PX.frame - PX.compactFrame).toBe(8);
-  });
-
-  it('the ? beside Stream and Phones keep their room while Help is off, so turning Help on or off moves nothing in the bar (a25 list item 6), in the compact room the bar’s widths above count', () => {
-    expect(HELP_ROOM).toEqual({ compact: true, keepRoom: true });
   });
 });

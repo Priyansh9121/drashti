@@ -94,7 +94,7 @@ describe('"What is this?" on the operator panels', () => {
     }
   });
 
-  it('has a ? where the guides were asked for: the open playlist, the show controls, Next and Back, the header’s Stream and Phones, the status bar, and the Audio group', () => {
+  it('has a ? where the guides were asked for: the open playlist, the show controls, Next and Back, Stream and Phones (their panels’ headers since alpha.27, the header’s until then), the status bar, and the Audio group', () => {
     expect(Object.keys(PANEL_HELP)).toEqual(
       expect.arrayContaining(['playlist', 'controls', 'nextback', 'stream', 'phones', 'statusbar', 'audio']),
     );
@@ -116,7 +116,10 @@ describe('"What is this?" on the operator panels', () => {
   it('every text is used by a panel or a column heading', () => {
     const used = new Set(
       sources.flatMap(({ text }) =>
-        [...text.matchAll(/\bhelp="([a-z]+)"|useWhatIsThis\('([a-z]+)'[,)]/gu)].map((m) => m[1] ?? m[2]),
+        // A panel dialog's ? (DialogAsk, alpha.27: Stream's and Phones' left the top bar for their panels) too.
+        [
+          ...text.matchAll(/\bhelp="([a-z]+)"|useWhatIsThis\('([a-z]+)'[,)]|<DialogAsk topic="([a-z]+)"/gu),
+        ].map((m) => m[1] ?? m[2] ?? m[3]),
       ),
     );
     expect(Object.keys(PANEL_HELP).filter((id) => !used.has(id))).toEqual([]);

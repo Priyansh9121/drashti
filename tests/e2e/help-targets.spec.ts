@@ -243,11 +243,12 @@ for (const { mode, phones } of [
         expect(on.top.places, `${where}: Help on, every top-bar control where it was`).toEqual(
           atRest.top.places,
         );
-        const inBar = mode === 'pro' && !(phones && size.width < 1280) ? ['stream', 'phones'] : [];
+        // No ? in the top bar since alpha.27 (ui-top11, the lead's call A): Stream's and Phones' are in their panels'
+        // headers.
         if (mode === 'pro') {
-          for (const id of inBar) await expect(header(id), `${where}: ${id}'s ?`).toBeVisible();
-          if (inBar.length === 0) await expect(header('stream')).toBeHidden();
-          expect(on.top.asks, `${where}: the top bar's ? in sight`).toBe(inBar.length);
+          for (const id of ['stream', 'phones'])
+            await expect(header(id), `${where}: ${id}'s ?`).toHaveCount(0);
+          expect(on.top.asks, `${where}: the top bar's ? in sight`).toBe(0);
           expect(
             (on.top.group ?? 0) - (atRest.top.group ?? 0),
             `${where}: the top bar's group keeps its held rooms`,
@@ -272,7 +273,6 @@ for (const { mode, phones } of [
                 'nextback',
                 'live',
                 ...(opensToolWindow(tool.id) ? [] : [tool.help]),
-                ...inBar,
                 ...(size.width >= 1280 ? ['statusbar'] : []),
               ]
                 .map((id) => `what-is-this-${id}`)
