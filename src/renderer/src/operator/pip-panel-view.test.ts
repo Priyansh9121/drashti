@@ -161,3 +161,24 @@ describe('Picture in Picture’s panel and the show’s keys', () => {
     expect(panelSource?.match(/letGoAfterPointer\(e\.target, isKeyboardFocused\)/gu)).toHaveLength(2);
   });
 });
+
+describe('Picture in Picture’s panel: where the keyboard goes after Show on the screens', () => {
+  const src = panelSource ?? '';
+  const at = src.indexOf('const show = async');
+  const show = src.slice(at, src.indexOf('setHintDone(true);', at));
+
+  it('on to Swap only once the box is up; refused, it stays on the button beside the problem (review11 PX4)', () => {
+    const sent = show.indexOf("dispatch({ type: 'showPip'");
+    const swap = show.indexOf('if (result.ok) focusNext.current = \'[data-testid="pip-panel-swap"]\';');
+    expect(sent).toBeGreaterThan(0);
+    expect(swap).toBeGreaterThan(sent);
+    expect(show.split('focusNext.current =').length - 1, 'set once, after the answer').toBe(1);
+  });
+
+  it('kept focused while sending: busy is said (aria-disabled), not a disabled button that drops the focus', () => {
+    expect(show).toMatch(/\|\| busy\) return;/u);
+    expect(panelSource).toMatch(
+      /disabled=\{!action\.enabled\}\s*\/\/[^\n]*\n\s*aria-disabled=\{busy \|\| undefined\}/u,
+    );
+  });
+});
