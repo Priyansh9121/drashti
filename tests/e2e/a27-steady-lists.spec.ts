@@ -119,8 +119,8 @@ test('an open playlist’s items: a box held over two never moves the list under
   await app.close();
 });
 
-test('Audio’s playlists and an audio playlist’s sounds: a box held over two never moves either list under it', async () => {
-  test.setTimeout(90_000);
+/** Three audio playlists, the first with three generated tones; Audio open. */
+async function audioWithThree() {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-steady-lists-'));
   const { app, win } = await start();
   const ids = await importAndGetIds(
@@ -142,7 +142,11 @@ test('Audio’s playlists and an audio playlist’s sounds: a box held over two 
     }
   }, ids);
   await openSection(win, 'audio');
-  const panel = win.getByTestId('music-panel');
+  return { app, win, panel: win.getByTestId('music-panel') };
+}
+
+test('Audio’s playlists: a box held over two never moves the list under it', async () => {
+  const { app, win, panel } = await audioWithThree();
   const lists = panel.getByRole('list', { name: 'Audio playlists', exact: true });
   // The lists' status line is the panel's first (the sounds' comes after their list).
   await heldBoxKeepsTheList(
@@ -153,7 +157,12 @@ test('Audio’s playlists and an audio playlist’s sounds: a box held over two 
     'Audio’s playlists',
   );
   await expect(panel.getByTestId('chosen-bar').first()).toContainText('audio playlists chosen');
-  // The sounds of the first: shown with it (and only it chosen, so no bar over the lists).
+  await app.close();
+});
+
+test('an audio playlist’s sounds: a box held over two never moves the list under it', async () => {
+  const { app, win, panel } = await audioWithThree();
+  // Its sounds shown with it (and only it chosen, so no bar over the lists).
   await panel.getByTestId('music-playlist').filter({ hasText: 'Placeholder steady music A' }).click();
   await expect(panel.getByTestId('chosen-bar')).toHaveCount(0);
   const tracks = panel.getByRole('list', { name: 'Tracks of Placeholder steady music A', exact: true });
