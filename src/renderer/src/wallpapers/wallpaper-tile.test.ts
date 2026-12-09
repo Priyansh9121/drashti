@@ -23,7 +23,10 @@ describe('a wallpaper tile warning', () => {
 
 describe('a wallpaper tile in a narrow column', () => {
   it('is a row there, its picture beside its name (whole words, ~130 px at 1024 × 645), and a tile again from 15rem', () => {
-    const shown: Wallpaper = { ...wallpaper, pictures: [{ mediaId: 'picture', name: 'Placeholder.png' }] };
+    const shown: Wallpaper = {
+      ...wallpaper,
+      pictures: [{ mediaId: 'picture', name: 'Placeholder.png', missing: false }],
+    };
     const html = renderToStaticMarkup(createElement(WallpaperTile, { wallpaper: shown, chosen: false }));
     const button = /<button[^>]*data-testid="wallpaper-tile"[^>]*>/u.exec(html)?.[0] ?? '';
     expect(button).toContain('flex w-full min-w-0 items-center gap-1.5');
