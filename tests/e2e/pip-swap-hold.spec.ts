@@ -148,6 +148,22 @@ test('a Swap waits on each screen for the box’s video in the main picture’s 
       hall.locator('[data-pip-main="source"] video').evaluate((v: HTMLVideoElement) => v.readyState),
     )
     .toBeGreaterThanOrEqual(2);
+  // The hall's frames as it shows them: the look above is asked for before the swap's own frame, so it sees a frame's
+  // change at the next one, and the dissolve brings the box's video in from none. On a slow screen (CI's Windows,
+  // rc6q) the checks above can pass before that, so wait for a frame that shows it before reading them.
+  await expect
+    .poll(
+      () =>
+        hall.evaluate(
+          (from) =>
+            (window as unknown as { __holdSamples: Sample[] }).__holdSamples.some(
+              (s) => s.t >= from && s.seen,
+            ),
+          at,
+        ),
+      { timeout: 10_000, message: 'the swap goes on once its picture is there' },
+    )
+    .toBe(true);
 
   const samples = await hall.evaluate(() => (window as unknown as { __holdSamples: Sample[] }).__holdSamples);
   const during = samples.filter((s) => s.t >= at && s.slot);
