@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import type { StepTiming } from '../../../shared/deck-show';
+import { playbackPosition } from '../../../shared/media';
 import { chooseAhead, firstClipStart, playingFrom, stepPhase } from './DeckStep';
+import { caughtUpMs } from './playback';
 
 const directJump: StepTiming = {
   index: 0,
@@ -47,6 +49,35 @@ it('starts a slide’s first clip where its frame is: cold, it waits for it; loa
   // A screen joining a slide already up: by the engine's time, as before.
   expect(firstClipStart({ ...at, deadline: null, warmed: true, mountedAt: 3000 })).toEqual({});
   expect(firstClipStart({ ...at, deadline: null, warmed: false, mountedAt: 3000 })).toEqual({});
+});
+
+it('a slide’s first clip loaded ahead at its frame is found there by its playback however late its step mounts, never sought away from it (deck-show Q57-26, macp9, 9 Dec 2026)', () => {
+  // playback.ts onMetadata, as the step's FirstClip starts it: a file more than 0.05 s from where its clock says is
+  // sought, and its first frame waits for the seek ('seeked'), the slide going away held meanwhile. It reads the
+  // engine's time after firstClipStart read it (mountedAt): the set-up between, up to 20 ms here on a slow computer,
+  // must not carry the clip's clock past that (deck-show:1213 on CI's Mac, run 48226957565: one frame 'loading').
+  // Where its clock has it, as playback.ts's clock() and expected() work it out (a late start's catch-up included).
+  const shownAt = 1000;
+  const fromMs = 400;
+  const clipAt = shownAt - fromMs;
+  for (const lateMs of [0, 1, 10, 30, 45, 49, 50, 51, 120]) {
+    for (const setUpMs of [0, 1, 5, 10, 20]) {
+      const mountedAt = shownAt + lateMs;
+      const { seek, catchUp } = firstClipStart({ deadline: 4000, warmed: true, shownAt, mountedAt, fromMs });
+      const now = mountedAt + setUpMs;
+      const gained = catchUp && !seek?.paused ? caughtUpMs(catchUp, now) : 0;
+      const clock = {
+        startedAt: clipAt - gained,
+        loop: false,
+        ...(seek ? { seek: gained > 0 ? { ...seek, at: seek.at - gained } : seek } : {}),
+      };
+      const at = playbackPosition(clock, 10, now);
+      expect(
+        Math.abs(at - fromMs / 1000),
+        `${String(lateMs)} ms late, ${String(setUpMs)} ms of set-up`,
+      ).toBeLessThanOrEqual(0.05);
+    }
+  }
 });
 
 it('plays a cold first clip from its frame by a clock started as it plays, never as its frame came (C3T-2)', () => {

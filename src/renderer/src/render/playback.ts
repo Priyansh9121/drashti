@@ -32,7 +32,7 @@ export interface PlaybackCatchUp {
 }
 
 /** How much of its lateness a late start has made up by `now` (ms): at its fastest from `at`, until none is left. */
-function caughtUpMs(c: PlaybackCatchUp, now: number): number {
+export function caughtUpMs(c: PlaybackCatchUp, now: number): number {
   return Math.min(Math.max(0, c.lateMs), Math.max(0, now - c.at) * Math.max(0, c.maxRate - 1));
 }
 
