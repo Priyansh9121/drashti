@@ -77,7 +77,9 @@ describe('a screen’s picture fitted on whole pixels', () => {
   it('is drawn so by a Placed asked for it, and only then', () => {
     const box = { width: 1366, height: 768 };
     const drawn = (wholePixels: boolean) =>
-      renderToStaticMarkup(createElement(Placed, { content: HD, box, mode: 'fit', wholePixels }, 'x'));
+      renderToStaticMarkup(
+        createElement(Placed, { content: HD, box, mode: 'fit', wholePixels, children: 'x' }),
+      );
     expect(drawn(true)).toContain(`translate(0px, 0px) scale(${String(1366 / 1920)}, ${String(768 / 1080)})`);
     const before = /translate\(([\d.]+)px/.exec(drawn(false));
     expect(whole(Number(before?.[1])), 'as fitted before: 0.333 px in').toBe(false);
