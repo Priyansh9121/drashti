@@ -271,11 +271,12 @@ for (const simple of [false, true])
   });
 
 /*
- * Picture in Picture lit (Take off): its icon and words in the middle from 1440 px (ui-live11's pass 2: 2 px left of the
- * middle at 1920, padded 10 at the start and 14 at its dot's end), beside its dot below 1440 px (centred there they
+ * Picture in Picture lit (Take off): its icon and words in the middle from 1280 px (1440 until a-opener1280, its one
+ * line's start; ui-live11's pass 2: 2 px left of the middle at 1920, padded 10 at the start and 14 at its dot's end),
+ * beside its dot below 1280 px (centred there they
  * would meet it); its box Picture in Picture's at every width. A placeholder picture goes in the box, nothing else.
  */
-test("Pro Mode: Take off lit has its icon and words centred from 1440 px, its box the same as Picture in Picture's", async () => {
+test("Pro Mode: Take off lit has its icon and words centred from 1280 px, its box the same as Picture in Picture's", async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -332,7 +333,7 @@ test("Pro Mode: Take off lit has its icon and words centred from 1440 px, its bo
       const lit = await look();
       records.push({ width, lit });
       soft(lit.box, `${String(width)}: Take off's box Picture in Picture's`).toEqual(unlit.get(width));
-      if (width >= 1440)
+      if (width >= 1280)
         soft(
           Math.abs(lit.off),
           `${String(width)}: Take off's icon and words ${String(lit.off)} px from the middle`,
