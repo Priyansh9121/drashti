@@ -325,10 +325,10 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           </EmptyState>
         </div>
       ) : (
+        // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
+        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs.
         <ul
           aria-label="Wallpapers"
-          // 4 px above the first row (alpha.27, ui-top11's pass 2), as at its sides and foot: a tile's focus ring is
-          // drawn 4 px out, and the list's top edge cut that much of the first row's.
           className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
         >
           {wallpapers.map((w) => (
