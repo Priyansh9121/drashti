@@ -15,7 +15,8 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * part ends on that same right edge and is New or Import… itself, its ? (or the ?'s held room) before it (call C); each
  * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre, the
  * screens' summary and Sound are centred in their held slots, and the calendar's held slot is after Help (call B). In
- * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720.
+ * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720; the
+ * status bar again where its words show (from 1536 px), drawn at half size.
  * Placeholder content only.
  */
 
@@ -117,7 +118,7 @@ const lines = (win: Page) =>
 const near = (a: number | null | undefined, b: number | null | undefined) =>
   a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
 
-test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720 (ui-top11)', async () => {
+test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, the status bar’s words too at 2048 wide (ui-top11)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -230,6 +231,40 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
           faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
       expect(faults, at).toEqual([]);
     }
+  }
+
+  // Wider than CI's screens allow: the status bar's words come from 1536 px ("No screens set up" in the summary's
+  // 144 px slot, Sound's in its 176: 33 px off its middle in Simple Mode before, as ui-centre11 and ui-live11 saw), so
+  // the page is drawn at half size and CI's 1024 × 645 lays out as 2048 × 1290.
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (w.webContents.getURL().includes('index.html')) w.webContents.setZoomFactor(0.5);
+  });
+  const wide = { width: CI_WINDOW.width * 2, height: CI_WINDOW.height * 2 };
+  for (const mode of ['simple', 'pro'] as const) {
+    const at = `${mode}, ${String(wide.width)} × ${String(wide.height)} (drawn at half size)`;
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+    const got = await settledRead(win, wide, () => lines(win), `${at}: the window settled`);
+    // The summary's words drawn, not for screen readers only.
+    const said = await win.getByTestId('screens-summary').evaluate((el) => {
+      const runs: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode())
+        if (n.textContent?.trim() && !n.parentElement?.closest('.sr-only')) runs.push(n.textContent.trim());
+      return runs.join(' ');
+    });
+    expect(said, `${at}: the summary's words`).toBe('No screens set up');
+    // Each against its own slot only: at half size a 1 px line may be drawn as a whole screen pixel, so the bar's
+    // centre is checked at full size above.
+    const faults: string[] = [];
+    if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
+    expect(got.slotted.length, `${at}: the screens' summary and Sound`).toBe(2);
+    for (const part of got.slotted)
+      if (Math.abs(part.off) > 0.5)
+        faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
+    expect(faults, at).toEqual([]);
   }
   await app.close();
 });
