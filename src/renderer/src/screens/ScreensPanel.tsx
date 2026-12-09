@@ -533,7 +533,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
         <SectionTitle>Connected displays</SectionTitle>
         <p className="text-xs text-muted">
           A display plugged in sets itself: the first (not the one with the controls) shows the audience
-          picture, the next the stage. Change one here in one click: each display remembers its job.
+          picture; the next shows the stage. Change one here in one click: each display remembers its job.
           Resolution and refresh rate are what the computer reports. Drashti never changes them.
         </p>
         {!snapshot ? (
