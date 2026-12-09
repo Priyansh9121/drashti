@@ -86,17 +86,17 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **How:**
 
-1. Press **Picture in Picture** in the top bar or along the bottom. Its panel opens under **LIVE**. The first time, a line there says what to do: **Got it** hides it.
-2. Under **What to show small**, press **Camera**, **Picture or video** or **The slides**. For a camera or a picture or video, choose which one in the list under them.
-3. Press **Show on the screens**. Nothing reaches the hall before that: until then the line under it says **Not on the screens yet**, and the picture below is a preview.
+1. Press **Picture in Picture** in the top bar or along the bottom. Its panel opens under **LIVE**.
+2. Under **What to show small**, press **Camera**, **Picture** (a picture or video) or **Slides**. For a camera or a picture or video, choose which one in the list under them.
+3. Press **Show on the screens**. Nothing reaches the hall before that: until then the line under it says **Not on the screens yet** (the first time, what to do, with **Got it** to hide it), and the picture below is a preview.
 4. To move it, press a corner under **Where: press a corner**. To change its size, press **Small**, **Medium** or **Large**. While the box is up, both change it on the screens at once.
 5. To show something else in the box, press it under **What to show small**, then **Put this in instead**.
 
-**On the screens now.** While a box is up, a red-edged block at the top of the panel says **On the screens now** and names it ("Stage camera · bottom right, Medium"), and the tool's heading says **On**. Its **Swap big and small** changes the box and the main picture over; press it again to change them back. Its **Take off** takes only the box off: the main picture, the background and the sound stay as they are. The line under **LIVE** has **Swap**, **Take off** and **Change…**, which brings back this panel, and while a box is up **Picture in Picture** along the bottom is lit: pressing it takes off the box. You can also drag the box in **LIVE** to put it anywhere on the screen.
+**While a box is up.** A red-edged row with a red dot heads the panel and names what is in the box and where ("Stage camera · bottom right, Medium"; point at it to read it whole), and the tool's heading says **On**. Its **Swap** changes the box and the main picture over; press it again to change them back. Its **Take off** takes only the box off: the main picture, the background and the sound stay as they are. The line under **LIVE** has **Swap**, **Take off** and **Change…**, which brings back this panel, and while a box is up **Picture in Picture** along the bottom is lit: pressing it takes off the box. You can also drag the box in **LIVE** to put it anywhere on the screen.
 
 **More choices.** **More choices…**, at the foot of the panel, opens Picture in Picture… for the border, the rounded corners and how it comes on and goes off. **Tools › Picture in Picture…** in the menu bar opens the panel.
 
-**In a short window.** On a short screen, such as a 1366 × 768 laptop (the window's inside 740 px tall or less), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
+**In a short window.** On a very short screen (the window's inside about 660 px tall or less, such as 1024 × 645), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
 
 **No camera yet.** With no camera named, **Camera** says **No camera yet.** and offers **Add a camera…**, which opens **Add a Video Input…** (see **Video inputs** above). With no pictures or videos, import them in the **Library** first.
 
