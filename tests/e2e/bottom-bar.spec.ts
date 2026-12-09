@@ -39,7 +39,7 @@ import { makeTestTone } from './test-media';
 /**
  * Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key; Picture in
  * Picture and Lower Thirds between the clears and the covers (alpha.27, the owner's review of 8 Dec, items 11 and 12),
- * their words in sight at every width (two lines below 1440 px, read here as one; their icons alone before).
+ * their words in sight at every width (two lines below 1280 px, read here as one; their icons alone before).
  */
 const BAR = [
   'Clear all F1',
