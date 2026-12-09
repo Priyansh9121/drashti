@@ -101,6 +101,8 @@ const alertsOf = (p: Page) =>
 /** Give a name on the phone's Chat (asked once). */
 async function join(p: Page, name: string): Promise<void> {
   await expect(p.getByTestId('chat-name')).toBeVisible();
+  // Said plainly before a person first writes (alpha.27, sec10 S1): the computer keeps every message.
+  await expect(p.getByTestId('chat-intro')).toContainText('is kept in a chat log on the Drashti computer');
   await p.getByTestId('chat-name').fill(name);
   await p.getByTestId('chat-name-save').click();
   await expect(p.getByTestId('chat-own-name')).toHaveText(name);
@@ -270,6 +272,23 @@ test('two phones chat on the remote’s Chat tab: the name once, WhatsApp-style,
     await expect(bubble(a, 'Placeholder in Simple Mode').getByTestId('chat-from')).toHaveText(
       'Placeholder Volunteer B',
     );
+
+    // A person deletes their own (alpha.27): asked first, told it stays in the computer's chat log; Keep keeps it,
+    // Delete takes it off both phones.
+    await send(b, 'Placeholder to delete');
+    const doomed = bubble(b, 'Placeholder to delete');
+    await expect(bubble(a, 'Placeholder to delete')).toBeVisible();
+    await expect(bubble(a, 'Placeholder to delete').getByTestId('chat-delete')).toHaveCount(0);
+    await doomed.getByTestId('chat-delete').click();
+    await expect(doomed.getByTestId('chat-delete-kept')).toHaveText(
+      'It goes from every screen, but stays in the chat log on the Drashti computer.',
+    );
+    await doomed.getByTestId('chat-delete-no').click();
+    await expect(doomed.getByTestId('chat-delete-kept')).toHaveCount(0);
+    await doomed.getByTestId('chat-delete').click();
+    await doomed.getByTestId('chat-delete-yes').click();
+    await expect(bubble(b, 'Placeholder to delete')).toHaveCount(0);
+    await expect(bubble(a, 'Placeholder to delete')).toHaveCount(0);
 
     // Reloaded, the phone remembers its name and shows the day's history at once.
     await a.reload();

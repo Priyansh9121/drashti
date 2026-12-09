@@ -1,30 +1,43 @@
-import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import {
+  closeSync,
+  constants,
+  fchmodSync,
+  fdatasyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  writeSync,
+} from 'node:fs';
+import { type FileHandle, mkdir, open } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { CHAT_LOG_MAX, type ChatMessage, type ChatPerson, chatDay } from '../../shared/chat';
 import { syncFolderOfLater } from '../folder-sync';
-import { renameThroughLock, writePrivateBeside, writePrivateState } from '../state-file';
+import { throughLockLater } from '../state-file';
 
 /*
  * The chat logs (alpha.27; the owner, 9 Dec 2026: "we can delete chat in the chat option (for both)", then "but save
  * the logs"): every message of the chat kept on the Drashti computer, one plain-text file a day in the data folder's
- * chat/logs ("2026-12-09.txt"), for the operator to open (the Chat section's Open chat logs). The chat itself still
- * shows the day only, and a message deleted for everyone or a Clear chat takes it off every screen; the log keeps it,
- * and says when it was deleted or cleared, and by whom, on a line of its own.
+ * chat/logs ("2026-12-09.txt"), for the operator to open (the Chat section's Chat logs). The chat itself still shows
+ * the day only, and a message deleted for everyone or a Clear chat takes it off every screen; the log keeps it, and
+ * says when it was deleted or cleared, and by whom, on a line of its own. The phones' page says so too.
  *
  * One line a happening, in this computer's time:
  *   10:03:10  Person 1: Placeholder words
  *             (a message's further lines, indented)
  *   10:04:00  Person 1 deleted their message of 10:03:10 (“Placeholder words”)
  *   10:30:00  The operator cleared the chat (12 messages)
- * Lines are only ever added: a file already there for the day (Drashti restarted) is kept as it is, and the new lines
- * follow it. One that cannot be read is left alone, and the day's later lines go to "2026-12-09-2.txt" beside it.
+ * Lines are only ever added, at the file's end (security review sec10 S3: never the whole file again): a file already
+ * there for the day (Drashti restarted) is kept as it is, and the new lines follow it. A day's file holds at most
+ * CHAT_LOG_MAX bytes; past it the day goes on in "2026-12-09-2.txt", then "-3"… (sec10 S2: no message goes
+ * unrecorded however busy the chat), and the full one's last line says where. One that cannot be added to (something
+ * else in its place) is left alone, and the next name is used.
  *
  * Kept as the chat's own file is (chat-store.ts): in the data folder, never the library (so never a backup, nor the
- * library a Report a Problem sends), in the chat's folder, this user's only; written a moment after a change, whole or
- * not at all (beside, then moved into place), off Main's thread, and what waits as Drashti quits. Drashti's own log
- * never hears a word or a name of it: only what happened, with an error's code. Nothing here deletes a log: they are
- * the operator's, kept until the operator deletes them.
+ * library a Report a Problem sends), in the chat's folder, this user's only (0600, a link in its place never
+ * followed); added to a moment after a change, off Main's thread, each addition on the disk before the next, and what
+ * waits as Drashti quits. Drashti's own log never hears a word or a name of it: only what happened, with an error's
+ * code. Nothing here deletes a log: they are the operator's, kept until the operator deletes them.
  */
 
 export interface ChatLogsDeps {
@@ -47,24 +60,35 @@ export interface ChatKeep {
   cleared(count: number): void;
 }
 
-/** A busy chat's log is written at most this often. */
+/** A busy chat's log is added to at most this often. */
 const WRITE_AFTER_MS = 2000;
 /** The further lines of a message, under its first one's words. */
 const INDENT = ' '.repeat(10);
-/** At most this many files for one day (one that cannot be read is left alone, and the next is used). */
+/** At most this many files for one day (one full, or that cannot be added to, and the next is used). */
 const FILES_A_DAY = 20;
 /** How much of a deleted message its deletion's line repeats (characters). */
 const SNIPPET = 60;
 
+/**
+ * How a log is opened to add to it: at its end, made this user's only when it is new, and never through a link in its
+ * place (POSIX; on Windows the data folder's own permissions decide, as for every secret).
+ */
+const APPEND =
+  process.platform === 'win32'
+    ? 'a'
+    : constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
+
 interface LogDay {
   day: string;
+  /** Which of the day's files: 1 for "2026-12-09.txt", 2 for "2026-12-09-2.txt"… */
+  n: number;
   file: string;
-  /** The day's file as it is to be: what was there at the start, then each line added since. */
-  text: string;
-  /** How much of `text` is on the disk (it only grows). */
-  saved: number;
-  /** Past CHAT_LOG_MAX: nothing more is added (the line saying so is). */
-  full: boolean;
+  /** Its bytes: on the disk, and waiting to be added. */
+  size: number;
+  /** The lines not added to the file yet, oldest first. */
+  waiting: string;
+  /** Made by this run and not added to yet: its folder's entry is put on the disk after its first addition. */
+  made: boolean;
 }
 
 const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException | null)?.code ?? 'no code';
@@ -80,19 +104,50 @@ function snippet(text: string): string {
   return short !== first || text.includes('\n') ? `${short}…` : short;
 }
 
+/** A log opened to add to, through a moment's Windows lock (a scanner): only the opening is tried again. */
+async function openToAdd(file: string): Promise<FileHandle> {
+  const got: { handle?: FileHandle } = {};
+  await throughLockLater(async () => {
+    got.handle = await open(file, APPEND, 0o600);
+  });
+  if (!got.handle) throw Object.assign(new Error('not opened'), { code: 'ENOENT' });
+  return got.handle;
+}
+
+/** Whether something is at a name (a file, a folder, a link…): anything but "not there" counts. */
+function taken(file: string): boolean {
+  try {
+    lstatSync(file);
+    return true;
+  } catch (error) {
+    return codeOf(error) !== 'ENOENT';
+  }
+}
+
+/** Whether a file's last byte is a line's end (or it is empty): a power cut can leave a line half added. */
+function endsWithLine(file: string, size: number): boolean {
+  if (size === 0) return true;
+  const fd = openSync(file, 'r');
+  try {
+    const last = Buffer.alloc(1);
+    readSync(fd, last, 0, 1, size - 1);
+    return last[0] === 0x0a;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export class ChatLogs implements ChatKeep {
   private readonly time: Intl.DateTimeFormat;
   private readonly date: Intl.DateTimeFormat;
-  /** The day being written, and the one before it while its last write may still be under way. */
+  /** The file being added to now. */
   private current: LogDay | null = null;
-  private previous: LogDay | null = null;
-  private readonly waiting = new Set<LogDay>();
+  /** Files with lines still to add: the current one, and one before it (the day before, or a full one) meanwhile. */
+  private readonly unwritten = new Set<LogDay>();
   private writeWaiting = false;
   private writing: Promise<void> = Promise.resolve();
-  /** Each file's newest write: an older one still waiting is never written. */
-  private readonly generations = new Map<string, number>();
   private closed = false;
-  /** The day nothing could be kept for (every file refused): said once. */
+  /** The day nothing more could be kept for (every file of it full or refused): said once. */
   private lostDay: string | null = null;
 
   constructor(private readonly deps: ChatLogsDeps) {
@@ -113,7 +168,7 @@ export class ChatLogs implements ChatKeep {
     });
   }
 
-  /** Where the logs are (the Chat section's Open chat logs opens it, made if need be). */
+  /** Where the logs are (the Chat section's Chat logs opens it, made if need be). */
   folder(): string {
     return this.deps.folder;
   }
@@ -145,19 +200,33 @@ export class ChatLogs implements ChatKeep {
     this.add([`${this.clock(this.deps.now())}  The operator cleared the chat (${messages})`]);
   }
 
-  /** Write what waits now, on Main's thread (Drashti quitting): no write under way after it lands over it. */
+  /**
+   * Add what waits now, on Main's thread (Drashti quitting); nothing is taken after it. An addition already under way
+   * off the thread holds its own lines (never these), and lands as Drashti quits.
+   */
   flush(): void {
     this.writeWaiting = false;
     this.closed = true;
-    this.waiting.clear();
-    for (const day of [this.previous, this.current]) {
-      if (!day || day.saved === day.text.length) continue;
-      this.generations.set(day.file, (this.generations.get(day.file) ?? 0) + 1);
-      this.writeNow(day);
+    for (const day of this.unwritten) {
+      if (day.waiting === '') continue;
+      try {
+        mkdirSync(this.deps.folder, { recursive: true, mode: 0o700 });
+        const fd = openSync(day.file, APPEND, 0o600);
+        try {
+          if (process.platform !== 'win32') fchmodSync(fd, 0o600);
+          writeSync(fd, day.waiting);
+          fdatasyncSync(fd);
+        } finally {
+          closeSync(fd);
+        }
+        day.waiting = '';
+      } catch (error) {
+        this.deps.log('warn', `Chat: the day’s chat log could not be kept on disk (${codeOf(error)})`);
+      }
     }
   }
 
-  /** The writes under way, done (tests; a write that failed has said so in Drashti's log). */
+  /** The additions under way, done (tests; one that failed has said so in Drashti's log). */
   settled(): Promise<void> {
     return this.writing;
   }
@@ -174,18 +243,38 @@ export class ChatLogs implements ChatKeep {
     return Number.isNaN(d.getTime()) ? '--:--:--' : this.time.format(d);
   }
 
-  /** Lines added to today's log (a new day's file begun first, at the day's first line). */
+  /** Lines added to today's log: a new day's file begun at the day's first line, the next file once one is full. */
   private add(lines: readonly string[]): void {
     if (this.closed) return;
-    const day = this.today();
-    if (!day || day.full) return;
+    let day = this.today();
+    if (!day) return;
     const text = `${lines.join('\n')}\n`;
-    if (day.text.length + text.length > CHAT_LOG_MAX) {
-      day.full = true;
-      day.text += `${this.clock(this.deps.now())}  This day’s chat log is full: later messages are not kept in it\n`;
-      this.deps.log('warn', 'Chat: the day’s chat log is full; later messages are not kept in it');
-    } else day.text += text;
-    this.changed(day);
+    const bytes = Buffer.byteLength(text);
+    if (day.size + bytes > CHAT_LOG_MAX) {
+      const next = this.open(day.day, this.deps.now(), day.n + 1);
+      if (!next) {
+        this.lost(day.day);
+        return;
+      }
+      // The full one says where the day goes on (one line past its most, so a reader follows).
+      this.put(day, `${this.clock(this.deps.now())}  Continued in ${basename(next.file)}\n`);
+      this.current = next;
+      day = next;
+    }
+    this.put(day, text);
+    this.changed();
+  }
+
+  private put(day: LogDay, text: string): void {
+    day.waiting += text;
+    day.size += Buffer.byteLength(text);
+    this.unwritten.add(day);
+  }
+
+  private lost(day: string): void {
+    if (this.lostDay === day) return;
+    this.lostDay = day;
+    this.deps.log('warn', 'Chat: no more of today’s chat could be kept in a chat log');
   }
 
   /** The day's log as it is now, begun (or found) at its first line; null when no file of it can be kept. */
@@ -194,108 +283,100 @@ export class ChatLogs implements ChatKeep {
     const day = chatDay(now, this.deps.timeZone);
     if (this.current?.day === day) return this.current;
     if (this.lostDay === day) return null;
-    const opened = this.open(day, now);
+    const opened = this.open(day, now, 1);
     if (!opened) {
-      this.lostDay = day;
-      this.deps.log('warn', 'Chat: no chat log could be kept for today');
+      this.lost(day);
       return null;
     }
-    // The day before stays until its last write is in (a quit's flush writes it too, if it is not).
-    if (this.current && this.current.saved !== this.current.text.length) this.previous = this.current;
-    else this.previous = null;
+    // The day before keeps its waiting lines (unwritten) until they are added, or Drashti quits.
     this.current = opened;
     return opened;
   }
 
-  /** The day's file: one already there (kept as it is, the new lines after it), or a new one with its heading. */
-  private open(day: string, now: number): LogDay | null {
-    for (let n = 1; n <= FILES_A_DAY; n++) {
-      const file = join(this.deps.folder, n === 1 ? `${day}.txt` : `${day}-${String(n)}.txt`);
-      let text: string;
-      try {
-        const info = statSync(file);
-        // Something else in its place, or more than a day's log can be: left alone, the next name tried.
-        if (!info.isFile() || info.size > CHAT_LOG_MAX * 4) continue;
-        text = readFileSync(file, 'utf8');
-      } catch (error) {
-        if (codeOf(error) === 'ENOENT') {
-          const heading = `Drashti chat log, ${this.dayWords(now)} (this computer’s time)\n\n`;
-          return { day, file, text: heading, saved: 0, full: false };
-        }
-        this.deps.log(
-          'warn',
-          `Chat: the day’s chat log could not be read (${codeOf(error)}); a new one is begun`,
-        );
-        continue;
+  /**
+   * The day's file from the `from`th on: one already there with room (kept as it is, the new lines after it), or a new
+   * one with its heading. A full one, or something else in its place, is passed by.
+   */
+  private open(day: string, now: number, from: number): LogDay | null {
+    const name = (n: number) => join(this.deps.folder, n === 1 ? `${day}.txt` : `${day}-${String(n)}.txt`);
+    // The day goes on in its last file (Drashti restarted after one was full): never back in an earlier one.
+    let start = from;
+    for (let n = FILES_A_DAY; n > from; n--) {
+      if (taken(name(n))) {
+        start = n;
+        break;
       }
-      if (text !== '' && !text.endsWith('\n')) text += '\n';
-      return { day, file, text, saved: text.length, full: text.length >= CHAT_LOG_MAX };
+    }
+    for (let n = start; n <= FILES_A_DAY; n++) {
+      const file = name(n);
+      try {
+        // A link in its place is never followed: passed by, as anything else not a plain file.
+        const info = lstatSync(file);
+        if (!info.isFile() || info.size >= CHAT_LOG_MAX) continue;
+        // A line a power cut left half added ends before the next begins.
+        const waiting = endsWithLine(file, info.size) ? '' : '\n';
+        return { day, n, file, size: info.size + waiting.length, waiting, made: false };
+      } catch (error) {
+        if (codeOf(error) !== 'ENOENT') {
+          this.deps.log('warn', `Chat: a chat log could not be read (${codeOf(error)}); a new one is begun`);
+          continue;
+        }
+      }
+      const part = n === 1 ? '' : `, part ${String(n)}`;
+      const heading = `Drashti chat log, ${this.dayWords(now)} (this computer’s time)${part}\n\n`;
+      return { day, n, file, size: Buffer.byteLength(heading), waiting: heading, made: true };
     }
     return null;
   }
 
-  private changed(day: LogDay): void {
-    this.waiting.add(day);
+  private changed(): void {
     if (this.writeWaiting) return;
     this.writeWaiting = true;
     const run = () => {
       if (!this.writeWaiting) return;
       this.writeWaiting = false;
-      for (const d of this.waiting) this.writeLater(d);
-      this.waiting.clear();
+      this.writing = this.writing.then(() => this.writeAll());
     };
     if (this.deps.later) this.deps.later(run);
     else setTimeout(run, WRITE_AFTER_MS).unref();
   }
 
-  /** The day's log as it is now, written off Main's thread, one write at a time; an older one never lands last. */
-  private writeLater(day: LogDay): void {
-    const generation = (this.generations.get(day.file) ?? 0) + 1;
-    this.generations.set(day.file, generation);
-    const text = day.text;
-    this.writing = this.writing.then(() => this.write(day, text, generation));
+  /** Each file's waiting lines added at its end, off Main's thread, one file after another, oldest first. */
+  private async writeAll(): Promise<void> {
+    for (const day of [...this.unwritten]) await this.write(day);
   }
 
-  private async write(day: LogDay, text: string, generation: number): Promise<void> {
-    const stale = () => this.closed || this.generations.get(day.file) !== generation;
-    if (stale()) return;
-    const temp = `${day.file}.writing`;
+  private async write(day: LogDay): Promise<void> {
+    if (this.closed) return;
+    const text = day.waiting;
+    if (text === '') {
+      if (day !== this.current) this.unwritten.delete(day);
+      return;
+    }
+    // Taken now: lines added meanwhile wait for the next addition (never added twice).
+    day.waiting = '';
     try {
       await mkdir(this.deps.folder, { recursive: true, mode: 0o700 });
-      await writePrivateBeside(temp, text);
-      if (stale()) {
-        await rm(temp, { force: true });
-        return;
-      }
-      // Moved into place on Main's thread at once after the check, as the chat's own file is (chat-store.ts).
-      renameThroughLock(temp, day.file);
-      day.saved = Math.max(day.saved, text.length);
-      if (this.previous === day && day.saved === day.text.length) this.previous = null;
-      await syncFolderOfLater(day.file);
-    } catch (error) {
-      this.deps.log('warn', `Chat: the day’s chat log could not be kept on disk (${codeOf(error)})`);
+      // The addition itself is tried once here, never twice (it would add the lines twice).
+      const opened = await openToAdd(day.file);
       try {
-        await rm(temp, { force: true });
-      } catch {
-        // Nothing more to do.
+        if (process.platform !== 'win32') await opened.chmod(0o600);
+        await opened.write(text);
+        await opened.datasync();
+      } finally {
+        await opened.close();
       }
-    }
-  }
-
-  private writeNow(day: LogDay): void {
-    // Its own name: a write under way off the thread has its own.
-    const temp = `${day.file}.quitting`;
-    try {
-      mkdirSync(this.deps.folder, { recursive: true, mode: 0o700 });
-      writePrivateState(day.file, day.text, { beside: temp });
-      day.saved = day.text.length;
+      if (day.made) {
+        day.made = false;
+        // The new file's place in its folder on the disk too (privfiles27 F9); it never fails.
+        await syncFolderOfLater(day.file);
+      }
     } catch (error) {
+      // Tried again with the next change, or as Drashti quits.
+      day.waiting = text + day.waiting;
       this.deps.log('warn', `Chat: the day’s chat log could not be kept on disk (${codeOf(error)})`);
-      try {
-        rmSync(temp, { force: true });
-      } catch {
-        // Nothing more to do.
-      }
+      return;
     }
+    if (day.waiting === '' && day !== this.current) this.unwritten.delete(day);
   }
 }

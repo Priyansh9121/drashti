@@ -56,7 +56,7 @@ export const CHAT_JOIN_RATE = { perSecond: 1, burst: 10 } as const;
 export const CHAT_FEEDS_MAX = 60;
 /** One person's deletions of their own messages: a few at once, then one every 2 seconds, as messages. */
 export const CHAT_DELETE_RATE = CHAT_RATE;
-/** A day's chat log, at most (UTF-16 units): past it, one line says so and the day's later lines are not kept. */
+/** One chat log file, at most (bytes): past it, the day goes on in the next ("-2", "-3"…), so nothing goes unkept. */
 export const CHAT_LOG_MAX = 4_000_000;
 
 // ---- who ---------------------------------------------------------------------------------------------------------

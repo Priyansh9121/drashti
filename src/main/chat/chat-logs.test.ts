@@ -1,11 +1,11 @@
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,8 +19,9 @@ import { ChatStore } from './chat-store';
 /*
  * The chat logs (alpha.27; the owner: "we can delete chat in the chat option (for both)", then "but save the logs"):
  * every message kept on this computer, a plain-text file a day in the data folder's chat/logs, deleted and cleared ones
- * too; lines only ever added (a restart keeps the day's file as it is); a new file at the day's change; written whole,
- * this user's only; never a word or a name in Drashti's own log. Placeholder names and words only.
+ * too; lines only ever added at the file's end (a restart keeps the day's file as it is); a new file at the day's change,
+ * and the next one when a file is full; this user's only; never a word or a name in Drashti's own log. Placeholder
+ * names and words only.
  */
 
 const dirs: string[] = [];
@@ -204,23 +205,73 @@ describe('the chat logs', () => {
     await written(logs);
     expect(statSync(join(folder, '2026-11-25.txt')).mode & 0o777).toBe(0o600);
     expect(statSync(folder).mode & 0o077).toBe(0);
-    expect(existsSync(join(folder, '2026-11-25.txt.writing'))).toBe(false);
+    expect(readdirSync(folder)).toEqual(['2026-11-25.txt']);
   });
 
-  it('past a day’s most, says so once on a line of its own and keeps no more; the app log says so without a word', async () => {
+  it('sec10 S2: past a file’s most, the day goes on in the next file; no message goes unkept', async () => {
     const { make, written, read, clock, logs: said, folder } = setup();
     mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, '2026-11-25.txt'), `${'x'.repeat(CHAT_LOG_MAX - 100)}\n`);
+    const before = `${'x'.repeat(CHAT_LOG_MAX - 100)}\n`;
+    writeFileSync(join(folder, '2026-11-25.txt'), before);
     const logs = make();
-    logs.message(message(clock.t, ONE, 'Placeholder secret words '.repeat(10)));
-    logs.message(message(clock.t, ONE, 'Placeholder secret more'));
+    logs.message(message(clock.t, ONE, 'Placeholder words '.repeat(10).trim()));
+    logs.message(message(clock.t, ONE, 'Placeholder more'));
     await written(logs);
-    const text = read();
-    expect(text).not.toContain('Placeholder');
-    expect(text.endsWith('10:00:00  This day’s chat log is full: later messages are not kept in it\n')).toBe(
-      true,
+    // The full one is kept as it was, with one line saying where the day goes on.
+    expect(read()).toBe(`${before}10:00:00  Continued in 2026-11-25-2.txt\n`);
+    expect(read('2026-11-25-2.txt')).toBe(
+      [
+        'Drashti chat log, Wednesday 25 November 2026 (this computer’s time), part 2',
+        '',
+        `10:00:00  Person 1: ${'Placeholder words '.repeat(10).trim()}`,
+        '10:00:00  Person 1: Placeholder more',
+        '',
+      ].join('\n'),
     );
-    expect(said).toEqual(['Chat: the day’s chat log is full; later messages are not kept in it']);
+    expect(said).toEqual([]);
+    // A restart the same day goes on in the day's last file, never back in the full one (a little room is left in it).
+    const again = make();
+    again.message(message(clock.t, ONE, 'Placeholder after a restart'));
+    await written(again);
+    expect(read('2026-11-25-2.txt').endsWith('10:00:00  Person 1: Placeholder after a restart\n')).toBe(true);
+    expect(read()).toBe(`${before}10:00:00  Continued in 2026-11-25-2.txt\n`);
+    expect(readdirSync(folder).sort()).toEqual(['2026-11-25-2.txt', '2026-11-25.txt']);
+  });
+
+  it('sec10 S3: adds only the new lines at the file’s end, never the whole file again; still this user’s only', async () => {
+    const { make, written, read, clock, folder } = setup();
+    const logs = make();
+    logs.message(message(clock.t, ONE, 'Placeholder first'));
+    await written(logs);
+    const file = join(folder, '2026-11-25.txt');
+    // What is on the disk now stands for everything written before: a rewrite would bring the first line back.
+    writeFileSync(file, 'EARLIER\n', { mode: 0o600 });
+    clock.t += 1000;
+    logs.message(message(clock.t, ONE, 'Placeholder second'));
+    await written(logs);
+    expect(read()).toBe('EARLIER\n10:00:01  Person 1: Placeholder second\n');
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
+    // A line a power cut left half added ends before the next begins.
+    writeFileSync(file, 'EARLIER\n10:00:02  Person 1: Placeho', { mode: 0o600 });
+    const after = make();
+    clock.t += 1000;
+    after.message(message(clock.t, ONE, 'Placeholder third'));
+    await written(after);
+    expect(read()).toBe('EARLIER\n10:00:02  Person 1: Placeho\n10:00:02  Person 1: Placeholder third\n');
+  });
+
+  it('a link in a log’s place is never followed: the day goes on in the next name', async () => {
+    if (process.platform === 'win32') return;
+    const { dir, make, written, read, folder, clock } = setup();
+    mkdirSync(folder, { recursive: true });
+    const elsewhere = join(dir, 'elsewhere.txt');
+    writeFileSync(elsewhere, 'NOT A LOG\n');
+    symlinkSync(elsewhere, join(folder, '2026-11-25.txt'));
+    const logs = make();
+    logs.message(message(clock.t, ONE, 'Placeholder words'));
+    await written(logs);
+    expect(readFileSync(elsewhere, 'utf8')).toBe('NOT A LOG\n');
+    expect(read('2026-11-25-2.txt')).toContain('10:00:00  Person 1: Placeholder words\n');
   });
 
   it('with the chat: every message, deletion and Clear chat reaches the log; Drashti’s own log has no word or name', async () => {

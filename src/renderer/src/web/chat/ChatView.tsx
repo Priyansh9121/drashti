@@ -27,6 +27,17 @@ import { chatInView, deleteChat, dismissBanner, sendChat, setChatName, useChat }
 /** Said by the text box: the phone keyboard's own voice typing, then Send. */
 export const MIC_HINT = 'Tap 🎤 on your keyboard to speak';
 
+/**
+ * What the page says of the computer's chat log (alpha.27, security review sec10 S1): plainly, before a person first
+ * writes (with their name) and each time they delete, so no one believes a deleted message is gone for good.
+ */
+export const KEPT_WORDS = {
+  intro:
+    'Everyone paired with this Drashti computer can read and send messages here. Phones show today’s messages only; every message, deleted ones too, is kept in a chat log on the Drashti computer.',
+  deleteAsk: 'Delete for everyone?',
+  deleteKept: 'It goes from every screen, but stays in the chat log on the Drashti computer.',
+} as const;
+
 /** Words cut to fit a banner's line (the whole message is in the chat). */
 const BANNER_WORDS = 140;
 /** How long a banner stays before it goes by itself (ms). */
@@ -48,9 +59,23 @@ function OperatorMark() {
   );
 }
 
-/** Under this phone's own message (alpha.27): Delete, then "Delete for everyone?" with Delete and Keep. */
-function DeleteOwn({ busy, when, onDelete }: { busy: boolean; when: string; onDelete: () => void }) {
-  const [asking, setAsking] = useState(false);
+/**
+ * Under this phone's own message (alpha.27): Delete, then "Delete for everyone?", that it stays in the computer's chat
+ * log, and Delete and Keep.
+ */
+export function DeleteOwn({
+  busy,
+  when,
+  onDelete,
+  asked = false,
+}: {
+  busy: boolean;
+  when: string;
+  onDelete: () => void;
+  /** Tests: shown as asked already. */
+  asked?: boolean;
+}) {
+  const [asking, setAsking] = useState(asked);
   if (!asking)
     return (
       <Button
@@ -67,23 +92,28 @@ function DeleteOwn({ busy, when, onDelete }: { busy: boolean; when: string; onDe
       </Button>
     );
   return (
-    <span className="mr-auto flex flex-wrap items-center gap-1.5" data-testid="chat-delete-ask">
-      <span className="text-base text-fg">Delete for everyone?</span>
-      <Button
-        variant="danger"
-        size="sm"
-        disabled={busy}
-        onClick={() => {
-          setAsking(false);
-          onDelete();
-        }}
-        data-testid="chat-delete-yes"
-      >
-        Delete
-      </Button>
-      <Button variant="ghost" size="sm" onClick={() => setAsking(false)} data-testid="chat-delete-no">
-        Keep
-      </Button>
+    <span className="mr-auto flex flex-col items-start gap-1 text-left" data-testid="chat-delete-ask">
+      <span className="text-base text-fg">{KEPT_WORDS.deleteAsk}</span>
+      <span className="text-base text-muted" data-testid="chat-delete-kept">
+        {KEPT_WORDS.deleteKept}
+      </span>
+      <span className="flex flex-wrap items-center gap-1.5">
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            setAsking(false);
+            onDelete();
+          }}
+          data-testid="chat-delete-yes"
+        >
+          Delete
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setAsking(false)} data-testid="chat-delete-no">
+          Keep
+        </Button>
+      </span>
     </span>
   );
 }
@@ -377,8 +407,8 @@ export function ChatPanel({ fill }: { fill: boolean }) {
         <h2 id="chat-title" className="text-base font-bold tracking-wider text-muted uppercase">
           Chat
         </h2>
-        <p className="text-base text-fg">
-          Everyone paired with this Drashti computer can read and send messages here, today only.
+        <p className="text-base text-fg" data-testid="chat-intro">
+          {KEPT_WORDS.intro}
         </p>
         <ChatNameForm
           initial={name ?? ''}
