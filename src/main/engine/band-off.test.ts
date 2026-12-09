@@ -53,6 +53,32 @@ describe('when the standard messages’ band goes', () => {
     ).toBe(7_000);
   });
 
+  it('is said when the band’s last standard message is given a look of its own while up (alpha.27, A wave)', () => {
+    // It leaves the band for a place of its own: the band has gone, so a lower third moves back down from then.
+    expect(
+      reduce(up(standard('a')), { type: 'message/show', message: own('a'), at: 8_000 }).standardBandOff,
+    ).toBe(8_000);
+    // Not while another standard message keeps the band up, nor for an update keeping the standard look, nor for a
+    // new message with its own look, nor with no time.
+    expect(
+      reduce(up(standard('a'), standard('b')), { type: 'message/show', message: own('a'), at: 8_000 })
+        .standardBandOff,
+    ).toBeUndefined();
+    expect(
+      reduce(up(standard('a')), {
+        type: 'message/show',
+        message: { ...standard('a'), text: 'Placeholder changed' },
+        at: 8_000,
+      }).standardBandOff,
+    ).toBeUndefined();
+    expect(
+      reduce(up(standard('a')), { type: 'message/show', message: own('b'), at: 8_000 }).standardBandOff,
+    ).toBeUndefined();
+    expect(
+      reduce(up(standard('a')), { type: 'message/show', message: own('a') }).standardBandOff,
+    ).toBeUndefined();
+  });
+
   it('is not said with no time (a window’s request), nor by Clear all, which takes everything off at once', () => {
     expect(
       reduce(up(standard('a')), { type: 'message/hide', messageId: 'a' }).standardBandOff,
