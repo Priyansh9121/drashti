@@ -465,6 +465,9 @@ test('never after an unexpected stop: the show comes back first, as before', asy
     });
     await setUpScreen(win);
   });
+  // This first start keeps its full-display screen: on CI's one-display Mac it covers the operator window from its
+  // start, so the opening holds, black, waiting for the window to be on screen (alpha.27, a-openshown), and the Escape
+  // below ends it during that wait. Its Mac result proves that path too; on Windows, as before. Every check as before.
   const first = await relaunchApp(userData, ASK);
   const win = await operatorPage(first.app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
