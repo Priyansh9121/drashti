@@ -184,7 +184,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, or a picture or video. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box. While a box is up, this section says On, and Take off Picture in Picture is its first line (in the dialog too, and under LIVE): only the box comes off.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Pick what to show small and press Show on the screens; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, On the screens now heads this panel with Swap big and small and Take off, which takes only the box off.',
     guide: 'Open the **Picture in Picture** tool',
   },
   qrcode: {

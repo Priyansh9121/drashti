@@ -272,6 +272,8 @@ With the mouse, **Shift**-click chooses a run of rows and **Ctrl**-click (**⌘*
 
 ### The Sabha flow and Picture in Picture…
 
+The Picture in Picture panel under **LIVE** has no keys of its own: what to show small and the corner are choices of one, moved with the arrows (see **Moving round any window**, above). **More choices…** opens Picture in Picture…, whose keys are below.
+
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 
 | What it does                                                | Every computer                      |
