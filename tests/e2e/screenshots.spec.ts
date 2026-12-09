@@ -4120,6 +4120,18 @@ test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flo
     await expect(rows).toHaveCount(5, { timeout: 30_000 });
     await rows.nth(1).click();
     await expect(panel.getByTestId('flow-now')).toContainText('Flowcheck clip');
+    // B's rows (a14291ad0, 3a587b5a3, 7dbee2226) are taller than at the early run (16e6dc5d3, where 900 was room), so at
+    // 900 the read list scrolled its total out of sight (run 48252893067). The window grows by what the space's scrolls
+    // still hide, so the picture shows every row, Add item and the total with nothing scrolled.
+    const hidden = await panel.getByTestId('flow-total').evaluate((el) => {
+      let more = 0;
+      for (let n = el.parentElement; n; n = n.parentElement) {
+        const y = getComputedStyle(n).overflowY;
+        if (y === 'auto' || y === 'scroll') more += n.scrollHeight - n.clientHeight;
+      }
+      return more;
+    });
+    if (hidden > 0) await win.setViewportSize({ width: 1280, height: 900 + Math.ceil(hidden) + 8 });
 
     await rows.nth(2).click({ button: 'right' });
     const menu = win.getByRole('menu', { name: 'Item 3', exact: true });
