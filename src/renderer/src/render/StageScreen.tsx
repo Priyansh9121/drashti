@@ -56,6 +56,17 @@ function StageOver({
 }
 
 /**
+ * What the Standard stage screen is drawn on (alpha.27, ui-output12): a 1080-line screen of the canvas's own shape,
+ * scaled to the canvas, as a layout's 1920 x 1080 is. Its sizes are set for 1080 lines (the clock 120 px, NOW's words
+ * 92 px), so drawn straight onto a 1280 x 720 or 1024 x 768 canvas its clock ran past the right edge and was cut, and
+ * on a 4K canvas everything was half its size. A 1080-line canvas is drawn as it always was.
+ */
+export function standardDesign(canvas: Size): Size {
+  if (canvas.height <= 0 || canvas.width <= 0) return canvas;
+  return { width: Math.round((canvas.width * STAGE_HEIGHT) / canvas.height), height: STAGE_HEIGHT };
+}
+
+/**
  * A stage screen: the layout chosen for every stage screen (Session 55, the engine's `stage`: boxes on 1920 x 1080,
  * scaled to the canvas), or the Standard stage screen with none; its group's languages from the live Look. With Stage
  * off (Session 55) exactly the audience picture instead, as the hall's screens show it (the audience picture box's
@@ -129,21 +140,33 @@ export function StageScreen({
       </div>
     );
   const layout = shows === 'layout' ? state.stage?.layout : null;
-  if (!layout)
+  if (!layout) {
+    const view = (
+      <StageView
+        state={state}
+        languages={look.languages}
+        audienceOff={hall?.off === true}
+        {...(clockStyle ? { clockStyle } : {})}
+      />
+    );
+    const design = standardDesign(canvas);
     return (
       <>
-        <StageView
-          state={state}
-          languages={look.languages}
-          audienceOff={hall?.off === true}
-          {...(clockStyle ? { clockStyle } : {})}
-        />
+        {/* Drawn for a 1080-line screen of the canvas's shape, scaled to it, as a layout is (alpha.27, ui-output12). */}
+        {design.width === canvas.width && design.height === canvas.height ? (
+          view
+        ) : (
+          <Placed content={design} box={canvas} mode="fit" wholePixels>
+            {view}
+          </Placed>
+        )}
         {/* A video's last 10 seconds (Part 6): the time left across the top. */}
         <StageEndsIn left={endsLeft} canvas={canvas} />
         <StageOver state={state} canvas={canvas} banner={false} below={below} />
         <CaptionsView state={state} canvas={canvas} screen="stage" />
       </>
     );
+  }
   return (
     <>
       <Placed content={{ width: STAGE_WIDTH, height: STAGE_HEIGHT }} box={canvas} mode="fit" wholePixels>
