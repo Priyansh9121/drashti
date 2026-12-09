@@ -183,12 +183,12 @@ for (const which of LOOKS)
       const dialog = win.getByRole('dialog', { name: 'Screens' });
       await expect(dialog).toBeVisible();
       await settle(win);
-      await dialog
-        .locator('header h2')
-        .evaluate(
-          (h2) => (h2.textContent = 'Placeholder title long enough to go onto a second line '.repeat(3)),
-        );
-      const long = await headerGeometry(dialog);
+      const title = 'Placeholder title long enough to go onto a second line '.repeat(3);
+      await dialog.locator('header h2').evaluate((h2, words) => (h2.textContent = words), title);
+      // Named by its title (aria-labelledby), it is now called that: found by its new name, no longer “Screens”.
+      const renamed = win.getByRole('dialog', { name: title.trim(), exact: true });
+      await expect(renamed).toBeVisible();
+      const long = await headerGeometry(renamed);
       expect(long.lines, 'the placeholder title takes more than one line').toBeGreaterThan(1);
       expectCentred(long, `a ${String(long.lines)}-line title, ${which}`);
     } finally {
