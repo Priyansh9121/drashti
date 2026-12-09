@@ -56,14 +56,17 @@ const WORDS = {
   show: 'Show on the screens',
   instead: 'Put this in instead',
   notYet: 'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
-  upSame: 'On the screens now. A corner or a size moves it at once.',
+  /** The first time, while Show can be pressed and nothing is up, the line says what to do (alpha.27 A). */
+  hint: 'Choose what to show small, then press Show on the screens. A corner or a size below moves it.',
   waits: 'What is on the screens stays until you press Put this in instead.',
   chooseFirst: 'Choose what to show small first.',
   noCamera: 'No camera yet: add one, or choose a picture or video.',
   noMedia: 'No pictures or videos yet: import some in the Library first.',
   practice: 'Practice is on: Picture in Picture works the hall’s screens. Stop practising first.',
   onNow: 'On the screens now',
+  /** Swap big and small: its name, and its tooltip; the word on it (alpha.27 A, the owner's yes): Swap. */
   swap: 'Swap big and small',
+  swapShown: 'Swap',
   takeOff: 'Take off',
   /** Take off's name for a screen reader (the bottom strip's lit button has the same). */
   takeOffName: 'Take off Picture in Picture',
@@ -383,7 +386,8 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.camera.locator('option:checked')).toHaveText('Placeholder camera');
   await expect(p.show).toHaveText(WORDS.show);
   await expect(p.show).toBeEnabled();
-  await expect(p.status).toHaveText(WORDS.notYet);
+  // A first time: the line says what to do, with Got it (alpha.27 A: the hint folded into the line).
+  await expect(p.status).toHaveText(WORDS.hint);
   await expect(p.now).toHaveCount(0);
   await expect(p.takeOff).toHaveCount(0);
   // Nothing reaches the hall before the button.
@@ -417,12 +421,13 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.panel).toBeVisible();
   await expect(p.now).toContainText(WORDS.onNow);
   await expect(p.nowLine).toHaveText('Placeholder camera · bottom right, Medium');
-  await expect(p.swap).toHaveText(WORDS.swap);
+  await expect(p.swap).toHaveText(WORDS.swapShown);
+  await expect(p.swap).toHaveAccessibleName(WORDS.swap);
   await expect(p.takeOff).toHaveText(WORDS.takeOff);
   await expect(p.takeOff).toHaveAccessibleName(WORDS.takeOffName);
   await expect(p.swap, 'the keyboard goes on to Swap as the button goes').toBeFocused();
   await expect(p.show, 'nothing new to put in: no button').toHaveCount(0);
-  await expect(p.status).toHaveText(WORDS.upSame);
+  await expect(p.status, 'and no line: On the screens now says it').toHaveCount(0);
   await expect(win.getByTestId('live-preview').getByTestId('pip-box')).toHaveCount(1);
   const strip = win.getByTestId('bar-pip');
   await expect(strip).toHaveAttribute('data-lit', 'true');
@@ -537,7 +542,7 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
   await expect.poll(async () => (await hallBox(hall))?.source ?? null).toBe('slides');
   expect(await pipNow(win)).toMatchObject({ place: { corner: 'bottom-right', size: 'medium' } });
   await expect(p.show).toHaveCount(0);
-  await expect(p.status).toHaveText(WORDS.upSame);
+  await expect(p.status, 'no line: On the screens now says it').toHaveCount(0);
   await expect(p.nowLine).toHaveText('The slides · bottom right, Medium');
 
   // The camera chosen again: Put this in instead again, until Take off; then Show on the screens.
@@ -574,7 +579,8 @@ for (const look of LOOKS)
       await seenWhole(p.tiles, `${where}: the tiles`);
       await seenWhole(p.show, `${where}: Show on the screens`);
       await seenWhole(p.status, `${where}: the line under it`);
-      await expect(p.status).toHaveText(WORDS.notYet);
+      // The first time (the first size) the line says what to do; after the first box, what Show does.
+      await expect(p.status).toHaveText(size === SIZES[0] ? WORDS.hint : WORDS.notYet);
 
       // Up: the red block at the top, its two buttons, all in view.
       await p.show.click();
@@ -623,13 +629,13 @@ test('by the keyboard alone: the panel’s controls in order, each with its ring
   await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
   expect(await slideNow(win), 'the arrows chose a tile; the slide stayed').toBe(0);
 
-  // Nothing up: Got it, the chosen tile (one stop for three), which camera, Show on the screens, the chosen corner
-  // (one stop for four), the chosen size (one for three), More choices….
+  // Nothing up: the chosen tile (one stop for three), which camera, Show on the screens, Got it (in the line under it
+  // since alpha.27 A), the chosen corner (one stop for four), the chosen size (one for three), More choices….
   const first = [
-    ID.gotIt,
     `${ID.tiles}-input`,
     ID.camera,
     ID.show,
+    ID.gotIt,
     ID.corner('bottom-right'),
     ID.size('medium'),
     ID.more,
@@ -893,7 +899,8 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   await expect(parts(win).tile('The slides')).toHaveAttribute('aria-checked', 'false');
   await expect(parts(win).picture).toHaveValue(pictureId);
   await expect(parts(win).show).toBeEnabled();
-  await expect(parts(win).status).toHaveText(WORDS.notYet);
+  // Still the first time here (no Got it, no box yet), and now Show can be pressed: the line says what to do.
+  await expect(parts(win).status).toHaveText(WORDS.hint);
   await app.close();
 });
 
@@ -1243,5 +1250,44 @@ test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680
   await openFromStrip(win);
   await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
   await seenWhole(p.show, `${where}, opened again: Show on the screens`);
+  await app.close();
+});
+
+test('compact first part with a box up (alpha.27 A, short words): at 1280 × 680 LIVE still stands, and On the screens now is one row with Swap and Take off', async () => {
+  // A box up and nothing new chosen, the first part was On the screens now in three rows (about 100 px) over the
+  // tiles, which camera and its line: about 230 px on CI's Windows, so the whole column scrolled on a laptop while a
+  // box was up. In one row, with short words (the owner's yes) and no line under the list, about 124.
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const p = parts(win);
+  const live = win.getByTestId('live-column');
+  const where = '1280 × 680, a box up';
+  await sizeOperatorWindow(app, win, { width: 1280, height: 680 });
+  await closePanel(win);
+  await openFromStrip(win);
+  await p.show.click();
+  await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
+  await expect(p.now).toBeVisible();
+  // One row: what is in the box, Swap and Take off side by side.
+  const middles = await p.now.evaluate((on) =>
+    ['pip-panel-on-line', 'pip-panel-swap', 'pip-section-take-off'].map((id) => {
+      const r = on.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return r ? r.top + r.height / 2 : -1;
+    }),
+  );
+  for (const middle of middles)
+    expect(Math.abs(middle - (middles[0] ?? 0)), JSON.stringify(middles)).toBeLessThanOrEqual(2);
+  await expect(p.status, `${where}: no line (On the screens now says it)`).toHaveCount(0);
+  await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await seenWhole(p.now, `${where}: On the screens now`);
+  await seenWhole(p.swap, `${where}: Swap`);
+  await seenWhole(p.takeOff, `${where}: Take off`);
+  await seenWhole(p.tiles, `${where}: the tiles`);
+  await p.takeOff.click();
+  await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });
