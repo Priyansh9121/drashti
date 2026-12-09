@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { boxLine, PANEL_KINDS, panelAction, PRACTICE_LINE, startKind } from './pip-panel';
+import {
+  boxLine,
+  keyboardOnly,
+  letGoAfterPointer,
+  PANEL_KINDS,
+  panelAction,
+  PRACTICE_LINE,
+  startKind,
+} from './pip-panel';
 
 /*
  * Picture in Picture's panel beside LIVE (alpha.27, pipux10; the owner, 9 Dec: "it was hard for users to figure out how
@@ -122,5 +130,32 @@ describe('the "On the screens now" line', () => {
     expect(boxLine('Stage camera', DEFAULT_PIP_PLACE, true)).toBe(
       'Stage camera, swapped: it is big, the background is small · bottom right, Medium',
     );
+  });
+});
+
+describe('the show’s keys beside the panel (review of pipux10’s panel: a click on a corner, then →)', () => {
+  const tabbed = { id: 'tabbed' };
+  const clicked = { id: 'clicked' };
+  const byKeyboard = (el: unknown) => el === tabbed;
+
+  it('a row of choices the keyboard reached takes the arrows (they move the choice)', () => {
+    const keys = vi.fn();
+    keyboardOnly(byKeyboard, keys)({ target: tabbed });
+    expect(keys).toHaveBeenCalledTimes(1);
+  });
+
+  it('one the mouse chose leaves the arrows alone, so they stay Next and Back', () => {
+    const keys = vi.fn();
+    keyboardOnly(byKeyboard, keys)({ target: clicked });
+    expect(keys).not.toHaveBeenCalled();
+  });
+
+  it('a drop-down the mouse chose from lets the focus go; one the keyboard chose from keeps it', () => {
+    const mouse = { blur: vi.fn() };
+    const keyboard = { blur: vi.fn() };
+    letGoAfterPointer(mouse, () => false);
+    letGoAfterPointer(keyboard, (el) => el === keyboard);
+    expect(mouse.blur).toHaveBeenCalledTimes(1);
+    expect(keyboard.blur).not.toHaveBeenCalled();
   });
 });

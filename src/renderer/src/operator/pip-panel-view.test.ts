@@ -98,6 +98,10 @@ describe('Picture in Picture’s panel', () => {
       'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
     );
     expect(tag(page, 'pip-panel-hint')).not.toBe('');
+    // Got it, a button a newcomer can hit: 24 px tall (h-6, WCAG 2.5.8's least), edged in the hint's accent.
+    expect(tag(page, 'pip-panel-hint-ok')).toMatch(
+      /^<button[^>]* class="[^"]*\bh-6\b[^"]*\bborder-accent\b/u,
+    );
     expect(tag(page, 'pip-panel-on')).toBe('');
     expect(page).toContain('Where: press a corner');
     // Each corner and size a choice of its own, the remembered one (bottom right, Medium) chosen.
@@ -140,5 +144,20 @@ describe('Picture in Picture’s panel', () => {
     ])
       expect(tag(page, id), id).toMatch(DISABLED);
     expect(page.split(PRACTICE_LINE).length - 1, 'said once').toBe(1);
+  });
+});
+
+const panelSource = Object.values(
+  import.meta.glob<string>('./PipPanel.tsx', { query: '?raw', import: 'default', eager: true }),
+)[0];
+
+describe('Picture in Picture’s panel and the show’s keys', () => {
+  it('its rows of choices take the arrows only when the keyboard put the focus there (keyboardOnly)', () => {
+    expect(panelSource).toMatch(/onKeyDown=\{keyboardOnly\(\s*isKeyboardFocused,\s*radioKeys\(/u);
+    expect(panelSource?.match(/radioKeys\(/gu)).toHaveLength(1);
+  });
+
+  it('its camera and its picture drop-downs let the focus go after a mouse’s choice', () => {
+    expect(panelSource?.match(/letGoAfterPointer\(e\.target, isKeyboardFocused\)/gu)).toHaveLength(2);
   });
 });

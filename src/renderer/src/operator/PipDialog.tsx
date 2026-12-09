@@ -24,8 +24,10 @@ import {
   rememberedPlace,
   takeOffPip,
   usePipBox,
+  usePipLast,
   usePipUi,
 } from './pip-store';
+import { startKind } from './pip-panel';
 import type { PreviewSource } from './pip-preview';
 import { PipPreview } from './PipPreview';
 
@@ -168,7 +170,11 @@ function PipDialogBody() {
   const allMedia = useMedia((s) => s.media);
   const mediaLoaded = useMedia((s) => s.loaded);
   const chosenRow = useMedia((s) => s.anchorId);
-  const [kind, setKind] = useState<Kind>(() => box?.source.kind ?? 'slides');
+  // What goes in the box: as picked, else the box's, else as the panel starts (startKind: the last put in, a camera, a
+  // picture or video), once the inputs and Media are read. Never The slides by itself (alpha.27, pipux10: the least
+  // expected, the slide going small).
+  const [picked, setKind] = useState<Kind | null>(() => box?.source.kind ?? null);
+  const last = usePipLast((s) => s.kind);
   const [inputId, setInputId] = useState<string | null>(() =>
     box?.source.kind === 'input' ? box.source.inputId : null,
   );
@@ -206,16 +212,21 @@ function PipDialogBody() {
   const media = allMedia.filter(
     (m) => (m.kind === 'image' || m.kind === 'video') && !m.missing && m.unplayable === null,
   );
+  const read = inputs !== null && mediaLoaded;
+  const kind: Kind | null =
+    picked ?? (read ? startKind({ last, inputs: inputs.length, media: media.length }) : null);
   // What is chosen of each kind: as picked, else the Media list's chosen row, else the first there is.
   const input = inputs?.find((i) => i.id === inputId) ?? inputs?.[0] ?? null;
   const picture =
     media.find((m) => m.id === mediaId) ?? media.find((m) => m.id === chosenRow) ?? media[0] ?? null;
   const source: Extract<EngineCommand, { type: 'showPip' }>['source'] | null =
-    kind === 'slides'
-      ? { kind: 'slides' }
-      : kind === 'input'
-        ? input && { kind: 'input', inputId: input.id }
-        : picture && { kind: 'media', mediaId: picture.id };
+    kind === null
+      ? null
+      : kind === 'slides'
+        ? { kind: 'slides' }
+        : kind === 'input'
+          ? input && { kind: 'input', inputId: input.id }
+          : picture && { kind: 'media', mediaId: picture.id };
   // Already in the box: nothing to put up.
   const same =
     box !== null &&
@@ -248,6 +259,7 @@ function PipDialogBody() {
       setProblem(result.message);
       return;
     }
+    usePipLast.setState({ kind: source.kind });
     closePipDialog();
   };
 
@@ -337,6 +349,11 @@ function PipDialogBody() {
               testId="pip-kind"
               columns={2}
             />
+            {kind === null && read && (
+              <p className="text-xs text-muted" data-testid="pip-choose-first">
+                Choose what goes in the box first.
+              </p>
+            )}
             {kind === 'slides' && (
               <p className="text-xs text-muted">
                 The slide as designed, made small. The main picture shows the background and messages without

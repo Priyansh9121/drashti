@@ -106,3 +106,26 @@ export function boxLine(name: string, place: PipPlace, swapped: boolean): string
   const what = swapped ? `${named}, swapped: it is big, the background is small` : named;
   return `${what} · ${placeWords(place)}`;
 }
+
+/**
+ * A row of choices' keys (its corners, sizes and what to show) only when the keyboard put the focus on it
+ * (focus-origin.ts, as useKeymap's Space rule): a choice the mouse made keeps the arrows, Home and End the show's
+ * (alpha.27, review of pipux10's panel: after a click on Top left, → moved the box on the hall's screens and not the
+ * slide). Tabbed to, the arrows move the choice as in any radio group (ui/radio.ts).
+ */
+export function keyboardOnly<E extends { target: unknown }>(
+  byKeyboard: (el: unknown) => boolean,
+  keys: (event: E) => void,
+): (event: E) => void {
+  return (event) => {
+    if (byKeyboard(event.target)) keys(event);
+  };
+}
+
+/**
+ * After a drop-down's choice the mouse made, the drop-down lets the focus go, so the show's keys (which a focused
+ * drop-down keeps, useKeymap isTyping) work again at once; one the keyboard chose from keeps it.
+ */
+export function letGoAfterPointer(el: { blur(): void }, byKeyboard: (el: unknown) => boolean): void {
+  if (!byKeyboard(el)) el.blur();
+}

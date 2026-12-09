@@ -20,6 +20,12 @@ const bar = read(
 const tools = read(
   import.meta.glob<string>('./SetupTools.tsx', { query: '?raw', import: 'default', eager: true }),
 );
+const live = read(
+  import.meta.glob<string>('./PipLive.tsx', { query: '?raw', import: 'default', eager: true }),
+);
+const dialog = read(
+  import.meta.glob<string>('./PipDialog.tsx', { query: '?raw', import: 'default', eager: true }),
+);
 
 const dock = (result: 'applied' | 'queued' | 'ignored') => ({ request: vi.fn(() => result) });
 
@@ -78,5 +84,36 @@ describe('every way in opens the panel', () => {
   it('Tools › Picture in Picture…', () => {
     const open = tools.slice(tools.indexOf('export function openTool'), tools.indexOf("/** A tool's line"));
     expect(open).toMatch(/else if \(item === 'picture-in-picture'\) openPip\(\);/u);
+  });
+});
+
+describe('LIVE’s line while a box is up', () => {
+  const strip = live.slice(live.indexOf('export function PipLiveStrip'), live.indexOf('/** Its edge'));
+
+  it('Pro Mode: Change…, in words, opens the panel (an icon-only gear opening the dialog before)', () => {
+    const at = strip.indexOf('data-testid="live-pip-change"');
+    const change = strip.slice(strip.lastIndexOf('<Button', at), strip.indexOf('</Button>', at));
+    expect(change).toMatch(/onClick=\{\(\) => \{\s*openPip\(\);\s*\}\}/u);
+    expect(change).toContain('Change…');
+    expect(strip).toMatch(/\{pro \? \(\s*<Button/u);
+  });
+
+  it('Simple Mode keeps its gear, opening the dialog, as before', () => {
+    const at = strip.indexOf('data-testid="live-pip-settings"');
+    const gear = strip.slice(strip.lastIndexOf('<IconButton', at), strip.indexOf('/>', at));
+    expect(gear).toContain('onClick={openPipDialog}');
+    expect(gear).toContain('label="Picture in Picture settings"');
+  });
+});
+
+describe('More choices… (the dialog)', () => {
+  it('starts as the panel does, never on The slides by itself', () => {
+    expect(dialog).not.toMatch(/\?\? 'slides'/u);
+    expect(dialog).toMatch(/startKind\(\{ last, inputs: inputs\.length, media: media\.length \}\)/u);
+    expect(dialog).toMatch(/useState<Kind \| null>\(\(\) => box\?\.source\.kind \?\? null\)/u);
+  });
+
+  it('remembers what it put in, so the panel starts on it next', () => {
+    expect(dialog).toMatch(/usePipLast\.setState\(\{ kind: source\.kind \}\);\s*closePipDialog\(\);/u);
   });
 });

@@ -24,7 +24,16 @@ import { usePersistentState } from '../ui/persist';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { openAddInput, useVideoInputs } from '../video-inputs/video-inputs-store';
 import { dispatch } from './actions';
-import { boxLine, PANEL_KINDS, type PanelKind, panelAction, startKind } from './pip-panel';
+import { isKeyboardFocused } from './focus-origin';
+import {
+  boxLine,
+  keyboardOnly,
+  letGoAfterPointer,
+  PANEL_KINDS,
+  type PanelKind,
+  panelAction,
+  startKind,
+} from './pip-panel';
 import {
   openPipDialog,
   placeBox,
@@ -86,7 +95,10 @@ const CHOSEN =
   'border-accent bg-panel-3 font-bold text-fg forced-colors:border-[Highlight] forced-colors:border-2';
 const UNCHOSEN = 'border-field bg-panel-2 text-muted hover:border-muted forced-colors:border-[ButtonText]';
 
-/** A row of choices, one Tab stop, the arrows moving the choice (ui/radio.ts). */
+/**
+ * A row of choices, one Tab stop, the arrows moving the choice (ui/radio.ts) when the keyboard put the focus there
+ * (keyboardOnly): a choice the mouse made leaves the arrows to Next and Back.
+ */
 function Choices<T extends string>({
   label,
   choices,
@@ -115,10 +127,13 @@ function Choices<T extends string>({
       aria-label={label}
       data-testid={testId}
       className={cx('grid gap-1.5', className)}
-      onKeyDown={radioKeys(
-        choices.map((c) => c.id),
-        value ?? first,
-        onChoose,
+      onKeyDown={keyboardOnly(
+        isKeyboardFocused,
+        radioKeys(
+          choices.map((c) => c.id),
+          value ?? first,
+          onChoose,
+        ),
       )}
     >
       {choices.map((c, i) => {
@@ -341,7 +356,7 @@ export function PipPanel() {
             <button
               type="button"
               data-testid="pip-panel-hint-ok"
-              className="shrink-0 font-bold text-accent hover:underline"
+              className="h-6 shrink-0 rounded-md border border-accent bg-panel-2 px-2 text-xs font-bold text-accent hover:bg-panel-3 forced-colors:border-[ButtonText]"
               onClick={() => {
                 setHintDone(true);
               }}
@@ -389,6 +404,7 @@ export function PipPanel() {
                 value={input?.id ?? ''}
                 onChange={(e) => {
                   setInputId(e.target.value);
+                  letGoAfterPointer(e.target, isKeyboardFocused);
                 }}
                 className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
               >
@@ -406,6 +422,7 @@ export function PipPanel() {
               value={picture?.id ?? ''}
               onChange={(e) => {
                 setMediaId(e.target.value);
+                letGoAfterPointer(e.target, isKeyboardFocused);
               }}
               className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
             >
