@@ -32,6 +32,7 @@ import { useLiveHere } from './live-here';
 import { pipMainPlaces, type PipPicture, type PipRun, pipShownFor, pipShowsHere, type PipSlot } from './pip';
 import { PipBox, type PipHolder, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
 import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/safe-areas';
+import { bandSidePx } from './title-safe';
 import { AudienceTimerView } from './AudienceTimer';
 import { HallMessages } from './HallMessages';
 import { CaptionsView } from './CaptionsView';
@@ -105,7 +106,7 @@ export function MessageBanner({
         left: 0,
         right: 0,
         [at]: 0,
-        padding: `${size * 0.5}px ${size}px`,
+        padding: `${String(size * 0.5)}px ${String(bandSidePx(canvas, size))}px`,
         background: 'rgba(0, 0, 0, 0.72)',
         color: '#ffffff',
         fontFamily: LANG_FONT_STACK.default,
