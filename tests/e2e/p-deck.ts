@@ -73,6 +73,8 @@ export interface OutputStartValues {
   operatorShown: number | null;
   /** The operator window said it drew its controls ("Start: operator window drawn at … (…)"). */
   operatorDrawn: number | null;
+  /** Its answer on HEVC said (hevcAnswerSaid): its GPU process had listed its video decoders by then. */
+  hevcAnswered: number | null;
   /** Warm-up ends said for any output (more than one: a reloaded output, or more screens). */
   ends: number;
   /** The watchdog's lines on an output not answering ("Watchdog: output … unresponsive / hung / crashed"). */
@@ -90,6 +92,35 @@ const PAINTED = /^Start: output ".*?" first painted revision \d+ at -?\d+ ms$/u;
 const OPERATOR_SHOWN = /^Start: operator window shown at -?\d+ ms$/u;
 const OPERATOR_DRAWN = /^Start: operator window drawn at -?\d+ ms \(/u;
 const OUTPUT_HUNG = /^Watchdog: output ".*?" (?:unresponsive|hung|crashed)\b/u;
+
+/** How a start's answer on HEVC was said (main/index.ts askHevc), one of HEVC_SAID. */
+export type HevcSaid = 'plays' | 'cannot' | 'untold';
+
+/**
+ * Main's own words for a start's answer on HEVC (main/index.ts askHevc; e2e-p-deck.test.ts checks they are there):
+ * asked in a page of its own once the operator window has loaded, and answered by Chromium only once its GPU process
+ * has listed its video decoders (about 15 s on CI's Mac late in a job: convert/hevc-page.ts). Not asked when a test
+ * gives the answer (DRASHTI_TEST_PLAYS_HEVC without DRASHTI_TEST_HEVC_ANSWER_MS).
+ */
+export const HEVC_SAID: readonly (readonly [HevcSaid, string])[] = [
+  ['plays', 'This computer plays HEVC video'],
+  ['cannot', 'This computer cannot play HEVC video: imports convert it by itself'],
+  ['untold', 'Whether this computer plays HEVC video could not be told'],
+];
+
+function hevcSaidIn(said: string): HevcSaid | null {
+  for (const [kind, words] of HEVC_SAID) if (said === words) return kind;
+  return null;
+}
+
+/** The first answer on HEVC a log copy's `text` says, or null while it says none. */
+export function hevcAnswerSaid(text: string): HevcSaid | null {
+  for (const line of text.split('\n')) {
+    const kind = hevcSaidIn(LINE.exec(line)?.[2] ?? '');
+    if (kind !== null) return kind;
+  }
+  return null;
+}
 
 function toldOf(what: string): WarmUpTold {
   if (what.startsWith('none (stage)')) return 'stage';
@@ -140,6 +171,7 @@ export function outputStartValues(text: string, observedAt: number): OutputStart
     painted: null,
     operatorShown: null,
     operatorDrawn: null,
+    hevcAnswered: null,
     ends: 0,
     outputHung: 0,
     gpuStopped: 0,
@@ -165,6 +197,7 @@ export function outputStartValues(text: string, observedAt: number): OutputStart
     if (values.painted === null && PAINTED.test(said)) values.painted = ms;
     if (values.operatorShown === null && OPERATOR_SHOWN.test(said)) values.operatorShown = ms;
     if (values.operatorDrawn === null && OPERATOR_DRAWN.test(said)) values.operatorDrawn = ms;
+    if (values.hevcAnswered === null && hevcSaidIn(said) !== null) values.hevcAnswered = ms;
     if (OUTPUT_HUNG.test(said)) values.outputHung++;
     if (said.startsWith('A GPU process stopped (')) values.gpuStopped++;
   }
