@@ -36,11 +36,8 @@ export function SteadyRoom({
 }) {
   // Not held: no box of its own (the bar is the column's own row, as before). Held with the bar shown: a row of the
   // bar's height, whatever it now holds. Held with none: out of the column's flow, so a bar shown now waits.
-  const className = !held
-    ? 'contents'
-    : height > 0
-      ? 'shrink-0 overflow-hidden'
-      : 'absolute h-0 overflow-hidden';
+  // RED COPY (never to be picked): held, the room is out of the column's flow whether the bar was shown or not.
+  const className = !held ? 'contents' : 'absolute h-0 overflow-hidden';
   return (
     <div ref={roomRef} className={className} style={held && height > 0 ? { height } : undefined}>
       {children}
