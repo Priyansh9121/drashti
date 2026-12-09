@@ -244,6 +244,8 @@ test('a video this computer cannot draw (FFV1, judged by its header) never plays
     DRASHTI_TEST_AUTO_SCREENS: 'pretend',
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_DISPLAY_CHANGES: '1',
+    // No identity, as the real reading gives a pretend display, and no start waits on it (hall-looks.ts SCREENS).
+    DRASHTI_TEST_DISPLAY_SERIALS: ',',
     DRASHTI_TEST_NO_CONVERT_AT_IMPORT: '1',
   });
   try {
@@ -379,6 +381,8 @@ test('a video only slow to load (served 3 s late, as from a slow disk) is never 
     DRASHTI_TEST_AUTO_SCREENS: 'pretend',
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_DISPLAY_CHANGES: '1',
+    // No identity, as the real reading gives a pretend display, and no start waits on it (hall-looks.ts SCREENS).
+    DRASHTI_TEST_DISPLAY_SERIALS: ',',
   });
   try {
     const win = await operatorPage(app);
