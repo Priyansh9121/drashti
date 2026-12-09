@@ -389,6 +389,18 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   /** R13: how long before its end its turn round to its first frame starts (s): the quicker of its latest landings. */
   const roundEarly = (): number =>
     roundLandings.length > 0 ? Math.min(limits.jumpOver, ...roundLandings) : 0;
+  /**
+   * R13 (review11 H1): the slowest of its latest turns round to its first frame, when that took longer than its jump
+   * point to land (s), else null. Its first turn is timed by nothing (no turn measured yet), so it lands as far behind as
+   * its first frame took; a jump to bring it back would land mid-GOP, the very stall it goes round to its first frame to
+   * miss. Such a turn counts as a slow landing (slowLanding): brought back by speed, never jumped for it, and its next
+   * turn starts early by its jump point. Not aimed by its jumps' landings (seekLead) instead: those decode every frame
+   * from a keyframe, its first frame one (HEVC on CI's Mac: 200-235 ms 10-13 frames in), so it would land well ahead.
+   */
+  const roundLate = (): number | null => {
+    const slowest = roundLandings.length > 0 ? Math.max(...roundLandings) : 0;
+    return slowest > limits.jumpOver ? slowest : null;
+  };
   let framed = false;
   // Held still by its last check (s60-video4k2, options.still).
   let heldStill = false;
@@ -629,7 +641,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // its own jump point (just landed, it is about that far off: another jump would leave it no nearer), and is
     // otherwise brought back by speed, up to SLOW_PICTURE_RATE_CHANGE (SLOW_SMALL_PICTURE_RATE_CHANGE at 1080p or less,
     // S2). A crossfade's easing (ease) goes first.
-    const slow = slowLanding();
+    // A turn round to its first frame that landed later than its jump point counts as one (R13, roundLate).
+    const slow = slowLanding() ?? roundLate();
     const correction = playbackCorrection(
       offset,
       ease ??
