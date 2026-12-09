@@ -1,8 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { deckVideoValues, newestLogCopy, outputStartValues } from '../../tests/e2e/p-deck';
+import {
+  deckVideoValues,
+  HEVC_SAID,
+  hevcAnswerSaid,
+  newestLogCopy,
+  outputStartValues,
+} from '../../tests/e2e/p-deck';
 import { warmUpEndLine, warmUpLine } from './outputs/warm-up-choice';
 import { phaseLine, windowStartLine } from './start-phases';
 import { watchdogLine } from './watchdog';
@@ -26,6 +32,7 @@ describe('P8’s evidence: how the restarted output started, from its log copy (
         windowStartLine({ access: 4000, mode: 4100, keys: 4200, info: 4300, drawn: 4800 }, 0),
       ),
       line('2026-12-09T01:00:11.000Z', warmUpEndLine(OUTPUT, { how: 'cap', ms: 8012, at: 0 })),
+      line('2026-12-09T01:00:15.000Z', 'This computer plays HEVC video'),
       line('2026-12-09T01:00:17.250Z', 'Start: output "Main Hall" first painted revision 7 at 17370 ms'),
       '',
     ].join('\n');
@@ -37,10 +44,11 @@ describe('P8’s evidence: how the restarted output started, from its log copy (
       painted: 17250,
       operatorShown: 4200,
       operatorDrawn: 4900,
+      hevcAnswered: 15000,
       ends: 1,
       outputHung: 0,
       gpuStopped: 0,
-      lines: 7,
+      lines: 8,
     });
   });
 
@@ -101,6 +109,7 @@ describe('P8’s evidence: how the restarted output started, from its log copy (
     expect(read.painted).toBeNull();
     expect(read.operatorShown).toBeNull();
     expect(read.operatorDrawn).toBeNull();
+    expect(read.hevcAnswered).toBeNull();
   });
 
   it('keeps the operator window’s first show and drawing, and no other window’s or phase’s', () => {
@@ -144,6 +153,38 @@ describe('P8’s evidence: how the restarted output started, from its log copy (
       ),
     );
     expect(said).not.toMatch(/Secret|DELL|3840|enabled/u);
+  });
+});
+
+describe('P8’s wait: the relaunched start’s answer on HEVC, its GPU process ready (macp11)', () => {
+  it('says none until a line says the answer, then the first answer said', () => {
+    const before = [
+      line('2026-12-09T01:00:00.000Z', 'Start: operator window loaded at 1385 ms'),
+      line(
+        '2026-12-09T01:00:01.000Z',
+        'The other kinds of HEVC on this computer: Main 10 plays; 4:2:2, 4:4:4 and 12-bit play',
+      ),
+      'This computer plays HEVC video',
+      line('2026-12-09T01:00:02.000Z', 'Asked: This computer plays HEVC video?'),
+    ];
+    expect(hevcAnswerSaid('')).toBeNull();
+    expect(hevcAnswerSaid(before.join('\n'))).toBeNull();
+    for (const [kind, words] of HEVC_SAID) {
+      const level = kind === 'untold' ? 'warn' : 'info';
+      const text = [...before, line('2026-12-09T01:00:15.000Z', words, level)].join('\n');
+      expect(hevcAnswerSaid(text), kind).toBe(kind);
+      expect(outputStartValues(text, 0), kind).toMatchObject({ hevcAnswered: 15000 });
+    }
+    const both = [
+      line('2026-12-09T01:00:15.000Z', 'This computer cannot play HEVC video: imports convert it by itself'),
+      line('2026-12-09T01:00:16.000Z', 'This computer plays HEVC video'),
+    ].join('\n');
+    expect(hevcAnswerSaid(both)).toBe('cannot');
+  });
+
+  it('waits for Main’s own words: each is said in main/index.ts as the wait reads it', () => {
+    const index = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    for (const [kind, words] of HEVC_SAID) expect(index, kind).toContain(`'${words}'`);
   });
 });
 
