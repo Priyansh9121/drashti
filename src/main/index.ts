@@ -3036,6 +3036,11 @@ function start(): void {
   // Read off the main thread (system_profiler on a Mac, PowerShell on Windows), at the start and after every change
   // of the displays, never waited for by the start: until it is read, displays are found as before.
   const noReading = () => Promise.resolve({ ids: new Map<number, string>(), mirroredOnto: [] });
+  // Windows' own reading (PowerShell; a-displayfast, after lower-thirds-studio-backdrop:145): it can hang to its 30 s
+  // limit, so each reading is timed in the log, one gone stale is cut by a later change, and a display plugged in that
+  // the reading cannot change is given its job at once (displaysRead). A Mac, and the tests' stand-in: as before.
+  const windowsReading =
+    process.platform === 'win32' && testSerials === null && testMirroredOnto === '' && autoScreensOn;
   const displayIds = new DisplayIds({
     read:
       testSerials !== null || testMirroredOnto !== ''
@@ -3051,6 +3056,7 @@ function start(): void {
     log: (message) => {
       log.info(message);
     },
+    ...(windowsReading ? { timing: { now: () => performance.now() } } : {}),
   });
   setDisplayIdentities((d) => displayIds.identityOf(d));
   /**
@@ -3796,7 +3802,11 @@ function start(): void {
   });
   /** The displays read again (their own identities), the outputs following, then each one plugged in given its job. */
   const displaysRead = () => {
-    void displayIds.refresh().then(() => {
+    const read = displayIds.refresh();
+    // Windows (a-displayfast): those the reading cannot change given their jobs now, not after it (up to 30 s there).
+    if (windowsReading && db !== null && !quitStarted)
+      autoScreens.checkAtOnce(screenRepo.screens().flatMap((s) => (s.displayKey ? [s.displayKey] : [])));
+    void read.then(() => {
       // Read as Drashti quits (QA24-QUITRACE-1: the start's reading can end after the quit has begun), or after the
       // library has closed: nothing to do.
       if (db === null || quitStarted) return;
