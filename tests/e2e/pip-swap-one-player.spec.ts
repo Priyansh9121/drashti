@@ -90,8 +90,10 @@ interface Watch {
    * no video there that has had its frame), or the player visible outside the places for it.
    */
   bad: string[];
-  /** Frames looked at. */
+  /** Frames looked at, from the first that found the player drawn at its place. */
   frames: number;
+  /** The player found drawn at its place (a frame, not seeking): looked at from then on. */
+  started: boolean;
   /** Set to stop looking. */
   done: boolean;
 }
@@ -187,7 +189,7 @@ async function boxUp(name: string) {
     const v = document.querySelector<HTMLVideoElement>(
       '[data-testid="pip-box"] [data-pip-picture="media"] video',
     );
-    const watch: Watch = { player: v, made: 0, loads: 0, bad: [], frames: 0, done: false };
+    const watch: Watch = { player: v, made: 0, loads: 0, bad: [], frames: 0, started: false, done: false };
     (window as unknown as { __onePlayer: Watch }).__onePlayer = watch;
     for (const type of ['loadstart', 'emptied'])
       v?.addEventListener(type, () => {
@@ -217,13 +219,25 @@ async function boxUp(name: string) {
     };
     const look = () => {
       if (watch.done) return;
+      // From the first frame that finds the player drawn at its place: it has played there, but on a slow screen
+      // (CI's Mac, its 4K decoded in software) it can be finding its place again (seeking) or waiting for data as
+      // the look starts, its last frame shown (pip-swap-one-player:279 on trial5).
+      const p = watch.player;
+      if (!watch.started) {
+        if (p?.isConnected === true && p.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !p.seeking) {
+          pictured.add(p);
+          watch.started = true;
+        } else {
+          requestAnimationFrame(look);
+          return;
+        }
+      }
       watch.frames += 1;
       const t = String(Date.now());
       const box = document.querySelector<HTMLElement>('[data-testid="pip-box"] [data-pip-slot="source"]');
       const main = document.querySelector<HTMLElement>('[data-pip-main="source"]');
       if (seen(box) && !drawn(box)) watch.bad.push(`${t} box`);
       if (seen(main) && !drawn(main)) watch.bad.push(`${t} main`);
-      const p = watch.player;
       if (
         p?.isConnected === true &&
         getComputedStyle(p).visibility !== 'hidden' &&
@@ -234,6 +248,12 @@ async function boxUp(name: string) {
     };
     requestAnimationFrame(look);
   });
+  await expect
+    .poll(() => hall.evaluate(() => (window as unknown as { __onePlayer: Watch }).__onePlayer.started), {
+      timeout: 10_000,
+      message: 'the box’s player drawing its picture in its place, looked at from then on',
+    })
+    .toBe(true);
   expect((await where(hall)).place).toBe('box:source');
   return { app, win, hall, inBox };
 }
