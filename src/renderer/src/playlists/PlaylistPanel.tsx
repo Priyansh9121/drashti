@@ -481,9 +481,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     node.kind === 'repeat'
                       ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
                       : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
-                    // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
-                    // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
-                    node.kind !== 'repeat' && (selectedNodeId === node.id ? ROW_END_ROOM : MORE_ROOM),
+                    node.kind !== 'repeat' && ROW_END_ROOM,
                   )}
                 >
                   <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
@@ -534,13 +532,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 </button>
                 {/* Repeat Slides: Start, or Stop while it goes round, always shown (Session 26d). */}
                 {node.kind === 'repeat' && <RepeatRowButton playlistId={node.id} name={node.name} />}
-                {/* Rename, and Delete as the Delete key does on the row: shown on the chosen row (Tab stops), and
-                    under the mouse there only since alpha.27 (the owner's 9 Dec answer, "Yes, show only ⋯"; Session
-                    26a's rows showed them under the mouse on every row). Both are in the ⋯ menu too. */}
+                {/* Delete, as the Delete key does on the row: shown on the chosen row (a Tab stop) and
+                    under the mouse (Session 26a). */}
                 <RowRename
                   label={`Rename ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
-                  underMouse={false}
                   className={cx('absolute right-[3.75rem]', node.kind === 'repeat' && 'bottom-0.5')}
                   onRename={() => {
                     selectNode(node.id);
@@ -550,7 +546,6 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 <RowDelete
                   label={`Delete ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
-                  underMouse={false}
                   className={cx('absolute right-8', node.kind === 'repeat' && 'bottom-0.5')}
                   onDelete={() => {
                     selectNode(node.id);
@@ -624,12 +619,6 @@ const REPEAT_ROW_END = 'h-7 w-[7.125rem] shrink-0';
  * lead's D2; pr-24 before, 8 px more than they need).
  */
 export const ROW_END_ROOM = 'pr-22';
-
-/**
- * A row not chosen keeps only the mouse's ⋯'s room (from 0.25rem, 28 px: 2rem), as Rename and Delete show on the
- * chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too).
- */
-export const MORE_ROOM = 'pr-8';
 
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
