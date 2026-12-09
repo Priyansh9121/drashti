@@ -160,6 +160,13 @@ const run = async (win: Page, command: EngineCommand) => {
   expect(result.ok).toBe(true);
 };
 
+/**
+ * Wait until a band change's move is over by the engine's clock (the real one: the engine stamps its times), so the
+ * next starts from the lower third's place. One coming while it still moves starts from where it is drawn then (the
+ * A wave), pinned in render/lift-glide.test.ts.
+ */
+const moveOver = (at: number) => expect.poll(() => Date.now(), { intervals: [50] }).toBeGreaterThan(at + 250);
+
 /** The lower third's place: laid out (canvas px from the scene's bottom, by its offsets) and its transform as drawn. */
 const lowerThirdOn = (output: Page) =>
   output.evaluate(() => {
@@ -175,7 +182,7 @@ const lowerThirdOn = (output: Page) =>
     return { bottom: scene.offsetHeight - (top + third.offsetHeight), transform: third.style.transform };
   });
 
-test('a lower third on air moves up out of the standard band’s way as the band comes in and back down as it goes, by the engine’s clock, with reduced motion on the show computer too', async () => {
+test('a lower third on air moves up out of the standard band’s way as the band comes in and back down as it goes (its last message taken off or given a look of its own), by the engine’s clock, with reduced motion on the show computer too', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   try {
@@ -198,10 +205,12 @@ test('a lower third on air moves up out of the standard band’s way as the band
     if (!own) throw new Error('no lower third');
     expect(own.transform).toBe('');
 
+    let went = 0;
     for (const reduced of [false, true]) {
       const id = reduced ? 'glide-reduced' : 'glide-message';
       await output.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
       // The screens' clock held just before the band goes up: the move waits at its start.
+      await moveOver(went);
       await holdClock(app, Date.now());
       await run(win, { type: 'showMessage', message: { id, text: 'Placeholder message' } });
       await expect(output.locator('[data-layer="messages"]')).toHaveCount(1);
@@ -225,11 +234,13 @@ test('a lower third on air moves up out of the standard band’s way as the band
       // had it, and back down by a quarter of a second after the engine says the band went.
       const lifted = await lowerThirdOn(output);
       if (!lifted) throw new Error('no lower third');
+      await moveOver(shownAt);
       await holdClock(app, Date.now());
       await run(win, { type: 'hideMessage', messageId: id });
       await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
       const bandOff = (await engineState(win)).standardBandOff;
       if (bandOff === undefined) throw new Error('no time the band went');
+      went = bandOff;
       await expect.poll(async () => (await lowerThirdOn(output))?.bottom).toBe(own.bottom);
       const going = await lowerThirdOn(output);
       const above = Number(/^translateY\(-([\d.]+)px\)$/.exec(going?.transform ?? '')?.[1]);
@@ -241,6 +252,37 @@ test('a lower third on air moves up out of the standard band’s way as the band
       await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
       await holdClock(app, null);
     }
+
+    // The band's last standard message given a look of its own while up (the A wave): the band has gone, so the lower
+    // third moves back down from when the engine says so, as for Take off, where it cut before.
+    await moveOver(went);
+    await holdClock(app, Date.now());
+    await run(win, { type: 'showMessage', message: { id: 'glide-look', text: 'Placeholder message' } });
+    await expect(output.locator('[data-layer="messages"]')).toHaveCount(1);
+    const bandUp = (await engineState(win)).layers.messages.find((m) => m.id === 'glide-look')?.shownAt;
+    if (bandUp === undefined) throw new Error('no time up');
+    await holdClock(app, bandUp + 250);
+    await expect.poll(async () => (await lowerThirdOn(output))?.bottom ?? 0).toBeGreaterThan(own.bottom);
+    await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
+    const clear = await lowerThirdOn(output);
+    if (!clear) throw new Error('no lower third');
+    const wentBefore = (await engineState(win)).standardBandOff;
+    await moveOver(bandUp);
+    await holdClock(app, Date.now());
+    await run(win, {
+      type: 'showMessage',
+      message: { id: 'glide-look', text: 'Placeholder message', look: { ...DEFAULT_MESSAGE_LOOK } },
+    });
+    await expect.poll(async () => (await engineState(win)).standardBandOff).not.toBe(wentBefore);
+    const lookOff = (await engineState(win)).standardBandOff;
+    if (lookOff === undefined) throw new Error('no time the band went');
+    await expect.poll(async () => (await lowerThirdOn(output))?.bottom).toBe(own.bottom);
+    const lookGoing = await lowerThirdOn(output);
+    const lookAbove = Number(/^translateY\(-([\d.]+)px\)$/.exec(lookGoing?.transform ?? '')?.[1]);
+    expect(Math.abs(lookAbove - (clear.bottom - own.bottom))).toBeLessThanOrEqual(1.5);
+    await holdClock(app, lookOff + 250);
+    await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
+    await holdClock(app, null);
   } finally {
     await app.close();
   }

@@ -6,7 +6,13 @@ import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
 import { DEFAULT_LOWER_THIRD_LOOK, NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
 import { MESSAGE_BAND } from '../../../shared/safe-areas';
 import { holdClock } from './clock';
-import { LIFT_GLIDE_MS, liftGlideFor, liftGlideOffset, liftGlideTransform } from './lift-glide';
+import {
+  LIFT_GLIDE_MS,
+  liftGlideFor,
+  liftGlideHeight,
+  liftGlideOffset,
+  liftGlideTransform,
+} from './lift-glide';
 import { Scene } from './Scene';
 
 /*
@@ -138,5 +144,46 @@ describe('a lower third on air as the standard messages’ band goes', () => {
       distance: 137 - 86.4,
       start: 12_000,
     });
+  });
+});
+
+describe('a lower third still moving as the band comes back or goes again (alpha.27, A wave)', () => {
+  const at = { own: 86.4, shownAt: 1_000 };
+  const down = { off: 9_000, from: 137 };
+  const downGlide = { distance: 86.4 - 137, start: 9_000 };
+  const upGlide = { distance: 137 - 86.4, start: 5_000 };
+
+  it('moves up from where it is drawn when the band comes back before it is down, not from its own height', () => {
+    const back = 9_000 + 100;
+    // On its way down: above its own height then.
+    const drawn = liftGlideHeight(86.4, downGlide, back);
+    expect(drawn).toBeGreaterThan(86.4);
+    expect(drawn).toBeLessThan(137);
+    const glide = liftGlideFor({ ...at, bottom: 137, bandSince: back, down });
+    expect(glide?.start).toBe(back);
+    // Its first frame where the last one had it, no jump down first; at its place a quarter of a second later.
+    expect(liftGlideHeight(137, glide, back)).toBeCloseTo(drawn, 9);
+    expect(liftGlideOffset(glide, back + LIFT_GLIDE_MS)).toBe(0);
+    // A band back once it is down: from its own height, as before.
+    expect(liftGlideFor({ ...at, bottom: 137, bandSince: 9_000 + LIFT_GLIDE_MS, down })).toEqual({
+      distance: 137 - 86.4,
+      start: 9_000 + LIFT_GLIDE_MS,
+    });
+  });
+
+  it('moves down from where it is drawn when the band goes before it is up, not from where the band had it', () => {
+    const off = 5_000 + 100;
+    // On its way up: below where the band had it then.
+    const drawn = liftGlideHeight(137, upGlide, off);
+    expect(drawn).toBeGreaterThan(86.4);
+    expect(drawn).toBeLessThan(137);
+    expect(drawn).toBeCloseTo(137 - liftGlideOffset(upGlide, off), 9);
+    const glide = liftGlideFor({ ...at, bottom: 86.4, bandSince: undefined, down: { off, from: drawn } });
+    expect(liftGlideHeight(86.4, glide, off)).toBeCloseTo(drawn, 9);
+    // Gone as it came: drawn at its own height, so nothing to move.
+    expect(liftGlideHeight(137, upGlide, 5_000)).toBeCloseTo(86.4, 9);
+    // Once up, or with no move: where it is laid out.
+    expect(liftGlideHeight(137, upGlide, 5_000 + LIFT_GLIDE_MS)).toBe(137);
+    expect(liftGlideHeight(137, null, 5_100)).toBe(137);
   });
 });
