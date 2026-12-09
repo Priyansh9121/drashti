@@ -332,7 +332,7 @@ const lowerThird = (name: string): LowerThirdInput => ({
   animation: 'fade-quick',
 });
 
-test('nothing moves as the keys come and go: Help off, Alt held and Help on draw every show control and the Undo line, and what is on them, in place, at 1024 × 645 and 1440 × 820, in Pro and Simple Mode', async () => {
+test('nothing moves as the keys come and go but Clear all’s icon and words, by its key’s room: Help off, Alt held and Help on draw every show control and the Undo line, and what is on them, in place, at 1024 × 645 and 1440 × 820, in Pro and Simple Mode', async () => {
   test.setTimeout(150_000);
   // The Undo line's clock held (its test switch), so it stays while it is measured.
   const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
