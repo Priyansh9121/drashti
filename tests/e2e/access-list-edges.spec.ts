@@ -7,7 +7,9 @@ import { chooseMenuItem, launchApp, operatorPage, operatorReady, windowShowing }
  * - its search field shows the whole of what it says it finds (“Gmail, name, computer or note”), which was cut at
  *   every size, the field a fixed 224 px, while its toolbar stays one row;
  * - the Gmail column's words start where its heading's do, as every other column's: the chosen row's 2 px mark at
- *   its left had put them 2 px further in than their heading.
+ *   its left had put them 2 px further in than their heading;
+ * - Add a Gmail… and Edit note… give the keyboard back to their button as they close, which went to the window's
+ *   body: their field took it by autoFocus before the dialog heard where it came from.
  */
 
 const isList = (p: Page) => p.url().includes('access-list.html');
@@ -104,6 +106,45 @@ test('the Access List’s search says all it finds, its toolbar one row, and the
           Math.abs(cell - heading),
           `${at}: column ${String(i + 1)}’s cells under its heading’s words`,
         ).toBeLessThanOrEqual(0.5);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('the Access List’s Add a Gmail… and Edit note… take the keyboard into their field, and give it back to their button as they close: by Esc and by Cancel', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({}, undefined, { as: 'owner' });
+  try {
+    await operatorReady(await operatorPage(app));
+    await chooseMenuItem(app, 'access-list');
+    const list = await windowShowing(app, isList, 'the Access List');
+    await expect(list.getByTestId('access-table')).toBeVisible({ timeout: 30_000 });
+    const modal = list.locator('[aria-modal="true"]');
+
+    // Add a Gmail…, from the keyboard: its field has the keyboard, and the button has it back after.
+    const add = list.getByTestId('access-add-open');
+    for (const how of ['Esc', 'Cancel'] as const) {
+      await add.focus();
+      await list.keyboard.press('Enter');
+      await expect(modal.getByRole('textbox', { name: 'Gmail' })).toBeFocused();
+      if (how === 'Esc') await list.keyboard.press('Escape');
+      else await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(add, `Add a Gmail… closed by ${how}: the keyboard back on its button`).toBeFocused();
+    }
+
+    // Edit note…, the owner's own row chosen (every row may have a note).
+    await list.locator('[data-testid="access-row"] th button').first().click();
+    const note = list.getByTestId('access-note');
+    for (const how of ['Esc', 'Cancel'] as const) {
+      await note.focus();
+      await list.keyboard.press('Enter');
+      await expect(list.getByTestId('access-note-text')).toBeFocused();
+      if (how === 'Esc') await list.keyboard.press('Escape');
+      else await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(note, `Edit note… closed by ${how}: the keyboard back on its button`).toBeFocused();
     }
   } finally {
     await app.close();
