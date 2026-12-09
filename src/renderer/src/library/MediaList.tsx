@@ -1,6 +1,7 @@
 import { VideoHover } from '../video-analysis/VideoHover';
 import { useListMotion } from '../ui/structure-motion';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { openMarkers } from '../markers/MarkersDialog';
 import type { MediaSummary } from '../../../shared/playlists';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
@@ -27,7 +28,6 @@ import {
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState } from '../ui/States';
-import { useScrolls } from '../ui/scrolls';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, visibleRows } from '../ui/virtual';
 import {
@@ -306,8 +306,30 @@ function MediaFiles({ platform }: { platform: string }) {
   const anchorId = useMedia((s) => s.anchorId);
   const listRef = useRef<HTMLUListElement>(null);
   const [view, setView] = useState({ top: 0, height: 800 });
-  // "No media yet" scrolls in a short room: the keyboard can scroll it then (ui/scrolls.ts).
-  const [emptyBox, emptyScrolls] = useScrolls();
+  // "No media yet" scrolls in a short room: the keyboard can scroll it then (as ui/scrolls.ts's boxes). Decided as it
+  // is laid out, before its first paint and in the same frame as any change of its size, never a task later as
+  // useScrolls's is: a check of the page (axe) run in between finds a scrolling box with nothing to focus (alpha.27,
+  // a slow Mac).
+  const emptyBox = useRef<HTMLDivElement>(null);
+  const [emptyScrolls, setEmptyScrolls] = useState(false);
+  const emptyShown = loaded && media.length === 0;
+  useLayoutEffect(() => {
+    const el = emptyBox.current;
+    if (!emptyShown || !el) return;
+    const scrolls = () => el.scrollHeight > el.clientHeight + 1;
+    setEmptyScrolls(scrolls());
+    const sizes = new ResizeObserver(() => {
+      const now = scrolls();
+      flushSync(() => {
+        setEmptyScrolls(now);
+      });
+    });
+    sizes.observe(el);
+    for (const child of el.children) sizes.observe(child);
+    return () => {
+      sizes.disconnect();
+    };
+  }, [emptyShown]);
   // The chosen row is taller while a playlist is open: Add to playlist has a line under it.
   const playlistOpen = usePlaylistOpen();
   const chosenId = anchorId !== null && marked.includes(anchorId) ? anchorId : null;
@@ -484,7 +506,7 @@ function MediaFiles({ platform }: { platform: string }) {
         </ul>
         {/* Centred as the Presentations tab's "The library is empty" is, from its top when there is no room (alpha.27,
           ui-centre11 a-library: it sat at the top of its room, and the lamp jumped as the tabs changed). */}
-        {loaded && media.length === 0 && (
+        {emptyShown && (
           <div className="absolute inset-0 flex flex-col" data-testid="media-empty">
             {/* As CentredPlace (auto margins centre it while there is room, from its top when there is not), and named,
               reached by the keyboard only while it scrolls: a scrolling box with nothing to focus fails axe's
