@@ -78,7 +78,7 @@ function CameraApp() {
     >
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">Drashti camera</h1>
-        <p className="text-sm text-muted">
+        <p className="text-base text-muted">
           Send this phone or tablet’s picture as a named video input. Its microphone stays off.
         </p>
       </header>
@@ -92,21 +92,21 @@ function CameraApp() {
           aria-label="Your camera preview"
         />
         {!stream && (
-          <p className="absolute inset-0 grid place-items-center p-5 text-center text-sm text-white">
+          <p className="absolute inset-0 grid place-items-center p-5 text-center text-base text-white">
             Camera is off
           </p>
         )}
       </div>
-      <p role="status" aria-live="polite" className="text-sm" data-testid="camera-status">
+      <p role="status" aria-live="polite" className="text-base" data-testid="camera-status">
         {status}
       </p>
       {problem && (
-        <p role="alert" className="rounded-lg border border-line p-3 text-sm">
+        <p role="alert" className="rounded-lg border border-line p-3 text-base">
           {problem}
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1.5 text-sm">
+        <label className="flex flex-col gap-1.5 text-base">
           Camera
           <select
             value={facing}
@@ -118,7 +118,7 @@ function CameraApp() {
             <option value="user">Front camera</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1.5 text-sm">
+        <label className="flex flex-col gap-1.5 text-base">
           Picture size
           <select
             value={quality}
@@ -136,7 +136,7 @@ function CameraApp() {
           type="button"
           disabled={!connected || Boolean(stream) || starting}
           onClick={start}
-          className="min-h-11 flex-1 rounded-lg border border-line bg-accent px-4 py-2 font-bold text-on-accent disabled:opacity-50"
+          className="min-h-11 flex-1 rounded-lg border border-line bg-accent px-4 py-2 text-base font-bold text-on-accent disabled:opacity-50"
         >
           Start camera
         </button>
@@ -144,12 +144,12 @@ function CameraApp() {
           type="button"
           disabled={!stream && !starting}
           onClick={() => client?.stopCamera()}
-          className="min-h-11 flex-1 rounded-lg border border-line bg-panel px-4 py-2 font-bold disabled:opacity-50"
+          className="min-h-11 flex-1 rounded-lg border border-line bg-panel px-4 py-2 text-base font-bold disabled:opacity-50"
         >
           Stop camera
         </button>
       </div>
-      <p className="text-sm text-muted">
+      <p className="text-base text-muted">
         Keep this page open while using the camera. Leaving or hiding it stops the camera. Nothing goes on the
         audience screens until the operator chooses this input.
       </p>
