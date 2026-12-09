@@ -8,8 +8,8 @@ import type { ChatRow } from './chat-view';
  * operator's own on the right, others' on the left with the sender's name above the first of each run, the time under
  * each. Every word from a phone is shown as words (React's text, never HTML), and wraps rather than being cut short.
  * A log for a screen reader: each message says who sent it and when, and a new one is read out as it comes while the
- * section is open. Each has a Delete (alpha.27: for everyone, asked first by the section), shown as the pointer, the
- * keyboard or a screen reader's cursor comes to its message.
+ * section is open. Each has a Delete (alpha.27: for everyone, asked first by the section), always there, faint
+ * (alpha.28), and fully shown as the pointer, the keyboard or a screen reader's cursor comes to its message.
  */
 
 const WRAP = 'break-words whitespace-pre-wrap [overflow-wrap:anywhere]';
@@ -46,10 +46,9 @@ export function ChatList({
       <ol className="flex flex-col gap-1.5">
         {rows.map((r) => (
           // A message with a Delete takes the focus (not a Tab stop) as a screen reader's cursor comes to it (VoiceOver's
-          // and Narrator's move the focus with them), so its Delete shows, as for the keyboard (focus anywhere in it),
-          // before the reader meets it (alpha.27, a-hidden23). NVDA's and JAWS's browse mode move no focus: there it is
-          // still read out see-through. Its ring (the keyboard's only, never a click's) inside it, clear of the log's
-          // scrolling edge.
+          // and Narrator's move the focus with them), so its Delete comes up, as for the keyboard (focus anywhere in it),
+          // before the reader meets it (alpha.27, a-hidden23). Its ring (the keyboard's only, never a click's) inside it,
+          // clear of the log's scrolling edge.
           <li
             key={r.id}
             tabIndex={onDelete ? -1 : undefined}
@@ -74,12 +73,17 @@ export function ChatList({
               {r.text}
             </span>
             <span className="flex items-center justify-end gap-1.5">
+              {/* Always there, faint, never see-through (alpha.28, a28-hidden): NVDA's and JAWS's browse mode, which move
+                  no focus, read out only what can be seen. Faint is the quietest words' colour, 4.5:1 on every surface
+                  in every appearance (appearance/rules.ts), above a control's 3:1; muted under the pointer or with the
+                  focus in its message, the words' own colour under the pointer itself. A contrast theme's colours draw
+                  it whole. */}
               {onDelete && (
                 <button
                   type="button"
                   aria-label={`Delete ${r.mine ? 'your' : `${r.sender}’s`} message of ${r.time}`}
                   title="Delete for everyone"
-                  className="flex h-6 w-6 items-center justify-center rounded text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-panel-3 hover:text-fg focus-visible:opacity-100"
+                  className="flex h-6 w-6 items-center justify-center rounded text-faint group-focus-within:text-muted group-hover:text-muted hover:bg-panel-3 hover:text-fg"
                   onClick={() => {
                     onDelete(r);
                   }}

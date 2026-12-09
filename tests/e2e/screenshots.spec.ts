@@ -4046,7 +4046,7 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
  * "but save the logs"), for the manual's "The chat" (phones.md):
  *   - chat-section: the Chat section open under LIVE, a phone's two messages and the operator's reply, with Chat logs
  *     beside Clear chat in its heading (Pro Mode's);
- *   - chat-delete: a phone's message's Delete (the bin beside its time, shown as the pointer comes), asked first:
+ *   - chat-delete: a phone's message's Delete (the bin beside its time, faint until the pointer comes), asked first:
  *     "Delete this message for everyone?".
  * The phone is a placeholder remote paired at run time (its token never printed); Cancel keeps the message.
  */
