@@ -1,12 +1,34 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LiveState, StreamStatus } from '../../../shared/stream';
+import { OnAirBadges } from './OnAirBadges';
+import type * as StreamStoreModule from './stream-store';
 import { OnAirControls } from './StreamControls';
 
 /*
+ * Rendered to static markup in Node, a Zustand store gives its first state (status null). The stream store is read
+ * here from a plain state the test sets, the same first state otherwise; the rest of the module is the real one.
+ */
+const store = vi.hoisted(() => {
+  const state: {
+    status: StreamStatus | null;
+    profiles: null;
+    panelOpen: boolean;
+    settingsOpen: boolean;
+    error: null;
+  } = { status: null, profiles: null, panelOpen: false, settingsOpen: false, error: null };
+  return { state };
+});
+vi.mock('./stream-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof StreamStoreModule>()),
+  useStream: (select: (state: typeof store.state) => unknown) => select(store.state),
+}));
+
+/*
  * endtail27 (the lead's ruling of 3 Dec 2026, 23:19): while End lets the places take what was encoded before it
- * ('ending'), End the stream… is shown but cannot be pressed again; no new words. On air it can be, as before.
+ * ('ending'), End the stream… is shown but cannot be pressed again. On air it can be, as before. review11 (9 Dec):
+ * meanwhile the state says plainly what is happening, never "Not on air" beside a disabled End.
  */
 
 const status = (state: LiveState): StreamStatus =>
@@ -40,17 +62,44 @@ const render = (state: LiveState) =>
   renderToStaticMarkup(createElement(OnAirControls, { status: status(state) }));
 
 describe('End the stream… while the stream ends (endtail27)', () => {
-  it('R7: is shown but disabled while ending, with today’s words', () => {
+  it('R7: is shown but disabled while ending, and the state says the places are finishing (review11)', () => {
     const markup = render('ending');
     const end = opening(markup, 'end-stream');
     expect(end).toMatch(/\sdisabled=""/u);
     expect(markup).toContain('End the stream…');
     expect(opening(markup, 'stream-live-state')).toBeTruthy();
+    expect(markup).toContain('Ending: letting each place finish its last seconds…');
+    expect(markup).not.toContain('Not on air');
+    expect(markup, 'no Go live while ending').not.toContain('data-testid="go-live"');
+  });
+
+  it('says Not on air when off, beside Go live…', () => {
+    const markup = render('off');
     expect(markup).toContain('Not on air');
+    expect(markup).toContain('data-testid="go-live"');
   });
 
   it('can be pressed on air, as before', () => {
     const end = opening(render('live'), 'end-stream');
     expect(end).not.toMatch(/\sdisabled=""/u);
+  });
+});
+
+describe('ON AIR while the stream ends (review11)', () => {
+  const badges = (state: LiveState) => {
+    store.state.status = status(state);
+    return renderToStaticMarkup(createElement(OnAirBadges));
+  };
+
+  it('stays until the places have their last seconds, and says it is ending', () => {
+    const markup = badges('ending');
+    expect(opening(markup, 'on-air')).toBeTruthy();
+    expect(markup).toContain('On air · ending');
+  });
+
+  it('is On air when live, and gone when off, as before', () => {
+    expect(badges('live')).toContain('>On air<');
+    expect(badges('off')).not.toContain('data-testid="on-air"');
+    store.state.status = null;
   });
 });

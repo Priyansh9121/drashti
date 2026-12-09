@@ -1157,10 +1157,13 @@ export class StreamService {
       if (this.worker !== worker) return;
       this.worker = null;
       this.workerStatus = null;
-      // Gone while its places drained: nothing more can be sent, and it is not started again for that alone.
+      // Gone while its places drained: nothing more can be sent, and it is not started again for that alone. As when
+      // a drain ends (settleWorker), the stream's page is told it no longer captures, and goes if nothing else wants it
+      // (review11: it stayed open, capturing, with no worker).
       if (this.ending) {
         this.endingOver();
-        this.changed();
+        this.contextChanged();
+        this.updateProgram();
       }
       if (this.videoInUse()) {
         // It stopped by itself: start it again with what was wanted.
