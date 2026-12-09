@@ -51,6 +51,13 @@ const FADE_MOST_OFF_MS = 100;
 const OUTGOING_STEADY_MS = 1000;
 /** The mark LIVE sets in round 0's media trace as it asks Next: the decode check counts from it. */
 const S5_NEXT_MARK = 's5-next';
+/**
+ * The stream page drawing as it does with nothing extra on the computer, read over a second: its plain rounds on CI's
+ * Windows drew 70-71 frames in 2.3 s (30 a second, the stream's rate), its gaps 33 ms. Waited for after round 0's media
+ * trace is written (STREAM_RECOVERY_LIMIT_MS at most), before the next round's cut.
+ */
+const STREAM_DRAWS_AGAIN = { ms: 1000, frames: 24, longestMs: 100 };
+const STREAM_RECOVERY_LIMIT_MS = 30_000;
 
 /**
  * QA22-FADE-1 (the owner: "Correct by speed"): each of a fade's two stream sounds, how far it was from its own clock
@@ -278,6 +285,7 @@ test.afterEach(() => {
       Go: 'g',
       crossfade: 'x',
       overtaken: 'o',
+      'stream drawing again after the trace': 'd',
     })[action] ?? (action.startsWith('whole') ? 'w' : '?');
   pEvidencePrint('P1', {
     kind: 'progress',
@@ -633,7 +641,19 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     await recordEngineCrossfades(win);
     // A playlist's own crossfades that went before the test could read their cue: heard, but not asked about. Near the
     // start of the S5_COST line, and each one in its own S5_OVERTAKEN line as it happens, for the gate's reader.
-    const overtakenFades: (EngineFadeSeen & { round: number; step: 'cue' | 'Next' })[] = [];
+    // Next's answer kept with a redo at Next (review11): NO_CHANGE, or a refusal of any other kind, in sight.
+    type NextAnswer = { ok: true; changed: boolean } | { ok: false; error: string; message: string };
+    const overtakenFades: (EngineFadeSeen & {
+      round: number;
+      step: 'cue' | 'Next';
+      next: NextAnswer | null;
+    })[] = [];
+    // How the stream page drew again after round 0's media trace was written: its last second's reading, and the wait.
+    let traceRecovery: {
+      waitedMs: number;
+      polls: number;
+      last: Awaited<ReturnType<typeof frames>> | null;
+    } | null = null;
     const fadeClocks: {
       askedAt: number;
       /** From when the outgoing sound played in step on its clock before Next: where its settled seconds may begin. */
@@ -714,9 +734,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         attempt: for (let tries = 1; ; tries++) {
           await resetToRed();
           const since = Date.now();
-          const overtakenTry = async (overtaken: EngineFadeSeen, step: 'cue' | 'Next') => {
-            overtakenFades.push({ round, step, ...overtaken });
-            console.log('S5_OVERTAKEN ' + JSON.stringify({ round, tries, step, ...overtaken }));
+          const overtakenTry = async (
+            overtaken: EngineFadeSeen,
+            step: 'cue' | 'Next',
+            next: NextAnswer | null = null,
+          ) => {
+            overtakenFades.push({ round, step, next, ...overtaken });
+            console.log('S5_OVERTAKEN ' + JSON.stringify({ round, tries, step, next, ...overtaken }));
             actions.push({ at: Date.now(), round, mode, action: 'overtaken', engineAt: overtaken.at });
             expect(
               tries,
@@ -854,7 +878,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             const own = nexted.ok && nexted.changed ? undefined : fades?.find((f) => f.at >= since);
             if (own) {
               await sampling;
-              await overtakenTry(own, 'Next');
+              await overtakenTry(
+                own,
+                'Next',
+                nexted.ok
+                  ? { ok: true, changed: nexted.changed }
+                  : { ok: false, error: nexted.error, message: nexted.message },
+              );
               continue attempt;
             }
             const automaticAt = fadeBefore?.videoCue?.automatic?.at;
@@ -946,6 +976,37 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             tracing = false;
             traceFiles.push(tracePath);
             await info.attach('s5-drawing-trace.json', { path: tracePath, contentType: 'application/json' });
+            // Writing the trace starves the computer for seconds on CI's Windows (2.3-7.2 s in 48221775238): the stream
+            // stood still meanwhile (its encoder repeating the picture), and the next round's cut, 0.4 s after the
+            // trace's longest write, sent the stream one black frame between its two pictures (frame 1678). The load is
+            // the test's own (a show writes no trace), so the stream page is given it back, by proof, before the next
+            // cut: drawing its frames again at its rate. A cut on a page starved for another reason is the product's to
+            // mend (render/present-wait.ts, alpha.28). The black-frame check below is unchanged.
+            const recoveryFrom = Date.now();
+            const recovery = { polls: 0, last: null as Awaited<ReturnType<typeof frames>> | null };
+            await expect
+              .poll(
+                async () => {
+                  recovery.polls++;
+                  recovery.last = await frames(stream, STREAM_DRAWS_AGAIN.ms);
+                  return (
+                    recovery.last.frames >= STREAM_DRAWS_AGAIN.frames &&
+                    recovery.last.longest <= STREAM_DRAWS_AGAIN.longestMs
+                  );
+                },
+                {
+                  message: `the stream page draws again at its rate after round 0's media trace was written (the trace's recovery), before the next round's cut, within ${String(STREAM_RECOVERY_LIMIT_MS / 1000)} s`,
+                  timeout: STREAM_RECOVERY_LIMIT_MS,
+                  intervals: [0],
+                },
+              )
+              .toBe(true);
+            traceRecovery = {
+              waitedMs: Date.now() - recoveryFrom,
+              polls: recovery.polls,
+              last: recovery.last,
+            };
+            actions.push({ at: Date.now(), round, mode, action: 'stream drawing again after the trace' });
           }
           samples.push({
             round,
@@ -1226,6 +1287,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     const report = {
       runner,
       overtakenFades,
+      traceRecovery,
       system:
         process.platform === 'win32'
           ? 'two-core Windows, software drawing and decode'
