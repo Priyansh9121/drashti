@@ -591,6 +591,9 @@ const SceneBody = memo(function SceneBody({
                   off={state.timerOff}
                   timers={state.timers}
                   canvas={canvas}
+                  // In a corner, clear of the band of standard messages along its edge.
+                  lift={lowerThirds ? 0 : standardBand}
+                  drop={lowerThirds ? standardBand : 0}
                 />
                 {/* The band along the bottom: messages with the standard look, as every message was before. */}
                 {standard.length > 0 && (
