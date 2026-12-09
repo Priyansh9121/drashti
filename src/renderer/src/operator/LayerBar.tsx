@@ -239,29 +239,16 @@ function LayerClear({
 }
 
 /**
- * Clear all's insides: its icon (from 1280 px) and its words in the middle of the button, its key at the end of the room
- * (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's audit: its see-through
- * key kept its room after the words, which sat 13 to 14 px left of the middle). The key is out of the flow (OFF_KEY),
- * as a cover's off; the room holds it on both sides of the words (ClearAllRoom), so it never meets them.
+ * Clear all's insides: its icon (from 1280 px), its words and its key. At rest its words stand in the middle of the
+ * button, and with Help on or Alt held they make room for the key, as a lit clear's (alpha.27, the owner's "i still see
+ * a lot of UI mis-center in the app", 9 Dec; ui-live11's audit: its see-through key kept its room after the words,
+ * which sat 13 to 14 px left of the middle). help/help.css takes the hidden key out of the flow; the room is the look
+ * with its key (ui-live11's pass 2: a room holding the key on both sides of the words took the 10 px the bar's ? needs
+ * at 1008 px with Help on, and Wallpaper and Black-out went past the window's edge).
  */
 function ClearAllLook({ keyText }: { keyText: string }) {
   return (
     <>
-      <BarIcon shape={Eraser} />
-      <span>Clear all</span>
-      {keyText !== '' && <Kbd className={OFF_KEY}>{keyText}</Kbd>}
-    </>
-  );
-}
-
-/**
- * The room Clear all takes (its unseen copy): its key's room before its icon and words as well as after them, so the
- * words stand in the middle with the key and a gap clear on each side; Put it back's copy holds its own.
- */
-function ClearAllRoom({ keyText }: { keyText: string }) {
-  return (
-    <>
-      {keyText !== '' && <Kbd>{keyText}</Kbd>}
       <BarIcon shape={Eraser} />
       <WordsAndKey words="Clear all" keyText={keyText} />
     </>
@@ -340,7 +327,7 @@ function CoverButton({
 }
 
 /**
- * A cover's key while it is off, and Clear all's: out of the flow, at the end of the room inside the bar button's
+ * A cover's key while it is off: out of the flow, at the end of the room inside the bar button's
  * padding (px-2, px-2.5 from 1280 px), centred up and down, where a key in the flow ends (a cover's on look's), so a
  * cover's key does not move as it goes on or off. No transform (nothing promoted: help.css).
  */
@@ -580,7 +567,7 @@ export function LayerBar({
             Put it back, so neither moves what follows it (clearroom). */}
         <span className={ROOM} data-bar-room="clear-all">
           <Unseen className="font-semibold">
-            <ClearAllRoom keyText={key('clearAll')} />
+            <ClearAllLook keyText={key('clearAll')} />
           </Unseen>
           <Unseen>
             <PutBackLook />

@@ -28,6 +28,16 @@
 }
 
 /*
+ * Clear all the same (alpha.27, ui-live11's pass 2): at rest its hidden key is out of the flow, so its icon and words
+ * stand in the middle of the button (its padding is even already); with Help on or Alt held the key comes back and the
+ * words make room for it. Its room is the look with its key once, so the bar keeps the room its ? needs at 1008 px.
+ * Put it back, in the same room, has no key.
+ */
+:root[data-keys-hidden] [data-bar-room='clear-all'] > button > kbd {
+  position: absolute;
+}
+
+/*
  * In forced colours (a contrast theme) the system paints every edge, ground and word its own, so Help's pressed look
  * (an edge, a ground and a word colour) would match its look off: pressed, it takes the theme's highlight, as the
  * chosen tab has its own mark there (app.css).

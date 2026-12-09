@@ -27,11 +27,22 @@ describe("a lit clear's words in the middle at rest (help.css)", () => {
   it('takes its hidden key out of the flow, and does nothing else to it', () => {
     expect(rules.find((r) => r.selector === `${LIT} > kbd`)?.body).toBe('position: absolute;');
   });
+  it('takes Clear all’s hidden key out of the flow too, its button’s alone (never its room’s unseen copies)', () => {
+    // ui-live11's pass 2: Clear all's room the look with its key once (its words in the middle at rest, as a lit
+    // clear's); a direct child of the shown button, so the aria-hidden copies beside it keep theirs in the flow.
+    expect(
+      rules.find((r) => r.selector === ":root[data-keys-hidden] [data-bar-room='clear-all'] > button > kbd")
+        ?.body,
+    ).toBe('position: absolute;');
+    expect(rules.filter((r) => r.selector.includes("[data-bar-room='clear-all']"))).toHaveLength(1);
+  });
   it('keeps the key see-through and in the button, as every hidden key', () => {
     const hidden = rules.find((r) => r.selector.startsWith(':root[data-keys-hidden] :is(button'));
     expect(hidden?.body).toBe('opacity: 0;');
     // Never out of the name (visibility, display) and never in time (a transition or an animation).
-    for (const rule of rules.filter((r) => r.selector.includes('[data-clear-room]')))
+    for (const rule of rules.filter((r) =>
+      /\[data-clear-room\]|\[data-bar-room='clear-all'\]/u.test(r.selector),
+    ))
       expect(rule.body).not.toMatch(/visibility|display|transition|animation|transform|will-change/u);
   });
 });
