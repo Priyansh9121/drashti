@@ -101,3 +101,37 @@ test('in a contrast theme (forced colours) the Stream panel’s sound meter stil
   expect(paint.fill, 'the level, in the theme’s highlight').toBe(highlight);
   await app.close();
 });
+
+test('in a contrast theme (forced colours) the Stream panel shows which layout is chosen: its edge 2 px in the theme’s highlight, the other’s 1 px in another colour, and nothing in either moves (ui-top11’s A pass: the two looked the same before)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  const panel = await openStream(app, win);
+  await win.emulateMedia({ forcedColors: 'active' });
+  const highlight = await systemColour(win, 'Highlight');
+  const choices = await panel
+    .locator('[role="radiogroup"][aria-label="What the stream shows"] [role="radio"]')
+    .evaluateAll((radios) =>
+      radios.map((el) => {
+        const s = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        const words = el.querySelector('span span')?.getBoundingClientRect();
+        return {
+          chosen: el.getAttribute('aria-checked') === 'true',
+          width: s.borderTopWidth,
+          colour: s.borderTopColor,
+          // Where its words sit in it.
+          at: words ? [words.left - box.left, words.top - box.top] : null,
+        };
+      }),
+    );
+  expect(choices).toHaveLength(2);
+  const chosen = choices.find((c) => c.chosen);
+  const other = choices.find((c) => !c.chosen);
+  expect(chosen?.width, 'the chosen one’s edge').toBe('2px');
+  expect(chosen?.colour, 'in the theme’s highlight').toBe(highlight);
+  expect(other?.width, 'the other’s edge').toBe('1px');
+  expect(other?.colour, 'in another colour').not.toBe(chosen?.colour);
+  for (const i of [0, 1])
+    expect(chosen?.at?.[i] ?? -1, 'its words where the other’s are').toBeCloseTo(other?.at?.[i] ?? -2, 1);
+  await app.close();
+});
