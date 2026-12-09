@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 /*
- * Every dialog's footer in one look (alpha.27, ui-dialogs11's second pass: the owner's "fix all UI issues"). Cancel or
- * Close is the same edged button in each, beside the main action. Until alpha.27 four dialogs drew Cancel or Close as a
- * ghost (no edge) and the timer's look pushed its Cancel to the far left, away from Save.
+ * Every dialog's footer in one order and one look (alpha.27, ui-dialogs11's second pass: the owner's "fix all UI
+ * issues"). Cancel or Close is the same edged button in each, beside the main action and before it; the main action
+ * comes last, at the right. Until alpha.27 four dialogs drew Cancel or Close as a ghost (no edge), the timer's look
+ * pushed its Cancel to the far left, away from Save, and Combine videos put Close after Combine.
  * Read from the code as text: each footer={…} and the buttons in it, in their order.
  */
 
@@ -97,6 +98,22 @@ describe('dialog footers: one order and one look', () => {
         .filter((b) => leave(b) && (b.variant === 'ghost' || b.mrAuto))
         .map((b) => `${f.at}: ${b.words} (${b.variant}${b.mrAuto ? ', mr-auto' : ''})`),
     );
+    expect(odd).toEqual([]);
+  });
+
+  it('the main action comes last, after Cancel or Close', () => {
+    const odd = footers.flatMap((f) => {
+      const primaries = f.buttons.filter((b) => b.variant === 'primary');
+      // One main action (a wizard draws a different footer at each step: several, each alone in its step).
+      if (primaries.length !== 1) return [];
+      const main = f.buttons.indexOf(primaries[0] as FooterButton);
+      const wrong: string[] = [];
+      if (main !== f.buttons.length - 1)
+        wrong.push(`${f.at}: ${f.buttons.map((b) => b.words || '?').join(' | ')} (the main action not last)`);
+      const cancel = f.buttons.findIndex((b) => leave(b) && b.variant !== 'primary');
+      if (cancel > main) wrong.push(`${f.at}: ${f.buttons[cancel]?.words} after the main action`);
+      return wrong;
+    });
     expect(odd).toEqual([]);
   });
 });
