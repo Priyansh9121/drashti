@@ -288,17 +288,34 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
   await app.close();
 });
 
+/** The page's room, for a failure's message: the window, and the root's view of what it scrolls (CSS px). */
+const pageRoom = (win: Page) =>
+  win.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    return `window ${String(innerWidth)} × ${String(innerHeight)}, root ${String(root.clientWidth)} × ${String(root.clientHeight)} of ${String(root.scrollWidth)} × ${String(root.scrollHeight)}`;
+  });
+
 /**
  * A dialog's header: where each of its controls is, the ? or its held room among them (CSS px), with the dialog at
- * rest. A side panel arrives sliding in from 8 px to the right (transient-motion.css), so its own arrival is finished
- * first: on CI's Mac the compositor can stall while the stream's page warms up, holding the arrival at its first frame
- * for longer than a still read waits, and every place was read 8 px to the right with Help off (a27 fallback run
- * 48242112638).
+ * rest. A side panel arrives sliding in from 8 px to the right (transient-motion.css), so the read waits for its own
+ * arrival to finish, and fails if it never does: on CI's Mac the compositor can stall while the stream's page warms
+ * up, holding the arrival at its first frame for longer than a still read waits, and every place was read 8 px to the
+ * right with Help off (a27 fallback run 48242112638).
  */
 const headerPlaces = async (dialog: Locator) => {
-  await dialog.evaluate((panel) => {
-    for (const arrival of panel.getAnimations()) arrival.finish();
+  const arriving = await dialog.evaluate(async (panel) => {
+    const arrivals = panel.getAnimations();
+    const ended = Promise.all(arrivals.map((a) => a.finished.catch(() => undefined))).then(() => true);
+    const late = new Promise<false>((resolve) => setTimeout(() => resolve(false), 15_000));
+    if (await Promise.race([ended, late])) return [];
+    return arrivals
+      .filter((a) => a.playState !== 'finished')
+      .map(
+        (a) =>
+          `${a instanceof CSSAnimation ? a.animationName : 'an animation'} ${a.playState} at ${String(a.currentTime)}`,
+      );
   });
+  expect(arriving, 'the panel has arrived (its slide in finished) within 15 s').toEqual([]);
   return dialog
     .locator('header')
     .first()
@@ -337,6 +354,7 @@ test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar
       () => headerPlaces(dialog),
       `${topic}: its panel settled, Help off`,
     );
+    const roomOff = await pageRoom(win);
     await dialog.getByRole('button', { name: close }).click();
     await expect(dialog).toHaveCount(0);
     // Help on: its ? where its room was, nothing else in the header moved, and none in the top bar.
@@ -345,9 +363,15 @@ test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar
     await win.getByTestId(opener).click();
     await expect(ask).toBeVisible();
     await expect(ask).toHaveAccessibleName(`What is this? ${help.title}`);
+    const on = await settledRead(
+      win,
+      size,
+      () => headerPlaces(dialog),
+      `${topic}: its panel settled, Help on`,
+    );
     expect(
-      await settledRead(win, size, () => headerPlaces(dialog), `${topic}: its panel settled, Help on`),
-      `${topic}: Help on, nothing in its panel's header moved`,
+      on,
+      `${topic}: Help on, nothing in its panel's header moved (Help off: ${roomOff}; on: ${await pageRoom(win)})`,
     ).toEqual(off);
     await expect(win.getByTestId('app-header').locator('[data-what-is-this]')).toHaveCount(0);
     // One click: the manual over the panel (a dialog over a dialog), the keyboard in it, at its chapter, its feature
