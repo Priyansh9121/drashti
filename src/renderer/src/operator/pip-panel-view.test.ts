@@ -94,10 +94,16 @@ describe('Picture in Picture’s panel', () => {
     expect(tag(page, 'pip-panel-kind-slides')).toContain('aria-checked="false"');
     expect(tag(page, 'pip-panel-show')).not.toMatch(DISABLED);
     expect(page).toContain('Show on the screens');
-    expect(page).toContain(
-      'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
-    );
+    // The first time the line under Show says what to do, with Got it (alpha.27 A: the hint folded into the line); its
+    // usual words (pip-panel.test.ts) come back after Got it or the first box.
     expect(tag(page, 'pip-panel-hint')).not.toBe('');
+    expect(page.indexOf('data-testid="pip-panel-hint"')).toBeGreaterThan(
+      page.indexOf('data-testid="pip-panel-line"'),
+    );
+    expect(page.indexOf('data-testid="pip-panel-hint-ok"')).toBeGreaterThan(
+      page.indexOf('data-testid="pip-panel-hint"'),
+    );
+    expect(page).not.toContain('Not on the screens yet');
     // Got it, a button a newcomer can hit: 24 px tall (h-6, WCAG 2.5.8's least), edged in the hint's accent.
     expect(tag(page, 'pip-panel-hint-ok')).toMatch(
       /^<button[^>]* class="[^"]*\bh-6\b[^"]*\bborder-accent\b/u,
@@ -120,9 +126,10 @@ describe('Picture in Picture’s panel', () => {
     expect(page).toContain('Placeholder camera · bottom right, Medium');
     expect(tag(page, 'pip-panel-swap')).not.toMatch(DISABLED);
     expect(tag(page, 'pip-section-take-off')).toContain('aria-label="Take off Picture in Picture"');
-    // What is in the box chosen: no button to put it up again, and no hint.
+    // What is in the box chosen: no button to put it up again, no hint, and no line (On the screens now says it).
     expect(tag(page, 'pip-panel-show')).toBe('');
     expect(tag(page, 'pip-panel-hint')).toBe('');
+    expect(tag(page, 'pip-panel-line')).toBe('');
     expect(page).toContain('Where: moves it on the screens at once');
     expect(page).toContain('Size: changes it at once');
   });
@@ -280,5 +287,40 @@ describe('Picture in Picture’s panel, compact first part (alpha.27 A, S/drafts
     const page = html();
     expect(tag(page, 'pip-panel-show')).toBe('');
     expect(tag(page, 'pip-panel-pick')).toContain('class="space-y-2"');
+  });
+});
+
+describe('Picture in Picture’s panel, short words (alpha.27 A, the owner’s yes)', () => {
+  it('the tiles show Camera, Picture and Slides, their full names heard and in the tooltip', () => {
+    const page = html();
+    expect(tag(page, 'pip-panel-kind-media')).toContain('aria-label="Picture or video"');
+    expect(tag(page, 'pip-panel-kind-media')).toContain(
+      'title="Picture or video: From Media in the Library.',
+    );
+    expect(tag(page, 'pip-panel-kind-slides')).toContain('aria-label="The slides"');
+    const kinds = page.slice(
+      page.indexOf('data-testid="pip-panel-kind"'),
+      page.indexOf('data-testid="pip-panel-pick"'),
+    );
+    expect(kinds.match(/<span[^>]*>([^<]*)<\/span>/gu)?.map((m) => m.replace(/<[^>]+>/gu, ''))).toEqual([
+      'Camera',
+      'Picture',
+      'Slides',
+    ]);
+  });
+
+  it('a box up: On the screens now is one row, its heading heard, Swap and Take off by short words', () => {
+    withBox(BOX);
+    const page = html();
+    expect(tag(page, 'pip-panel-on')).toMatch(/class="flex items-center gap-1\.5 /u);
+    expect(page).toContain('<span class="sr-only">On the screens now: </span>');
+    expect(tag(page, 'pip-panel-on-line')).toContain('title="Placeholder camera · bottom right, Medium"');
+    expect(tag(page, 'pip-panel-on-line')).toMatch(/\btruncate\b/u);
+    expect(tag(page, 'pip-panel-swap')).toContain('aria-label="Swap big and small"');
+    const swap = page.slice(
+      page.indexOf('data-testid="pip-panel-swap"'),
+      page.indexOf('</button>', page.indexOf('data-testid="pip-panel-swap"')),
+    );
+    expect(swap).toMatch(/>Swap$/u);
   });
 });
