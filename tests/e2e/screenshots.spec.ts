@@ -3493,9 +3493,18 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await part(win, 'manual-more-tools', [dock]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
-  await openSection(win, 'picture-in-picture');
-  await win.getByTestId('pip-open').click();
-  await dialogShot('pip-dialog', 'manual-pip');
+  // Picture in Picture's panel beside LIVE (alpha.27, pipux10), as a newcomer meets it: opened along the bottom, with
+  // a picture chosen under What to show small, Show on the screens and its line, then Where and Size. Nothing is put
+  // up, so the hall is never touched and the first-time hint shows.
+  await win.setViewportSize({ width: 1280, height: 1100 });
+  await win.getByTestId('bar-pip').click();
+  const pipPanel = win.getByTestId('pip-panel');
+  await expect(pipPanel).toBeVisible();
+  await pipPanel.getByTestId('pip-panel-kind-media').click();
+  await expect(pipPanel.getByTestId('pip-panel-show')).toBeEnabled();
+  await toTop();
+  await part(win, 'manual-pip', [live]);
+  await win.setViewportSize({ width: 1280, height: 720 });
   await openSection(win, 'qr-code');
   await win.getByTestId('qr-code-open').click();
   const qr = win.getByTestId('qr-dialog');
