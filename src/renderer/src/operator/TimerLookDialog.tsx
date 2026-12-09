@@ -83,9 +83,7 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
       bodyClassName="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
       footer={
         <>
-          <Button variant="ghost" className="mr-auto" onClick={onClose}>
-            Cancel
-          </Button>
+          <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={() => void save()}>
             Save
           </Button>
