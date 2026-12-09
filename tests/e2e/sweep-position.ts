@@ -177,6 +177,13 @@ export interface FadeInput {
    * it read none: the recording's clock is anchored so the heard sound matches it there.
    */
   settledMs: number | null;
+  /**
+   * The engine moment from which the outgoing sound plays on the clock its `offset` reads (ms), when that is later than
+   * the start of its settled seconds: its settled seconds are read from then only. CI's Mac (S5's third crossfade, rc3
+   * and rc4): a round's reset moved the same background 2.6 s back to 0 just before Next, and its seconds before that
+   * jump, on its old clock, anchored the recording 67 ms or 2.6 s off.
+   */
+  steadyFrom?: number;
 }
 
 export interface HeardSound {
@@ -289,14 +296,14 @@ export function heardFades(
     const coarse = f.at + f.durationMs / 2 - ((stretch.from + stretch.to) / 2) * 1000;
     let firstSampleAt = coarse,
       settled: number[] = [];
+    // Never from before the outgoing sound's own last jump: its clock says nothing of where it was then.
+    const settledFrom = Math.max(f.askedAt - settledFromMs, f.steadyFrom ?? -Infinity);
     for (let round = 0; round < 2; round++) {
       const anchor = firstSampleAt;
       settled = readings
         .filter((r) => {
           const at = anchor + r.t * 1000;
-          return (
-            at >= f.askedAt - settledFromMs && at <= f.askedAt - settledToMs && heardIn(r, outgoing.band, 1)
-          );
+          return at >= settledFrom && at <= f.askedAt - settledToMs && heardIn(r, outgoing.band, 1);
         })
         .map((r) =>
           outgoing.offset(
@@ -306,7 +313,7 @@ export function heardFades(
         );
       if (settled.length < 10)
         return {
-          error: `the outgoing sound’s settled seconds before the ask are not in the recording (${String(settled.length)} readings)`,
+          error: `the outgoing sound’s settled seconds before the ask are not in the recording (${String(settled.length)} readings${f.steadyFrom !== undefined && f.steadyFrom > f.askedAt - settledFromMs ? `, steady from ${String(Math.round(f.askedAt - f.steadyFrom))} ms before it` : ''})`,
         };
       firstSampleAt = anchor + (quantile(settled, 0.5) - (f.settledMs ?? 0));
     }
