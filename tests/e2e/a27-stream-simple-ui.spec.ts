@@ -192,3 +192,86 @@ test('in a contrast theme (forced colours) a playlist row’s count keeps 4 px f
   ).toBeGreaterThanOrEqual(3.5);
   await app.close();
 });
+
+test('a playlist row whose name ends in “…” shows its whole name on keyboard focus, only then: Simple Mode at 1024 × 645, the chosen row with Rename and Delete (ui-top11’s A pass, the lead’s M1: its name was “Sab…”, whole only in its title under the pointer)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const long = 'Placeholder Ravi Sabha with a longer name';
+  const short = 'Placeholder';
+  await win.evaluate(
+    async (names) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const name of names) {
+        const made = await d.playlists.create(name, null, false);
+        if (!made.ok) throw new Error(made.message);
+      }
+    },
+    [long, short],
+  );
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  /** The tip with exactly this name (Rename's and Delete's have their own, on the keyboard's focus). */
+  const tip = (name: string) =>
+    win.locator('[role="tooltip"]').filter({ has: win.getByText(name, { exact: true }) });
+  const row = (name: string) =>
+    win
+      .getByTestId('playlist-node')
+      .filter({ has: win.getByTestId('playlist-node-name').getByText(name, { exact: true }) });
+  /** Its name ends in "…", and the keyboard's focus is on the row itself. */
+  const state = (name: string) =>
+    row(name).evaluate((el) => {
+      const words = el.querySelector('[data-testid="playlist-node-name"]');
+      return {
+        cut: words instanceof HTMLElement && words.scrollWidth > words.clientWidth,
+        focused: document.activeElement === el && el.matches(':focus-visible'),
+      };
+    });
+  const settled = () =>
+    win.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              done();
+            });
+          });
+        }),
+    );
+  // Chosen with the pointer: Rename and Delete beside it, its name cut, and no tip (the pointer has its title).
+  await row(long).click();
+  await expect(row(long)).toHaveAttribute('aria-current', 'true');
+  await expect.poll(async () => (await state(long)).cut, 'the chosen row’s name ends in “…”').toBe(true);
+  await expect(row(long).getByTestId('playlist-node-name')).toHaveAttribute('title', long);
+  await row(long).focus();
+  await settled();
+  await expect(tip(long)).toHaveCount(0);
+  // From the keyboard: Tab to its Rename and back.
+  await win.keyboard.press('Tab');
+  await expect(row(long)).not.toBeFocused();
+  await win.keyboard.press('Shift+Tab');
+  await expect.poll(async () => (await state(long)).focused).toBe(true);
+  await expect(tip(long)).toHaveCount(1);
+  await expect(tip(long)).toBeVisible();
+  const box = await tip(long).boundingBox();
+  expect(box, 'the tip').not.toBeNull();
+  expect(box?.x ?? -1, 'in the window').toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0), 'in the window').toBeLessThanOrEqual(CI_WINDOW.width);
+  // Off it, to Rename: gone.
+  await win.keyboard.press('Tab');
+  await expect(row(long)).not.toBeFocused();
+  await expect(tip(long)).toHaveCount(0);
+  // A row whose name is whole has none, from the keyboard too.
+  const order = await win.getByTestId('playlist-node-name').allTextContents();
+  const towards = order.indexOf(short) > order.indexOf(long) ? 'Tab' : 'Shift+Tab';
+  for (let i = 0; i < 8 && !(await state(short)).focused; i++) await win.keyboard.press(towards);
+  expect(await state(short), 'the short name: whole, the keyboard on its row').toEqual({
+    cut: false,
+    focused: true,
+  });
+  await settled();
+  await expect(tip(short)).toHaveCount(0);
+  await expect(tip(long)).toHaveCount(0);
+  await app.close();
+});

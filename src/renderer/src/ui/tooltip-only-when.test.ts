@@ -133,7 +133,8 @@ function draw() {
     hooks.at = 0;
     tree = Tooltip(props);
     const drawn = nodes(tree);
-    const wrapper = drawn.find((p) => p.onPointerEnter);
+    // Its wrapper: the one with focus's handler, which a tooltip for the keyboard only has too (pointer false).
+    const wrapper = drawn.find((p) => p.onFocus);
     if (wrapper?.ref) wrapper.ref.current = anchor;
     const shown = drawn.find((p) => p.role === 'tooltip');
     tipRef = shown?.ref ?? tipRef;
@@ -147,7 +148,7 @@ function draw() {
       }
   } while (redrawn());
 }
-const wrapper = () => nodes(tree).find((p) => p.onPointerEnter) ?? {};
+const wrapper = () => nodes(tree).find((p) => p.onFocus) ?? {};
 const open = () => nodes(tree).some((p) => p.role === 'tooltip');
 // The pointer on its button.
 const onButton = { clientX: 236, clientY: 416 };
@@ -265,10 +266,46 @@ describe('a tooltip shown only while its onlyWhen holds (rail review N6)', () =>
   });
 });
 
+describe('a tooltip for the keyboard only (pointer false: a playlist row’s whole name where it ends in “…”, alpha.27)', () => {
+  it('takes nothing from the pointer, opens on the keyboard’s focus while its onlyWhen holds, and gives that its box', () => {
+    const given: unknown[] = [];
+    props = {
+      ...props,
+      pointer: false,
+      fill: true,
+      onlyWhen: (at) => {
+        given.push(at);
+        return wordsHidden;
+      },
+    };
+    draw();
+    expect(wrapper().onPointerEnter).toBeUndefined();
+    expect(wrapper().onPointerMove).toBeUndefined();
+    expect(wrapper().onPointerLeave).toBeUndefined();
+    // It fills the row it is in, as the row's button does (w-full), not inline at its own width.
+    expect(wrapper().className).toBe('flex min-w-0 flex-1');
+    focus();
+    expect(open()).toBe(true);
+    expect(given.at(-1)).toBe(anchor);
+    widen();
+    expect(open()).toBe(false);
+  });
+
+  it('stays shut while its onlyWhen does not hold (the whole name in view)', () => {
+    wordsHidden = false;
+    props = { ...props, pointer: false, fill: true };
+    draw();
+    focus();
+    expect(open()).toBe(false);
+  });
+});
+
 describe('a tooltip with no onlyWhen (every other tooltip)', () => {
   it('watches nothing and is unchanged: shown after its moment, gone its grace after the pointer leaves', () => {
     props = { content: 'Next track', children: button('Next track') };
     draw();
+    // Inline at its own width, as before.
+    expect(wrapper().className).toBe('inline-flex');
     hover();
     expect(open()).toBe(true);
     expect(Resize.all).toHaveLength(0);
