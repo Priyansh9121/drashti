@@ -36,6 +36,7 @@ import { ChevronLeft, ChevronRight, Film } from '../ui/icons';
 
 /**
  * A line's number and parts, with a middle dot between them that a screen reader skips, reading a comma instead.
+ * The dot holds to the word before it (a no-break space), so a line that wraps never starts with "·".
  * `lang`: the PDF's, giving each part its own lang attribute (by its script in a mixed PDF); none: the lang around it.
  * The PDF's own words, never offered for a browser's translation.
  */
@@ -46,7 +47,7 @@ export function FlowLineWords({ line, lang }: { line: FlowLine; lang?: SabhaFlow
       <span lang={of(line.no)}>{line.no}</span>
       {line.parts.map((part, i) => (
         <span key={i}>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">{'\u00a0· '}</span>
           <span className="sr-only">, </span>
           <span lang={of(part)}>{part}</span>
         </span>

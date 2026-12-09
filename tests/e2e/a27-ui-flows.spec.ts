@@ -457,6 +457,82 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s
   }
 });
 
+/**
+ * Each middle dot of a flow line inside `root` (Now, Next up, a row) that starts a line: one on a lower line than the
+ * last letter before it. And how many of the lines wrap at all, so a size where none wraps proves nothing.
+ */
+function dotsStartingLines(roots: Element[]): { dots: number; wrapped: number; alone: string[] } {
+  const visible = (n: Node) => !!n.textContent?.trim() && !n.parentElement?.closest('.sr-only');
+  const rectAt = (n: Node, at: number) => {
+    const range = document.createRange();
+    range.setStart(n, at);
+    range.setEnd(n, at + 1);
+    return [...range.getClientRects()].find((r) => r.height > 0.5) ?? null;
+  };
+  let dots = 0;
+  let wrapped = 0;
+  const alone: string[] = [];
+  for (const root of roots) {
+    const texts: Node[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (visible(n)) texts.push(n);
+    const tops = new Set<number>();
+    for (const n of texts) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 0.5) tops.add(Math.round(r.top));
+    }
+    if (tops.size > 1) wrapped += 1;
+    for (const [i, n] of texts.entries()) {
+      const at = n.textContent?.indexOf('·') ?? -1;
+      if (at < 0 || !n.parentElement?.closest('[aria-hidden="true"]')) continue;
+      dots += 1;
+      const before = texts[i - 1];
+      const end = before?.textContent?.trimEnd().length ?? 0;
+      const dot = rectAt(n, at);
+      const last = before && end > 0 ? rectAt(before, end - 1) : null;
+      if (!dot || !last) alone.push(`a dot in "${root.textContent ?? ''}" has no box`);
+      else if (dot.top - last.top > dot.height / 2)
+        alone.push(`"${root.textContent?.replace(/\s+/gu, ' ') ?? ''}" starts a line with its dot`);
+    }
+  }
+  return { dots, wrapped, alone };
+}
+
+test('the Sabha flow: a wrapped line never starts with its middle dot (Now, Next up and the rows)', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
+    // Now on the first item, so Now has a line of its own as well as Next up.
+    await panel.getByTestId('flow-next-button').click();
+    await expect(panel.getByTestId('flow-now')).toContainText('·');
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      const got = await panel.evaluate((space, fn) => {
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of dotsStartingLines
+        const check = new Function(`return ${fn}`)() as typeof dotsStartingLines;
+        return check([
+          ...space.querySelectorAll(
+            '[data-testid="flow-now"], [data-testid="flow-next"], [data-testid="flow-row"]',
+          ),
+        ]);
+      }, dotsStartingLines.toString());
+      const at = `at ${String(s.width)}`;
+      expect(got.dots, `the dots found ${at}`).toBeGreaterThanOrEqual(10);
+      // At the least width the narrow rows wrap, the case this pins.
+      if (s.width === 1024) expect(got.wrapped, `lines that wrap ${at}`).toBeGreaterThan(0);
+      expect(got.alone, at).toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 /** How many lines `text`'s words take inside `el` (the lines their glyph boxes sit on). */
 function linesOf(el: Element, text: string): number {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
