@@ -130,6 +130,9 @@ export function MessageBanner({
 }
 
 const FULL = { position: 'absolute', inset: 0 } as const;
+
+/** Room between the standard messages' band and a lower third above it: a share of the picture's height. */
+const BAND_GAP = 0.02;
 /** The Wallpaper's picture coming, after a clear: drawn already, out of sight until it has come (Q60-31 (3)). */
 const FULL_UNSEEN = { position: 'absolute', inset: 0, visibility: 'hidden' } as const;
 
@@ -583,6 +586,10 @@ const SceneBody = memo(function SceneBody({
                   off={state.lowerThirdOff}
                   canvas={canvas}
                   place={matte === null ? place : 'stream'}
+                  // Clear of the band of standard messages along the bottom, a little above it.
+                  lift={
+                    !lowerThirds && standardBand > 0 ? standardBand + Math.round(canvas.height * BAND_GAP) : 0
+                  }
                 />
                 {/* A timer for the audience (Session 55, Part 15): over what is up, or over the wallpaper. */}
                 <AudienceTimerView
