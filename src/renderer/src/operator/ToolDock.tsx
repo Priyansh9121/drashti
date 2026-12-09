@@ -74,11 +74,13 @@ export function ToolDock({
   const lastHeaderClosedRoot = useRef<ToolId | null>(null);
   // LiveColumn's verdict, in the render that makes it, so the dock never lays out for the other one (live-standing.ts).
   const standing = useLiveStanding();
-  // Whether the drawer scrolls now (ui/scrolls.ts): standing, it scrolls on its own, and with nothing focusable in it
-  // (no tool open, its line alone) no key could reach it (axe's scrollable-region-focusable, B's gate on the Mac at
-  // 1024 × 645, alpha.27). So it takes the keyboard, with a name, only while it scrolls, as the chat's box does.
+  // Whether the drawer scrolls now (ui/scrolls.ts): standing, it scrolls on its own. With no tool open its line alone is
+  // in it, nothing focusable, so no key could reach it (axe's scrollable-region-focusable, B's gate on the Mac at
+  // 1024 × 645, alpha.27): then it takes the keyboard, with a name, while it scrolls, as the chat's box does. An open
+  // tool brings its own stops (its header's button first), which scroll it as they take focus, and axe asks no more:
+  // a stop of its own there would be one Tab too many (focus-keeper.spec, A's trial5 on the Mac).
   const [watchDrawer, drawerScrolls] = useScrolls();
-  const drawerKeys = standing && drawerScrolls;
+  const drawerKeys = standing && drawerScrolls && selected === null;
   const chosen = useSimpleFeatures((s) => s.chosen);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
@@ -231,9 +233,7 @@ export function ToolDock({
           data-testid="tool-drawer-scroll"
           data-live-whole-box=""
           role={drawerKeys ? 'group' : undefined}
-          aria-label={
-            drawerKeys ? (selected === null ? 'No tool open' : TOOL_BY_ID[selected].name) : undefined
-          }
+          aria-label={drawerKeys ? 'No tool open' : undefined}
           tabIndex={drawerKeys ? 0 : undefined}
           // Its focus ring inside its own edge, as the empty panels' boxes: the column round it would cut one drawn out.
           className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
