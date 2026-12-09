@@ -74,22 +74,25 @@ import { Tooltip } from '../ui/Tooltip';
  * takes the box off (hidePip: the box alone, never the picture, the background or the sound), its name saying so.
  * Lower Thirds opens their studio, its one window (Session 55, Part 16), where they are made, shown and hidden. Each
  * shows its words at every width (alpha.27, the owner on 9 Dec: "give full name rather than just symbols"): below
- * 1440 px on two lines in small type, with no icon ("Picture in / Picture", "Lower / Thirds"; one line in a row would
- * not fit from 1008 px), and its icon and words in one line from 1440 px (its icon alone below 1440 px before).
+ * 1280 px on two lines in small type, with no icon ("Picture in / Picture", "Lower / Thirds"; one line in a row would
+ * not fit from 1008 px), and its icon and words in one line from 1280 px, as the bar's other buttons take their icons
+ * (its icon alone below 1440 px before; from 1440 until a-opener1280, when at 1280 to 1439 px they stood on two lines
+ * beside ~190 px of empty bar: one line takes 176 px more, so at 1280 with Help on the bar keeps ~20 px, more than
+ * 1008's 15; a25-ui2-bar-spacing.spec.ts).
  * Picture in Picture's room holds the wider of its two looks, so going up or coming off moves nothing (clearroom). The
  * practice show leaves the real box alone: there it only opens the window, as the Tools menu does, where nothing that
  * reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and says why (lower-thirds-store
  * openStudio): the studio's Show and Hide work the hall's screens.
  */
 
-/** The openers' words: two lines in small type below 1440 px (each line its own, OpenerLook), one line from 1440 px. */
-const OPENER_WORDS = 'text-center max-[1440px]:text-xs max-[1440px]:leading-3.5';
+/** The openers' words: two lines in small type below 1280 px (each line its own, OpenerLook), one line from 1280 px. */
+const OPENER_WORDS = 'text-center max-[1280px]:text-xs max-[1280px]:leading-3.5';
 /**
- * An opener's one shape: the bar's 32 px tall, its words on two lines below 1440 px, 4 px inside its edge there (the
- * bar with Help on, its ? too, fits from 1008 px), its icon and words from 1440.
+ * An opener's one shape: the bar's 32 px tall, its words on two lines below 1280 px, 4 px inside its edge there (the
+ * bar with Help on, its ? too, fits from 1008 px), its icon and words from 1280.
  */
 const OPENER =
-  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1440px]:px-1';
+  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1280px]:px-1';
 
 /** Simple Mode's clears beside its Clear all (Session 56), in the order of their keys (F2, F3, F5). */
 const SIMPLE_CLEARS: readonly ClearedLayer[] = ['slide', 'background', 'audio'];
@@ -335,17 +338,17 @@ function CoverButton({
 export const OFF_KEY = 'absolute inset-y-0 right-2 my-auto h-fit min-[1280px]:right-2.5';
 
 /**
- * An opener's insides: its words, each of `lines` a line of its own below 1440 px (read and copied as one line, a
- * space between them); its icon before them from 1440 px, the words in one line.
+ * An opener's insides: its words, each of `lines` a line of its own below 1280 px (read and copied as one line, a
+ * space between them); its icon before them from 1280 px, the words in one line.
  */
 function OpenerLook({ icon, lines }: { icon: Icon; lines: readonly string[] }) {
   const IconShape = icon;
   return (
     <>
-      <IconShape size={15} aria-hidden="true" className="shrink-0 max-[1440px]:hidden" />
+      <IconShape size={15} aria-hidden="true" className="shrink-0 max-[1280px]:hidden" />
       <span className={OPENER_WORDS}>
         {lines.map((line, i) => (
-          <span key={line} className="max-[1440px]:block">
+          <span key={line} className="max-[1280px]:block">
             {i === 0 ? line : ` ${line}`}
           </span>
         ))}
@@ -354,22 +357,22 @@ function OpenerLook({ icon, lines }: { icon: Icon; lines: readonly string[] }) {
   );
 }
 
-/** Picture in Picture's words, Take off's, and Lower Thirds': the lines each takes below 1440 px. */
+/** Picture in Picture's words, Take off's, and Lower Thirds': the lines each takes below 1280 px. */
 const PIP_LINES = ['Picture in', 'Picture'] as const;
 const TAKE_OFF_LINES = ['Take off'] as const;
 const LOWER_THIRDS_LINES = ['Lower', 'Thirds'] as const;
 /**
- * Take off's room for its dot, beside its words at every width: 14 px from 1440 px, 12 px below it (its words in
+ * Take off's room for its dot, beside its words at every width: 14 px from 1280 px, 12 px below it (its words in
  * small type there; a width's rule, as the opener's own px-1 there is one and would win over a plain pr).
  */
-const DOT_ROOM = 'pr-3.5 max-[1440px]:pr-3';
+const DOT_ROOM = 'pr-3.5 max-[1280px]:pr-3';
 /**
- * Take off lit, its icon and words in the middle from 1440 px (alpha.27, ui-live11's pass 2: 2 px left of the middle at
+ * Take off lit, its icon and words in the middle from 1280 px (alpha.27, ui-live11's pass 2: 2 px left of the middle at
  * 1920, padded 10 at the start and 14 at the dot's end): its start padding the dot's room too, on the shown button
- * alone, so the room's unseen copies keep theirs and nothing beside it moves. Below 1440 px it keeps 4 at the start:
+ * alone, so the room's unseen copies keep theirs and nothing beside it moves. Below 1280 px it keeps 4 at the start:
  * there its words centred would meet the dot (at 1008 px they would end where it begins), so they stand beside it.
  */
-const LIT_EVEN = 'pl-3.5 max-[1440px]:pl-1';
+const LIT_EVEN = 'pl-3.5 max-[1280px]:pl-1';
 
 /**
  * Picture in Picture (alpha.27, items 11 and 4): with no box up, opens its window to choose and put one up; with the
