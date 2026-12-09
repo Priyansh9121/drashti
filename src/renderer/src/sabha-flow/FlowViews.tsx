@@ -108,7 +108,12 @@ export function FlowReadList({
   }, [now]);
   // The row with the keyboard: its buttons (or its ⋯) are Tab stops (a playlist row's chosen one).
   const [focused, setFocused] = useState<number | null>(null);
-  const [menu, setMenu] = useState<{ label: string; at: MenuPlace; entries: MenuEntry[] } | null>(null);
+  const [menu, setMenu] = useState<{
+    index: number;
+    label: string;
+    at: MenuPlace;
+    entries: MenuEntry[];
+  } | null>(null);
   // A row removed from the keyboard or its menu: the keyboard goes to the row now in its place (or the last, or Add
   // item), once the shorter list is drawn. A removal refused leaves the keyboard where it is.
   const refocus = useRef<{ at: number; count: number } | null>(null);
@@ -131,6 +136,7 @@ export function FlowReadList({
   const openMenu = (index: number, at: MenuPlace) => {
     if (!edits) return;
     setMenu({
+      index,
       label: `Item ${flow.items[index]?.no ?? ''}`,
       at,
       entries: rowMenu({ ...edits, onRemove: removeHere }, index),
@@ -198,6 +204,10 @@ export function FlowReadList({
               onBlur={
                 edits
                   ? (e) => {
+                      // Into its own menu (its ⋯, a right-click, Shift+F10): the row keeps its buttons, so the menu
+                      // can give the keyboard back to the ⋯ that opened it (a hidden button takes no focus).
+                      if (e.relatedTarget instanceof Element && e.relatedTarget.closest('[role="menu"]'))
+                        return;
                       if (!e.currentTarget.contains(e.relatedTarget)) setFocused((f) => (f === i ? null : f));
                     }
                   : undefined
@@ -317,7 +327,13 @@ export function FlowReadList({
           label={menu.label}
           entries={menu.entries}
           onClose={() => {
+            const at = menu.index;
             setMenu(null);
+            // Once the menu has given the keyboard back: the row's buttons go if it went elsewhere (a click outside).
+            requestAnimationFrame(() => {
+              const row = box.current?.querySelector(`li[data-index="${String(at)}"]`);
+              if (!row?.contains(document.activeElement)) setFocused((f) => (f === at ? null : f));
+            });
           }}
         />
       )}
