@@ -1,0 +1,256 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
+import {
+  closeLibrary,
+  launchApp,
+  NO_PLACEHOLDERS,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+} from './helpers';
+import { KIRTAN, PICTURE, PLAYLIST, setUpPlaceholderShow, WELCOME } from './placeholder-show';
+import { openPanel } from './sabha-flow';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+/*
+ * The middle's places lined up (alpha.27, ui-centre11, the owner's "i still see a lot of UI mis-center in the app" of 9
+ * Dec). Measured on rc6: Start here's drawn parts (the lamp's stem to step 3) sat 14 px under the middle's centre, the
+ * 72 px lamp drawn 28 px down its box; at 1024 × 645 its steps' words were squeezed to two to four lines beside their
+ * buttons; a presentation's slides' heading with an Arrangement ended its name "Placehold…" at 1280 × 720 with the ⋯
+ * menu alone on a second row (at 1024 × 645 on a third); the Sabha flow's "No Sabha flow yet" sat at its panel's top;
+ * the open playlist's timing line began under its icon, 22 px left of its name; and a chosen row's trash sat on its
+ * name's line, 7.5 px above its live dot and picture. Each is pinned here, by what is
+ * drawn (a lamp's strokes, not its box), in Black (the appearance does not move any of it).
+ */
+
+const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
+const SIZES = [
+  CI_WINDOW,
+  { width: 1280, height: 720 },
+  OWNERS_WINDOW,
+  { width: 1920, height: 1080 },
+] as const;
+const at = (size: { width: number; height: number }) => `${String(size.width)} × ${String(size.height)}`;
+
+/** Laid out after a size change: three frames, then every animation finished. */
+async function laidOut(win: Page): Promise<void> {
+  await win.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      }),
+  );
+  await settled(win);
+}
+
+/**
+ * Where a place's drawn parts sit in what can be seen of it: their middle against the place's (up and down, and across),
+ * and whether the place scrolls (then its top must be in sight instead). A lamp's strokes count by their geometry and
+ * half their width; its wisp of smoke (gone once the place has arrived) does not count.
+ */
+const drawnIn = (win: Page, placeId: string) =>
+  win.evaluate((id) => {
+    const place = document.querySelector(`[data-testid="${id}"]`);
+    if (!place) throw new Error(`no ${id}`);
+    const p = place.getBoundingClientRect();
+    const top = Math.max(p.top, 0);
+    const bottom = Math.min(p.bottom, window.innerHeight);
+    let inkTop = Infinity;
+    let inkBottom = -Infinity;
+    let inkLeft = Infinity;
+    let inkRight = -Infinity;
+    for (const el of place.querySelectorAll('path, h2, p, li, button')) {
+      if (el.classList.contains('lamp-wisp') || getComputedStyle(el).display === 'none') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 && r.height < 1) continue;
+      const half =
+        el instanceof SVGGeometryElement
+          ? (Number.parseFloat(getComputedStyle(el).strokeWidth || '0') *
+              (el.ownerSVGElement?.getScreenCTM()?.a ?? 1)) /
+            2
+          : 0;
+      inkTop = Math.min(inkTop, r.top - half);
+      inkBottom = Math.max(inkBottom, r.bottom + half);
+      inkLeft = Math.min(inkLeft, r.left - half);
+      inkRight = Math.max(inkRight, r.right + half);
+    }
+    return {
+      down: (inkTop + inkBottom) / 2 - (top + bottom) / 2,
+      across: (inkLeft + inkRight) / 2 - (p.left + p.right) / 2,
+      scrolls: place.scrollHeight > place.clientHeight + 1,
+      topInSight: inkTop >= top - 0.5,
+    };
+  }, placeId);
+
+/** Each Start here step: its title on one line, and its button beside its words or wholly under them. */
+const stepsLaidOut = (win: Page) =>
+  win.getByTestId('start-step').evaluateAll((steps) =>
+    steps.map((step) => {
+      const title = step.querySelector('span.block.font-medium');
+      const button = step.querySelector('button')?.getBoundingClientRect();
+      const words = title?.parentElement?.getBoundingClientRect();
+      if (!title || !button || !words) throw new Error('a step without its title, words or button');
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const lines = new Set(
+        [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
+      ).size;
+      const beside = Math.abs(button.top + button.height / 2 - (words.top + words.height / 2)) <= 0.5;
+      const under = button.top >= words.bottom - 0.5;
+      return { title: title.textContent, titleLines: lines, placed: beside || under };
+    }),
+  );
+
+test('Start here: what is drawn is centred in the middle where it fits, from its top where it does not; its steps’ titles on one line, their buttons beside or under their words', async () => {
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(win.getByTestId('start-here')).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    const drawn = await drawnIn(win, 'start-here');
+    if (drawn.scrolls) expect.soft(drawn.topInSight, `${at(size)}: its top in sight`).toBe(true);
+    else {
+      // Rc6: 14 px low at 1280 × 720 and 1920 × 1080.
+      expect
+        .soft(Math.abs(drawn.down), `${at(size)}: centred up and down (${drawn.down.toFixed(1)} px)`)
+        .toBeLessThanOrEqual(1);
+      expect.soft(Math.abs(drawn.across), `${at(size)}: centred across`).toBeLessThanOrEqual(1);
+    }
+    // Rc6 at 1024 × 645: "Make this week’s / playlist" and "The screens set / themselves" on two lines.
+    for (const step of await stepsLaidOut(win)) {
+      expect.soft(step.titleLines, `${at(size)}: “${step.title}” on one line`).toBe(1);
+      expect.soft(step.placed, `${at(size)}: “${step.title}”'s button beside or under its words`).toBe(true);
+    }
+  }
+  // The Sabha flow with no PDF chosen: its empty place centred in the panel's body, as the Library's is in its own
+  // (rc6: 175 px above the middle, at the body's top). By its box: its icon's strokes sit 1.4 px down their own box.
+  const panel = await openPanel(win);
+  await expect(panel.getByTestId('flow-empty')).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    const [body, empty] = await Promise.all([
+      panel.getByTestId('sabha-flow-body').boundingBox(),
+      panel.getByTestId('flow-empty').boundingBox(),
+    ]);
+    if (!body || !empty) throw new Error('the flow panel’s body or its empty place is not drawn');
+    const off = empty.y + empty.height / 2 - (body.y + body.height / 2);
+    if (empty.height > body.height)
+      expect
+        .soft(empty.y, `${at(size)}: the flow's empty place, its top in sight`)
+        .toBeGreaterThanOrEqual(body.y - 0.5);
+    else
+      expect
+        .soft(Math.abs(off), `${at(size)}: the flow's empty place centred (${off.toFixed(1)} px)`)
+        .toBeLessThanOrEqual(1);
+  }
+  await app.close();
+});
+
+/** The slides' heading: how many rows its parts take, its name cut or not, Edit slides and ⋯ on one row. */
+const slidesHeading = (win: Page) =>
+  win
+    .getByTestId('slide-grid')
+    .locator('[data-strip]')
+    .first()
+    .evaluate((strip) => {
+      const middles = [...strip.querySelectorAll('h2, button, select, label')]
+        .map((p) => p.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+        .map((r) => Math.round(r.top + r.height / 2));
+      const name = strip.querySelector('h2 [title]') ?? strip.querySelector('h2');
+      const edit = strip.querySelector('[data-testid="edit-slides"]')?.getBoundingClientRect();
+      const menu = strip.querySelector('[data-testid="presentation-menu"]')?.getBoundingClientRect();
+      if (!name || !edit || !menu) throw new Error('the heading without its name, Edit slides or ⋯');
+      const s = strip.getBoundingClientRect();
+      return {
+        rows: new Set(middles).size,
+        nameCut: name.scrollWidth > name.clientWidth + 1,
+        editAndMenu: Math.abs(edit.top + edit.height / 2 - (menu.top + menu.height / 2)),
+        menuInside: menu.right <= s.right + 0.5 && menu.left >= s.left - 0.5,
+      };
+    });
+
+test('a presentation’s slides’ heading with an Arrangement: its name whole where there is room, Edit slides and ⋯ never apart; the open playlist’s timing line under its name', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpPlaceholderShow(win);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  const sheet = await openLibrary(win);
+  await sheet.getByTestId('presentation-row').filter({ hasText: KIRTAN }).first().click();
+  await closeLibrary(win);
+  const grid = win.getByTestId('slide-grid');
+  await expect(grid.getByRole('heading', { level: 2 })).toHaveText(KIRTAN);
+  await expect(grid.getByTestId('arrangement')).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    const heading = await slidesHeading(win);
+    // Rc6 at 1280 × 720: "Placehold…", the ⋯ menu alone on a second row.
+    expect.soft(heading.editAndMenu, `${at(size)}: Edit slides and ⋯ on one row`).toBeLessThanOrEqual(0.5);
+    expect.soft(heading.menuInside, `${at(size)}: ⋯ inside the heading`).toBe(true);
+    if (size.width >= 1280) expect.soft(heading.nameCut, `${at(size)}: “${KIRTAN}” whole`).toBe(false);
+    // At most two rows where there is room for the name beside its View; three only at CI's 1024 (name, Arrangement,
+    // Edit slides with ⋯).
+    expect
+      .soft(heading.rows, `${at(size)}: the heading's rows`)
+      .toBeLessThanOrEqual(size.width >= 1280 ? 2 : 3);
+  }
+  // The full HD window: one row, as before.
+  expect((await slidesHeading(win)).rows).toBe(1);
+
+  // A presentation without one (middle-help.spec.ts's case): still one row at CI's window.
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const again = await openLibrary(win);
+  await again.getByTestId('presentation-row').filter({ hasText: WELCOME }).first().click();
+  await closeLibrary(win);
+  await expect(grid.getByRole('heading', { level: 2 })).toHaveText(WELCOME);
+  await laidOut(win);
+  expect.soft((await slidesHeading(win)).rows, `${at(CI_WINDOW)}: ${WELCOME}'s heading on one row`).toBe(1);
+
+  // The open playlist: its timing line starts under its name (rc6: under its icon, 22 px to the left).
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await expect(win.getByTestId('playlist-totals')).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    const [totals, title] = await Promise.all([
+      win.getByTestId('playlist-totals').boundingBox(),
+      win.getByTestId('playlist-title').boundingBox(),
+    ]);
+    expect
+      .soft(Math.abs((totals?.x ?? 0) - (title?.x ?? -9)), `${at(size)}: the timing line under the name`)
+      .toBeLessThanOrEqual(0.5);
+  }
+  // A row chosen and up (one click puts the picture up): its trash on the row's middle, with its live dot and picture
+  // (rc6: on the name's line, 7.5 px above them in its two-line row). In the list; the grid and cards keep the corner.
+  const pictureRow = win
+    .getByTestId('open-playlist')
+    .locator('[data-item-row]')
+    .filter({ has: win.getByTestId('playlist-item').filter({ hasText: PICTURE }) });
+  await pictureRow.getByTestId('playlist-item').click();
+  await expect(pictureRow.getByTestId('playlist-item')).toHaveAttribute('data-live', 'true');
+  await expect(pictureRow.getByTestId('row-delete')).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    const [row, trash] = await Promise.all([
+      pictureRow.getByTestId('playlist-item').boundingBox(),
+      pictureRow.getByTestId('row-delete').boundingBox(),
+    ]);
+    if (!row || !trash) throw new Error('the picture row or its trash is not drawn');
+    const off = trash.y + trash.height / 2 - (row.y + row.height / 2);
+    expect
+      .soft(Math.abs(off), `${at(size)}: the trash on the row's middle (${off.toFixed(1)} px)`)
+      .toBeLessThanOrEqual(0.5);
+    expect
+      .soft(trash.x + trash.width, `${at(size)}: the trash inside its row`)
+      .toBeLessThanOrEqual(row.x + row.width + 0.5);
+  }
+  await app.close();
+});
