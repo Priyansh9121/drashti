@@ -1,0 +1,144 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PipLayer } from '../../../shared/engine/state';
+import { initialEngineState } from '../../../shared/engine/state';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import type { VideoInput } from '../../../shared/video-inputs';
+import type * as EngineStore from '../engine/engine-store';
+import { useEngine } from '../engine/engine-store';
+import type * as LibraryStore from '../library/library-store';
+import { useMedia } from '../library/library-store';
+import type * as PracticeStore from '../practice/practice-store';
+import { usePractice } from '../practice/practice-store';
+import type * as InputsStore from '../video-inputs/video-inputs-store';
+import { useVideoInputs } from '../video-inputs/video-inputs-store';
+import { PRACTICE_LINE } from './pip-panel';
+import { PipPanel } from './PipPanel';
+
+// Read the stores' current state in server rendering, where Zustand normally uses its initial snapshot.
+const { now } = vi.hoisted(() => ({
+  now: <T extends { getState: () => unknown }>(hook: T) =>
+    Object.assign(
+      (selector: (state: ReturnType<T['getState']>) => unknown) => selector(hook.getState() as never),
+      hook,
+    ),
+}));
+vi.mock('../engine/engine-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof EngineStore>();
+  return { ...actual, useEngine: now(actual.useEngine) };
+});
+vi.mock('../library/library-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof LibraryStore>();
+  return { ...actual, useMedia: now(actual.useMedia) };
+});
+vi.mock('../practice/practice-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof PracticeStore>();
+  return { ...actual, usePractice: now(actual.usePractice) };
+});
+vi.mock('../video-inputs/video-inputs-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof InputsStore>();
+  return { ...actual, useVideoInputs: now(actual.useVideoInputs) };
+});
+// The preview draws stills of the screens: not what these tests look at.
+vi.mock('./PipPreview', () => ({ PipSectionPreview: () => null }));
+
+/*
+ * Picture in Picture's panel beside LIVE as it is drawn (alpha.27, pipux10): what a first-time volunteer sees, the box
+ * up, and the practice show (rc4 review 9: nothing that reaches the hall can be pressed, one line saying why).
+ * Placeholder names only.
+ */
+
+const CAMERA = { id: 'in-1', name: 'Placeholder camera' } as VideoInput;
+const BOX: PipLayer = {
+  source: { kind: 'input', inputId: 'in-1', name: 'Placeholder camera', device: 'fake' },
+  place: DEFAULT_PIP_PLACE,
+  swapped: false,
+  shownAt: 1,
+};
+
+function withBox(pip: PipLayer | null): void {
+  const state = initialEngineState();
+  useEngine.setState({ state: { ...state, layers: { ...state.layers, pip } }, rev: 0 });
+}
+
+const g = globalThis as { window?: unknown };
+let before: unknown;
+
+beforeEach(() => {
+  before = g.window;
+  g.window = { drashti: {} };
+  withBox(null);
+  usePractice.setState({ on: false });
+  useVideoInputs.setState({ inputs: [CAMERA], chosenId: null });
+  useMedia.setState({ media: [], loaded: true });
+});
+
+afterEach(() => {
+  g.window = before;
+});
+
+const html = () => renderToStaticMarkup(createElement(PipPanel));
+/** The disabled attribute itself (not a class name's disabled: variant). */
+const DISABLED = /\sdisabled=""/u;
+/** The opening tag of the element with this test id. */
+const tag = (markup: string, testId: string) => {
+  const at = markup.indexOf(`data-testid="${testId}"`);
+  return at < 0 ? '' : markup.slice(markup.lastIndexOf('<', at), markup.indexOf('>', at) + 1);
+};
+
+describe('Picture in Picture’s panel', () => {
+  it('a first time with a camera: the camera chosen, Show on the screens to press, the hint, nothing on the screens', () => {
+    const page = html();
+    expect(tag(page, 'pip-panel-kind-input')).toContain('aria-checked="true"');
+    expect(tag(page, 'pip-panel-kind-slides')).toContain('aria-checked="false"');
+    expect(tag(page, 'pip-panel-show')).not.toMatch(DISABLED);
+    expect(page).toContain('Show on the screens');
+    expect(page).toContain(
+      'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
+    );
+    expect(tag(page, 'pip-panel-hint')).not.toBe('');
+    expect(tag(page, 'pip-panel-on')).toBe('');
+    expect(page).toContain('Where: press a corner');
+    // Each corner and size a choice of its own, the remembered one (bottom right, Medium) chosen.
+    expect(tag(page, 'pip-panel-corner-bottom-right')).toContain('aria-checked="true"');
+    expect(tag(page, 'pip-panel-size-medium')).toContain('aria-checked="true"');
+    expect(page).toContain('More choices…');
+  });
+
+  it('a box up: On the screens now first, with Swap and Take off; the corner and size say they move it at once', () => {
+    withBox(BOX);
+    const page = html();
+    const on = page.indexOf('data-testid="pip-panel-on"');
+    expect(on).toBeGreaterThan(-1);
+    expect(on).toBeLessThan(page.indexOf('data-testid="pip-panel-kind"'));
+    expect(page).toContain('On the screens now');
+    expect(page).toContain('Placeholder camera · bottom right, Medium');
+    expect(tag(page, 'pip-panel-swap')).not.toMatch(DISABLED);
+    expect(tag(page, 'pip-section-take-off')).toContain('aria-label="Take off Picture in Picture"');
+    // What is in the box chosen: no button to put it up again, and no hint.
+    expect(tag(page, 'pip-panel-show')).toBe('');
+    expect(tag(page, 'pip-panel-hint')).toBe('');
+    expect(page).toContain('Where: moves it on the screens at once');
+    expect(page).toContain('Size: changes it at once');
+  });
+
+  it('practising: Show, Swap, Take off and every corner and size are off, one line saying why', () => {
+    usePractice.setState({ on: true });
+    let page = html();
+    expect(tag(page, 'pip-panel-show')).toMatch(DISABLED);
+    expect(page).toContain(PRACTICE_LINE);
+    withBox(BOX);
+    page = html();
+    for (const id of [
+      'pip-panel-swap',
+      'pip-section-take-off',
+      'pip-panel-corner-top-left',
+      'pip-panel-corner-bottom-right',
+      'pip-panel-size-small',
+      'pip-panel-size-large',
+    ])
+      expect(tag(page, id), id).toMatch(DISABLED);
+    expect(page.split(PRACTICE_LINE).length - 1, 'said once').toBe(1);
+  });
+});

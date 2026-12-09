@@ -156,7 +156,16 @@ function sameSource(box: PipSource, chosen: Extract<EngineCommand, { type: 'show
 }
 
 /** "On the screens now", in the live colour, with Swap and Take off, while a box is up (`alone`: no other button). */
-function OnTheScreens({ practising, alone }: { practising: boolean; alone: boolean }) {
+function OnTheScreens({
+  practising,
+  alone,
+  onTakenOff,
+}: {
+  practising: boolean;
+  alone: boolean;
+  /** Taken off from here: the panel keeps the keyboard's place (the block, and Take off with it, is gone). */
+  onTakenOff: () => void;
+}) {
   const box = usePipBox();
   const name = useBoxName(box);
   if (!box) return null;
@@ -198,7 +207,10 @@ function OnTheScreens({ practising, alone }: { practising: boolean; alone: boole
           aria-label="Take off Picture in Picture"
           title="Take off Picture in Picture: only the box comes off"
           disabled={practising}
-          onClick={() => void takeOffPip()}
+          onClick={() => {
+            onTakenOff();
+            void takeOffPip();
+          }}
         >
           Take off
         </Button>
@@ -226,6 +238,8 @@ export function PipPanel() {
   const [busy, setBusy] = useState(false);
   const [hintDone, setHintDone] = usePersistentState('pip.panelHint', false, isBoolean);
   const top = useRef<HTMLDivElement>(null);
+  // A button the keyboard goes to once it is drawn, as the one pressed goes (Show on the screens, Take off).
+  const focusNext = useRef<string | null>(null);
   const lineId = useId();
   const whereId = useId();
   const sizeId = useId();
@@ -234,6 +248,15 @@ export function PipPanel() {
   useEffect(() => {
     if (!mediaLoaded) void loadMedia();
   }, [mediaLoaded]);
+  useEffect(() => {
+    const want = focusNext.current;
+    const next = want ? top.current?.querySelector<HTMLElement>(want) : null;
+    if (!next) return;
+    focusNext.current = null;
+    // Only where the focus was left: in the panel, or nowhere (the button pressed gone).
+    const at = document.activeElement;
+    if (at === null || at === document.body || top.current?.contains(at)) next.focus();
+  });
   // Asked for just now (openPip): its first part into view, the focus on its first choice.
   useEffect(() => {
     if (Date.now() - asked > 2000) return;
@@ -281,9 +304,12 @@ export function PipPanel() {
   const show = async () => {
     if (!source || !action.enabled || kind === null) return;
     setBusy(true);
+    // The button pressed goes as the box comes up: the keyboard goes on to Swap, first in On the screens now.
+    focusNext.current = '[data-testid="pip-panel-swap"]';
     const result = await window.drashti.engine.dispatch({ type: 'showPip', source, place });
     setBusy(false);
     if (!result.ok) {
+      focusNext.current = null;
       setProblem(result.message);
       return;
     }
@@ -295,7 +321,14 @@ export function PipPanel() {
   return (
     <div className="space-y-3" data-testid="pip-panel">
       <div ref={top} className="space-y-2 scroll-mt-2">
-        <OnTheScreens practising={practising} alone={action.button === null} />
+        <OnTheScreens
+          practising={practising}
+          alone={action.button === null}
+          onTakenOff={() => {
+            // Take off goes with the block: the keyboard goes back to Show on the screens.
+            focusNext.current = '[data-testid="pip-panel-show"]';
+          }}
+        />
         {!hintDone && !up && (
           <div
             data-testid="pip-panel-hint"
