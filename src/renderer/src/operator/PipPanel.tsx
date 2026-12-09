@@ -502,38 +502,37 @@ export function PipPanel() {
         </div>
         {/* The line: what Show does or why it cannot be pressed. The first time, while it can be pressed and nothing is up,
             it says what to do instead, with Got it (alpha.27 A: the hint folded into the line); none while a box is up
-            holding what is chosen (On the screens now says it). */}
-        {action.line !== null && (
-          <div className="flex items-start gap-2">
-            <p
-              id={lineId}
-              role="status"
-              data-testid="pip-panel-line"
-              className="min-w-0 flex-1 text-xs text-muted"
-            >
-              {hinted ? (
-                <span data-testid="pip-panel-hint" className="text-fg">
-                  Choose what to show small, then press <b>Show on the screens</b>. A corner or a size below
-                  moves it.
-                </span>
-              ) : (
-                action.line
-              )}
-            </p>
-            {hinted && (
-              <button
-                type="button"
-                data-testid="pip-panel-hint-ok"
-                className="h-6 shrink-0 rounded-md border border-accent bg-panel-2 px-2 text-xs font-bold text-accent hover:bg-panel-3 forced-colors:border-[ButtonText]"
-                onClick={() => {
-                  setHintDone(true);
-                }}
-              >
-                Got it
-              </button>
+            holding what is chosen (On the screens now says it). Its live region stays in place, empty then, so a line
+            that comes back (another tile chosen, or after Take off) is read out: one arriving already filled often is not
+            (review12). */}
+        <div className={action.line === null ? 'sr-only' : 'flex items-start gap-2'}>
+          <div role="status" className="min-w-0 flex-1">
+            {action.line !== null && (
+              <p id={lineId} data-testid="pip-panel-line" className="text-xs text-muted">
+                {hinted ? (
+                  <span data-testid="pip-panel-hint" className="text-fg">
+                    Choose what to show small, then press <b>Show on the screens</b>. A corner or a size below
+                    moves it.
+                  </span>
+                ) : (
+                  action.line
+                )}
+              </p>
             )}
           </div>
-        )}
+          {hinted && (
+            <button
+              type="button"
+              data-testid="pip-panel-hint-ok"
+              className="h-6 shrink-0 rounded-md border border-accent bg-panel-2 px-2 text-xs font-bold text-accent hover:bg-panel-3 forced-colors:border-[ButtonText]"
+              onClick={() => {
+                setHintDone(true);
+              }}
+            >
+              Got it
+            </button>
+          )}
+        </div>
         {problem && (
           <Notice tone="danger" compact onDismiss={() => setProblem(null)}>
             {problem}
