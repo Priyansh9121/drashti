@@ -39,6 +39,7 @@ import {
 } from '../ui/select-many';
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
+import { SteadyRoom, useSteadyRoom } from './steady-room';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -320,6 +321,8 @@ function MediaFiles({ platform }: { platform: string }) {
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
   const boxBase = useRef<string[]>([]);
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (steady-room.tsx).
+  const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
     hits: (b) =>
@@ -331,6 +334,7 @@ function MediaFiles({ platform }: { platform: string }) {
       ),
     begin: () => {
       boxBase.current = useMedia.getState().marked;
+      holdBar();
     },
     onBox: (ids, adding) => {
       const chosen = boxChoice(boxBase.current, ids, adding);
@@ -408,14 +412,16 @@ function MediaFiles({ platform }: { platform: string }) {
           )}
         </div>
       )}
-      <ChosenBar
-        count={marked.length}
-        noun="media files"
-        onDelete={() => void requestMediaRemoval()}
-        onClear={() => {
-          useMedia.setState({ marked: [], anchorId: null });
-        }}
-      />
+      <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+        <ChosenBar
+          count={marked.length}
+          noun="media files"
+          onDelete={() => void requestMediaRemoval()}
+          onClear={() => {
+            useMedia.setState({ marked: [], anchorId: null });
+          }}
+        />
+      </SteadyRoom>
       <ul
         ref={listRef}
         tabIndex={-1}
