@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlaybackSeek } from '../../../shared/media';
+import type { PlaybackClip, PlaybackSeek } from '../../../shared/media';
 import {
   FADE_PICTURE_LIMITS,
   PICTURE_LIMITS,
+  playbackBounds,
   playbackOffset,
   playbackPosition,
   SOUND_LIMITS,
@@ -475,6 +476,274 @@ describe('a picture of 1080p or less whose 15 s jump lands slowly (S2, alpha.27:
     expect(Math.min(...s.rates), `speeds ${s.rates.join(', ')}`).toBeGreaterThanOrEqual(0.5 - 1e-9);
     expect(Math.abs(s.offset()), 'in step').toBeLessThan(2 / 30);
     expect(s.v.playbackRate, 'at its own speed once in step').toBe(1);
+    s.stop();
+  });
+});
+
+describe('a slow picture that lands ahead of its clock (HOLD_AHEAD, alpha.27): held on its frame, not slowed to half', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-12-09T11:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const LENGTH = 120;
+  const FRAME = 2 / 30;
+
+  /** A 1080p picture on a clip (`loop` round it, or played once to its end point); speeds and seeks recorded. */
+  const played = (clip: PlaybackClip | undefined, loop: boolean, prepared = false) => {
+    const v = new GopMedia(LENGTH, SOFTWARE_1080);
+    v.videoWidth = 1920;
+    v.videoHeight = 1080;
+    const rates: number[] = [];
+    v.addEventListener('ratechange', () => rates.push(v.playbackRate));
+    const startedAt = Date.now();
+    const timing: { loop: boolean; clip?: PlaybackClip; seek?: PlaybackSeek } = {
+      loop,
+      ...(clip ? { clip } : {}),
+    };
+    const playback = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'hall-1080p',
+      startedAt,
+      limits: PICTURE_LIMITS,
+      prepareScheduledStart: prepared,
+      timing: () => timing,
+    });
+    const bounds = () => playbackBounds(timing.clip, LENGTH);
+    const offset = () =>
+      playbackOffset(
+        v.currentTime,
+        playbackPosition({ startedAt, ...timing }, LENGTH, Date.now()),
+        bounds().end - bounds().start,
+        loop,
+      );
+    const sendTo = (toMs: number) => {
+      timing.seek = { at: Date.now(), toMs };
+      playback.resync();
+    };
+    /**
+     * Forward 15 s mid-GOP (a 1.12 s landing: it learns its half-second lead), in step again 6 s later, then sent to
+     * `toMs`, 0.45 s before a keyframe: aimed half a second ahead, past the keyframe, it lands in 0.15 s, ahead.
+     */
+    const landAhead = (firstMs: number, toMs: number) => {
+      sendTo(firstMs);
+      vi.advanceTimersByTime(6000);
+      expect(Math.abs(offset()), 'in step again before the second jump').toBeLessThan(FRAME);
+      const seeks = v.seeks;
+      sendTo(toMs);
+      expect(v.seeks - seeks, 'jumped at once').toBe(1);
+      vi.advanceTimersByTime(v.landingMs(toMs / 1000 + 0.5));
+      expect(v.seeking, 'landed').toBe(false);
+      const ahead = offset();
+      expect(ahead, 'landed ahead of its clock, past its jump point').toBeGreaterThan(
+        PICTURE_LIMITS.jumpOver,
+      );
+      return { ahead, seeks: v.seeks, rates: rates.length };
+    };
+    /**
+     * Run the clock on `ms` in 1 ms steps. Held: at rate 0, playing (not paused, not landing) as a step begins; what
+     * it did while held (moved, paused, jumped), when it was first held (ms into the watch), how long, and how far on
+     * it got.
+     */
+    const watch = (ms: number) => {
+      let firstHeld = -1;
+      let heldMs = 0;
+      let pausedMs = 0;
+      let movedWhileHeld = 0;
+      let pausedWhileHeld = 0;
+      let seeksWhileHeld = 0;
+      let most = v.currentTime;
+      const look = () => ({
+        rate: v.playbackRate,
+        paused: v.paused,
+        seeking: v.seeking,
+        at: v.currentTime,
+        seeks: v.seeks,
+      });
+      let was = look();
+      for (let t = 1; t <= ms; t++) {
+        const held = was.rate === 0 && !was.paused && !was.seeking;
+        vi.advanceTimersByTime(1);
+        const now = look();
+        if (now.paused) pausedMs++;
+        if (!now.seeking) most = Math.max(most, now.at);
+        if (now.rate === 0 && !now.paused && !now.seeking && firstHeld < 0) firstHeld = t;
+        if (held) {
+          heldMs++;
+          seeksWhileHeld += now.seeks - was.seeks;
+          if (now.paused) pausedWhileHeld++;
+          if (now.rate === 0 && now.at !== was.at) movedWhileHeld++;
+        }
+        was = now;
+      }
+      return { firstHeld, heldMs, pausedMs, movedWhileHeld, pausedWhileHeld, seeksWhileHeld, most };
+    };
+    /** The time bar's Pause where its clock is, and its Play from there. */
+    const pause = () => {
+      const here = playbackPosition({ startedAt, ...timing }, LENGTH, Date.now());
+      timing.seek = { at: Date.now(), toMs: Math.round(here * 1000), paused: true };
+      playback.resync();
+    };
+    const play = () => {
+      timing.seek = { at: Date.now(), toMs: timing.seek?.toMs ?? 0 };
+      playback.resync();
+    };
+    return { v, rates, stop: playback, offset, sendTo, landAhead, watch, pause, play };
+  };
+
+  it('held on one frame from its first check after landing (rate 0, never paused, no jump) until within 0.125 s, then eased by a quarter at most', () => {
+    const s = played(undefined, false);
+    vi.advanceTimersByTime(19_500);
+    const { ahead, seeks, rates } = s.landAhead(34_500, 49_950);
+    const w = s.watch(3000);
+    const after = s.rates.slice(rates);
+    const what = `landed ${ahead.toFixed(3)} s ahead; speeds ${after.join(', ')}; ${JSON.stringify(w)}`;
+    expect(after[0], `its first speed after landing: ${what}`).toBe(0);
+    expect(w.firstHeld, `held from its first check after landing: ${what}`).toBeGreaterThan(0);
+    expect(w.firstHeld, what).toBeLessThanOrEqual(250 + 10);
+    expect(w.pausedMs, `never paused: ${what}`).toBe(0);
+    expect(w.movedWhileHeld, `on one frame while held: ${what}`).toBe(0);
+    expect(w.seeksWhileHeld, `no jump while held: ${what}`).toBe(0);
+    // Until that check both play on (it within its own 5% of 1x): from there, held as long as it was ahead less 0.125 s,
+    // to a check.
+    expect(w.heldMs, `held about as long as it was ahead: ${what}`).toBeGreaterThanOrEqual(
+      (ahead - 0.125) * 1000 - 15,
+    );
+    expect(w.heldMs, what).toBeLessThanOrEqual((ahead - 0.125) * 1000 + 250 + 15);
+    const moving = after.filter((r) => r > 0);
+    expect(Math.min(...moving), `speeds once let go: ${what}`).toBeGreaterThanOrEqual(0.75 - 1e-9);
+    expect(Math.max(...moving), `speeds once let go: ${what}`).toBeLessThanOrEqual(1.25 + 1e-9);
+    vi.advanceTimersByTime(3000);
+    expect(Math.abs(s.offset()), 'in step').toBeLessThan(FRAME);
+    expect(s.v.playbackRate, 'at its own speed').toBe(1);
+    expect(s.v.seeks - seeks, 'no jump after its landing').toBe(0);
+    s.stop();
+  });
+
+  it('a press while it is held: jumped at once, landing at its own speed (1x), not held at 0', () => {
+    const s = played(undefined, false);
+    vi.advanceTimersByTime(19_500);
+    const { seeks } = s.landAhead(34_500, 49_950);
+    vi.advanceTimersByTime(120);
+    expect(s.v.playbackRate, 'held').toBe(0);
+    s.sendTo(36_000);
+    expect(s.v.seeks - seeks, 'jumped at once').toBe(1);
+    expect(s.v.playbackRate, 'at its own speed').toBe(1);
+    vi.advanceTimersByTime(8000);
+    expect(Math.abs(s.offset()), 'in step').toBeLessThan(FRAME);
+    s.stop();
+  });
+
+  for (const [endMs, heldFirst] of [
+    [50_600, false],
+    [50_800, true],
+    [51_000, true],
+  ] as const) {
+    it(`an end point ${endMs - 50_450} ms past where it landed: no stop timed while held, never past it, then stopped exactly there (armHold, holdAt)`, () => {
+      const s = played({ startMs: 0, endMs }, false);
+      vi.advanceTimersByTime(19_500);
+      s.landAhead(34_500, 49_950);
+      const point = endMs / 1000;
+      expect(point - s.v.currentTime, 'landed less than 0.6 s before its end point').toBeLessThan(0.6);
+      const w = s.watch(3000);
+      const what = JSON.stringify(w);
+      // Its first check comes before its end point (more than a check's stop time away): it is held there.
+      if (heldFirst) expect(w.firstHeld, `held: ${what}`).toBeGreaterThan(0);
+      expect(w.pausedWhileHeld, `not stopped while held: ${what}`).toBe(0);
+      expect(w.seeksWhileHeld, `not put at its end point while held: ${what}`).toBe(0);
+      expect(w.movedWhileHeld, `on one frame while held: ${what}`).toBe(0);
+      expect(w.most, `never past its end point (a frame at 60 Hz): ${what}`).toBeLessThanOrEqual(
+        point + 1 / 60,
+      );
+      expect(s.v.paused, `stopped at its end point: ${what}`).toBe(true);
+      expect(
+        Math.abs(s.v.currentTime - point),
+        'exactly there (within a frame at 60 Hz)',
+      ).toBeLessThanOrEqual(1 / 60);
+      s.stop();
+    });
+  }
+
+  it('a loop whose end is a second on: held, never sent round while held, then round once by its way round, in step (wrap)', () => {
+    const s = played({ startMs: 30_000, endMs: 51_600 }, true);
+    vi.advanceTimersByTime(1000);
+    const { seeks } = s.landAhead(34_500, 49_950);
+    expect(51.6 - s.v.currentTime, 'landed a second or so before its loop’s end').toBeGreaterThan(0.6);
+    const w = s.watch(2500);
+    const what = JSON.stringify(w);
+    expect(w.firstHeld, `held from its first check after landing: ${what}`).toBeGreaterThan(0);
+    expect(w.firstHeld, what).toBeLessThanOrEqual(250 + 10);
+    expect(w.seeksWhileHeld, `not sent round while held: ${what}`).toBe(0);
+    expect(w.movedWhileHeld, `on one frame while held: ${what}`).toBe(0);
+    expect(w.pausedMs, `never paused: ${what}`).toBe(0);
+    expect(w.most, `never past its loop’s end (a frame at 60 Hz): ${what}`).toBeLessThanOrEqual(
+      51.6 + 1 / 60,
+    );
+    expect(s.v.seeks - seeks, `round the loop once, by a jump: ${what}`).toBe(1);
+    vi.advanceTimersByTime(4000);
+    expect(s.v.seeks - seeks, 'and once only').toBe(1);
+    expect(s.v.currentTime, 'back near the loop’s start').toBeLessThan(36);
+    expect(Math.abs(s.offset()), 'in step round the loop').toBeLessThan(FRAME);
+    expect(s.v.paused).toBe(false);
+    s.stop();
+  });
+
+  it('landed within a check of its loop’s end: not held (no frame past that end stood on), sent round at its first check, in step (wrap)', () => {
+    const s = played({ startMs: 30_000, endMs: 50_600 }, true);
+    vi.advanceTimersByTime(1000);
+    const { seeks, rates } = s.landAhead(34_500, 49_950);
+    expect(50.6 - s.v.currentTime, 'landed within a check of its loop’s end').toBeLessThan(0.3);
+    let ms = 0;
+    while (s.v.seeks === seeks && ms < 1000) {
+      vi.advanceTimersByTime(1);
+      ms++;
+    }
+    const before = s.rates.slice(rates);
+    expect(s.v.seeks - seeks, 'sent round').toBe(1);
+    expect(ms, 'at its first check (its way round, or a jump round)').toBeLessThanOrEqual(250 + 10);
+    expect(before, `not held before it went round (speeds ${before.join(', ')})`).not.toContain(0);
+    vi.advanceTimersByTime(5000);
+    expect(s.v.currentTime, 'back near the loop’s start').toBeLessThan(36);
+    expect(Math.abs(s.offset()), 'in step round the loop').toBeLessThan(FRAME);
+    expect(s.v.paused).toBe(false);
+    s.stop();
+  });
+
+  it('paused by the time bar while held, then played: waits at its own speed, then plays on from there, never at 0', () => {
+    const s = played(undefined, false);
+    vi.advanceTimersByTime(19_500);
+    s.landAhead(34_500, 49_950);
+    vi.advanceTimersByTime(260);
+    expect(s.v.playbackRate, 'held').toBe(0);
+    s.pause();
+    vi.advanceTimersByTime(1000);
+    expect(s.v.paused, 'paused where the time bar has it').toBe(true);
+    expect(s.v.playbackRate, 'held at 0 no longer: at its own speed for when it plays').toBe(1);
+    const rates = s.rates.length;
+    s.play();
+    vi.advanceTimersByTime(3000);
+    const after = s.rates.slice(rates);
+    expect(after, `speeds once played (${after.join(', ')})`).not.toContain(0);
+    expect(s.v.paused, 'plays on').toBe(false);
+    expect(Math.abs(s.offset()), 'in step').toBeLessThan(FRAME);
+    s.stop();
+  });
+
+  it('a prepared cue’s picture (S5) held ahead is let go eased, not taken for its Go at rate 0', () => {
+    const s = played(undefined, false, true);
+    vi.advanceTimersByTime(19_500);
+    const { rates } = s.landAhead(34_500, 49_950);
+    vi.advanceTimersByTime(1000);
+    const after = s.rates.slice(rates);
+    const firstMoving = after.find((r) => r > 0);
+    expect(after[0], `speeds ${after.join(', ')}`).toBe(0);
+    expect(firstMoving, `its first speed once let go (speeds ${after.join(', ')})`).toBeLessThan(1);
     s.stop();
   });
 });
