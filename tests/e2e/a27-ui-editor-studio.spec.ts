@@ -236,3 +236,35 @@ test('the studio’s preview keeps the screens’ 16:9 at any size of its window
     await app.close();
   }
 });
+
+test('the studio’s list shows a lower third’s whole name in a large window; at 1024 × 645 the preview keeps its width', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    await studio.getByTestId('studio-new').click();
+    await studioTab(studio, 'Words');
+    await studio.getByTestId('lower-third-line').first().fill('Placeholder Speaker Name');
+    await studio.getByTestId('lower-third-save').click();
+    const row = studio.getByTestId('studio-row');
+    await expect(row).toHaveCount(1, { timeout: 15_000 });
+    const name = row.locator('[title="Placeholder Speaker Name"]');
+    for (const size of [
+      { width: 1920, height: 1080 },
+      { width: 1280, height: 720 },
+    ]) {
+      await sizeStudio(app, studio, size);
+      const fit = await name.evaluate((el) => ({ needs: el.scrollWidth, has: el.clientWidth }));
+      expect(
+        fit.needs,
+        `at ${String(size.width)} × ${String(size.height)}: the whole name (${JSON.stringify(fit)})`,
+      ).toBeLessThanOrEqual(fit.has);
+    }
+    await sizeStudio(app, studio, CI_WINDOW);
+    const list = await studio.getByRole('complementary', { name: 'Lower thirds' }).boundingBox();
+    const preview = await studio.getByTestId('lower-third-preview').boundingBox();
+    expect(list?.width, 'the list at 1024 × 645 as before').toBe(208);
+    expect(preview?.width ?? 0, 'the preview at 1024 × 645 as before').toBeGreaterThanOrEqual(431.5);
+  } finally {
+    await app.close();
+  }
+});

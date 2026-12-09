@@ -80,7 +80,9 @@ function StudioList({ upId }: { upId: string | null }) {
   const id = useStudio((s) => s.id);
   const dirty = useStudio((s) => isDirty(s));
   return (
-    <aside aria-label="Lower thirds" className="flex w-52 shrink-0 flex-col border-r border-line">
+    // Wider from xl (alpha.27, ui-editor12): a name such as "Placeholder Speaker Name" was cut at every size, at
+    // 1920 × 1080 too, with the room there; below xl the preview keeps its width, a long name its … and tooltip.
+    <aside aria-label="Lower thirds" className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64">
       <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
         {list === null ? null : list.length === 0 ? (
           <li className="px-2 py-1.5 text-xs text-muted">
