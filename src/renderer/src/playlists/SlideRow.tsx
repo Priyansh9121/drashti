@@ -363,7 +363,8 @@ function useRowBody({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-medium" data-testid="slide-label">
+            {/* Its whole name on hover where a long one is cut (alpha.27, ui-centre11 pass 2), as Truncate's. */}
+            <span className="truncate text-sm font-medium" data-testid="slide-label" title={label}>
               {label}
             </span>
             {groupName !== '' && (

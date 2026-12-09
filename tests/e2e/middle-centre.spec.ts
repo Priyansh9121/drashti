@@ -396,3 +396,19 @@ test('the Library’s first rows, presentations and media, show their whole focu
   }
   await app.close();
 });
+
+test('a slide’s name, cut with “…” where it is long, is whole on hover, as Truncate’s are', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpPlaceholderShow(win);
+  const sheet = await openLibrary(win);
+  await sheet.getByTestId('presentation-row').filter({ hasText: KIRTAN }).first().click();
+  await closeLibrary(win);
+  const labels = win.getByTestId('slide-grid').getByTestId('slide-label');
+  await expect(labels.first()).toBeVisible();
+  // Rc6: no title, the slide row's own name only for a screen reader.
+  for (const label of await labels.all())
+    await expect(label).toHaveAttribute('title', (await label.textContent()) ?? '');
+  await app.close();
+});
