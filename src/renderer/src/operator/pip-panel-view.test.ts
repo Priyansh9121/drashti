@@ -104,6 +104,10 @@ describe('Picture in Picture’s panel', () => {
       page.indexOf('data-testid="pip-panel-hint"'),
     );
     expect(page).not.toContain('Not on the screens yet');
+    // The line inside the live region that is always there (review12).
+    expect(page).toMatch(
+      /<div role="status" class="min-w-0 flex-1"><p id="[^"]+" data-testid="pip-panel-line"/u,
+    );
     // Got it, a button a newcomer can hit: 24 px tall (h-6, WCAG 2.5.8's least), edged in the hint's accent.
     expect(tag(page, 'pip-panel-hint-ok')).toMatch(
       /^<button[^>]* class="[^"]*\bh-6\b[^"]*\bborder-accent\b/u,
@@ -130,6 +134,8 @@ describe('Picture in Picture’s panel', () => {
     expect(tag(page, 'pip-panel-show')).toBe('');
     expect(tag(page, 'pip-panel-hint')).toBe('');
     expect(tag(page, 'pip-panel-line')).toBe('');
+    // Its live region stays, empty, so a line that comes back is read out (review12).
+    expect(page).toContain('<div class="sr-only"><div role="status" class="min-w-0 flex-1"></div></div>');
     expect(page).toContain('Where: moves it on the screens at once');
     expect(page).toContain('Size: changes it at once');
   });
