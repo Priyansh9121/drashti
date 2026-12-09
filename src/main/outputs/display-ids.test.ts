@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DisplayReading, TieDisplay, WinOutput } from './display-ids';
 import {
+  CUT_AFTER_MS,
   DisplayIds,
   hardwareKey,
   macReading,
@@ -386,6 +387,133 @@ describe('the identities as Drashti keeps them', () => {
     await s.answer(null);
     await done;
     expect(s.ids.identityOf(shown(3, 'PLACEHOLDER PJ', 1440))).toBe('edid:a:1:n1');
+  });
+});
+
+/*
+ * Windows (a-displayfast, after lower-thirds-studio-backdrop:145): PowerShell's reading can hang to its 30 s limit, and
+ * a display plugged in meanwhile waited for the rest of it and then its own. Each reading there is timed in the log,
+ * and a change after one has run CUT_AFTER_MS cuts it (its PowerShell stopped) and reads again. A Mac: as before.
+ */
+describe('Windows: each reading timed, and one gone stale cut when the displays change again', () => {
+  function timed(windows = true) {
+    let clock = 0;
+    const asked: { answer: (r: DisplayReading | null) => void; signal: AbortSignal | undefined }[] = [];
+    const said: string[] = [];
+    const ids = new DisplayIds({
+      read: (_displays, signal) =>
+        new Promise((resolve) => {
+          asked.push({ answer: resolve, signal });
+          // As the script's run does: stopped, it answers none.
+          signal?.addEventListener('abort', () => {
+            resolve(null);
+          });
+        }),
+      displays: () => [shown(3, 'PLACEHOLDER PJ', 1440)],
+      log: (message) => said.push(message),
+      ...(windows ? { timing: { now: () => clock } } : {}),
+    });
+    return {
+      ids,
+      asked,
+      said,
+      at: (ms: number) => {
+        clock = ms;
+      },
+    };
+  }
+  const one = (key: string): DisplayReading => ({ ids: new Map([[3, key]]), mirroredOnto: [] });
+  const timedLines = (said: string[]) => said.filter((s) => s.endsWith(' ms') || s.includes(' ms,'));
+  const settles = (p: Promise<void>) => {
+    const s = { done: false };
+    void p.then(() => {
+      s.done = true;
+    });
+    return s;
+  };
+
+  it('says how long each reading took, or that it gave no answer', async () => {
+    const t = timed();
+    let done = t.ids.refresh();
+    t.at(4210);
+    t.asked[0]?.answer(one('edid:a:1:n1'));
+    await done;
+    t.at(5000);
+    done = t.ids.refresh();
+    t.at(35_000);
+    t.asked[1]?.answer(null);
+    await done;
+    expect(timedLines(t.said)).toEqual(['Displays: read in 4210 ms', 'Displays: no answer in 30000 ms']);
+  });
+
+  it('a change once a reading has run 10 s cuts it and reads again; all waiting have that new reading', async () => {
+    const t = timed();
+    const first = t.ids.refresh();
+    t.at(2000);
+    const second = t.ids.refresh();
+    t.at(CUT_AFTER_MS);
+    const third = t.ids.refresh();
+    expect(CUT_AFTER_MS).toBe(10_000);
+    expect(t.asked).toHaveLength(2);
+    expect(t.asked[0]?.signal?.aborted).toBe(true);
+    expect(t.asked[1]?.signal?.aborted).toBe(false);
+    const waiting = [settles(first), settles(second), settles(third)];
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Nobody is answered by the reading cut short.
+    expect(waiting.map((w) => w.done)).toEqual([false, false, false]);
+    expect(t.ids.ready()).toBe(false);
+    t.at(12_500);
+    t.asked[1]?.answer(one('edid:a:1:n1'));
+    await Promise.all([first, second, third]);
+    // The reading begun at the cut began after all three asked: no third reading.
+    expect(t.asked).toHaveLength(2);
+    expect(t.ids.ready()).toBe(true);
+    expect(t.ids.identityOf(shown(3, 'PLACEHOLDER PJ', 1440))).toBe('edid:a:1:n1');
+    expect(timedLines(t.said)).toEqual([
+      'Displays: a reading cut after 10000 ms, the displays having changed again',
+      'Displays: read in 2500 ms',
+    ]);
+    expect(t.said.some((s) => s.includes('could not be read'))).toBe(false);
+  });
+
+  it('before 10 s, a change waits its turn as ever: one reading at a time', async () => {
+    const t = timed();
+    const first = t.ids.refresh();
+    t.at(CUT_AFTER_MS - 1);
+    const second = t.ids.refresh();
+    expect(t.asked).toHaveLength(1);
+    expect(t.asked[0]?.signal?.aborted).toBe(false);
+    t.asked[0]?.answer(one('edid:a:1:n1'));
+    await first;
+    expect(t.asked).toHaveLength(2);
+    t.asked[1]?.answer(one('edid:a:1:n1'));
+    await second;
+    expect(t.asked[1]?.signal?.aborted).toBe(false);
+  });
+
+  it('a Mac (no timing): nothing timed and nothing cut, however long a reading runs', async () => {
+    const t = timed(false);
+    const first = t.ids.refresh();
+    t.at(60_000);
+    const second = t.ids.refresh();
+    expect(t.asked).toHaveLength(1);
+    expect(t.asked[0]?.signal?.aborted).toBe(false);
+    t.asked[0]?.answer(one('edid:a:1:n1'));
+    await first;
+    t.asked[1]?.answer(one('edid:a:1:n1'));
+    await second;
+    expect(timedLines(t.said)).toEqual([]);
+  });
+
+  it('the script run is given the signal that stops it', async () => {
+    const stop = new AbortController();
+    let given: AbortSignal | undefined;
+    const run = (_script: string, signal?: AbortSignal) => {
+      given = signal;
+      return Promise.resolve(null);
+    };
+    expect(await readWindows([], run, stop.signal)).toBeNull();
+    expect(given).toBe(stop.signal);
   });
 });
 
