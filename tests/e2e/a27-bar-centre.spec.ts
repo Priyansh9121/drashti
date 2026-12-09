@@ -122,6 +122,7 @@ for (const simple of [false, true])
       // starts in) its first and last buttons at the outer edges of the panels above it (ui-live11's audit: 2 px
       // inside them), its ends never under the 4 px a focus ring needs.
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+      const spares: { width: number; spare: number }[] = [];
       for (const width of WIDTHS) {
         await win.setViewportSize({ width, height: 720 });
         const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
@@ -136,7 +137,12 @@ for (const simple of [false, true])
             .map((el) => el.getBoundingClientRect());
           const parts = [...b.children].filter(seen).map((el) => el.getBoundingClientRect());
           const style = getComputedStyle(b);
+          // The room left in the bar (labels10: 10.9 px at 1008 on this Mac's fonts, CI Windows' Segoe UI wider):
+          // the widest gap between its parts, less the bar's own gap.
+          const sorted = [...parts].sort((x, y) => x.left - y.left);
+          const gaps = sorted.slice(1).map((r, i) => r.left - (sorted[i]?.right ?? r.left));
           return {
+            spare: Math.round((Math.max(0, ...gaps) - Number.parseFloat(style.columnGap)) * 10) / 10,
             panels: panels.length,
             first: Math.min(...parts.map((r) => r.left)) - Math.min(...panels.map((r) => r.left)),
             last: Math.max(...panels.map((r) => r.right)) - Math.max(...parts.map((r) => r.right)),
@@ -153,7 +159,9 @@ for (const simple of [false, true])
           `${String(width)}: the last button at the panels' right edge`,
         ).toBeLessThanOrEqual(0.5);
         soft(ends.padding, `${String(width)}: 4 px ends, a focus ring's room`).toEqual(['4px', '4px']);
+        spares.push({ width, spare: ends.spare });
       }
+      console.log(`A27_BAR_CENTRE_SPARE ${JSON.stringify({ mode: simple ? 'simple' : 'pro', spares })}`);
     } finally {
       await app.close();
     }
