@@ -125,3 +125,30 @@ export async function expectNowNext(
   await expect.poll(() => seen(phone.getByTestId('remote-flow-now'))).toBe(now);
   await expect.poll(() => seen(phone.getByTestId('remote-flow-next'))).toBe(next);
 }
+
+/** A row's ⋯ menu item for each of its own buttons. */
+const ROW_MENU_ITEM = { edit: 'Edit…', add: 'Add item below…', remove: 'Remove' } as const;
+
+/**
+ * A row's Edit, Add item below or Remove, by the mouse: its own button where the list is wide, else its ⋯ menu's item
+ * (alpha.27, ui-flows12: under 15rem, as in a 1024-wide window, the three fold into one ⋯). Says which way it went.
+ */
+export async function rowAction(
+  win: Page,
+  panel: Locator,
+  index: number,
+  action: keyof typeof ROW_MENU_ITEM,
+): Promise<'button' | 'menu'> {
+  await panel.getByTestId('flow-row').nth(index).hover();
+  const more = panel.getByTestId('flow-row-more').nth(index);
+  // Folded: the ⋯ is laid out (its three are not); hover alone shows either.
+  if (await more.evaluate((el) => el.getClientRects().length > 0)) {
+    await more.click();
+    const menu = win.getByRole('menu');
+    await menu.getByRole('menuitem', { name: ROW_MENU_ITEM[action] }).click();
+    await expect(menu).toHaveCount(0);
+    return 'menu';
+  }
+  await panel.getByTestId(`flow-row-${action}`).nth(index).click();
+  return 'button';
+}

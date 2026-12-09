@@ -308,10 +308,27 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
     const full = html(edits({ canAdd: false }));
     expect(full).toContain('aria-label="The Sabha flow is full: remove an item first"');
     const simple = html();
-    for (const id of ['flow-row-edit', 'flow-row-add', 'flow-row-remove', 'flow-add-item'])
+    for (const id of ['flow-row-edit', 'flow-row-add', 'flow-row-remove', 'flow-row-more', 'flow-add-item'])
       expect(count(simple, id)).toBe(0);
     // The rows themselves are as they were: a click marks Now.
     expect(count(pro, 'flow-row')).toBe(3);
+  });
+
+  it('folds a row’s three into one ⋯ in a narrow list: named for its item, opening its menu (the list’s width decides)', () => {
+    const pro = html(edits());
+    expect(count(pro, 'flow-row-more')).toBe(3);
+    expect(pro).toContain('aria-label="Actions for item 2"');
+    expect(
+      pro
+        .match(/<button[^>]*data-testid="flow-row-more"[^>]*>/gu)
+        ?.every((b) => b.includes('aria-haspopup="menu"')),
+    ).toBe(true);
+    // The list is the container its rows ask: the three from 15rem, the ⋯ under it (the e2e spec sees each width).
+    expect(pro).toMatch(/<ol[^>]*class="[^"]*@container\/flow-rows/u);
+    expect(pro).toContain('hidden shrink-0 gap-0.5 @[15rem]/flow-rows:flex');
+    expect(pro).toMatch(
+      /class="[^"]*@\[15rem\]\/flow-rows:hidden[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*<button[^>]*data-testid="flow-row-more"/u,
+    );
   });
 
   it('a row’s menu: Edit…, Add item above…, Add item below… (at the row, after it) and Remove', () => {

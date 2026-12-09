@@ -85,7 +85,7 @@ import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { choosePreviewSize, chooseView } from './playlist-view';
-import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
+import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabha-flow';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -4130,8 +4130,8 @@ test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flo
     await win.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    await rows.nth(2).hover();
-    await panel.getByTestId('flow-row-edit').nth(2).click();
+    // Its pencil (its ⋯'s Edit… where the list is narrow).
+    await rowAction(win, panel, 2, 'edit');
     const dialog = win.getByTestId('flow-item-dialog');
     await expect(dialog).toContainText('Only Drashti’s list changes: the PDF stays as it is.');
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
