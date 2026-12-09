@@ -341,6 +341,55 @@ test('A: the Motion group on one row at 1024 × 645, its words on seconds told b
   }
 });
 
+/**
+ * A group's thin lines between clusters seen where a row breaks beside them (at the end of a row or the start of the
+ * next), and how many rows its clusters take.
+ */
+function breakLines(row: Element): { rows: number; seen: string[] } {
+  const top = (el: Element) => Math.round(el.getBoundingClientRect().top);
+  const rows = new Set(Array.from(row.querySelectorAll(':scope > [role="group"]')).map(top)).size;
+  const seen: string[] = [];
+  for (const line of Array.from(row.querySelectorAll(':scope > span[aria-hidden="true"]'))) {
+    if (getComputedStyle(line).visibility === 'hidden') continue;
+    const prev = line.previousElementSibling;
+    const next = line.nextElementSibling;
+    if (!prev || top(prev) !== top(line))
+      seen.push(`at a row's start, before ${next?.getAttribute('aria-label') ?? 'nothing'}`);
+    if (!next || top(next) !== top(line))
+      seen.push(`at a row's end, after ${prev?.getAttribute('aria-label') ?? 'nothing'}`);
+  }
+  return { rows, seen };
+}
+
+test('A: no thin line left at the end or start of a row where a group goes onto two, in the editor’s least window', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Lines');
+  try {
+    await sizeSlideEditor(app, ed, { width: 900, height: 645 });
+    let broken = 0;
+    for (const [name, id] of [
+      ['Words', 'words-group'],
+      ['Insert', 'insert-group'],
+      ['Arrange', 'arrange-group'],
+      ['Design', 'design-group'],
+      ['Motion', 'motion-group'],
+      ['Slides', 'slides-group'],
+    ] as const) {
+      const tab = ed.getByRole('tab', { name, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await ed.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const read = await ed.getByTestId(id).evaluate(breakLines);
+      if (read.rows > 1) broken++;
+      expect(read.seen, `${name} at 900 × 645 (${String(read.rows)} rows)`).toEqual([]);
+    }
+    // The least window breaks some group onto two rows (Words, ~990 px of tools): else this checks nothing.
+    expect(broken, 'groups on two rows at 900 × 645').toBeGreaterThanOrEqual(1);
+  } finally {
+    await app.close();
+  }
+});
+
 test('the studio’s preview keeps the screens’ 16:9 at any size of its window, its row and words under it, above the footer: as wide as its area where that fits', async () => {
   test.setTimeout(120_000);
   const { app, studio } = await openStudio();
