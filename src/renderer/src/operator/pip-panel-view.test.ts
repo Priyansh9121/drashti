@@ -215,10 +215,28 @@ describe('Picture in Picture’s panel in a short window (CI’s Windows at 1024
     expect(show.indexOf('setShownAt(Date.now());')).toBeGreaterThan(show.indexOf('if (!result.ok)'));
   });
 
-  it('a corner’s name takes two lines where the column is narrow, never cut short with “…”', () => {
+  it('a corner’s picture above its name, so the name has the button’s width: whole, never cut short with “…”', () => {
+    // Beside a 32 px picture, at LIVE's least (300 px) "Bottom" alone was wider than its room: cut short in CI's Black
+    // run 48226821880 (operator-fit.spec.ts:289 and :302). Above it, as Size's, the name has about 80 px.
     expect(src).toMatch(
-      /testId="pip-panel-corner"\s*\/\/[^\n]*\n\s*className="grid-cols-2 \[&>button\]:min-h-9 \[&>button\]:py-0\.5 \[&>button>span\]:whitespace-normal"/u,
+      /testId="pip-panel-corner"\s*(?:\/\/[^\n]*\n\s*)+className="grid-cols-2 \[&>button\]:h-auto \[&>button\]:min-h-11 \[&>button\]:flex-col \[&>button\]:justify-center \[&>button\]:gap-0\.5 \[&>button\]:py-1 \[&>button\]:text-center \[&>button>span\]:whitespace-normal"/u,
     );
+  });
+
+  it('Where and Size are groups named by their headings, not sections: no landmarks of their own in one tool', () => {
+    // A named <section> is a region landmark, and help-targets.spec.ts reads each section in LIVE as a tool's root:
+    // "Where" and "SizeSmallMediumLarge" were two more tools (CI's Black run 48226821880, help-targets.spec.ts:189).
+    const page = html();
+    expect(page).not.toContain('<section');
+    const groups = [...page.matchAll(/<div role="group" aria-labelledby="([^"]+)"/gu)].map((m) => m[1] ?? '');
+    expect(groups).toHaveLength(2);
+    for (const [i, id] of groups.entries()) {
+      const heading = new RegExp(
+        `<h3 id="${id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}"[^>]*>([^<]*)</h3>`,
+        'u',
+      ).exec(page);
+      expect(heading?.[1], id).toBe(['Where: press a corner', 'Size'][i]);
+    }
   });
 });
 
