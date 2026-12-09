@@ -267,6 +267,19 @@ function liveEdges(win: Page) {
         if (!picture || !up) return null;
         return Math.round(((up.left + up.right) / 2 - (picture.left + picture.right) / 2) * 10) / 10 || 0;
       })(),
+      // Oops's icon and word in its middle, its see-through key's room given back before them (alpha.27, ui-live11:
+      // 15 px left of its middle until then), to the whole pixel.
+      oopsWords: (() => {
+        const oops = document.querySelector('[data-testid="column-right"] [data-testid="show-oops"]');
+        const key = oops?.querySelector('kbd');
+        if (!oops?.firstChild || !key) return null;
+        const seen = document.createRange();
+        seen.setStartBefore(oops.firstChild);
+        seen.setEndBefore(key);
+        const words = seen.getBoundingClientRect();
+        const own = oops.getBoundingClientRect();
+        return Math.round(words.left + words.width / 2 - (own.left + own.width / 2)) || 0;
+      })(),
       // The LIVE word's line, the Audio and Video lines (each name's left edge, each Sound on switch's right edge) and
       // the Tools box under them at the picture's edges too (alpha.27, ui-live11's audit: 4 px inside them, and the
       // Tools box 4 px outside, on each side, until then).
@@ -550,6 +563,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     ).toMatchObject({
       back: 0,
       oops: 0,
+      oopsWords: 0,
       next: 0,
       nextUp: 0,
       liveWord: 0,
@@ -568,6 +582,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       .toMatchObject({
         back: 0,
         oops: 0,
+        oopsWords: 0,
         next: 0,
         nextUp: 0,
         liveWord: 0,
@@ -613,6 +628,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   ).toMatchObject({
     back: 0,
     oops: null,
+    oopsWords: null,
     next: 0,
     nextUp: 0,
     liveWord: 0,
@@ -652,6 +668,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   ).toMatchObject({
     back: 0,
     oops: 0,
+    oopsWords: 0,
     next: 0,
     nextUp: 0,
     liveWord: 0,
