@@ -919,8 +919,14 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
           onClose={() => setDiscard(false)}
           footer={
             <>
-              <Button onClick={() => setDiscard(false)}>Keep editing</Button>
-              <Button onClick={close}>Discard changes</Button>
+              {/* Asked as Keep your changes? asks it (ui/KeepChanges.tsx; alpha.27, ui-dialogs11): Keep editing quiet at
+                  the left, throwing the edits away in the danger colour, Save changes last. */}
+              <Button variant="ghost" className="mr-auto" onClick={() => setDiscard(false)}>
+                Keep editing
+              </Button>
+              <Button variant="danger" onClick={close}>
+                Discard changes
+              </Button>
               <Button
                 variant="primary"
                 onClick={() => {

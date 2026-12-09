@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 /*
  * Every dialog's footer in one order and one look (alpha.27, ui-dialogs11's second pass: the owner's "fix all UI
  * issues"). Cancel or Close is the same edged button in each, beside the main action and before it; the main action
- * comes last, at the right. Until alpha.27 four dialogs drew Cancel or Close as a ghost (no edge), the timer's look
- * pushed its Cancel to the far left, away from Save, and Combine videos put Close after Combine.
+ * comes last, at the right; and "keep your changes?" asks the same way wherever it is asked: Keep editing on its own at
+ * the left, quiet, and throwing the changes away in the danger colour. Until alpha.27 four dialogs drew Cancel or Close
+ * as a ghost (no edge), the timer's look pushed its Cancel to the far left, Combine videos put Close after Combine,
+ * and Edit Video's question drew its three answers alike, unlike Keep your changes?.
  * Read from the code as text: each footer={…} and the buttons in it, in their order.
  */
 
@@ -115,5 +117,19 @@ describe('dialog footers: one order and one look', () => {
       return wrong;
     });
     expect(odd).toEqual([]);
+  });
+
+  it('“keep your changes?” asks the same way everywhere: Keep editing quiet at the left, throwing away in danger', () => {
+    const asks = footers.filter((f) => f.buttons.some((b) => b.words === 'Keep editing'));
+    // Keep your changes? (ui/KeepChanges.tsx) and Edit Video's own (library/EditVideoDialog.tsx).
+    expect(asks.map((f) => f.at.split(':')[0]).sort()).toEqual([
+      'library/EditVideoDialog.tsx',
+      'ui/KeepChanges.tsx',
+    ]);
+    for (const f of asks) {
+      const [keep, away] = f.buttons;
+      expect(keep, f.at).toMatchObject({ words: 'Keep editing', variant: 'ghost', mrAuto: true });
+      expect(away?.variant, `${f.at}: ${away?.words}`).toBe('danger');
+    }
   });
 });
