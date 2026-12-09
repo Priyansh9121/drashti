@@ -315,7 +315,9 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           ref={emptyBox}
           role="group"
           aria-label="No wallpapers yet"
-          className="min-h-0 overflow-y-auto px-2 pb-2"
+          // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2), as the playlists' empty note's: the
+          // column round it would cut a ring drawn 2 px out.
+          className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
           tabIndex={emptyScrolls ? 0 : undefined}
         >
           <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
@@ -325,7 +327,9 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       ) : (
         <ul
           aria-label="Wallpapers"
-          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pb-2"
+          // 4 px above the first row (alpha.27, ui-top11's pass 2), as at its sides and foot: a tile's focus ring is
+          // drawn 4 px out, and the list's top edge cut that much of the first row's.
+          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
         >
           {wallpapers.map((w) => (
             <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />

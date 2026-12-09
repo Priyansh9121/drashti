@@ -293,7 +293,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             role="group"
             aria-label="No playlists yet"
             tabIndex={emptyScrolls ? 0 : undefined}
-            className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+            // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
+            // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
+            className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             onDragOver={libraryRowsOver}
             onDrop={libraryRowsDropped}
