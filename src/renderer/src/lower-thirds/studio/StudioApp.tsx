@@ -280,7 +280,8 @@ export function StudioApp() {
                     ))}
                   </div>
                 </div>
-                <p className="text-xs text-muted">
+                {/* text-pretty: "up." was alone on the last line at 1410 x 900 (alpha.27 A, ui-editor12). */}
+                <p className="text-xs text-pretty text-muted">
                   The preview plays it as the screens will: in, held, then out. Changes show at once; Save
                   keeps them, and changes it on the screens at once if it is up.
                 </p>
