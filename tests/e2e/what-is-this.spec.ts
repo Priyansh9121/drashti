@@ -73,6 +73,9 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'statusbar',
   ] as const;
   const expectedTopics = [...globalTopics, ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help)].sort();
+  // Stream's and Phones' ? are in their panels' headers since alpha.27 (ui-top11, the lead's call A), not the window's.
+  const inPanels = ['stream', 'phones'] as const;
+  const inWindow = globalTopics.filter((id) => !(inPanels as readonly string[]).includes(id));
   expect(
     Object.keys(PANEL_HELP)
       .filter((id) => id !== 'slides')
@@ -89,7 +92,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
         await openPanel(win);
       }
       const absent = state === 'library' ? 'sabhaflow' : 'library';
-      const topics = globalTopics.filter((id) => id !== absent);
+      const topics = inWindow.filter((id) => id !== absent);
       const identities = await win
         .locator('[data-what-is-this]')
         .evaluateAll((asks) => asks.map((ask) => ask.getAttribute('data-testid') ?? '').sort());
@@ -123,6 +126,18 @@ test('What is this? opens a panel’s words by its heading, never over the show 
       }
     }
   });
+  for (const [topic, opener, panel, close] of [
+    ['stream', 'open-stream', 'stream-panel', 'Close stream'],
+    ['phones', 'open-network', 'network-panel', 'Close phones and tablets'],
+  ] as const) {
+    await win.getByTestId(opener).click();
+    const dialog = win.getByTestId(panel);
+    await expect(dialog.getByTestId(`what-is-this-${topic}`), `${topic}: its panel's ?`).toBeVisible();
+    await expect(win.getByTestId('app-header').getByTestId(`what-is-this-${topic}`)).toHaveCount(0);
+    coveredTopics.add(topic);
+    await dialog.getByRole('button', { name: close }).click();
+    await expect(dialog).toHaveCount(0);
+  }
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
     expectedTopics,
   );
@@ -392,7 +407,8 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         'nextback',
         'live',
         ...(opensToolWindow(tool.id) ? [] : [tool.help]),
-        ...(size.width >= 1280 ? ['stream', 'phones', 'statusbar'] : []),
+        // Stream's and Phones' in their panels since alpha.27 (ui-top11, call A); the status bar's from 1280 px.
+        ...(size.width >= 1280 ? ['statusbar'] : []),
       ]
         .map((id) => `what-is-this-${id}`)
         .sort();

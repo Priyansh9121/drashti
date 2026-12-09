@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { StreamStatus } from '../../../shared/stream';
 import { STREAM_PRESETS } from '../../../shared/stream';
+import { DialogAsk } from '../help/WhatIsThis';
 import { GroupLanguages } from '../screens/GroupLanguages';
 import { connectScreens, useScreens } from '../screens/screens-store';
 import { Button } from '../ui/Button';
@@ -170,6 +171,8 @@ export function StreamPanel() {
       testId="stream-panel"
       headerActions={
         <>
+          {/* Its ? (alpha.27, ui-top11: from beside the top bar's Stream), with Help on: the manual at the stream. */}
+          <DialogAsk topic="stream" />
           {/* The stream's picture in a window of its own, for Zoom's Share Screen (Session 48). */}
           <Button
             icon={ScreenShare}

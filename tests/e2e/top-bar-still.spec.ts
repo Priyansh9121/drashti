@@ -203,29 +203,25 @@ test('turning Help on or off moves nothing in the top bar: Stream, Phones and ev
       const where = `Phones ${phones}, ${String(size.width)} × ${String(size.height)}`;
       await win.setViewportSize(size);
       await expect(help, where).toHaveAttribute('aria-pressed', 'false');
-      await expect(header.getByTestId('what-is-this-stream'), where).toHaveCount(0);
+      // No ? in the top bar, nor a ?'s room, since alpha.27 (ui-top11, the lead's call A): Stream's and Phones' are in
+      // their panels' headers.
+      await expect(header.locator('[data-what-is-this], [data-what-is-this-room]'), where).toHaveCount(0);
       const atRest = await settledRead(
         win,
         size,
         () => barBoxes(win),
         `${where}: the top bar settled after the resize`,
       );
-      // Help on: the ? come where their room was (below 1280 px with Phones on there are none, as before), and nothing
-      // in the bar moves.
+      // Help on: still no ? in the bar, and nothing in it moves.
       await help.dispatchEvent('click');
       await expect(help, where).toHaveAttribute('aria-pressed', 'true');
-      const shown = phones === 'on' && size.width < 1280 ? 0 : 1;
-      await expect(header.getByTestId('what-is-this-stream'), where).toHaveCount(1);
-      await expect
-        .poll(() => header.getByTestId('what-is-this-stream').isVisible(), {
-          message: `${where}: Stream's ?`,
-        })
-        .toBe(shown === 1);
+      await expect(win.getByTestId('what-is-this-live'), where).toHaveCount(1);
+      await expect(header.locator('[data-what-is-this], [data-what-is-this-room]'), where).toHaveCount(0);
       expect(await barBoxes(win), `${where}: Help on, nothing in the top bar moved`).toEqual(atRest);
       // And off again.
       await help.dispatchEvent('click');
       await expect(help, where).toHaveAttribute('aria-pressed', 'false');
-      await expect(header.getByTestId('what-is-this-stream'), where).toHaveCount(0);
+      await expect(header.locator('[data-what-is-this], [data-what-is-this-room]'), where).toHaveCount(0);
       expect(await barBoxes(win), `${where}: Help off again, nothing in the top bar moved`).toEqual(atRest);
     }
   }

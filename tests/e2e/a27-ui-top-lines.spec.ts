@@ -1,8 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { manualChapter } from '../../src/shared/manual';
+import { PANEL_HELP } from '../../src/shared/panel-help';
+import { NETWORK_ENV } from './devices';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { settledRead } from './help';
 import { makeTestImage } from './test-media';
@@ -281,6 +284,76 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
       if (Math.abs(part.off) > 0.5)
         faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
     expect(faults, at).toEqual([]);
+  }
+  await app.close();
+});
+
+/** A dialog's header: where each of its controls is, the ? or its held room among them (CSS px). */
+const headerPlaces = (dialog: Locator) =>
+  dialog
+    .locator('header')
+    .first()
+    .locator('button, [data-what-is-this-room]')
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }),
+    );
+
+test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar: with Help on one click opens the manual at their passage, and with Help off their room is held, so nothing in the header moves as Help comes and goes (ui-top11, the lead’s call A)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const toggle = win.getByTestId('help-toggle');
+  const size = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  for (const [topic, opener, panel, close] of [
+    ['stream', 'open-stream', 'stream-panel', 'Close stream'],
+    ['phones', 'open-network', 'network-panel', 'Close phones and tablets'],
+  ] as const) {
+    const help = PANEL_HELP[topic];
+    const dialog = win.getByTestId(panel);
+    const ask = dialog.getByTestId(`what-is-this-${topic}`);
+    // Help off: no ?, its room held.
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await win.getByTestId(opener).click();
+    await expect(dialog).toBeVisible();
+    await expect(ask).toHaveCount(0);
+    await expect(dialog.locator('header [data-what-is-this-room]')).toHaveCount(1);
+    const off = await settledRead(
+      win,
+      size,
+      () => headerPlaces(dialog),
+      `${topic}: its panel settled, Help off`,
+    );
+    await dialog.getByRole('button', { name: close }).click();
+    await expect(dialog).toHaveCount(0);
+    // Help on: its ? where its room was, nothing else in the header moved, and none in the top bar.
+    await toggle.dispatchEvent('click');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await win.getByTestId(opener).click();
+    await expect(ask).toBeVisible();
+    await expect(ask).toHaveAccessibleName(`What is this? ${help.title}`);
+    expect(
+      await settledRead(win, size, () => headerPlaces(dialog), `${topic}: its panel settled, Help on`),
+      `${topic}: Help on, nothing in its panel's header moved`,
+    ).toEqual(off);
+    await expect(win.getByTestId('app-header').locator('[data-what-is-this]')).toHaveCount(0);
+    // One click: the manual at its chapter, its feature marked.
+    await ask.click();
+    const manual = win.getByTestId('manual');
+    await expect(manual).toBeVisible();
+    await expect(manual.getByRole('heading', { level: 1 })).toHaveText(manualChapter(help.chapter).title);
+    await expect(manual.locator('[data-passage][data-current="true"]')).toHaveText(help.feature);
+    // Esc closes the manual, its panel still open under it; then the panel closes and Help goes off again.
+    await win.keyboard.press('Escape');
+    await expect(manual).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: close }).click();
+    await expect(dialog).toHaveCount(0);
+    await toggle.dispatchEvent('click');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   }
   await app.close();
 });
