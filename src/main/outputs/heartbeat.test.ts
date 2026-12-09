@@ -769,6 +769,32 @@ describe('a page that said its video had no first frame yet gets 15 s to paint a
     expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
   });
 
+  it('(a) it paints a change after its word: the word counts no more, and a change it then does not paint is restarted at 3 s, as today (review11 W62)', () => {
+    run(20_000, { hall: () => rev });
+    // Its word, said with the show's revision painted (as on the gate's Mac): painting that revision is not drawing again.
+    beat.starting('hall');
+    const saidAt = now;
+    let painted = rev;
+    run(1000, { hall: () => painted });
+    rev++;
+    beat.changed(rev);
+    run(4000, { hall: () => painted });
+    expect(stuck).toEqual([]);
+    // It paints that change 5 s after its word: drawing again.
+    painted = rev;
+    run(6000, { hall: () => painted });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // Still within its word's 20 s, even past 3 s after this change.
+    expect(changedAt + BEHIND_MS - saidAt).toBeLessThan(STARTING_HEARD_MS);
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+    expect(stuck[0]?.reason).toBe(
+      `painted revision ${String(frozen)} of ${String(rev)}, 3 s after the change`,
+    );
+  });
+
   it('(b) its word 20 s old or older counts no more: a change unpainted then is restarted at 3 s, as today', () => {
     run(20_000, { hall: () => rev });
     beat.starting('hall');
