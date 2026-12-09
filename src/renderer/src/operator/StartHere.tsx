@@ -23,7 +23,10 @@ export function StartHere() {
   return (
     <CentredPlace data-testid="start-here">
       <div className="flex flex-col items-center gap-2 px-6 py-8 text-center text-muted">
-        <div data-motion={arriving} style={{ ['--i' as string]: 0 }}>
+        {/* Up by the room over its wick (alpha.27, ui-centre11): the 72 px lamp is drawn 28 px down its box (the wisp's
+            room) and 11 px up from its foot, so the steps sat 14 px under the middle's centre. Now what is drawn is
+            centred; the wisp rises into the padding above. */}
+        <div data-motion={arriving} style={{ ['--i' as string]: 0 }} className="-mt-7">
           <UnlitLamp size={72} wisp={arriving !== undefined} />
         </div>
         <h2 data-motion={arriving} style={{ ['--i' as string]: 1 }} className="text-lg font-bold text-fg">
@@ -118,9 +121,10 @@ function Step({
         {n}
       </span>
       {/* Its buttons beside its words, or under them where there is no room for both (Session 51: step 3's
-          Show on and Set Up Screens… ran out of the card in a 1024-wide window). */}
+          Show on and Set Up Screens… ran out of the card in a 1024-wide window). Under them while the words would have
+          less than 12rem (alpha.27, ui-centre11: at 1024 × 645 they had been squeezed to two to four short lines). */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="min-w-32 flex-1">
+        <span className="min-w-48 flex-1">
           <span className="block font-medium">{title}</span>
           <span className="block text-xs text-muted">{text}</span>
         </span>
