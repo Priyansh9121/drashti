@@ -141,20 +141,34 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
     await reader.evaluate(createPcmNativeProbe, undefined);
     // The worker is listed as soon as the sound page makes it, before its module has loaded and its forwarder has
     // started (program/encoder-audio.ts). The long frame is judged only over sound already on its way, so the frame
-    // waits for proof of that: the probe's first stage-3 row, the worker's first audio packet into its port. Without
-    // it the first post once came 4 ms into the frame (B's rehearsal run 48226821880, Windows Black: the check below
-    // that posts began before the frame).
+    // waits for proof of that: without it the first post once came 4 ms into the frame (B's rehearsal run 48226821880,
+    // Windows Black: the check below that posts began before the frame). Proof of a steady flow, not only a first
+    // packet (review11 §46): the probe's latest STEADY_POSTS stage-3 rows (the worker's audio packets into its port),
+    // none more than the verdict's own bar after the one before, so a start-up gap is never put on the frame. The
+    // start-up is kept in the log (A27_AQ_STEADY): its longest gap shows any start-up wait the frame no longer meets.
+    const STEADY_POSTS = 10;
+    const STEADY_GAP_MS = 1000 / 30;
     const sending = reader;
+    let startUp = { posts: 0, longestGap: 0 };
     await expect
       .poll(
-        () =>
-          sending.evaluate(() => {
+        async () => {
+          const sent = await sending.evaluate(() => {
             const probe = (globalThis as { a25PcmNativeProbe?: PcmNativeProbe }).a25PcmNativeProbe;
-            return probe?.snapshot().rows.some((row) => row.stage === 3) ?? false;
-          }),
-        { message: 'the sound page’s PCM worker sends its first audio packet before the long frame' },
+            return (probe?.snapshot().rows ?? []).filter((row) => row.stage === 3).map((row) => row.mono);
+          });
+          const gaps = sent.slice(1).map((mono, i) => mono - (sent[i] ?? mono));
+          const latest = gaps.slice(-(STEADY_POSTS - 1));
+          startUp = { posts: sent.length, longestGap: Math.max(0, ...gaps) };
+          return sent.length >= STEADY_POSTS && latest.every((gap) => gap <= STEADY_GAP_MS);
+        },
+        {
+          message: `the sound page’s PCM worker sends steadily before the long frame (${String(STEADY_POSTS)} audio packets in a row, none more than ${STEADY_GAP_MS.toFixed(1)} ms after the one before)`,
+          intervals: [20],
+        },
       )
       .toBe(true);
+    console.log(`A27_AQ_STEADY ${JSON.stringify(startUp)}`);
     await exchange(1);
     await beginWatch(app);
     const longFrame = await stream.evaluate(() => {
