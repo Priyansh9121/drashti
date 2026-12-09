@@ -15,6 +15,8 @@ export function useCaptionAvoidance(
   lift: number,
   content: string,
   layers: Layers,
+  /** Canvas pixels along the top taken by what is drawn over it (CaptionsView's `below`): a top band starts below. */
+  below = 0,
 ): void {
   useLayoutEffect(() => {
     const screen = root?.current;
@@ -38,7 +40,7 @@ export function useCaptionAvoidance(
           return [{ top, bottom: top + box.offsetHeight }];
         })
         .sort((a, b) => (place === 'bottom' ? b.top - a.top : a.bottom - b.bottom));
-      let top = place === 'bottom' ? canvas.height - edge - lift - height : edge;
+      let top = place === 'bottom' ? canvas.height - edge - lift - height : edge + below;
       for (const box of regions) {
         if (top + height + gap <= box.top || top - gap >= box.bottom) continue;
         top = place === 'bottom' ? box.top - gap - height : box.bottom + gap;
@@ -61,5 +63,5 @@ export function useCaptionAvoidance(
       mutation.disconnect();
       resize.disconnect();
     };
-  }, [root, band, canvas.height, canvas.width, place, lift, content, layers]);
+  }, [root, band, canvas.height, canvas.width, place, lift, content, layers, below]);
 }

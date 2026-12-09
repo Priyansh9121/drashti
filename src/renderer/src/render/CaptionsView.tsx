@@ -14,7 +14,9 @@ import { fontFamilyFor, HTML_LANG } from './fonts';
  * Live captions (Session 55, Part 10, engine state 26) on a screen of this canvas: the last one or two lines heard,
  * white on a dark band, centred along the bottom (or the top), as big as the admin chose (on a 1080-line screen 45,
  * 56 or 70 pixels). The stream and the stage always draw them; the audience screens only when chosen
- * (shared/captions.ts). `lift` raises them that many pixels at the bottom; no screen passes one. Translated (alpha.24,
+ * (shared/captions.ts). `lift` raises them that many pixels at the bottom; no screen passes one. `below` lowers them
+ * that many pixels at the top: a stage screen's room under a video's last-seconds strip (StageEndsIn), which is drawn
+ * over everything along the top there (alpha.28, ui-output12's item 3). Translated (alpha.24,
  * QA24-CAPLANG-2): the audience screens and the stream draw the translation, one two-line page at a time and never cut
  * with "…", and nothing while it is not ready; the stage screens draw the speaker's own words (captionsFor).
  */
@@ -23,12 +25,15 @@ export function CaptionsView({
   canvas,
   screen,
   lift = 0,
+  below = 0,
   videoRoot,
 }: {
   state: EngineState;
   canvas: Size;
   screen: CaptionScreen;
   lift?: number;
+  /** Canvas pixels along the top taken by what is drawn over it (StageEndsIn): top captions start their edge below. */
+  below?: number;
   videoRoot?: RefObject<HTMLDivElement | null>;
 }) {
   const band = useRef<HTMLDivElement>(null);
@@ -43,6 +48,7 @@ export function CaptionsView({
     lift,
     captions?.lines.join('\n') ?? '',
     state.layers,
+    below,
   );
   const px = Math.round(canvas.height * CAPTION_TEXT_HEIGHT[captions?.size ?? 'medium']);
   const fitEnabled = captions?.fit ?? false;
@@ -81,7 +87,7 @@ export function CaptionsView({
     captions.language === 'sa-Gujr'
       ? 'sa-gu'
       : ((['en', 'gu', 'hi', 'sa'] as const).find((lang) => lang === baseLanguage) ?? 'en');
-  const edge = Math.round(canvas.height * 0.04) + (captions.place === 'bottom' ? lift : 0);
+  const edge = Math.round(canvas.height * 0.04) + (captions.place === 'bottom' ? lift : below);
   return (
     <div
       ref={band}
