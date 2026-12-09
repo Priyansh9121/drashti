@@ -519,7 +519,13 @@ test('interior Back 15 s and Forward 15 s buttons present their new position in 
   }
 });
 
-test('a representative 1080p H.264 source: real interior 15 s buttons present their targets and retain passive response receipts', async () => {
+// NEVERMERGE (a-seekcold, 9 Dec 2026, scratch measurement): the same case in four timings, to tell a cold first
+// seek from a jump that comes soon after a far jump or the start. 'today': as before (the time bar's move, then
+// Forward as soon as in step). 'settled': Forward 10 s after the time bar's move. 'no-time-bar': no time-bar move,
+// Forward 14 s after the start (each picture's first far seek after steady playing). 'young-start': no time-bar move,
+// Forward as soon as in step after the start. Every seek's cost and decoded-frame count is logged.
+type SeekColdVariant = 'today' | 'settled' | 'no-time-bar' | 'young-start';
+const representativeCase = async (variant: SeekColdVariant) => {
   test.setTimeout(180_000);
   const fixtureStarted = performance.now();
   const fixtureDeadline = fixtureStarted + 150_000;
@@ -824,16 +830,63 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     const forward = await skipButton(skipRow, 'Forward 15 s');
     const durationMs = (await backgroundLayer(win))?.durationMs ?? 0;
     expect(durationMs).toBeGreaterThan(45_000);
-    const bar = win
-      .locator('[data-testid="time-bar-row"][data-playing="background"]')
-      .getByRole('slider', { name: 'Time of the background video', exact: true });
-    await expect(bar).toBeVisible();
-    await bar.scrollIntoViewIfNeeded();
-    const box = await bar.boundingBox();
-    if (!box) throw new Error('The actual background time bar is not drawn.');
-    await win.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
-    await expect.poll(async () => (await backgroundLayer(win))?.seek?.toMs ?? 0).toBeGreaterThan(15_000);
-    await inStep(copies, timingOf(await backgroundLayer(win)), 'the established-playback interior setup');
+    // NEVERMERGE (a-seekcold): every seeking/seeked of each picture from here on, its own decoded-frame count with it.
+    const seekLogged = [
+      { page: win, selector: live, role: 'LIVE' },
+      { page: a, selector: picture, role: 'Main Hall' },
+      { page: b, selector: picture, role: 'Overflow' },
+    ];
+    await Promise.all(
+      seekLogged.map(async (copy) => {
+        await expect(copy.page.locator(copy.selector)).toBeAttached();
+        await copy.page.locator(copy.selector).evaluate((video: HTMLVideoElement) => {
+          const log: Record<string, unknown>[] = [];
+          (globalThis as { seekColdLog?: Record<string, unknown>[] }).seekColdLog = log;
+          const note = (event: Event) => {
+            if (log.length >= 64) return;
+            const quality = video.getVideoPlaybackQuality();
+            let bufferedEnd = -1;
+            for (let index = 0; index < video.buffered.length; index++)
+              if (
+                video.buffered.start(index) <= video.currentTime &&
+                video.currentTime <= video.buffered.end(index)
+              )
+                bufferedEnd = Math.round(video.buffered.end(index) * 1000) / 1000;
+            log.push({
+              type: event.type,
+              wallMs: Math.round(performance.timeOrigin + event.timeStamp),
+              currentTime: Math.round(video.currentTime * 1000) / 1000,
+              decoded: quality.totalVideoFrames,
+              dropped: quality.droppedVideoFrames,
+              readyState: video.readyState,
+              rate: video.playbackRate,
+              bufferedEnd,
+            });
+          };
+          for (const type of ['seeking', 'seeked']) video.addEventListener(type, note, { passive: true });
+        });
+      }),
+    );
+    if (variant === 'no-time-bar' || variant === 'young-start') {
+      // Played from its start, never moved: Forward 14 s after the start, or as soon as in step.
+      const startedAt = (await backgroundLayer(win))?.startedAt ?? 0;
+      if (variant === 'no-time-bar')
+        await expect
+          .poll(() => Date.now() - startedAt, { timeout: 30_000, intervals: [250] })
+          .toBeGreaterThanOrEqual(14_000);
+      await inStep(copies, timingOf(await backgroundLayer(win)), 'the established-playback interior setup');
+    } else {
+      const bar = win
+        .locator('[data-testid="time-bar-row"][data-playing="background"]')
+        .getByRole('slider', { name: 'Time of the background video', exact: true });
+      await expect(bar).toBeVisible();
+      await bar.scrollIntoViewIfNeeded();
+      const box = await bar.boundingBox();
+      if (!box) throw new Error('The actual background time bar is not drawn.');
+      await win.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
+      await expect.poll(async () => (await backgroundLayer(win))?.seek?.toMs ?? 0).toBeGreaterThan(15_000);
+      await inStep(copies, timingOf(await backgroundLayer(win)), 'the established-playback interior setup');
+    }
 
     const pictures = [
       { page: win, selector: live },
@@ -916,6 +969,9 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
               sameSource: video.currentSrc === source,
               buffered: spans(video.buffered),
               seekable: spans(video.seekable),
+              // NEVERMERGE (a-seekcold): frames decoded and dropped so far.
+              decoded: video.getVideoPlaybackQuality().totalVideoFrames,
+              droppedFrames: video.getVideoPlaybackQuality().droppedVideoFrames,
             });
             interface NativeReceipt {
               sequence: number;
@@ -1302,6 +1358,14 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       expect(url.hash).toBe('');
     }
 
+    if (variant === 'settled') {
+      // NEVERMERGE (a-seekcold): Forward 10 s after the time bar's move, not as soon as every copy is in step.
+      const movedAt = (await backgroundLayer(win))?.seek?.at ?? 0;
+      await expect
+        .poll(() => Date.now() - movedAt, { timeout: 20_000, intervals: [250] })
+        .toBeGreaterThanOrEqual(10_000);
+    }
+
     for (const [name, button, jumpMs] of [
       ['Forward 15 s', forward, 15_000],
       ['Back 15 s', back, -15_000],
@@ -1477,6 +1541,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
           `SEEK15_NATIVE ${JSON.stringify({
             kind: 'representative-1080p-jump',
             profile: 'h264-1080p30',
+            variant,
             action: name,
             before,
             acceptedTiming,
@@ -1531,6 +1596,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     const pairHead = {
       kind: 'representative-1080p-pair2',
       profile: 'h264-1080p30',
+      variant,
       order: 'Back then Forward',
     };
     const pairRoles = ['LIVE', 'Main Hall', 'Overflow'];
@@ -1656,6 +1722,26 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     } catch (error) {
       console.log(`SEEK15_NATIVE ${JSON.stringify({ ...pairHead, error: message(error) })}`);
     }
+    // NEVERMERGE (a-seekcold): each picture's seek log, the time bar's move included.
+    const logs = await Promise.allSettled(
+      seekLogged.map((copy) =>
+        copy.page.evaluate(
+          () => (globalThis as { seekColdLog?: Record<string, unknown>[] }).seekColdLog ?? null,
+        ),
+      ),
+    );
+    console.log(
+      `SEEK15_NATIVE ${JSON.stringify({
+        kind: 'seekcold-log',
+        variant,
+        startedAt: (await backgroundLayer(win))?.startedAt ?? null,
+        pictures: logs.map((result, index) => ({
+          role: seekLogged[index]?.role ?? `picture ${index}`,
+          log: result.status === 'fulfilled' ? result.value : null,
+          error: result.status === 'rejected' ? message(result.reason) : null,
+        })),
+      })}`,
+    );
   } catch (error) {
     primaryError =
       error instanceof Error ? error : new Error('The representative seek case failed.', { cause: error });
@@ -1704,10 +1790,14 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       cleanupErrors.push(error);
     }
     console.log(
-      `SEEK15_NATIVE ${JSON.stringify({ kind: 'representative-fixture', ...diagnostics, primaryError: primaryError?.message ?? null, cleanupErrors: cleanupErrors.map((error) => (error instanceof Error ? error.message : String(error))) })}`,
+      `SEEK15_NATIVE ${JSON.stringify({ kind: 'representative-fixture', variant, ...diagnostics, primaryError: primaryError?.message ?? null, cleanupErrors: cleanupErrors.map((error) => (error instanceof Error ? error.message : String(error))) })}`,
     );
     if (primaryError === null && cleanupErrors.length)
       primaryError = new AggregateError(cleanupErrors, 'Owned fixture/observer cleanup failed.');
   }
   if (primaryError !== null) throw primaryError;
-});
+};
+
+for (const variant of ['today', 'settled', 'no-time-bar', 'young-start'] as const)
+  test(`a representative 1080p H.264 source: real interior 15 s buttons present their targets and retain passive response receipts (seekcold ${variant})`, () =>
+    representativeCase(variant));
