@@ -18,8 +18,8 @@ import { CI_WINDOW } from './window-size';
 
 /*
  * alpha.27's UI pass on the slide editor's window and the Lower Thirds studio (ui-editor12): a control's focus ring
- * whole inside what scrolls it, and the studio's preview the screens' shape at any size of its window. Placeholder
- * words only.
+ * whole inside what scrolls it, the studio's preview the screens' shape at any size of its window, a name or a
+ * select's words whole where there is room. Placeholder words only.
  */
 
 /**
@@ -71,6 +71,24 @@ async function expectWholeRing(page: Page, what: string): Promise<void> {
   const read = await page.evaluate(ringCut);
   expect(read.ring, `${what}: a ring is drawn (${JSON.stringify(read)})`).toBeGreaterThanOrEqual(3);
   expect(read.cut, `${what}: the ring whole (${JSON.stringify(read)})`).toBeLessThanOrEqual(0.5);
+}
+
+/**
+ * A select's choices whose words don't fit inside it (the select draws them, so scrollWidth says nothing): each
+ * choice's width in the select's own font against its width less its padding. `first`: only the choice it shows
+ * first.
+ */
+function cutChoices(el: Element, first: boolean): { choice: string; needs: number; has: number }[] {
+  const s = el as HTMLSelectElement;
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return [{ choice: 'no canvas to measure with', needs: 1, has: 0 }];
+  const cs = getComputedStyle(s);
+  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const has = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return Array.from(s.options)
+    .slice(0, first ? 1 : undefined)
+    .map((o) => ({ choice: o.text, needs: Math.round(ctx.measureText(o.text).width * 10) / 10, has }))
+    .filter((c) => c.needs > c.has);
 }
 
 const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
@@ -172,6 +190,60 @@ test('the slide editor’s Objects list: a row’s and its Hide’s focus rings 
     await ed.keyboard.press('Tab');
     await expect(objects.getByRole('button', { name: /^Hide / })).toBeFocused();
     await expectWholeRing(ed, 'its Hide');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the slide editor’s selects show their words whole: Design’s every choice at any size, still on one row at 1024 × 645; Font’s first choice from 1280 wide', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(userData, 'Placeholder Select Words.txt');
+    writeFileSync(file, '[Verse]\nPlaceholder select words\n');
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('Placeholder presentation did not import');
+    const opened = await win.evaluate(
+      (pid) => (globalThis as PageGlobals).drashti.slideEditor.open(pid, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed } = await slideEditorWindow(app);
+    await ed.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const size of [CI_WINDOW, { width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+      const at = `at ${String(size.width)} × ${String(size.height)}`;
+      await sizeSlideEditor(app, ed, size);
+      const design = ed.getByRole('tab', { name: 'Design', exact: true });
+      await design.click();
+      await expect(design).toHaveAttribute('aria-selected', 'true');
+      // "Transparent / master" and "Keep placements" (what they show first) and "A band behind the words" were cut.
+      for (const select of ['design-darken', 'design-background-kind', 'design-layout'])
+        expect(
+          await ed.getByTestId(select).evaluate(cutChoices, false),
+          `${at}: ${select}’s choices`,
+        ).toEqual([]);
+      if (size === CI_WINDOW) {
+        // The wider selects keep Design's tools on one row in the least window.
+        const tops = await ed
+          .getByTestId('design-group')
+          .evaluate((row) =>
+            Array.from(row.querySelectorAll(':scope > [role="group"]')).map((c) =>
+              Math.round(c.getBoundingClientRect().top),
+            ),
+          );
+        expect(tops.length, `${at}: Design's tools`).toBeGreaterThanOrEqual(4);
+        expect(new Set(tops).size, `${at}: Design's tools on one row (${JSON.stringify(tops)})`).toBe(1);
+        continue;
+      }
+      // "The language’s own", what the Font shows first, was cut at every size.
+      await ed.getByRole('tab', { name: 'Words', exact: true }).click();
+      expect(
+        await ed.getByTestId('field-font').evaluate(cutChoices, true),
+        `${at}: the Font’s first choice`,
+      ).toEqual([]);
+    }
   } finally {
     await app.close();
   }

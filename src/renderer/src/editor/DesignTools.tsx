@@ -58,10 +58,12 @@ export function DesignTools() {
       <Divider />
       <Cluster name="Background design">
         <div className="flex flex-col gap-1">
+          {/* Wide enough for its longest choice (alpha.27, ui-editor12: "Transparent / master", what it shows first,
+              was cut at every size). */}
           <Select
             aria-label="Background design"
             data-testid="design-background-kind"
-            className="h-7 w-36"
+            className="h-7 w-48"
             value={kind}
             disabled={locked}
             onChange={(e) => {
@@ -157,10 +159,12 @@ export function DesignTools() {
           >
             Slide size…
           </Button>
+          {/* Wide enough for its longest choice (alpha.27, ui-editor12: "Keep placements", what it shows first, and
+              "Heading and words" were cut at every size). */}
           <Select
             aria-label="Place the words"
             data-testid="design-layout"
-            className="h-7 w-36"
+            className="h-7 w-46"
             disabled={locked}
             value={slide?.design?.layout ?? ''}
             onChange={(e) => {
