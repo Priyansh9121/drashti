@@ -268,7 +268,7 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       aria-labelledby={headingId}
       data-testid="wallpapers"
       className={cx(
-        'flex min-h-0 flex-col',
+        '@container/wallpaper-list flex min-h-0 flex-col',
         fill ? 'flex-1' : 'max-h-[45%] shrink-0 border-t border-line',
         over && 'bg-panel-2',
       )}
@@ -326,10 +326,12 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
         </div>
       ) : (
         // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
-        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs.
+        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. Two to a row where the column is
+        // narrower than 15rem (ui-flows12: three there left each name 53 px, every one "Placeh…" at 1024 × 645), three
+        // where it is wider.
         <ul
           aria-label="Wallpapers"
-          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
+          className="grid min-h-0 grid-cols-2 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
         >
           {wallpapers.map((w) => (
             <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />
