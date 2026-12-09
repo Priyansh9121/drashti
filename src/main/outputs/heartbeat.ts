@@ -26,6 +26,16 @@
  *
  * Both only ever wait longer, so nothing is restarted sooner or more often than
  * before, and a page hung for good is still restarted.
+ *
+ * A page whose video is slow to start is not restarted for it (a-watchdog; the
+ * F2 face on the Release gate's late Mac jobs: a page that said its video had no
+ * first frame 2 s after it went up then did not paint the next change, its page
+ * running; restarted 3 s after that change, the reloaded page drew nothing for
+ * 8 s more, its first paint 12-14 s after the change either way): for STARTING_HEARD_MS
+ * after a page says so (media:no-frame-yet, as Main accepts it), a change it has not
+ * painted is judged at BEHIND_STARTING_MS, not BEHIND_MS. A page so frozen is
+ * restarted up to 12 s later than before, 15-17 s after the change, only in that
+ * case; a silent one, one warming up and one run translated are judged as before.
  */
 
 /** No report for this long (they come every 2 s): stuck. */
@@ -39,6 +49,13 @@ export const REPORT_STALE_MS = 6000;
 export const WARMING_STALE_MS = 30_000;
 /** A report this long after a change, and it still has not painted it: stuck. */
 export const BEHIND_MS = 3000;
+/**
+ * The same, for a page that said its video had no first frame yet (a-watchdog): the open grace. On the gate's late Mac
+ * such a page's first paint came 12-14 s after the change, and a reload drew nothing sooner.
+ */
+export const BEHIND_STARTING_MS = 15_000;
+/** How long a page's word that its video had no first frame yet counts (a-watchdog), from when Main heard it. */
+export const STARTING_HEARD_MS = 20_000;
 /** Nothing is judged this soon after an output opens or reloads (fonts, the first snapshot). */
 export const OPEN_GRACE_MS = 15_000;
 /**
@@ -122,6 +139,8 @@ export class OutputHeartbeat {
   private readonly kept = new Set<string>();
   /** When each recent engine revision happened. */
   private readonly revAt = new Map<number, number>();
+  /** When each output's page last said its video had no first frame yet (a-watchdog). */
+  private readonly startingAt = new Map<string, number>();
   private checkedAt: number | null = null;
 
   constructor(private readonly deps: HeartbeatDeps) {}
@@ -141,6 +160,7 @@ export class OutputHeartbeat {
   /** Its window closed: one made again for the screen starts afresh, its restarts forgotten. */
   closed(screenId: string): void {
     this.seen.delete(screenId);
+    this.startingAt.delete(screenId);
     this.restarts.delete(screenId);
     this.kept.delete(screenId);
     this.untell(screenId);
@@ -173,6 +193,15 @@ export class OutputHeartbeat {
   lastSeen(screenId: string): { since: number; reportAt: number | null } | null {
     const s = this.seen.get(screenId);
     return s ? { since: s.since, reportAt: s.reportAt } : null;
+  }
+
+  /**
+   * Its page said its video had no first frame 2 s after it went up (a-watchdog; media:no-frame-yet, only as Main
+   * accepts it: the showing still up): it runs, its picture slow to start. For STARTING_HEARD_MS a change it has not
+   * painted is judged at BEHIND_STARTING_MS; its silence, warming and the rest are judged as before.
+   */
+  starting(screenId: string): void {
+    this.startingAt.set(screenId, this.deps.now());
   }
 
   /** The engine changed (its revision now). */
@@ -253,7 +282,7 @@ export class OutputHeartbeat {
       if (this.kept.has(screenId)) continue;
       const inARow = this.restartsInARow(screenId);
       if (now - s.since < graceAfter(inARow, this.deps.graces?.openMs, this.maxGraceMs)) continue;
-      const reason = this.why(s, now);
+      const reason = this.why(s, now, this.behindLimit(screenId, s, now));
       if (!reason) continue;
       // Held for the owner (QA23-HEARTBEAT-1, A): restarted RESTARTS_TOLD times in a row already and not drawing the show
       // since its last restart (the slow page A is for), it is kept as it is. One that drew and then stopped (a hang a
@@ -299,13 +328,22 @@ export class OutputHeartbeat {
     return first === null ? null : s.reportAt - first.at;
   }
 
-  private why(s: Seen, now: number): string | null {
+  /**
+   * How long a change may go unpainted (a-watchdog): BEHIND_STARTING_MS within STARTING_HEARD_MS of its page saying its
+   * video had no first frame yet, said by this page (not one before it loaded again); BEHIND_MS otherwise.
+   */
+  private behindLimit(screenId: string, s: Seen, now: number): number {
+    const at = this.startingAt.get(screenId);
+    return at !== undefined && at >= s.since && now - at < STARTING_HEARD_MS ? BEHIND_STARTING_MS : BEHIND_MS;
+  }
+
+  private why(s: Seen, now: number, behindMs: number): string | null {
     const heardAt = s.reportAt ?? s.since;
     if (now - heardAt > this.staleLimit(s)) return `no report for ${Math.round((now - heardAt) / 1000)} s`;
     if (s.warming) return null;
     // The first change it has not painted, and how long before its last report that came.
     const behind = this.lateBy(s);
-    return behind !== null && behind >= BEHIND_MS
+    return behind !== null && behind >= behindMs
       ? `painted revision ${s.paintedRev} of ${this.deps.engineRev()}, ${Math.round(behind / 1000)} s after the change`
       : null;
   }
