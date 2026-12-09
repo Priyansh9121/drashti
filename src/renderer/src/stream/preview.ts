@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { useEffect, useState } from 'react';
+import { whenArrived } from '../ui/fold';
 import { levelMeter } from './level-meter';
 import { watchProgram } from './stream-store';
 
@@ -46,6 +47,43 @@ function levelSource(): LevelSource & { set(db: number): void } {
       db = next;
       for (const listener of listeners) listener(next);
     },
+  };
+}
+
+/**
+ * The longest a preview waits for the panel it sits in to arrive before it opens the stream's page anyway: the Stream
+ * panel slides in over 180 ms (ui/transient-motion.css).
+ */
+const PREVIEW_WAITS_MS = 400;
+
+/**
+ * Ask for the Program (`watch`) once the panel `place` sits in has arrived (alpha.27, ui-top11; the a28 list's item 5).
+ * Opening the stream's page starts its graphics warm-up when no hall screen has made what it draws with
+ * (main/stream/stream-warm.ts), and on CI's Mac the Stream panel's first slide stayed on its first frame for over half
+ * a second as it opened. So the page opens once the slide is over: as soon as the panel's own arrival (a CSS animation
+ * on it) ends or is stopped, at once when none plays (motion Off, reduced motion, the window still opening, no panel
+ * arriving), and at the latest after PREVIEW_WAITS_MS (a hidden window draws no frames). Going live and recording
+ * open the page themselves and never wait for this. Returns the let-go: it stops the wait, or lets go of the watch.
+ */
+function watchOnceArrived(place: Element | null, watch: () => () => void): () => void {
+  let release: (() => void) | undefined;
+  let gone = false;
+  const ask = () => {
+    if (!gone) release = watch();
+  };
+  const panel = place?.closest('[data-motion]');
+  let stop: (() => void) | undefined;
+  if (panel)
+    stop = whenArrived(
+      { getAnimations: () => panel.getAnimations(), ownerDocument: panel.ownerDocument },
+      ask,
+      PREVIEW_WAITS_MS,
+    );
+  else ask();
+  return () => {
+    gone = true;
+    stop?.();
+    release?.();
   };
 }
 
@@ -98,7 +136,8 @@ export function usePreview(canvas: RefObject<HTMLCanvasElement | null>): Preview
       next.start();
     };
     window.addEventListener('message', onPort);
-    const release = watchProgram();
+    // The stream's page asked for once the panel has arrived, never under its slide (watchOnceArrived).
+    const release = watchOnceArrived(canvas.current, watchProgram);
     return () => {
       closed = true;
       clearInterval(fall);
