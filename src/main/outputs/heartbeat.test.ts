@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   BEHIND_MS,
+  BEHIND_STARTING_MS,
   CHECK_EVERY_MS,
   OPEN_GRACE_MS,
   OutputHeartbeat,
@@ -8,6 +11,7 @@ import {
   RESTART_GRACE_MAX_MS,
   RESTARTS_FORGET_MS,
   RESTARTS_TOLD,
+  STARTING_HEARD_MS,
   WARMING_STALE_MS,
   graceAfter,
 } from './heartbeat';
@@ -707,5 +711,198 @@ describe('the e2e tests’ shorter limits (DRASHTI_TEST_HEARTBEAT_FAST, never wh
       openedAt = now;
     }
     expect(after).toEqual([7000, 7000, 7000, 7000]);
+  });
+});
+
+// a-watchdog (alpha.27 A; the F2 face, Release gate's late Mac jobs): an output whose video had no first frame 2 s after
+// it went up (media:no-frame-yet) did not paint the next change, its page running ("at check"). It was restarted 3-4 s
+// after that change, and the reloaded page drew nothing for 8 s more, its first paint 12-14 s after the change: the
+// restart showed nothing sooner.
+describe('a page that said its video had no first frame yet gets 15 s to paint a change, not 3 s (a-watchdog)', () => {
+  it('the limits: 15 s after the change, the open grace; the page’s word counts for 20 s', () => {
+    expect(BEHIND_STARTING_MS).toBe(15_000);
+    expect(BEHIND_STARTING_MS).toBe(OPEN_GRACE_MS);
+    expect(STARTING_HEARD_MS).toBe(20_000);
+    expect(BEHIND_STARTING_MS).toBeGreaterThan(BEHIND_MS);
+  });
+
+  it('(a) it said so, then reports a change unpainted: not stuck 3 to 14 s after the change; stuck at 15 s, in today’s words', () => {
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    // As on the gate's Mac: its video went up and was painted; 2 s on, no first frame; then the next change.
+    beat.starting('hall');
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // Reports 1, 3, 5 … 13 s after the change: a page without its word is restarted at the one 3 s after.
+    run(BEHIND_STARTING_MS - 1000, { hall: () => frozen });
+    expect(stuck).toEqual([]);
+    run(1000, { hall: () => frozen });
+    expect(stuck).toEqual([
+      {
+        screenId: 'hall',
+        reason: `painted revision ${String(frozen)} of ${String(rev)}, 15 s after the change`,
+        at: changedAt + BEHIND_STARTING_MS,
+        inARow: 1,
+      },
+    ]);
+  });
+
+  it('(a) it paints the change in time (14 s after it): never stuck, and later changes are judged at 3 s again once its word is 20 s old', () => {
+    run(20_000, { hall: () => rev });
+    let painted = rev;
+    beat.starting('hall');
+    const saidAt = now;
+    run(1000, { hall: () => painted });
+    rev++;
+    beat.changed(rev);
+    run(BEHIND_STARTING_MS - 1000, { hall: () => painted });
+    painted = rev;
+    run(STARTING_HEARD_MS, { hall: () => painted });
+    expect(stuck).toEqual([]);
+    expect(now - saidAt).toBeGreaterThan(STARTING_HEARD_MS);
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+  });
+
+  it('(b) its word 20 s old or older counts no more: a change unpainted then is restarted at 3 s, as today', () => {
+    run(20_000, { hall: () => rev });
+    beat.starting('hall');
+    run(STARTING_HEARD_MS + 1000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+    expect(stuck[0]?.reason).toBe(
+      `painted revision ${String(frozen)} of ${String(rev)}, 3 s after the change`,
+    );
+  });
+
+  it('(b) its word runs out while it is behind: restarted as its 20 s end, never later than 15 s after the change', () => {
+    run(20_000, { hall: () => rev });
+    beat.starting('hall');
+    const saidAt = now;
+    // The change 11 s after its word: 15 s would be 26 s after the word, past the word's 20 s.
+    run(11_000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    const at = untilStuck(60_000, { hall: () => frozen });
+    expect(at).toBe(saidAt + STARTING_HEARD_MS);
+    expect(at - changedAt).toBeLessThan(BEHIND_STARTING_MS);
+    expect(stuck[0]?.reason).toBe(
+      `painted revision ${String(frozen)} of ${String(rev)}, 9 s after the change`,
+    );
+  });
+
+  it('(b) a page said so again and again: still restarted 15 s after the first change it did not paint', () => {
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    beat.starting('hall');
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    for (let i = 0; i < 20 && stuck.length === 0; i++) {
+      beat.starting('hall');
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => frozen });
+    }
+    expect(stuck.map((s) => s.at)).toEqual([changedAt + BEHIND_STARTING_MS]);
+  });
+
+  it('(c) silent while its video starts (its page not running): stuck 6 s after its last report, as today', () => {
+    run(20_000, { hall: () => rev });
+    const lastReportAt = now;
+    beat.starting('hall');
+    rev++;
+    beat.changed(rev);
+    const at = untilStuck(60_000);
+    expect(at).toBe(lastReportAt + REPORT_STALE_MS + 1000);
+    expect(stuck[0]?.reason).toBe('no report for 7 s');
+  });
+
+  it('(d) one screen’s word is its own: another screen not painting is restarted at 3 s, as today', () => {
+    judged = ['hall', 'side'];
+    beat.opened('side');
+    run(20_000, { hall: () => rev, side: () => rev });
+    const frozen = rev;
+    beat.starting('hall');
+    run(1000, { hall: () => frozen, side: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    run(BEHIND_STARTING_MS, { hall: () => frozen, side: () => frozen });
+    expect(stuck.map((s) => [s.screenId, s.at - changedAt])).toEqual([
+      ['side', BEHIND_MS],
+      ['hall', BEHIND_STARTING_MS],
+    ]);
+  });
+
+  it('(d) a word from before its page loaded again counts no more: the new page is judged at 3 s, as today', () => {
+    run(20_000, { hall: () => rev });
+    beat.starting('hall');
+    const saidAt = now;
+    // Its page loads again (the watchdog's reload, or a crash), 2 s on; it paints, then stops as its grace ends.
+    run(2000, { hall: () => rev });
+    beat.opened('hall');
+    run(OPEN_GRACE_MS - 3000, { hall: () => rev });
+    const frozen = rev;
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // Judged 3 s after the change, while the old page's word is not yet 20 s old.
+    expect(changedAt + BEHIND_MS - saidAt).toBeLessThan(STARTING_HEARD_MS);
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+  });
+
+  it('(e) still warming up its GPU, with its word: never judged behind, and silent for 30 s it is stuck, as today', () => {
+    run(OPEN_GRACE_MS, { hall: () => 0 }, true);
+    beat.starting('hall');
+    for (let i = 0; i < 40; i++) {
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => 0 }, true);
+    }
+    expect(stuck).toEqual([]);
+    beat.starting('hall');
+    for (let i = 0; i < 4; i++) {
+      run(10_000);
+      beat.report('hall', 0, true);
+    }
+    expect(stuck).toEqual([]);
+    run(WARMING_STALE_MS + 1000);
+    expect(stuck.map((s) => s.reason)).toEqual([expect.stringMatching(/^no report for 3\d s$/u)]);
+  });
+
+  it('(f) a word Main refuses (not a screen, not a video, or the video no longer up) opens no 15 s: index.ts tells the heartbeat only past every refusal', () => {
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const from = index.indexOf('handle(IPC.media.noFrameYet,');
+    const to = index.indexOf('handle(IPC.media.playsHere,');
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const handler = index.slice(from, to);
+    // Told once, right after the last refusal (the video no longer up), never before one.
+    expect(handler).toMatch(
+      /\n\s+if \(file\?\.kind !== 'video' \|\| !stillUp\(engine\.current, mediaId, startedAt\)\) return null;\n\s+heartbeat\.starting\(screenId\);\n/u,
+    );
+    expect(handler.split('return null;').slice(0, 3).join('')).not.toContain('heartbeat.starting(');
+    expect(index.split('heartbeat.starting(').length).toBe(2);
+    // Without the word (refused), a page not painting is restarted at 3 s, as today.
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
   });
 });
