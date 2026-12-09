@@ -14,6 +14,13 @@ import { watchStart } from './no-picture';
  * a video that holds still (its frame drawn already, no new one to come by itself); a video that plays waits for its
  * first presented frame, with the slot's no-first-frame watch as the end of that wait, so the picture before is never
  * kept for ever either.
+ *
+ * Decoded is not presented (alpha.27): on CI's Windows (48221775238, S5's reset cut from blue to red during a 7 s trace
+ * flush) the red held still with its frame decoded (readyState 4), the timer let the blue go 300 ms on, before Chromium
+ * had presented any frame of the red, and the stream had one pure black frame between them. Now the timer lets a video
+ * that holds still go only once a frame of its load has been presented (watchFirstFrame, watched from its file's
+ * setting, so a frame presented before the wait began counts too); until then it waits for that frame like one that
+ * plays, the no-first-frame watch still its end.
  */
 
 /** How long a video that holds still, drawn over the picture before, is waited on before it is taken as ready. */
@@ -57,6 +64,33 @@ export const quietEndOfWait =
       end();
     });
 
+/** Whether a frame of a video's load has been presented yet, and its ask of Chromium's word, to stop with its load. */
+export interface FirstFrame {
+  readonly presented: () => boolean;
+  readonly stop: () => void;
+}
+
+/**
+ * Watch for the first presented frame of a video's load (render/BackgroundMedia.tsx: started with its playback, as its
+ * file is set, so no frame of it can be presented before). Chromium tells a frame presented as it hands it to the
+ * compositor: a paused video's first frame, and each seek's frame, too. A frame decoded alone (readyState, loadeddata,
+ * seeked) may not be presented yet.
+ */
+export function watchFirstFrame(video: PresentingVideo): FirstFrame {
+  let presented = false;
+  let callback = video.requestVideoFrameCallback(() => {
+    callback = 0;
+    presented = true;
+  });
+  return {
+    presented: () => presented,
+    stop: () => {
+      if (callback !== 0) video.cancelVideoFrameCallback(callback);
+      callback = 0;
+    },
+  };
+}
+
 /** After these a video may hold still (paused, at its end, held at rate 0), or have its frame where it is again. */
 const STILL_EVENTS = ['pause', 'ended', 'ratechange', 'seeked', 'loadeddata', 'canplay'] as const;
 
@@ -72,13 +106,16 @@ const holdsStill = (video: PresentingVideo): boolean =>
 
 /**
  * Wait for the video's first presented frame, then say so (`presented`, once). A video that holds still presents no new
- * frame, so it is not waited on long: PRESENT_WAIT_MS, while it still holds still. One that plays (or seeks) is
- * waited on until a frame of it is presented, or until `endOfWait` gives up. The wait, to stop as the slot changes.
+ * frame, so it is not waited on long once a frame of its load has been presented (`firstFrame`, from watchFirstFrame):
+ * PRESENT_WAIT_MS, while it still holds still. One that plays (or seeks), or holds still with no frame of it presented
+ * yet, is waited on until a frame of it is presented, or until `endOfWait` gives up. The wait, to stop as the slot
+ * changes.
  */
 export function untilPresented(
   video: PresentingVideo,
   presented: () => void,
   endOfWait: EndOfWait,
+  firstFrame: () => boolean,
 ): () => void {
   let done = false;
   let still: ReturnType<typeof setTimeout> | null = null;
@@ -98,13 +135,16 @@ export function untilPresented(
     stop();
     presented();
   };
-  /** Holding still now: let go after PRESENT_WAIT_MS, if it still does then (played or sent on meanwhile, it waits on). */
+  /**
+   * Holding still now: let go after PRESENT_WAIT_MS, if it still does then and a frame of its load has been presented
+   * (played or sent on meanwhile, or decoded with nothing of it presented yet, it waits on for its frame).
+   */
   const holding = () => {
     if (done || still !== null || !holdsStill(video)) return;
     // eslint-disable-next-line no-restricted-syntax -- only stops waiting for a frame callback of a video that holds still: what shows is decided by the slots
     still = setTimeout(() => {
       still = null;
-      if (holdsStill(video)) finish();
+      if (holdsStill(video) && firstFrame()) finish();
     }, PRESENT_WAIT_MS);
   };
   callback = video.requestVideoFrameCallback(finish);
