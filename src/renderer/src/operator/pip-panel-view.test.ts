@@ -208,11 +208,14 @@ describe('Picture in Picture’s panel in a short window (CI’s Windows at 1024
 
   it('brings that part into view as it is asked for, after a box goes up from here, and as LIVE’s column flips', () => {
     expect(src).toMatch(
-      /top\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}\);\s*return \(\) => \{\s*cancelAnimationFrame\(frame\);\s*\};\s*\}, \[asked, shownAt, standing\]\);/u,
+      /top\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}\);\s*return \(\) => \{\s*cancelAnimationFrame\(frame\);\s*\};\s*\}, \[asked, shownAt, chosenAt, standing\]\);/u,
     );
     const at = src.indexOf('const show = async');
     const show = src.slice(at, src.indexOf('\n  };', at));
     expect(show.indexOf('setShownAt(Date.now());')).toBeGreaterThan(show.indexOf('if (!result.ok)'));
+    // And after a tile is chosen: the part's height changes with the choice (Show beside a list, or under a line).
+    expect(src).toMatch(/setPicked\(next\);\s*setProblem\(null\);\s*setChosenAt\(Date\.now\(\)\);/u);
+    expect(src).toMatch(/if \(Date\.now\(\) - Math\.max\(asked, shownAt, chosenAt\) > 2000\) return;/u);
   });
 
   it('a corner’s name takes two lines where the column is narrow, never cut short with “…”', () => {
@@ -237,5 +240,45 @@ describe('Picture in Picture’s panel: one width whether LIVE stands or the who
       /const \[bar\] = useState\(\(\) => \(typeof document === 'undefined' \? 0 : thinBarWidth\(document\)\)\);\s*const gutter = gutterWhileScrolling\(standing, bar\);/u,
     );
     expect(panelSource).toMatch(/style=\{gutter > 0 \? \{ paddingRight: gutter \} : undefined\}/u);
+  });
+});
+
+describe('Picture in Picture’s panel, compact first part (alpha.27 A, S/drafts/a28-pip-compact.md)', () => {
+  const src = panelSource ?? '';
+
+  it('the tiles: each icon beside its word in one short row, a long word over two lines, never cut short', () => {
+    expect(src).toMatch(
+      /testId="pip-panel-kind"\s*\/\/[^\n]*\n\s*className="grid-cols-3 \[&>button\]:h-auto \[&>button\]:min-h-9 \[&>button\]:justify-center \[&>button\]:gap-1 \[&>button\]:px-1 \[&>button\]:py-1 \[&>button>span\]:whitespace-normal"/u,
+    );
+    expect(tag(html(), 'pip-panel-kind-input')).not.toMatch(/flex-col/u);
+  });
+
+  it('a camera to choose: Show on the screens beside its list, its words whole, the list taking what is left', () => {
+    const page = html();
+    expect(tag(page, 'pip-panel-pick')).toContain('class="flex items-center gap-2"');
+    const pick = page.indexOf('data-testid="pip-panel-pick"');
+    expect(page.indexOf('data-testid="pip-panel-input"')).toBeGreaterThan(pick);
+    expect(page.indexOf('data-testid="pip-panel-show"')).toBeGreaterThan(
+      page.indexOf('data-testid="pip-panel-input"'),
+    );
+    expect(page.indexOf('data-testid="pip-panel-line"')).toBeGreaterThan(
+      page.indexOf('data-testid="pip-panel-show"'),
+    );
+    expect(tag(page, 'pip-panel-show')).toMatch(/shrink-0 whitespace-nowrap/u);
+    expect(tag(page, 'pip-panel-show')).not.toMatch(/w-full/u);
+  });
+
+  it('no camera yet: Show on the screens stays under the row, full width, as before', () => {
+    useVideoInputs.setState({ inputs: [], chosenId: null });
+    const page = html();
+    expect(tag(page, 'pip-panel-pick')).toContain('class="space-y-2"');
+    expect(tag(page, 'pip-panel-show')).toMatch(/w-full/u);
+  });
+
+  it('a box up with the same thing chosen: no Show, the row alone', () => {
+    withBox(BOX);
+    const page = html();
+    expect(tag(page, 'pip-panel-show')).toBe('');
+    expect(tag(page, 'pip-panel-pick')).toContain('class="space-y-2"');
   });
 });
