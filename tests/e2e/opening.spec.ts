@@ -1,5 +1,6 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -883,13 +884,21 @@ function heardGently(notes: SoundNote[]): { heard: SoundNote[]; loudest: number 
 test('the pack’s sound (a generated tone, any case) plays gently with its photo in the preview and as Drashti starts, in the operator window only, and stops as the two seconds end; never with the default photo; taken out, none', async () => {
   test.setTimeout(240_000);
   pHostLine('P10'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
+  // Windowed outputs at each of its starts (P10, 9 Dec 2026, the owner's "Yes, windowed screen"), as P8 and P9 use and
+  // every quiet local run already does: the restored output is a 944 × 540 window inside the operator window's area,
+  // never on top. A full-display output restored as Drashti starts again covered the operator window before that window
+  // had ever been on screen, and a Mac never counts a window covered from its start as shown (Electron's 'show' follows
+  // the window's occlusion: it came only as the outputs closed at the quit), while the opening sound's element in it
+  // stayed at readyState 0 although Main answered its request: CI's Mac late in a job, where the output was up first
+  // (rc1, rc3, rc6 Mac part 2; a-p10open). Every check below, its 10 s poll and its P_EVIDENCE lines are unchanged.
+  const WINDOWED = { DRASHTI_WINDOWED_OUTPUTS: '1' } as const;
   const toneDir = mkdtempSync(join(tmpdir(), 'drashti-opening-tone-'));
   // Six seconds of a placeholder tone: longer than the opening, so its fading out and stopping show.
   const tone = readFileSync(makeTestTone(join(toneDir, 'tone.wav'), { seconds: 6, hz: 440, rate: 48_000 }));
   let userData = '';
   {
     // A library started once and quit on purpose, the pack loaded and previewed meanwhile.
-    const { app, userData: folder } = await launchApp();
+    const { app, userData: folder } = await launchApp(WINDOWED);
     userData = folder;
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -936,7 +945,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   expect(openingLog(userData).join(' ')).not.toMatch(/SOUND\.WAV|1\.png/u);
 
   // As Drashti starts: with its photo, in the operator window only.
-  const first = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_SKIP_WARM_UP: '1' });
+  const first = await relaunchApp(userData, { ...ASK, ...WINDOWED, DRASHTI_TEST_SKIP_WARM_UP: '1' });
   const win = await operatorPage(first.app);
   const notes = await noteSound(win);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
@@ -1003,6 +1012,22 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   const output = await outputPage(first.app);
   await expect(output.locator('#root')).toBeAttached();
   await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+  // Started again as set up above: the restored output is never on top and never over the whole operator window.
+  const restored = await (
+    await first.app.browserWindow(output)
+  ).evaluate((w: BrowserWindow) => ({
+    ...w.getBounds(),
+    onTop: w.isAlwaysOnTop(),
+  }));
+  const controls = await (await first.app.browserWindow(win)).evaluate((w: BrowserWindow) => w.getBounds());
+  expect(restored.onTop).toBe(false);
+  expect(
+    restored.x <= controls.x &&
+      restored.y <= controls.y &&
+      restored.x + restored.width >= controls.x + controls.width &&
+      restored.y + restored.height >= controls.y + controls.height,
+    'the restored output covers the whole operator window',
+  ).toBe(false);
   expect((await engineState(win)).layers.audio).toBeNull();
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
@@ -1012,7 +1037,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await operatorReady(win);
   await choose(win, null);
   await first.app.close();
-  const second = await relaunchApp(userData, ASK);
+  const second = await relaunchApp(userData, { ...ASK, ...WINDOWED });
   const page = await operatorPage(second.app);
   const quiet = await noteSound(page);
   await expect(opening(page)).toBeVisible({ timeout: 15_000 });
