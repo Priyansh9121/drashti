@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, statSync } from 'node:fs';
@@ -113,20 +113,258 @@ async function upAsBackground(win: Page, mediaId: string): Promise<void> {
   expect(await backgroundUp(win), 'the video is up').toBe(mediaId);
 }
 
-/** Every look at the hall until `until` says so, each a few hundred ms apart: what it showed. */
+/**
+ * Every look at the hall until `until` says so, each a few hundred ms apart: what it showed. `times`, if given, gets
+ * when each look began (ms since the epoch).
+ */
 async function looksUntil(
   win: Page,
   hall: Page,
   done: () => Promise<boolean>,
   ms: number,
+  times?: number[],
 ): Promise<string[]> {
   const seen: string[] = [];
   const end = Date.now() + ms;
   while (Date.now() < end && !(await done())) {
+    times?.push(Date.now());
     seen.push(await shown(hall, OUT));
     await letTimePass(win, 300, 'the hall looked at again');
   }
   return seen;
+}
+
+/*
+ * The no-black probe (alpha.27, a-noblack): the test below saw one BLACK look between the Wallpaper and the video on
+ * CI's Windows twice on 9 Dec (B's gate 48268564037, A's trial4 48278969160), the screen's black showing with the
+ * Wallpaper gone and no frame of the video drawn. The Wallpaper goes once the video's slot is ready
+ * (render/present-wait.ts): at a frame of it presented while shown (requestVideoFrameCallback), or 300 ms after it
+ * held still (paused, at its end, or at rate 0: no new frame to come). Records only, nothing judged by them: the hall
+ * page notes as it happens when the Wallpaper went and how the video stood then, and Main reads the hall window's
+ * middle back as fast as it comes (as background-handover.spec.ts does). Said by a failure, and on one NOBLACK_PROBE
+ * line each try.
+ */
+
+/** How the video stood (render/present-wait.ts holdsStill: `still`). */
+interface VideoStand {
+  paused: boolean;
+  ended: boolean;
+  rate: number;
+  seeking: boolean;
+  readyState: number;
+  currentTime: number;
+  opacity: string;
+  still: boolean;
+}
+
+/** What the hall page noted, times in ms since `since` (ms since the epoch). */
+interface HallProbe {
+  since: number;
+  /** The Wallpaper's pictures drawn as it began. */
+  wallpapers: number;
+  /** When the video's element came, and when it was first shown (computed opacity 1). */
+  videoAt: number | null;
+  shownAt: number | null;
+  /** Its frames presented (its frame callbacks): all, and those while it was shown. */
+  presented: number;
+  presentedShown: number;
+  /** The latest frame presented while shown. */
+  lastShownFrameAt: number | null;
+  /** The first frames presented: when, its opacity, and the frame's own presentedFrames and mediaTime. */
+  frames: string[];
+  /** Its own events as they came, with how it stood. */
+  events: string[];
+  /** When the Wallpaper went, and then: frames presented (all, while shown), the latest while shown, how it stood. */
+  wallGoneAt: number | null;
+  atGone: {
+    presented: number;
+    presentedShown: number;
+    lastShownFrameAt: number | null;
+    stand: VideoStand | null;
+  } | null;
+}
+
+/** The hall page starts noting (HallProbe) for the video `video`, before it goes up. */
+async function probeHall(hall: Page, video: string): Promise<void> {
+  await hall.evaluate(
+    ({ root, video }) => {
+      const g = globalThis as { noblack?: HallProbe; noblackStop?: () => void };
+      g.noblackStop?.();
+      const scene = document.querySelector(root);
+      if (!scene) throw new Error('no output root');
+      const wallpapers = () => scene.querySelectorAll('[data-layer="wallpaper-picture"]').length;
+      const since = Date.now();
+      const p: HallProbe = {
+        since,
+        wallpapers: wallpapers(),
+        videoAt: null,
+        shownAt: null,
+        presented: 0,
+        presentedShown: 0,
+        lastShownFrameAt: null,
+        frames: [],
+        events: [],
+        wallGoneAt: null,
+        atGone: null,
+      };
+      g.noblack = p;
+      const now = () => Date.now() - since;
+      const standOf = (v: HTMLVideoElement): VideoStand => ({
+        paused: v.paused,
+        ended: v.ended,
+        rate: v.playbackRate,
+        seeking: v.seeking,
+        readyState: v.readyState,
+        currentTime: v.currentTime,
+        opacity: getComputedStyle(v).opacity,
+        still: (v.paused || v.ended || v.playbackRate === 0) && !v.seeking && v.readyState >= 2,
+      });
+      const said = (s: VideoStand) =>
+        `${s.paused ? 'paused' : 'playing'} rate ${String(s.rate)}${s.seeking ? ' seeking' : ''}${
+          s.ended ? ' ended' : ''
+        } ready ${String(s.readyState)} at ${s.currentTime.toFixed(3)} opacity ${s.opacity}${s.still ? ' STILL' : ''}`;
+      const EVENTS = [
+        'loadedmetadata',
+        'loadeddata',
+        'canplay',
+        'play',
+        'playing',
+        'waiting',
+        'stalled',
+        'seeking',
+        'seeked',
+        'ratechange',
+        'pause',
+        'ended',
+      ];
+      let element: HTMLVideoElement | null = null;
+      const hook = (v: HTMLVideoElement) => {
+        element = v;
+        p.videoAt = now();
+        for (const event of EVENTS)
+          v.addEventListener(event, () => {
+            if (p.events.length < 60) p.events.push(`${String(now())} ${event}: ${said(standOf(v))}`);
+          });
+        const presented = (_at: number, meta: { presentedFrames: number; mediaTime: number }) => {
+          const opacity = getComputedStyle(v).opacity;
+          p.presented++;
+          if (opacity === '1') {
+            p.presentedShown++;
+            p.lastShownFrameAt = now();
+          }
+          if (p.frames.length < 30)
+            p.frames.push(
+              `${String(now())} opacity ${opacity} frame ${String(meta.presentedFrames)} at ${meta.mediaTime.toFixed(3)}`,
+            );
+          if (v.isConnected) v.requestVideoFrameCallback(presented);
+        };
+        v.requestVideoFrameCallback(presented);
+      };
+      const look = () => {
+        const v = scene.querySelector<HTMLVideoElement>(`video[data-media-id="${video}"]`);
+        if (v && v !== element) hook(v);
+        if (v && p.shownAt === null && getComputedStyle(v).opacity === '1') p.shownAt = now();
+        if (p.wallGoneAt === null && p.wallpapers > 0 && wallpapers() === 0) {
+          p.wallGoneAt = now();
+          p.atGone = {
+            presented: p.presented,
+            presentedShown: p.presentedShown,
+            lastShownFrameAt: p.lastShownFrameAt,
+            stand: v ? standOf(v) : null,
+          };
+        }
+      };
+      const watcher = new MutationObserver(look);
+      watcher.observe(scene, { subtree: true, childList: true, attributes: true });
+      look();
+      g.noblackStop = () => {
+        watcher.disconnect();
+      };
+    },
+    { root: OUT, video },
+  );
+}
+
+/** What the hall page noted by now (and it stops noting). */
+const hallProbe = (hall: Page): Promise<HallProbe | null> =>
+  hall
+    .evaluate(() => {
+      const g = globalThis as { noblack?: HallProbe; noblackStop?: () => void };
+      g.noblackStop?.();
+      return g.noblack ?? null;
+    })
+    .catch(() => null);
+
+/**
+ * Main's own readback of the hall window's middle (where `shown` looks), as fast as it comes, until stopped
+ * (stopReadBack) or `ms` gone: each change of what it reads (VIDEO, WALL, BLACK or OTHER, as `shown` tells them), as
+ * "ms-since-`since` WHAT r,g,b", then how many reads in all.
+ */
+function readBack(
+  app: ElectronApplication,
+  hall: Page,
+  at: { x: number; y: number },
+  since: number,
+  ms: number,
+): Promise<string[]> {
+  return app
+    .evaluate(
+      async ({ BrowserWindow }, { url, at, since, ms }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL() === url);
+        if (!w) return ['no hall window'];
+        const g = globalThis as { noblackReadStop?: boolean };
+        g.noblackReadStop = false;
+        // Read afresh at each turn: stopReadBack sets it from another evaluate meanwhile.
+        const stopped = () => g.noblackReadStop === true;
+        const near = (rgb: number[], to: number[], within: number) =>
+          to.every((c, i) => Math.abs((rgb[i] ?? -999) - c) <= within);
+        const what = (rgb: number[]) =>
+          near(rgb, [217, 72, 15], 45)
+            ? 'VIDEO'
+            : near(rgb, [30, 58, 138], 40)
+              ? 'WALL'
+              : near(rgb, [0, 0, 0], 12)
+                ? 'BLACK'
+                : 'OTHER';
+        const out: string[] = [];
+        let last = '';
+        let reads = 0;
+        const end = Date.now() + ms;
+        while (Date.now() < end && !stopped() && !w.isDestroyed()) {
+          const b = (await w.webContents.capturePage({ x: at.x, y: at.y, width: 2, height: 2 })).toBitmap();
+          reads++;
+          const rgb = [b[2] ?? -1, b[1] ?? -1, b[0] ?? -1];
+          const seen = what(rgb);
+          if (seen !== last && out.length < 200)
+            out.push(`${String(Date.now() - since)} ${seen} ${rgb.join(',')}`);
+          last = seen;
+        }
+        out.push(`${String(Date.now() - since)} END ${String(reads)} reads`);
+        return out;
+      },
+      { url: hall.url(), at, since, ms },
+    )
+    .catch((e: unknown) => [`readback failed: ${String(e)}`]);
+}
+
+/** Main's readback stopped (readBack). */
+const stopReadBack = (app: ElectronApplication): Promise<void> =>
+  app
+    .evaluate(() => {
+      (globalThis as { noblackReadStop?: boolean }).noblackReadStop = true;
+    })
+    .catch(() => undefined);
+
+/** The middle of the hall's scene, where `shown` looks (CSS pixels). */
+async function middleOf(hall: Page): Promise<{ x: number; y: number }> {
+  const at = await hall.evaluate((root) => {
+    const scene = document.querySelector(`${root} [data-testid="scene"]`)?.getBoundingClientRect();
+    return scene
+      ? { x: Math.round(scene.left + scene.width / 2), y: Math.round(scene.top + scene.height * 0.45) }
+      : null;
+  }, OUT);
+  expect(at, 'the hall’s scene').not.toBeNull();
+  return at ?? { x: 0, y: 0 };
 }
 
 test('a video that still loads is not taken off at 10 s: the Wallpaper meanwhile, never black, then it plays, and nobody is told it failed', async () => {
@@ -139,15 +377,38 @@ test('a video that still loads is not taken off at 10 s: the Wallpaper meanwhile
     await expect.poll(() => shown(hall.page, OUT), { timeout: 30_000 }).toBe('WALL');
     const [id = ''] = await importAndGetIds(win, [video.file]);
     expect(id).not.toBe('');
-    await upAsBackground(win, id);
-    const went = Date.now();
-    const seen = await looksUntil(
-      win,
-      hall.page,
-      async () => (await shown(hall.page, OUT)) === 'VIDEO',
-      60_000,
-    );
-    expect(seen, 'never black while it started').not.toContain('BLACK');
+    // The no-black probe (above): the hall page's notes and Main's readback, from before the video goes up.
+    await probeHall(hall.page, id);
+    const since = Date.now();
+    const native = readBack(app, hall.page, await middleOf(hall.page), since, 75_000);
+    const times: number[] = [];
+    let went = 0;
+    let seen: string[] = [];
+    try {
+      await upAsBackground(win, id);
+      went = Date.now();
+      seen = await looksUntil(
+        win,
+        hall.page,
+        async () => (await shown(hall.page, OUT)) === 'VIDEO',
+        60_000,
+        times,
+      );
+    } finally {
+      await stopReadBack(app);
+    }
+    // Main's readback done before anything is judged (a failure closes the app under it otherwise).
+    const readback = await native;
+    const probe = await hallProbe(hall.page);
+    const records = JSON.stringify({
+      went: went - since,
+      looks: seen.map((s, i) => `${String((times[i] ?? since) - since)} ${s}`),
+      hall: probe,
+      main: readback,
+    });
+    console.log(`NOBLACK_PROBE ${records}`);
+    await test.info().attach('noblack-probe.json', { body: records, contentType: 'application/json' });
+    expect(seen, `never black while it started; the probe: ${records}`).not.toContain('BLACK');
     expect(await shown(hall.page, OUT), `it plays once its first frame comes; Main: ${mainSaid()}`).toBe(
       'VIDEO',
     );
