@@ -19,7 +19,7 @@
 
 ## A display plugged in
 
-**What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first shows the audience picture, the next the stage. The status bar along the bottom says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
+**What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first shows the audience picture; the next shows the stage. The status bar along the bottom says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
 
 **When you would use it.** Every time a projector is plugged in.
 
