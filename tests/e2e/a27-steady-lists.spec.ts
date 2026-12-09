@@ -16,8 +16,10 @@ import { makeTestTone } from './test-media';
  * held, it moved the list down by its room under the pointer, and the box, which goes by where the pointer is in
  * the list, went back off the row it had just reached. As the library's lists (select-many :245), the bar's room
  * now stays as it was when the box began while the box is held, and the bar shows once it is let go.
- * An open playlist's items have the same bar above them, but no box here chose two of its rows (on CI's Windows
- * one row was marked however the box was drawn), so its jump is unproven and it is left for alpha.28.
+ * An open playlist's items have the same bar above them. Its first test's box (from the list's left and top room to
+ * its second item) chose one item on CI's Windows (48262494881, 48262543128), so the bar never showed; its test now
+ * draws the box across the list's whole width and below its last item, and says where the items and the box were
+ * if it chooses fewer than all four.
  * Placeholder names and generated tones only.
  */
 
@@ -110,6 +112,84 @@ test('the playlists and folders: a box held over two never moves the list under 
   const said = list.locator('xpath=..').getByTestId('chosen-said');
   await heldBoxKeepsTheList(win, list, said, 'playlists and folders', 'the playlists');
   await expect(list.locator('xpath=..').getByTestId('chosen-bar')).toBeVisible();
+  await app.close();
+});
+
+test('an open playlist’s items: a box held over them never moves the list under it', async () => {
+  const { app, win } = await start();
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const made = await d.playlists.create('Placeholder steady sabha', null, false);
+    if (!made.ok) throw new Error(made.message);
+    await d.playlists.addItems(
+      made.ids[0] ?? '',
+      null,
+      ['one', 'two', 'three', 'four'].map((n) => ({
+        kind: 'header' as const,
+        label: `Placeholder part ${n}`,
+      })),
+    );
+  });
+  await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder steady sabha' }).click();
+  const section = win.getByTestId('open-playlist');
+  const list = section.getByTestId('playlist-items');
+  const said = section.getByTestId('chosen-said');
+  const rows = list.locator('[data-select-id]');
+  await expect(rows).toHaveCount(4);
+  // Its items still before the box: the last where it was a frame before.
+  await expect
+    .poll(async () => {
+      const was = await rows.nth(3).boundingBox();
+      await frames(win);
+      const now = await rows.nth(3).boundingBox();
+      return was && now ? Math.abs(now.x - was.x) + Math.abs(now.y - was.y) : Number.NaN;
+    })
+    .toBe(0);
+  const [listBox, last] = await Promise.all([list.boundingBox(), rows.nth(3).boundingBox()]);
+  if (!listBox || !last) throw new Error('the open playlist or its last item is not drawn');
+  const chosen = async () => Number.parseInt((await said.textContent()) ?? '', 10) || 0;
+  expect(await chosen(), 'none chosen as it starts').toBe(0);
+  // All four in view with nothing to scroll: a box held near the list's edge cannot scroll it.
+  expect(
+    await list.evaluate((el) => el.scrollHeight - el.clientHeight),
+    'the open playlist: nothing to scroll',
+  ).toBeLessThanOrEqual(0);
+  // Where the items and the box are in the list, for a box that chooses fewer than all four.
+  const where = () =>
+    list.evaluate((el) => {
+      const l = el.getBoundingClientRect();
+      const at = (r: DOMRect) =>
+        `${String(Math.round(r.left - l.left))},${String(Math.round(r.top - l.top))} ${String(Math.round(r.width))}x${String(Math.round(r.height))}`;
+      const items = [...el.querySelectorAll('[data-select-id]')].map((r) => at(r.getBoundingClientRect()));
+      const drawn = el.querySelector('[data-testid="select-box"]');
+      return `items ${items.join('; ')}; box ${drawn ? at(drawn.getBoundingClientRect()) : 'none'}`;
+    });
+  // From the list's own left and top room (as select-many :52's box) across its whole width to below its last item.
+  const x = listBox.x + listBox.width - 24;
+  const y = last.y + last.height + 12;
+  await win.mouse.move(listBox.x + 5, listBox.y + 6);
+  await win.mouse.down();
+  await win.mouse.move(x, y, { steps: 10 });
+  await expect(win.getByTestId('select-box')).toHaveCount(1);
+  for (let i = 1; i <= 4; i++) {
+    await frames(win);
+    await win.mouse.move(x - i, y);
+    await frames(win);
+    const top = (await list.boundingBox())?.y ?? Number.NaN;
+    expect(
+      Math.abs(top - listBox.y),
+      `the open playlist: the list where it was under the held box (move ${String(i)})`,
+    ).toBeLessThanOrEqual(0.5);
+    const marked = await list.locator('[data-marked="true"]').count();
+    expect(
+      await chosen(),
+      `the open playlist: all four chosen under the held box (move ${String(i)}; marked ${String(marked)}; ${await where()})`,
+    ).toBe(4);
+  }
+  await win.mouse.up();
+  await expect(win.getByTestId('select-box')).toHaveCount(0);
+  await expect(said).toHaveText('4 items chosen');
+  await expect(section.getByTestId('chosen-bar')).toBeVisible();
   await app.close();
 });
 
