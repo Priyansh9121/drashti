@@ -1042,3 +1042,95 @@ test('Simple Mode is unchanged: its Picture in Picture section opens the dialog,
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });
+
+test('one width whether LIVE stands or the whole column scrolls, so the column never flips round and round with the panel open (Windows’ thin scrollbars)', async () => {
+  // While LIVE stands, the rail's drawer scrolls the panel and its scrollbar (thin: ~11 px on Windows, none where
+  // scrollbars float) takes from the panel's width; while the whole column scrolls, the drawer does not. The panel's
+  // first part is data-live-whole and wraps by its width, so a wider panel there would be a shorter one, and LIVE's
+  // verdict could change with itself (live-stand.ts). pipux10's fix keeps the scrollbar's room at the panel's right
+  // while LIVE does not stand (pip-panel.ts gutterWhileScrolling).
+  test.setTimeout(180_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const p = parts(win);
+  const live = win.getByTestId('live-column');
+  /** The first part's width (its tiles span it), the column's inner width, and whether the drawer scrolls now. */
+  const widths = () =>
+    win.evaluate(() => {
+      const tiles = document.querySelector<HTMLElement>(
+        '[data-testid="pip-panel"] [data-testid="pip-panel-kind"]',
+      );
+      const column = document.querySelector<HTMLElement>('[data-testid="live-scroll"]');
+      const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+      return {
+        tiles: tiles?.getBoundingClientRect().width ?? -1,
+        column: column?.clientWidth ?? -1,
+        drawerScrolls: drawer !== null && drawer.scrollHeight > drawer.clientHeight + 1,
+      };
+    });
+  /** How many times LIVE's verdict (data-still) changes in `ms`, nothing done meanwhile. */
+  const flips = (ms: number) =>
+    win.evaluate(
+      (wait) =>
+        new Promise<number>((done) => {
+          let count = 0;
+          const seen = new MutationObserver((records) => {
+            count += records.length;
+          });
+          const column = document.querySelector('[data-testid="live-column"]');
+          if (column) seen.observe(column, { attributes: true, attributeFilter: ['data-still'] });
+          setTimeout(() => {
+            seen.disconnect();
+            done(count);
+          }, wait);
+        }),
+      ms,
+    );
+
+  // The whole column scrolls: CI's 1024 × 645, the first part (the hint up) far taller than the room under LIVE.
+  await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+  await closePanel(win);
+  await openFromStrip(win);
+  await expect(p.hint).toBeVisible();
+  await expect(live, '1024 × 645: the whole column scrolls').toHaveAttribute('data-still', 'false');
+  const scrolling = await widths();
+  expect(scrolling.drawerScrolls, '1024 × 645: the drawer does not scroll the panel').toBe(false);
+
+  // LIVE stands: 1024 × 900, not a short window (live-stand.ts SHORT_WINDOW); the drawer scrolls the panel.
+  await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
+  await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
+  await expect
+    .poll(async () => (await widths()).drawerScrolls, { message: '1024 × 900: the drawer scrolls the panel' })
+    .toBe(true);
+  await expect
+    .poll(async () => (await widths()).column, { message: 'the column is as wide either way' })
+    .toBe(scrolling.column);
+  // Without the fix, on Windows: the scrollbar's ~11 px narrower while LIVE stands.
+  await expect
+    .poll(async () => Math.abs((await widths()).tiles - scrolling.tiles), {
+      message: `the panel's first part is as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.tiles)} px)`,
+    })
+    .toBeLessThanOrEqual(0.5);
+
+  // Short windows from CI's height up to the last short one, the hint up, then with a box up: LIVE's verdict, once
+  // settled, holds.
+  const heights = [660, 680, 700, 720, 740];
+  for (const height of heights) {
+    await sizeOperatorWindow(app, win, { width: 1024, height });
+    await flips(400);
+    expect(await flips(1000), `1024 × ${String(height)}, the hint up: LIVE's verdict holds`).toBe(0);
+  }
+  await p.show.click();
+  await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
+  for (const height of heights) {
+    await sizeOperatorWindow(app, win, { width: 1024, height });
+    await flips(400);
+    expect(await flips(1000), `1024 × ${String(height)}, a box up: LIVE's verdict holds`).toBe(0);
+  }
+  await p.takeOff.click();
+  await expect.poll(() => pipNow(win)).toBeNull();
+  await app.close();
+});
