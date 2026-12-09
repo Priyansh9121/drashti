@@ -13,9 +13,11 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { expectFits } from './fit';
 import { importItem } from './import-details';
 import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 import { makeTestImage } from './test-media';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * The first start, the setup wizard, Practice, the Sabha flow, the calendar and the wallpapers, lined up (alpha.27,
@@ -732,6 +734,155 @@ test('the first start: the welcome never splits Set Up Screens… over two lines
       });
       if (last.lines > 1)
         expect(last.onLast, `the last line's words at ${String(s.width)}`).toBeGreaterThanOrEqual(2);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/** Each wallpaper: its box, its picture's, its name's (and whether its words are cut), its tick's and its count's. */
+function wallpaperParts(tiles: Element[]) {
+  const box = (el: Element | null) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  };
+  return tiles.map((t) => {
+    const name = t.querySelector<HTMLElement>('span[title]');
+    return {
+      name: name?.title ?? '',
+      own: box(t),
+      picture: box(t.querySelector(':scope > span:first-child')),
+      words: box(name),
+      cut: name ? name.scrollWidth > name.clientWidth + 1 : true,
+      tick: box(t.querySelector('[data-testid="wallpaper-chosen"]')),
+      count: box(t.querySelector('[data-testid="wallpaper-count"]')),
+    };
+  });
+}
+
+test('the wallpapers at 1024 × 645: each a short row, its whole name beside a small picture with its tick and count, the playlists keeping their room; tiles again from 1280 × 720', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // wallpapers.spec's three names (its :215 keeps the playlists' 180 px with them), one of two pictures and one chosen.
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-ui-flows-'));
+    const files: string[] = [];
+    for (const [name, color] of [
+      ['Placeholder darshan blue', '#1e3a8a'],
+      ['Placeholder darshan green', '#14532d'],
+      ['Placeholder sunrise.jpg', '#7c2d12'],
+      ['Placeholder blue again', '#1d4ed8'],
+    ] as const)
+      files.push(await makeTestImage(win, join(dir, `${name}.png`), { width: 320, height: 180, color }));
+    const ids = await importAndGetIds(win, files);
+    await win.evaluate(async (list) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made: string[] = [];
+      for (const id of list.slice(0, 3)) {
+        const added = await d.wallpapers.add([id], null);
+        if (!added.ok) throw new Error(added.message);
+        made.push(added.ids[0] ?? '');
+      }
+      const into = await d.wallpapers.add([list[3] ?? ''], made[0] ?? '');
+      if (!into.ok) throw new Error(into.message);
+      const chosen = await d.wallpapers.choose(made[1] ?? '');
+      if (!chosen.ok) throw new Error(chosen.message);
+    }, ids);
+    const section = win.getByTestId('wallpapers');
+    const tiles = section.getByTestId('wallpaper-tile');
+    await expect(tiles).toHaveCount(3);
+    await expect(
+      tiles.filter({ hasText: 'Placeholder darshan blue' }).getByTestId('wallpaper-count'),
+    ).toHaveText('2');
+    await expect(tiles.filter({ hasText: 'Placeholder darshan green' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // CI's window: the left column narrower than 15rem. Three tiles to a row there cut each name to about 53 px
+    // ("Placeh…").
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await expect
+      .poll(async () => (await tiles.evaluateAll(wallpaperParts)).map((t) => t.cut))
+      .toEqual([false, false, false]);
+    const rows = await tiles.evaluateAll(wallpaperParts);
+    expect(rows.map((r) => r.name)).toEqual([
+      'Placeholder darshan blue',
+      'Placeholder darshan green',
+      'Placeholder sunrise.jpg',
+    ]);
+    for (const [i, r] of rows.entries()) {
+      const what = `${r.name}'s row`;
+      const own = r.own;
+      const picture = r.picture;
+      const words = r.words;
+      if (!own || !picture || !words) throw new Error(`${what}: no picture or name`);
+      expect(picture.width, `${what}: its small picture`).toBeCloseTo(32, 0);
+      expect(picture.height, `${what}: its small picture`).toBeCloseTo(18, 0);
+      expect(words.left, `${what}: its name beside its picture`).toBeGreaterThanOrEqual(picture.right);
+      expect(own.height, `${what}: one short line`).toBeLessThanOrEqual(24.5);
+      // Its tick and count on its small picture, apart (at the row's end they would take its name's room).
+      for (const mark of [r.tick, r.count])
+        if (mark) {
+          expect(mark.left, `${what}: its mark on its picture`).toBeGreaterThanOrEqual(picture.left);
+          expect(mark.right, `${what}: its mark on its picture`).toBeLessThanOrEqual(picture.right);
+          expect(mark.top, `${what}: its mark on its picture`).toBeGreaterThanOrEqual(picture.top);
+          expect(mark.bottom, `${what}: its mark on its picture`).toBeLessThanOrEqual(picture.bottom);
+        }
+      if (i > 0)
+        expect(own.top, `${what}: a row of its own`).toBeGreaterThanOrEqual(rows[i - 1]?.own?.bottom ?? 0);
+    }
+    expect(rows[0]?.count, 'the blue one’s count').not.toBeNull();
+    expect(rows[1]?.tick, 'the green one’s tick').not.toBeNull();
+    const room = await win.evaluate(() => {
+      const h = (id: string) =>
+        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().height ?? 0;
+      const list = document.querySelector('[data-testid="wallpapers"] ul');
+      return {
+        playlists: h('playlists'),
+        wallpapers: h('wallpapers'),
+        allInSight: list ? list.scrollHeight <= list.clientHeight + 1 : false,
+      };
+    });
+    expect(room.playlists, 'the playlists’ height').toBeGreaterThanOrEqual(180);
+    // CI's Windows leaves the playlists and the wallpapers 321 px together in this window (its menu bar takes the
+    // rest): the playlists keep their 180 (wallpapers.spec:215) only while the wallpapers take at most 141.
+    expect(
+      room.wallpapers,
+      'the wallpapers’ height, within what CI’s Windows leaves them',
+    ).toBeLessThanOrEqual(141);
+    expect(room.allInSight, 'all three in sight, none scrolled away').toBe(true);
+    await expectFits(section, 'the wallpapers, three short rows, in CI’s window');
+
+    // Wide: three tiles to a row as before, each picture over its name, the tick and the count on its corners.
+    await sizeTo(app, win, { width: 1280, height: 720 });
+    await expect
+      .poll(
+        async () =>
+          new Set((await tiles.evaluateAll(wallpaperParts)).map((t) => Math.round(t.own?.top ?? 0))).size,
+      )
+      .toBe(1);
+    for (const t of await tiles.evaluateAll(wallpaperParts)) {
+      const picture = t.picture;
+      const words = t.words;
+      if (!picture || !words) throw new Error(`${t.name}'s tile: no picture or name`);
+      expect(words.top, `${t.name}'s tile: its name under its picture`).toBeGreaterThanOrEqual(
+        picture.bottom,
+      );
+      expect(picture.width, `${t.name}'s tile: its picture the tile's width`).toBeGreaterThan(40);
+      if (t.tick) {
+        expect(t.tick.left - picture.left, `${t.name}'s tick on its picture's corner`).toBeCloseTo(2, 0);
+        expect(t.tick.top - picture.top, `${t.name}'s tick on its picture's corner`).toBeCloseTo(2, 0);
+      }
+      if (t.count) {
+        expect(picture.right - t.count.right, `${t.name}'s count on its picture's corner`).toBeCloseTo(2, 0);
+        expect(picture.bottom - t.count.bottom, `${t.name}'s count on its picture's corner`).toBeCloseTo(
+          2,
+          0,
+        );
+      }
     }
   } finally {
     await app.close();
