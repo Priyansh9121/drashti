@@ -44,6 +44,8 @@ import { dayWords } from '../../../shared/play-history';
 
 const ROW_HEIGHT = 48;
 const MARGIN = 600;
+/** Room above the first row for its focus ring, as in the presentations' list (PresentationList's RING_ROOM). */
+const RING_ROOM = 4;
 
 export const mediaKindLabel = { image: 'Picture', video: 'Video', audio: 'Audio' } as const;
 export const mediaKindIcon: Record<keyof typeof mediaKindLabel, Icon> = {
@@ -307,7 +309,10 @@ function MediaFiles({ platform }: { platform: string }) {
     () => media.map((m) => ROW_HEIGHT + (playlistOpen && m.id === chosenId ? ADD_LINE_HEIGHT : 0)),
     [media, playlistOpen, chosenId],
   );
-  const layout = useMemo(() => layoutRows(heights), [heights]);
+  const layout = useMemo(() => {
+    const laid = layoutRows(heights);
+    return { offsets: laid.offsets.map((top) => top + RING_ROOM), total: laid.total + RING_ROOM };
+  }, [heights]);
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   const rowIds = useMemo(() => media.map((m) => m.id), [media]);
   useListMotion(listRef, rowIds, mediaView(dropOnly, dropped), 'data-structure-row', layout);
