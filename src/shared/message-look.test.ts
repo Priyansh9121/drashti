@@ -77,6 +77,15 @@ describe('a message’s look', () => {
       top: 810,
       transform: 'translate(-50%, -50%)',
     });
+    // A band dragged keeps the whole width, at the height it was let go (alpha.27, ui-output12): never sideways
+    // off one side of the picture.
+    expect(messageBoxStyle({ place: { x: 0.25, y: 0.75 }, behind: 'band' }, CANVAS)).toEqual({
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 810,
+      transform: 'translateY(-50%)',
+    });
     expect(draggedTo(-1, 2)).toEqual({ x: 0.02, y: 0.98 });
     expect(placeWords({ row: 'bottom', column: 'left' })).toBe('Bottom left');
     expect(placeWords({ x: 0.3, y: 0.3 })).toBe('Where it was dragged');
