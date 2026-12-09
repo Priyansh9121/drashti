@@ -414,6 +414,9 @@ export function SetupWizard({ platform }: { platform: string }) {
         title="Set Up Screens"
         subtitle={<StepList step={step} />}
         size="xl"
+        // One height at every step (alpha.27 A, ui-flows12): centred at each step's own height, its Back and Next moved
+        // by up to 116 px from step to step in a 1024 × 645 window. A step longer than it scrolls in its body.
+        className="h-[min(36rem,100%)]"
         onClose={closeSetup}
         closeLabel="Close the setup"
         testId="setup-wizard"
