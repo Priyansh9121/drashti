@@ -250,7 +250,7 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
   expect(scales).toEqual(['scale(1.08)', 'scale(1)']);
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   // No sound with the default photo.
-  await expect(win.locator('audio[data-opening-sound]')).toHaveCount(0);
+  await expect(win.locator('[data-opening-sound]')).toHaveCount(0);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
   await expect.poll(() => openingLog(userData)).toContain('Opening: plays (the default photo)');
@@ -867,13 +867,14 @@ async function noteSound(win: Page): Promise<() => Promise<SoundNote[]>> {
     (globalThis as unknown as { openingSoundNotes: unknown }).openingSoundNotes = notes;
     const t0 = performance.now();
     const timer = setInterval(() => {
-      const el = document.querySelector<HTMLAudioElement>('audio[data-opening-sound]');
+      // The opening's sound's mark (opening-sound.ts, alpha.28: Web Audio from its own bytes, no element playing it).
+      const el = document.querySelector<HTMLElement>('[data-opening-sound]');
       notes.push({
         t: Math.round(performance.now() - t0),
         there: el !== null,
         level: Number(el?.dataset['level'] ?? '-100'),
-        paused: el?.paused ?? true,
-        at: el?.currentTime ?? 0,
+        paused: el?.dataset['state'] !== 'playing',
+        at: Number(el?.dataset['at'] ?? '0'),
       });
       if (notes.length >= 600) clearInterval(timer);
     }, 25);
@@ -940,7 +941,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
     await expect(dialog.getByTestId('opening-preview')).toHaveAttribute('data-photos', '1');
     await expect(dialog.getByTestId('opening-preview')).toHaveCount(0, { timeout: 15_000 });
     await expect.poll(async () => (await notes()).filter((n) => n.there).length).toBeGreaterThan(0);
-    await expect(win.locator('audio[data-opening-sound]')).toHaveCount(0);
+    await expect(win.locator('[data-opening-sound]')).toHaveCount(0);
     const noted = await notes();
     const { heard, loudest } = heardGently(noted);
     // Faded in: its first sound well under its loudest; faded out: quieter again after it, before it stops.
@@ -963,7 +964,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   // The photo held where it is, so the sound's own end shows: it stops by itself at its two seconds.
   await holdOpening(win);
-  await expect(win.locator('audio[data-opening-sound]')).toHaveCount(1);
+  await expect(win.locator('[data-opening-sound]')).toHaveCount(1);
   // Played (well into its file), then stopped by itself.
   // P_EVIDENCE_V1 (P10, native-fail8): this test only (p-evidence.ts), what each of these polls read too.
   const p10 = pEvidenceWanted() ? observeP10() : null;
@@ -973,16 +974,18 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
         () =>
           p10
             ? win
-                .locator('audio[data-opening-sound]')
-                .evaluate((el: HTMLAudioElement) => ({
-                  done: el.paused && el.currentTime > 1,
-                  paused: el.paused,
-                  t: el.currentTime,
-                  readyState: el.readyState,
-                  error: el.error?.code ?? null,
-                  ended: el.ended,
+                .locator('[data-opening-sound]')
+                .evaluate((el: HTMLElement) => ({
+                  done: el.dataset['state'] === 'done' && Number(el.dataset['at']) > 1,
+                  paused: el.dataset['state'] !== 'playing',
+                  t: Number(el.dataset['at'] ?? '0'),
+                  // alpha.28: no element plays it (Web Audio from its bytes); its mark says what an element's fields said:
+                  // decoded (4) or not yet (0), failed (4, as a media error), its file's seconds as buffered, its source.
+                  readyState: Number(el.dataset['decoded'] ?? '0') > 0 ? 4 : 0,
+                  error: el.dataset['state'] === 'failed' ? 4 : null,
+                  ended: el.dataset['state'] === 'done',
                   level: el.dataset['level'] ?? null,
-                  count: document.querySelectorAll('audio[data-opening-sound]').length,
+                  count: document.querySelectorAll('[data-opening-sound]').length,
                   // The opening's own player, inside the start cover (OpeningAtStart.tsx): its photo shown or the lamp
                   // instead (READY_WAIT, OpeningPlayer.tsx), held. The cover itself carries neither (full native #1).
                   photos:
@@ -995,14 +998,16 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
                       ?.getAttribute('data-opening-held') ?? null,
                   // rc1's full native #1 read readyState 0 and no error throughout (Mac p2): whether its file was being
                   // fetched (networkState 2), any of it arrived (buffered to, s), and the scheme it was asked from.
-                  net: el.networkState,
-                  buffered: el.buffered.length > 0 ? el.buffered.end(el.buffered.length - 1) : 0,
-                  scheme: /^[a-z][a-z0-9+.-]{0,23}:/u.exec(el.currentSrc || el.src)?.[0] ?? null,
+                  net: el.dataset['state'] === 'loading' ? 2 : 1,
+                  buffered: Number(el.dataset['decoded'] ?? '0'),
+                  scheme: el.dataset['from'] ?? null,
                 }))
                 .then((read) => p10.read(read))
             : win
-                .locator('audio[data-opening-sound]')
-                .evaluate((el: HTMLAudioElement) => el.paused && el.currentTime > 1),
+                .locator('[data-opening-sound]')
+                .evaluate(
+                  (el: HTMLElement) => el.dataset['state'] === 'done' && Number(el.dataset['at']) > 1,
+                ),
         { timeout: 10_000 },
       )
       .toBe(true);
@@ -1016,14 +1021,14 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   }
   heardGently(await notes());
   const stopped = await win
-    .locator('audio[data-opening-sound]')
-    .evaluate((el: HTMLAudioElement) => ({ at: el.currentTime, level: el.dataset['level'] }));
+    .locator('[data-opening-sound]')
+    .evaluate((el: HTMLElement) => ({ at: Number(el.dataset['at']), level: el.dataset['level'] }));
   expect(stopped.at).toBeLessThan(2.6);
   expect(stopped.level).toBe('-100');
   // Never the hall's screens or the show's own sound.
   const output = await outputPage(first.app);
   await expect(output.locator('#root')).toBeAttached();
-  await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+  await expect(output.locator('[data-opening-sound]')).toHaveCount(0);
   // Started again as set up above: the restored output is never on top and never over the whole operator window.
   const restored = await (
     await first.app.browserWindow(output)
@@ -1043,7 +1048,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   expect((await engineState(win)).layers.audio).toBeNull();
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
-  await expect(win.locator('audio[data-opening-sound]')).toHaveCount(0);
+  await expect(win.locator('[data-opening-sound]')).toHaveCount(0);
   expect(openingLog(userData)).toContain('Opening: plays (its photo and sound)');
   // Its photo taken out: Drashti's default photo, and no sound with it.
   await operatorReady(win);
@@ -1135,7 +1140,7 @@ async function coveredStart(
     async () =>
       (await player.getAttribute('data-opening-held')) === 'true' &&
       (await player.locator('[data-opening-photo]').count()) === 0 &&
-      (await win.locator('audio[data-opening-sound]').count()) === 0,
+      (await win.locator('[data-opening-sound]').count()) === 0,
     3000,
     'held black, its photo and sound not made, while the screen covers the window',
   );
@@ -1143,7 +1148,7 @@ async function coveredStart(
   await expect(output.locator('#root')).toBeAttached();
   await expect(output.getByTestId('opening')).toHaveCount(0);
   await expect(output.getByTestId('opening-start')).toHaveCount(0);
-  await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+  await expect(output.locator('[data-opening-sound]')).toHaveCount(0);
   await before(win);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.screens.uncoverOperator());
   await expect.poll(() => openingLog(userData)).toContain(ON_SCREEN);
@@ -1192,7 +1197,7 @@ test('on a Mac with one display, a show screen restored over the whole operator 
     await expect(output.locator('#root')).toBeAttached();
     await expect(output.getByTestId('opening')).toHaveCount(0);
     await expect(output.getByTestId('opening-start')).toHaveCount(0);
-    await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+    await expect(output.locator('[data-opening-sound]')).toHaveCount(0);
   }
   // Gone by itself once its two seconds are.
   await expect(opening(win)).toHaveCount(0, { timeout: 10_000 });

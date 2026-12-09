@@ -26,6 +26,7 @@ import {
   handleMediaRequest,
   isInside,
   mediaRequestOf,
+  openingSoundBytes,
   parseRange,
   stillPath,
 } from './media-protocol';
@@ -237,6 +238,33 @@ describe('drashti-media:// requests', () => {
       (await handleMediaRequest(new Request(openingSoundUrl('cd'.repeat(32))), kept(`opening/${SHA}.mp3`)))
         .status,
     ).toBe(404);
+  });
+
+  it('reads the opening’s kept sound whole for the operator window’s Web Audio (alpha.28): the one kept only, inside the media folder, never past its limit', async () => {
+    const SOUND = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 4, 3, 2, 1]);
+    writeFileSync(join(deps.mediaDir, 'opening', `${SHA}.wav`), SOUND);
+    const kept = (path: string | null) => ({
+      ...deps,
+      openingSound: (sha: string) => (sha === SHA ? path : null),
+    });
+    const read = await openingSoundBytes(SHA, kept(`opening/${SHA}.wav`), 1024);
+    expect(read === null ? null : Uint8Array.from(read)).toEqual(SOUND);
+    // None kept, another one's sha256, or not a sha256 at all: nothing.
+    expect(await openingSoundBytes(SHA, deps, 1024)).toBeNull();
+    expect(await openingSoundBytes('cd'.repeat(32), kept(`opening/${SHA}.wav`), 1024)).toBeNull();
+    for (const bad of ['', 'AB'.repeat(32), `${SHA}.wav`, '../outside/secret.txt'])
+      expect(await openingSoundBytes(bad, kept(`opening/${SHA}.wav`), 1024), bad).toBeNull();
+    // Only inside the media folder, and only a file that is there.
+    for (const path of [
+      `opening/${'ef'.repeat(32)}.wav`,
+      '../outside/secret.txt',
+      join(root, 'outside', 'secret.txt'),
+      'gh/secret.txt',
+      'opening',
+    ])
+      expect(await openingSoundBytes(SHA, kept(path), 1024), path).toBeNull();
+    // Past its limit (a sound is OPENING_SOUND_MAX_BYTES at most): nothing.
+    expect(await openingSoundBytes(SHA, kept(`opening/${SHA}.wav`), SOUND.length - 1)).toBeNull();
   });
 
   it('serves the default opening photo from its own place (the owner’s decision of 5 Nov 2026), and only it', async () => {
