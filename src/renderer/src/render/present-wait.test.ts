@@ -88,11 +88,13 @@ describe('a background video drawn over the picture before (render/present-wait.
     vi.useRealTimers();
   });
 
-  it('lets the picture before go at its first presented frame, once', () => {
+  it('lets the picture before go at the frame presented after its first, once', () => {
     const video = new FakeVideo();
     const presented = vi.fn();
     wait(video, presented);
     expect(presented).not.toHaveBeenCalled();
+    video.present();
+    expect(presented, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
     video.present();
     expect(presented).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
@@ -153,6 +155,8 @@ describe('a background video drawn over the picture before (render/present-wait.
       'no frame of the new video presented yet: the picture before stays',
     ).not.toHaveBeenCalled();
     video.present();
+    expect(presented, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
+    video.present();
     expect(presented).toHaveBeenCalledTimes(1);
   });
 
@@ -171,10 +175,12 @@ describe('a background video drawn over the picture before (render/present-wait.
       'mid-seek, nothing of the new video presented: the picture before stays',
     ).not.toHaveBeenCalled();
     video.land();
+    expect(presented, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
+    video.present();
     expect(presented).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the picture before while a paused video is seeking, until its seek lands with its frame', () => {
+  it('keeps the picture before while a paused video is seeking, until its seek lands with its frame, and a while after', () => {
     // Paused, sent somewhere new (the time bar's move while paused): the timer is not its end while it seeks.
     const video = new FakeVideo();
     video.paused = true;
@@ -185,7 +191,9 @@ describe('a background video drawn over the picture before (render/present-wait.
     vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
     expect(presented).not.toHaveBeenCalled();
     video.land();
-    expect(presented).toHaveBeenCalledTimes(1);
+    expect(presented, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
+    vi.advanceTimersByTime(PRESENT_WAIT_MS);
+    expect(presented, 'held still with its frame, PRESENT_WAIT_MS after it landed').toHaveBeenCalledTimes(1);
   });
 
   it('stops waiting when the slot changes: nothing is said after', () => {
@@ -217,10 +225,12 @@ describe('a background video drawn over the picture before (render/present-wait.
     expect(presented).toHaveBeenCalledTimes(1);
   });
 
-  it('stops the watch with the wait: at the first presented frame, and as the slot changes', () => {
+  it('stops the watch with the wait: at the frame presented after its first, and as the slot changes', () => {
     const video = new FakeVideo();
     const watch = new FakeWatch();
     wait(video, vi.fn(), watch);
+    video.present();
+    expect(watch.stopped, 'its first frame: still waiting').toBe(0);
     video.present();
     expect(watch.stopped).toBe(1);
     const other = new FakeWatch();
@@ -257,6 +267,8 @@ describe('a background video drawn over the picture before (render/present-wait.
     vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
     expect(presented).not.toHaveBeenCalled();
     video.present();
+    expect(presented, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
+    video.present();
     expect(presented).toHaveBeenCalledTimes(1);
   });
 
@@ -276,6 +288,8 @@ describe('a background video drawn over the picture before (render/present-wait.
     going.dispatchEvent(new Event('ratechange'));
     vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
     expect(goingDone).not.toHaveBeenCalled();
+    going.present();
+    expect(goingDone, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
     going.present();
     expect(goingDone).toHaveBeenCalledTimes(1);
   });
@@ -322,7 +336,9 @@ describe('a background video drawn over the picture before (render/present-wait.
     vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
     expect(presented, 'seeking: nothing new drawn yet').not.toHaveBeenCalled();
     video.land();
-    expect(presented).toHaveBeenCalledTimes(1);
+    expect(presented, 'its first frame presented: not on the screen yet').not.toHaveBeenCalled();
+    vi.advanceTimersByTime(PRESENT_WAIT_MS);
+    expect(presented, 'held still with its frame, PRESENT_WAIT_MS after it landed').toHaveBeenCalledTimes(1);
   });
 
   it('keeps the picture before while a paused video has no frame where it is (not seeking); its data in, let go PRESENT_WAIT_MS after', () => {

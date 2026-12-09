@@ -14,6 +14,12 @@ import { watchStart } from './no-picture';
  * a video that holds still (its frame drawn already, no new one to come by itself); a video that plays waits for its
  * first presented frame, with the slot's no-first-frame watch as the end of that wait, so the picture before is never
  * kept for ever either.
+ *
+ * Presented is not yet on the screen (alpha.27, a-noblack): on CI's Windows (first-frame-slow.spec.ts's probe, run
+ * 48315951814) the Wallpaper went 3-4 ms after the new video's first frame callback, the video shown, and Main's own
+ * readback of the hall read black for one frame (about 20 ms) in all 31 tries before the video came. So the picture
+ * before goes at the video's next presented frame, its first drawn by then, or PRESENT_WAIT_MS after the first should
+ * no other come (one that stalls or holds still after it): never at the first.
  */
 
 /** How long a video that holds still, drawn over the picture before, is waited on before it is taken as ready. */
@@ -85,11 +91,15 @@ export function untilPresented(
   const listening = new AbortController();
   let stopWatch: (() => void) | null = null;
   let callback = 0;
+  // Its first presented frame came: the next one, or PRESENT_WAIT_MS after it, ends the wait (a-noblack, above).
+  let afterFirst: ReturnType<typeof setTimeout> | null = null;
   const stop = () => {
     done = true;
     video.cancelVideoFrameCallback(callback);
     if (still !== null) clearTimeout(still);
     still = null;
+    if (afterFirst !== null) clearTimeout(afterFirst);
+    afterFirst = null;
     listening.abort();
     stopWatch?.();
   };
@@ -107,7 +117,18 @@ export function untilPresented(
       if (holdsStill(video)) finish();
     }, PRESENT_WAIT_MS);
   };
-  callback = video.requestVideoFrameCallback(finish);
+  /** A frame of it presented: the first is not on the screen yet, so the wait ends at the next, or a while after. */
+  const framePresented = () => {
+    if (done) return;
+    if (afterFirst !== null) {
+      finish();
+      return;
+    }
+    // eslint-disable-next-line no-restricted-syntax -- only ends a wait whose first frame was presented: what shows is decided by the slots
+    afterFirst = setTimeout(finish, PRESENT_WAIT_MS);
+    callback = video.requestVideoFrameCallback(framePresented);
+  };
+  callback = video.requestVideoFrameCallback(framePresented);
   for (const event of STILL_EVENTS) video.addEventListener(event, holding, { signal: listening.signal });
   holding();
   stopWatch = endOfWait(finish);
