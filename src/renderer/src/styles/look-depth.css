@@ -382,6 +382,34 @@
     :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops'])) {
     padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
   }
+  /*
+   * And every other line of the LIVE block the same way (alpha.27, the owner's "i still see a lot of UI mis-center in
+   * the app", 9 Dec): the LIVE word over the picture's left edge (its ? at the right edge), the Audio and Video lines
+   * (their names from the left edge, their Sound on switches to the right edge), what plays and its time bars, LIVE's
+   * own rows and lines, Resume, the markers, the video input, and Simple Mode's words under Next and its Record. Each
+   * was 4 px inside the picture's edges, at both ends (ui-live11's audit). The LIVE word's line is in the picture's
+   * section, so it reaches out as the picture does; the others take their own padding less the inset.
+   */
+  :root[data-window-look='depth'] [data-testid='column-right'] :has(> #live-preview-title) {
+    margin-inline: calc(-1 * var(--depth-gap));
+  }
+  :root[data-window-look='depth']
+    [data-testid='column-right']
+    [data-testid='live-still']
+    :is(
+      [data-testid='sound-levels'],
+      [data-testid='next-caption'],
+      [data-testid='live-lines'],
+      [data-testid='resume-offer'],
+      [data-testid='marker-jumps'],
+      [data-live-under],
+      :has(> [data-testid='time-bars']),
+      :has(> [data-testid='time-bar-room']),
+      :has(> [data-testid='input-on-audience']),
+      :has(> :is([data-testid='start-recording'], [data-testid='stop-recording']))
+    ) {
+    padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
+  }
   :root[data-window-look='depth'] [data-testid='live-preview'].border-live-edge {
     box-shadow:
       inset 0 1px 0 var(--depth-light),
@@ -398,8 +426,12 @@
     border-top-color: transparent;
     padding-top: var(--depth-gap);
   }
+  /*
+   * Their edges are the LIVE picture's (alpha.27, ui-live11's audit: the Tools box, its rail and drawer, stood 4 px
+   * outside the picture on each side): the LIVE block's px-3 less the inset, as Back, Next and Oops (above).
+   */
   :root[data-window-look='depth'] [data-testid='live-rest'] > div > * {
-    margin-inline: var(--depth-gap);
+    margin-inline: calc(var(--spacing) * 3 - var(--depth-gap));
     margin-bottom: var(--depth-gap);
     border-width: 0;
     border-radius: var(--radius-row);

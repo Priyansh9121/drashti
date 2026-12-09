@@ -640,6 +640,31 @@ describe('B · Depth: styles/look-depth.css', () => {
         `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
       )['padding-inline'],
     ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    // And every other line of the LIVE block (alpha.27, ui-live11's audit: each 4 px inside the picture's edges): the
+    // LIVE word's line reaches out as the picture does; the levels, the caption, what plays, LIVE's own lines, Resume,
+    // the markers, the video input and Record by their own padding less the inset.
+    expect(block(`${SCOPE} [data-testid='column-right'] :has(> #live-preview-title)`)['margin-inline']).toBe(
+      'calc(-1 * var(--depth-gap))',
+    );
+    const lines = rules.find(
+      (rule) =>
+        rule.selector.startsWith(`${SCOPE} [data-testid='column-right'] [data-testid='live-still'] :is(`) &&
+        rule.selector.includes("[data-testid='sound-levels']"),
+    );
+    expect(lines?.decls['padding-inline']).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    for (const part of [
+      "[data-testid='sound-levels']",
+      "[data-testid='next-caption']",
+      "[data-testid='live-lines']",
+      "[data-testid='resume-offer']",
+      "[data-testid='marker-jumps']",
+      '[data-live-under]',
+      ":has(> [data-testid='time-bars'])",
+      ":has(> [data-testid='time-bar-room'])",
+      ":has(> [data-testid='input-on-audience'])",
+      "[data-testid='start-recording']",
+    ])
+      expect(lines?.selector, part).toContain(part);
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {

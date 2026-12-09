@@ -43,6 +43,16 @@ const KEY_WHEN_ROOM = 'w-5 @max-[20.5rem]/nextback:hidden';
 const WORDS_CENTRED =
   '@min-[20.5rem]/nextback:gap-1.5 @min-[20.5rem]/nextback:pl-7.5 @min-[20.5rem]/nextback:pr-1 @max-[19rem]/nextback:px-3.5';
 
+/**
+ * Oops's words in its middle the same way (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9
+ * Dec): its see-through F9 kept its room after the words, so "Oops" sat 15 px left of the button's middle. The key has a
+ * fixed 20 px room (OOPS_KEY) with the button's 4 px gap before it and 4 px after; the same 28 px is the room before
+ * the icon, so the icon and word are centred and the key showing moves nothing. 10 px wider than before (106 px); the
+ * zoom's percent leaves the line 10 px sooner to match (operator/LiveZoom.tsx).
+ */
+export const OOPS_KEY = 'w-5';
+export const OOPS_CENTRED = 'pl-7 pr-1';
+
 export function NextBack({
   platform,
   run,
@@ -151,6 +161,8 @@ export function NextBack({
             instant
             icon={Undo2}
             kbd={shortcutText('oops', platform)}
+            kbdClassName={OOPS_KEY}
+            className={OOPS_CENTRED}
             disabled={!canOops}
             data-testid="show-oops"
             title="Put back what was on the screens before the last change"
