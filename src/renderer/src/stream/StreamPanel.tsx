@@ -24,6 +24,13 @@ import { closeStreamPanel, loadProfiles, useStream } from './stream-store';
  * (Session 26): a change in either shows in the other.
  */
 
+/**
+ * The Program picture's most height: the window's less 17 rem (272 px), the room above it (the panel's header, the
+ * body's padding and Program's title: 124 px) and under it to the foot of On air's line under Go live… (the meter, On
+ * air's title, the 40 px button and its line: 132 px), with 16 px to spare.
+ */
+const PROGRAM_MAX_HEIGHT = 'max-h-[calc(100vh_-_17rem)]';
+
 /** The level in words: above 0 dB the sound is clipped (too loud from the mixer). */
 const levelWords = (db: number) => (db <= -60 ? 'Silent' : db > 0 ? 'Too loud' : `${Math.round(db)} dB`);
 
@@ -202,7 +209,12 @@ export function StreamPanel() {
       <section className="space-y-2">
         <SectionTitle>Program</SectionTitle>
         <div
-          className="relative aspect-video w-full overflow-hidden rounded-lg border border-line-strong bg-black"
+          // No taller than leaves On air's first lines in view as the panel opens: Go live… (or End the stream…), what
+          // it says beside it, and the line under it (alpha.27, ui-top11's A pass: at 1024 × 645 the picture filled the
+          // panel and they were all under it; at 1280 × 720 the line was cut). The picture keeps its shape inside, as
+          // the canvas is drawn whole (object-contain). From 752 px tall the 896 px sheet's 480 px picture fits, as
+          // before.
+          className={`relative aspect-video w-full ${PROGRAM_MAX_HEIGHT} overflow-hidden rounded-lg border border-line-strong bg-black`}
           data-a11y-picture
         >
           <canvas
