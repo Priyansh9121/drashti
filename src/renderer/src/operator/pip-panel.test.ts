@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import {
   boxLine,
+  gutterWhileScrolling,
   keyboardOnly,
   letGoAfterPointer,
   PANEL_KINDS,
   panelAction,
   PRACTICE_LINE,
   startKind,
+  thinBarWidth,
 } from './pip-panel';
 
 /*
@@ -157,5 +159,48 @@ describe('the show’s keys beside the panel (review of pipux10’s panel: a cli
     letGoAfterPointer(keyboard, (el) => el === keyboard);
     expect(mouse.blur).toHaveBeenCalledTimes(1);
     expect(keyboard.blur).not.toHaveBeenCalled();
+  });
+});
+
+describe('the panel’s width, the same whether LIVE stands or the whole column scrolls (Windows’ thin scrollbars)', () => {
+  it('keeps the drawer’s scrollbar’s room free only while LIVE does not stand', () => {
+    expect(gutterWhileScrolling(true, 11)).toBe(0);
+    expect(gutterWhileScrolling(false, 11)).toBe(11);
+    // A Mac's floating scrollbars take nothing: nothing kept.
+    expect(gutterWhileScrolling(false, 0)).toBe(0);
+  });
+
+  it('measures a thin scrollbar once, on a hidden probe that always scrolls, and takes the probe away', () => {
+    const made: { cssText: string; removed: boolean }[] = [];
+    const doc = (offsetWidth: number, clientWidth: number) => ({
+      createElement: () => {
+        const probe = {
+          style: { cssText: '' },
+          offsetWidth,
+          clientWidth,
+          removed: false,
+          remove() {
+            probe.removed = true;
+          },
+        };
+        made.push({
+          get cssText() {
+            return probe.style.cssText;
+          },
+          get removed() {
+            return probe.removed;
+          },
+        });
+        return probe;
+      },
+      body: { appendChild: (node: unknown) => node },
+    });
+    expect(thinBarWidth(doc(100, 89))).toBe(11);
+    expect(made).toHaveLength(1);
+    expect(made[0]?.cssText).toMatch(/overflow-y:scroll;scrollbar-width:thin;visibility:hidden/u);
+    expect(made[0]?.removed).toBe(true);
+    // Once: a later panel reads the same width without a probe.
+    expect(thinBarWidth(doc(100, 100))).toBe(11);
+    expect(made).toHaveLength(1);
   });
 });

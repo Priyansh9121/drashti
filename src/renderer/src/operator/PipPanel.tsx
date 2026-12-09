@@ -28,12 +28,14 @@ import { isKeyboardFocused } from './focus-origin';
 import { useLiveStanding } from './live-standing';
 import {
   boxLine,
+  gutterWhileScrolling,
   keyboardOnly,
   letGoAfterPointer,
   PANEL_KINDS,
   type PanelKind,
   panelAction,
   startKind,
+  thinBarWidth,
 } from './pip-panel';
 import {
   openPipDialog,
@@ -256,6 +258,9 @@ export function PipPanel() {
   // When a box went up from here (its first part, with On the screens now, brought into view).
   const [shownAt, setShownAt] = useState(0);
   const standing = useLiveStanding();
+  // The drawer's scrollbar's width while LIVE stands, kept free while it does not (pip-panel.ts gutterWhileScrolling).
+  const [bar] = useState(() => (typeof document === 'undefined' ? 0 : thinBarWidth(document)));
+  const gutter = gutterWhileScrolling(standing, bar);
   const top = useRef<HTMLDivElement>(null);
   // A button the keyboard goes to once it is drawn, as the one pressed goes (Show on the screens, Take off).
   const focusNext = useRef<string | null>(null);
@@ -355,7 +360,11 @@ export function PipPanel() {
   };
 
   return (
-    <div className="space-y-3" data-testid="pip-panel">
+    <div
+      className="space-y-3"
+      data-testid="pip-panel"
+      style={gutter > 0 ? { paddingRight: gutter } : undefined}
+    >
       <div
         ref={top}
         className="space-y-2 scroll-mt-2"
