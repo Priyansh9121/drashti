@@ -61,8 +61,15 @@ const FILES = {
 const PRESENTATION = 'Placeholder પ્રસ્તુતિ प्रस्तुति Café';
 const LINE_ONE = 'Placeholder ગુજરાતી પંક્તિ';
 const LINE_TWO = 'Placeholder हिन्दी पंक्ति é';
+// The ids the test proposes for its two picture elements. Saving gives an element new to the presentation an id of
+// Drashti's own (applySlideEdit, main/library/slides.ts: "anything new gets an id from here"); the ids as saved are
+// then what must last through a restart and a restore.
 const PICTURE_ELEMENT = 'placeholder-nonascii-picture';
 const NFD_PICTURE_ELEMENT = 'placeholder-nonascii-nfd-picture';
+interface Picture {
+  id: string;
+  mediaId: string;
+}
 type Key = keyof typeof FILES;
 const KIND: Record<Key, 'image' | 'video' | 'audio'> = {
   picture: 'image',
@@ -155,7 +162,8 @@ async function plays(page: Page, selector: string, what: string): Promise<void> 
 
 /**
  * The library whole, as a start on `userData` finds it: the presentation with its one slide, both lines and both
- * pictures, every media item there and playable, and each file in the data folder's Media, byte for byte.
+ * pictures (the elements as saved, each with its own id), every media item there and playable, and each file in the
+ * data folder's Media, byte for byte.
  */
 async function libraryWhole(
   win: Page,
@@ -163,6 +171,7 @@ async function libraryWhole(
   presentationId: string,
   ids: Record<Key, string>,
   sources: Record<Key, string>,
+  pictures: Picture[],
 ): Promise<void> {
   const now = await libraryNow(win);
   expect(now.presentations.find((p) => p.id === presentationId)).toEqual({
@@ -176,10 +185,7 @@ async function libraryWhole(
   expect(again.name).toBe(PRESENTATION);
   expect(again.words).toContain(LINE_ONE);
   expect(again.words).toContain(LINE_TWO);
-  expect(again.pictures).toEqual([
-    { id: PICTURE_ELEMENT, mediaId: ids.picture },
-    { id: NFD_PICTURE_ELEMENT, mediaId: ids.nfdPicture },
-  ]);
+  expect(again.pictures).toEqual(pictures);
   const copies = hashesUnder(join(userData, 'Media'));
   for (const file of Object.values(sources)) {
     expect(copies.has(sha256(file)), `${basename(file)} in Media, byte for byte`).toBe(true);
@@ -209,6 +215,7 @@ test('Drashti works with its data folder, its media and its backup under Gujarat
   const ids: Record<Key, string> = { picture: '', nfdPicture: '', video: '', sound: '' };
   let presentationId = '';
   let backup = '';
+  let saved: Picture[] = [];
 
   await test.step('starts on the data folder, with the library and Media folder in it', async () => {
     const used = await first.app.evaluate(({ app }) => app.getPath('userData'));
@@ -360,10 +367,11 @@ test('Drashti works with its data folder, its media and its backup under Gujarat
     expect(again.name).toBe(PRESENTATION);
     expect(again.words).toContain(LINE_ONE);
     expect(again.words).toContain(LINE_TWO);
-    expect(again.pictures).toEqual([
-      { id: PICTURE_ELEMENT, mediaId: ids.picture },
-      { id: NFD_PICTURE_ELEMENT, mediaId: ids.nfdPicture },
-    ]);
+    // Both pictures, in their order, on their media; each element with an id of its own.
+    expect(again.pictures.map((p) => p.mediaId)).toEqual([ids.picture, ids.nfdPicture]);
+    expect(new Set(again.pictures.map((p) => p.id)).size).toBe(2);
+    expect(again.pictures.every((p) => p.id !== '')).toBe(true);
+    saved = again.pictures;
     const sheet = await openLibrary(win);
     await expect(
       sheet.getByTestId('presentation-list').getByRole('button', { name: PRESENTATION }),
@@ -421,7 +429,7 @@ test('Drashti works with its data folder, its media and its backup under Gujarat
       const win2 = await operatorPage(second.app);
       await operatorReady(win2);
       expect(nfc(await second.app.evaluate(({ app }) => app.getPath('userData')))).toBe(nfc(userData));
-      await libraryWhole(win2, userData, presentationId, ids, sources);
+      await libraryWhole(win2, userData, presentationId, ids, sources, saved);
     } finally {
       await second.app.close();
     }
@@ -454,7 +462,7 @@ test('Drashti works with its data folder, its media and its backup under Gujarat
         win4.getByRole('alert').filter({ hasText: `Library restored from “${backup}”` }),
       ).toBeVisible({ timeout: 30_000 });
       expect(nfc(await fourth.app.evaluate(({ app }) => app.getPath('userData')))).toBe(nfc(fresh));
-      await libraryWhole(win4, fresh, presentationId, ids, sources);
+      await libraryWhole(win4, fresh, presentationId, ids, sources, saved);
       // The fresh folder's own library from before is kept there.
       expect(readdirSync(join(fresh, 'Backups')).some((f) => f.startsWith('Before restore '))).toBe(true);
     } finally {
