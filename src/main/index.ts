@@ -9751,7 +9751,7 @@ function start(): void {
   });
   // A screen with no first frame of a showing 2 s after it went up (the owner's QA23-HALLDROP-1 (a), "Words during the
   // wait (Rec.)"): LIVE says it is starting there until it draws or the verdict comes. Nothing on the screens changes;
-  // the heartbeat gives that page 15 s, not 3 s, to paint a change for the next 20 s (a-watchdog).
+  // the heartbeat gives that page 15 s, not 3 s, to paint a change, for 20 s at most and until it draws again (a-watchdog).
   handle(IPC.media.noFrameYet, (e, mediaId, startedAt) => {
     const screenId = manager.screenIdFor(e.sender.id);
     if (screenId === undefined || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
