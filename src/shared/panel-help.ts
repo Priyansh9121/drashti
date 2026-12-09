@@ -159,7 +159,7 @@ export const PANEL_HELP = {
     chapter: 'start',
     feature: 'The status bar',
     doc: 'operator',
-    text: 'What Drashti is doing: the screens, the sound output (and in red Audio muted or Video muted while one is, or at 0 %), imports and warnings, and its version; with no internet, No access list shows in the version’s place, saying how long Drashti keeps working when the mouse rests on it; a bar under the top bar says when your access to Drashti ends, from 7 days before. A warning in yellow says what to look at: Audience off means this computer’s hall screens are switched off, and Stage off that its stage screens show the audience picture; Turn on brings them back where they were, asking nothing. A display plugged in sets itself, said in the status bar in a few words (New screen set up); Stage on with no screen set to Stage says No Stage screen there until Stage is off again, the whole line shown where the mouse rests on either; when a change made by hand puts a screen on the display with these controls, Keep these screens? undoes it in 15 seconds unless you press Keep.',
+    text: 'What Drashti is doing: the screens, the sound output (and in red Audio muted or Video muted while one is, or at 0%), imports and warnings, and its version; with no internet, No access list shows in the version’s place, saying how long Drashti keeps working when the mouse rests on it; a bar under the top bar says when your access to Drashti ends, from 7 days before. A warning in yellow says what to look at: Audience off means this computer’s hall screens are switched off, and Stage off that its stage screens show the audience picture; Turn on brings them back where they were, asking nothing. A display plugged in sets itself, said in the status bar in a few words (New screen set up); Stage on with no screen set to Stage says No Stage screen there until Stage is off again, the whole line shown where the mouse rests on either; when a change made by hand puts a screen on the display with these controls, Keep these screens? undoes it in 15 seconds unless you press Keep.',
     guide: '**Along the bottom:**',
   },
   audio: {
@@ -184,7 +184,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Show on the screens; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, On the screens now heads this panel with Swap big and small and Take off, which takes only the box off.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Show on the screens; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, a red-edged row heads this panel with Swap and Take off, which takes only the box off.',
     guide: 'Open the **Picture in Picture** tool',
   },
   qrcode: {

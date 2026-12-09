@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer } from '../../../shared/engine/state';
@@ -25,6 +25,14 @@ import type { Size } from '../../../shared/scaling';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
+import {
+  type LiftGlide,
+  liftGlideFor,
+  liftGlideHeight,
+  liftGlideOffset,
+  liftGlideTransform,
+  useLiftGlide,
+} from './lift-glide';
 import { detectLang } from '../../../shared/text-runs';
 import { textLang } from './lang';
 
@@ -226,6 +234,8 @@ export function LowerThirdView({
   canvas,
   place,
   lift = 0,
+  bandSince,
+  bandOff,
   frozenAt,
 }: {
   layer: LowerThirdLayer | null;
@@ -239,6 +249,16 @@ export function LowerThirdView({
    * higher (alpha.27, ui-output12: the standard messages' band was drawn over its lower part).
    */
   lift?: number;
+  /**
+   * When the standard messages' band went up (the engine's clock), while it is: one on air before then moves up to
+   * `lift` as the band comes in (render/lift-glide.ts). Left out: no move.
+   */
+  bandSince?: number | undefined;
+  /**
+   * When the standard messages' band went (the engine's clock, state.standardBandOff), while none is up: one on air
+   * then moves back down from where it was drawn then (render/lift-glide.ts). Left out: no move.
+   */
+  bandOff?: number | undefined;
   /** A template thumbnail paints one frame at this clock time. */
   frozenAt?: number | undefined;
 }) {
@@ -265,6 +285,30 @@ export function LowerThirdView({
   const length = phase === 'in' || phase === 'out' ? animationLength(animation, phase, units) : 0;
   const motion: LowerThirdMotion = shown?.look.motion ?? 'none';
   const shownAt = shown?.shownAt ?? 0;
+  // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
+  const own = shown ? (canvas.height * shown.look.bottom) / 100 : 0;
+  const bottom = Math.max(own, lift);
+  // Where it was drawn when the band went: it moves back down from there, from part way up if the band went before it
+  // was up (the A wave). Kept from the drawing before: where it was laid out and how it was moving.
+  const [was, setWas] = useState<{ bottom: number; bandOff: number | undefined; glide: LiftGlide | null }>({
+    bottom,
+    bandOff,
+    glide: null,
+  });
+  const [down, setDown] = useState<{ off: number; from: number } | null>(null);
+  const went = bandOff !== undefined && bandOff !== was.bandOff;
+  const lastDown = went ? { off: bandOff, from: liftGlideHeight(was.bottom, was.glide, bandOff) } : down;
+  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt, down: lastDown }) : null;
+  if (
+    was.bottom !== bottom ||
+    was.bandOff !== bandOff ||
+    was.glide?.distance !== glide?.distance ||
+    was.glide?.start !== glide?.start
+  ) {
+    setWas({ bottom, bandOff, glide });
+    if (went) setDown(lastDown);
+  }
+  useLiftGlide(rootRef, glide);
   // Frame by frame from the engine's clock, while it moves (and, with a moving background, while it is up). At the
   // frame its in or out is over, drawn again at once, still (or gone), before that frame is shown. Started and
   // stopped as each drawing is put on the page, so no frame paints a move it no longer draws.
@@ -329,7 +373,8 @@ export function LowerThirdView({
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: Math.max((canvas.height * look.bottom) / 100, lift),
+        bottom,
+        transform: liftGlideTransform(liftGlideOffset(glide, now)) || undefined,
         display: 'flex',
         justifyContent: justify,
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,

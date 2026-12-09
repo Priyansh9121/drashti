@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -253,6 +253,268 @@ test('the slide editor’s selects show their words whole: Design’s every choi
     }
   } finally {
     await app.close();
+  }
+});
+
+/** The slide editor open on a placeholder presentation of one slide. */
+async function openSlideEditor(
+  name: string,
+): Promise<{ app: ElectronApplication; ed: Page; editor: Locator }> {
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(userData, `${name}.txt`);
+    writeFileSync(file, `[Verse]\n${name} words\n`);
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('Placeholder presentation did not import');
+    const opened = await win.evaluate(
+      (pid) => (globalThis as PageGlobals).drashti.slideEditor.open(pid, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed, editor } = await slideEditorWindow(app);
+    await ed.evaluate(() => document.fonts.ready.then(() => undefined));
+    return { app, ed, editor };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+test('A: the studio’s Font and the Inspector’s Darken show every choice whole; the Words Font names its whole choice to the pointer', async () => {
+  test.setTimeout(120_000);
+  const { app, ed, editor } = await openSlideEditor('Placeholder A Selects');
+  try {
+    await sizeSlideEditor(app, ed, CI_WINDOW);
+    // The Inspector's Darken had 72 px beside its name: "A band behind the words" and "The whole picture" were cut.
+    const darken = editor.getByTestId('slide-darken');
+    await expect(darken).toBeVisible();
+    expect(
+      await darken.evaluate(cutChoices, false),
+      'the Inspector’s Darken’s choices at 1024 × 645',
+    ).toEqual([]);
+    // Below xl the Words group has no room for "The language’s own": the pointer over it shows the whole choice.
+    await expect(ed.getByTestId('field-font')).toHaveAttribute('title', 'Font: The language’s own');
+  } finally {
+    await app.close();
+  }
+  const { app: app2, studio } = await openStudio();
+  try {
+    for (const size of [CI_WINDOW, { width: 1920, height: 1080 }]) {
+      await sizeStudio(app2, studio, size);
+      await studioTab(studio, 'Style');
+      // Beside the Weight every font's languages were cut, "Noto Sans (English, ગુજરાતી, …", at every size.
+      expect(
+        await studio.getByTestId('lower-third-font').evaluate(cutChoices, false),
+        `the studio’s Font’s choices at ${String(size.width)} × ${String(size.height)}`,
+      ).toEqual([]);
+    }
+  } finally {
+    await app2.close();
+  }
+});
+
+test('A: the Motion group on one row at 1024 × 645, its words on seconds told by Preview there and shown from 1280', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Motion');
+  try {
+    const hint = 'Seconds from the slide going up. Animated slides stay whole, including on the stream.';
+    for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
+      const at = `at ${String(size.width)} × ${String(size.height)}`;
+      await sizeSlideEditor(app, ed, size);
+      const motion = ed.getByRole('tab', { name: 'Motion', exact: true });
+      await motion.click();
+      await expect(motion).toHaveAttribute('aria-selected', 'true');
+      // Its four lines of words put "From the slide going up" alone on a second row at 1024 × 645.
+      const tops = await ed.getByTestId('motion-group').evaluate(clusterTops);
+      expect(tops.length, `${at}: the Motion group's tools`).toBeGreaterThanOrEqual(5);
+      expect(new Set(tops).size, `${at}: the Motion group's tools on one row (${JSON.stringify(tops)})`).toBe(
+        1,
+      );
+      await expect(ed.getByTestId('motion-preview')).toHaveAccessibleDescription(hint);
+      if (size === CI_WINDOW) await expect(ed.getByTestId('motion-preview')).toHaveAttribute('title', hint);
+      else await expect(ed.getByText(hint, { exact: true })).toBeVisible();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * A group's thin lines between clusters that are wrong: seen where a row breaks beside them (at the end of a row or the
+ * start of the next), or unseen between two clusters on their row (review12); and how many rows its clusters take.
+ */
+function breakLines(row: Element): { rows: number; wrong: string[] } {
+  const top = (el: Element) => Math.round(el.getBoundingClientRect().top);
+  const name = (el: Element | null) => el?.getAttribute('aria-label') ?? 'nothing';
+  const rows = new Set(Array.from(row.querySelectorAll(':scope > [role="group"]')).map(top)).size;
+  const wrong: string[] = [];
+  for (const line of Array.from(row.querySelectorAll(':scope > span[aria-hidden="true"]'))) {
+    const prev = line.previousElementSibling;
+    const next = line.nextElementSibling;
+    const startsRow = !prev || top(prev) !== top(line);
+    const endsRow = !next || top(next) !== top(line);
+    if (getComputedStyle(line).visibility === 'hidden') {
+      if (!startsRow && !endsRow) wrong.push(`unseen between ${name(prev)} and ${name(next)} on their row`);
+      continue;
+    }
+    if (startsRow) wrong.push(`seen at a row's start, before ${name(next)}`);
+    if (endsRow) wrong.push(`seen at a row's end, after ${name(prev)}`);
+  }
+  return { rows, wrong };
+}
+
+test('A: no thin line left at the end or start of a row where a group goes onto two, and none hidden between two tools on a row, in the editor’s least window', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Lines');
+  try {
+    await sizeSlideEditor(app, ed, { width: 900, height: 645 });
+    let broken = 0;
+    for (const [name, id] of [
+      ['Words', 'words-group'],
+      ['Insert', 'insert-group'],
+      ['Arrange', 'arrange-group'],
+      ['Design', 'design-group'],
+      ['Motion', 'motion-group'],
+      ['Slides', 'slides-group'],
+    ] as const) {
+      const tab = ed.getByRole('tab', { name, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await ed.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const read = await ed.getByTestId(id).evaluate(breakLines);
+      if (read.rows > 1) broken++;
+      expect(read.wrong, `${name} at 900 × 645 (${String(read.rows)} rows)`).toEqual([]);
+    }
+    // The least window breaks some group onto two rows (Words, ~990 px of tools): else this checks nothing.
+    expect(broken, 'groups on two rows at 900 × 645').toBeGreaterThanOrEqual(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('A: Motion’s “Starts at” and “Lasts” each under the middle of its box', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Words Under');
+  try {
+    await sizeSlideEditor(app, ed, CI_WINDOW);
+    const motion = ed.getByRole('tab', { name: 'Motion', exact: true });
+    await motion.click();
+    await expect(motion).toHaveAttribute('aria-selected', 'true');
+    const middle = async (l: Locator) => {
+      const box = await l.boundingBox();
+      if (!box) throw new Error('not drawn');
+      return box.x + box.width / 2;
+    };
+    for (const [phase, name] of [
+      ['in', 'Comes in'],
+      ['emphasis', 'Draws attention'],
+      ['out', 'Goes out'],
+    ] as const) {
+      const cluster = ed.getByRole('group', { name, exact: true });
+      // They were spread around under both boxes, 2-6 px off their middles.
+      for (const [word, field] of [
+        ['Starts at', `motion-${phase}-delay`],
+        ['Lasts', `motion-${phase}-duration`],
+      ] as const) {
+        const off =
+          (await middle(cluster.getByText(word, { exact: true }))) - (await middle(ed.getByTestId(field)));
+        expect(
+          Math.abs(off),
+          `${name}: “${word}” under the middle of its box (${off.toFixed(1)} px off)`,
+        ).toBeLessThan(0.75);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * Where a paragraph's last line holds a single word: as drawn now, then at each width asked for (the paragraph's own
+ * width set for the measure and put back), so a scrollbar beside it (Windows) or none (Mac) is covered too.
+ */
+function loneLastWord(p: Element, widths: number[]): string[] {
+  const el = p as HTMLElement;
+  const lastLine = (): string[] => {
+    const words: { text: string; top: number }[] = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const text = n.textContent ?? '';
+      const re = /\S+/gu;
+      for (let m = re.exec(text); m; m = re.exec(text)) {
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const rects = range.getClientRects();
+        const box = rects[rects.length - 1];
+        if (box) words.push({ text: m[0], top: Math.round(box.top) });
+      }
+    }
+    const bottom = Math.max(...words.map((w) => w.top));
+    return words.filter((w) => w.top > bottom - 2).map((w) => w.text);
+  };
+  const was = el.style.width;
+  const lone: string[] = [];
+  for (const width of [null, ...widths]) {
+    if (width !== null) el.style.width = `${String(width)}px`;
+    const last = lastLine();
+    if (last.length < 2)
+      lone.push(`${width === null ? 'as drawn' : `${String(width)} px wide`}: “${last.join(' ')}” alone`);
+  }
+  el.style.width = was;
+  return lone;
+}
+
+const span = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+test('A: the Inspector’s Loop note and the studio’s preview note never end on one word alone, as drawn and at any width near it', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Last Line');
+  try {
+    // "…until something else goes up or this is turned / off.": "off." alone at every size of the window.
+    const loop = ed
+      .getByTestId('slide-panel')
+      .locator('p', { hasText: 'After the last slide, the first comes again' });
+    for (const size of [
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1410, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await sizeSlideEditor(app, ed, size);
+      await expect(loop).toBeVisible();
+      expect(
+        await loop.evaluate(loneLastWord, size === CI_WINDOW ? span(200, 320, 1) : []),
+        `the Loop note at ${String(size.width)} × ${String(size.height)}`,
+      ).toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
+  const { app: app2, studio } = await openStudio();
+  try {
+    // "…and changes it on the screens at once if it is / up.": "up." alone at 1410 × 900.
+    const note = studio
+      .getByTestId('lt-studio')
+      .locator('p', { hasText: 'The preview plays it as the screens will' });
+    for (const size of [
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1410, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await sizeStudio(app2, studio, size);
+      await expect(note).toBeVisible();
+      expect(
+        await note.evaluate(loneLastWord, size === CI_WINDOW ? span(280, 1000, 2) : []),
+        `the studio’s preview note at ${String(size.width)} × ${String(size.height)}`,
+      ).toEqual([]);
+    }
+  } finally {
+    await app2.close();
   }
 });
 

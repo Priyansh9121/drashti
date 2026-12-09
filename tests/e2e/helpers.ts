@@ -2,8 +2,14 @@ import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/t
 import { _electron as electron, expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, getPriority, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import {
+  priorityWords,
+  watchWorker,
+  workerLagLine,
+  workerPriorityLine,
+} from '../../src/main/testing/worker-lag';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
@@ -138,6 +144,8 @@ export async function launchApp(
   sayIfQuittingIsSlow(app, userData);
   // A first access check with no answer, said in the test's output (Session 55, question 36).
   sayIfFirstCheckMissed(app, userData);
+  // The worker's own lateness while it runs (A item 19, src/main/testing/worker-lag.ts): said only past a second.
+  sayIfWorkerLate(app, running);
   dataFolderOf.set(app, userData);
   followDataFolder(app, userData, running, userDataDir === undefined);
   return { app, userData, access: lock.standIn };
@@ -276,6 +284,31 @@ function sayIfQuittingIsSlow(app: ElectronApplication, userData: string): void {
         `Drashti crashed as it quit: exit code ${String(child.exitCode)}, signal ${String(child.signalCode)}. Run again with DRASHTI_TEST_CRASH_DUMPS to keep its dump (README, "End-to-end tests").`,
       );
   };
+}
+
+/** The worker's priority, said once per worker (WORKER_PRIORITY) and in each WORKER_LAG line. */
+let workerPriority: string | null = null;
+
+/**
+ * The test worker late by a second or more while this Drashti ran (A item 19): a WORKER_LAG line in the test's
+ * output, as its Drashti closes, so a starved worker (CI's Windows starts it below normal) is told from a late app.
+ * Log only: nothing waits on it, nothing fails by it.
+ */
+function sayIfWorkerLate(app: ElectronApplication, running: TestInfo | null): void {
+  if (workerPriority === null) {
+    try {
+      workerPriority = priorityWords(getPriority());
+    } catch {
+      workerPriority = 'unknown';
+    }
+    console.log(workerPriorityLine(workerPriority, cpus().length, process.platform));
+  }
+  const stop = watchWorker();
+  const named = running ? `${basename(running.file)}:${String(running.line)}` : 'outside a test';
+  app.once('close', () => {
+    const line = workerLagLine(named, stop(), workerPriority ?? 'unknown', cpus().length);
+    if (line) console.log(line);
+  });
 }
 
 /** Apps the tests stop dead on purpose (killApp). */

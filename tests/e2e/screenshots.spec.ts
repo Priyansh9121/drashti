@@ -2118,6 +2118,11 @@ test('this session’s videos and pictures: the timeline with Save as MP4, the P
   );
   await win.getByTestId('live-zoom-in').click();
   await expect(win.getByTestId('live-zoom-keep')).toBeVisible();
+  // The pointer off the zoom's buttons: zoomed in, Keep this zoom comes in and the reset button slides under the pointer,
+  // whose tip ("Back to the picture as it is kept") covered Next in B's picture (run 48258556562). The zoom's level has
+  // no tip, and at 1280 × 720 the spot used for operator-kirtan-languages is on the bottom strip's buttons.
+  await win.getByTestId('live-zoom-level').hover();
+  await expect(win.getByRole('tooltip')).toHaveCount(0);
   await part(win, 'live-zoom', [win.getByTestId('live-preview'), win.getByTestId('live-zoom')]);
   await app.close();
 });

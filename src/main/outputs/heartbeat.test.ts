@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   BEHIND_MS,
+  BEHIND_STARTING_MS,
   CHECK_EVERY_MS,
   OPEN_GRACE_MS,
   OutputHeartbeat,
@@ -8,9 +11,12 @@ import {
   RESTART_GRACE_MAX_MS,
   RESTARTS_FORGET_MS,
   RESTARTS_TOLD,
+  STARTING_HEARD_MS,
   WARMING_STALE_MS,
   graceAfter,
+  videosIn,
 } from './heartbeat';
+import type { ReportedVideo } from '../../shared/screens';
 
 /* Hung and stale outputs (Session 23): judged from the reports they already send. */
 
@@ -23,6 +29,10 @@ let told: { screenId: string; restarts: number | null }[] = [];
 /** Held for the owner (QA23-HEARTBEAT-1, A): the outputs kept as they are instead of restarted, and back by themselves. */
 let kept: { screenId: string; reason: string; restarts: number; at: number }[] = [];
 let back: { screenId: string; at: number }[] = [];
+/** Measuring only (a-heartlog): what was said of each page found behind its show, as that ended. */
+let said: { screenId: string; words: string; at: number }[] = [];
+/** The videos each report names (a-heartlog); null: not known, as before. */
+let videos: ReportedVideo[] | null = null;
 let beat: OutputHeartbeat;
 
 /**
@@ -33,19 +43,31 @@ function run(ms: number, reporting: Record<string, () => number> = {}, warming =
   for (let t = 0; t < ms; t += CHECK_EVERY_MS) {
     now += CHECK_EVERY_MS;
     if (now % 2000 === 0)
-      for (const [id, painted] of Object.entries(reporting)) beat.report(id, painted(), warming);
+      for (const [id, painted] of Object.entries(reporting)) beat.report(id, painted(), warming, videos);
     beat.check();
   }
 }
 
-/** A heartbeat as Main makes one, its output 'hall' just opened; `translated` as under Rosetta (a23-heartbeat). */
-function make(translated = false, keeps = false, graces?: { openMs: number; maxMs: number }) {
+/**
+ * A heartbeat as Main makes one, its output 'hall' just opened; `translated` as under Rosetta (a23-heartbeat). Every
+ * test measures as Main does (a-heartlog), so all of them show that measuring judges nothing differently; `measures`
+ * false leaves it out, as node-app's heartbeat does.
+ */
+function make(
+  translated = false,
+  keeps = false,
+  graces?: { openMs: number; maxMs: number },
+  measures = true,
+) {
   beat = new OutputHeartbeat({
     now: () => now,
     engineRev: () => rev,
     judged: () => judged,
     stuck: (screenId, reason, inARow) => stuck.push({ screenId, reason, at: now, inARow }),
     told: (screenId, restarts) => told.push({ screenId, restarts }),
+    ...(measures
+      ? { behind: (screenId: string, words: string) => said.push({ screenId, words, at: now }) }
+      : {}),
     ...(keeps
       ? {
           keep: (screenId: string, reason: string, restarts: number) =>
@@ -80,6 +102,8 @@ beforeEach(() => {
   told = [];
   kept = [];
   back = [];
+  said = [];
+  videos = null;
   make();
 });
 
@@ -707,5 +731,460 @@ describe('the e2e tests’ shorter limits (DRASHTI_TEST_HEARTBEAT_FAST, never wh
       openedAt = now;
     }
     expect(after).toEqual([7000, 7000, 7000, 7000]);
+  });
+});
+
+// a-watchdog (alpha.27 A; the F2 face, Release gate's late Mac jobs): an output whose video had no first frame 2 s after
+// it went up (media:no-frame-yet) did not paint the next change, its page running ("at check"). It was restarted 3-4 s
+// after that change, and the reloaded page drew nothing for 8 s more, its first paint 12-14 s after the change: the
+// restart showed nothing sooner.
+describe('a page that said its video had no first frame yet gets 15 s to paint a change, not 3 s (a-watchdog)', () => {
+  it('the limits: 15 s after the change, the open grace; the page’s word counts for 20 s', () => {
+    expect(BEHIND_STARTING_MS).toBe(15_000);
+    expect(BEHIND_STARTING_MS).toBe(OPEN_GRACE_MS);
+    expect(STARTING_HEARD_MS).toBe(20_000);
+    expect(BEHIND_STARTING_MS).toBeGreaterThan(BEHIND_MS);
+  });
+
+  it('(a) it said so, then reports a change unpainted: not stuck 3 to 14 s after the change; stuck at 15 s, in today’s words', () => {
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    // As on the gate's Mac: its video went up and was painted; 2 s on, no first frame; then the next change.
+    beat.starting('hall');
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // Reports 1, 3, 5 … 13 s after the change: a page without its word is restarted at the one 3 s after.
+    run(BEHIND_STARTING_MS - 1000, { hall: () => frozen });
+    expect(stuck).toEqual([]);
+    run(1000, { hall: () => frozen });
+    expect(stuck).toEqual([
+      {
+        screenId: 'hall',
+        reason: `painted revision ${String(frozen)} of ${String(rev)}, 15 s after the change`,
+        at: changedAt + BEHIND_STARTING_MS,
+        inARow: 1,
+      },
+    ]);
+  });
+
+  it('(a) it paints the change in time (14 s after it): never stuck, and later changes are judged at 3 s again once its word is 20 s old', () => {
+    run(20_000, { hall: () => rev });
+    let painted = rev;
+    beat.starting('hall');
+    const saidAt = now;
+    run(1000, { hall: () => painted });
+    rev++;
+    beat.changed(rev);
+    run(BEHIND_STARTING_MS - 1000, { hall: () => painted });
+    painted = rev;
+    run(STARTING_HEARD_MS, { hall: () => painted });
+    expect(stuck).toEqual([]);
+    expect(now - saidAt).toBeGreaterThan(STARTING_HEARD_MS);
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+  });
+
+  it('(a) it paints a change after its word: the word counts no more, and a change it then does not paint is restarted at 3 s, as today (review11 W62)', () => {
+    run(20_000, { hall: () => rev });
+    // Its word, said with the show's revision painted (as on the gate's Mac): painting that revision is not drawing again.
+    beat.starting('hall');
+    const saidAt = now;
+    let painted = rev;
+    run(1000, { hall: () => painted });
+    rev++;
+    beat.changed(rev);
+    run(4000, { hall: () => painted });
+    expect(stuck).toEqual([]);
+    // It paints that change 5 s after its word: drawing again.
+    painted = rev;
+    run(6000, { hall: () => painted });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // Still within its word's 20 s, even past 3 s after this change.
+    expect(changedAt + BEHIND_MS - saidAt).toBeLessThan(STARTING_HEARD_MS);
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+    expect(stuck[0]?.reason).toBe(
+      `painted revision ${String(frozen)} of ${String(rev)}, 3 s after the change`,
+    );
+  });
+
+  it('(b) its word 20 s old or older counts no more: a change unpainted then is restarted at 3 s, as today', () => {
+    run(20_000, { hall: () => rev });
+    beat.starting('hall');
+    run(STARTING_HEARD_MS + 1000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+    expect(stuck[0]?.reason).toBe(
+      `painted revision ${String(frozen)} of ${String(rev)}, 3 s after the change`,
+    );
+  });
+
+  it('(b) its word runs out while it is behind: restarted as its 20 s end, never later than 15 s after the change', () => {
+    run(20_000, { hall: () => rev });
+    beat.starting('hall');
+    const saidAt = now;
+    // The change 11 s after its word: 15 s would be 26 s after the word, past the word's 20 s.
+    run(11_000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    const at = untilStuck(60_000, { hall: () => frozen });
+    expect(at).toBe(saidAt + STARTING_HEARD_MS);
+    expect(at - changedAt).toBeLessThan(BEHIND_STARTING_MS);
+    expect(stuck[0]?.reason).toBe(
+      `painted revision ${String(frozen)} of ${String(rev)}, 9 s after the change`,
+    );
+  });
+
+  it('(b) a page said so again and again: still restarted 15 s after the first change it did not paint', () => {
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    beat.starting('hall');
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    for (let i = 0; i < 20 && stuck.length === 0; i++) {
+      beat.starting('hall');
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => frozen });
+    }
+    expect(stuck.map((s) => s.at)).toEqual([changedAt + BEHIND_STARTING_MS]);
+  });
+
+  it('(c) silent while its video starts (its page not running): stuck 6 s after its last report, as today', () => {
+    run(20_000, { hall: () => rev });
+    const lastReportAt = now;
+    beat.starting('hall');
+    rev++;
+    beat.changed(rev);
+    const at = untilStuck(60_000);
+    expect(at).toBe(lastReportAt + REPORT_STALE_MS + 1000);
+    expect(stuck[0]?.reason).toBe('no report for 7 s');
+  });
+
+  it('(d) one screen’s word is its own: another screen not painting is restarted at 3 s, as today', () => {
+    judged = ['hall', 'side'];
+    beat.opened('side');
+    run(20_000, { hall: () => rev, side: () => rev });
+    const frozen = rev;
+    beat.starting('hall');
+    run(1000, { hall: () => frozen, side: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    run(BEHIND_STARTING_MS, { hall: () => frozen, side: () => frozen });
+    expect(stuck.map((s) => [s.screenId, s.at - changedAt])).toEqual([
+      ['side', BEHIND_MS],
+      ['hall', BEHIND_STARTING_MS],
+    ]);
+  });
+
+  it('(d) a word from before its page loaded again counts no more: the new page is judged at 3 s, as today', () => {
+    run(20_000, { hall: () => rev });
+    beat.starting('hall');
+    const saidAt = now;
+    // Its page loads again (the watchdog's reload, or a crash), 2 s on; it paints, then stops as its grace ends.
+    run(2000, { hall: () => rev });
+    beat.opened('hall');
+    run(OPEN_GRACE_MS - 3000, { hall: () => rev });
+    const frozen = rev;
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // Judged 3 s after the change, while the old page's word is not yet 20 s old.
+    expect(changedAt + BEHIND_MS - saidAt).toBeLessThan(STARTING_HEARD_MS);
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+  });
+
+  it('(e) still warming up its GPU, with its word: never judged behind, and silent for 30 s it is stuck, as today', () => {
+    run(OPEN_GRACE_MS, { hall: () => 0 }, true);
+    beat.starting('hall');
+    for (let i = 0; i < 40; i++) {
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => 0 }, true);
+    }
+    expect(stuck).toEqual([]);
+    beat.starting('hall');
+    for (let i = 0; i < 4; i++) {
+      run(10_000);
+      beat.report('hall', 0, true);
+    }
+    expect(stuck).toEqual([]);
+    run(WARMING_STALE_MS + 1000);
+    expect(stuck.map((s) => s.reason)).toEqual([expect.stringMatching(/^no report for 3\d s$/u)]);
+  });
+
+  it('(f) a word Main refuses (not a screen, not a video, or the video no longer up) opens no 15 s: index.ts tells the heartbeat only past every refusal', () => {
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const from = index.indexOf('handle(IPC.media.noFrameYet,');
+    const to = index.indexOf('handle(IPC.media.playsHere,');
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const handler = index.slice(from, to);
+    // Told once, right after the last refusal (the video no longer up), never before one.
+    expect(handler).toMatch(
+      /\n\s+if \(file\?\.kind !== 'video' \|\| !stillUp\(engine\.current, mediaId, startedAt\)\) return null;\n\s+heartbeat\.starting\(screenId\);\n/u,
+    );
+    expect(handler.split('return null;').slice(0, 3).join('')).not.toContain('heartbeat.starting(');
+    expect(index.split('heartbeat.starting(').length).toBe(2);
+    // Without the word (refused), a page not painting is restarted at 3 s, as today.
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    run(1000, { hall: () => frozen });
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    expect(untilStuck(60_000, { hall: () => frozen })).toBe(changedAt + BEHIND_MS);
+  });
+});
+
+/** A video as a page reports it (a-heartlog). */
+function video(readyState: number, paused: boolean, at: number, decoded: number): ReportedVideo {
+  return { readyState, paused, at, decoded };
+}
+
+describe('measuring only (a-heartlog; macp9: an output stopped drawing as its video started on CI’s late Mac): a page found behind its show is said once, as that ends', () => {
+  it('found behind and restarted: one line after the restart, with how long, the revisions, and its videos when found and at the end', () => {
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    // The video goes up on it and is still starting; its page stops drawing.
+    videos = [video(1, true, 0, 0)];
+    run(2000, { hall: () => frozen });
+    videos = [video(2, false, 0.4, 3)];
+    run(2000, { hall: () => frozen });
+    expect(stuck).toHaveLength(1);
+    expect(said).toHaveLength(1);
+    expect(said[0]?.screenId).toBe('hall');
+    expect(said[0]?.at).toBe(stuck[0]?.at);
+    expect(said[0]?.words).toBe(
+      `was behind its show for ${((now - changedAt) / 1000).toFixed(1)} s, then restarted (found 4.0 s after the change, painted revision ${String(frozen)} of ${String(rev)}). ` +
+        'Its videos when found: ready state 2, playing at 0.4 s, first frame, 3 decoded. ' +
+        'At the end: ready state 2, playing at 0.4 s, first frame, 3 decoded.',
+    );
+  });
+
+  it('the restarts, and what the operator is told, come exactly as without measuring, report for report (the same made-up pages, measured and not; review12 nit)', () => {
+    const pages = (measures: boolean) => {
+      now = 0;
+      rev = 0;
+      stuck = [];
+      told = [];
+      kept = [];
+      back = [];
+      said = [];
+      make(false, true, undefined, measures);
+      let seed = 7;
+      const random = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      let painted = 0;
+      let stopFor = 0;
+      for (let s = 0; s < 1200; s++) {
+        if (random() < 0.3) {
+          rev++;
+          beat.changed(rev);
+        }
+        // Mostly drawing; now and then it stops drawing for 1 to 12 s, or a report does not come.
+        if (stopFor === 0 && random() < 0.04) stopFor = 1 + Math.floor(random() * 12);
+        if (stopFor > 0) stopFor--;
+        else painted = rev;
+        videos = random() < 0.5 ? [video(Math.floor(random() * 5), random() < 0.5, s / 10, s)] : null;
+        if (random() < 0.9) run(1000, { hall: () => painted });
+        else run(1000);
+        if (stuck.length > 0 && stuck[stuck.length - 1]?.at === now) {
+          run(1000);
+          beat.opened('hall');
+        }
+      }
+      return { stuck: [...stuck], told: [...told], kept: [...kept], back: [...back], said: said.length };
+    };
+    const measured = pages(true);
+    const not = pages(false);
+    expect(measured.stuck.length).toBeGreaterThan(0);
+    expect(measured.told.length).toBeGreaterThan(0);
+    expect(measured.said).toBeGreaterThan(0);
+    expect(not.said).toBe(0);
+    expect(measured.stuck).toEqual(not.stuck);
+    expect(measured.told).toEqual(not.told);
+    expect(measured.kept).toEqual(not.kept);
+    expect(measured.back).toEqual(not.back);
+  });
+
+  it('behind within its grace and drawing again by itself: never restarted, one line saying so at its next report, however many reports it was behind', () => {
+    rev++;
+    beat.changed(rev);
+    run(2000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changedAt = now;
+    videos = [video(0, true, 0, 0), video(4, false, 12.3, 370)];
+    run(10_000, { hall: () => frozen });
+    expect(said).toEqual([]);
+    videos = [video(4, false, 2.5, 60), video(4, false, 22.3, 670)];
+    run(2000, { hall: () => rev });
+    expect(stuck).toEqual([]);
+    expect(said).toHaveLength(1);
+    expect(said[0]?.words).toBe(
+      `was behind its show for ${((now - changedAt) / 1000).toFixed(1)} s, then drew again by itself, seen at its next report (found 4.0 s after the change, painted revision ${String(frozen)} of ${String(rev)}). ` +
+        'Its videos when found: ready state 0, paused at 0 s, no first frame, 0 decoded | ready state 4, playing at 12.3 s, first frame, 370 decoded. ' +
+        'At the end: ready state 4, playing at 2.5 s, first frame, 60 decoded | ready state 4, playing at 22.3 s, first frame, 670 decoded.',
+    );
+    // Drawing on: nothing more is said.
+    run(20_000, { hall: () => rev });
+    expect(said).toHaveLength(1);
+  });
+
+  it('a page always in time, or a change younger than 3 s at a report, is never said to be behind', () => {
+    let painted = rev;
+    for (let s = 0; s < 300; s++) {
+      rev += 10;
+      painted = rev - 1;
+      if (s % 5 === 0) {
+        rev++;
+        beat.changed(rev);
+      }
+      run(1000, { hall: () => painted });
+    }
+    expect(stuck).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it('a page still warming up, or before its first frame (-1), is never said to be behind', () => {
+    for (let i = 0; i < 10; i++) {
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => 0 }, true);
+    }
+    for (let i = 0; i < 10; i++) {
+      rev++;
+      beat.changed(rev);
+      run(2000, { hall: () => -1 });
+    }
+    expect(said).toEqual([]);
+  });
+
+  it('videos not known (a node’s output, or a page from before): said so; a page with none: said so', () => {
+    run(20_000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    run(4000, { hall: () => frozen });
+    expect(said[0]?.words).toMatch(/\. Its videos when found: not known\. At the end: not known\.$/u);
+    run(1000);
+    beat.opened('hall');
+    run(20_000, { hall: () => rev });
+    const again = rev;
+    rev++;
+    beat.changed(rev);
+    videos = [];
+    run(4000, { hall: () => again });
+    beat.closed('hall');
+    expect(said).toHaveLength(2);
+    expect(said[1]?.words).toMatch(/\. Its videos when found: none\. At the end: none\.$/u);
+  });
+
+  it('its page loaded again or its window closed while behind: said so, once', () => {
+    rev++;
+    beat.changed(rev);
+    run(2000, { hall: () => rev });
+    let frozen = rev;
+    rev++;
+    beat.changed(rev);
+    run(4000, { hall: () => frozen });
+    beat.opened('hall');
+    expect(said).toHaveLength(1);
+    expect(said[0]?.words).toMatch(/^was behind its show for \d+\.\d s, then its page loaded again \(/u);
+    run(2000, { hall: () => rev });
+    frozen = rev;
+    rev++;
+    beat.changed(rev);
+    run(4000, { hall: () => frozen });
+    beat.closed('hall');
+    beat.closed('hall');
+    expect(said).toHaveLength(2);
+    expect(said[1]?.words).toMatch(/^was behind its show for \d+\.\d s, then its window closed \(/u);
+  });
+
+  it('a stall of the main process neither ends nor starts it: said once, as the page draws again', () => {
+    rev++;
+    beat.changed(rev);
+    run(2000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    run(4000, { hall: () => frozen });
+    now += 10_000;
+    beat.check();
+    run(4000, { hall: () => frozen });
+    expect(said).toEqual([]);
+    run(2000, { hall: () => rev });
+    expect(stuck).toEqual([]);
+    expect(said).toHaveLength(1);
+    expect(said[0]?.words).toMatch(/^was behind its show for \d+\.\d s, then drew again by itself/u);
+  });
+
+  it('kept as it is (QA23-HEARTBEAT-1, A), its time behind goes on: said once, as it draws again by itself', () => {
+    make(false, true);
+    rev = 5;
+    beat.changed(rev);
+    // After each reload its page reports only revision 0 painted: behind at once, and restarted each time.
+    for (let i = 0; i < RESTARTS_TOLD; i++) {
+      untilStuck(10 * 60_000, { hall: () => 0 });
+      reloaded();
+    }
+    expect(said).toHaveLength(RESTARTS_TOLD);
+    for (const s of said) expect(s.words).toMatch(/, then restarted \(/u);
+    said = [];
+    run(RESTART_GRACE_MAX_MS + 10_000, { hall: () => 0 });
+    expect(kept).toHaveLength(1);
+    expect(said).toEqual([]);
+    run(2000, { hall: () => rev });
+    expect(back).toHaveLength(1);
+    expect(said).toHaveLength(1);
+    expect(said[0]?.words).toMatch(/^was behind its show for \d+\.\d s, then drew again by itself/u);
+  });
+
+  it('a page’s videos are checked (a page is never trusted): at most 4, each exactly its four numbers in range; anything else is not known', () => {
+    expect(videosIn([{ readyState: 4, paused: false, at: 1.5, decoded: 30 }])).toEqual([
+      video(4, false, 1.5, 30),
+    ]);
+    expect(videosIn([])).toEqual([]);
+    for (const bad of [
+      undefined,
+      null,
+      'videos',
+      {},
+      [null],
+      [{ readyState: 5, paused: false, at: 0, decoded: 0 }],
+      [{ readyState: 1.5, paused: false, at: 0, decoded: 0 }],
+      [{ readyState: 1, paused: 'no', at: 0, decoded: 0 }],
+      [{ readyState: 1, paused: false, at: -1, decoded: 0 }],
+      [{ readyState: 1, paused: false, at: Number.NaN, decoded: 0 }],
+      [{ readyState: 1, paused: false, at: 0, decoded: -1 }],
+      [{ readyState: 1, paused: false, at: 0, decoded: 0, src: 'file:///a.mp4' }],
+      [{ readyState: 1, paused: false, at: 0 }],
+      Array.from({ length: 5 }, () => ({ readyState: 1, paused: false, at: 0, decoded: 0 })),
+    ])
+      expect(videosIn(bad)).toBeNull();
   });
 });

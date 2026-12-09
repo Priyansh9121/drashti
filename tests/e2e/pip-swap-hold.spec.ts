@@ -14,6 +14,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
+import { lighterCopySettled } from './lighter-copy';
 import { drawPicture, engineState, plain } from './placeholder-slides';
 import { testFfmpeg } from './stream-helpers';
 
@@ -95,6 +96,10 @@ test('a Swap waits on each screen for the box’s video in the main picture’s 
     backdrop,
     longGop4k(join(dir, 'Placeholder hold 4k.mp4')),
   ]);
+  // Drashti's word on the 4K's lighter playing copy before it goes up, while nothing is up to keep a copy waiting: on a
+  // slow computer (CI's Windows) the box shows that copy once ready, never the 4K; elsewhere the 4K itself
+  // (lighter-copy.ts: the idle scan or a check as the video lands could otherwise come before the showing, or after).
+  await lighterCopySettled(win, clipId, 120_000);
   await setUpScreen(win);
   const hall = await outputPage(app);
   await outputReady(hall);
@@ -148,6 +153,22 @@ test('a Swap waits on each screen for the box’s video in the main picture’s 
       hall.locator('[data-pip-main="source"] video').evaluate((v: HTMLVideoElement) => v.readyState),
     )
     .toBeGreaterThanOrEqual(2);
+  // The hall's frames as it shows them: the look above is asked for before the swap's own frame, so it sees a frame's
+  // change at the next one, and the dissolve brings the box's video in from none. On a slow screen (CI's Windows,
+  // rc6q) the checks above can pass before that, so wait for a frame that shows it before reading them.
+  await expect
+    .poll(
+      () =>
+        hall.evaluate(
+          (from) =>
+            (window as unknown as { __holdSamples: Sample[] }).__holdSamples.some(
+              (s) => s.t >= from && s.seen,
+            ),
+          at,
+        ),
+      { timeout: 10_000, message: 'the swap goes on once its picture is there' },
+    )
+    .toBe(true);
 
   const samples = await hall.evaluate(() => (window as unknown as { __holdSamples: Sample[] }).__holdSamples);
   const during = samples.filter((s) => s.t >= at && s.slot);

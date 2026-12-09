@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Kbd } from './Kbd';
 import { cx } from './cx';
+import { isQuietFocus } from './quiet-focus';
 import { arriveTransient, leaveTransient } from './transient-motion';
 
 /*
@@ -15,6 +16,10 @@ import { arriveTransient, leaveTransient } from './transient-motion';
  * pointer has left both its element and its words, the gap between them counted as theirs. The words still let the
  * pointer through to what is under them; a press there puts it away, and so does reaching another tooltip's element
  * off them. Another tooltip's element under its words (the rail's tool above) waits until the pointer is off them.
+ *
+ * The keyboard a dialog gives as it opens or closes (ui/quiet-focus.ts) shows no tooltip: its words would sit over the
+ * dialog's first line, or pop up under the opener as Esc closes it. One that describes is still linked, out of sight,
+ * so a screen reader is told the same; the pointer coming onto it, or the user's own focus, shows it as ever.
  */
 
 const DELAY_MS = 450;
@@ -57,6 +62,8 @@ export function Tooltip({
   side = 'top',
   describes = true,
   onlyWhen,
+  fill = false,
+  pointer = true,
   children,
 }: {
   content: ReactNode;
@@ -67,8 +74,16 @@ export function Tooltip({
   /**
    * Shown only while this holds: checked as it would show, and again as its element is resized while it is shown
    * (a button's words kept only where there is room, music/play-words.ts: its box changes as they go or come back).
+   * It is given the box around its element (a playlist row's: whether its name ends in "…").
    */
-  onlyWhen?: () => boolean;
+  onlyWhen?: (anchor: HTMLElement | null) => boolean;
+  /** Its element fills the flex row it is in (a list's row, w-full), rather than sitting inline at its own width. */
+  fill?: boolean;
+  /**
+   * Shown under the pointer too (true); false, on keyboard focus only, where the element's own title already shows it
+   * under the pointer (a playlist row's whole name, alpha.27).
+   */
+  pointer?: boolean;
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }) {
   const id = useId();
@@ -81,6 +96,8 @@ export function Tooltip({
   // The pointer on its element, under the words of the tip the pointer opened: it takes over once off them.
   const waiting = useRef(false);
   const [open, setOpen] = useState(false);
+  // Open only for a screen reader: the keyboard was given quietly (ui/quiet-focus.ts).
+  const [quietly, setQuietly] = useState(false);
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
   // onlyWhen as its owner last rendered it, for the checks after the render that set them up.
   const holds = useRef(onlyWhen);
@@ -94,14 +111,26 @@ export function Tooltip({
     timer.current = null;
     lingering.current = false;
   }, []);
-  const show = (now: boolean) => {
+  const show = (now: boolean, quiet = false) => {
     clear();
-    if (onlyWhen && !onlyWhen()) return;
-    if (now) setOpen(true);
-    else
+    if (onlyWhen && !onlyWhen(anchor.current)) return;
+    if (quiet) {
+      if (describes) {
+        setQuietly(true);
+        setOpen(true);
+      }
+      return;
+    }
+    if (now) {
+      setQuietly(false);
+      setOpen(true);
+    } else
       timer.current = window.setTimeout(() => {
         // The row can be resized in the moment before it shows.
-        if (holds.current?.() !== false) setOpen(true);
+        if (holds.current?.(anchor.current) !== false) {
+          setQuietly(false);
+          setOpen(true);
+        }
       }, DELAY_MS);
   };
   const hide = useCallback(() => {
@@ -110,6 +139,7 @@ export function Tooltip({
     waiting.current = false;
     if (tip.current?.classList.contains('motionui-tooltip')) leaveTransient(tip.current, 'pop');
     setOpen(false);
+    setQuietly(false);
     setPlace(null);
   }, [clear]);
   const linger = useCallback(() => {
@@ -170,7 +200,7 @@ export function Tooltip({
     const node = anchor.current;
     if (!open || !watched || !node) return;
     const resized = new ResizeObserver(() => {
-      if (holds.current?.() === false) hide();
+      if (holds.current?.(anchor.current) === false) hide();
     });
     resized.observe(node);
     return () => {
@@ -194,8 +224,8 @@ export function Tooltip({
   }, [open, side, content]);
 
   useLayoutEffect(() => {
-    if (place) arriveTransient(tip.current, 'pop');
-  }, [place]);
+    if (place && !quietly) arriveTransient(tip.current, 'pop');
+  }, [place, quietly]);
 
   const enter = (x: number, y: number) => {
     if (pointed && pointed.owner !== anchor) {
@@ -211,22 +241,34 @@ export function Tooltip({
   return (
     <span
       ref={anchor}
-      className="inline-flex"
-      onPointerEnter={(e) => {
-        enter(e.clientX, e.clientY);
-      }}
-      onPointerMove={(e) => {
-        if (waiting.current) enter(e.clientX, e.clientY);
-      }}
-      onPointerLeave={() => {
-        waiting.current = false;
-        held.current = false;
-        if (open) linger();
-        else clear();
-      }}
+      className={fill ? 'flex min-w-0 flex-1' : 'inline-flex'}
+      onPointerEnter={
+        pointer
+          ? (e) => {
+              enter(e.clientX, e.clientY);
+            }
+          : undefined
+      }
+      onPointerMove={
+        pointer
+          ? (e) => {
+              if (waiting.current) enter(e.clientX, e.clientY);
+            }
+          : undefined
+      }
+      onPointerLeave={
+        pointer
+          ? () => {
+              waiting.current = false;
+              held.current = false;
+              if (open) linger();
+              else clear();
+            }
+          : undefined
+      }
       onPointerDown={hide}
       onFocus={(e) => {
-        if (e.target.matches(':focus-visible')) show(true);
+        if (e.target.matches(':focus-visible')) show(true, isQuietFocus(e.target));
       }}
       onBlur={hide}
     >
@@ -242,10 +284,11 @@ export function Tooltip({
               position: 'fixed',
               left: place?.x ?? -9999,
               top: place?.y ?? -9999,
+              visibility: quietly ? 'hidden' : undefined,
             }}
             className={cx(
               'pointer-events-none z-[60] flex max-w-72 items-center gap-2 rounded-md border border-line-strong bg-panel-3 px-2 py-1 text-xs text-fg shadow-overlay',
-              place && 'motionui-tooltip',
+              place && !quietly && 'motionui-tooltip',
             )}
           >
             <span className="break-words">{content}</span>

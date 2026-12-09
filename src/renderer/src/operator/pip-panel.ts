@@ -15,13 +15,22 @@ import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
 /** What the box can hold, as the panel names it (the engine's PipSource kinds). */
 export type PanelKind = 'input' | 'media' | 'slides';
 
-/** The three choices, the camera first: what a volunteer most often wants small. */
-export const PANEL_KINDS: readonly { id: PanelKind; label: string; line: string }[] = [
-  { id: 'input', label: 'Camera', line: 'A camera or a capture input on this computer.' },
-  { id: 'media', label: 'Picture or video', line: 'From Media in the Library. A video plays without sound.' },
+/**
+ * The three choices, the camera first: what a volunteer most often wants small. `short` is the word on its tile
+ * (alpha.27 A, the owner's yes: one short row); `label` stays its name for a screen reader and its tooltip.
+ */
+export const PANEL_KINDS: readonly { id: PanelKind; label: string; short: string; line: string }[] = [
+  { id: 'input', label: 'Camera', short: 'Camera', line: 'A camera or a capture input on this computer.' },
+  {
+    id: 'media',
+    label: 'Picture or video',
+    short: 'Picture',
+    line: 'From Media in the Library. A video plays without sound.',
+  },
   {
     id: 'slides',
     label: 'The slides',
+    short: 'Slides',
     line: 'The slides go small; the main picture shows the background.',
   },
 ];
@@ -58,7 +67,8 @@ const INSTEAD = 'Put this in instead';
 export interface PanelAction {
   button: typeof SHOW | typeof INSTEAD | null;
   enabled: boolean;
-  line: string;
+  /** Null: no line (a box up holding what is chosen: On the screens now says it, alpha.27 A). */
+  line: string | null;
 }
 
 /**
@@ -75,8 +85,7 @@ export function panelAction({
 }: Counts & { up: boolean; same: boolean; practising: boolean; kind: PanelKind | null }): PanelAction {
   const button = up ? INSTEAD : SHOW;
   if (practising) return { button: up && same ? null : button, enabled: false, line: PRACTICE_LINE };
-  if (up && same)
-    return { button: null, enabled: false, line: 'On the screens now. A corner or a size moves it at once.' };
+  if (up && same) return { button: null, enabled: false, line: null };
   const why = (line: string): PanelAction => ({ button, enabled: false, line });
   if (kind === null) return why('Choose what to show small first.');
   if (kind === 'input' && inputs === null) return why('Looking for cameras…');
@@ -173,7 +182,11 @@ export function thinBarWidth(doc: ProbeDocument): number {
  * the drawer does not, and the panel would be that much wider. Its first part (data-live-whole) wraps by its width, so
  * its height, and with it LiveColumn's verdict (live-stand.ts), could change with the verdict itself, round and round.
  * The same room as the scrollbar keeps the panel's width, and so its first part's height, one and the same either way.
+ * Only in a short window (live-stand.ts SHORT_WINDOW), the one where the verdict is judged by that height
+ * (wholeFitsUnderLive): in a taller one it never is, so where LIVE gives way there for another reason (the notices
+ * taking the room under it), the room kept would only be empty, about 11 px at the panel's right on Windows (review12's
+ * E1, alpha.27).
  */
-export function gutterWhileScrolling(standing: boolean, bar: number): number {
-  return standing ? 0 : bar;
+export function gutterWhileScrolling(standing: boolean, short: boolean, bar: number): number {
+  return standing || !short ? 0 : bar;
 }

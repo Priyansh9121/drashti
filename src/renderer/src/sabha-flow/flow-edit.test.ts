@@ -323,12 +323,30 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
         .match(/<button[^>]*data-testid="flow-row-more"[^>]*>/gu)
         ?.every((b) => b.includes('aria-haspopup="menu"')),
     ).toBe(true);
-    // The list is the container its rows ask: the three from 15rem, the ⋯ under it (the e2e spec sees each width).
+    // The list is the container its rows ask: the three from 20rem, the ⋯ under it (the e2e spec sees each width).
     expect(pro).toMatch(/<ol[^>]*class="[^"]*@container\/flow-rows/u);
-    expect(pro).toContain('hidden shrink-0 gap-0.5 @[15rem]/flow-rows:flex');
+    expect(pro).toContain('hidden shrink-0 gap-0.5 @[20rem]/flow-rows:flex');
     expect(pro).toMatch(
-      /class="[^"]*@\[15rem\]\/flow-rows:hidden[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*<button[^>]*data-testid="flow-row-more"/u,
+      /class="[^"]*@\[20rem\]\/flow-rows:hidden[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*<button[^>]*data-testid="flow-row-more"/u,
     );
+  });
+
+  // docs10 (9 Dec): in the left column (~265 px) each row kept ~90 px for its three, so its words had ~150 px and ran
+  // to 3 or 4 lines; there the ⋯ alone now (under 20rem), in its own room, as the playlists' (the owner's choice):
+  // nothing over a row's words, which the fit sweep holds to (sabha-flow-now-next). The e2e spec pins the lines.
+  it('folds the three into the ⋯ under 20rem, the left column’s width, each in its own room beside the row: none over its words', () => {
+    const pro = html(edits());
+    expect(pro).not.toContain('@[15rem]/flow-rows');
+    const places = [
+      ...pro.matchAll(/<span[^>]*class="([^"]*@\[20rem\]\/flow-rows:(?:flex|hidden)[^"]*)"/gu),
+    ].map((m) => (m[1] ?? '').split(' '));
+    expect(places).toHaveLength(6);
+    for (const place of places) {
+      expect(place).toContain('shrink-0');
+      expect(place).not.toContain('absolute');
+    }
+    for (const row of pro.match(/<button[^>]*data-testid="flow-row"[^>]*>/gu) ?? [])
+      expect(row).toMatch(/class="[^"]*\bflex-1\b/u);
   });
 
   it('a row’s menu: Edit…, Add item above…, Add item below… (at the row, after it) and Remove', () => {

@@ -65,6 +65,9 @@ import { withoutSourceFit } from '../../../shared/source-fit';
  * Gujarati and Devanagari words are drawn upright (Sessions 31–36): no italic and no letter spacing for them.
  */
 
+/** The Font's first choice: no font of the box's own, each language's. */
+const LANGUAGE_FONT = 'The language’s own';
+
 /** The sizes Bigger and Smaller step through (slide pixels: a slide is 1080 lines tall). */
 const SIZES = [
   12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72, 80, 88, 96, 108, 120, 132, 144, 160, 180, 200, 240,
@@ -355,10 +358,11 @@ export function WordsGroup({
     <div className={GROUP_ROW} data-testid="words-group">
       <Cluster name="Font">
         {/* Wider from xl (alpha.27, ui-editor12: "The language’s own", what it shows first, was cut at every size, at
-            1920 × 1080 too); below xl the group has no room to spare. A long font's name may still be cut. */}
+            1920 × 1080 too); below xl the group has no room to spare. Where its words are cut (below xl, or a long
+            font's name) the pointer over it shows them whole (alpha.27 A). */}
         <Select
           aria-label="Font"
-          title="Font"
+          title={`Font: ${shown.font ?? LANGUAGE_FONT}`}
           className="w-32 xl:w-46"
           data-testid="field-font"
           disabled={none}
@@ -367,7 +371,7 @@ export function WordsGroup({
             apply({ font: e.target.value === '' ? null : e.target.value });
           }}
         >
-          <option value="">The language’s own</option>
+          <option value="">{LANGUAGE_FONT}</option>
           {!fontKnown && shown.font !== null && <option value={shown.font}>{shown.font}</option>}
           {LOWER_THIRD_FONTS.map((f) => (
             <option key={f} value={f}>

@@ -73,10 +73,9 @@ function ScreensStep() {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Each display plugged in sets itself: the first (not the one with the controls) shows the audience
-        picture, the next the stage, and each remembers its job. Change any here, one click each: Audience
-        (what the hall sees), Stage (the performers’ view) or Not used. Audience and Stage can show a kirtan
-        in their own languages.
+        Each display plugged in sets itself: the first extra screen shows the audience picture; the next shows
+        the stage. Each remembers its job. Change any here, one click each: Audience (what the hall sees),
+        Stage (the performers’ view) or Not used. Audience and Stage can show a kirtan in their own languages.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -415,6 +414,10 @@ export function SetupWizard({ platform }: { platform: string }) {
         title="Set Up Screens"
         subtitle={<StepList step={step} />}
         size="xl"
+        // One height at every step (alpha.27 A, ui-flows12): centred at each step's own height, its Back and Next moved
+        // by up to 116 px from step to step in a 1024 × 645 window. At least 36rem (or the window's height less its
+        // margin), which holds every step today; a rare taller one (many displays) grows to the window, then scrolls.
+        className="min-h-[min(36rem,100%)]"
         onClose={closeSetup}
         closeLabel="Close the setup"
         testId="setup-wizard"

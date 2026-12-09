@@ -411,6 +411,7 @@ import {
   OutputHeartbeat,
   REPORT_STALE_MS,
   TEST_GRACES,
+  videosIn,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
 import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens-summary';
@@ -2208,6 +2209,9 @@ function start(): void {
     mediaId: id,
     message: null,
   });
+  // A video landed (an import finished, a conversion's copy was published): its lighter copy is checked now, not at the
+  // idle scan's next minute (the lead's scannow, alpha.27; plays-anything:138). Set once the video copies exist.
+  let proxiesNoticed = (): void => undefined;
   const videoEdits = new VideoEditsRepo(db, (id) => proxySourceOf(id));
   // Every playback metadata consumer follows the repo's shared identity callback (S4 supplies proxy parents).
   const editedPlaying = {
@@ -3033,6 +3037,11 @@ function start(): void {
   // Read off the main thread (system_profiler on a Mac, PowerShell on Windows), at the start and after every change
   // of the displays, never waited for by the start: until it is read, displays are found as before.
   const noReading = () => Promise.resolve({ ids: new Map<number, string>(), mirroredOnto: [] });
+  // Windows' own reading (PowerShell; a-displayfast, after lower-thirds-studio-backdrop:145): it can hang to its 30 s
+  // limit, so each reading is timed in the log, one gone stale is cut by a later change, and a display plugged in that
+  // the reading cannot change is given its job at once (displaysRead). A Mac, and the tests' stand-in: as before.
+  const windowsReading =
+    process.platform === 'win32' && testSerials === null && testMirroredOnto === '' && autoScreensOn;
   const displayIds = new DisplayIds({
     read:
       testSerials !== null || testMirroredOnto !== ''
@@ -3048,6 +3057,7 @@ function start(): void {
     log: (message) => {
       log.info(message);
     },
+    ...(windowsReading ? { timing: { now: () => performance.now() } } : {}),
   });
   setDisplayIdentities((d) => displayIds.identityOf(d));
   /**
@@ -3269,6 +3279,10 @@ function start(): void {
     },
     // Translated, a page's reports may come 30 s apart (a23-heartbeat: alpha.22's Intel build under Rosetta on CI).
     translated: app.runningUnderARM64Translation,
+    // Measuring only (a-heartlog; macp9: CI's late Mac): a page found behind its show, said once as that ends.
+    behind: (screenId, words) => {
+      log.info(`Output ${outputNames.get(screenId) ?? 'an output'} ${words}`);
+    },
   });
   const heartbeatTimer = setInterval(() => {
     heartbeat.check();
@@ -3789,7 +3803,11 @@ function start(): void {
   });
   /** The displays read again (their own identities), the outputs following, then each one plugged in given its job. */
   const displaysRead = () => {
-    void displayIds.refresh().then(() => {
+    const read = displayIds.refresh();
+    // Windows (a-displayfast): those the reading cannot change given their jobs now, not after it (up to 30 s there).
+    if (windowsReading && db !== null && !quitStarted)
+      autoScreens.checkAtOnce(screenRepo.screens().flatMap((s) => (s.displayKey ? [s.displayKey] : [])));
+    void read.then(() => {
       // Read as Drashti quits (QA24-QUITRACE-1: the start's reading can end after the quit has begun), or after the
       // library has closed: nothing to do.
       if (db === null || quitStarted) return;
@@ -5767,6 +5785,9 @@ function start(): void {
       // What it found Drashti's player cannot play is converted by itself (Session 50): one file at a time,
       // a moment after the import, never while the stream is on air or recording.
       if (run) conversions.convertImported(importRepo.report(run.id));
+      // The media it brought in are checked for a lighter playing copy now, not at the idle scan's next minute.
+      if (run && (importRepo.report(run.id)?.items ?? []).some((item) => item.target?.kind === 'media'))
+        proxiesNoticed();
       // The photos it brought in have their blurred copies made now, one at a time (Session 55, D).
       if (run)
         blurred.want(
@@ -5919,6 +5940,8 @@ function start(): void {
       libraryChanged(true);
       sendToOperator(IPC.playlists.changed, { at: Date.now() });
       network?.hint('playlists');
+      // A copy published (or an original back from an undo) is checked for a lighter playing copy now.
+      proxiesNoticed();
     },
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
@@ -6014,6 +6037,9 @@ function start(): void {
   });
   proxySourceOf = (id) => videoCopies.proxies.sourceOf(id);
   proxyReadyFor = (id) => videoCopies.proxies.readyFor(id);
+  proxiesNoticed = () => {
+    videoCopies.proxies.noticed();
+  };
   stops.add('video copies', () => videoCopies.close());
   const editedCopies = new EditService({
     repo: videoEdits,
@@ -8737,6 +8763,7 @@ function start(): void {
       missingFonts?: unknown;
       firstPaint?: { rev?: unknown; wallAt?: unknown } | null;
       warmUp?: unknown;
+      videos?: unknown;
     } | null;
     // How its page's warm-up ended and how long it took, once per page (Session 58, WU-2).
     const warmUpEnd = warmUpEndOf(r?.warmUp);
@@ -8769,7 +8796,7 @@ function start(): void {
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
-      heartbeat.report(screenId, r.paintedRev, r.warming === true);
+      heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
       // A large background losing frames there (s60-video4k3): checked by the manager, told on only as it changes.
       manager.reportSlowVideo(screenId, (raw as { slowVideo?: unknown } | null)?.slowVideo);
       // Reporting from a page loaded since it was given up on: it draws again.
@@ -9750,13 +9777,15 @@ function start(): void {
     nameOf: nameOfScreen,
   });
   // A screen with no first frame of a showing 2 s after it went up (the owner's QA23-HALLDROP-1 (a), "Words during the
-  // wait (Rec.)"): LIVE says it is starting there until it draws or the verdict comes. Nothing on the screens changes.
+  // wait (Rec.)"): LIVE says it is starting there until it draws or the verdict comes. Nothing on the screens changes;
+  // the heartbeat gives that page 15 s, not 3 s, to paint a change, for 20 s at most and until it draws again (a-watchdog).
   handle(IPC.media.noFrameYet, (e, mediaId, startedAt) => {
     const screenId = manager.screenIdFor(e.sender.id);
     if (screenId === undefined || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
     if (typeof startedAt !== 'number' || !Number.isFinite(startedAt)) return null;
     const file = media.kindAndName(mediaId);
     if (file?.kind !== 'video' || !stillUp(engine.current, mediaId, startedAt)) return null;
+    heartbeat.starting(screenId);
     const screenName = nameOfScreen(screenId) ?? screenId;
     if (liveLines.starting(mediaId, startedAt, screenId, screenName, file.name))
       log.info(`A video had no first frame on the screen “${screenName}” 2 s after it went up: ${mediaId}`);

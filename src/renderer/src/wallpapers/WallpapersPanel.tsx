@@ -108,8 +108,13 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
         aria-pressed={chosen}
         aria-label={`${wallpaper.name}${count > 1 ? `, ${String(count)} pictures in turn` : ''}${missing ? `, ${missing.label}` : ''}`}
         title={chosen ? `${wallpaper.name}: in use (click for none)` : `${wallpaper.name}: click to use it`}
+        // Under 15rem (the left column in a 1024-wide window) a short row, 24 px tall: a 32 × 18 picture with its whole
+        // name beside it (alpha.27 A, ui-flows12, the owner's option 1: three tiles to a row cut each name to about
+        // 53 px, "Placeh…"; three such rows keep the playlists' 180 px on CI's Windows). Its marks stay on its picture,
+        // smaller: at the row's end they took the 16-26 px its name needs. From 15rem a tile, as it was.
         className={cx(
-          'group flex w-full min-w-0 flex-col rounded-md border p-1 text-left transition-colors',
+          'group flex w-full min-w-0 items-center gap-1 rounded-md border p-0.5 text-left transition-colors',
+          '@[15rem]/wallpaper-list:flex-col @[15rem]/wallpaper-list:items-stretch @[15rem]/wallpaper-list:gap-0 @[15rem]/wallpaper-list:p-1',
           over
             ? 'border-accent bg-panel-3'
             : chosen
@@ -134,8 +139,11 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
       >
         <span
           className={cx(
-            'relative block w-full overflow-hidden rounded',
-            shown ? 'aspect-video bg-black' : 'min-h-16 bg-warning-bg px-1 py-5',
+            'relative block shrink-0 overflow-hidden rounded @[15rem]/wallpaper-list:w-full',
+            shown
+              ? 'aspect-video w-8 bg-black'
+              : // Its warning beside the name in a row (up to half of it), as tall as a picture in a tile.
+                'max-w-[50%] bg-warning-bg px-1 py-0.5 @[15rem]/wallpaper-list:max-w-none @[15rem]/wallpaper-list:min-h-16 @[15rem]/wallpaper-list:py-5',
           )}
         >
           {shown ? (
@@ -150,35 +158,43 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             </span>
           )}
           {shown && missing && (
-            // Some of its pictures missing, the rest going round: a mark, its words in the tile's name.
+            // Some of its pictures missing, the rest going round: a mark, its words in the tile's name. On a row's small
+            // picture its mark alone, in the count's corner (the count then in the tile and the row's name).
             <span
               data-testid="wallpaper-some-missing"
               aria-hidden="true"
-              className="absolute top-0.5 right-0.5 flex items-center gap-0.5 rounded bg-warning-bg px-1 text-[10px] leading-4 text-warning-fg tabular-nums"
+              className="absolute right-px bottom-px flex items-center gap-0.5 rounded bg-warning-bg px-0.5 text-[10px] leading-3 text-warning-fg tabular-nums @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-auto @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4"
             >
               <FileQuestion size={10} />
-              {missing.count}
+              <span className="hidden @[15rem]/wallpaper-list:inline">{missing.count}</span>
             </span>
           )}
           {chosen && (
             <span
-              className="absolute top-0.5 left-0.5 flex size-4 items-center justify-center rounded-full bg-accent text-white"
+              data-testid="wallpaper-chosen"
+              className="absolute top-px left-px flex size-3 items-center justify-center rounded-full bg-accent text-white @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4"
               aria-hidden="true"
             >
-              <Check size={11} strokeWidth={3} />
+              <Check size={11} strokeWidth={3} className="size-2 @[15rem]/wallpaper-list:size-[11px]" />
             </span>
           )}
           {count > 1 && (
             <span
               data-testid="wallpaper-count"
-              className="absolute right-0.5 bottom-0.5 flex items-center gap-0.5 rounded bg-black/70 px-1 text-[10px] leading-4 text-white tabular-nums"
+              className={cx(
+                'absolute right-px bottom-px items-center gap-0.5 rounded bg-black/70 px-0.5 text-[10px] leading-3 text-white tabular-nums @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-0.5 @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4',
+                shown && missing ? 'hidden @[15rem]/wallpaper-list:flex' : 'flex',
+              )}
             >
-              <Repeat2 size={10} aria-hidden="true" />
+              <Repeat2 size={10} aria-hidden="true" className="hidden @[15rem]/wallpaper-list:block" />
               {count}
             </span>
           )}
         </span>
-        <Truncate text={wallpaper.name} className="mt-0.5 block w-full text-xs" />
+        <Truncate
+          text={wallpaper.name}
+          className="flex-1 text-xs @[15rem]/wallpaper-list:mt-0.5 @[15rem]/wallpaper-list:w-full @[15rem]/wallpaper-list:flex-none"
+        />
       </button>
     </li>
   );
@@ -268,7 +284,7 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       aria-labelledby={headingId}
       data-testid="wallpapers"
       className={cx(
-        'flex min-h-0 flex-col',
+        '@container/wallpaper-list flex min-h-0 flex-col',
         fill ? 'flex-1' : 'max-h-[45%] shrink-0 border-t border-line',
         over && 'bg-panel-2',
       )}
@@ -326,12 +342,12 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
         </div>
       ) : (
         // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
-        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. Three to a row at every width:
-        // two in the least column (ui-flows12, e553cb036) gave 3 wallpapers two rows, and in CI's Windows window the
-        // playlists kept 176 of their 180 px (wallpapers.spec); the names there stay short, whole in their tooltips.
+        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. One short row each under 15rem
+        // (WallpaperTile), three tiles to a row from 15rem: two tiles to a row in the least column (ui-flows12,
+        // e553cb036) took two rows, and in CI's Windows window the playlists kept 176 of their 180 px (wallpapers.spec).
         <ul
           aria-label="Wallpapers"
-          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
+          className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
         >
           {wallpapers.map((w) => (
             <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />

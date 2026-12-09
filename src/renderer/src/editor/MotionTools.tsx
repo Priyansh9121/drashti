@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { type DeckEffect, type DeckSlide, stepCount } from '../../../shared/deck';
 import type { ElementMotion, SlideElement } from '../../../shared/model';
 import { elementMotionSchema } from '../../../shared/model-schema';
@@ -55,8 +55,9 @@ function Seconds({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
+    // As wide as NumberInput makes it (w-20): the w-14 asked here never won, Tailwind writing w-20 after it.
     <NumberInput
-      className="h-7 w-14"
+      className="h-7"
       unit="s"
       aria-label={label}
       data-testid={testId}
@@ -166,11 +167,15 @@ export function ImportedMotion({ deck, elements }: { deck: DeckSlide; elements?:
   );
 }
 
+/** What the seconds under each effect count from, and what animation means for a slide. */
+const PREVIEW_HINT = 'Seconds from the slide going up. Animated slides stay whole, including on the stream.';
+
 export function MotionTools() {
   const doc = useEditor((s) => s.doc);
   const slideId = useEditor((s) => s.slideId);
   const ids = useEditor((s) => s.selection);
   const preview = useEditor((s) => s.previewAt);
+  const hintId = useId();
   const slide = doc ? findSlide(doc, slideId) : undefined;
   const pdfPage = slide?.documentPage?.ext === 'pdf';
   if (doc && slide?.deck?.motion)
@@ -249,29 +254,33 @@ export function MotionTools() {
                   </option>
                 ))}
               </Select>
-              <div className="flex items-center gap-1">
-                <Seconds
-                  label={`${NAMES[phase]} starts after (seconds)`}
-                  testId={`motion-${phase}-delay`}
-                  value={step?.delayMs ?? DEFAULT_START[phase]}
-                  min={0}
-                  max={3_600_000}
-                  disabled={disabled || kind === 'none'}
-                  onChange={(n) => update(phase, 'delayMs', n)}
-                />
-                <Seconds
-                  label={`${NAMES[phase]} lasts (seconds)`}
-                  testId={`motion-${phase}-duration`}
-                  value={step?.durationMs ?? 600}
-                  min={50}
-                  max={60_000}
-                  disabled={disabled || kind === 'none'}
-                  onChange={(n) => update(phase, 'durationMs', n)}
-                />
-              </div>
-              <div className="flex justify-around text-2xs text-faint">
-                <span>Starts at</span>
-                <span>Lasts</span>
+              {/* Each field's word under the middle of its box (alpha.27 A, ui-editor12: spread around under both,
+                  2-6 px off them): the box and its "s" in a column, the word as wide as the box (NumberInput's w-20). */}
+              <div className="flex items-start gap-1">
+                <div className="flex flex-col gap-1">
+                  <Seconds
+                    label={`${NAMES[phase]} starts after (seconds)`}
+                    testId={`motion-${phase}-delay`}
+                    value={step?.delayMs ?? DEFAULT_START[phase]}
+                    min={0}
+                    max={3_600_000}
+                    disabled={disabled || kind === 'none'}
+                    onChange={(n) => update(phase, 'delayMs', n)}
+                  />
+                  <span className="w-20 text-center text-2xs text-faint">Starts at</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Seconds
+                    label={`${NAMES[phase]} lasts (seconds)`}
+                    testId={`motion-${phase}-duration`}
+                    value={step?.durationMs ?? 600}
+                    min={50}
+                    max={60_000}
+                    disabled={disabled || kind === 'none'}
+                    onChange={(n) => update(phase, 'durationMs', n)}
+                  />
+                  <span className="w-20 text-center text-2xs text-faint">Lasts</span>
+                </div>
               </div>
             </div>
           </Cluster>
@@ -285,6 +294,8 @@ export function MotionTools() {
             variant="ghost"
             icon={preview === null ? Play : Square}
             data-testid="motion-preview"
+            aria-describedby={hintId}
+            title={PREVIEW_HINT}
             disabled={!canPreview}
             onClick={() => {
               finishTextEditing();
@@ -293,8 +304,10 @@ export function MotionTools() {
           >
             {preview === null ? 'Preview' : 'Stop preview'}
           </Button>
-          <span className="text-2xs leading-tight text-muted">
-            Seconds from the slide going up. Animated slides stay whole, including on the stream.
+          {/* Shown from xl; below it, the pointer over Preview shows it, and it describes Preview (alpha.27 A,
+              ui-editor12: at 1024 × 645 its four lines put this tool alone on a second row, the ribbon twice as tall). */}
+          <span id={hintId} className="hidden text-2xs leading-tight text-muted xl:block">
+            {PREVIEW_HINT}
           </span>
         </div>
       </Cluster>

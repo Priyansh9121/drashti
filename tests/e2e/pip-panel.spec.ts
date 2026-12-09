@@ -56,14 +56,17 @@ const WORDS = {
   show: 'Show on the screens',
   instead: 'Put this in instead',
   notYet: 'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
-  upSame: 'On the screens now. A corner or a size moves it at once.',
+  /** The first time, while Show can be pressed and nothing is up, the line says what to do (alpha.27 A). */
+  hint: 'Choose what to show small, then press Show on the screens. A corner or a size below moves it.',
   waits: 'What is on the screens stays until you press Put this in instead.',
   chooseFirst: 'Choose what to show small first.',
   noCamera: 'No camera yet: add one, or choose a picture or video.',
   noMedia: 'No pictures or videos yet: import some in the Library first.',
   practice: 'Practice is on: Picture in Picture works the hall’s screens. Stop practising first.',
   onNow: 'On the screens now',
+  /** Swap big and small: its name, and its tooltip; the word on it (alpha.27 A, the owner's yes): Swap. */
   swap: 'Swap big and small',
+  swapShown: 'Swap',
   takeOff: 'Take off',
   /** Take off's name for a screen reader (the bottom strip's lit button has the same). */
   takeOffName: 'Take off Picture in Picture',
@@ -383,7 +386,8 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.camera.locator('option:checked')).toHaveText('Placeholder camera');
   await expect(p.show).toHaveText(WORDS.show);
   await expect(p.show).toBeEnabled();
-  await expect(p.status).toHaveText(WORDS.notYet);
+  // A first time: the line says what to do, with Got it (alpha.27 A: the hint folded into the line).
+  await expect(p.status).toHaveText(WORDS.hint);
   await expect(p.now).toHaveCount(0);
   await expect(p.takeOff).toHaveCount(0);
   // Nothing reaches the hall before the button.
@@ -417,12 +421,13 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.panel).toBeVisible();
   await expect(p.now).toContainText(WORDS.onNow);
   await expect(p.nowLine).toHaveText('Placeholder camera · bottom right, Medium');
-  await expect(p.swap).toHaveText(WORDS.swap);
+  await expect(p.swap).toHaveText(WORDS.swapShown);
+  await expect(p.swap).toHaveAccessibleName(WORDS.swap);
   await expect(p.takeOff).toHaveText(WORDS.takeOff);
   await expect(p.takeOff).toHaveAccessibleName(WORDS.takeOffName);
   await expect(p.swap, 'the keyboard goes on to Swap as the button goes').toBeFocused();
   await expect(p.show, 'nothing new to put in: no button').toHaveCount(0);
-  await expect(p.status).toHaveText(WORDS.upSame);
+  await expect(p.status, 'and no line: On the screens now says it').toHaveCount(0);
   await expect(win.getByTestId('live-preview').getByTestId('pip-box')).toHaveCount(1);
   const strip = win.getByTestId('bar-pip');
   await expect(strip).toHaveAttribute('data-lit', 'true');
@@ -537,7 +542,7 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
   await expect.poll(async () => (await hallBox(hall))?.source ?? null).toBe('slides');
   expect(await pipNow(win)).toMatchObject({ place: { corner: 'bottom-right', size: 'medium' } });
   await expect(p.show).toHaveCount(0);
-  await expect(p.status).toHaveText(WORDS.upSame);
+  await expect(p.status, 'no line: On the screens now says it').toHaveCount(0);
   await expect(p.nowLine).toHaveText('The slides · bottom right, Medium');
 
   // The camera chosen again: Put this in instead again, until Take off; then Show on the screens.
@@ -574,7 +579,8 @@ for (const look of LOOKS)
       await seenWhole(p.tiles, `${where}: the tiles`);
       await seenWhole(p.show, `${where}: Show on the screens`);
       await seenWhole(p.status, `${where}: the line under it`);
-      await expect(p.status).toHaveText(WORDS.notYet);
+      // The first time (the first size) the line says what to do; after the first box, what Show does.
+      await expect(p.status).toHaveText(size === SIZES[0] ? WORDS.hint : WORDS.notYet);
 
       // Up: the red block at the top, its two buttons, all in view.
       await p.show.click();
@@ -623,13 +629,13 @@ test('by the keyboard alone: the panel’s controls in order, each with its ring
   await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
   expect(await slideNow(win), 'the arrows chose a tile; the slide stayed').toBe(0);
 
-  // Nothing up: Got it, the chosen tile (one stop for three), which camera, Show on the screens, the chosen corner
-  // (one stop for four), the chosen size (one for three), More choices….
+  // Nothing up: the chosen tile (one stop for three), which camera, Show on the screens, Got it (in the line under it
+  // since alpha.27 A), the chosen corner (one stop for four), the chosen size (one for three), More choices….
   const first = [
-    ID.gotIt,
     `${ID.tiles}-input`,
     ID.camera,
     ID.show,
+    ID.gotIt,
     ID.corner('bottom-right'),
     ID.size('medium'),
     ID.more,
@@ -893,7 +899,8 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   await expect(parts(win).tile('The slides')).toHaveAttribute('aria-checked', 'false');
   await expect(parts(win).picture).toHaveValue(pictureId);
   await expect(parts(win).show).toBeEnabled();
-  await expect(parts(win).status).toHaveText(WORDS.notYet);
+  // Still the first time here (no Got it, no box yet), and now Show can be pressed: the line says what to do.
+  await expect(parts(win).status).toHaveText(WORDS.hint);
   await app.close();
 });
 
@@ -1098,7 +1105,8 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
       ms,
     );
 
-  // The whole column scrolls: CI's 1024 × 645, the first part (the hint up) far taller than the room under LIVE.
+  // The whole column scrolls: CI's 1024 × 645, the first part (the hint up, in the line under Show since alpha.27 A)
+  // taller than the room under LIVE.
   await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
   await closePanel(win);
   await openFromStrip(win);
@@ -1140,6 +1148,56 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   }
   await p.takeOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
+  await app.close();
+});
+
+test('in a tall window where LIVE gives way for another reason (long notices), the panel keeps no empty room at its right (review12 E1)', async () => {
+  // The room the panel keeps at its right while LIVE does not stand (pip-panel.ts gutterWhileScrolling: the drawer's
+  // thin scrollbar's, about 11 px on Windows, none where scrollbars float) is there so that LIVE's verdict, which in a
+  // short window is judged by the panel's first part, cannot change with itself. In a window that is not short
+  // (live-stand.ts SHORT_WINDOW) the verdict never depends on the panel, so where LIVE gives way there for another
+  // reason, here a long notice taking the room under it, that room was only empty: about 11 px at the panel's right on
+  // Windows, which the panel is narrower by than while LIVE stands, with the drawer's scrollbar beside it.
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const live = win.getByTestId('live-column');
+  /** From the first part's right edge (its tiles span it) to the drawer's own right edge, inside its scrollbar if any. */
+  const room = () =>
+    win.evaluate(() => {
+      const tiles = document.querySelector('[data-testid="pip-panel"] [data-testid="pip-panel-kind"]');
+      const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+      if (!tiles || !drawer) return -1;
+      const box = drawer.getBoundingClientRect();
+      return box.left + drawer.clientLeft + drawer.clientWidth - tiles.getBoundingClientRect().right;
+    });
+
+  // 1024 × 900, not a short window: LIVE stands (as in the test above).
+  await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
+  await closePanel(win);
+  await openFromStrip(win);
+  await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
+  const standing = await room();
+  expect(standing, 'the panel is in the drawer').toBeGreaterThanOrEqual(0);
+
+  // A notice long enough to take all the room under LIVE (LiveColumn.tsx noticesMaxHeight): LIVE gives way, in a
+  // window still not short, and the whole column scrolls.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    w?.webContents.send('app:notice', {
+      text: 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(30),
+    });
+  });
+  await expect(win.getByTestId('operator-notice')).toBeVisible();
+  await expect(live, '1024 × 900, a long notice: LIVE gives way').toHaveAttribute('data-still', 'false');
+  await expect
+    .poll(room, {
+      message: `1024 × 900, LIVE given way to a notice: the same room at the panel's right as while LIVE stands (${String(standing)} px)`,
+    })
+    .toBeLessThanOrEqual(standing + 0.5);
   await app.close();
 });
 
@@ -1207,5 +1265,85 @@ test('where LIVE first stands in a short window with the panel open, its first p
   await seenWhole(p.tiles, `${at}: the tiles`);
   await seenWhole(p.show, `${at}: Show on the screens`);
   await seenWhole(p.status, `${at}: the line under it`);
+  await app.close();
+});
+
+test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680, with a camera chosen and nothing up, LIVE stands over the panel and all of its first part is seen', async () => {
+  // A 1366 × 768 laptop's window maximised gives about 680 px of content (1920 × 1080 at 150 %: about 670). There the
+  // first part (the tiles, which camera, Show on the screens, the line under it) was about 180 px on CI's Windows
+  // against about 143 under a standing LIVE, so the whole column scrolled and LIVE's picture went out of sight while
+  // Picture in Picture was open (pip-panel:1146, run 48222345694). Compact: the tiles one short row and Show beside the
+  // camera's list, about 122 px (S/drafts/a28-pip-compact.md).
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const p = parts(win);
+  const live = win.getByTestId('live-column');
+  const where = '1280 × 680, a camera chosen, nothing up';
+  await sizeOperatorWindow(app, win, { width: 1280, height: 680 });
+  await closePanel(win);
+  await openFromStrip(win);
+  // The hint put away, as after a first box.
+  if ((await p.hint.count()) > 0) await p.gotIt.click();
+  await expect(p.hint).toHaveCount(0);
+  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
+  await expect(p.show).toHaveText(WORDS.show);
+  await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await seenWhole(p.tiles, `${where}: the tiles`);
+  await seenWhole(p.camera, `${where}: which camera`);
+  await seenWhole(p.show, `${where}: Show on the screens`);
+  await seenWhole(p.status, `${where}: the line under it`);
+  // Opened afresh, the same: LIVE stands from the start.
+  await closePanel(win);
+  await openFromStrip(win);
+  await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await seenWhole(p.show, `${where}, opened again: Show on the screens`);
+  await app.close();
+});
+
+test('compact first part with a box up (alpha.27 A, short words): at 1280 × 740 LIVE stands, and On the screens now is one row with Swap and Take off', async () => {
+  // A box up and nothing new chosen, the first part was On the screens now in three rows (about 100 px) over the
+  // tiles, which camera and its line: about 230 px on CI's Windows, so the whole column scrolled on a laptop while a
+  // box was up. In one row, with short words (the owner's yes) and no line under the list, about 124. While a box is
+  // up, LIVE's own block also holds its Picture in Picture line (live-pip, about 40 px with its gap), so the room under
+  // LIVE is that much less than with nothing up: about 100 at 680, too little (run 48240370926; nothing up stands
+  // there, :1221), and about 148 at 740. So a box up stands from about 715 px of window inside: not in a maximised
+  // 1366 × 768 laptop's window (about 680, :1221), where the whole column still scrolls while a box is up, as before A
+  // (its first part then about 248), and LIVE stands only while nothing is up.
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const p = parts(win);
+  const live = win.getByTestId('live-column');
+  const where = '1280 × 740, a box up';
+  await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
+  await closePanel(win);
+  await openFromStrip(win);
+  await p.show.click();
+  await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
+  await expect(p.now).toBeVisible();
+  // One row: what is in the box, Swap and Take off side by side.
+  const middles = await p.now.evaluate((on) =>
+    ['pip-panel-on-line', 'pip-panel-swap', 'pip-section-take-off'].map((id) => {
+      const r = on.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return r ? r.top + r.height / 2 : -1;
+    }),
+  );
+  for (const middle of middles)
+    expect(Math.abs(middle - (middles[0] ?? 0)), JSON.stringify(middles)).toBeLessThanOrEqual(2);
+  await expect(p.status, `${where}: no line (On the screens now says it)`).toHaveCount(0);
+  await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await seenWhole(p.now, `${where}: On the screens now`);
+  await seenWhole(p.swap, `${where}: Swap`);
+  await seenWhole(p.takeOff, `${where}: Take off`);
+  await seenWhole(p.tiles, `${where}: the tiles`);
+  await p.takeOff.click();
+  await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });

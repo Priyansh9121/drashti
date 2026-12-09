@@ -1,6 +1,7 @@
 import { VideoHover } from '../video-analysis/VideoHover';
 import { useListMotion } from '../ui/structure-motion';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { openMarkers } from '../markers/MarkersDialog';
 import type { MediaSummary } from '../../../shared/playlists';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
@@ -39,6 +40,7 @@ import {
 } from '../ui/select-many';
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
+import { SteadyRoom, useSteadyRoom } from './steady-room';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -206,7 +208,9 @@ const MediaRow = memo(function MediaRow({
       onPointerLeave={() => setHovered(false)}
     >
       {/* Room at the end for the Picture editor and the trash buttons (below, after Add to playlist in the
-          Tab order). */}
+          Tab order). They sit 7 px down inside the row's 1 px edge, their 28 px on the row's middle, as the kind
+          icon and the markers and Convert buttons are (alpha.27, ui-centre11 a-library: 8 px down, they were 1 px
+          lower than the markers button beside them). */}
       <div className={`flex min-h-0 flex-1 items-center gap-1.5 ${pictureTool ? 'pr-[4.5rem]' : 'pr-10'}`}>
         {m.kind === 'video' && !m.missing && m.unplayable === null && (
           <VideoHover mediaId={m.id} name={m.name} active={hovered} />
@@ -257,7 +261,7 @@ const MediaRow = memo(function MediaRow({
       </div>
       {chosen && <AddToPlaylistButton pick={pick} className="px-1.5 pb-1.5" />}
       {pictureTool && (
-        <span className="absolute top-2 right-9 flex">
+        <span className="absolute top-1.75 right-9 flex">
           <IconButton
             icon={SlidersHorizontal}
             label={`Picture editor: ${m.name}`}
@@ -273,7 +277,7 @@ const MediaRow = memo(function MediaRow({
         label={`Delete “${m.name}”`}
         chosen={chosen}
         onDelete={remove}
-        className="absolute top-2 right-1.5"
+        className="absolute top-1.75 right-1.5"
       />
     </div>
   );
@@ -302,6 +306,30 @@ function MediaFiles({ platform }: { platform: string }) {
   const anchorId = useMedia((s) => s.anchorId);
   const listRef = useRef<HTMLUListElement>(null);
   const [view, setView] = useState({ top: 0, height: 800 });
+  // "No media yet" scrolls in a short room: the keyboard can scroll it then (as ui/scrolls.ts's boxes). Decided as it
+  // is laid out, before its first paint and in the same frame as any change of its size, never a task later as
+  // useScrolls's is: a check of the page (axe) run in between finds a scrolling box with nothing to focus (alpha.27,
+  // a slow Mac).
+  const emptyBox = useRef<HTMLDivElement>(null);
+  const [emptyScrolls, setEmptyScrolls] = useState(false);
+  const emptyShown = loaded && media.length === 0;
+  useLayoutEffect(() => {
+    const el = emptyBox.current;
+    if (!emptyShown || !el) return;
+    const scrolls = () => el.scrollHeight > el.clientHeight + 1;
+    setEmptyScrolls(scrolls());
+    const sizes = new ResizeObserver(() => {
+      const now = scrolls();
+      flushSync(() => {
+        setEmptyScrolls(now);
+      });
+    });
+    sizes.observe(el);
+    for (const child of el.children) sizes.observe(child);
+    return () => {
+      sizes.disconnect();
+    };
+  }, [emptyShown]);
   // The chosen row is taller while a playlist is open: Add to playlist has a line under it.
   const playlistOpen = usePlaylistOpen();
   const chosenId = anchorId !== null && marked.includes(anchorId) ? anchorId : null;
@@ -320,6 +348,8 @@ function MediaFiles({ platform }: { platform: string }) {
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
   const boxBase = useRef<string[]>([]);
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (steady-room.tsx).
+  const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
     hits: (b) =>
@@ -331,6 +361,7 @@ function MediaFiles({ platform }: { platform: string }) {
       ),
     begin: () => {
       boxBase.current = useMedia.getState().marked;
+      holdBar();
     },
     onBox: (ids, adding) => {
       const chosen = boxChoice(boxBase.current, ids, adding);
@@ -408,66 +439,94 @@ function MediaFiles({ platform }: { platform: string }) {
           )}
         </div>
       )}
-      <ChosenBar
-        count={marked.length}
-        noun="media files"
-        onDelete={() => void requestMediaRemoval()}
-        onClear={() => {
-          useMedia.setState({ marked: [], anchorId: null });
-        }}
-      />
-      <ul
-        ref={listRef}
-        tabIndex={-1}
-        className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
-        data-testid="media-list"
-        data-count={media.length}
-        onPointerDown={box.onPointerDown}
-        onKeyDown={(e) => {
-          if (isSelectAll(e, platform)) {
+      <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+        <ChosenBar
+          count={marked.length}
+          noun="media files"
+          onDelete={() => void requestMediaRemoval()}
+          onClear={() => {
+            useMedia.setState({ marked: [], anchorId: null });
+          }}
+        />
+      </SteadyRoom>
+      {/* The list and, while there is nothing in it, "No media yet" over it, centred in its room. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <ul
+          ref={listRef}
+          tabIndex={-1}
+          className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
+          data-testid="media-list"
+          data-count={media.length}
+          onPointerDown={box.onPointerDown}
+          onKeyDown={(e) => {
+            if (isSelectAll(e, platform)) {
+              e.preventDefault();
+              const ids = media.map((m) => m.id);
+              useMedia.setState({ marked: ids, anchorId: ids[0] ?? null });
+              return;
+            }
+            // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
+            if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
             e.preventDefault();
-            const ids = media.map((m) => m.id);
-            useMedia.setState({ marked: ids, anchorId: ids[0] ?? null });
-            return;
-          }
-          // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
-          if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
-          e.preventDefault();
-          void requestMediaRemoval();
-        }}
-        onScroll={(e) => {
-          setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight });
-        }}
-      >
-        <BoxOverlay box={box.box} as="li" />
-        {media.slice(start, end).map((m, k) => {
-          const i = start + k;
-          return (
-            <li
-              key={m.id}
-              data-structure-row={m.id}
-              style={{ position: 'absolute', top: layout.offsets[i], left: 8, right: 8, height: heights[i] }}
-              className="pb-1"
-              aria-setsize={media.length}
-              aria-posinset={i + 1}
+            void requestMediaRemoval();
+          }}
+          onScroll={(e) => {
+            setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight });
+          }}
+        >
+          <BoxOverlay box={box.box} as="li" />
+          {media.slice(start, end).map((m, k) => {
+            const i = start + k;
+            return (
+              <li
+                key={m.id}
+                data-structure-row={m.id}
+                style={{
+                  position: 'absolute',
+                  top: layout.offsets[i],
+                  left: 8,
+                  right: 8,
+                  height: heights[i],
+                }}
+                className="pb-1"
+                aria-setsize={media.length}
+                aria-posinset={i + 1}
+              >
+                <MediaRow
+                  m={m}
+                  marked={markedSet.has(m.id)}
+                  chosen={m.id === chosenId}
+                  platform={platform}
+                  job={jobFor(jobs, m.id)}
+                />
+              </li>
+            );
+          })}
+          <li aria-hidden="true" style={{ position: 'absolute', top: layout.total, height: 12, width: 1 }} />
+        </ul>
+        {/* Centred as the Presentations tab's "The library is empty" is, from its top when there is no room (alpha.27,
+          ui-centre11 a-library: it sat at the top of its room, and the lamp jumped as the tabs changed). */}
+        {emptyShown && (
+          <div className="absolute inset-0 flex flex-col" data-testid="media-empty">
+            {/* As CentredPlace (auto margins centre it while there is room, from its top when there is not), and named,
+              reached by the keyboard only while it scrolls: a scrolling box with nothing to focus fails axe's
+              scrollable-region-focusable (the playlists' and wallpapers' empty notes do the same). */}
+            <div
+              ref={emptyBox}
+              role="group"
+              aria-label="No media yet"
+              tabIndex={emptyScrolls ? 0 : undefined}
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:-outline-offset-2"
             >
-              <MediaRow
-                m={m}
-                marked={markedSet.has(m.id)}
-                chosen={m.id === chosenId}
-                platform={platform}
-                job={jobFor(jobs, m.id)}
-              />
-            </li>
-          );
-        })}
-        <li aria-hidden="true" style={{ position: 'absolute', top: layout.total, height: 12, width: 1 }} />
-      </ul>
-      {loaded && media.length === 0 && (
-        <EmptyState icon={Image} title="No media yet" compact lamp className="absolute inset-x-0 top-0">
-          Import pictures, videos or sound, or presentations that use them.
-        </EmptyState>
-      )}
+              <div className="my-auto">
+                <EmptyState icon={Image} title="No media yet" compact lamp>
+                  Import pictures, videos or sound, or presentations that use them.
+                </EmptyState>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -14,16 +14,22 @@ const LEAVING_MS = 10_000;
 
 /**
  * The messages with a look of their own taken off at `at` join those leaving (Session 55): their outs play from then.
- * A message with the standard band goes at once, as every message did before.
+ * A message with the standard band goes at once, as every message did before; when the band's last one goes, the
+ * state says when (alpha.27: a lower third on air moves back down from then).
  */
 function leaving(state: EngineState, gone: readonly MessageItem[], at: number | undefined): EngineState {
-  const was = state.messagesOff ?? [];
+  const bandGone =
+    at !== undefined &&
+    gone.some((m) => m.look === undefined) &&
+    !state.layers.messages.some((m) => m.look === undefined);
+  const now = bandGone ? { ...state, standardBandOff: at } : state;
+  const was = now.messagesOff ?? [];
   const kept = at === undefined ? was : was.filter((m) => at - m.at < LEAVING_MS);
   const off =
     at === undefined ? [] : gone.filter((m) => m.look !== undefined).map((message) => ({ message, at }));
-  if (off.length === 0 && kept.length === was.length) return state;
+  if (off.length === 0 && kept.length === was.length) return now;
   return {
-    ...state,
+    ...now,
     messagesOff: [...kept.filter((m) => !off.some((o) => o.message.id === m.message.id)), ...off],
   };
 }
@@ -354,7 +360,16 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
         ...(until === undefined ? {} : { until }),
       };
       const messages = upsert(state.layers.messages, message);
-      const up = messages ? withLayers(state, { messages }) : state;
+      const shown = messages ? withLayers(state, { messages }) : state;
+      // The band's last standard message given a look of its own (alpha.27, the A wave): the band has gone, as when it
+      // is taken off, so a lower third on air moves back down from then.
+      const bandGone =
+        action.at !== undefined &&
+        was !== undefined &&
+        was.look === undefined &&
+        message.look !== undefined &&
+        !shown.layers.messages.some((m) => m.look === undefined);
+      const up = bandGone ? { ...shown, standardBandOff: action.at } : shown;
       // Up again: no longer leaving.
       const off = up.messagesOff ?? [];
       return off.some((m) => m.message.id === message.id)

@@ -91,7 +91,7 @@ function WelcomeDialog() {
           style={{ ['--i' as string]: 1 }}
           className="max-w-lg text-base"
         >
-          The screens set themselves: a display plugged in shows the audience picture, and the next one the
+          The screens set themselves: the first extra screen shows the audience picture; the next shows the
           stage. Each display remembers its job. <span className="whitespace-nowrap">Set Up Screens…</span>{' '}
           changes them, with the sound and the stream.
         </p>

@@ -49,6 +49,12 @@ describe('what the panel starts on', () => {
     expect(PANEL_KINDS.map((k) => k.label)).toEqual(['Camera', 'Picture or video', 'The slides']);
     for (const kind of PANEL_KINDS) expect(kind.line).toMatch(/^[A-Z].*\.$/u);
   });
+
+  it('shows each tile by one short word, a part of its full name (alpha.27 A, the owner’s yes)', () => {
+    expect(PANEL_KINDS.map((k) => k.short)).toEqual(['Camera', 'Picture', 'Slides']);
+    // The word seen is in the name heard (WCAG 2.5.3, label in name).
+    for (const kind of PANEL_KINDS) expect(kind.label.toLowerCase()).toContain(kind.short.toLowerCase());
+  });
 });
 
 describe('the one button and the line under it', () => {
@@ -60,11 +66,11 @@ describe('the one button and the line under it', () => {
     });
   });
 
-  it('a box up with this in it: no button, and the corner and size move it at once', () => {
+  it('a box up with this in it: no button and no line (On the screens now says it; alpha.27 A)', () => {
     expect(panelAction({ ...facts, up: true, same: true })).toEqual({
       button: null,
       enabled: false,
-      line: 'On the screens now. A corner or a size moves it at once.',
+      line: null,
     });
   });
 
@@ -163,11 +169,18 @@ describe('the show’s keys beside the panel (review of pipux10’s panel: a cli
 });
 
 describe('the panel’s width, the same whether LIVE stands or the whole column scrolls (Windows’ thin scrollbars)', () => {
-  it('keeps the drawer’s scrollbar’s room free only while LIVE does not stand', () => {
-    expect(gutterWhileScrolling(true, 11)).toBe(0);
-    expect(gutterWhileScrolling(false, 11)).toBe(11);
+  it('keeps the drawer’s scrollbar’s room free only while LIVE does not stand in a short window', () => {
+    expect(gutterWhileScrolling(true, true, 11)).toBe(0);
+    expect(gutterWhileScrolling(false, true, 11)).toBe(11);
     // A Mac's floating scrollbars take nothing: nothing kept.
-    expect(gutterWhileScrolling(false, 0)).toBe(0);
+    expect(gutterWhileScrolling(false, true, 0)).toBe(0);
+  });
+
+  it('keeps nothing in a tall window, where LIVE gives way only for another reason (review12 E1)', () => {
+    // Not short, LIVE's verdict is never judged by the panel (live-stand.ts wholeFitsUnderLive): the notices taking the
+    // room under it, the room kept was only empty.
+    expect(gutterWhileScrolling(false, false, 11)).toBe(0);
+    expect(gutterWhileScrolling(true, false, 11)).toBe(0);
   });
 
   it('measures a thin scrollbar once, on a hidden probe that always scrolls, and takes the probe away', () => {

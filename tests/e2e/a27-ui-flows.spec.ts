@@ -13,9 +13,11 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { expectFits } from './fit';
 import { importItem } from './import-details';
 import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 import { makeTestImage } from './test-media';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * The first start, the setup wizard, Practice, the Sabha flow, the calendar and the wallpapers, lined up (alpha.27,
@@ -239,6 +241,115 @@ async function tabTo(win: Page, target: Locator, max = 8): Promise<void> {
   await expect(target).toBeFocused();
 }
 
+interface Edges {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+test('Set Up Screens keeps one height from step to step: its Back and its Start, Done, Next or Finish stay put, and a long step scrolls inside it with nothing cut (1024 × 645 and 1920 × 1080)', async () => {
+  // alpha.27 A (ui-flows12): centred at each step's own height, its buttons moved up to 116 px from one step to the next
+  // at 1024 × 645 (Next at 449, 500, 492, 563, then Finish at 447), so a second click of Next landed on the step.
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await chooseMenuItem(app, 'set-up-screens');
+    const wizard = win.getByTestId('setup-wizard');
+    const step = wizard.getByTestId('setup-step');
+    await expect(step).toHaveText('Screens');
+    const STEPS = ['Welcome', 'Screens', 'Sound', 'Stream', 'Finish'];
+    let at = 1;
+    const measure = () =>
+      wizard.evaluate((w) => {
+        const edges = (el: Element | null | undefined): Edges | null => {
+          const b = el?.getBoundingClientRect();
+          return b ? { top: b.top, bottom: b.bottom, left: b.left, right: b.right } : null;
+        };
+        const footer = w.querySelector('footer');
+        const buttons = [...(footer?.querySelectorAll('button') ?? [])];
+        const body = footer?.previousElementSibling ?? null;
+        return {
+          window: window.innerHeight,
+          dialog: edges(w),
+          footer: edges(footer),
+          last: edges(buttons.at(-1)),
+          back: edges(buttons.find((b) => b.textContent.trim() === 'Back')),
+          body: edges(body),
+          scrolls: body ? getComputedStyle(body).overflowY : '',
+          // Its last line, with the body scrolled to its end: inside the body, not under the footer.
+          end: body
+            ? (() => {
+                body.scrollTop = body.scrollHeight;
+                const last = [...body.querySelectorAll('*')]
+                  .filter((e) => e.getClientRects().length > 0)
+                  .at(-1);
+                return last ? last.getBoundingClientRect().bottom : NaN;
+              })()
+            : NaN,
+        };
+      });
+    const off = (a: Edges | null, b: Edges | null) =>
+      a && b
+        ? Math.max(
+            Math.abs(a.top - b.top),
+            Math.abs(a.bottom - b.bottom),
+            Math.abs(a.left - b.left),
+            Math.abs(a.right - b.right),
+          )
+        : 99;
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      // From its Welcome.
+      for (; at > 0; at--) {
+        await wizard.getByRole('button', { name: 'Back', exact: true }).click();
+        await expect(step).toHaveText(STEPS[at - 1] ?? '');
+      }
+      let first: Awaited<ReturnType<typeof measure>> | null = null;
+      let back: Edges | null = null;
+      for (const [i, name] of STEPS.entries()) {
+        const where = `${name} at ${String(s.width)}`;
+        await expect(step).toHaveText(name);
+        if (!first) {
+          // Arrived (its rise over): two reads alike.
+          await expect
+            .poll(async () => off((await measure()).dialog, (await measure()).dialog))
+            .toBeLessThanOrEqual(0.5);
+          first = await measure();
+        }
+        const ref = first;
+        await expect
+          .poll(async () => off((await measure()).dialog, ref.dialog), `the dialog, ${where}`)
+          .toBeLessThanOrEqual(0.5);
+        const got = await measure();
+        expect(off(got.footer, ref.footer), `its footer, ${where}`).toBeLessThanOrEqual(0.5);
+        // Its last button (Start, Done, Next, Finish: their words' widths differ) on one line, ending at one place.
+        const last = got.last && ref.last ? { ...got.last, left: ref.last.left } : null;
+        expect(off(last, ref.last), `its Start, Done, Next or Finish, ${where}`).toBeLessThanOrEqual(0.5);
+        if (i > 0) {
+          back ??= got.back;
+          expect(off(got.back, back), `its Back, ${where}`).toBeLessThanOrEqual(0.5);
+        }
+        // All of it in the window; a long step scrolls in its body, its last line above the footer.
+        expect(got.dialog?.top ?? -1, `its top in the window, ${where}`).toBeGreaterThanOrEqual(0);
+        expect(got.dialog?.bottom ?? 1e9, `its foot in the window, ${where}`).toBeLessThanOrEqual(got.window);
+        expect(got.scrolls, `its body scrolls, ${where}`).toBe('auto');
+        expect(got.end, `its last line inside its body, ${where}`).toBeLessThanOrEqual(
+          (got.body?.bottom ?? 0) + 0.5,
+        );
+        await expectFits(wizard, `Set Up Screens, ${where}`);
+        if (i < STEPS.length - 1) {
+          await wizard.getByTestId('setup-next').click();
+          at = i + 1;
+        }
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('the Sabha flow’s PDF page: its ring, reached by the keyboard, shows whole inside the panel', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
@@ -354,8 +465,16 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
     await expect(panel.getByTestId('flow-total')).toBeVisible();
-    for (const s of SIZES) {
+    // Both rows' layouts (a-flowrows): the ⋯ at 1024 and at 1920 as it opens (the list under 20rem), and the three with
+    // the playlists' column at its most (520 px), last, as it is kept.
+    const CASES = [
+      { s: SIZES[0], most: false },
+      { s: SIZES[1], most: false },
+      { s: SIZES[1], most: true },
+    ] as const;
+    for (const { s, most } of CASES) {
       await sizeTo(app, win, s);
+      if (most) await playlistsColumn(win, 'End');
       const got = await panel.evaluate((space) => {
         const at = space.getBoundingClientRect().left;
         const left = (el: Element | null | undefined) => (el ? el.getBoundingClientRect().left - at : NaN);
@@ -385,7 +504,7 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
       });
       const title = (await boxOf(panel.getByTestId('flow-read-list').locator('p').first()))?.left ?? NaN;
       const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
-      const at = `at ${String(s.width)}`;
+      const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
       const line = got.line.heading;
       expect(Math.abs(line - 12), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
       for (const [name, x] of Object.entries(got.line))
@@ -414,8 +533,16 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), an
     const panel = await openPanel(win);
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
-    for (const s of SIZES) {
+    // The ⋯ under 20rem (a-flowrows): at 1024 and at 1920 as it opens (the playlists' first width, 300 px: the list
+    // ~272 px); the three with the playlists' column at its most (520 px: the list ~490 px), last, as it is kept.
+    const CASES = [
+      { s: SIZES[0], most: false },
+      { s: SIZES[1], most: false },
+      { s: SIZES[1], most: true },
+    ] as const;
+    for (const { s, most } of CASES) {
       await sizeTo(app, win, s);
+      if (most) await playlistsColumn(win, 'End');
       const rows = await panel.getByTestId('flow-read-list').evaluate((list) =>
         [...list.querySelectorAll('li')].map((li) => {
           const row = li.querySelector('[data-testid="flow-row"]');
@@ -447,11 +574,11 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), an
           };
         }),
       );
-      const at = `at ${String(s.width)}`;
+      const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
       expect(rows).toHaveLength(5);
       for (const [i, row] of rows.entries()) {
         expect(row.names, `row ${String(i)}'s buttons ${at}`).toEqual(
-          s.width === 1024 ? ['flow-row-more'] : ['flow-row-edit', 'flow-row-add', 'flow-row-remove'],
+          most ? ['flow-row-edit', 'flow-row-add', 'flow-row-remove'] : ['flow-row-more'],
         );
         for (const b of row.buttons)
           expect(Math.abs(b ?? 99), `row ${String(i)}'s button ${at}`).toBeLessThanOrEqual(0.5);
@@ -465,6 +592,29 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), an
     await app.close();
   }
 });
+
+/**
+ * The playlists' column (with the Sabha flow's space over it) at its least or its most, by its splitter's keys (as
+ * sabha-flow-now-next.spec.ts's); the keyboard then leaves it.
+ */
+async function playlistsColumn(win: Page, key: 'Home' | 'End'): Promise<void> {
+  const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
+  await splitter.focus();
+  await splitter.press(key);
+  await win.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await win.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+}
 
 /** Each word of these rows that breaks inside itself (one word on two lines: break-words' last resort). */
 function wordsBroken(rows: Element[]): string[] {
@@ -488,7 +638,7 @@ function wordsBroken(rows: Element[]): string[] {
   return broken;
 }
 
-test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove fold into one ⋯, so its words break only between words; its menu, F2, Delete and Shift+F10 as before; wide, the three', async () => {
+test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove fold into one ⋯, so its words break only between words; its menu, F2, Delete and Shift+F10 as before; at 1920 as it opens (under 20rem) the ⋯ and its menu; with the playlists’ column at its most, the three', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
   try {
@@ -507,23 +657,32 @@ test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove
     };
     const THREE = ['flow-row-edit', 'flow-row-add', 'flow-row-remove'];
 
-    // Wide (1920 × 1080: the playlists' first width, 300 px): the three on each row, no ⋯; the pencil edits.
+    // 1920 × 1080 as it opens (the playlists' first width, 300 px: the list ~272 px, under 20rem, a-flowrows): the ⋯
+    // alone on each row, its words whole; its menu's Edit…, Add item below… and Remove do as the three did.
     await sizeTo(app, win, SIZES[1]);
-    for (const id of THREE) expect(await laidOut(id), `${id} at 1920`).toBe(5);
-    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920').toBe(0);
+    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920').toBe(5);
+    for (const id of THREE) expect(await laidOut(id), `${id} at 1920`).toBe(0);
     expect(await rows.evaluateAll(wordsBroken), 'words broken at 1920').toEqual([]);
+    const moreButtons = panel.getByTestId('flow-row-more');
+    const menuOf = (no: string) => win.getByRole('menu', { name: `Item ${no}`, exact: true });
     await rows.nth(2).hover();
-    await panel.getByTestId('flow-row-edit').nth(2).click();
+    await moreButtons.nth(2).click();
+    const items1920 = menuOf('3').getByRole('menuitem');
+    await expect(items1920).toHaveCount(4);
+    for (const [k, name] of ['Edit…', 'Add item above…', 'Add item below…', 'Remove'].entries())
+      await expect(items1920.nth(k)).toContainText(name);
+    await menuOf('3').getByRole('menuitem', { name: 'Edit…' }).click();
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
     await cancel();
-    // Its + adds below it (numbered "2a" to begin with; Cancel adds nothing), its trash removes it (Undo puts it back).
     await rows.nth(1).hover();
-    await panel.getByTestId('flow-row-add').nth(1).click();
+    await moreButtons.nth(1).click();
+    await menuOf('2').getByRole('menuitem', { name: 'Add item below…' }).click();
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2a');
     await cancel();
     await expect(rows).toHaveCount(5);
     await rows.nth(4).hover();
-    await panel.getByTestId('flow-row-remove').nth(4).click();
+    await moreButtons.nth(4).click();
+    await menuOf('5').getByRole('menuitem', { name: 'Remove' }).click();
     await expect(rows).toHaveCount(4);
     await win.getByTestId('undo-removal').getByRole('button').click();
     await expect(rows).toHaveCount(5);
@@ -578,6 +737,29 @@ test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove
     await expect(rows.nth(1)).toBeFocused();
     await rows.nth(4).focus();
     await win.keyboard.press('Delete');
+    await expect(rows).toHaveCount(4);
+    await win.getByTestId('undo-removal').getByRole('button').click();
+    await expect(rows).toHaveCount(5);
+
+    // Wide (1920 × 1080, the playlists' column at its most, 520 px: the list ~490 px, from 20rem): the three on each
+    // row, no ⋯; the pencil edits.
+    await sizeTo(app, win, SIZES[1]);
+    await playlistsColumn(win, 'End');
+    for (const id of THREE) expect(await laidOut(id), `${id} at 1920, the column at its most`).toBe(5);
+    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920, the column at its most').toBe(0);
+    expect(await rows.evaluateAll(wordsBroken), 'words broken at 1920, the column at its most').toEqual([]);
+    await rows.nth(2).hover();
+    await panel.getByTestId('flow-row-edit').nth(2).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await cancel();
+    // Its + adds below it (numbered "2a" to begin with; Cancel adds nothing), its trash removes it (Undo puts it back).
+    await rows.nth(1).hover();
+    await panel.getByTestId('flow-row-add').nth(1).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2a');
+    await cancel();
+    await expect(rows).toHaveCount(5);
+    await rows.nth(4).hover();
+    await panel.getByTestId('flow-row-remove').nth(4).click();
     await expect(rows).toHaveCount(4);
     await win.getByTestId('undo-removal').getByRole('button').click();
     await expect(rows).toHaveCount(5);
@@ -732,6 +914,155 @@ test('the first start: the welcome never splits Set Up Screens… over two lines
       });
       if (last.lines > 1)
         expect(last.onLast, `the last line's words at ${String(s.width)}`).toBeGreaterThanOrEqual(2);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/** Each wallpaper: its box, its picture's, its name's (and whether its words are cut), its tick's and its count's. */
+function wallpaperParts(tiles: Element[]) {
+  const box = (el: Element | null) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  };
+  return tiles.map((t) => {
+    const name = t.querySelector<HTMLElement>('span[title]');
+    return {
+      name: name?.title ?? '',
+      own: box(t),
+      picture: box(t.querySelector(':scope > span:first-child')),
+      words: box(name),
+      cut: name ? name.scrollWidth > name.clientWidth + 1 : true,
+      tick: box(t.querySelector('[data-testid="wallpaper-chosen"]')),
+      count: box(t.querySelector('[data-testid="wallpaper-count"]')),
+    };
+  });
+}
+
+test('the wallpapers at 1024 × 645: each a short row, its whole name beside a small picture with its tick and count, the playlists keeping their room; tiles again from 1280 × 720', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // wallpapers.spec's three names (its :215 keeps the playlists' 180 px with them), one of two pictures and one chosen.
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-ui-flows-'));
+    const files: string[] = [];
+    for (const [name, color] of [
+      ['Placeholder darshan blue', '#1e3a8a'],
+      ['Placeholder darshan green', '#14532d'],
+      ['Placeholder sunrise.jpg', '#7c2d12'],
+      ['Placeholder blue again', '#1d4ed8'],
+    ] as const)
+      files.push(await makeTestImage(win, join(dir, `${name}.png`), { width: 320, height: 180, color }));
+    const ids = await importAndGetIds(win, files);
+    await win.evaluate(async (list) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made: string[] = [];
+      for (const id of list.slice(0, 3)) {
+        const added = await d.wallpapers.add([id], null);
+        if (!added.ok) throw new Error(added.message);
+        made.push(added.ids[0] ?? '');
+      }
+      const into = await d.wallpapers.add([list[3] ?? ''], made[0] ?? '');
+      if (!into.ok) throw new Error(into.message);
+      const chosen = await d.wallpapers.choose(made[1] ?? '');
+      if (!chosen.ok) throw new Error(chosen.message);
+    }, ids);
+    const section = win.getByTestId('wallpapers');
+    const tiles = section.getByTestId('wallpaper-tile');
+    await expect(tiles).toHaveCount(3);
+    await expect(
+      tiles.filter({ hasText: 'Placeholder darshan blue' }).getByTestId('wallpaper-count'),
+    ).toHaveText('2');
+    await expect(tiles.filter({ hasText: 'Placeholder darshan green' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // CI's window: the left column narrower than 15rem. Three tiles to a row there cut each name to about 53 px
+    // ("Placeh…").
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await expect
+      .poll(async () => (await tiles.evaluateAll(wallpaperParts)).map((t) => t.cut))
+      .toEqual([false, false, false]);
+    const rows = await tiles.evaluateAll(wallpaperParts);
+    expect(rows.map((r) => r.name)).toEqual([
+      'Placeholder darshan blue',
+      'Placeholder darshan green',
+      'Placeholder sunrise.jpg',
+    ]);
+    for (const [i, r] of rows.entries()) {
+      const what = `${r.name}'s row`;
+      const own = r.own;
+      const picture = r.picture;
+      const words = r.words;
+      if (!own || !picture || !words) throw new Error(`${what}: no picture or name`);
+      expect(picture.width, `${what}: its small picture`).toBeCloseTo(32, 0);
+      expect(picture.height, `${what}: its small picture`).toBeCloseTo(18, 0);
+      expect(words.left, `${what}: its name beside its picture`).toBeGreaterThanOrEqual(picture.right);
+      expect(own.height, `${what}: one short line`).toBeLessThanOrEqual(24.5);
+      // Its tick and count on its small picture, apart (at the row's end they would take its name's room).
+      for (const mark of [r.tick, r.count])
+        if (mark) {
+          expect(mark.left, `${what}: its mark on its picture`).toBeGreaterThanOrEqual(picture.left);
+          expect(mark.right, `${what}: its mark on its picture`).toBeLessThanOrEqual(picture.right);
+          expect(mark.top, `${what}: its mark on its picture`).toBeGreaterThanOrEqual(picture.top);
+          expect(mark.bottom, `${what}: its mark on its picture`).toBeLessThanOrEqual(picture.bottom);
+        }
+      if (i > 0)
+        expect(own.top, `${what}: a row of its own`).toBeGreaterThanOrEqual(rows[i - 1]?.own?.bottom ?? 0);
+    }
+    expect(rows[0]?.count, 'the blue one’s count').not.toBeNull();
+    expect(rows[1]?.tick, 'the green one’s tick').not.toBeNull();
+    const room = await win.evaluate(() => {
+      const h = (id: string) =>
+        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().height ?? 0;
+      const list = document.querySelector('[data-testid="wallpapers"] ul');
+      return {
+        playlists: h('playlists'),
+        wallpapers: h('wallpapers'),
+        allInSight: list ? list.scrollHeight <= list.clientHeight + 1 : false,
+      };
+    });
+    expect(room.playlists, 'the playlists’ height').toBeGreaterThanOrEqual(180);
+    // CI's Windows leaves the playlists and the wallpapers 321 px together in this window (its menu bar takes the
+    // rest): the playlists keep their 180 (wallpapers.spec:215) only while the wallpapers take at most 141.
+    expect(
+      room.wallpapers,
+      'the wallpapers’ height, within what CI’s Windows leaves them',
+    ).toBeLessThanOrEqual(141);
+    expect(room.allInSight, 'all three in sight, none scrolled away').toBe(true);
+    await expectFits(section, 'the wallpapers, three short rows, in CI’s window');
+
+    // Wide: three tiles to a row as before, each picture over its name, the tick and the count on its corners.
+    await sizeTo(app, win, { width: 1280, height: 720 });
+    await expect
+      .poll(
+        async () =>
+          new Set((await tiles.evaluateAll(wallpaperParts)).map((t) => Math.round(t.own?.top ?? 0))).size,
+      )
+      .toBe(1);
+    for (const t of await tiles.evaluateAll(wallpaperParts)) {
+      const picture = t.picture;
+      const words = t.words;
+      if (!picture || !words) throw new Error(`${t.name}'s tile: no picture or name`);
+      expect(words.top, `${t.name}'s tile: its name under its picture`).toBeGreaterThanOrEqual(
+        picture.bottom,
+      );
+      expect(picture.width, `${t.name}'s tile: its picture the tile's width`).toBeGreaterThan(40);
+      if (t.tick) {
+        expect(t.tick.left - picture.left, `${t.name}'s tick on its picture's corner`).toBeCloseTo(2, 0);
+        expect(t.tick.top - picture.top, `${t.name}'s tick on its picture's corner`).toBeCloseTo(2, 0);
+      }
+      if (t.count) {
+        expect(picture.right - t.count.right, `${t.name}'s count on its picture's corner`).toBeCloseTo(2, 0);
+        expect(picture.bottom - t.count.bottom, `${t.name}'s count on its picture's corner`).toBeCloseTo(
+          2,
+          0,
+        );
+      }
     }
   } finally {
     await app.close();

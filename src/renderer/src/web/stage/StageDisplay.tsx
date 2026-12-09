@@ -14,6 +14,7 @@ import { type ClockStyle, validClockStyle } from '../../../../shared/format';
 import { useStopFade } from '../../render/StopFade';
 import { PhoneStopped } from '../Stopped';
 import { cx } from '../../ui/cx';
+import { enterFullScreen } from './full-screen';
 
 /*
  * The stage display in a browser (a Stage device: a tablet on the stage, a
@@ -40,8 +41,8 @@ const BUTTON_MS = 4000;
 /**
  * The Full screen button lies over the stage's own picture, where a layout's clock often is: shown as the page opens
  * and again at a touch, a click or a key, then out of the way (alpha.27, ui-phones12: on a tablet not made full screen,
- * and on a TV's browser, it covered the clock for good). Gone once it has faded, so a tap there reaches the stage, and
- * never hidden while it has the keyboard's focus.
+ * and on a TV's browser, it covered the clock for good). Taking no tap once it has faded, so a tap there reaches the
+ * stage, yet still there for a screen reader; never out of the way while it has the focus.
  */
 function useShownAWhile(): boolean {
   const [shown, setShown] = useState(true);
@@ -147,16 +148,22 @@ export function StageDisplay() {
         </p>
       )}
       {/* Clear of a notch, a camera's cut-out and a home bar (alpha.27, ui-phones12), as the page's picture is not; out
-          of the way a few seconds after a touch (useShownAWhile). */}
+          of the way a few seconds after a touch (useShownAWhile). Out of the way is faded where it is and taking no tap,
+          and still a button a screen reader finds (VoiceOver and TalkBack move by swipes the page never hears; alpha.27,
+          a-hidden23: it was hidden, from screen readers too). It keeps its place, clear of the notch. Any focus brings it
+          back in sight and takes a press: the keyboard's, or a screen reader's that moves the focus (never an unseen
+          button where it lands). */}
       {canFullscreen && !fullscreen && (
         <button
           type="button"
-          onClick={() => void document.documentElement.requestFullscreen().catch(() => undefined)}
+          onClick={(e) => {
+            void enterFullScreen(e.currentTarget, document.documentElement);
+          }}
           data-testid="stage-full-screen"
           data-shown={buttonShown ? 'true' : 'false'}
           className={cx(
-            'absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] min-h-11 rounded-md border border-line-strong bg-panel-2/80 px-3 text-base text-fg transition-[opacity,visibility] duration-300',
-            !buttonShown && 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100',
+            'absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] min-h-11 rounded-md border border-line-strong bg-panel-2/80 px-3 text-base text-fg transition-opacity duration-300',
+            !buttonShown && 'pointer-events-none opacity-0 focus:pointer-events-auto focus:opacity-100',
           )}
         >
           Full screen

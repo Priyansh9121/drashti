@@ -26,7 +26,25 @@
  *
  * Both only ever wait longer, so nothing is restarted sooner or more often than
  * before, and a page hung for good is still restarted.
+ *
+ * A page whose video is slow to start is not restarted for it (a-watchdog; the
+ * F2 face on the Release gate's late Mac jobs: a page that said its video had no
+ * first frame 2 s after it went up then did not paint the next change, its page
+ * running; restarted 3 s after that change, the reloaded page drew nothing for
+ * 8 s more, its first paint 12-14 s after the change either way): for STARTING_HEARD_MS
+ * after a page says so (media:no-frame-yet, as Main accepts it), until it paints a
+ * revision past the show's then (review11 W62), a change it has not painted is judged
+ * at BEHIND_STARTING_MS, not BEHIND_MS. A page so frozen is restarted up to 12 s later
+ * than before, 15-17 s after the change, only in that case; a silent one, one warming
+ * up, one run translated and one drawing again are judged as before.
+ *
+ * Measuring only (a-heartlog; macp9's verdict: on CI's late Mac an output's
+ * drawing stopped as its video started, its page idle, and a restart did not
+ * cure it): a page found behind its show is said once, as that ends, with how
+ * long it was behind, how it ended, and its videos. It judges nothing.
  */
+
+import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../shared/screens';
 
 /** No report for this long (they come every 2 s): stuck. */
 export const REPORT_STALE_MS = 6000;
@@ -39,6 +57,16 @@ export const REPORT_STALE_MS = 6000;
 export const WARMING_STALE_MS = 30_000;
 /** A report this long after a change, and it still has not painted it: stuck. */
 export const BEHIND_MS = 3000;
+/**
+ * The same, for a page that said its video had no first frame yet (a-watchdog): the open grace. On the gate's late Mac
+ * such a page's first paint came 12-14 s after the change, and a reload drew nothing sooner.
+ */
+export const BEHIND_STARTING_MS = 15_000;
+/**
+ * How long a page's word that its video had no first frame yet counts (a-watchdog), from when Main heard it; less once
+ * it paints a revision past the show's then (review11 W62).
+ */
+export const STARTING_HEARD_MS = 20_000;
 /** Nothing is judged this soon after an output opens or reloads (fonts, the first snapshot). */
 export const OPEN_GRACE_MS = 15_000;
 /**
@@ -81,6 +109,74 @@ interface Seen {
   drewAt: number | null;
   /** It has drawn the show since it opened or reloaded (review SA1): only a page that has not is kept (A). */
   drew: boolean;
+  /** The videos its last report named (a-heartlog): null, not known. */
+  videos: ReportedVideo[] | null;
+  /** Found behind its show (a-heartlog), not yet said: null while it is not. */
+  behind: Behind | null;
+}
+
+/** A page found behind its show (a-heartlog, measuring only): said once, as that ends. */
+interface Behind {
+  /** When the first change it had not painted came. */
+  changedAt: number;
+  /** The report that found it (BEHIND_MS or more after that change). */
+  foundAt: number;
+  paintedRev: number;
+  engineRev: number;
+  videos: ReportedVideo[] | null;
+}
+
+const VIDEO_KEYS: readonly string[] = ['readyState', 'paused', 'at', 'decoded'];
+
+/**
+ * A page's videos as checked (a-heartlog; a page is never trusted): at most REPORTED_VIDEOS_MAX, each exactly its four
+ * keys, a whole ready state of 0 to 4, paused true or false, a place of 0 s or more and a whole count of frames decoded;
+ * anything else is null, not known.
+ */
+export function videosIn(raw: unknown): ReportedVideo[] | null {
+  if (!Array.isArray(raw) || raw.length > REPORTED_VIDEOS_MAX) return null;
+  const videos: ReportedVideo[] = [];
+  for (const v of raw as unknown[]) {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+    const keys = Object.keys(v);
+    if (keys.length !== VIDEO_KEYS.length || keys.some((key) => !VIDEO_KEYS.includes(key))) return null;
+    const { readyState, paused, at, decoded } = v as Record<string, unknown>;
+    if (
+      typeof readyState !== 'number' ||
+      !Number.isInteger(readyState) ||
+      readyState < 0 ||
+      readyState > 4 ||
+      typeof paused !== 'boolean' ||
+      typeof at !== 'number' ||
+      !Number.isFinite(at) ||
+      at < 0 ||
+      typeof decoded !== 'number' ||
+      !Number.isInteger(decoded) ||
+      decoded < 0
+    )
+      return null;
+    videos.push({ readyState, paused, at, decoded });
+  }
+  return videos;
+}
+
+/** A page's videos in the log's words (a-heartlog): ready state 2 or more is its first frame, as the page counts it. */
+function videoWords(videos: readonly ReportedVideo[] | null): string {
+  if (videos === null) return 'not known';
+  if (videos.length === 0) return 'none';
+  return videos
+    .map(
+      (v) =>
+        `ready state ${String(v.readyState)}, ${v.paused ? 'paused' : 'playing'} at ${String(v.at)} s, ${
+          v.readyState >= 2 ? 'first frame' : 'no first frame'
+        }, ${String(v.decoded)} decoded`,
+    )
+    .join(' | ');
+}
+
+/** Seconds, to a tenth. */
+function seconds(ms: number): string {
+  return (ms / 1000).toFixed(1);
 }
 
 export interface HeartbeatDeps {
@@ -110,6 +206,12 @@ export interface HeartbeatDeps {
   translated?: boolean;
   /** The e2e tests' shorter graces (DRASHTI_TEST_HEARTBEAT_FAST, never when packaged; review SA4). */
   graces?: { openMs: number; maxMs: number };
+  /**
+   * Measuring only (a-heartlog): a page found behind its show (a change unpainted BEHIND_MS or more at a report), said
+   * once as that ends (it drew again, was restarted, loaded again or closed): how long, and its videos when found and at
+   * the end. Never asked while it is still behind, nor for a page warming up or before its first frame.
+   */
+  behind?(screenId: string, words: string): void;
 }
 
 export class OutputHeartbeat {
@@ -122,12 +224,20 @@ export class OutputHeartbeat {
   private readonly kept = new Set<string>();
   /** When each recent engine revision happened. */
   private readonly revAt = new Map<number, number>();
+  /** When each output's page last said its video had no first frame yet, and the show's revision then (a-watchdog). */
+  private readonly startingAt = new Map<string, { at: number; rev: number }>();
   private checkedAt: number | null = null;
 
   constructor(private readonly deps: HeartbeatDeps) {}
 
   /** An output opened or reloaded: judged again only after the grace. */
   opened(screenId: string): void {
+    this.behindEnds(screenId, 'its page loaded again');
+    this.fresh(screenId);
+  }
+
+  /** Its page as just opened: judged again only after the grace. */
+  private fresh(screenId: string): void {
     this.seen.set(screenId, {
       since: this.deps.now(),
       reportAt: null,
@@ -135,12 +245,31 @@ export class OutputHeartbeat {
       warming: false,
       drewAt: null,
       drew: false,
+      videos: null,
+      behind: null,
     });
+  }
+
+  /** Measuring only (a-heartlog): its time behind its show ends, said once, `how`. */
+  private behindEnds(screenId: string, how: string, s = this.seen.get(screenId)): void {
+    const b = s?.behind;
+    if (!s || !b) return;
+    s.behind = null;
+    this.deps.behind?.(
+      screenId,
+      `was behind its show for ${seconds(this.deps.now() - b.changedAt)} s, then ${how} (found ${seconds(
+        b.foundAt - b.changedAt,
+      )} s after the change, painted revision ${String(b.paintedRev)} of ${String(b.engineRev)}). Its videos when found: ${videoWords(
+        b.videos,
+      )}. At the end: ${videoWords(s.videos)}.`,
+    );
   }
 
   /** Its window closed: one made again for the screen starts afresh, its restarts forgotten. */
   closed(screenId: string): void {
+    this.behindEnds(screenId, 'its window closed');
     this.seen.delete(screenId);
+    this.startingAt.delete(screenId);
     this.restarts.delete(screenId);
     this.kept.delete(screenId);
     this.untell(screenId);
@@ -175,6 +304,16 @@ export class OutputHeartbeat {
     return s ? { since: s.since, reportAt: s.reportAt } : null;
   }
 
+  /**
+   * Its page said its video had no first frame 2 s after it went up (a-watchdog; media:no-frame-yet, only as Main
+   * accepts it: the showing still up): it runs, its picture slow to start. For STARTING_HEARD_MS, until it paints a
+   * revision past the show's now (review11 W62), a change it has not painted is judged at BEHIND_STARTING_MS; its
+   * silence, warming and the rest are judged as before.
+   */
+  starting(screenId: string): void {
+    this.startingAt.set(screenId, { at: this.deps.now(), rev: this.deps.engineRev() });
+  }
+
   /** The engine changed (its revision now). */
   changed(rev: number): void {
     this.revAt.set(rev, this.deps.now());
@@ -189,7 +328,7 @@ export class OutputHeartbeat {
    * An output's 2-second report. One still warming up its GPU (a slow computer can take long past the grace)
    * is running, so alive, but not yet drawing the show: it is not judged behind until it does.
    */
-  report(screenId: string, paintedRev: number, warming = false): void {
+  report(screenId: string, paintedRev: number, warming = false, videos: ReportedVideo[] | null = null): void {
     const now = this.deps.now();
     const s = this.seen.get(screenId) ?? {
       since: now,
@@ -198,11 +337,14 @@ export class OutputHeartbeat {
       warming: false,
       drewAt: null,
       drew: false,
+      videos: null,
+      behind: null,
     };
     const gap = s.reportAt === null ? null : now - s.reportAt;
     s.reportAt = now;
     s.paintedRev = paintedRev;
     s.warming = warming;
+    s.videos = videos;
     this.seen.set(screenId, s);
     // Drawing the show (a23-heartbeat): running, and no change behind by BEHIND_MS or more (one younger is in time,
     // review S3). Its streak starts again after a report that is not, or a gap longer than its limit.
@@ -215,6 +357,17 @@ export class OutputHeartbeat {
       s.drewAt ??= now;
       s.drew = true;
     }
+    // Measuring only (a-heartlog): found behind as why() would judge it (a change unpainted BEHIND_MS or more), and
+    // said once as it draws again; a restart, a reload or its window closing says it otherwise. Nothing is judged here.
+    if (s.behind === null && !warming && late !== null && late >= BEHIND_MS)
+      s.behind = {
+        changedAt: now - late,
+        foundAt: now,
+        paintedRev,
+        engineRev: this.deps.engineRev(),
+        videos,
+      };
+    else if (drawing) this.behindEnds(screenId, 'drew again by itself, seen at its next report', s);
     // Held for the owner (QA23-HEARTBEAT-1, A): one kept as it is is back by itself at its first report drawing the show.
     if (drawing && this.kept.delete(screenId)) this.deps.back?.(screenId);
     // Said to keep restarting: no longer once it has drawn the show and kept reporting for longer than the longest grace
@@ -232,11 +385,16 @@ export class OutputHeartbeat {
     // The main process itself was held up (a stall, the computer asleep): what the outputs did not
     // say meanwhile proves nothing. Every output starts its grace again.
     if (late) {
-      // Not whether it drew the show since its last restart (review SA1): a stall says nothing of that.
+      // Not whether it drew the show since its last restart (review SA1): a stall says nothing of that. Nor whether it
+      // was behind its show, nor its videos (a-heartlog, measuring only).
       for (const [screenId, was] of [...this.seen]) {
-        this.opened(screenId);
+        this.fresh(screenId);
         const s = this.seen.get(screenId);
-        if (s) s.drew = was.drew;
+        if (s) {
+          s.drew = was.drew;
+          s.videos = was.videos;
+          s.behind = was.behind;
+        }
       }
       return;
     }
@@ -253,7 +411,7 @@ export class OutputHeartbeat {
       if (this.kept.has(screenId)) continue;
       const inARow = this.restartsInARow(screenId);
       if (now - s.since < graceAfter(inARow, this.deps.graces?.openMs, this.maxGraceMs)) continue;
-      const reason = this.why(s, now);
+      const reason = this.why(s, now, this.behindLimit(screenId, s, now));
       if (!reason) continue;
       // Held for the owner (QA23-HEARTBEAT-1, A): restarted RESTARTS_TOLD times in a row already and not drawing the show
       // since its last restart (the slow page A is for), it is kept as it is. One that drew and then stopped (a hang a
@@ -266,8 +424,10 @@ export class OutputHeartbeat {
       // Judged: a longer grace while it restarts, the longer the more times in a row (a23-heartbeat).
       const count = inARow + 1;
       this.restarts.set(screenId, { count, at: now });
-      this.opened(screenId);
+      this.fresh(screenId);
       this.deps.stuck(screenId, reason, count);
+      // Measuring only (a-heartlog): said after the restart's own line.
+      this.behindEnds(screenId, 'restarted', s);
       // Restarted again and again (a23-heartbeat): the operator is told, so a hall screen reloading is never silent.
       if (count >= RESTARTS_TOLD) {
         this.toldOf.add(screenId);
@@ -299,13 +459,29 @@ export class OutputHeartbeat {
     return first === null ? null : s.reportAt - first.at;
   }
 
-  private why(s: Seen, now: number): string | null {
+  /**
+   * How long a change may go unpainted (a-watchdog): BEHIND_STARTING_MS within STARTING_HEARD_MS of its page saying its
+   * video had no first frame yet, said by this page (not one before it loaded again), while it has painted nothing past
+   * the show's revision then (review11 W62: painting that revision itself, as on the gate's Mac, is not drawing again);
+   * BEHIND_MS otherwise.
+   */
+  private behindLimit(screenId: string, s: Seen, now: number): number {
+    const word = this.startingAt.get(screenId);
+    return word !== undefined &&
+      word.at >= s.since &&
+      now - word.at < STARTING_HEARD_MS &&
+      s.paintedRev <= word.rev
+      ? BEHIND_STARTING_MS
+      : BEHIND_MS;
+  }
+
+  private why(s: Seen, now: number, behindMs: number): string | null {
     const heardAt = s.reportAt ?? s.since;
     if (now - heardAt > this.staleLimit(s)) return `no report for ${Math.round((now - heardAt) / 1000)} s`;
     if (s.warming) return null;
     // The first change it has not painted, and how long before its last report that came.
     const behind = this.lateBy(s);
-    return behind !== null && behind >= BEHIND_MS
+    return behind !== null && behind >= behindMs
       ? `painted revision ${s.paintedRev} of ${this.deps.engineRev()}, ${Math.round(behind / 1000)} s after the change`
       : null;
   }

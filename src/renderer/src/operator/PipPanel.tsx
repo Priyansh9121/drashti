@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipCorner, PipPlace, PipSize, PipSource } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_SIZES } from '../../../shared/engine/state';
@@ -25,6 +25,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 import { openAddInput, useVideoInputs } from '../video-inputs/video-inputs-store';
 import { dispatch } from './actions';
 import { isKeyboardFocused } from './focus-origin';
+import { SHORT_WINDOW } from './live-stand';
 import { useLiveStanding } from './live-standing';
 import {
   boxLine,
@@ -113,7 +114,8 @@ function Choices<T extends string>({
   firstStop = false,
 }: {
   label: string;
-  choices: readonly { id: T; label: string; picture: ReactNode; description?: string }[];
+  /** `shown`: a shorter word to show (alpha.27 A); `label` stays its name for a screen reader and its tooltip. */
+  choices: readonly { id: T; label: string; shown?: string; picture: ReactNode; description?: string }[];
   value: T | null;
   onChoose: (choice: T) => void;
   testId: string;
@@ -148,7 +150,10 @@ function Choices<T extends string>({
             role="radio"
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, value !== null)}
-            title={c.description}
+            aria-label={c.shown === undefined ? undefined : c.label}
+            title={
+              c.shown === undefined ? c.description : [c.label, c.description].filter(Boolean).join(': ')
+            }
             data-testid={`${testId}-${c.id}`}
             data-pip-first={firstStop && radioTabIndex(on, i, value !== null) === 0 ? '' : undefined}
             disabled={disabled}
@@ -158,12 +163,33 @@ function Choices<T extends string>({
             className={cx(CHOICE, on ? CHOSEN : UNCHOSEN)}
           >
             {c.picture}
-            <span className="min-w-0 truncate">{c.label}</span>
+            <span className="min-w-0 truncate">{c.shown ?? c.label}</span>
           </button>
         );
       })}
     </div>
   );
+}
+
+/**
+ * Whether the window is short (live-stand.ts SHORT_WINDOW): read as each render is made, so in the render that brings
+ * LIVE's verdict (live-standing.ts) the two agree, and heard as the window crosses the line with no verdict changed.
+ */
+function useShortWindow(): boolean {
+  return useSyncExternalStore(hearShortWindow, isShortWindow, () => false);
+}
+
+function hearShortWindow(changed: () => void): () => void {
+  if (typeof matchMedia !== 'function') return () => undefined;
+  const list = matchMedia(SHORT_WINDOW);
+  list.addEventListener('change', changed);
+  return () => {
+    list.removeEventListener('change', changed);
+  };
+}
+
+function isShortWindow(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(SHORT_WINDOW).matches;
 }
 
 /** Whether the box up holds what is chosen. */
@@ -191,48 +217,55 @@ function OnTheScreens({
     <div
       role="status"
       data-testid="pip-panel-on"
-      className="space-y-1.5 rounded-md border-2 border-live-edge bg-panel-2 px-2.5 py-2 forced-colors:border-[Highlight]"
+      // One row (alpha.27 A, the owner's yes to short words): the live dot, what is in the box and where (cut short
+      // here, whole in its tooltip and below in the corner and size chosen), Swap and Take off. Its heading is read, not
+      // shown: the red edge and the dot say it.
+      className="flex items-center gap-1.5 rounded-md border-2 border-live-edge bg-panel-2 px-2 py-1 forced-colors:border-[Highlight]"
     >
-      <p className="flex items-center gap-2 text-sm font-bold">
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full bg-live-edge forced-colors:bg-[Highlight]"
-        />
-        On the screens now
-      </p>
-      <p className="text-xs text-muted" data-testid="pip-panel-on-line">
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 shrink-0 rounded-full bg-live-edge forced-colors:bg-[Highlight]"
+      />
+      <span className="sr-only">On the screens now: </span>
+      <p
+        className="min-w-0 flex-1 truncate text-xs font-bold"
+        data-testid="pip-panel-on-line"
+        title={boxLine(name, box.place, box.swapped)}
+      >
         {boxLine(name, box.place, box.swapped)}
       </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        <Button
-          size="sm"
-          instant
-          icon={ArrowLeftRight}
-          data-testid="pip-panel-swap"
-          data-pip-first=""
-          disabled={practising}
-          onClick={() => void dispatch({ type: 'swapPip' })}
-        >
-          Swap big and small
-        </Button>
-        <Button
-          size="sm"
-          instant
-          // The one thing to do while nothing else is offered; beside Put this in instead, a plain button.
-          variant={alone ? 'primary' : 'secondary'}
-          icon={X}
-          data-testid="pip-section-take-off"
-          aria-label="Take off Picture in Picture"
-          title="Take off Picture in Picture: only the box comes off"
-          disabled={practising}
-          onClick={() => {
-            onTakenOff();
-            void takeOffPip();
-          }}
-        >
-          Take off
-        </Button>
-      </div>
+      <Button
+        size="sm"
+        instant
+        icon={ArrowLeftRight}
+        className="shrink-0"
+        data-testid="pip-panel-swap"
+        data-pip-first=""
+        aria-label="Swap big and small"
+        title="Swap big and small"
+        disabled={practising}
+        onClick={() => void dispatch({ type: 'swapPip' })}
+      >
+        Swap
+      </Button>
+      <Button
+        size="sm"
+        instant
+        // The one thing to do while nothing else is offered; beside Put this in instead, a plain button.
+        variant={alone ? 'primary' : 'secondary'}
+        icon={X}
+        className="shrink-0"
+        data-testid="pip-section-take-off"
+        aria-label="Take off Picture in Picture"
+        title="Take off Picture in Picture: only the box comes off"
+        disabled={practising}
+        onClick={() => {
+          onTakenOff();
+          void takeOffPip();
+        }}
+      >
+        Take off
+      </Button>
     </div>
   );
 }
@@ -257,10 +290,15 @@ export function PipPanel() {
   const [hintDone, setHintDone] = usePersistentState('pip.panelHint', false, isBoolean);
   // When a box went up from here (its first part, with On the screens now, brought into view).
   const [shownAt, setShownAt] = useState(0);
+  // When a tile was chosen here: the first part's height changes with it (Show beside a list or under a line), and LIVE
+  // may stand or give way with it.
+  const [chosenAt, setChosenAt] = useState(0);
   const standing = useLiveStanding();
-  // The drawer's scrollbar's width while LIVE stands, kept free while it does not (pip-panel.ts gutterWhileScrolling).
+  // The drawer's scrollbar's width while LIVE stands, kept free while it does not in a short window (pip-panel.ts
+  // gutterWhileScrolling).
+  const short = useShortWindow();
   const [bar] = useState(() => (typeof document === 'undefined' ? 0 : thinBarWidth(document)));
-  const gutter = gutterWhileScrolling(standing, bar);
+  const gutter = gutterWhileScrolling(standing, short, bar);
   const top = useRef<HTMLDivElement>(null);
   // A button the keyboard goes to once it is drawn, as the one pressed goes (Show on the screens, Take off).
   const focusNext = useRef<string | null>(null);
@@ -298,16 +336,17 @@ export function PipPanel() {
   // Its first part into view, asked for or put up from here just now, and again as LIVE's column lays itself out afresh
   // around it: in a short window, a first part taller than the room under a standing LIVE block makes the whole column
   // scroll instead (data-live-whole, live-stand.ts), and the scroll it carries over would leave it out of sight (CI's
-  // Windows at 1024 × 645: a room of about 190 px, the tiles cut, run 48200991210).
+  // Windows at 1024 × 645: a room of about 190 px, the tiles cut, run 48200991210). After a tile is chosen too, so the
+  // tile just pressed stays in sight if LIVE gives way with the part's new height.
   useEffect(() => {
-    if (Date.now() - Math.max(asked, shownAt) > 2000) return;
+    if (Date.now() - Math.max(asked, shownAt, chosenAt) > 2000) return;
     const frame = requestAnimationFrame(() => {
       top.current?.scrollIntoView({ block: 'nearest' });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [asked, shownAt, standing]);
+  }, [asked, shownAt, chosenAt, standing]);
 
   const media = allMedia.filter(
     (m) => (m.kind === 'image' || m.kind === 'video') && !m.missing && m.unplayable === null,
@@ -335,6 +374,15 @@ export function PipPanel() {
           : null;
   const same = box !== null && source !== null && sameSource(box.source, source);
   const action = panelAction({ up, same, practising, kind, ...counts });
+  // Show on the screens beside which one where that is a list (a camera or a picture), so the first part is a row
+  // shorter and LIVE stands over it in more short windows (alpha.27 A, S/drafts/a28-pip-compact.md). Beside the slides'
+  // line or No camera yet it would squeeze them into many lines: there it stays under them, as before.
+  const listed =
+    (kind === 'input' && inputs !== null && inputs.length > 0) || (kind === 'media' && media.length > 0);
+  const beside = listed && action.button !== null;
+  // The first-time hint, in the line (alpha.27 A): only while Show can be pressed, so a line saying why it cannot is
+  // never hidden behind it; gone after Got it or the first box from here, as before.
+  const hinted = !hintDone && !up && action.enabled;
   const place: PipPlace = box?.place ?? remembered ?? DEFAULT_PIP_PLACE;
 
   const change = (next: Partial<PipPlace>) => {
@@ -361,7 +409,11 @@ export function PipPanel() {
 
   return (
     <div
-      className="space-y-3"
+      // A size container, so its parts stack as before alpha.27 A where it is narrow (under 16 rem: LIVE at its least, 300
+      // px, the panel about 200), and side by side where there is room (at 1280 wide LIVE is 380, the panel about 300).
+      // On this, not its first part: a container is a formatting context of its own, which would keep the first part's
+      // last row's margin inside it and make it taller than LIVE reckons (live-stand.ts).
+      className="@container/pip-panel space-y-3"
       data-testid="pip-panel"
       style={gutter > 0 ? { paddingRight: gutter } : undefined}
     >
@@ -382,15 +434,129 @@ export function PipPanel() {
             focusNext.current = '[data-testid="pip-panel-show"]';
           }}
         />
-        {!hintDone && !up && (
-          <div
-            data-testid="pip-panel-hint"
-            className="flex items-start gap-2 rounded-md border border-accent bg-panel-2 px-2.5 py-1.5 text-xs forced-colors:border-[Highlight]"
-          >
-            <p className="min-w-0 flex-1">
-              Choose what to show small, then press <b>Show on the screens</b>. A corner or a size below moves
-              it.
-            </p>
+        <Choices
+          label="What to show small"
+          choices={PANEL_KINDS.map((k) => {
+            const KindIcon = KIND_ICONS[k.id];
+            return {
+              id: k.id,
+              label: k.label,
+              shown: k.short,
+              description: k.line,
+              picture: <KindIcon size={16} aria-hidden="true" className="shrink-0" />,
+            };
+          })}
+          value={kind}
+          onChoose={(next) => {
+            setPicked(next);
+            setProblem(null);
+            setChosenAt(Date.now());
+          }}
+          testId="pip-panel-kind"
+          // Each icon beside its short word: one short row (alpha.27 A). Where the panel is narrow (LIVE at its least) the
+          // icon above the word, as before: beside it there, "Camera" would not fit.
+          className="grid-cols-3 [&>button]:h-auto [&>button]:min-h-9 [&>button]:justify-center [&>button]:gap-1 [&>button]:px-1 [&>button]:py-1 [&>button>span]:whitespace-normal @max-[16rem]/pip-panel:[&>button]:flex-col @max-[16rem]/pip-panel:[&>button]:gap-0.5"
+          firstStop={!up}
+        />
+        <div
+          data-testid="pip-panel-pick"
+          className={
+            beside
+              ? 'flex items-center gap-2 @max-[16rem]/pip-panel:flex-col @max-[16rem]/pip-panel:items-stretch'
+              : 'space-y-2'
+          }
+        >
+          {/* Which one (always one line, so nothing under it moves as the choice changes). */}
+          <div className="flex min-h-8 min-w-0 flex-1 items-center gap-2 text-xs text-muted">
+            {kind === 'input' &&
+              (inputs === null ? null : inputs.length === 0 ? (
+                <>
+                  <span className="min-w-0 flex-1" data-testid="pip-panel-no-camera">
+                    No camera yet.
+                  </span>
+                  <Button size="sm" icon={Plus} data-testid="pip-panel-add-camera" onClick={openAddInput}>
+                    Add a camera…
+                  </Button>
+                </>
+              ) : (
+                <select
+                  aria-label="Camera"
+                  data-testid="pip-panel-input"
+                  value={input?.id ?? ''}
+                  onChange={(e) => {
+                    setInputId(e.target.value);
+                    letGoAfterPointer(e.target, isKeyboardFocused);
+                  }}
+                  className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+                >
+                  {inputs.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                    </option>
+                  ))}
+                </select>
+              ))}
+            {kind === 'media' && media.length > 0 && (
+              <select
+                aria-label="Picture or video"
+                data-testid="pip-panel-media"
+                value={picture?.id ?? ''}
+                onChange={(e) => {
+                  setMediaId(e.target.value);
+                  letGoAfterPointer(e.target, isKeyboardFocused);
+                }}
+                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+              >
+                {media.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {kind !== null && kind !== 'input' && !(kind === 'media' && media.length > 0) && (
+              <span>{PANEL_KINDS.find((k) => k.id === kind)?.line}</span>
+            )}
+          </div>
+          {action.button !== null && (
+            <Button
+              variant="primary"
+              icon={PictureInPicture2}
+              // Beside a list, its words whole and the list takes what is left (a long camera name is cut in the list,
+              // whole in its menu).
+              className={beside ? 'shrink-0 whitespace-nowrap @max-[16rem]/pip-panel:w-full' : 'w-full'}
+              data-testid="pip-panel-show"
+              aria-describedby={lineId}
+              disabled={!action.enabled}
+              // Busy (sending): pressed once only, and kept focused, so a refusal leaves the keyboard where it was.
+              aria-disabled={busy || undefined}
+              onClick={() => void show()}
+            >
+              {action.button}
+            </Button>
+          )}
+        </div>
+        {/* The line: what Show does or why it cannot be pressed. The first time, while it can be pressed and nothing is up,
+            it says what to do instead, with Got it (alpha.27 A: the hint folded into the line); none while a box is up
+            holding what is chosen (On the screens now says it). Its live region stays in place, empty then, so a line
+            that comes back (another tile chosen, or after Take off) is read out: one arriving already filled often is not
+            (review12). */}
+        <div className={action.line === null ? 'sr-only' : 'flex items-start gap-2'}>
+          <div role="status" className="min-w-0 flex-1">
+            {action.line !== null && (
+              <p id={lineId} data-testid="pip-panel-line" className="text-xs text-muted">
+                {hinted ? (
+                  <span data-testid="pip-panel-hint" className="text-fg">
+                    Choose what to show small, then press <b>Show on the screens</b>. A corner or a size below
+                    moves it.
+                  </span>
+                ) : (
+                  action.line
+                )}
+              </p>
+            )}
+          </div>
+          {hinted && (
             <button
               type="button"
               data-testid="pip-panel-hint-ok"
@@ -401,98 +567,8 @@ export function PipPanel() {
             >
               Got it
             </button>
-          </div>
-        )}
-        <Choices
-          label="What to show small"
-          choices={PANEL_KINDS.map((k) => {
-            const KindIcon = KIND_ICONS[k.id];
-            return {
-              id: k.id,
-              label: k.label,
-              description: k.line,
-              picture: <KindIcon size={16} aria-hidden="true" className="shrink-0" />,
-            };
-          })}
-          value={kind}
-          onChoose={(next) => {
-            setPicked(next);
-            setProblem(null);
-          }}
-          testId="pip-panel-kind"
-          className="grid-cols-3 [&>button]:h-auto [&>button]:min-h-11 [&>button]:flex-col [&>button]:justify-center [&>button]:gap-0.5 [&>button]:px-1 [&>button]:py-1 [&>button]:text-center [&>button>span]:whitespace-normal"
-          firstStop={!up}
-        />
-        {/* Which one (always one line, so nothing under it moves as the choice changes). */}
-        <div className="flex min-h-8 items-center gap-2 text-xs text-muted">
-          {kind === 'input' &&
-            (inputs === null ? null : inputs.length === 0 ? (
-              <>
-                <span className="min-w-0 flex-1" data-testid="pip-panel-no-camera">
-                  No camera yet.
-                </span>
-                <Button size="sm" icon={Plus} data-testid="pip-panel-add-camera" onClick={openAddInput}>
-                  Add a camera…
-                </Button>
-              </>
-            ) : (
-              <select
-                aria-label="Camera"
-                data-testid="pip-panel-input"
-                value={input?.id ?? ''}
-                onChange={(e) => {
-                  setInputId(e.target.value);
-                  letGoAfterPointer(e.target, isKeyboardFocused);
-                }}
-                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
-              >
-                {inputs.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-            ))}
-          {kind === 'media' && media.length > 0 && (
-            <select
-              aria-label="Picture or video"
-              data-testid="pip-panel-media"
-              value={picture?.id ?? ''}
-              onChange={(e) => {
-                setMediaId(e.target.value);
-                letGoAfterPointer(e.target, isKeyboardFocused);
-              }}
-              className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
-            >
-              {media.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {kind !== null && kind !== 'input' && !(kind === 'media' && media.length > 0) && (
-            <span>{PANEL_KINDS.find((k) => k.id === kind)?.line}</span>
           )}
         </div>
-        {action.button !== null && (
-          <Button
-            variant="primary"
-            icon={PictureInPicture2}
-            className="w-full"
-            data-testid="pip-panel-show"
-            aria-describedby={lineId}
-            disabled={!action.enabled}
-            // Busy (sending): pressed once only, and kept focused, so a refusal leaves the keyboard where it was.
-            aria-disabled={busy || undefined}
-            onClick={() => void show()}
-          >
-            {action.button}
-          </Button>
-        )}
-        <p id={lineId} role="status" data-testid="pip-panel-line" className="text-xs text-muted">
-          {action.line}
-        </p>
         {problem && (
           <Notice tone="danger" compact onDismiss={() => setProblem(null)}>
             {problem}

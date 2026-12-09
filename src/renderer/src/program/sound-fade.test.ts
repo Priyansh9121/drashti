@@ -25,6 +25,8 @@ const h = vi.hoisted(() => ({
   delays: [] as { value: number }[],
   /** Each resync (a move the engine sent: a cue's Go), with what its player's ease said just then. */
   resyncs: [] as { key: string; ease: unknown }[],
+  /** Where each resync aimed its player just then (its timing's seek). */
+  aims: [] as { key: string; seek: unknown }[],
 }));
 vi.mock('../audio/sounds', () => ({
   soundsOf: () => h.sounds,
@@ -39,7 +41,10 @@ vi.mock('../render/playback', () => ({
     const key = el.dataset['key'] ?? '';
     h.started.push({ key, el, options });
     return Object.assign(() => undefined, {
-      resync: () => h.resyncs.push({ key, ease: options.ease?.() ?? null }),
+      resync: () => {
+        h.resyncs.push({ key, ease: options.ease?.() ?? null });
+        h.aims.push({ key, seek: options.timing?.().seek });
+      },
     });
   },
 }));
@@ -92,6 +97,7 @@ afterEach(() => {
   h.sounds = [];
   h.started = [];
   h.resyncs = [];
+  h.aims = [];
   h.delays = [];
 });
 
@@ -321,11 +327,15 @@ it('starts a crossfade’s incoming sound at the fade’s own moment, not when a
   ).toBe(true);
   expect(player(red.key).el.dataset['leadMs'], 'the outgoing sound plays on as it was').toBeUndefined();
   expect(player(red.key).options.timing?.().seek).toBeUndefined();
-  // Its lead stays with it: later moves are aimed that far ahead too, its delay unchanged.
+  // The lead is for the Go alone: a later move (Back or Forward 15 s, a marker, the time bar) lets go of
+  // it, aimed at the move itself with no delay (the lead's ruling, 3 Dec 2026, on ui3-help-rail's A/V
+  // review M1).
   vi.advanceTimersByTime(3000);
   h.sounds = [{ ...started(blue, undefined, fade.at), seek: { at: Date.now(), toMs: 4000 } }];
   sound.setOwnSound(true, show);
-  expect(player(blue.key).options.timing?.().seek).toEqual({ at: Date.now() - 120, toMs: 4000 });
+  expect(player(blue.key).options.timing?.().seek).toEqual({ at: Date.now(), toMs: 4000 });
+  expect(player(blue.key).el.dataset['leadMs']).toBeUndefined();
+  expect(h.delays.some((d) => Math.abs(d.value - 0.12) < 1e-9)).toBe(false);
   // A Go that reaches the page after its moment, and a manual Go (no crossfade): started as before, no lead.
   const green = own('generated green', 3000);
   const yellow = prepared('generated yellow', 4000);
@@ -564,4 +574,86 @@ it('the stream’s own sounds close what their re-aims leave by up to 8%, outsid
   // 0.2 s in about 3 s; the hall's sound keeps SOUND_LIMITS. A jump stays only past half a second, as every sound's.
   expect(STREAM_SOUND_LIMITS).toEqual({ jumpOver: SOUND_LIMITS.jumpOver, maxRateChange: 0.08 });
   expect(FADE_SOUND_LIMITS.maxRateChange).toBe(STREAM_SOUND_LIMITS.maxRateChange);
+});
+
+it('a jump on a crossfaded sound lets go of its lead: the stream hears the new place with its picture, not a second of the old (ui3-help-rail’s A/V M1)', async () => {
+  // The lead stayed for the sound's whole life, and only a pause let go of it (R2-M1). After a real crossfade, whose
+  // automatic Go comes a second ahead (QA23-FADE-9), every Back or Forward 15 s, marker or move on the time bar kept the
+  // player aimed a second ahead behind a second's delay. The stream heard the old place's last second over the new
+  // picture, then the new place a second late, for the rest of that video (and in the fade itself, which such a jump
+  // ends so that picture and sound go there together). The Go that sets the lead keeps it, and so do new start or end
+  // points alone (no jump).
+  vi.useFakeTimers();
+  vi.stubGlobal('AudioContext', GeneratedContext);
+  vi.stubGlobal('document', {
+    body: { dataset: {}, append: () => undefined },
+    createElement: () => ({ dataset: {}, remove: () => undefined }),
+  });
+  const { StreamSound } = await import('./sound');
+  const sound = new StreamSound();
+  const show = { layers: {} } as unknown as EngineState;
+  const fade = {
+    id: 'generated cue',
+    from: {
+      kind: 'media',
+      media: 'video',
+      mediaId: 'generated red',
+      startedAt: 1000,
+      loop: true,
+      fit: 'fit',
+    },
+    at: Date.now() + 1000,
+    durationMs: 2000,
+  } as unknown as VideoCrossfade;
+  const red: Sound = {
+    key: 'background:generated red@1000',
+    mediaId: 'generated red',
+    startedAt: 1000,
+    loop: true,
+    volume: 1,
+    kind: 'video',
+  };
+  const blue: Sound = {
+    key: 'background:generated blue@2000',
+    mediaId: 'generated blue',
+    startedAt: 2000,
+    loop: true,
+    volume: 1,
+    kind: 'video',
+    cueId: 'cue blue',
+    prepared: true,
+    seek: { at: Date.now(), toMs: 0, paused: true },
+  };
+  h.sounds = [red, blue];
+  sound.setOwnSound(true, show);
+  const { cueId: _cue, prepared: _prepared, ...playing } = blue;
+  const go = { at: fade.at, toMs: 0 };
+  h.sounds = [
+    { ...red, envelope: { fade, role: 'out' } },
+    { ...playing, seek: go, envelope: { fade, role: 'in' } },
+  ];
+  sound.setOwnSound(true, show);
+  const player = h.started.find((s) => s.key === blue.key);
+  if (!player) throw new Error('No incoming player');
+  const aSecond = () => h.delays.filter((d) => Math.abs(d.value - 1) < 1e-9).length;
+  expect(player.el.dataset['leadMs'], 'its Go set the lead: a second ahead').toBe('1000');
+  expect(aSecond(), 'heard a second later, from the fade’s own moment').toBe(1);
+  // A minute on, new end points alone: no jump, the lead kept.
+  vi.advanceTimersByTime(60_000);
+  const clip = { startMs: 0, endMs: 50_000 };
+  h.sounds = [{ ...playing, seek: go, clip }];
+  sound.setOwnSound(true, show);
+  expect(player.el.dataset['leadMs'], 'new end points alone keep the lead').toBe('1000');
+  expect(aSecond()).toBe(1);
+  // Then the operator presses Forward 15 s: a jump, as the engine sends it.
+  const jump = { at: Date.now(), toMs: 30_000 };
+  h.aims = [];
+  h.sounds = [{ ...playing, seek: jump, clip }];
+  sound.setOwnSound(true, show);
+  expect(h.aims, 'sent to the new place at once, on the engine’s clock, no longer a second ahead').toEqual([
+    { key: blue.key, seek: jump },
+  ]);
+  expect(player.options.timing?.().seek, 'and kept there').toEqual(jump);
+  expect(player.el.dataset['leadMs'], 'its lead let go').toBeUndefined();
+  expect(aSecond(), 'its delay emptied: nothing of the old place is heard over the new picture').toBe(0);
 });

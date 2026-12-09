@@ -76,7 +76,8 @@ const SCAN_SAVE_MS = 30_000;
 /**
  * How long the idle scan rests after a pass of the video list found no video it had not seen (review3/video4k's N3 on
  * N34): that list, up to 10,000 rows, was read every second while idle, long after the scan was done. A video added
- * meanwhile is read within this, or at once when it is first shown or opened (get()).
+ * meanwhile is read within this, at once when it is first shown or opened (get()), or as soon as Main says one landed
+ * (noticed(): an import finished, a conversion's copy was published; the lead's scannow, alpha.27).
  */
 const SCAN_AGAIN_MS = 60_000;
 
@@ -144,6 +145,17 @@ export class ProxyService {
     }, 1000);
     this.timer.unref();
     void this.step();
+  }
+  /**
+   * A video landed (the lead's scannow, alpha.27; plays-anything:138): the idle scan reads the video list at its next
+   * step, not after its minute's rest, so a slow computer checks the video (and prepares its lighter copy) before it is
+   * shown, where before it went up as it was until the minute came round, then said "preparing". A step goes now if
+   * the scan has begun; none before it has (Drashti's first seconds: the first step reads the whole list anyway), and
+   * none beside one going (one video at a time: the next step, a second later, reads the list).
+   */
+  noticed(): void {
+    this.scannedAt = -Infinity;
+    if (this.timer) void this.step();
   }
   private slow(): boolean {
     return slowComputer(this.deps.computer());

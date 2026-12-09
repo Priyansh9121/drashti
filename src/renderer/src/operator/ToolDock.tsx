@@ -37,6 +37,15 @@ export const EMPTY_LINE =
   'mt-1 flex min-h-8 items-center px-3 text-xs text-muted group-has-[[data-testid=tool-steps-up]]/dock:mt-0 group-has-[[data-testid=tool-steps-up]]/dock:min-h-7';
 
 /**
+ * The tool drawer's name as a Tab stop of its own, while LIVE stands (it is the box that scrolls then): the open
+ * tool's, or "No tool open" with its line alone in it; null, not standing (it does not scroll), it is no stop.
+ */
+export function drawerStopName(standing: boolean, selected: ToolId | null): string | null {
+  if (!standing) return null;
+  return selected === null ? 'No tool open' : TOOL_BY_ID[selected].name;
+}
+
+/**
  * Foundation host only. App/Simple/Panel wiring and canonical-store facts have separate release gates.
  * Supplied roots stay keyed/mounted; the matched-root protocol gates their actual bodies and portals.
  */
@@ -73,6 +82,12 @@ export function ToolDock({
   const lastHeaderClosedRoot = useRef<ToolId | null>(null);
   // LiveColumn's verdict, in the render that makes it, so the dock never lays out for the other one (live-standing.ts).
   const standing = useLiveStanding();
+  // Standing, the drawer is the box that scrolls, and always a Tab stop of its own, named, from the render that makes
+  // it so: what it holds may have no stop of its own (no tool open, its line alone, or a part with none), and a box
+  // that scrolls with nothing to focus is one no key can reach (axe's scrollable-region-focusable, B's gate and A's
+  // trials on the Mac at 1024 × 645). Measuring whether it scrolls and what it holds lost a race on CI's Mac (alpha.27,
+  // a-drawerfocus): this asks nothing of the page, so the stop is there whenever it can scroll.
+  const drawerName = drawerStopName(standing, selected);
   const chosen = useSimpleFeatures((s) => s.chosen);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
@@ -223,7 +238,11 @@ export function ToolDock({
         <div
           data-testid="tool-drawer-scroll"
           data-live-whole-box=""
-          className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto' : ''}`}
+          role={drawerName === null ? undefined : 'group'}
+          aria-label={drawerName ?? undefined}
+          tabIndex={drawerName === null ? undefined : 0}
+          // Its focus ring inside its own edge, as the empty panels' boxes: the column round it would cut one drawn out.
+          className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
         >
           {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
             eligible.includes(id) ? (

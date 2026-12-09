@@ -357,10 +357,11 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
             />
           </Field>
         )}
-        {/* Darkening behind the words (Sessions 31–36, SLD-3): none unless chosen. */}
-        <Field label="Darken behind the words" layout="inline">
+        {/* Darkening behind the words (Sessions 31–36, SLD-3): none unless chosen. Its name over it, so the select
+            has the Inspector's width (alpha.27 A, ui-editor12: beside its name it had 72 px for its words, and
+            "A band behind the words" and "The whole picture" were cut). */}
+        <Field label="Darken behind the words">
           <Select
-            className="flex-1"
             data-testid="slide-darken"
             value={slide.darken?.kind ?? 'none'}
             onChange={(e) => {
@@ -662,7 +663,8 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
             change((d) => ({ ...d, loop }));
           }}
         />
-        <p className="text-xs text-faint">
+        {/* text-pretty: "off." was alone on the last line (alpha.27 A, ui-editor12). */}
+        <p className="text-xs text-pretty text-faint">
           After the last slide, the first comes again: by Next and when slides move on by themselves, until
           something else goes up or this is turned off.
         </p>

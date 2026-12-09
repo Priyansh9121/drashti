@@ -23,9 +23,11 @@ import { keepInSight } from './keep-in-sight';
  * below… and Remove. From the keyboard, on a row: F2 edits it, Delete or Backspace removes it (Undo puts it back),
  * Shift+F10 or the Menu key opens its menu. Add item, under the list, adds one at the end.
  *
- * In a narrow column (the list under 15rem: the playlists' least width, as in a 1024-wide window) the three fold into
- * one ⋯, "Actions for item 3", opening that same menu (alpha.27, ui-flows12; the owner's choice for playlist rows):
- * beside three buttons a row's words had ~100 px and broke inside words. It is shown and reached as they are.
+ * In a narrow column (the list under 20rem: the left column as it is in every window, ~192 px at 1024 and ~265-272 px
+ * from 1280 to 1920) the three fold into one ⋯, "Actions for item 3", opening that same menu (alpha.27, ui-flows12;
+ * the owner's choice for playlist rows): beside three buttons a row's words had ~100 px and broke inside words, and in
+ * the left column ~150 px and ran to 3 or 4 lines (docs10; a-flowrows moved the fold from 15rem). It is shown and
+ * reached as they are, and keeps its room, as the playlists' ⋯ does: nothing lies over a row's words.
  */
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
@@ -182,8 +184,9 @@ export function FlowReadList({
           )}
         </div>
       )}
-      {/* Its width, for the rows' buttons: three from 15rem, else one ⋯ (the list is ~192 px in a 1024-wide window, the
-          playlists' least column, and ~272 px in their first one, 300). */}
+      {/* Its width, for the rows' buttons: three from 20rem, else one ⋯ (the list is ~192 px in a 1024-wide window, the
+          playlists' least column, and ~265-272 px in their first one, 300, so the ⋯ there too; the three from a
+          column ~350 px wide). */}
       <ol aria-label="Sabha flow items" className="@container/flow-rows flex flex-col gap-0.5">
         {flow.items.map((item, i) => {
           const line = flowLine(flow, i, 'full');
@@ -251,10 +254,10 @@ export function FlowReadList({
               </button>
               {/* Each 28 px button on the row's first line's middle (alpha.27, ui-flows12): the line's middle is 15 px down
                   the row (its border and py-1, then half its 20 px), so 1 px down (mt-0.5 had them 1 px low). From
-                  15rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too). */}
+                  20rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too). */}
               {edits && (
                 <>
-                  <span className="mt-px hidden shrink-0 gap-0.5 @[15rem]/flow-rows:flex">
+                  <span className="mt-px hidden shrink-0 gap-0.5 @[20rem]/flow-rows:flex">
                     <RowAction
                       icon={Pencil}
                       label={`Edit item ${item.no}…`}
@@ -296,7 +299,7 @@ export function FlowReadList({
                       openMenu(i, menuBelow(button));
                     }}
                     testId="flow-row-more"
-                    className="mt-px @[15rem]/flow-rows:hidden"
+                    className="mt-px @[20rem]/flow-rows:hidden"
                     menu
                   />
                 </>
