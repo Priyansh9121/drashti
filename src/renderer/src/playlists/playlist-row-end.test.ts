@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistNode } from '../../../shared/playlists';
-import { PlaylistPanel } from './PlaylistPanel';
+import { PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
 import { usePlaylists } from './playlist-store';
 import type * as PlaylistStore from './playlist-store';
 
@@ -133,6 +133,18 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
+  it('keeps the chosen row’s end room exactly the buttons’ (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before)', () => {
+    expect(ROW_END_ROOM).toBe('pr-22');
+    const html = markup();
+    for (const { id } of others) {
+      const item = itemOf(html, id);
+      const after = item.slice(item.indexOf('</button>') + '</button>'.length);
+      // Rename, the furthest in: right-[3.75rem], and a small IconButton is h-7 w-7 (28 px): 60 + 28 = 88 = 5.5rem.
+      expect(after, id).toMatch(/<span class="[^"]*\bright-\[3\.75rem\]/u);
+      expect(after, id).toContain('h-7 w-7');
+    }
+  });
+
   it('leaves every other row as alpha.25 drew it: its end padding, one line, the name flex-1, the buttons centred', () => {
     const html = markup();
     for (const { id } of others) {
@@ -140,8 +152,10 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       const row = buttonOf(item);
       const opening = /^<button\b[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(opening), id).toEqual(
-        expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1', 'pr-24']),
+        expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1']),
       );
+      // Rename's, Delete's and ⋯'s room at its end, exactly (alpha.27, the lead's D2).
+      expect(classesOf(opening), id).toContain(ROW_END_ROOM);
       expect(classesOf(opening), id).not.toContain('flex-wrap');
       const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
