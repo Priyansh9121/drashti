@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, useDisplay } from './helpers';
+import { instanceLines } from './log-lines';
+import { hevcAnswerSaid } from './p-deck';
 
 test('every opened show window keeps its sandbox, isolated bridge and strict page policy', async () => {
-  const { app } = await launchApp();
+  // Up to a minute more for the HEVC question's own page to go (below).
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
   try {
     const operator = await operatorPage(app);
     await operatorReady(operator);
@@ -15,6 +19,32 @@ test('every opened show window keeps its sandbox, isolated bridge and strict pag
     await operator.getByRole('button', { name: 'Close screens' }).click();
     await expect.poll(() => app.windows().some((w) => w.url().includes('audio.html'))).toBe(true);
     await expect.poll(() => app.windows().some((w) => w.url().includes('display-copy.html'))).toBe(true);
+    // The HEVC question's own page (convert/hevc-page.ts) is no show window: a blank page in a hidden view, the one page
+    // no window holds, with a stricter policy of its own and no bridge, gone once it has answered. On a slow Mac (B's
+    // gate, an M1 with 3 CPUs) it was still there 18 s in, and was checked as a show window. So the checks wait for Main
+    // to say its answer on HEVC (the page has asked), then for that page to be gone, in Main and in Playwright's list.
+    await expect
+      .poll(() => hevcAnswerSaid(instanceLines(userData).join('\n')), {
+        message: 'Main says its answer on HEVC: the question’s own page has asked',
+        timeout: 60_000,
+      })
+      .not.toBeNull();
+    await expect
+      .poll(
+        async () => {
+          const held = await app.evaluate(({ BrowserWindow, webContents }) => ({
+            views: webContents.getAllWebContents().filter((c) => BrowserWindow.fromWebContents(c) === null)
+              .length,
+            windows: BrowserWindow.getAllWindows().length,
+          }));
+          return { views: held.views, pagesNotWindows: app.windows().length - held.windows };
+        },
+        {
+          message: 'the HEVC question’s own page has gone, and every page left is a show window',
+          timeout: 60_000,
+        },
+      )
+      .toEqual({ views: 0, pagesNotWindows: 0 });
     expect(app.windows().length).toBeGreaterThanOrEqual(4);
     for (const page of app.windows()) {
       const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
