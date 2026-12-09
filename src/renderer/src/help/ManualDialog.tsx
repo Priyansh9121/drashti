@@ -134,7 +134,9 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       closeLabel="Close the manual"
       testId="manual"
       className="h-[min(48rem,100%)]"
-      bodyClassName="flex min-h-0 flex-col gap-3 p-0"
+      // No padding of its own, its toolbar edge to edge (alpha.27, ui-dialogs11): marked ! to win, as px-5 and py-4 come
+      // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).
+      bodyClassName="flex min-h-0 flex-col gap-3 p-0!"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
         <TextInput
