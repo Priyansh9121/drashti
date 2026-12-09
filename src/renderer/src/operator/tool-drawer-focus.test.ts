@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveStanding } from './live-standing';
-import { TOOL_BY_ID } from './live-tools';
 import { ToolDock } from './ToolDock';
 import { createToolDockStore } from './tool-dock-store';
 
@@ -10,8 +9,9 @@ import { createToolDockStore } from './tool-dock-store';
  * While LIVE stands the tool drawer scrolls on its own (overflow-y-auto). With nothing focusable in it (no tool open,
  * only the "Choose a tool" line) a box that scrolls is one no key can reach: axe's scrollable-region-focusable, serious,
  * which B's gate met on the Mac at 1024 × 645 in Pro Mode (time-bar.spec's check of the time bars). It takes the
- * keyboard, with a name, only while it scrolls (ui/scrolls.ts, as the chat's and the empty panels' boxes), and never
- * when the dock is not standing, where it does not scroll. A static render runs no effect, so whether it scrolls is
+ * keyboard, with a name, only while it scrolls (ui/scrolls.ts, as the chat's and the empty panels' boxes), never when
+ * the dock is not standing, where it does not scroll, and never with a tool open: the tool's own stops (its header's
+ * button first) reach it and scroll it, and a stop of its own was one Tab too many (focus-keeper.spec, A's trial5). A static render runs no effect, so whether it scrolls is
  * given here. Placeholder markup only.
  */
 
@@ -53,7 +53,7 @@ describe('the tool drawer while LIVE stands', () => {
     expect(box).toContain('aria-label="No tool open"');
   });
 
-  it('is named by the tool open in it', () => {
+  it('with a tool open is no stop of its own, even while it scrolls: the tool’s own stops reach it', () => {
     const controller = createToolDockStore();
     const detach = controller.attach({
       hasModal: () => false,
@@ -61,7 +61,11 @@ describe('the tool drawer while LIVE stands', () => {
       beforeChange: () => undefined,
     });
     controller.request('timers', 'rail', true);
-    expect(drawer(true, true, controller)).toContain(`aria-label="${TOOL_BY_ID.timers.name}"`);
+    const box = drawer(true, true, controller);
+    expect(box).toContain('overflow-y-auto');
+    expect(box).not.toContain('tabindex');
+    expect(box).not.toContain('role=');
+    expect(box).not.toContain('aria-label');
     detach();
   });
 
