@@ -161,7 +161,9 @@ export function chooseAhead<T extends { url: string; fromMs: number }>(
  * was: a seek to where the engine's time is would be a wait for a frame, the slide going away held meanwhile. Never by
  * the engine's time from the slide's showing, even a moment late (macp9, 9 Dec 2026, deck-show Q57-26): playback reads
  * the engine's time again after this, and a step mounted just under 50 ms late was by then past the 0.05 s it plays
- * from where it is within (playback.ts onMetadata), so sought: one frame of the slide going away on CI's Mac.
+ * from where it is within (playback.ts onMetadata), so sought: one frame of the slide going away on CI's Mac. A step
+ * mounted before the slide's showing (a node screen's estimate of the engine's time a moment behind) has its clock from
+ * the showing, held at that frame until then, never ahead of the other screens (review11 §42, a28-into-a item 11).
  */
 export function firstClipStart(o: {
   deadline: number | null;
@@ -172,7 +174,7 @@ export function firstClipStart(o: {
 }): { seek?: PlaybackSeek; catchUp?: PlaybackCatchUp } {
   if (o.deadline === null) return {};
   if (!o.warmed) return { seek: { at: o.shownAt, toMs: o.fromMs, paused: true } };
-  return playingFrom(o.shownAt, o.fromMs, o.mountedAt);
+  return playingFrom(o.shownAt, o.fromMs, Math.max(o.mountedAt, o.shownAt));
 }
 
 /**
