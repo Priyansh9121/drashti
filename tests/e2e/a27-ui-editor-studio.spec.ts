@@ -431,6 +431,93 @@ test('A: Motion’s “Starts at” and “Lasts” each under the middle of its
   }
 });
 
+/**
+ * Where a paragraph's last line holds a single word: as drawn now, then at each width asked for (the paragraph's own
+ * width set for the measure and put back), so a scrollbar beside it (Windows) or none (Mac) is covered too.
+ */
+function loneLastWord(p: Element, widths: number[]): string[] {
+  const el = p as HTMLElement;
+  const lastLine = (): string[] => {
+    const words: { text: string; top: number }[] = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const text = n.textContent ?? '';
+      const re = /\S+/gu;
+      for (let m = re.exec(text); m; m = re.exec(text)) {
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const rects = range.getClientRects();
+        const box = rects[rects.length - 1];
+        if (box) words.push({ text: m[0], top: Math.round(box.top) });
+      }
+    }
+    const bottom = Math.max(...words.map((w) => w.top));
+    return words.filter((w) => w.top > bottom - 2).map((w) => w.text);
+  };
+  const was = el.style.width;
+  const lone: string[] = [];
+  for (const width of [null, ...widths]) {
+    if (width !== null) el.style.width = `${String(width)}px`;
+    const last = lastLine();
+    if (last.length < 2)
+      lone.push(`${width === null ? 'as drawn' : `${String(width)} px wide`}: “${last.join(' ')}” alone`);
+  }
+  el.style.width = was;
+  return lone;
+}
+
+const span = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+test('A: the Inspector’s Loop note and the studio’s preview note never end on one word alone, as drawn and at any width near it', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Last Line');
+  try {
+    // "…until something else goes up or this is turned / off.": "off." alone at every size of the window.
+    const loop = ed
+      .getByTestId('slide-panel')
+      .locator('p', { hasText: 'After the last slide, the first comes again' });
+    for (const size of [
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1410, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await sizeSlideEditor(app, ed, size);
+      await expect(loop).toBeVisible();
+      expect(
+        await loop.evaluate(loneLastWord, size === CI_WINDOW ? span(200, 320, 1) : []),
+        `the Loop note at ${String(size.width)} × ${String(size.height)}`,
+      ).toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
+  const { app: app2, studio } = await openStudio();
+  try {
+    // "…and changes it on the screens at once if it is / up.": "up." alone at 1410 × 900.
+    const note = studio
+      .getByTestId('lt-studio')
+      .locator('p', { hasText: 'The preview plays it as the screens will' });
+    for (const size of [
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1410, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await sizeStudio(app2, studio, size);
+      await expect(note).toBeVisible();
+      expect(
+        await note.evaluate(loneLastWord, size === CI_WINDOW ? span(280, 1000, 2) : []),
+        `the studio’s preview note at ${String(size.width)} × ${String(size.height)}`,
+      ).toEqual([]);
+    }
+  } finally {
+    await app2.close();
+  }
+});
+
 test('the studio’s preview keeps the screens’ 16:9 at any size of its window, its row and words under it, above the footer: as wide as its area where that fits', async () => {
   test.setTimeout(120_000);
   const { app, studio } = await openStudio();
