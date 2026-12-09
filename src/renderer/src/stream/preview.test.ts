@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * The preview asks for the stream's page once the panel it sits in has arrived (alpha.27, ui-top11; the a28 list's
- * item 5): opening that page starts its graphics warm-up, which on CI's Mac held the Stream panel's slide on its first
- * frame for over half a second (fallback run 48242112638, a27-ui-top-lines:341 read 8 px out). The real usePreview,
- * its effect run as React runs it once mounted (React's two hooks stood in for), in a panel whose slide this test
- * ends.
+ * item 5): opening that page starts its graphics warm-up, the likely cause, not a proven one, of the Stream panel's
+ * slide held on its first frame for over half a second on CI's Mac (fallback run 48242112638, a27-ui-top-lines:341 read
+ * 8 px out). What this pins is the order, not a cure. The real usePreview, its effect run as React runs it once mounted
+ * (React's two hooks stood in for), in a panel whose slide this test ends.
  */
 
 interface Arrival {
@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('the preview opens the stream’s page after its panel has arrived (the a28 list’s item 5)', () => {
-  it('not while the panel slides in, so the stream’s page’s warm-up never holds the slide, and at once when the slide ends', async () => {
+  it('not while the panel slides in, so the stream’s page never opens under the slide, and at once when the slide ends', async () => {
     const { arrival, end } = slide();
     const preview = await mounted(canvasIn([arrival]));
     await settle();
