@@ -30,6 +30,7 @@ import { rowClass } from '../ui/ListRow';
 import { glideHighlight } from '../ui/motion';
 import { EmptyState } from '../ui/States';
 import { useScrolls } from '../ui/scrolls';
+import { Tooltip } from '../ui/Tooltip';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { Truncate } from '../ui/Truncate';
 import { RowDelete, RowRename } from '../ui/RowDelete';
@@ -376,165 +377,175 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             );
             return [
               <li key={node.id} className="group relative flex items-center" data-select-id={node.id}>
-                <button
-                  type="button"
-                  data-testid="playlist-node"
-                  data-kind={node.isFolder ? 'folder' : 'playlist'}
-                  data-playlist-kind={node.kind}
-                  data-node-id={node.id}
-                  data-open={openId === node.id ? 'true' : undefined}
-                  // What it is, in a line (Session 56, item 4), under the pointer and to a screen reader.
-                  title={
-                    node.isFolder
-                      ? WHAT_EACH_IS.folder.line
-                      : node.kind === 'smart'
-                        ? WHAT_EACH_IS.smart.line
-                        : WHAT_EACH_IS.playlist.line
-                  }
-                  aria-expanded={node.isFolder ? open : undefined}
-                  aria-current={selectedNodeId === node.id ? 'true' : undefined}
-                  aria-pressed={many ? markedNodes.includes(node.id) : undefined}
-                  style={indent}
-                  onClick={(e) => {
-                    // Cmd/Ctrl adds one more, Shift a range (Session 44); a plain click opens it.
-                    const mods = { toggle: platform === 'darwin' ? e.metaKey : e.ctrlKey, range: e.shiftKey };
-                    if (mods.toggle || mods.range) {
-                      markNode(
-                        node.id,
-                        mods,
-                        rows.map((r) => r.node.id),
-                      );
-                      return;
+                {/* Its whole name to the keyboard where it ends in "…" (alpha.27, ui-top11's A pass, the lead's M1: the
+                    owner's "show only ⋯" leaves the chosen row's name 44 px at 1024 × 645, "Sab…"). The pointer has its
+                    name's title, and a screen reader its whole name: no row is wide enough for every name. */}
+                <Tooltip content={node.name} describes={false} fill pointer={false} onlyWhen={nameCut}>
+                  <button
+                    type="button"
+                    data-testid="playlist-node"
+                    data-kind={node.isFolder ? 'folder' : 'playlist'}
+                    data-playlist-kind={node.kind}
+                    data-node-id={node.id}
+                    data-open={openId === node.id ? 'true' : undefined}
+                    // What it is, in a line (Session 56, item 4), under the pointer and to a screen reader.
+                    title={
+                      node.isFolder
+                        ? WHAT_EACH_IS.folder.line
+                        : node.kind === 'smart'
+                          ? WHAT_EACH_IS.smart.line
+                          : WHAT_EACH_IS.playlist.line
                     }
-                    usePlaylists.setState({ markedNodes: [node.id], nodeAnchor: node.id });
-                    if (node.isFolder) toggleFolder(node.id);
-                    else void clickPlaylist(node.id);
-                  }}
-                  onContextMenu={(e) => {
-                    openMenu(e, node);
-                  }}
-                  onKeyDown={(e) => {
-                    if (isMenuKey(e)) {
+                    aria-expanded={node.isFolder ? open : undefined}
+                    aria-current={selectedNodeId === node.id ? 'true' : undefined}
+                    aria-pressed={many ? markedNodes.includes(node.id) : undefined}
+                    style={indent}
+                    onClick={(e) => {
+                      // Cmd/Ctrl adds one more, Shift a range (Session 44); a plain click opens it.
+                      const mods = {
+                        toggle: platform === 'darwin' ? e.metaKey : e.ctrlKey,
+                        range: e.shiftKey,
+                      };
+                      if (mods.toggle || mods.range) {
+                        markNode(
+                          node.id,
+                          mods,
+                          rows.map((r) => r.node.id),
+                        );
+                        return;
+                      }
+                      usePlaylists.setState({ markedNodes: [node.id], nodeAnchor: node.id });
+                      if (node.isFolder) toggleFolder(node.id);
+                      else void clickPlaylist(node.id);
+                    }}
+                    onContextMenu={(e) => {
+                      openMenu(e, node);
+                    }}
+                    onKeyDown={(e) => {
+                      if (isMenuKey(e)) {
+                        e.preventDefault();
+                        selectNode(node.id);
+                        setMenu({ at: menuBelow(e.currentTarget), node });
+                        return;
+                      }
+                      if (!isRemoveKey(e, platform)) return;
                       e.preventDefault();
-                      selectNode(node.id);
-                      setMenu({ at: menuBelow(e.currentTarget), node });
-                      return;
-                    }
-                    if (!isRemoveKey(e, platform)) return;
-                    e.preventDefault();
-                    // The chosen ones together, when this is one of them (Session 44).
-                    if (markedNodes.length > 1 && markedNodes.includes(node.id))
-                      requestRemoveNodes(markedNodes);
-                    else requestRemoveNode(node.id);
-                  }}
-                  onDragOver={(e) => {
-                    if (!fromLibrary(e) && !hasFiles(e)) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'copy';
-                    setDropOn(node.id);
-                  }}
-                  onDragLeave={() => {
-                    setDropOn(null);
-                  }}
-                  onDrop={(e) => {
-                    setDropOn(null);
-                    // A library folder owns one playlist for everything dropped or imported into it.
-                    if (node.isFolder) {
-                      if (!hasFiles(e) && !fromLibrary(e)) return;
+                      // The chosen ones together, when this is one of them (Session 44).
+                      if (markedNodes.length > 1 && markedNodes.includes(node.id))
+                        requestRemoveNodes(markedNodes);
+                      else requestRemoveNode(node.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!fromLibrary(e) && !hasFiles(e)) return;
                       e.preventDefault();
-                      e.stopPropagation();
-                      if (hasFiles(e)) void importIntoLibraryFolder(node.id, droppedPaths(e));
-                      else void addToLibraryFolder(node.id, droppedItems(e)).catch(() => undefined);
-                      return;
-                    }
-                    // Files from the Finder or Explorer: imported, then added at its end (Session 26a); a folder, a
-                    // smart playlist following it, at once (Session 56, item 5).
-                    if (hasFiles(e)) {
+                      e.dataTransfer.dropEffect = 'copy';
+                      setDropOn(node.id);
+                    }}
+                    onDragLeave={() => {
+                      setDropOn(null);
+                    }}
+                    onDrop={(e) => {
+                      setDropOn(null);
+                      // A library folder owns one playlist for everything dropped or imported into it.
+                      if (node.isFolder) {
+                        if (!hasFiles(e) && !fromLibrary(e)) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (hasFiles(e)) void importIntoLibraryFolder(node.id, droppedPaths(e));
+                        else void addToLibraryFolder(node.id, droppedItems(e)).catch(() => undefined);
+                        return;
+                      }
+                      // Files from the Finder or Explorer: imported, then added at its end (Session 26a); a folder, a
+                      // smart playlist following it, at once (Session 56, item 5).
+                      if (hasFiles(e)) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void dropFolders(droppedPaths(e), (files) =>
+                          importIntoPlaylist(node.id, null, files),
+                        );
+                        return;
+                      }
+                      if (!fromLibrary(e)) return;
                       e.preventDefault();
-                      e.stopPropagation();
-                      void dropFolders(droppedPaths(e), (files) => importIntoPlaylist(node.id, null, files));
-                      return;
-                    }
-                    if (!fromLibrary(e)) return;
-                    e.preventDefault();
-                    void addFromLibrary(node.id, null, droppedItems(e));
-                  }}
-                  className={cx(
-                    rowClass({
-                      selected: selectedNodeId === node.id,
-                      marked: many && markedNodes.includes(node.id),
-                      dropTarget: dropOn === node.id,
-                    }),
-                    // Room for Rename, Delete and the mouse's ⋯ at the end (Session 26a), and Repeat
-                    // Slides' Start (Session 26d). A Repeat Slides row holds it in its last part
-                    // (REPEAT_ROW_END), not as padding beside its name: where the name would have less than
-                    // 3rem beside it (a narrow column, a folder's depth: a25's narrow "Repeat" name), the room
-                    // wraps to a line of its own under the name and the buttons sit on it (bottom-0.5), so
-                    // the name keeps its line and nothing is ever over it. On one line it is as it was (32 px,
-                    // as wide a name): the 28 px room and the row's 1 px border fill its min-h-8, so it has no
-                    // padding of its own, and a wrapped room keeps a gap-y-0.5 from the name. Every other row
-                    // keeps its end padding and its one line (the owner, 2 Dec 2026: Repeat rows only; a day
-                    // playlist's name may end in "…", QA23-STAGE8-5). That padding is exactly the buttons' room
-                    // since alpha.27 (ui-top11's pass 2, the lead's D2): Rename, Delete and ⋯ are 28 px each from
-                    // 4 px in, so they reach 88 px (pr-22) from the row's end; 96 before (pr-24), whose spare 8 px
-                    // left Simple Mode's "Sabha, 9 Dec 2026" ending in "…" 6 px short at every size.
-                    node.kind === 'repeat'
-                      ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
-                      : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
-                    // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
-                    // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
-                    node.kind !== 'repeat' &&
-                      (selectedNodeId === node.id
-                        ? cx(ROW_END_ROOM, FORCED_END_GAP.chosen)
-                        : cx(MORE_ROOM, FORCED_END_GAP.other)),
-                  )}
-                >
-                  <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
-                    {node.isFolder ? open ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : null}
-                  </span>
-                  <span aria-hidden="true" className="shrink-0 text-muted">
-                    {node.isFolder ? (
-                      <Folder size={15} />
-                    ) : node.kind === 'smart' ? (
-                      <FolderSync size={15} />
-                    ) : node.kind === 'repeat' ? (
-                      <Repeat2 size={15} />
-                    ) : (
-                      <ListMusic size={15} />
-                    )}
-                  </span>
-                  {/* Its name ends in "…" where it does not fit, whole in its title and its row's name (the owner's
-                      QA23-STAGE8-5: Simple Mode's day playlist at 1024 × 645); its test id is the fit check's. */}
-                  <Truncate
-                    text={node.name}
+                      void addFromLibrary(node.id, null, droppedItems(e));
+                    }}
                     className={cx(
-                      node.kind === 'repeat' ? 'flex-[1_1_3rem]' : 'flex-1',
-                      node.isFolder && 'font-medium',
+                      rowClass({
+                        selected: selectedNodeId === node.id,
+                        marked: many && markedNodes.includes(node.id),
+                        dropTarget: dropOn === node.id,
+                      }),
+                      // Room for Rename, Delete and the mouse's ⋯ at the end (Session 26a), and Repeat
+                      // Slides' Start (Session 26d). A Repeat Slides row holds it in its last part
+                      // (REPEAT_ROW_END), not as padding beside its name: where the name would have less than
+                      // 3rem beside it (a narrow column, a folder's depth: a25's narrow "Repeat" name), the room
+                      // wraps to a line of its own under the name and the buttons sit on it (bottom-0.5), so
+                      // the name keeps its line and nothing is ever over it. On one line it is as it was (32 px,
+                      // as wide a name): the 28 px room and the row's 1 px border fill its min-h-8, so it has no
+                      // padding of its own, and a wrapped room keeps a gap-y-0.5 from the name. Every other row
+                      // keeps its end padding and its one line (the owner, 2 Dec 2026: Repeat rows only; a day
+                      // playlist's name may end in "…", QA23-STAGE8-5). That padding is exactly the buttons' room
+                      // since alpha.27 (ui-top11's pass 2, the lead's D2): Rename, Delete and ⋯ are 28 px each from
+                      // 4 px in, so they reach 88 px (pr-22) from the row's end; 96 before (pr-24), whose spare 8 px
+                      // left Simple Mode's "Sabha, 9 Dec 2026" ending in "…" 6 px short at every size.
+                      node.kind === 'repeat'
+                        ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
+                        : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
+                      // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
+                      // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
+                      node.kind !== 'repeat' &&
+                        (selectedNodeId === node.id
+                          ? cx(ROW_END_ROOM, FORCED_END_GAP.chosen)
+                          : cx(MORE_ROOM, FORCED_END_GAP.other)),
                     )}
-                    data-testid="playlist-node-name"
-                  />
-                  {node.kind === 'smart' && <span className="sr-only">, a smart playlist</span>}
-                  {node.kind === 'repeat' && <span className="sr-only">, Repeat Slides</span>}
-                  {node.shared && <SharedMark />}
-                  {node.parentId !== null && (
-                    <span className="sr-only">, in {nameOf.get(node.parentId) ?? 'a folder'}</span>
-                  )}
-                  {node.placeholders > 0 && (
-                    <Badge
-                      tone="warning"
-                      data-testid="node-placeholders"
-                      title={`${plural(node.placeholders, 'item')} not found at import`}
-                    >
-                      {node.placeholders} missing
-                    </Badge>
-                  )}
-                  {!node.isFolder && (
-                    <span className="shrink-0 text-xs text-muted tabular-nums">{node.itemCount}</span>
-                  )}
-                  {node.kind === 'repeat' && (
-                    <span aria-hidden="true" className={REPEAT_ROW_END} data-row-end="" />
-                  )}
-                </button>
+                  >
+                    <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
+                      {node.isFolder ? open ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : null}
+                    </span>
+                    <span aria-hidden="true" className="shrink-0 text-muted">
+                      {node.isFolder ? (
+                        <Folder size={15} />
+                      ) : node.kind === 'smart' ? (
+                        <FolderSync size={15} />
+                      ) : node.kind === 'repeat' ? (
+                        <Repeat2 size={15} />
+                      ) : (
+                        <ListMusic size={15} />
+                      )}
+                    </span>
+                    {/* Its name ends in "…" where it does not fit, whole in its title and its row's name (the owner's
+                        QA23-STAGE8-5: Simple Mode's day playlist at 1024 × 645); its test id is the fit check's. */}
+                    <Truncate
+                      text={node.name}
+                      className={cx(
+                        node.kind === 'repeat' ? 'flex-[1_1_3rem]' : 'flex-1',
+                        node.isFolder && 'font-medium',
+                      )}
+                      data-testid="playlist-node-name"
+                    />
+                    {node.kind === 'smart' && <span className="sr-only">, a smart playlist</span>}
+                    {node.kind === 'repeat' && <span className="sr-only">, Repeat Slides</span>}
+                    {node.shared && <SharedMark />}
+                    {node.parentId !== null && (
+                      <span className="sr-only">, in {nameOf.get(node.parentId) ?? 'a folder'}</span>
+                    )}
+                    {node.placeholders > 0 && (
+                      <Badge
+                        tone="warning"
+                        data-testid="node-placeholders"
+                        title={`${plural(node.placeholders, 'item')} not found at import`}
+                      >
+                        {node.placeholders} missing
+                      </Badge>
+                    )}
+                    {!node.isFolder && (
+                      <span className="shrink-0 text-xs text-muted tabular-nums">{node.itemCount}</span>
+                    )}
+                    {node.kind === 'repeat' && (
+                      <span aria-hidden="true" className={REPEAT_ROW_END} data-row-end="" />
+                    )}
+                  </button>
+                </Tooltip>
                 {/* Repeat Slides: Start, or Stop while it goes round, always shown (Session 26d). */}
                 {node.kind === 'repeat' && <RepeatRowButton playlistId={node.id} name={node.name} />}
                 {/* Rename, and Delete as the Delete key does on the row: shown on the chosen row (Tab stops), and
@@ -633,6 +644,12 @@ export const ROW_END_ROOM = 'pr-22';
  * chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too).
  */
 export const MORE_ROOM = 'pr-8';
+
+/** A row's name ends in "…": wider than its room. */
+const nameCut = (row: HTMLElement | null) => {
+  const name = row?.querySelector('[data-testid="playlist-node-name"]');
+  return name instanceof HTMLElement && name.scrollWidth > name.clientWidth;
+};
 
 /**
  * 4 px more of each in a contrast theme (forced colours), where Rename, Delete and ⋯ are drawn with edges: there a

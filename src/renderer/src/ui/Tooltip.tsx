@@ -57,6 +57,8 @@ export function Tooltip({
   side = 'top',
   describes = true,
   onlyWhen,
+  fill = false,
+  pointer = true,
   children,
 }: {
   content: ReactNode;
@@ -67,8 +69,16 @@ export function Tooltip({
   /**
    * Shown only while this holds: checked as it would show, and again as its element is resized while it is shown
    * (a button's words kept only where there is room, music/play-words.ts: its box changes as they go or come back).
+   * It is given the box around its element (a playlist row's: whether its name ends in "…").
    */
-  onlyWhen?: () => boolean;
+  onlyWhen?: (anchor: HTMLElement | null) => boolean;
+  /** Its element fills the flex row it is in (a list's row, w-full), rather than sitting inline at its own width. */
+  fill?: boolean;
+  /**
+   * Shown under the pointer too (true); false, on keyboard focus only, where the element's own title already shows it
+   * under the pointer (a playlist row's whole name, alpha.27).
+   */
+  pointer?: boolean;
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }) {
   const id = useId();
@@ -96,12 +106,12 @@ export function Tooltip({
   }, []);
   const show = (now: boolean) => {
     clear();
-    if (onlyWhen && !onlyWhen()) return;
+    if (onlyWhen && !onlyWhen(anchor.current)) return;
     if (now) setOpen(true);
     else
       timer.current = window.setTimeout(() => {
         // The row can be resized in the moment before it shows.
-        if (holds.current?.() !== false) setOpen(true);
+        if (holds.current?.(anchor.current) !== false) setOpen(true);
       }, DELAY_MS);
   };
   const hide = useCallback(() => {
@@ -170,7 +180,7 @@ export function Tooltip({
     const node = anchor.current;
     if (!open || !watched || !node) return;
     const resized = new ResizeObserver(() => {
-      if (holds.current?.() === false) hide();
+      if (holds.current?.(anchor.current) === false) hide();
     });
     resized.observe(node);
     return () => {
@@ -211,19 +221,31 @@ export function Tooltip({
   return (
     <span
       ref={anchor}
-      className="inline-flex"
-      onPointerEnter={(e) => {
-        enter(e.clientX, e.clientY);
-      }}
-      onPointerMove={(e) => {
-        if (waiting.current) enter(e.clientX, e.clientY);
-      }}
-      onPointerLeave={() => {
-        waiting.current = false;
-        held.current = false;
-        if (open) linger();
-        else clear();
-      }}
+      className={fill ? 'flex min-w-0 flex-1' : 'inline-flex'}
+      onPointerEnter={
+        pointer
+          ? (e) => {
+              enter(e.clientX, e.clientY);
+            }
+          : undefined
+      }
+      onPointerMove={
+        pointer
+          ? (e) => {
+              if (waiting.current) enter(e.clientX, e.clientY);
+            }
+          : undefined
+      }
+      onPointerLeave={
+        pointer
+          ? () => {
+              waiting.current = false;
+              held.current = false;
+              if (open) linger();
+              else clear();
+            }
+          : undefined
+      }
       onPointerDown={hide}
       onFocus={(e) => {
         if (e.target.matches(':focus-visible')) show(true);
