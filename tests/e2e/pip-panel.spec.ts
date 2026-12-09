@@ -7,10 +7,12 @@ import { pipRect } from '../../src/renderer/src/render/pip';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
 import {
   chooseMenuItem,
+  closeLibrary,
   holdStill,
   importAndGetIds,
   launchApp,
   operatorPage,
+  openLibrary,
   operatorReady,
   outputPage,
   outputReady,
@@ -166,6 +168,13 @@ async function wordsUp(win: Page, count = 4): Promise<string> {
     Array.from({ length: count }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
     { kind: 'cut', durationMs: 0 },
   );
+  // Chosen in the library too, as an operator's would be: with another presentation chosen and not live, Next starts
+  // that one at its first slide instead of going on (operator/actions.ts).
+  const sheet = await openLibrary(win);
+  const row = sheet.getByTestId('presentation-row').filter({ hasText: 'Placeholder panel words' });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await closeLibrary(win);
   await goLive(win, slides, 0);
   await expect.poll(() => slideNow(win)).toBe(0);
   return slides;
@@ -388,7 +397,9 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
 
   // 3. One press: the camera on the hall at the bottom right, Medium.
   await p.show.click();
-  await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'input', inputId });
+  await expect
+    .poll(async () => (await pipNow(win))?.source ?? null)
+    .toMatchObject({ kind: 'input', inputId, name: 'Placeholder camera' });
   expect(await pipNow(win)).toMatchObject({
     swapped: false,
     place: { corner: 'bottom-right', size: 'medium' },
@@ -443,7 +454,7 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.size('large')).toHaveAttribute('aria-checked', 'true');
   await expect(p.nowLine).toHaveText('Placeholder camera · top left, Large');
   // Still the camera: a corner or a size never changes what is in it.
-  expect((await pipNow(win))?.source).toEqual({ kind: 'input', inputId });
+  expect((await pipNow(win))?.source).toMatchObject({ kind: 'input', inputId, name: 'Placeholder camera' });
 
   // 6. Swap big and small, and back.
   await p.swap.click();
@@ -493,7 +504,9 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
   await openFromStrip(win);
   const p = parts(win);
   await p.show.click();
-  await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'input', inputId });
+  await expect
+    .poll(async () => (await pipNow(win))?.source ?? null)
+    .toMatchObject({ kind: 'input', inputId, name: 'Placeholder camera' });
 
   // The slides chosen while the camera is up: the button and its line say what will happen; the hall keeps the camera.
   await p.tile('The slides').click();
