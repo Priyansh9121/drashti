@@ -9,12 +9,14 @@ import { StartHere } from './StartHere';
  * 1024 × 645 is small-window.spec's and first-start.spec's.
  */
 describe('Start here', () => {
-  it('says step 3 in a whole sentence: the first screen shows the audience picture; the next shows the stage', () => {
+  it('says step 3 in a whole sentence: the first extra screen shows the audience picture; the next shows the stage', () => {
     const html = renderToStaticMarkup(createElement(StartHere));
     const steps = html.split('data-testid="start-step"').slice(1);
     expect(steps).toHaveLength(3);
     expect(steps[2]).toContain('The screens set themselves');
-    expect(steps[2]).toContain('The first screen shows the audience picture; the next shows the stage.');
+    expect(steps[2]).toContain(
+      'The first extra screen shows the audience picture; the next shows the stage.',
+    );
     expect(html).not.toContain('the next the stage');
   });
 });
