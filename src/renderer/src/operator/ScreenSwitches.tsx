@@ -90,6 +90,15 @@ export function switchLook(on: boolean): { variant: ButtonVariant; dot: string; 
  */
 export const SWITCH_STILL = 'translate-none! transform-none! transition-none! active:opacity-100!';
 
+/**
+ * Audience and Stage as tall as the group's other buttons (32 px) and with their 12 px inside each end (alpha.27,
+ * ui-top11; their words still the small size), so the room beside them is the group's own: before, 28 px tall with
+ * 8 px, the hairline after Stage On had 11.7 px before it and 15 after, and Screens, Audience and Stage stood 23.9 and
+ * 20.8 px apart where the group's other buttons stand 26. Plain pl/pr, drawn after the small size's own px-2; the
+ * height marked important, as it is the same property as the small size's.
+ */
+export const SWITCH_SIZE = 'h-8! pl-3 pr-3';
+
 function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: string }) {
   const switches = useScreenSwitches((s) => s.switches);
   const known = useScreenSwitches((s) => s.known);
@@ -109,7 +118,7 @@ function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: stri
         disabled={disabled}
         data-testid={`switch-${which}`}
         data-on={on ? 'true' : 'false'}
-        className={SWITCH_STILL}
+        className={cx(SWITCH_STILL, SWITCH_SIZE)}
         onClick={() => void toggleSwitch(which).then(say)}
       >
         <span aria-hidden="true" className={cx('h-1.5 w-1.5 shrink-0 rounded-full', look.dot)} />
