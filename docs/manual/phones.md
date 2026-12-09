@@ -60,6 +60,7 @@
 1. Pair the tablet as a **Stage** device.
 2. Set the tablet never to lock while it shows the stage.
 3. It follows the **Layout** chosen in the **Stage screen** panel.
+4. Tap **Full screen** to hide the browser's bars. The button steps aside after a few seconds, off the clock; a touch brings it back.
 
 ![A tablet as a stage display](../screenshots/tablet-stage-display.png)
 
