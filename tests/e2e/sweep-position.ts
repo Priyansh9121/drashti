@@ -215,6 +215,12 @@ export interface HeardOptions {
    * LIVE answered 9.8 s late); that crossfade is still heard in the recording.
    */
   unasked?: readonly { at: number; durationMs: number; bands: readonly number[] }[];
+  /**
+   * Crossfades the stream's encoder stalled in, each with its two sounds' bands (alpha.28, a-s5cue: S5 does such a
+   * round again, tests/e2e/encoder-stalls.ts). The recording may hold each whole, in part or not at all: passed over in
+   * their order when it holds every one of them or none; when it holds some, which ones can't be told, and that is said.
+   */
+  lost?: readonly { at: number; durationMs: number; bands: readonly number[] }[];
 }
 
 /** A window is read only at this share of the level its sound's gain gives, or more: none of it silent to speak of. */
@@ -292,16 +298,24 @@ export function heardFades(
     const passed = (options.unasked ?? []).filter(
       (u) => [...u.bands].sort((a, b) => a - b).join('+') === pair,
     );
-    if (all.length !== asked + passed.length)
+    const lost = (options.lost ?? []).filter((l) => [...l.bands].sort((a, b) => a - b).join('+') === pair);
+    // The stalled fades the recording holds: all of them, or none (one more stretch each, or none).
+    const held = all.length - asked - passed.length;
+    if (held !== 0 && held !== lost.length)
       return {
         error:
           `the recording shows ${String(all.length)} crossfades of sounds ${pair}, for ${String(asked)} fades asked` +
-          (passed.length > 0 ? ` and ${String(passed.length)} passed over` : ''),
+          (passed.length > 0 ? ` and ${String(passed.length)} passed over` : '') +
+          (lost.length > 0 ? ` and ${String(lost.length)} the stream’s encoder stalled in` : ''),
       };
-    // Its stretch: after the asked fades of these sounds before it, and the passed-over ones that began before it.
+    // Its stretch: after the asked fades of these sounds before it, the passed-over ones that began before it, and the
+    // stalled ones before it when the recording holds them.
     const before = used.get(pair) ?? 0;
     used.set(pair, before + 1);
-    const index = before + passed.filter((u) => u.at < f.at).length;
+    const index =
+      before +
+      passed.filter((u) => u.at < f.at).length +
+      (held > 0 ? lost.filter((l) => l.at < f.at).length : 0);
     const stretch = all[index];
     const outgoing = f.sounds.find((s) => s.role === 'out');
     if (!stretch || !outgoing) return { error: 'a fade without its outgoing sound' };

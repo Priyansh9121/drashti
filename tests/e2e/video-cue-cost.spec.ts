@@ -19,6 +19,14 @@ import {
   type EngineFadeSeen,
 } from './video-cue-helpers';
 import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-position';
+import {
+  ENCODER_STALL_SAID_WITHIN_MS,
+  encoderStalls,
+  stallInFade,
+  stallWords,
+  type EncoderStall,
+} from './encoder-stalls';
+import { logLines } from './log-lines';
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
@@ -300,8 +308,9 @@ test.afterEach(() => {
 
 test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades while a loopback stream encodes, three rotating rounds', async () => {
   const info = test.info();
-  // 180 s, plus room for a round done again after its playlist's own crossfade went first (S5_OVERTAKEN).
-  test.setTimeout(240_000);
+  // 180 s, plus room for a round done again after its playlist's own crossfade went first (S5_OVERTAKEN), and (alpha.28,
+  // a-s5cue) 7 s after each fade for the Stall watch's word and room for a round done again after an encoder stall.
+  test.setTimeout(300_000);
   pHostLine('P1'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const p1Started = Date.now();
   p1Progress = { started: p1Started, streamAt: null, actions: [] };
@@ -701,6 +710,22 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     const classes: { round: number; at: number; classes: Record<string, string> }[] = [
       { round: -1, at: Date.now(), classes: schedulingClasses(decoderProcesses) },
     ];
+    // Round 0's crossfade's trace, started before its round (below), and again before that round done again.
+    const startTrace = () =>
+      app.evaluate(async ({ contentTracing }) => {
+        await contentTracing.startRecording({ included_categories: ['media', 'blink.user_timing'] });
+      });
+    // Drashti's log, where the Stall watch says a stall of the stream's encoder (encoder-stalls.ts).
+    const userData = await app.evaluate(({ app: electron }) => electron.getPath('userData'));
+    // Fades the stream's encoder stalled in, each try set aside and its round done again (alpha.28, a-s5cue).
+    const stalledFades: {
+      round: number;
+      tries: number;
+      at: number;
+      durationMs: number;
+      bands: number[];
+      stall: EncoderStall;
+    }[] = [];
     const streamAt = Date.now();
     const actions: { at: number; round: number; mode: string; action: string; engineAt?: number }[] = [];
     // The same list the case keeps anyway, shared with the P_EVIDENCE_V1 hook above (P1).
@@ -739,9 +764,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           // start takes 3.5-3.9 s on CI's Windows: started after the settle wait (48192643898) or after the cue was
           // ready (996b26d6b, 48216030272) it let the playlist's own crossfade go before Next; and the players' loads
           // it now also holds, a picture or two each before audioOnlyTracks (48200206801), come before the mark.
-          await app.evaluate(async ({ contentTracing }) => {
-            await contentTracing.startRecording({ included_categories: ['media', 'blink.user_timing'] });
-          });
+          await startTrace();
           tracing = true;
         }
         // The playlist crossfades by itself 6 s after its 8 s item starts: the test has those seconds to read the cue
@@ -1028,6 +1051,56 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             };
             actions.push({ at: Date.now(), round, mode, action: 'stream drawing again after the trace' });
           }
+          if (mode === 'crossfade') {
+            // alpha.28 (a-s5cue; held for the owner's yes, as it changes what a round counts): a round counts only if the
+            // stream's encoder gave output through its fade. On a starved CI Windows runner it gave nothing for 5.3 s as
+            // round 2's fade began, and the recording lost that fade while the page's sampler heard both its sounds (run
+            // 48356645230, try 1). The Stall watch says such a stall in Drashti's log once the encoder has been quiet 5 s
+            // (encoder-stalls.ts), so the test waits that long after the fade, its playlist stopped first (its own
+            // crossfade would come 6 s into its item), and reads the log. A stall of 2 s or more overlapping the fade sets
+            // this try aside, as an overtaken one is, its fade passed over in the recording's count (heardFades' `lost`),
+            // and the round is done again, at most twice. A fade with no stall said counts, however its recording reads.
+            const entry = fadeClocks.at(-1);
+            if (!entry) throw new Error('No actual engine crossfade to observe');
+            const counted = entry.fade;
+            await resetToRed();
+            await letTimePass(
+              stream,
+              Math.max(0, counted.at + counted.durationMs + ENCODER_STALL_SAID_WITHIN_MS - Date.now()),
+              'the Stall watch has had time to say a stall of the stream’s encoder in the fade',
+            );
+            const stall = stallInFade(encoderStalls(logLines(userData)), counted);
+            if (stall) {
+              fadeClocks.pop();
+              stalledFades.push({
+                round,
+                tries,
+                at: counted.at,
+                durationMs: counted.durationMs,
+                bands: [ids.indexOf(counted.from.mediaId), ids.indexOf(entry.to.mediaId)],
+                stall,
+              });
+              console.log('S5_ENCODER_STALL ' + JSON.stringify({ round, tries, at: counted.at, ...stall }));
+              actions.push({
+                at: Date.now(),
+                round,
+                mode,
+                action: 'encoder stall in the fade',
+                engineAt: counted.at,
+              });
+              expect(
+                tries,
+                `the round's fade with the stream's encoder giving output, in 3 tries: ${stallWords(stall, counted)}`,
+              ).toBeLessThan(3);
+              if (round === 0) {
+                // Its decode check reads the trace of the try that counts: this one's is set aside, and traced again.
+                traceFiles.pop();
+                await startTrace();
+                tracing = true;
+              }
+              continue attempt;
+            }
+          }
           samples.push({
             round,
             mode: mode === 'cue' ? 'cue Go' : mode,
@@ -1303,10 +1376,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     // A playlist's own crossfade before a round done again: from its first video (band 0) to its second (band 1).
     const heard = heardFades(readSweeps(recording, 48_000, COST_BANDS), heardInputs, {
       unasked: overtakenFades.map((fade) => ({ at: fade.at, durationMs: fade.durationMs, bands: [0, 1] })),
+      // A fade the stream's encoder stalled in (alpha.28, a-s5cue): its round done again, the recording may hold it or not.
+      lost: stalledFades.map((fade) => ({ at: fade.at, durationMs: fade.durationMs, bands: fade.bands })),
     });
     const report = {
       runner,
       overtakenFades,
+      stalledFades,
       traceRecovery,
       system:
         process.platform === 'win32'
