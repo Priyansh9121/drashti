@@ -24,6 +24,7 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  QUIET,
   relaunchApp,
   setUpScreen,
 } from './helpers';
@@ -51,6 +52,14 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  */
 
 const ASK = { DRASHTI_TEST_OPENING: '1' } as const;
+/**
+ * Windowed outputs (a test-only mode: a 944 × 540 window inside the operator window's area, never on top), as P8 and P9
+ * use and every quiet local run already does. On a Mac a full-display output restored over the whole operator window
+ * before that window was ever on screen makes the opening wait for it (alpha.28, a-openshown): that covered start has
+ * its own test (the last here); the tests that set up a screen and start again start uncovered. Their checks are as
+ * before.
+ */
+const WINDOWED = { DRASHTI_WINDOWED_OUTPUTS: '1' } as const;
 /** The whole opening: two seconds. */
 const TWO_SECONDS = OPENING_MS;
 /** The most its sound plays at. */
@@ -165,9 +174,9 @@ test('plays as Drashti starts, over the operator window only, once the hall’s 
     const [photo = ''] = await pictures(win, [['235,235,215', '40,60,110']]);
     await choose(win, photo);
     await setUpScreen(win);
-  });
+  }, WINDOWED);
   // The screens draw at once (no warm-up, a test switch), so it moves as soon as they have.
-  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_SKIP_WARM_UP: '1' });
+  const { app } = await relaunchApp(userData, { ...ASK, ...WINDOWED, DRASHTI_TEST_SKIP_WARM_UP: '1' });
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
@@ -321,13 +330,14 @@ test('while the hall’s screens are still getting ready it never moves: it wait
     const [photo = ''] = await pictures(win, [['235,235,215', '40,60,110']]);
     await choose(win, photo);
     await setUpScreen(win);
-  });
+  }, WINDOWED);
   // The screens' warm-up kept drawn (a test switch): they never draw their first frame here. The motion probe keeps
   // every frame of the operator window from its start (render/motion-probe.ts), so what this test reads is the frame
   // each thing happened at, however late it looks: on CI's Mac the page can be too busy starting to answer a look
   // before the screens' 2 s limit (Session 58: one look came 4.7 s after the opening, its photo there by then).
   const { app } = await relaunchApp(userData, {
     ...ASK,
+    ...WINDOWED,
     DRASHTI_TEST_HOLD_WARM_UP: '1',
     DRASHTI_TEST_MOTION_PROBE: '1',
   });
@@ -455,6 +465,9 @@ test('never after an unexpected stop: the show comes back first, as before', asy
     });
     await setUpScreen(win);
   });
+  // This first start keeps its full-display screen: on CI's one-display Mac it covers the operator window from its
+  // start, so the opening holds, black, waiting for the window to be on screen (alpha.28, a-openshown), and the Escape
+  // below ends it during that wait. Its Mac result proves that path too; on Windows, as before. Every check as before.
   const first = await relaunchApp(userData, ASK);
   const win = await operatorPage(first.app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
@@ -891,7 +904,6 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   // the window's occlusion: it came only as the outputs closed at the quit), while the opening sound's element in it
   // stayed at readyState 0 although Main answered its request: CI's Mac late in a job, where the output was up first
   // (rc1, rc3, rc6 Mac part 2; a-p10open). Every check below, its 10 s poll and its P_EVIDENCE lines are unchanged.
-  const WINDOWED = { DRASHTI_WINDOWED_OUTPUTS: '1' } as const;
   const toneDir = mkdtempSync(join(tmpdir(), 'drashti-opening-tone-'));
   // Six seconds of a placeholder tone: longer than the opening, so its fading out and stopping show.
   const tone = readFileSync(makeTestTone(join(toneDir, 'tone.wav'), { seconds: 6, hz: 440, rate: 48_000 }));
@@ -1059,6 +1071,194 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   expect(readdirSync(join(userData, 'Media', 'opening')).filter((f) => f.endsWith('.wav'))).toEqual([]);
   await expect.poll(() => openingLog(userData).at(-1)).toBe('Opening: its sound was taken out');
   await second.app.close();
+});
+
+/*
+ * A show screen restored over the whole operator window as Drashti starts (alpha.28, a-openshown, the owner's "select
+ * the recommended"; one display, CI's). On a Mac, a window covered from its start never counts as shown (Electron's
+ * 'show' follows its occlusion) and the opening's sound made in it stayed silent (P10: rc1, rc3, rc6), so the opening
+ * holds black, its photo and sound not made, until the window is on screen. On Windows, a start as any other. These
+ * two carry, for that covered start, every check of the two tests above that start again windowed (WINDOWED): the
+ * first test's, from the moment the window is on screen, with its sound heard; and the screens' test's.
+ */
+const WAITS = 'Opening: waits for the operator window to be on screen (a screen covers it)';
+const ON_SCREEN = 'Opening: the operator window is on screen';
+
+/** When the log first said this (ms since 1970, the line's own UTC time), or NaN. */
+function loggedAt(userData: string, text: string): number {
+  const line = logLines(userData).find((l) => l.includes(text));
+  return line === undefined ? Number.NaN : Date.parse(line.slice(0, line.indexOf(' ')));
+}
+
+/**
+ * Drashti started again with its show screen restored over the whole operator window. On the Mac the test shows the
+ * operator window itself once that screen is up over it (a test switch), so the window is covered from its start: the
+ * opening holds black, nothing of it made, and never on that screen, past the screens' two seconds; then the screen
+ * over it is turned off (Uncover the controls) and the window is on screen. `before` runs just before the window
+ * could first prepare the opening (to start noting what follows). On Windows: never a wait.
+ */
+async function coveredStart(
+  userData: string,
+  env: Record<string, string>,
+  before: (win: Page) => Promise<void> = () => Promise.resolve(),
+): Promise<{ app: ElectronApplication; win: Page }> {
+  const mac = process.platform === 'darwin';
+  const { app } = await relaunchApp(userData, {
+    ...ASK,
+    ...env,
+    ...(mac ? { DRASHTI_TEST_SHOW_OPERATOR: 'test' } : {}),
+  });
+  const win = await operatorPage(app);
+  if (!mac) {
+    // Windows counts a covered window as shown, and its sound plays there (P10 passed there): never a wait.
+    await before(win);
+    await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+    expect(openingLog(userData)).not.toContain(WAITS);
+    return { app, win };
+  }
+  const output = await outputPage(app);
+  const screen = await app.browserWindow(output);
+  await expect
+    .poll(() => screen.evaluate((w: BrowserWindow) => w.isVisible() && w.isAlwaysOnTop()), {
+      timeout: 30_000,
+    })
+    .toBe(true);
+  await (
+    await app.browserWindow(win)
+  ).evaluate((w: BrowserWindow) => {
+    w.show();
+  });
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => openingLog(userData)).toContain(WAITS);
+  const player = win.getByTestId('opening');
+  await holdStill(
+    async () =>
+      (await player.getAttribute('data-opening-held')) === 'true' &&
+      (await player.locator('[data-opening-photo]').count()) === 0 &&
+      (await win.locator('audio[data-opening-sound]').count()) === 0,
+    3000,
+    'held black, its photo and sound not made, while the screen covers the window',
+  );
+  // Never on the hall's screen over it.
+  await expect(output.locator('#root')).toBeAttached();
+  await expect(output.getByTestId('opening')).toHaveCount(0);
+  await expect(output.getByTestId('opening-start')).toHaveCount(0);
+  await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+  await before(win);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.screens.uncoverOperator());
+  await expect.poll(() => openingLog(userData)).toContain(ON_SCREEN);
+  return { app, win };
+}
+
+test('on a Mac with one display, a show screen restored over the whole operator window: it holds black, nothing made, until the window is on screen, then plays as any start: one photo, no words, its sound heard gently, ended by itself two seconds on; on Windows at once, as before', async () => {
+  test.skip(QUIET, 'a real full-screen output over the operator window: CI only');
+  test.setTimeout(240_000);
+  const toneDir = mkdtempSync(join(tmpdir(), 'drashti-opening-tone-'));
+  // Six seconds of a placeholder tone: longer than the opening, so its stopping at the two seconds shows.
+  const tone = readFileSync(makeTestTone(join(toneDir, 'tone.wav'), { seconds: 6, hz: 440, rate: 48_000 }));
+  // The pack's photo and sound, and a show screen over the whole operator window.
+  const userData = await startedOnce(async (win, app) => {
+    await setUpScreen(win);
+    await chooseMenuItem(app, 'opening');
+    const dialog = win.getByTestId('opening-dialog');
+    await expect(dialog).toBeVisible();
+    await loadPack(app, win, await packOf(win, { photos: [1], top: { 'sound.wav': tone } }));
+    await expect(dialog.getByTestId('opening-sound')).toContainText('sound.wav', { timeout: 30_000 });
+    await expect(dialog.getByTestId('opening-photo')).toHaveText('1.png', { timeout: 30_000 });
+  });
+  // The screens draw at once (no warm-up, a test switch), so it moves as soon as the window can.
+  let notes: () => Promise<SoundNote[]> = () => Promise.resolve([]);
+  const { app, win } = await coveredStart(userData, { DRASHTI_TEST_SKIP_WARM_UP: '1' }, async (page) => {
+    notes = await noteSound(page);
+  });
+  // From here, the first test's checks (it starts windowed), each as there.
+  const player = win.getByTestId('opening');
+  await expect(player).toHaveAttribute('data-opening-motion', 'full');
+  await expect(player).toHaveAttribute('data-photos', '1');
+  await expect(player.locator('img[data-opening-photo="0"]')).toHaveAttribute(
+    'src',
+    /^drashti-media:\/\/(opening|media)\//u,
+  );
+  // No words, no light passing, no sparkles.
+  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  // Two seconds, every part: the whole has gone into the window by then.
+  await expect.poll(async () => Math.max(0, ...(await endTimes(win)))).toBe(TWO_SECONDS);
+  // Underneath, the window has started: its controls are there and listening.
+  await operatorReady(win);
+  // Never on a hall screen, while it is there (on the Mac, checked while it held: Uncover the controls turned that
+  // screen off).
+  if (process.platform !== 'darwin') {
+    const output = await outputPage(app);
+    await expect(output.locator('#root')).toBeAttached();
+    await expect(output.getByTestId('opening')).toHaveCount(0);
+    await expect(output.getByTestId('opening-start')).toHaveCount(0);
+    await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+  }
+  // Gone by itself once its two seconds are.
+  await expect(opening(win)).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(() => openingLog(userData).join(' | ')).toContain('Opening: ended by itself after');
+  const log = openingLog(userData);
+  expect(log).toContain('Opening: not played (in a test that does not ask for it)');
+  expect(log).toContain('Opening: plays (its photo and sound)');
+  // Two seconds from when it could play (asked for, or, covered, once the window was on screen), with the time it
+  // waited for its photo: never the five it was.
+  const after =
+    process.platform === 'darwin'
+      ? loggedAt(userData, 'Opening: ended by itself after') - loggedAt(userData, ON_SCREEN)
+      : Number(/after (\d+) ms/u.exec(log.at(-1) ?? '')?.[1]);
+  expect(after).toBeGreaterThanOrEqual(TWO_SECONDS);
+  expect(after).toBeLessThan(5000);
+  expect(log.join(' ')).not.toContain('placeholder');
+  // Its sound (the pack test's checks, as it ends by itself here): heard gently, well into its file, and stopped with
+  // the two seconds, its file not played on.
+  const { heard } = heardGently(await notes());
+  expect(Math.max(...heard.map((n) => n.at)), 'played well into its file').toBeGreaterThan(1);
+  expect(Math.max(...heard.map((n) => n.at)), 'stopped as the two seconds ended').toBeLessThan(2.6);
+  await app.close();
+});
+
+test('the same covered start while the hall’s screens are still getting ready: once on screen it waits for them, at most two seconds, then plays still', async () => {
+  test.skip(QUIET, 'a real full-screen output over the operator window: CI only');
+  test.setTimeout(120_000);
+  const userData = await startedOnce(async (win) => {
+    const [photo = ''] = await pictures(win, [['235,235,215', '40,60,110']]);
+    await choose(win, photo);
+    await setUpScreen(win);
+  });
+  // The screens' warm-up kept drawn and the motion probe, as in the screens' test above (it starts windowed).
+  const { app, win } = await coveredStart(userData, {
+    DRASHTI_TEST_HOLD_WARM_UP: '1',
+    DRASHTI_TEST_MOTION_PROBE: '1',
+  });
+  // From here, the screens' test's checks, each as there.
+  const player = win.getByTestId('opening');
+  await expect(player).toHaveAttribute('data-opening-motion', 'still', { timeout: 10_000 });
+  await expect(player).toHaveAttribute('data-opening-held', 'false');
+  await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
+  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  const record: ProbeRead | undefined = await win.evaluate(() =>
+    window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
+  );
+  if (!record) throw new Error('The motion probe kept no record.');
+  const photoStates = record.states['opening-photo'] ?? [];
+  const cameIn = photoStates.findIndex((s) => s.startsWith('1,'));
+  expect(photoStates[0], 'it came with no photo, moving').toBe('0,full');
+  expect(photoStates[cameIn], 'its photo came in only as it went still, at the screens’ limit').toBe(
+    '1,still',
+  );
+  const photoFrame = record.changes['opening-photo']?.[cameIn] ?? -1;
+  const shown = record.changes['opening-shown'] ?? [];
+  const releasedFrame = shown[(record.states['opening-shown'] ?? []).indexOf('false')] ?? -1;
+  expect(releasedFrame, 'it held, black, until then').toBeGreaterThanOrEqual(photoFrame);
+  // Never on a hall screen (on the Mac, checked while it held: Uncover the controls turned that screen off).
+  if (process.platform !== 'darwin') {
+    const output = await outputPage(app);
+    await expect(output.locator('#root')).toBeAttached();
+    await expect(output.getByTestId('opening')).toHaveCount(0);
+    await expect(output.getByTestId('opening-start')).toHaveCount(0);
+  }
+  await expect(opening(win)).toHaveCount(0, { timeout: 15_000 });
+  await app.close();
 });
 
 // ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----

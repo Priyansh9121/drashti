@@ -2,14 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   afterCoverFrame,
   openingHolds,
+  openingPrepares,
   photoWait,
   releasedBy,
   stillAfterHold,
   type FrameWatch,
   type StartFacts,
+  waitToBeSeen,
   watchFrame,
   windowMayStart,
 } from './opening-order';
+import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
 
 /*
  * The order of Drashti's start under the opening (Session 57, item 6). On CI's Mac the window starting underneath took
@@ -29,6 +32,7 @@ const covered: StartFacts = {
   windowWarming: false,
   waitedOut: false,
   startWaitedOut: false,
+  windowUnseen: false,
   ended: false,
 };
 
@@ -203,5 +207,117 @@ describe('the window’s frames before it moves (Session 58)', () => {
   it('a frame read long after it began does not count', () => {
     const frames = even(10).map((f, i) => ({ ...f, late: i === 1 ? 80 : 2 }));
     expect(readyAt(frames)).toBe(2);
+  });
+});
+
+/*
+ * A window covered from its start (alpha.28, a-openshown; the owner's "select the recommended"): on a Mac with one
+ * display, a show screen restored over the whole operator window before that window was ever on screen. A Mac never
+ * counts such a window as shown (Electron's 'show' follows its occlusion), and Chromium left the opening sound's element
+ * in it at readyState 0 although Main answered its request (CI's Mac, P10: rc1, rc3, rc6). So the opening waits for
+ * the window to be on screen before it prepares its photo and sound and moves: OPENING_UNSEEN_HOLD_MS at most.
+ */
+describe('a window covered from its start (a Mac, one display, a show screen restored over it)', () => {
+  const ready = { ...covered, windowOpened: true, windowFrameReady: true };
+
+  it('holds, black, until the window is on screen, past the window’s and the screens’ own limits too', () => {
+    expect(openingHolds({ ...ready, windowUnseen: true })).toBe(true);
+    expect(openingHolds({ ...ready, windowUnseen: true, waitedOut: true, startWaitedOut: true })).toBe(true);
+    expect(openingHolds({ ...ready, windowUnseen: false })).toBe(false);
+  });
+
+  it('prepares neither its photo nor its sound until then, so its sound is made in a window on screen', () => {
+    expect(openingPrepares({ screensWarming: false, waitedOut: false, windowUnseen: true })).toBe(false);
+    expect(openingPrepares({ screensWarming: true, waitedOut: true, windowUnseen: true })).toBe(false);
+    expect(openingPrepares({ screensWarming: false, waitedOut: false, windowUnseen: false })).toBe(true);
+  });
+
+  it('if the window is never on screen, stops waiting after 60 s, not sooner, and then plays as before', () => {
+    expect(OPENING_UNSEEN_HOLD_MS).toBe(60_000);
+    vi.useFakeTimers();
+    const over = vi.fn();
+    const dispose = waitToBeSeen(true, over);
+    try {
+      vi.advanceTimersByTime(59_999);
+      expect(over).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(over).toHaveBeenCalledOnce();
+      // Then windowUnseen is false: every answer is today's (the 768 below), so it plays, its photo and sound made.
+      expect(openingHolds({ ...ready, windowUnseen: false })).toBe(false);
+      expect(openingPrepares({ screensWarming: false, waitedOut: false, windowUnseen: false })).toBe(true);
+    } finally {
+      dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits for nothing, no timer at all, when nothing covers the window', () => {
+    vi.useFakeTimers();
+    const over = vi.fn();
+    const dispose = waitToBeSeen(false, over);
+    try {
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(120_000);
+      expect(over).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops waiting at once when the window comes on screen first', () => {
+    vi.useFakeTimers();
+    const over = vi.fn();
+    const dispose = waitToBeSeen(true, over);
+    try {
+      vi.advanceTimersByTime(3000);
+      dispose();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(120_000);
+      expect(over).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never once it has ended, nor without an opening', () => {
+    expect(openingHolds({ ...ready, windowUnseen: true, ended: true })).toBe(false);
+    expect(openingHolds({ ...ready, windowUnseen: true, plan: 'none' })).toBe(false);
+  });
+
+  // The normal start is exactly as before: nothing covering the window, every answer is the one before a-openshown.
+  it('with nothing covering it, every answer is the one before: no added wait', () => {
+    const before = (f: StartFacts) => {
+      if (f.plan !== 'plays' || f.ended) return false;
+      const screens = f.screensWarming && !f.waitedOut;
+      const starting = !f.startWaitedOut && (!f.windowOpened || f.windowWarming || !f.windowFrameReady);
+      return screens || starting;
+    };
+    const flags = [
+      'covered',
+      'screensWarming',
+      'windowOpened',
+      'windowFrameReady',
+      'windowWarming',
+      'waitedOut',
+      'startWaitedOut',
+      'ended',
+    ] as const;
+    let checked = 0;
+    for (const plan of ['asking', 'none', 'plays'] as const) {
+      for (let bits = 0; bits < 1 << flags.length; bits++) {
+        const f: StartFacts = { ...covered, plan, windowUnseen: false };
+        flags.forEach((name, i) => {
+          f[name] = (bits & (1 << i)) !== 0;
+        });
+        expect(openingHolds(f), JSON.stringify(f)).toBe(before(f));
+        expect(openingPrepares(f), JSON.stringify(f)).toBe(!f.screensWarming || f.waitedOut);
+        expect(windowMayStart(f), JSON.stringify(f)).toBe(
+          f.plan === 'none' || f.ended || (f.plan === 'plays' && f.covered),
+        );
+        checked += 1;
+      }
+    }
+    expect(checked).toBe(3 * 256);
   });
 });
