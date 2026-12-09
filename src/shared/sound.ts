@@ -154,14 +154,14 @@ export function soundGain(
 }
 
 /**
- * What the status bar says of the levels (X33), so the hall is never silent unseen: each kind muted, or at 0 %; '' when
+ * What the status bar says of the levels (X33), so the hall is never silent unseen: each kind muted, or at 0%; '' when
  * every sound can be heard.
  */
 export function silentWords(levels: SoundLevels | undefined): string {
   if (!levels) return '';
   const name: Record<SoundKind, string> = { audio: 'Audio', video: 'Video' };
   const what = SOUND_KINDS.map((kind) =>
-    levels[kind].muted ? 'muted' : cleanLevel(levels[kind].level) === 0 ? 'at 0 %' : null,
+    levels[kind].muted ? 'muted' : cleanLevel(levels[kind].level) === 0 ? 'at 0%' : null,
   );
   const [audio, video] = what;
   if (audio && audio === video) return `Audio and Video ${audio}`;

@@ -339,20 +339,20 @@ describe('the operator’s levels and mutes (X33): Audio’s and Video’s, on t
     expect(plays(sound, aside, at(levels(0.5, 1, { audio: true })))).toBe(0);
   });
 
-  it('the status bar says what cannot be heard: a kind muted, or at 0 % (never silent unseen)', () => {
+  it('the status bar says what cannot be heard: a kind muted, or at 0% (never silent unseen; no space before the %, alpha.27)', () => {
     expect(silentWords(undefined)).toBe('');
     expect(silentWords(FULL_LEVELS)).toBe('');
     expect(silentWords(levels(0.01, 0.5))).toBe('');
     expect(silentWords(levels(0.5, 1, { audio: true }))).toBe('Audio muted');
     expect(silentWords(levels(0.5, 1, { video: true }))).toBe('Video muted');
     expect(silentWords(levels(1, 1, { audio: true, video: true }))).toBe('Audio and Video muted');
-    expect(silentWords(levels(1, 0))).toBe('Video at 0 %');
-    expect(silentWords(levels(0, 1))).toBe('Audio at 0 %');
-    expect(silentWords(levels(0, 0))).toBe('Audio and Video at 0 %');
+    expect(silentWords(levels(1, 0))).toBe('Video at 0%');
+    expect(silentWords(levels(0, 1))).toBe('Audio at 0%');
+    expect(silentWords(levels(0, 0))).toBe('Audio and Video at 0%');
     // Muted says muted, whatever its level.
     expect(silentWords(levels(0, 1, { audio: true }))).toBe('Audio muted');
-    expect(silentWords(levels(1, 0, { audio: true }))).toBe('Audio muted, Video at 0 %');
-    expect(silentWords(levels(0, 1, { video: true }))).toBe('Audio at 0 %, Video muted');
+    expect(silentWords(levels(1, 0, { audio: true }))).toBe('Audio muted, Video at 0%');
+    expect(silentWords(levels(0, 1, { video: true }))).toBe('Audio at 0%, Video muted');
   });
 
   it('a level is kept and sent in whole percent, between 0 and 100 %', () => {

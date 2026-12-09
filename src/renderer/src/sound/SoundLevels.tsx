@@ -79,7 +79,7 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
         step={1}
         value={shown}
         aria-labelledby={`${id}-name`}
-        aria-valuetext={`${String(shown)} %`}
+        aria-valuetext={`${String(shown)}%`}
         data-testid={`sound-level-${kind}-slider`}
         onChange={(e) => {
           const value = Number(e.target.value);
@@ -96,7 +96,7 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
         className="h-6 min-w-16 flex-1 cursor-pointer accent-primary"
       />
       <output htmlFor={`${id}-level`} className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">
-        {`${String(shown)} %`}
+        {`${String(shown)}%`}
       </output>
       <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />
     </div>
