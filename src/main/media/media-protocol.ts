@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { lstat, stat } from 'node:fs/promises';
+import { lstat, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DISPLAY_KEY_PATTERN, MEDIA_ID_PATTERN, MEDIA_SCHEME } from '../../shared/media';
@@ -355,7 +355,7 @@ async function fileFor(
 
 /** A file the library (or the opening) names, relative to the media folder: served only if it is a file inside it. */
 async function inMediaFolder(
-  deps: MediaProtocolDeps,
+  deps: Pick<MediaProtocolDeps, 'mediaDir' | 'warn'>,
   relative: string,
   what: string,
 ): Promise<{ path: string; size: number } | null> {
@@ -372,6 +372,25 @@ async function inMediaFolder(
   }
   const s = await stat(place.path).catch(() => null);
   return s?.isFile() ? { path: place.path, size: s.size } : null;
+}
+
+/**
+ * The opening pack's kept sound read whole, for the operator window's Web Audio (alpha.28, a28-hidden): played from its
+ * own bytes, never by a media element, which a launch's media hold kept silent on CI's Mac (P10). The same file the
+ * scheme serves at opening-sound/<sha256>: only the copy the opening keeps, a file inside the media folder, and
+ * `maxBytes` at most (OPENING_SOUND_MAX_BYTES); null otherwise.
+ */
+export async function openingSoundBytes(
+  sha256: string,
+  deps: Pick<MediaProtocolDeps, 'mediaDir' | 'openingSound' | 'warn'>,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  if (!SHA256.test(sha256)) return null;
+  const relative = deps.openingSound?.(sha256) ?? null;
+  const found = relative ? await inMediaFolder(deps, relative, 'The opening’s sound') : null;
+  if (!found || found.size > maxBytes) return null;
+  const bytes = await readFile(found.path).catch(() => null);
+  return bytes && bytes.length <= maxBytes ? bytes : null;
 }
 
 /** Answer one drashti-media:// request. */

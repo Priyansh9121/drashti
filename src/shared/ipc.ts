@@ -453,6 +453,11 @@ export const IPC = {
     removeSound: 'opening:remove-sound',
     /** A photo's copy at the operator window's size, drawn by the window (as a still is). */
     saveCopy: 'opening:save-copy',
+    /**
+     * The pack's kept sound, its bytes whole, by its sha256 (alpha.28): played by the window's Web Audio from them, never
+     * by a media element a launch's media hold keeps silent (CI's Mac, P10). Null: not the one kept, or none.
+     */
+    sound: 'opening:sound',
     /** main -> operator: a key ended it (main keeps that key from the page and the menu). */
     key: 'opening:key',
     /** main -> operator: every hall screen has drawn its first frame: it may move. */
@@ -1743,6 +1748,7 @@ export interface InvokeContract {
   [IPC.opening.setChoice]: { args: [choice: OpeningChoice]; result: OpeningResult };
   [IPC.opening.loadPack]: { args: []; result: OpeningResult | null };
   [IPC.opening.removeSound]: { args: []; result: OpeningResult };
+  [IPC.opening.sound]: { args: [sha256: string]; result: Uint8Array | null };
   [IPC.opening.saveCopy]: {
     args: [mediaId: string, bytes: Uint8Array];
     result: { ok: true } | { ok: false; message: string };

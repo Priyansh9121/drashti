@@ -203,6 +203,7 @@ const bridge: DrashtiBridge = {
   },
   opening: {
     atStart: () => invoke(IPC.opening.atStart),
+    sound: (sha256) => invoke(IPC.opening.sound, sha256),
     ended: (how, figures) => invoke(IPC.opening.ended, how, figures),
     onEnd: (listener) =>
       on(IPC.opening.key, () => {

@@ -254,6 +254,7 @@ import {
   MEDIA_SCHEME_PRIVILEGES,
   mediaRequestOf,
   openingCopyPath,
+  openingSoundBytes,
 } from './media/media-protocol';
 import { openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
 import { OpeningService } from './opening/opening-service';
@@ -442,6 +443,7 @@ import { spawnEventsWorker } from './events/spawn-worker';
 import { DropFolder } from './import/drop-folder';
 import { DROP_SETTLE_MS } from '../shared/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
+import { OPENING_SOUND_MAX_BYTES } from '../shared/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
@@ -10525,6 +10527,19 @@ function start(): void {
       ? opening.saveCopy(mediaId, bytes)
       : { ok: false as const, message: 'Only the operator window can keep a photo’s copy.' },
   );
+  // The pack's kept sound's bytes for the operator window's Web Audio (alpha.28, a28-hidden): the same file, under the
+  // same checks, as drashti-media://opening-sound/<sha256> serves; never a media element a launch's media hold keeps
+  // silent (CI's Mac, P10). Counted for P10's evidence in tests only, as the scheme's requests were.
+  handle(IPC.opening.sound, (e, sha256) => {
+    if (!fromOperator(e) || typeof sha256 !== 'string') return null;
+    const read = () =>
+      openingSoundBytes(
+        sha256,
+        { mediaDir, openingSound: (sha) => opening.soundFile(sha), warn: (m) => log.warn(m) },
+        OPENING_SOUND_MAX_BYTES,
+      );
+    return openingSoundSeen ? openingSoundSeen.answer(read) : read();
+  });
   // ---- Ready? (Session 55, Part 8, H): read only when pressed, never at start and never the keychain; the files on
   // the disk and the notifications' state are read asynchronously, so nothing here holds up the show ----------------
   const readyDeps: ReadyDeps = {

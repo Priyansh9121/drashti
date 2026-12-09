@@ -431,6 +431,8 @@ export interface DrashtiBridge {
   opening: {
     /** What to play as the window opens, or null (main decides, once). */
     atStart(): Promise<OpeningPlan | null>;
+    /** The pack's kept sound's bytes, by its sha256, for Web Audio (alpha.28); null: not the one kept. */
+    sound(sha256: string): Promise<Uint8Array | null>;
     /** It ended; with the window's figures for it, for the log (Session 58). */
     ended(how: OpeningEnd, figures?: OpeningFigures): Promise<null>;
     /** A key ended it (main kept that key from the show). */
