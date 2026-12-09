@@ -196,12 +196,15 @@ describe('the position sweep read back from a recording', () => {
     for (const role of ['out', 'in'] as const) {
       const s = sound(f, role);
       expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
-      for (const r of s.readings) expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+      for (const r of s.readings)
+        expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
     }
     // A jump so near the ask that no settled seconds follow it: said so, never read across the jump.
     const nearAt = FADE_AT - 300;
     const near = (at: number) => (at < nearAt ? (at - nearAt + 2600) / 1000 : (at - nearAt) / 1000);
-    const result = heardFades(readSweeps(record(10, 3217, scene(inClock, near)), RATE, BANDS), [input(nearAt)]);
+    const result = heardFades(readSweeps(record(10, 3217, scene(inClock, near)), RATE, BANDS), [
+      input(nearAt),
+    ]);
     expect('error' in result ? result.error : '').toMatch(/settled/u);
   });
 

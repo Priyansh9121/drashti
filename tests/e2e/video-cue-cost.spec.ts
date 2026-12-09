@@ -35,6 +35,11 @@ const FADE_CLOSED_AFTER_MS = 1500;
 const FADE_CLOSED_WITHIN_MS = 50;
 /** The most a stream sound may be off its clock at any moment of a fade (the owner: "up to ~0.1 s"). */
 const FADE_MOST_OFF_MS = 100;
+/**
+ * How long the outgoing sound plays in step on its clock before Next (ms): its settled seconds, which anchor the
+ * recording's clock (QA23-FADE-9, sweep-position's heardFades) from this long before Next.
+ */
+const OUTGOING_STEADY_MS = 1000;
 
 /**
  * QA22-FADE-1 (the owner: "Correct by speed"): each of a fade's two stream sounds, how far it was from its own clock
@@ -607,8 +612,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     await Promise.all([hall, win, stream].map((page) => page.evaluate(watchPictureJumps, undefined)));
     await Promise.all([hall, win, stream].map((page) => page.evaluate(installPictureSeekProbe, undefined)));
     await Promise.all([hall, win, stream].map(pictureJumpWatch));
-    const fadeClocks: { askedAt: number; fade: VideoCrossfade; to: PlaybackClock & { mediaId: string } }[] =
-      [];
+    const fadeClocks: {
+      askedAt: number;
+      /** From when the outgoing sound played in step on its clock before Next: where its settled seconds may begin. */
+      steadyFrom: number | null;
+      fade: VideoCrossfade;
+      to: PlaybackClock & { mediaId: string };
+    }[] = [];
     const decoderProcesses = await app.evaluate(
       ({ BrowserWindow }, pages) =>
         pages.map(({ role, url }) => ({
@@ -659,6 +669,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         // The outgoing sound's clock and the fade's length before the crossfade (QA22-FADE-1's offsets).
         let fadeBefore: Awaited<ReturnType<typeof snapshot>> | null = null;
         let crossfadeFacts: Record<string, unknown> = {};
+        // From when the outgoing sound played in step on its clock, unbroken, before Next: its settled seconds' start.
+        let steadyFrom: number | null = null;
         if (mode === 'crossfade') {
           await dispatch(win, { type: 'playItem', playlistId: playlist.id, itemId: playlist.first });
           await cueReady(win);
@@ -668,7 +680,10 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           // began only ~3 s before, and on CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one,
           // so it came into a fade 1.5 s off and jumped there (a22-fade-1124-103850-84601). The wait ends a second
           // before the playlist's own crossfade would start by itself; settled or not, Next then crossfades and the
-          // fade's own sound is judged as before (`settled` in the report).
+          // fade's own sound is judged as before (`settled` in the report). CI's Mac (S5's third crossfade, rc3 and
+          // rc4): it also stays in step OUTGOING_STEADY_MS, unbroken, before Next, the settled seconds that anchor the
+          // recording. That round's reset moved the same background 2.6 s back to 0 only 0.2-0.5 s before Next: in step
+          // at once, its seconds before the jump, on its old clock, anchored the recording 67 ms or 2.6 s off.
           const outgoing = fadeBefore.layers.background;
           if (outgoing?.kind !== 'media') throw new Error('No outgoing video before the crossfade');
           const outgoingClock: PlaybackClock = {
@@ -679,6 +694,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           };
           const by = (fadeBefore.videoCue?.automatic?.at ?? Date.now()) - 1000;
           let settled = false;
+          // Its first reading in step, counted again from any reading out of it.
+          const steady: { since: number | null } = { since: null };
           try {
             await expect
               .poll(
@@ -698,10 +715,18 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
                     },
                     `background:${outgoing.mediaId}@${String(outgoing.startedAt)}`,
                   );
-                  if (!seen || seen.seeking || seen.paused || !(seen.duration > 0)) return false;
+                  if (!seen || seen.seeking || seen.paused || !(seen.duration > 0)) {
+                    steady.since = null;
+                    return false;
+                  }
                   const { start, end } = playbackBounds(outgoingClock.clip, seen.duration);
                   const expected = playbackPosition(outgoingClock, seen.duration, seen.t);
-                  return Math.abs(playbackOffset(seen.at, expected, end - start, outgoingClock.loop)) < 0.05;
+                  if (Math.abs(playbackOffset(seen.at, expected, end - start, outgoingClock.loop)) >= 0.05) {
+                    steady.since = null;
+                    return false;
+                  }
+                  steady.since ??= seen.t;
+                  return seen.t - steady.since >= OUTGOING_STEADY_MS;
                 },
                 { timeout: Math.max(1, by - Date.now()) },
               )
@@ -710,6 +735,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           } catch {
             // Not settled in time: crossfaded as it is, and judged as it is.
           }
+          // Never in step: its settled seconds from its clock's own last change (its reset's jump, or its start).
+          steadyFrom = steady.since ?? outgoing.seek?.at ?? outgoing.startedAt;
           actions.push({
             at: Date.now(),
             round,
@@ -774,6 +801,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           )
             fadeClocks.push({
               askedAt,
+              steadyFrom,
               fade: { id: fade?.id ?? '', from: { ...from, media: 'video' }, at: to.seek.at, durationMs },
               to,
             });
@@ -1071,7 +1099,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         },
       };
     };
-    const heardInputs: FadeInput[] = fadeClocks.map(({ askedAt, fade, to }) => {
+    const heardInputs: FadeInput[] = fadeClocks.map(({ askedAt, steadyFrom: polled, fade, to }) => {
       const from: PlaybackClock & { mediaId: string } = {
         startedAt: fade.from.startedAt,
         loop: fade.from.loop,
@@ -1079,6 +1107,15 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         seek: fade.from.seek,
         mediaId: fade.from.mediaId,
       };
+      const key = `background:${from.mediaId}@${String(from.startedAt)}`;
+      // And after its own last jump the page recorded (s5SoundJumps): one between two of the settle wait's readings,
+      // up to a second apart, would lie inside the seconds both medians read (a Windows correction 0.75 s before Next).
+      const steadyFrom = Math.max(
+        polled ?? -Infinity,
+        ...streamSoundJumps
+          .filter((jump) => jump.key === key && jump.at <= askedAt - 100)
+          .map((jump) => jump.at),
+      );
       return {
         askedAt,
         at: fade.at,
@@ -1086,11 +1123,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         sounds: [heardSound('out', from), heardSound('in', to)],
         settledMs: sampledMedian(
           soundSteps,
-          `background:${from.mediaId}@${String(from.startedAt)}`,
+          key,
           from,
-          askedAt - 1000,
+          Math.max(askedAt - OUTGOING_STEADY_MS, steadyFrom),
           askedAt - 100,
         ),
+        ...(Number.isFinite(steadyFrom) ? { steadyFrom } : {}),
       };
     });
     const heard = heardFades(readSweeps(recording, 48_000, COST_BANDS), heardInputs);
