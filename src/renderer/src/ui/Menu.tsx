@@ -286,7 +286,11 @@ export function MenuButton({
       return;
     }
     const box = e.currentTarget.getBoundingClientRect();
-    setAt({ x: box.right - 192, y: box.bottom + 4 });
+    // Its right edge under the button's (the menu is at least 192 px wide), unless that would take it past the
+    // window's left edge: then from the button's left edge (alpha.27, ui-centre11 a-library: the Library's Import…,
+    // first in its row, had its menu kept 4 px inside the window instead, under neither of its edges).
+    const right = box.right - 192;
+    setAt({ x: right < 4 ? box.left : right, y: box.bottom + 4 });
   };
   const common = {
     'aria-haspopup': 'menu' as const,
