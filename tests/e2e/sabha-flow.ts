@@ -131,7 +131,8 @@ const ROW_MENU_ITEM = { edit: 'Edit…', add: 'Add item below…', remove: 'Remo
 
 /**
  * A row's Edit, Add item below or Remove, by the mouse: its own button where the list is wide, else its ⋯ menu's item
- * (alpha.27, ui-flows12: under 15rem, as in a 1024-wide window, the three fold into one ⋯). Says which way it went.
+ * (alpha.27, ui-flows12; a-flowrows: under 20rem, the left column at its usual width, the three fold into one ⋯). Says
+ * which way it went.
  */
 export async function rowAction(
   win: Page,
