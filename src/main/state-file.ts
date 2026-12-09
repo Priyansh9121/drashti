@@ -120,8 +120,11 @@ const heldForAMoment = (error: unknown) =>
   process.platform === 'win32' &&
   ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '');
 
-/** `step`, tried again after each of LOCK_WAITS_MS while a Windows lock holds it (on Main's thread: it waits there). */
-function throughLock(step: () => void): void {
+/**
+ * `step`, tried again after each of LOCK_WAITS_MS while a Windows lock holds it (on Main's thread: it waits there; the
+ * chat logs' last lines at quit too, chat-logs.ts flush).
+ */
+export function throughLock(step: () => void): void {
   for (const ms of LOCK_WAITS_MS) {
     try {
       step();
