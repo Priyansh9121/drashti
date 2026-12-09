@@ -25,7 +25,7 @@ import type { Size } from '../../../shared/scaling';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
-import { liftGlideFor, liftGlideOffset, liftGlideTransform, reducedMotion, useLiftGlide } from './lift-glide';
+import { liftGlideFor, liftGlideOffset, liftGlideTransform, useLiftGlide } from './lift-glide';
 import { detectLang } from '../../../shared/text-runs';
 import { textLang } from './lang';
 
@@ -275,7 +275,7 @@ export function LowerThirdView({
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
   const own = shown ? (canvas.height * shown.look.bottom) / 100 : 0;
   const bottom = Math.max(own, lift);
-  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt, reduced: reducedMotion() }) : null;
+  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt }) : null;
   useLiftGlide(rootRef, glide);
   // Frame by frame from the engine's clock, while it moves (and, with a moving background, while it is up). At the
   // frame its in or out is over, drawn again at once, still (or gone), before that frame is shown. Started and
