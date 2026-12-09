@@ -28,15 +28,34 @@ const frames = (win: Page) =>
   );
 
 /**
- * A box from the gap between a list's first two rows (an empty place) to its third row's middle, held there, the
- * pointer then stirring a pixel at a time with each move drawn: the list where it was, and the same rows chosen,
- * at each move. Let go, the bar above the list shows how many. `said` is the list's own "… chosen" status line.
+ * A box from the gap between a list's first two rows (an empty place) to its third row's middle, or, `fromEdge`, from
+ * the list's own left and top room (as select-many :52's) to its second row's middle, held there, the pointer then
+ * stirring a pixel at a time with each move drawn: the list where it was, and the same rows chosen, at each move. Let
+ * go, the bar above the list shows how many. `said` is the list's own "… chosen" status line.
  */
-async function heldBoxKeepsTheList(win: Page, list: Locator, said: Locator, noun: string, where: string) {
+async function heldBoxKeepsTheList(
+  win: Page,
+  list: Locator,
+  said: Locator,
+  noun: string,
+  where: string,
+  fromEdge = false,
+) {
   const rows = list.locator('[data-select-id]');
   await expect(rows.nth(2)).toBeVisible();
   await list.scrollIntoViewIfNeeded();
-  await frames(win);
+  // Its rows still before the box (a list just opened may still be arriving): the third where it was a frame before.
+  await expect
+    .poll(
+      async () => {
+        const was = await rows.nth(2).boundingBox();
+        await frames(win);
+        const now = await rows.nth(2).boundingBox();
+        return was && now ? Math.abs(now.x - was.x) + Math.abs(now.y - was.y) : Number.NaN;
+      },
+      { message: `${where}: its rows still before the box` },
+    )
+    .toBe(0);
   const [listBox, first, second, third] = await Promise.all([
     list.boundingBox(),
     rows.nth(0).boundingBox(),
@@ -46,9 +65,9 @@ async function heldBoxKeepsTheList(win: Page, list: Locator, said: Locator, noun
   if (!listBox || !first || !second || !third) throw new Error(`${where}: the list or its first three rows`);
   const chosen = async () => Number.parseInt((await said.textContent()) ?? '', 10) || 0;
   expect(await chosen(), `${where}: none chosen as it starts`).toBe(0);
-  const x = first.x + 30;
-  const y = third.y + third.height / 2;
-  await win.mouse.move(x, (first.y + first.height + second.y) / 2);
+  const x = fromEdge ? listBox.x + 5 : first.x + 30;
+  const y = fromEdge ? second.y + second.height / 2 : third.y + third.height / 2;
+  await win.mouse.move(x, fromEdge ? listBox.y + 6 : (first.y + first.height + second.y) / 2);
   await win.mouse.down();
   await win.mouse.move(x + 20, y, { steps: 10 });
   await expect(win.getByTestId('select-box')).toHaveCount(1);
@@ -66,7 +85,11 @@ async function heldBoxKeepsTheList(win: Page, list: Locator, said: Locator, noun
     if (i === 1) held = now;
     expect(now, `${where}: the same rows chosen under the held box (move ${String(i)})`).toBe(held);
   }
-  expect(held, `${where}: the box chose the rows it reached`).toBeGreaterThanOrEqual(2);
+  const marked = await list.locator('[data-marked="true"]').count();
+  expect(
+    held,
+    `${where}: the box chose the rows it reached (rows marked: ${String(marked)})`,
+  ).toBeGreaterThanOrEqual(2);
   await win.mouse.up();
   await expect(win.getByTestId('select-box')).toHaveCount(0);
   await expect(said).toHaveText(`${String(held)} ${noun} chosen`);
@@ -114,7 +137,15 @@ test('an open playlist’s items: a box held over two never moves the list under
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder steady sabha' }).click();
   const section = win.getByTestId('open-playlist');
   const list = section.getByTestId('playlist-items');
-  await heldBoxKeepsTheList(win, list, section.getByTestId('chosen-said'), 'items', 'the open playlist');
+  // From the list's left and top room, as select-many :52's box (its rows fill the list's width between their gaps).
+  await heldBoxKeepsTheList(
+    win,
+    list,
+    section.getByTestId('chosen-said'),
+    'items',
+    'the open playlist',
+    true,
+  );
   await expect(section.getByTestId('chosen-bar')).toBeVisible();
   await app.close();
 });
