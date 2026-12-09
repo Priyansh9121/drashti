@@ -53,6 +53,7 @@ import { networkPreviews } from '../previews';
 import { tap, useTapNotice } from '../taps';
 import { DeviceViewer } from '../viewer/DeviceViewer';
 import { LookCloser, LookOverlay, LookThrough } from '../viewer/LookCloser';
+import { slideTitle } from '../viewer/pages';
 import { type RemoteTab, setNotesOpen, startRemote, useRemote, type Viewing } from './remote-store';
 import { ClockStyleContext } from '../../render/clock-style';
 import { namedBackground } from '../../render/named-background';
@@ -541,8 +542,8 @@ function SlideThumb({
             style={{ background: s.group.color ?? '#4b5563' }}
           />
           {/* Whole, on two lines where it must (alpha.21, the fit pass: beside LIVE a phone's tile cut "1 · Verse 1"). */}
-          <span className="min-w-0 flex-1 break-words text-fg">
-            {s.position + 1} · {s.slide.label || s.group.name}
+          <span className="min-w-0 flex-1 break-words text-fg" data-testid="remote-slide-caption">
+            {slideTitle(s)}
           </span>
           {live && <LiveBadge />}
         </span>
