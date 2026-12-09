@@ -81,7 +81,9 @@
 7. **Chat logs** opens the folder of the chat logs: a plain-text file a day, every message with its time and sender, and who deleted one and when.
 8. A new message from someone else pops up for about 10 seconds over the middle of the window. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
 
-![The Phones panel](../screenshots/phones-panel.png)
+![The Chat section under LIVE: a phone’s messages and the operator’s reply, with Chat logs beside Clear chat](../screenshots/chat-section.png)
+
+![A message’s Delete, asked first: Delete this message for everyone?](../screenshots/chat-delete.png)
 
 ## Files from phones
 

@@ -34,6 +34,8 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 
 MP3 uses the ordinary playlist that was open when **Download** was pressed; with no ordinary playlist open, Drashti makes one named after the download. From **Audio**, YouTube uses MP3 and the sound goes into its Audio playlist. Dropbox keeps the shared file’s original type, and an Audio import keeps its Audio destination.
 
+![From a Link…: a placeholder YouTube link with MP3 audio and Best chosen](../screenshots/import-link-youtube-explicit-mp3-best.png)
+
 If Drashti asks for a fresh download after an interrupted conversion, try downloading again. If a notice says a file may remain in **Save in**, check that folder before trying again. Existing files are kept.
 
 ![From a Link…: a placeholder YouTube link pasted](../screenshots/import-link-youtube.png)

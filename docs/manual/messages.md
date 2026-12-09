@@ -15,7 +15,7 @@
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
 
-![Help for Messages](../screenshots/what-is-this.png)
+![The Messages window, a message up on the hall’s screens](../screenshots/messages-window.png)
 
 ## A message's look
 
@@ -45,7 +45,7 @@
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+![The Timers window, a countdown going](../screenshots/timers-window.png)
 
 ## A timer for the audience
 

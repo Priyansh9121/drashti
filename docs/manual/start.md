@@ -77,7 +77,7 @@ The status bar stays in one row. In a narrow window its screens summary shows th
 3. Click the screens' line (for example "3 screens showing") to open the screens dashboard.
 4. Press **Turn on** beside **Audience off** or **Stage off** to bring those screens back.
 
-![The bottom of the window: the show controls and the status bar](../screenshots/operator-1280x720.png)
+![The bottom of the window: the show controls, Picture in Picture and Lower Thirds, and the status bar](../screenshots/bottom-strip.png)
 
 ## Using this manual
 

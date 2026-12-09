@@ -52,12 +52,18 @@ extraResources:
       - screenshots/access-offline.png
       - screenshots/access-revoke.png
       - screenshots/access-stopped.png
+      - screenshots/add-video-dialog.png
       - screenshots/appearance-window.png
+      - screenshots/audio-save-m4a.png
+      - screenshots/audio-trim-dialog.png
+      - screenshots/bottom-strip.png
       - screenshots/calendar-dialog.png
       - screenshots/captions-gujarati-trial.png
       - screenshots/captions-off.png
       - screenshots/captions-program.png
       - screenshots/captions-stage.png
+      - screenshots/chat-delete.png
+      - screenshots/chat-section.png
       - screenshots/convert-media-list-done.png
       - screenshots/convert-media-list.png
       - screenshots/deck-live-click.png
@@ -78,6 +84,7 @@ extraResources:
       - screenshots/first-start-welcome.png
       - screenshots/import-link-dropbox.png
       - screenshots/import-link-report.png
+      - screenshots/import-link-youtube-explicit-mp3-best.png
       - screenshots/import-link-youtube-saved.png
       - screenshots/import-link-youtube.png
       - screenshots/keep-changes.png
@@ -112,6 +119,7 @@ extraResources:
       - screenshots/manual-youtube.png
       - screenshots/marker-jumps.png
       - screenshots/markers-dialog.png
+      - screenshots/messages-window.png
       - screenshots/midi-dialog.png
       - screenshots/music-bar.png
       - screenshots/music-panel.png
@@ -139,10 +147,14 @@ extraResources:
       - screenshots/picture-editor.png
       - screenshots/playlist-cards.png
       - screenshots/playlist-up-down.png
+      - screenshots/playlist-view-grid.png
+      - screenshots/playlist-view-menu.png
       - screenshots/practice-show.png
       - screenshots/quick-bar.png
       - screenshots/ready.png
       - screenshots/repeat-slides-1280x720.png
+      - screenshots/sabha-flow-item.png
+      - screenshots/sabha-flow-menu.png
       - screenshots/scheduled-backups.png
       - screenshots/screen-stopped-notice.png
       - screenshots/screens-cards-1280x720.png
@@ -171,6 +183,7 @@ extraResources:
       - screenshots/tablet-stage-display.png
       - screenshots/templates.png
       - screenshots/time-bar.png
+      - screenshots/timers-window.png
       - screenshots/updates-offer.png
       - screenshots/video-timeline.png
       - screenshots/wallpapers.png
