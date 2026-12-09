@@ -500,7 +500,9 @@ export function PipPanel() {
         )}
       </div>
 
-      <section className="space-y-1.5" aria-labelledby={whereId}>
+      {/* Groups named by their headings, not sections: a named section is a landmark of its own inside one tool, and LIVE
+          reads each section in it as a tool (help-targets.spec.ts, CI's Black run 48226821880). */}
+      <div role="group" aria-labelledby={whereId} className="space-y-1.5">
         <h3 id={whereId} className="text-xs font-medium text-muted">
           {up ? 'Where: moves it on the screens at once' : 'Where: press a corner'}
         </h3>
@@ -516,13 +518,15 @@ export function PipPanel() {
             change({ corner });
           }}
           testId="pip-panel-corner"
-          // Two lines where the column is narrow ("Bottom right" in 61 px at 1024 wide, fit-sweep), never cut short.
-          className="grid-cols-2 [&>button]:min-h-9 [&>button]:py-0.5 [&>button>span]:whitespace-normal"
+          // The picture above the name, as Size's, so the name has the button's width (about 80 px with LIVE at its least,
+          // 300 px): whole on one line or two, never cut short. Beside the picture, "Bottom" alone was wider than its room
+          // there (operator-fit.spec.ts, CI's Black run 48226821880).
+          className="grid-cols-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:flex-col [&>button]:justify-center [&>button]:gap-0.5 [&>button]:py-1 [&>button]:text-center [&>button>span]:whitespace-normal"
           disabled={practising}
         />
-      </section>
+      </div>
 
-      <section className="space-y-1.5" aria-labelledby={sizeId}>
+      <div role="group" aria-labelledby={sizeId} className="space-y-1.5">
         <h3 id={sizeId} className="text-xs font-medium text-muted">
           {up ? 'Size: changes it at once' : 'Size'}
         </h3>
@@ -542,7 +546,7 @@ export function PipPanel() {
           className="grid-cols-3 [&>button]:h-auto [&>button]:min-h-11 [&>button]:flex-col [&>button]:justify-center [&>button]:gap-0.5 [&>button]:py-1"
           disabled={practising}
         />
-      </section>
+      </div>
 
       <PipSectionPreview />
 
