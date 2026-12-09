@@ -464,13 +464,14 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     if (opensToolWindow(tool.id)) await trigger.focus();
     await ownAsk.click();
     await expect(ownCard.getByRole('button', { name: 'Got it' })).toBeFocused();
-    const other = tool.id === 'qr-code' ? 'picture-in-picture' : 'qr-code';
+    // Another tool whose Tools item opens a dialog (Picture in Picture's opens its panel since alpha.27, pipux10).
+    const other = tool.id === 'qr-code' ? 'midi' : 'qr-code';
     // The Tools menu's own item (menu.ts: tools-<tool>); a bare tool name names no item, and nothing opens.
     await chooseMenuItem(app, `tools-${other}`);
     await expect(card).toHaveCount(0);
     await expect(ownAsk).toHaveCount(opensToolWindow(tool.id) ? 1 : 0);
     if (opensToolWindow(tool.id)) await expect(ownCard).toBeVisible();
-    const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'pip-dialog');
+    const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'midi-dialog');
     await expect(dialog).toBeVisible();
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
