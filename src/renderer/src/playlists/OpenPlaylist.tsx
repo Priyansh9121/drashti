@@ -1440,7 +1440,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               data-item-kind={item.kind}
               data-item-group={group ? 'true' : undefined}
               data-select-id={item.id}
-              className={cx('group relative rounded-md', line)}
+              // Its own row's name for the trash to centre on (anchor-scope: each row's, never another's).
+              className={cx('group relative rounded-md [anchor-scope:--item-row]', line)}
               onKeyDown={(e) => {
                 // A key a slide's row has used itself (Part 4b: Alt+↑ ↓ moves the row within its deck) moves no item.
                 if (e.defaultPrevented) return;
@@ -1516,7 +1517,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 className={cx(
                   rowClass({ selected: shownItem === item.id, marked: isMarked, dropTarget: filling }),
                   // Relative: a row that is up has its red edge at its start (ItemBody).
-                  'relative pr-10 pl-2.5',
+                  'relative pr-10 pl-2.5 [anchor-name:--item-row]',
                   item.kind === 'header' ? 'min-h-8 pt-2 pb-1' : 'min-h-11 py-1.5',
                   look,
                   itemFound && !isLive && 'border-accent! bg-panel-2',
@@ -1552,7 +1553,15 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 <RowDelete
                   label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
                   chosen={isMarked && anchorId === item.id}
-                  className={cx('absolute right-1.5', item.kind === 'header' ? 'top-0.5' : 'top-2')}
+                  // On the row's middle in the list (alpha.27, ui-centre11): at 8 px from its top it sat on the name's
+                  // line, 7.5 px above the live dot, the number and the picture in a two- or three-line row. The grid's
+                  // and the cards' keep it in their corner.
+                  className={cx(
+                    'absolute right-1.5',
+                    item.kind === 'header'
+                      ? 'top-0.5'
+                      : 'top-2 [[data-playlist-layout=list]_&]:top-[anchor(--item-row_center)] [[data-playlist-layout=list]_&]:-translate-y-1/2',
+                  )}
                   onDelete={() => {
                     if (!usePlaylists.getState().marked.includes(item.id))
                       clickItem(item.id, { toggle: false, range: false });
