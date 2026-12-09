@@ -245,10 +245,38 @@ const rowLines = (rows: Locator) =>
     }),
   );
 
+/**
+ * The words of a row beside its shown buttons (their line: a glyph box whose middle is between the backdrop's top and
+ * bottom) that run into the backdrop: each as its text.
+ */
+const wordsUnderButtons = (row: Locator) =>
+  row.evaluate((el) => {
+    const backdrop = el.parentElement
+      ?.querySelector('[data-testid="flow-row-edit"], [data-testid="flow-row-more"]')
+      ?.closest('.absolute');
+    if (!backdrop) return ['no backdrop'];
+    const b = backdrop.getBoundingClientRect();
+    const out: string[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        const middle = r.top + r.height / 2;
+        if (r.width > 0.5 && middle > b.top && middle < b.bottom && r.right > b.left + 0.5)
+          out.push(
+            `“${n.textContent.trim()}” to ${String(Math.round(r.right))} (the backdrop from ${String(Math.round(b.left))})`,
+          );
+      }
+    }
+    return out;
+  });
+
 // docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900) each row kept ~90 px for its hidden Edit, Add
 // item below and Remove, so its words had ~150 px and ran to 3 or 4 lines. CI's light runners and its Black job give
 // both looks.
-test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines; under the mouse or the keyboard its buttons go over its end, and no row moves', async () => {
+test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines; under the mouse its buttons go over its end and no row moves, and the chosen row’s first line keeps their room', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
   try {
@@ -273,10 +301,16 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     await rows.nth(0).hover();
     await expect(panel.getByTestId('flow-row-edit').nth(0)).toBeVisible();
     expect(await rowLines(rows), 'under the mouse').toEqual(rest);
-    // With the keyboard on a row: the same.
+    // With the keyboard on a row, its buttons stay shown: its first line keeps their room, so none of its words is
+    // under their backdrop; it still reads in one or two lines, and the other rows are as they were.
     await rows.nth(3).focus();
     await expect(panel.getByTestId('flow-row-edit').nth(3)).toBeVisible();
-    expect(await rowLines(rows), 'with the keyboard').toEqual(rest);
+    await expect(panel.getByTestId('flow-row-room')).toHaveCount(1);
+    const chosen = await rowLines(rows);
+    for (const [i, row] of chosen.entries())
+      if (i === 3) expect(row.lines, 'the chosen row’s lines').toBeLessThanOrEqual(2);
+      else expect(row, `row ${String(i + 1)} with the keyboard on row 4`).toEqual(rest[i]);
+    expect(await wordsUnderButtons(rows.nth(3)), 'the chosen row’s words under its buttons').toEqual([]);
   } finally {
     await app.close();
   }

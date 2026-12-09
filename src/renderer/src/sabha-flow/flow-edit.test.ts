@@ -11,7 +11,7 @@ import type {
 import { undoRemoval, useUndo } from '../library/undo';
 import { FlowNowNext } from './FlowNowNext';
 import { itemChange, itemColumns, NEEDS_NUMBER } from './FlowItemDialog';
-import { type FlowListEdits, FlowReadList, rowMenu } from './FlowViews';
+import { ChosenRowRoom, type FlowListEdits, FlowReadList, rowMenu } from './FlowViews';
 import {
   canAddItem,
   EDIT_NOT_MADE,
@@ -351,11 +351,24 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
     ].map((m) => (m[1] ?? '').split(' '));
     expect(places).toHaveLength(6);
     for (const place of places) {
-      // Out of the row's flow, inside its end's border, 1 px down as before (on its first line's middle: a27-ui-flows).
-      for (const name of ['absolute', 'right-px', 'top-px']) expect(place).toContain(name);
+      // Out of the row's flow, ending at its end and 1 px down as before (under the flow's Remove, on the first line's
+      // middle: a27-ui-flows).
+      for (const name of ['absolute', 'right-0', 'top-px']) expect(place).toContain(name);
       // On a backdrop over the words it covers, drawn only with its buttons: under the mouse, or on the chosen row.
       for (const name of ['bg-panel-2', 'invisible', 'group-hover:visible']) expect(place).toContain(name);
     }
+    // No row is chosen yet: none keeps room for its buttons (the chosen row's first line does: the e2e spec).
+    expect(count(pro, 'flow-row-room')).toBe(0);
+  });
+
+  it('gives the chosen row’s first line its shown buttons’ room: a float one line tall, 88 px beside the three, 28 beside the ⋯', () => {
+    expect(renderToStaticMarkup(createElement(ChosenRowRoom, { chosen: false }))).toBe('');
+    const room = renderToStaticMarkup(createElement(ChosenRowRoom, { chosen: true }));
+    expect(room).toContain('aria-hidden="true"');
+    expect(room).toContain('data-testid="flow-row-room"');
+    const names = /class="([^"]*)"/u.exec(room)?.[1]?.split(' ') ?? [];
+    for (const name of ['float-right', 'h-5', 'w-7', '@[15rem]/flow-rows:w-[5.5rem]'])
+      expect(names).toContain(name);
   });
 
   it('a row’s menu: Edit…, Add item above…, Add item below… (at the row, after it) and Remove', () => {
