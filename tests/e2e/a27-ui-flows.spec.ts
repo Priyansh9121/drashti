@@ -16,6 +16,7 @@ import {
 import { importItem } from './import-details';
 import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 import { makeTestImage } from './test-media';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * The first start, the setup wizard, Practice, the Sabha flow, the calendar and the wallpapers, lined up (alpha.27,
@@ -733,6 +734,102 @@ test('the first start: the welcome never splits Set Up Screens… over two lines
       if (last.lines > 1)
         expect(last.onLast, `the last line's words at ${String(s.width)}`).toBeGreaterThanOrEqual(2);
     }
+  } finally {
+    await app.close();
+  }
+});
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+}
+
+/** Each wallpaper tile: its top, its picture's and its name's boxes, and whether the name's words are cut. */
+function wallpaperTiles(tiles: Element[]): { top: number; picture: Box; name: Box; cut: boolean }[] {
+  const box = (el: Element | null): Box => {
+    const r = el?.getBoundingClientRect();
+    return {
+      left: r?.left ?? 0,
+      right: r?.right ?? 0,
+      top: r?.top ?? 0,
+      bottom: r?.bottom ?? 0,
+      width: r?.width ?? 0,
+    };
+  };
+  return tiles.map((t) => {
+    const name = t.querySelector<HTMLElement>(':scope > [title]');
+    return {
+      top: t.getBoundingClientRect().top,
+      picture: box(t.querySelector(':scope > span:first-child')),
+      name: box(name),
+      cut: name ? name.scrollWidth > name.clientWidth + 1 : true,
+    };
+  });
+}
+
+test('the wallpapers: in a narrow column each is a row, its picture beside its whole name, the playlists keeping their room; three to a row where it is wide', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-ui-flows-'));
+    const files: string[] = [];
+    for (const [name, color] of [
+      ['Placeholder dusk', '#5b2a86'],
+      ['Placeholder dawn', '#225588'],
+      ['Placeholder noon', '#885522'],
+    ] as const)
+      files.push(await makeTestImage(win, join(dir, `${name}.png`), { width: 320, height: 180, color }));
+    const ids = await importAndGetIds(win, files);
+    await win.evaluate(async (list) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const id of list) {
+        const added = await d.wallpapers.add([id], null);
+        if (!added.ok) throw new Error(added.message);
+      }
+    }, ids);
+    const section = win.getByTestId('wallpapers');
+    const tiles = section.getByTestId('wallpaper-tile');
+    await expect(tiles).toHaveCount(3);
+
+    // CI's window, as wallpapers.spec's: the left column is narrower than 15rem. Three to a row there left each name
+    // about 53 px ("Placeh…"); two to a row took two rows, and on CI's Windows the playlists kept 176 of their 180 px.
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await expect.poll(async () => (await tiles.evaluateAll(wallpaperTiles)).every((t) => !t.cut)).toBe(true);
+    const narrow = await tiles.evaluateAll(wallpaperTiles);
+    for (const [i, t] of narrow.entries()) {
+      expect(t.name.width, `wallpaper ${String(i + 1)}'s name`).toBeGreaterThanOrEqual(100);
+      expect(t.picture.width, `wallpaper ${String(i + 1)}'s picture`).toBeGreaterThanOrEqual(40);
+      expect(t.name.left, `wallpaper ${String(i + 1)}'s name, beside its picture`).toBeGreaterThanOrEqual(
+        t.picture.right,
+      );
+      if (i > 0)
+        expect(t.top, `wallpaper ${String(i + 1)}, a row of its own`).toBeGreaterThan(
+          narrow[i - 1]?.top ?? 0,
+        );
+    }
+    const room = await win.evaluate(() => {
+      const h = (id: string) =>
+        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().height ?? 0;
+      const list = document.querySelector('[data-testid="wallpapers"] ul');
+      return {
+        playlists: h('playlists'),
+        wallpapers: h('wallpapers'),
+        allInSight: list ? list.scrollHeight <= list.clientHeight + 1 : false,
+      };
+    });
+    expect(room.playlists, 'the playlists’ height').toBeGreaterThanOrEqual(180);
+    expect(room.wallpapers, 'the wallpapers’ height').toBeLessThanOrEqual(room.playlists);
+    expect(room.allInSight, 'all three in sight, none scrolled away').toBe(true);
+
+    // Wide: three to a row, each picture over its name, as before.
+    await sizeTo(app, win, { width: 1280, height: 720 });
+    const wide = await tiles.evaluateAll(wallpaperTiles);
+    expect(wide.map((t) => Math.round(t.top))).toEqual(Array(3).fill(Math.round(wide[0]?.top ?? 0)));
+    for (const t of wide) expect(t.name.top).toBeGreaterThanOrEqual(t.picture.bottom);
   } finally {
     await app.close();
   }
