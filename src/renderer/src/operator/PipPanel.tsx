@@ -385,7 +385,11 @@ export function PipPanel() {
 
   return (
     <div
-      className="space-y-3"
+      // A size container, so its parts stack as before alpha.27 A where it is narrow (under 16 rem: LIVE at its least, 300
+      // px, the panel about 200), and side by side where there is room (at 1280 wide LIVE is 380, the panel about 300).
+      // On this, not its first part: a container is a formatting context of its own, which would keep the first part's
+      // last row's margin inside it and make it taller than LIVE reckons (live-stand.ts).
+      className="@container/pip-panel space-y-3"
       data-testid="pip-panel"
       style={gutter > 0 ? { paddingRight: gutter } : undefined}
     >
@@ -425,11 +429,19 @@ export function PipPanel() {
             setChosenAt(Date.now());
           }}
           testId="pip-panel-kind"
-          // Each icon beside its word, a long word over two lines (Picture or video): one short row (alpha.27 A).
-          className="grid-cols-3 [&>button]:h-auto [&>button]:min-h-9 [&>button]:justify-center [&>button]:gap-1 [&>button]:px-1 [&>button]:py-1 [&>button>span]:whitespace-normal"
+          // Each icon beside its short word: one short row (alpha.27 A). Where the panel is narrow (LIVE at its least) the
+          // icon above the word, as before: beside it there, "Camera" would not fit.
+          className="grid-cols-3 [&>button]:h-auto [&>button]:min-h-9 [&>button]:justify-center [&>button]:gap-1 [&>button]:px-1 [&>button]:py-1 [&>button>span]:whitespace-normal @max-[16rem]/pip-panel:[&>button]:flex-col @max-[16rem]/pip-panel:[&>button]:gap-0.5"
           firstStop={!up}
         />
-        <div data-testid="pip-panel-pick" className={beside ? 'flex items-center gap-2' : 'space-y-2'}>
+        <div
+          data-testid="pip-panel-pick"
+          className={
+            beside
+              ? 'flex items-center gap-2 @max-[16rem]/pip-panel:flex-col @max-[16rem]/pip-panel:items-stretch'
+              : 'space-y-2'
+          }
+        >
           {/* Which one (always one line, so nothing under it moves as the choice changes). */}
           <div className="flex min-h-8 min-w-0 flex-1 items-center gap-2 text-xs text-muted">
             {kind === 'input' &&
@@ -488,7 +500,7 @@ export function PipPanel() {
               icon={PictureInPicture2}
               // Beside a list, its words whole and the list takes what is left (a long camera name is cut in the list,
               // whole in its menu).
-              className={beside ? 'shrink-0 whitespace-nowrap' : 'w-full'}
+              className={beside ? 'shrink-0 whitespace-nowrap @max-[16rem]/pip-panel:w-full' : 'w-full'}
               data-testid="pip-panel-show"
               aria-describedby={lineId}
               disabled={!action.enabled}
