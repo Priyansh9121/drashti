@@ -240,6 +240,121 @@ export function timerCorner(
   return corner;
 }
 
+/** A box in canvas pixels: left and right across, bottom and top up from the canvas's bottom edge. */
+export interface CanvasSpan {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+}
+
+/**
+ * Where a timer in a bottom corner sits clear of a lower third on air (alpha.27, ui-output12, the A wave): its bottom
+ * just above the lower third's band where the two would meet, `timer` its box at its own place. Left out (null): where
+ * it is, as before: full screen, in a top corner, with no lower third, or one that does not reach it.
+ */
+export function timerClearOfLowerThird(
+  place: AudienceTimerLook['place'],
+  timer: CanvasSpan,
+  third: CanvasSpan | null,
+  gap: number,
+): number | null {
+  if (!third || !place.startsWith('bottom')) return null;
+  if (timer.right <= third.left || timer.left >= third.right) return null;
+  if (timer.bottom >= third.top || timer.top <= third.bottom) return null;
+  return third.top + gap;
+}
+
+/** Each element's box laid out in `scene` (its offsets: an entrance's or a move's transform is not counted). */
+function laidOut(element: HTMLElement, scene: HTMLElement): { left: number; top: number } {
+  let left = 0;
+  let top = 0;
+  let at: HTMLElement | null = element;
+  while (at && at !== scene) {
+    left += at.offsetLeft;
+    top += at.offsetTop;
+    at = at.offsetParent as HTMLElement | null;
+  }
+  return { left, top };
+}
+
+/**
+ * Keep a timer in a bottom corner just above a lower third on air that it would meet, and moving with it as the lower
+ * third moves out of the standard band's way (its transform, render/lift-glide.ts), so not one frame has them over each
+ * other: measured as each is laid out, before the frame is drawn, again when either changes size or the lower third
+ * comes, moves or goes. Where they do not meet, the timer's own place is left as it is.
+ */
+function useClearOfLowerThird(
+  ref: RefObject<HTMLDivElement | null>,
+  place: AudienceTimerLook['place'],
+  canvas: Size,
+  lift: number,
+  drop: number,
+  drawn: boolean,
+): void {
+  useLayoutEffect(() => {
+    const corner = ref.current;
+    if (!corner || !drawn || place === 'full' || !place.startsWith('bottom')) return;
+    const scene = corner.closest<HTMLElement>('[data-testid="scene"]');
+    if (!scene) return;
+    const own = String(timerCorner(place, lift, drop).bottom);
+    const gap = Math.round(canvas.height * 0.02);
+    let third: HTMLElement | null = null;
+    const moves = new MutationObserver(() => {
+      measure();
+    });
+    const sizes = new ResizeObserver(() => {
+      measure();
+    });
+    const measure = () => {
+      const root = scene.querySelector<HTMLElement>('[data-testid="lower-third-layer"]');
+      const band = root?.querySelector<HTMLElement>('[data-lt-band]') ?? null;
+      if (root !== third) {
+        third = root;
+        moves.disconnect();
+        moves.observe(scene, { childList: true, subtree: true });
+        if (root) moves.observe(root, { attributes: true, attributeFilter: ['style'] });
+        sizes.disconnect();
+        sizes.observe(corner);
+        if (band) sizes.observe(band);
+      }
+      const height = scene.offsetHeight;
+      let at: number | null = null;
+      // Its holder's bottom edge, up from the scene's: its own place is 5% of the holder up from there, past the band.
+      const holder = corner.offsetParent as HTMLElement | null;
+      const holderUp = holder ? height - (laidOut(holder, scene).top + holder.offsetHeight) : 0;
+      if (root && band && holder && corner.isConnected) {
+        const bottom = holderUp + holder.offsetHeight * 0.05 + lift;
+        const c = laidOut(corner, scene);
+        const b = laidOut(band, scene);
+        at = timerClearOfLowerThird(
+          place,
+          { left: c.left, right: c.left + corner.offsetWidth, bottom, top: bottom + corner.offsetHeight },
+          {
+            left: b.left,
+            right: b.left + band.offsetWidth,
+            bottom: height - (b.top + band.offsetHeight),
+            top: height - b.top,
+          },
+          gap,
+        );
+      }
+      const value = at === null ? own : `${String(Math.round(at - holderUp))}px`;
+      if (corner.style.bottom !== value) corner.style.bottom = value;
+      // Above it: moving as it moves (its transform, while it moves clear of the standard band).
+      const transform = at === null ? '' : (root?.style.transform ?? '');
+      if (corner.style.transform !== transform) corner.style.transform = transform;
+    };
+    measure();
+    return () => {
+      moves.disconnect();
+      sizes.disconnect();
+      corner.style.bottom = own;
+      corner.style.transform = '';
+    };
+  }, [ref, place, canvas.height, lift, drop, drawn]);
+}
+
 /** One timer up (or fading out), in its look. */
 function TimerUp({
   state,
@@ -259,6 +374,7 @@ function TimerUp({
   drop: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const cornerRef = useRef<HTMLDivElement>(null);
   useFade(ref, off ?? layer.shownAt, off !== null);
   const now = useNow(250);
   const look = lookOf(timer);
@@ -266,6 +382,8 @@ function TimerUp({
   // any hidden one does; nothing once faded out.
   const said = audienceTimerShows(look, timer, now);
   const shows = said === 'gone' ? 'time' : said;
+  // In a bottom corner: above a lower third on air there (alpha.27, the A wave).
+  useClearOfLowerThird(cornerRef, look.place, canvas, lift, drop, shows === 'time' || shows === 'message');
   if (off !== null && engineNow() - off >= AUDIENCE_TIMER_FADE_MS) return null;
   const warn = look.warn !== null && timeColor(look, timer, now) === look.warn.color && shows === 'time';
   const dim = shows === 'time' && timerDimmed(look, timer, now);
@@ -309,6 +427,7 @@ function TimerUp({
       {wallpaper && <WallpaperBackdrop state={state} canvas={canvas} />}
       {body !== null && (
         <div
+          ref={cornerRef}
           style={{
             position: 'absolute',
             ...(full
