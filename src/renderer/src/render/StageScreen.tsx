@@ -146,7 +146,7 @@ export function StageScreen({
     );
   return (
     <>
-      <Placed content={{ width: STAGE_WIDTH, height: STAGE_HEIGHT }} box={canvas} mode="fit">
+      <Placed content={{ width: STAGE_WIDTH, height: STAGE_HEIGHT }} box={canvas} mode="fit" wholePixels>
         <StageLayoutView
           layout={layout}
           backgroundStill={backgroundStill}

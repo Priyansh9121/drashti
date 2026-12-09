@@ -6,6 +6,7 @@ import type { ScreenPart } from '../../../shared/screen-geometry';
 import { partClip, placePart } from '../../../shared/screen-geometry';
 import type { ScalingMode } from '../../../shared/screens';
 import { useElementSize } from './useElementSize';
+import { onWholePixels } from './whole-pixels';
 
 /**
  * Draw `children` at `content` size, scaled into a box of known size. With a `part` (x27: a screen's share of one wide
@@ -18,6 +19,7 @@ export function Placed({
   mode,
   part = null,
   clip: clipped = true,
+  wholePixels = false,
   children,
 }: {
   content: Size;
@@ -25,9 +27,15 @@ export function Placed({
   mode: ScalingMode;
   part?: ScreenPart | null;
   clip?: boolean;
+  /**
+   * A screen's whole picture (alpha.27, ui-output12): fitted on whole pixels, a side within 1% of the box filling it,
+   * so no half-drawn line or 1 px gap shows at its edges (render/whole-pixels.ts). Not a part of a wide picture.
+   */
+  wholePixels?: boolean;
   children: ReactNode;
 }) {
-  const p = placePart(content, part, box, mode);
+  const placed = placePart(content, part, box, mode);
+  const p = wholePixels && part === null ? onWholePixels(placed, content, box, mode) : placed;
   const clip = clipped ? partClip(content, part) : undefined;
   return (
     <div
@@ -63,6 +71,7 @@ export function PlacedInParent({
   part = null,
   style,
   clip = true,
+  wholePixels = false,
 }: {
   content: Size;
   mode: ScalingMode;
@@ -72,6 +81,8 @@ export function PlacedInParent({
   part?: ScreenPart | null;
   style?: CSSProperties;
   clip?: boolean;
+  /** A screen's whole picture on whole pixels (Placed). */
+  wholePixels?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const box = useElementSize(ref, fractional);
@@ -83,7 +94,14 @@ export function PlacedInParent({
       style={style}
     >
       {box.width > 0 && (
-        <Placed content={content} box={box} mode={mode} part={part} clip={clip}>
+        <Placed
+          content={content}
+          box={box}
+          mode={mode}
+          part={part}
+          clip={clip}
+          wholePixels={wholePixels && !fractional}
+        >
           {children}
         </Placed>
       )}
