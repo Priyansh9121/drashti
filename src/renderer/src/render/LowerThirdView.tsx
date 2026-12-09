@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer } from '../../../shared/engine/state';
@@ -25,14 +25,7 @@ import type { Size } from '../../../shared/scaling';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
-import {
-  type LiftGlide,
-  liftGlideFor,
-  liftGlideHeight,
-  liftGlideOffset,
-  liftGlideTransform,
-  useLiftGlide,
-} from './lift-glide';
+import { liftGlideOffset, liftGlideTransform, useBandGlide, useLiftGlide } from './lift-glide';
 import { detectLang } from '../../../shared/text-runs';
 import { textLang } from './lang';
 
@@ -289,25 +282,8 @@ export function LowerThirdView({
   const own = shown ? (canvas.height * shown.look.bottom) / 100 : 0;
   const bottom = Math.max(own, lift);
   // Where it was drawn when the band went: it moves back down from there, from part way up if the band went before it
-  // was up (the A wave). Kept from the drawing before: where it was laid out and how it was moving.
-  const [was, setWas] = useState<{ bottom: number; bandOff: number | undefined; glide: LiftGlide | null }>({
-    bottom,
-    bandOff,
-    glide: null,
-  });
-  const [down, setDown] = useState<{ off: number; from: number } | null>(null);
-  const went = bandOff !== undefined && bandOff !== was.bandOff;
-  const lastDown = went ? { off: bandOff, from: liftGlideHeight(was.bottom, was.glide, bandOff) } : down;
-  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt, down: lastDown }) : null;
-  if (
-    was.bottom !== bottom ||
-    was.bandOff !== bandOff ||
-    was.glide?.distance !== glide?.distance ||
-    was.glide?.start !== glide?.start
-  ) {
-    setWas({ bottom, bandOff, glide });
-    if (went) setDown(lastDown);
-  }
+  // was up (the A wave). Kept from the drawing before: where it was laid out and how it was moving (useBandGlide).
+  const glide = useBandGlide({ shown: shown !== null, own, bottom, shownAt, bandSince, bandOff });
   useLiftGlide(rootRef, glide);
   // Frame by frame from the engine's clock, while it moves (and, with a moving background, while it is up). At the
   // frame its in or out is over, drawn again at once, still (or gone), before that frame is shown. Started and

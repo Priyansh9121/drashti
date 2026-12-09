@@ -7,6 +7,7 @@ import type { MediaElement } from '../../../shared/model';
 import { shapedFrame } from '../../../shared/video-shape';
 import type { Size } from '../../../shared/scaling';
 import { clockHeld, clockJumps, engineNow, onClockJump } from './clock';
+import { liftGlideOffset, liftGlideTransform, useBandGlide } from './lift-glide';
 import {
   keptPipRun,
   NO_PIP_HOLD,
@@ -17,6 +18,9 @@ import {
   type PipPicture,
   pipPlaces,
   pipPlayerHome,
+  type PipBand,
+  pipClearOfBand,
+  PIP_NO_BAND,
   pipPose,
   pipRect,
   type PipRun,
@@ -137,6 +141,9 @@ export function PipBox({
   canvas,
   draw,
   holder,
+  band = PIP_NO_BAND,
+  bandSince,
+  bandOff,
 }: {
   run: PipRun;
   /** This screen's hold of a swap for its new pictures (usePipRun's, pip10). */
@@ -152,27 +159,59 @@ export function PipBox({
    * (`shown`), or ready unseen for after a swap's middle.
    */
   draw: (picture: PipPicture, size: Size, shown: boolean) => ReactNode;
+  /**
+   * The band of standard messages on this screen (alpha.28, a28-output): a box in a corner along it is laid out
+   * clear of it, keeping its margin from it (render/pip.ts pipRect), where it was drawn partly under it.
+   */
+  band?: PipBand;
+  /**
+   * When the band went up and when it went (the engine's clock, as the lower third has them, Scene's): a box up before
+   * moves clear of it as it comes in, and back as it goes, as a lower third does (render/lift-glide.ts). Left out: no
+   * move.
+   */
+  bandSince?: number | undefined;
+  bandOff?: number | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = canvas;
   const moving = moves(run);
   // The moment this drawing was worked out for (the run with it, by the screen; a swap held for its pictures, held).
   const drawnAt = holder.timeOf(run);
+  // Clear of the band: laid out there at once, moved there by a transform from where it was drawn (alpha.28).
+  const { at, height: bandHeight } = band;
+  const edge = run.place ? pipClearOfBand(run.place, canvas, band) : null;
+  const glide = useBandGlide({
+    shown: edge !== null && run.layer !== null,
+    own: edge?.own ?? 0,
+    bottom: edge?.clear ?? 0,
+    shownAt: run.layer?.shownAt ?? 0,
+    bandSince,
+    bandOff,
+  });
+  const sign = edge?.sign ?? 1;
+  const glideDistance = glide?.distance ?? 0;
+  const glideStart = glide?.start ?? 0;
   const paint = useCallback(
     (now: number) => {
       const el = ref.current;
       if (!el) return;
-      const pose = pipPose(run, now, { width, height });
+      const pose = pipPose(run, now, { width, height }, { at, height: bandHeight });
       const { transform, transformOrigin } = poseTransform(pose);
+      // Its move clear of the band, by the engine's clock (a swap's hold never holds it), before its own.
+      const offset = liftGlideOffset(
+        glideDistance !== 0 ? { distance: glideDistance, start: glideStart } : null,
+        engineNow(),
+      );
+      const clear = liftGlideTransform(sign * offset);
       el.style.opacity = pose.opacity >= 1 ? '' : String(pose.opacity);
-      el.style.transform = transform;
+      el.style.transform = clear && transform ? `${clear} ${transform}` : clear || transform;
       el.style.transformOrigin = transformOrigin;
       // How far into its move it was drawn (ms), for tests (a held clock).
       el.dataset['pipAt'] = moving
         ? String(Math.round(Math.min(Math.max(0, now - run.start), run.length)))
         : '';
     },
-    [run, moving, width, height],
+    [run, moving, width, height, at, bandHeight, sign, glideDistance, glideStart],
   );
   // Frame by frame from the engine's clock while it moves. At the frame a swap or a move reaches its middle, or it
   // ends, the screen is drawn again at once (flushSync), before that frame is shown: never a frame of the old
@@ -202,6 +241,24 @@ export function PipBox({
       cancelAnimationFrame(frame);
     };
   }, [moving, run, paint, onRun, width, height, holder]);
+  // Its move clear of the band (alpha.28), frame by frame from the engine's clock until it is there, and again when
+  // the clock jumps: as the lower third's (render/lift-glide.ts useLiftGlide), with the box's own pose on it.
+  useEffect(() => {
+    if (glideDistance === 0) return;
+    const clearing = { distance: glideDistance, start: glideStart };
+    let frame = 0;
+    const tick = () => {
+      cancelAnimationFrame(frame);
+      paint(holder.timeOf(run));
+      if (liftGlideOffset(clearing, engineNow()) !== 0) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    const off = onClockJump(tick);
+    return () => {
+      off();
+      cancelAnimationFrame(frame);
+    };
+  }, [glideDistance, glideStart, paint, holder, run]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
     paint(drawnAt);
@@ -218,7 +275,7 @@ export function PipBox({
   );
   const { layer, place } = run;
   if (!layer || !place) return null;
-  const r = pipRect(place, canvas);
+  const r = pipRect(place, canvas, band);
   const size = { width: r.width, height: r.height };
   const radius = layer.place.rounded ? Math.round(r.height * 0.05) : 0;
   const line = Math.max(2, Math.round(canvas.height * 0.003));

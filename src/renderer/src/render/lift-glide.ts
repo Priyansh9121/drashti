@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { engineNow, onClockJump } from './clock';
 import { EASE, seg } from './easing';
@@ -70,6 +70,42 @@ export function liftGlideHeight(bottom: number, glide: LiftGlide | null, at: num
 export function liftGlideTransform(offset: number): string {
   const px = Math.round(offset * 100) / 100;
   return px === 0 ? '' : `translateY(${String(px)}px)`;
+}
+
+/**
+ * The move a lower third, or a box in a corner (alpha.28, render/PipLayerView.tsx), makes at this drawing, as
+ * liftGlideFor works it out (`shown`: whether it is up at all). Where it was drawn when the band went is kept from the
+ * drawing before: where it was laid out and how it was moving (set while drawing, and only when one of those changed,
+ * so a second drawing sets nothing).
+ */
+export function useBandGlide(o: {
+  shown: boolean;
+  own: number;
+  bottom: number;
+  shownAt: number;
+  bandSince: number | undefined;
+  bandOff: number | undefined;
+}): LiftGlide | null {
+  const { shown, own, bottom, shownAt, bandSince, bandOff } = o;
+  const [was, setWas] = useState<{ bottom: number; bandOff: number | undefined; glide: LiftGlide | null }>({
+    bottom,
+    bandOff,
+    glide: null,
+  });
+  const [down, setDown] = useState<{ off: number; from: number } | null>(null);
+  const went = bandOff !== undefined && bandOff !== was.bandOff;
+  const lastDown = went ? { off: bandOff, from: liftGlideHeight(was.bottom, was.glide, bandOff) } : down;
+  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt, down: lastDown }) : null;
+  if (
+    was.bottom !== bottom ||
+    was.bandOff !== bandOff ||
+    was.glide?.distance !== glide?.distance ||
+    was.glide?.start !== glide?.start
+  ) {
+    setWas({ bottom, bandOff, glide });
+    if (went) setDown(lastDown);
+  }
+  return glide;
 }
 
 /**

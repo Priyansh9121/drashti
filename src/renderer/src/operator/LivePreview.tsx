@@ -5,6 +5,7 @@ import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { PlacedInParent } from '../render/Placed';
 import { Scene } from '../render/Scene';
+import { type PipBand, PIP_NO_BAND } from '../render/pip';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/WarmUp';
 import { pauseClock } from '../render/clock';
@@ -118,6 +119,8 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
   // Release the warm-up's clock before rendering the show's children into the existing preview box.
   // On a cut the warm-up's passive cleanup can run after the show's first render (NG-1).
   const [showReady, setShowReady] = useState(!warming);
+  // The band of standard messages LIVE's picture draws (alpha.28): the box's handle is where the box is drawn, clear of it.
+  const [band, setBand] = useState<PipBand>(PIP_NO_BAND);
   useLayoutEffect(() => {
     if (warming || showReady) return;
     pauseClock(null);
@@ -164,11 +167,17 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
               translationGroupId={translationGroupId}
               translationOutputId={audienceOutputId}
               {...(audience ? { look: audience.look } : {})}
+              onBand={setBand}
             />
           )}
           {/* The picture-in-picture box, to drag anywhere on the screen (Session 50): the show's, never practice's. */}
           {state && showing && !practising && (
-            <PipDragHandle state={state} canvas={canvas} look={audience?.look ?? DEFAULT_LIVE_GROUP_LOOK} />
+            <PipDragHandle
+              state={state}
+              canvas={canvas}
+              look={audience?.look ?? DEFAULT_LIVE_GROUP_LOOK}
+              band={band}
+            />
           )}
         </PlacedInParent>
       </SceneBoundary>

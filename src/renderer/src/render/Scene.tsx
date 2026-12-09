@@ -30,6 +30,7 @@ import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
 import {
+  type PipBand,
   pipMainPlaces,
   pipOnePlayer,
   type PipPicture,
@@ -291,6 +292,7 @@ const SceneBody = memo(function SceneBody({
   cueStartFirst = false,
   cueStartTeller = false,
   engineState,
+  onBand,
 }: {
   state: EngineState;
   canvas: Size;
@@ -334,6 +336,11 @@ const SceneBody = memo(function SceneBody({
   engineState?: EngineState;
   translationOutputId?: string;
   translationGroupId?: string | null;
+  /**
+   * LIVE's preview (alpha.28): told the band of standard messages this picture draws as it changes, so the box's drag
+   * handle is where the box is drawn, clear of it (operator/PipLive.tsx).
+   */
+  onBand?: (band: PipBand) => void;
 }) {
   const state = useCuedStart(rawState, cueStartFirst, engineState ?? rawState);
   const captionRoot = useRef<HTMLDivElement>(null);
@@ -458,6 +465,13 @@ const SceneBody = memo(function SceneBody({
   const bandTimes = standard.flatMap((m) => (m.shownAt === undefined ? [] : [m.shownAt]));
   const bandSince =
     bandTimes.length > 0 && bandTimes.length === standard.length ? Math.min(...bandTimes) : undefined;
+  // Along the top over a lower third, else along the bottom: a box in a corner along it keeps clear of it (alpha.28).
+  const bandAt = lowerThirds ? 'top' : 'bottom';
+  useEffect(() => {
+    onBand?.({ at: bandAt, height: standardBand });
+  }, [onBand, bandAt, standardBand]);
+  // Under Black-out or the Wallpaper, a box moves to its place with no glide, as a lower third does.
+  const covered = state.blackout || state.wallpaper;
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
@@ -620,7 +634,17 @@ const SceneBody = memo(function SceneBody({
                   <PipPlayerView key={playerKey} player={player} layer={played} canvas={canvas} />
                 )}
                 {boxRun && (
-                  <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} holder={holder} />
+                  <PipBox
+                    run={boxRun}
+                    onRun={refreshRun}
+                    canvas={canvas}
+                    draw={inBox}
+                    holder={holder}
+                    // In a corner along the band of standard messages, clear of it, keeping its margin (alpha.28).
+                    band={{ at: bandAt, height: standardBand }}
+                    bandSince={covered ? undefined : bandSince}
+                    bandOff={!covered && standard.length === 0 ? state.standardBandOff : undefined}
+                  />
                 )}
                 <LowerThirdView
                   layer={layers.lowerThird}

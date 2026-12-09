@@ -49,16 +49,35 @@ function pipSize(size: PipSize, canvas: Size, margin: number): { width: number; 
   return { width: Math.round(width), height: Math.round(height) };
 }
 
-/** Where the box sits on a screen: in its corner, or where it was dragged (its top left), wholly inside. */
-export function pipRect(place: PipPlace, canvas: Size): PipRect {
+/**
+ * The band of standard messages on a screen (alpha.28, a28-output): along its bottom, or along its top over a lower
+ * third (Scene's `lowerThirds`), as tall as it is drawn there (canvas pixels; 0 with none up).
+ */
+export interface PipBand {
+  at: 'top' | 'bottom';
+  height: number;
+}
+
+/** No band up: the box where it always was. */
+export const PIP_NO_BAND: PipBand = { at: 'bottom', height: 0 };
+
+/**
+ * Where the box sits on a screen: in its corner, or where it was dragged (its top left), wholly inside. A box in a
+ * corner along the band of standard messages (`band`) keeps its margin from the band, as a timer in a corner does
+ * (alpha.28: it was drawn partly under it, the band over its lower part); a dragged box stays where it was put.
+ */
+export function pipRect(place: PipPlace, canvas: Size, band: PipBand = PIP_NO_BAND): PipRect {
   const margin = Math.round(canvas.height * PIP_MARGIN);
   const { width, height } = pipSize(place.size, canvas, margin);
   if (place.corner) {
     const right = place.corner.endsWith('right');
     const bottom = place.corner.startsWith('bottom');
+    const clear = place.corner.startsWith(band.at) ? band.height : 0;
     return {
       x: right ? canvas.width - margin - width : margin,
-      y: bottom ? canvas.height - margin - height : margin,
+      y: bottom
+        ? Math.max(0, canvas.height - margin - height - clear)
+        : Math.min(canvas.height - height, margin + clear),
       width,
       height,
     };
@@ -71,21 +90,49 @@ export function pipRect(place: PipPlace, canvas: Size): PipRect {
   };
 }
 
+/**
+ * A box in a corner along the band's edge (alpha.28): which way it moves clear of the band (1: up from the bottom; -1:
+ * down from the top), how far from that edge it sits with no band (`own`), and with this one (`clear`), canvas
+ * pixels, as render/lift-glide.ts moves a lower third. None for a box in another corner, or dragged.
+ */
+export function pipClearOfBand(
+  place: PipPlace,
+  canvas: Size,
+  band: PipBand,
+): { sign: 1 | -1; own: number; clear: number } | null {
+  if (!place.corner?.startsWith(band.at)) return null;
+  const own = pipRect(place, canvas);
+  const clear = pipRect(place, canvas, band);
+  return band.at === 'bottom'
+    ? { sign: 1, own: canvas.height - own.y - own.height, clear: canvas.height - clear.y - clear.height }
+    : { sign: -1, own: own.y, clear: clear.y };
+}
+
 const fraction = (n: number) => Math.round(clamp(n, 0, 1) * 10_000) / 10_000;
 
 /**
  * Where a box dragged by (dx, dy) canvas pixels lands: in a corner when it is let go near that corner's own
- * place, else where it was let go, kept wholly inside the screen. Everything else about it is kept.
+ * place, else where it was let go, kept wholly inside the screen. Everything else about it is kept. With the band of
+ * standard messages up (`band`, alpha.28), from where the box is drawn, and near a corner as drawn then.
  */
-export function droppedPlace(place: PipPlace, canvas: Size, dx: number, dy: number): PipPlace {
-  const from = pipRect(place, canvas);
+export function droppedPlace(
+  place: PipPlace,
+  canvas: Size,
+  dx: number,
+  dy: number,
+  band: PipBand = PIP_NO_BAND,
+): PipPlace {
+  const from = pipRect(place, canvas, band);
   const x = clamp(from.x + dx, 0, canvas.width - from.width);
   const y = clamp(from.y + dy, 0, canvas.height - from.height);
   const snap = canvas.height * SNAP;
   for (const corner of PIP_CORNERS) {
-    const at = pipRect({ ...place, corner }, canvas);
-    if (Math.abs(at.x - x) <= snap && Math.abs(at.y - y) <= snap)
+    const drawn = pipRect({ ...place, corner }, canvas, band);
+    if (Math.abs(drawn.x - x) <= snap && Math.abs(drawn.y - y) <= snap) {
+      // Kept as the corner's own place, whatever band was up.
+      const at = pipRect({ ...place, corner }, canvas);
       return { ...place, corner, x: fraction(at.x / canvas.width), y: fraction(at.y / canvas.height) };
+    }
   }
   return { ...place, corner: null, x: fraction(x / canvas.width), y: fraction(y / canvas.height) };
 }
@@ -357,14 +404,20 @@ export const PIP_REST: PipPose = { opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1,
  * far in Bold; or slid towards its corner, a short way fading in Calm and from beyond the screen's edges in
  * Bold. A dragged box slides from the corner nearest it.
  */
-function awayPose(motion: PipMotion, movement: Movement, place: PipPlace, canvas: Size): PipPose {
+function awayPose(
+  motion: PipMotion,
+  movement: Movement,
+  place: PipPlace,
+  canvas: Size,
+  band: PipBand,
+): PipPose {
   const bold = movement === 'bold';
   if (motion === 'fade') return { ...PIP_REST, opacity: 0 };
   if (motion === 'scale') {
     const s = bold ? 0.5 : 0.85;
     return { ...PIP_REST, opacity: 0, scaleX: s, scaleY: s };
   }
-  const r = pipRect(place, canvas);
+  const r = pipRect(place, canvas, band);
   const right = place.corner ? place.corner.endsWith('right') : r.x + r.width / 2 > canvas.width / 2;
   const bottom = place.corner ? place.corner.startsWith('bottom') : r.y + r.height / 2 > canvas.height / 2;
   if (!bold)
@@ -403,13 +456,16 @@ function outAndIn(t: number, length: number, away: PipPose, movement: Movement):
     : mix(away, PIP_REST, seg(t - half, 0, half, easeIn(movement)));
 }
 
-/** The box at `now` as `run` has it (a pure function of the engine's time, so every screen draws the same). */
-export function pipPose(run: PipRun, now: number, canvas: Size): PipPose {
+/**
+ * The box at `now` as `run` has it (a pure function of the engine's time, so every screen draws the same), laid out
+ * clear of the band of standard messages (`band`, alpha.28): a glide goes from where it was drawn.
+ */
+export function pipPose(run: PipRun, now: number, canvas: Size, band: PipBand = PIP_NO_BAND): PipPose {
   const { layer, place, movement } = run;
   if (!layer || !place || run.length <= 0) return PIP_REST;
   const t = now - run.start;
   const motion = layer.place.motion;
-  const off = awayPose(motion, movement, place, canvas);
+  const off = awayPose(motion, movement, place, canvas, band);
   switch (run.phase) {
     case 'in':
       return mix(off, PIP_REST, seg(t, 0, run.length, easeIn(movement)));
@@ -420,8 +476,8 @@ export function pipPose(run: PipRun, now: number, canvas: Size): PipPose {
     case 'move': {
       if (motion !== 'slide' || !run.from) return outAndIn(t, run.length, off, movement);
       // A slide glides from the old place and size to the new.
-      const was = pipRect(run.from.place, canvas);
-      const is = pipRect(layer.place, canvas);
+      const was = pipRect(run.from.place, canvas, band);
+      const is = pipRect(layer.place, canvas, band);
       const p = seg(t, 0, run.length, easeGlide(movement));
       return {
         opacity: 1,

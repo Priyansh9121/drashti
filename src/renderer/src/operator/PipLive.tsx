@@ -3,7 +3,7 @@ import type { EngineState } from '../../../shared/engine/state';
 import type { LiveGroupLook } from '../../../shared/looks';
 import type { Size } from '../../../shared/scaling';
 import { usePractice } from '../practice/practice-store';
-import { droppedPlace, pipRect, pipShownFor } from '../render/pip';
+import { droppedPlace, type PipBand, PIP_NO_BAND, pipRect, pipShownFor } from '../render/pip';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ArrowLeftRight, PictureInPicture2, Settings, X } from '../ui/icons';
@@ -161,10 +161,16 @@ export function PipDragHandle({
   state,
   canvas,
   look,
+  band = PIP_NO_BAND,
 }: {
   state: EngineState;
   canvas: Size;
   look: LiveGroupLook;
+  /**
+   * The band of standard messages LIVE's picture draws (alpha.28): a box in a corner along it is drawn clear of it
+   * (render/pip.ts pipRect), so the handle is there too, and a drag starts from the box as it is seen.
+   */
+  band?: PipBand;
 }) {
   const [drag, setDrag] = useState<{ x: number; y: number; scale: number; dx: number; dy: number } | null>(
     null,
@@ -176,9 +182,11 @@ export function PipDragHandle({
   // Only where LIVE draws it: a box of the slides draws nothing with no slide up.
   const slidesAway = state.layers.slide === null || !look.layers.includes('slide');
   if (!box || !pipShownFor(look) || (box.source.kind === 'slides' && slidesAway)) return null;
-  const rect = pipRect(box.place, canvas);
-  const landing = drag ? droppedPlace(box.place, canvas, drag.dx / drag.scale, drag.dy / drag.scale) : null;
-  const ghost = landing ? pipRect(landing, canvas) : null;
+  const rect = pipRect(box.place, canvas, band);
+  const landing = drag
+    ? droppedPlace(box.place, canvas, drag.dx / drag.scale, drag.dy / drag.scale, band)
+    : null;
+  const ghost = landing ? pipRect(landing, canvas, band) : null;
   return (
     <>
       <div
@@ -211,9 +219,11 @@ export function PipDragHandle({
           const dx = e.clientX - drag.x;
           const dy = e.clientY - drag.y;
           if (Math.hypot(dx, dy) < CLICK) return;
-          void placeBox(droppedPlace(box.place, canvas, dx / drag.scale, dy / drag.scale)).then((problem) => {
-            if (problem) useNotice.setState({ text: problem });
-          });
+          void placeBox(droppedPlace(box.place, canvas, dx / drag.scale, dy / drag.scale, band)).then(
+            (problem) => {
+              if (problem) useNotice.setState({ text: problem });
+            },
+          );
         }}
         onPointerCancel={() => {
           setDrag(null);
