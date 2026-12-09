@@ -594,8 +594,13 @@ const SceneBody = memo(function SceneBody({
                   lift={
                     !lowerThirds && standardBand > 0 ? standardBand + Math.round(canvas.height * BAND_GAP) : 0
                   }
-                  // Moved up to it as the band comes in, under no cover (alpha.27).
+                  // Moved up to it as the band comes in, and back down as it goes, under no cover (alpha.27).
                   bandSince={!lowerThirds && !state.blackout && !state.wallpaper ? bandSince : undefined}
+                  bandOff={
+                    !lowerThirds && !state.blackout && !state.wallpaper && standard.length === 0
+                      ? state.standardBandOff
+                      : undefined
+                  }
                 />
                 {/* A timer for the audience (Session 55, Part 15): over what is up, or over the wallpaper. */}
                 <AudienceTimerView
