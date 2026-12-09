@@ -8,6 +8,7 @@ import {
   openLibrary,
   operatorPage,
   operatorReady,
+  type PageGlobals,
 } from './helpers';
 import { KIRTAN, PICTURE, PLAYLIST, setUpPlaceholderShow, WELCOME } from './placeholder-show';
 import { openPanel } from './sabha-flow';
@@ -410,5 +411,40 @@ test('a slide’s name, cut with “…” where it is long, is whole on hover, 
   // Rc6: no title, the slide row's own name only for a screen reader.
   for (const label of await labels.all())
     await expect(label).toHaveAttribute('title', (await label.textContent()) ?? '');
+  await app.close();
+});
+
+test('an open playlist’s Shuffled line starts under its name, as its timing line does, in Pro and Simple Mode', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpPlaceholderShow(win);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await win.getByRole('button', { name: 'Playlist actions' }).click();
+  await win.getByRole('menuitemcheckbox', { name: 'Shuffle', exact: true }).click();
+  const options = win.getByTestId('playlist-play-options');
+  await expect(options).toHaveText('Shuffled');
+  const startsAt = () =>
+    options.evaluate((p) => {
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      const title = document.querySelector('[data-testid="playlist-title"]')?.getBoundingClientRect();
+      if (!title) throw new Error('no playlist title');
+      return range.getBoundingClientRect().left - title.left;
+    });
+  for (const mode of ['pro', 'simple'] as const) {
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+    for (const size of [CI_WINDOW, { width: 1920, height: 1080 }]) {
+      await sizeOperatorWindow(app, win, size);
+      await laidOut(win);
+      // Rc6: under the header's icon, 22 px to the left.
+      const off = await startsAt();
+      expect
+        .soft(Math.abs(off), `${mode}, ${at(size)}: Shuffled under the name (${off.toFixed(1)} px)`)
+        .toBeLessThanOrEqual(0.5);
+    }
+  }
   await app.close();
 });
