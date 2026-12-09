@@ -64,7 +64,8 @@ test('Take off Picture in Picture where the box was set up: the tool says On wit
   await expect(takeOff).toHaveAttribute('data-testid', 'pip-section-take-off');
   expect(
     await now.evaluate((line) => {
-      const open = line.parentElement?.querySelector('[data-testid="pip-open"]');
+      // Within the whole panel: On the screens now sits in its top part, More choices… at its foot.
+      const open = line.closest('[data-testid="pip-panel"]')?.querySelector('[data-testid="pip-open"]');
       return open ? (line.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 : false;
     }),
     'Take off comes before More choices…',
