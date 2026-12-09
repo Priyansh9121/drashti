@@ -18,7 +18,7 @@
 
 ## What is this?
 
-**What it is.** **Help**, in the status bar along the bottom, shows the small **?** on each panel's heading (and beside **Next** and **Back**, the show controls, **Stream**, **Phones** and the status bar) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).
+**What it is.** **Help**, in the status bar along the bottom, shows the small **?** on each panel's heading (the **Stream** and **Phones and tablets** panels' too, where one click opens this manual at their passage; and beside **Next** and **Back**, the show controls and the status bar) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).
 
 Help and a look at the keys with Alt (Option on a Mac) keep each bottom show control in the same place; a clear’s tooltip and spoken shortcut remain available when its key is hidden.
 
