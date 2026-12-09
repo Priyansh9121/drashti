@@ -70,9 +70,37 @@ export const dialogModalBoundary = Object.freeze({
   },
 });
 
+/**
+ * A stop of Tab's, as the browser has it (alpha.27, ui-dialogs11): not a control taken out of Tab's round
+ * (tabIndex -1: the other choices of a group of radio buttons, ui/radio.ts), and not a radio other than its group's
+ * chosen one (a group is one stop). Counted as the dialog's first or last, Tab never reached it, so Tab from the real
+ * last stop went out of the dialog: Stream's languages ended in “Only these”, and Tab from “All” went to the top bar.
+ */
+function tabStop(el: HTMLElement, root: HTMLElement): boolean {
+  if (el.tabIndex < 0) return false;
+  if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || el.name === '') return true;
+  return ![...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')].some(
+    (other) => other.name === el.name && other.form === el.form && other.checked,
+  );
+}
+
+/** The same Tab stop: the element itself, or a radio of its group (one with none chosen is one stop too). */
+function sameStop(a: Element | null, b: HTMLElement): boolean {
+  if (a === b) return true;
+  return (
+    a instanceof HTMLInputElement &&
+    b instanceof HTMLInputElement &&
+    a.type === 'radio' &&
+    b.type === 'radio' &&
+    a.name !== '' &&
+    a.name === b.name &&
+    a.form === b.form
+  );
+}
+
 function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => el.offsetParent !== null || el === document.activeElement,
+    (el) => (el.offsetParent !== null && tabStop(el, root)) || el === document.activeElement,
   );
 }
 
@@ -138,10 +166,13 @@ export function useFocusTrap(
         root.focus();
         return;
       }
-      if (e.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+      if (e.shiftKey && (sameStop(document.activeElement, first) || !root.contains(document.activeElement))) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+      } else if (
+        !e.shiftKey &&
+        (sameStop(document.activeElement, last) || !root.contains(document.activeElement))
+      ) {
         e.preventDefault();
         first.focus();
       }
