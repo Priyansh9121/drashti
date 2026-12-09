@@ -6,9 +6,13 @@ import type { Movement } from '../../../shared/looks';
 import type { MediaElement } from '../../../shared/model';
 import { shapedFrame } from '../../../shared/video-shape';
 import type { Size } from '../../../shared/scaling';
-import { engineNow, onClockJump } from './clock';
+import { clockHeld, clockJumps, engineNow, onClockJump } from './clock';
 import {
   keptPipRun,
+  NO_PIP_HOLD,
+  type PipHold,
+  pipHoldJumped,
+  pipHoldNext,
   pipMainOpacity,
   type PipPicture,
   pipPlaces,
@@ -17,6 +21,7 @@ import {
   type PipRun,
   pipRunAt,
   pipRunLater,
+  pipTime,
   poseTransform,
   samePipRun,
 } from './pip';
@@ -39,6 +44,58 @@ import { shapeFor, useVideoShapes } from './video-shape';
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
 const BLACK: CSSProperties = { ...FULL, background: '#000000' };
 
+/**
+ * A screen's hold of the box's swap for its new pictures (pip10, alpha.27, the owner's review item 3; render/pip.ts
+ * pipHoldNext): one for each screen, kept across its drawings, read by the box and by the main picture's dissolve, so
+ * both wait and go on together. Never while the clock is held or paused (a test's moment, the warm-up: drawn exactly
+ * as the time says); a jump of the clock ends one.
+ */
+export interface PipHolder {
+  /** The time this page draws a run by: its swap's, held; the engine's otherwise (the box going out included). */
+  timeOf: (run: Pick<PipRun, 'phase' | 'layer'> | null) => number;
+  /** The time this page works the box up out from (render/pip.ts pipTime). */
+  now: (layer: PipLayer | null) => number;
+  /** After a frame of the box's run: held for its new pictures (`ready`), or not. */
+  frame: (run: PipRun, ready: () => boolean) => void;
+}
+
+export function pipHolder(): PipHolder {
+  let hold: PipHold = NO_PIP_HOLD;
+  let jumps = clockJumps();
+  const sync = () => {
+    const now = clockJumps();
+    if (now === jumps) return;
+    jumps = now;
+    hold = pipHoldJumped(hold);
+  };
+  const now = (layer: PipLayer | null) => {
+    sync();
+    return pipTime(hold, layer, engineNow());
+  };
+  return {
+    now,
+    timeOf: (run) => (run && run.phase !== 'out' ? now(run.layer) : engineNow()),
+    frame: (run, ready) => {
+      sync();
+      if (!clockHeld()) hold = pipHoldNext(hold, run, engineNow(), ready);
+    },
+  };
+}
+
+/**
+ * Whether every picture a screen has ready unseen (render/pip.ts pipPlaces: a swap's new ones, the background kept
+ * while swapped) is drawn: a video at its place in its file (a new one finds it as it loads: render/playback.ts), a
+ * picture loaded. One that failed is not waited for.
+ */
+export function newPicturesDrawn(root: ParentNode | null): boolean {
+  if (!root) return true;
+  for (const v of root.querySelectorAll<HTMLVideoElement>('[data-pip-ready] video'))
+    if (v.error === null && (v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || v.seeking)) return false;
+  for (const img of root.querySelectorAll<HTMLImageElement>('[data-pip-ready] img'))
+    if (!img.complete) return false;
+  return true;
+}
+
 /** The thin border's colour: white, a little see-through. */
 const BORDER = 'rgba(255, 255, 255, 0.85)';
 
@@ -55,17 +112,19 @@ export function usePipRun(
   off: { layer: PipLayer; at: number } | null,
   movement: Movement,
   canvas: Size,
-): [PipRun, () => void] {
+): [PipRun, () => void, PipHolder] {
   const { width, height } = canvas;
-  const latest = pipRunAt(layer, off, movement, engineNow(), { width, height });
+  // This screen's hold of a swap for its new pictures (pip10): its time for the box.
+  const [holder] = useState(pipHolder);
+  const latest = pipRunAt(layer, off, movement, holder.now(layer), { width, height });
   const [kept, setKept] = useState(latest);
   const run = keptPipRun(kept, latest);
   if (run !== kept) setKept(run);
   const refresh = useCallback(() => {
-    setKept((was) => keptPipRun(was, pipRunAt(layer, off, movement, engineNow(), { width, height })));
-  }, [layer, off, movement, width, height]);
+    setKept((was) => keptPipRun(was, pipRunAt(layer, off, movement, holder.now(layer), { width, height })));
+  }, [layer, off, movement, width, height, holder]);
   useEffect(() => onClockJump(refresh), [refresh]);
-  return [run, refresh];
+  return [run, refresh, holder];
 }
 
 const moves = (run: PipRun) =>
@@ -76,8 +135,11 @@ export function PipBox({
   onRun,
   canvas,
   draw,
+  holder,
 }: {
   run: PipRun;
+  /** This screen's hold of a swap for its new pictures (usePipRun's, pip10). */
+  holder: PipHolder;
   /**
    * Works the run out again now (usePipRun's refresh): at the frame a swap or a move reaches its middle, or
    * anything its end, the screen is drawn again as the time then has it.
@@ -90,8 +152,8 @@ export function PipBox({
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = canvas;
   const moving = moves(run);
-  // The moment this drawing was worked out for (the run with it, by the screen).
-  const drawnAt = engineNow();
+  // The moment this drawing was worked out for (the run with it, by the screen; a swap held for its pictures, held).
+  const drawnAt = holder.timeOf(run);
   const paint = useCallback(
     (now: number) => {
       const el = ref.current;
@@ -116,8 +178,12 @@ export function PipBox({
     if (!moving) return;
     let frame = 0;
     let live = true;
+    // A swap's new pictures, ready unseen on this screen (the main picture's and the box's own): drawn yet? (pip10)
+    const ready = () => newPicturesDrawn(ref.current?.parentElement ?? null);
     const tick = () => {
-      const now = engineNow();
+      // Held just before a swap's middle until its new pictures are drawn here (pip10, render/pip.ts pipHoldNext).
+      holder.frame(run, ready);
+      const now = holder.timeOf(run);
       if (!samePipRun(pipRunLater(run, now, { width, height }), run)) {
         flushSync(onRun);
         // Drawn again with its next run: that drawing's own loop goes on.
@@ -131,7 +197,7 @@ export function PipBox({
       live = false;
       cancelAnimationFrame(frame);
     };
-  }, [moving, run, paint, onRun, width, height]);
+  }, [moving, run, paint, onRun, width, height, holder]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
     paint(drawnAt);
@@ -141,10 +207,10 @@ export function PipBox({
   useEffect(
     () =>
       onClockJump(() => {
-        const now = engineNow();
+        const now = holder.timeOf(run);
         if (samePipRun(pipRunLater(run, now, { width, height }), run)) paint(now);
       }),
-    [run, paint, width, height],
+    [run, paint, width, height, holder],
   );
   const { layer, place } = run;
   if (!layer || !place) return null;
@@ -209,11 +275,13 @@ export function usePipMainDissolve(
   run: PipRun | null,
   way: 'in' | 'out' | undefined,
   canvas: Size,
+  /** This screen's hold of a swap for its new pictures (usePipRun's, pip10): the dissolve waits with the box. */
+  holder: PipHolder,
 ): void {
   const { width, height } = canvas;
   const dissolving = way === undefined ? null : run;
-  // The moment this drawing was worked out for (the run with it, by the screen).
-  const drawnAt = engineNow();
+  // The moment this drawing was worked out for (the run with it, by the screen; a swap held for its pictures, held).
+  const drawnAt = holder.timeOf(dissolving);
   const paint = useCallback(
     (now: number) => {
       const el = ref.current;
@@ -235,7 +303,7 @@ export function usePipMainDissolve(
     const { start, length } = dissolving;
     let frame = 0;
     const tick = () => {
-      const now = engineNow();
+      const now = holder.timeOf(dissolving);
       paint(now);
       if (now - start < length) frame = requestAnimationFrame(tick);
     };
@@ -243,7 +311,7 @@ export function usePipMainDissolve(
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [dissolving, paint]);
+  }, [dissolving, paint, holder]);
   // After every drawing, before it is shown: as at the moment it was worked out for (whole once it is over).
   useLayoutEffect(() => {
     paint(drawnAt);
@@ -252,10 +320,10 @@ export function usePipMainDissolve(
   useEffect(() => {
     if (!dissolving) return;
     return onClockJump(() => {
-      const now = engineNow();
+      const now = holder.timeOf(dissolving);
       if (samePipRun(pipRunLater(dissolving, now, { width, height }), dissolving)) paint(now);
     });
-  }, [dissolving, paint, width, height]);
+  }, [dissolving, paint, width, height, holder]);
 }
 
 /**
