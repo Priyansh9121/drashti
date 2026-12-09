@@ -263,7 +263,9 @@ test('the first playlist’s keyboard ring, and its Rename’s and Delete’s, d
       await expect(win.getByTestId('simple-mode')).toBeVisible();
     }
     const first = win.getByTestId('playlist-tree').getByTestId('playlist-node').first();
-    const row = first.locator('..');
+    // Its row: the list item round it (its Rename and Delete beside it), not the button's own parent, which since alpha.27
+    // is the tip that shows a cut name whole (ui-top11's A pass: Tooltip fill).
+    const row = first.locator('xpath=ancestor::li[1]');
     // Chosen, so its Rename and Delete are Tab stops too (Session 26a).
     await first.click();
     await expect(first).toHaveAttribute('aria-current', 'true');
