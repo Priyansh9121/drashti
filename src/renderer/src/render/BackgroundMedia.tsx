@@ -48,7 +48,7 @@ import { hasNoPicture, tellCannotPlay, tellNoPicture, tellPlaysHere, watchStart 
 import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
 import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from './picture-fade';
-import { quietEndOfWait, untilPresented } from './present-wait';
+import { type FirstFrame, quietEndOfWait, untilPresented, watchFirstFrame } from './present-wait';
 import { cueStillPending, holdsStill } from './still-copy';
 import { watchSlowVideo } from './slow-video-watch';
 import { useEngine } from '../engine/engine-store';
@@ -127,6 +127,8 @@ function VideoSlot({
     pair.current = fade;
   });
   const playback = useRef<Playback | null>(null);
+  // Whether a frame of its load has been presented yet, for its wait over the picture before (render/present-wait.ts).
+  const firstFrame = useRef<FirstFrame | null>(null);
   // An operator preview's copy (s60-video4k2), read as its playback starts, as privateCue is; and whether it is held
   // still now, as its playback last asked, at its latest check. `preview` never changes for a slot's life: its Scene's
   // cueStartFirst is the bare word at both setters (src/main/still-copy-previews.test.ts refuses any other form), so
@@ -186,6 +188,10 @@ function VideoSlot({
           dispatch({ type: 'failed', key, landed: landed.current });
         })
       : null;
+    // Its first presented frame, watched as its file is set (startPlayback, next), so one presented before its wait
+    // over the picture before began counts too (present-wait.ts watchFirstFrame).
+    const first = watchFirstFrame(v);
+    firstFrame.current = first;
     const p = startPlayback(v, {
       mediaId,
       attempt,
@@ -245,6 +251,8 @@ function VideoSlot({
       settled = true;
       stopWatch();
       presentation?.stop();
+      first.stop();
+      firstFrame.current = null;
       playback.current = null;
       p();
       unclock?.();
@@ -309,6 +317,8 @@ function VideoSlot({
       // A frame that never comes (a decoder that stopped, a page that draws nothing for long): the no-first-frame watch
       // ends the wait, the picture before going then, never kept for ever; nothing said to Main (present-wait.ts).
       quietEndOfWait(v, mediaId),
+      // Held still, it goes on its timer only once a frame of its load has been presented (CI 48221775238).
+      () => firstFrame.current?.presented() === true,
     );
   }, [presenting, key, mediaId, dispatch]);
 
