@@ -39,49 +39,54 @@ export function ObjectsPane({ slide }: { slide: EditSlide }) {
         <p className="text-xs text-muted">No objects on this slide.</p>
       ) : (
         <>
-          <ol className="max-h-36 space-y-1 overflow-y-auto">
-            {[...elements].reverse().map((el) => {
-              const baseName = elementName(el);
-              const number = (nameCounts.get(baseName) ?? 0) + 1;
-              nameCounts.set(baseName, number);
-              const name = number === 1 ? baseName : `${baseName} (${String(number)})`;
-              const visibility = el.hidden ? 'Show' : 'Hide';
-              return (
-                <li
-                  key={el.id}
-                  data-testid="editor-object"
-                  data-object-id={el.id}
-                  data-hidden={el.hidden ? 'true' : undefined}
-                  className="flex min-w-0 gap-1"
-                >
-                  <Button
-                    size="sm"
-                    variant={selected.has(el.id) ? 'strong' : 'ghost'}
-                    aria-pressed={selected.has(el.id)}
-                    title={name}
-                    data-testid="object-select"
-                    className="min-w-0 flex-1 justify-start"
-                    onClick={() => {
-                      finishTextEditing();
-                      select([el.id], { expandGroups: false });
-                    }}
-                    onDoubleClick={() => startEditing(el.id)}
+          {/* Room for a row's focus ring (4 px out) inside the list's scroll (alpha.27, ui-editor12: a row's ring and
+              its Hide's were cut on three sides): padded 4 px, the padding taken back by the margin, so the rows
+              stand where they stood and as many show. Wrapped, so the section's spacing keeps its own margins. */}
+          <div>
+            <ol className="-m-1 max-h-38 space-y-1 overflow-y-auto p-1">
+              {[...elements].reverse().map((el) => {
+                const baseName = elementName(el);
+                const number = (nameCounts.get(baseName) ?? 0) + 1;
+                nameCounts.set(baseName, number);
+                const name = number === 1 ? baseName : `${baseName} (${String(number)})`;
+                const visibility = el.hidden ? 'Show' : 'Hide';
+                return (
+                  <li
+                    key={el.id}
+                    data-testid="editor-object"
+                    data-object-id={el.id}
+                    data-hidden={el.hidden ? 'true' : undefined}
+                    className="flex min-w-0 gap-1"
                   >
-                    <span className="truncate">{name}</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`${visibility} ${name}`}
-                    title={`${visibility} this object on the slide`}
-                    onClick={() => toggleVisibility(el.id)}
-                  >
-                    {visibility}
-                  </Button>
-                </li>
-              );
-            })}
-          </ol>
+                    <Button
+                      size="sm"
+                      variant={selected.has(el.id) ? 'strong' : 'ghost'}
+                      aria-pressed={selected.has(el.id)}
+                      title={name}
+                      data-testid="object-select"
+                      className="min-w-0 flex-1 justify-start"
+                      onClick={() => {
+                        finishTextEditing();
+                        select([el.id], { expandGroups: false });
+                      }}
+                      onDoubleClick={() => startEditing(el.id)}
+                    >
+                      <span className="truncate">{name}</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`${visibility} ${name}`}
+                      title={`${visibility} this object on the slide`}
+                      onClick={() => toggleVisibility(el.id)}
+                    >
+                      {visibility}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
           <div className="flex flex-wrap gap-1">
             <Button
               size="sm"
