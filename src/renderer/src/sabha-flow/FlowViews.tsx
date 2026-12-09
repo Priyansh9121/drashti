@@ -149,14 +149,17 @@ export function FlowReadList({
     }
   };
   return (
+    // On the space's line (alpha.27, ui-flows12): the rows' boxes, the PDF's title, Add item and the total start 12 px
+    // in, where the heading's icon, the file's name, Back and the tabs start and the playlists' rows do, and the rows'
+    // buttons end 12 px in, under Replace… and Remove (the rows' boxes had stood out 4 px either side).
     <div
       ref={box}
       lang={mixed ? undefined : flow.lang}
-      className="flex flex-col gap-2 px-2 py-2"
+      className="flex flex-col gap-2 px-3 py-2"
       data-testid="flow-read-list"
     >
       {(flow.title !== undefined || flow.subtitle !== undefined) && (
-        <div className="px-1">
+        <div>
           {flow.title !== undefined && (
             <p className="text-sm font-bold break-words" lang={langOf(flow.title)}>
               {flow.title}
@@ -273,7 +276,7 @@ export function FlowReadList({
         })}
       </ol>
       {edits && (
-        <div className="flex px-1">
+        <div className="flex">
           <Button
             size="sm"
             variant="ghost"
@@ -301,7 +304,7 @@ export function FlowReadList({
       {flow.total !== undefined && (
         <p
           data-testid="flow-total"
-          className="border-t border-line px-1 pt-2 text-sm font-bold break-words"
+          className="border-t border-line pt-2 text-sm font-bold break-words"
           lang={langOf(flow.total)}
         >
           {flow.total}
