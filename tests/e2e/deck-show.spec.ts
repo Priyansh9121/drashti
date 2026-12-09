@@ -533,6 +533,14 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     await expect(out.locator(`[data-deck-poster="${files.poster}"]`)).toHaveCount(1);
     const bar = win.locator(`[data-testid="time-bar-row"][data-playing="slide:${files.video}"]`);
     await expect(bar).toHaveAttribute('data-paused', 'true');
+    // And loaded there, ready to play (readyState 3, HAVE_FUTURE_DATA; macp11, 9 Dec 2026). It loads under its poster
+    // from goLive (preload="auto", SlideView.tsx), so the click comes once it can play, as an operator's does. On CI's
+    // Mac late in a job (rc6's shake-out, Mac p1) the click came 0.9 s after goLive, and the clip's first load and
+    // software decode could outlast its 6 s (playback.ts holds it at its end after that), so it was never in step.
+    // What is checked from the click on is unchanged.
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 20_000 })
+      .toBeGreaterThanOrEqual(3);
     // Its click: it plays on the screen from then, its bar playing too.
     await dispatch(win, { type: 'next' });
     const clickAt = await stepAt(win);
