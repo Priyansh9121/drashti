@@ -280,10 +280,11 @@ function LivePicture({
           )}
         </PlacedInParent>
         <LookOverlay ignore={justSwiped} />
-        {/* The page turned: said for a moment over the picture (the buttons say it to a screen reader). */}
+        {/* The page turned: said for a moment over the picture (the buttons say it to a screen reader), on its middle
+            (alpha.27, ui-phones12: its top was, so it sat half its height low). */}
         {swiped && (
           <span
-            className="pointer-events-none absolute top-1/2 rounded-full bg-black/70 px-4 py-2 text-base font-bold text-white"
+            className="pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-full bg-black/70 px-4 py-2 text-base font-bold text-white"
             style={swiped === 'next' ? { right: '0.75rem' } : { left: '0.75rem' }}
             data-testid="remote-swiped"
             data-way={swiped}
