@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { NETWORK_ENV, networkOn } from './devices';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
@@ -189,5 +189,95 @@ test('Sabha flow: the operator edits, adds and removes items in the list (with U
     await second.app.close();
   } finally {
     await phone.close().catch(() => undefined);
+  }
+});
+
+/** The window's content `width` × `height`, as the page sees it once it has laid out again. */
+async function sizeTo(
+  app: ElectronApplication,
+  win: Page,
+  s: { width: number; height: number },
+): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, want) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    w?.setContentSize(want.width, want.height);
+  }, s);
+  await win.setViewportSize(s);
+  await expect
+    .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
+    .toEqual([s.width, s.height]);
+  await win.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+}
+
+/** Each row's lines (its words' glyph boxes, one line per top more than half a line below the last) and height. */
+const rowLines = (rows: Locator) =>
+  rows.evaluateAll((all) =>
+    all.map((row) => {
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) if (r.width > 0.5 && r.height > 0.5) rects.push(r);
+      }
+      // A line: the row's line height (its glyphs' own height where that is "normal").
+      const given = Number.parseFloat(getComputedStyle(row).lineHeight);
+      const line = Number.isFinite(given) ? given : Math.max(0, ...rects.map((r) => r.height));
+      const tops = rects.map((r) => r.top).sort((a, b) => a - b);
+      let lines = 0;
+      let last = Number.NEGATIVE_INFINITY;
+      for (const top of tops)
+        if (top - last > line / 2) {
+          lines += 1;
+          last = top;
+        }
+      return { lines, height: row.getBoundingClientRect().height };
+    }),
+  );
+
+// docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900) each row kept ~90 px for its hidden Edit, Add
+// item below and Remove, so its words had ~150 px and ran to 3 or 4 lines. CI's light runners and its Black job give
+// both looks.
+test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines; under the mouse or the keyboard its buttons go over its end, and no row moves', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeTo(app, win, { width: 1280, height: 900 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    // The left column's list: wide enough for the three (15rem), short of 20rem.
+    const width = await panel
+      .getByRole('list', { name: 'Sabha flow items' })
+      .evaluate((list) => list.getBoundingClientRect().width);
+    expect(width, 'the list in the left column').toBeGreaterThanOrEqual(240);
+    expect(width, 'the list in the left column').toBeLessThan(320);
+    const rest = await rowLines(rows);
+    expect(rest).toHaveLength(5);
+    for (const [i, row] of rest.entries())
+      expect(row.lines, `row ${String(i + 1)}'s lines at ${String(width)} px`).toBeLessThanOrEqual(2);
+    // Under the mouse: its three shown, over its end; no row grows or moves.
+    await rows.nth(0).hover();
+    await expect(panel.getByTestId('flow-row-edit').nth(0)).toBeVisible();
+    expect(await rowLines(rows), 'under the mouse').toEqual(rest);
+    // With the keyboard on a row: the same.
+    await rows.nth(3).focus();
+    await expect(panel.getByTestId('flow-row-edit').nth(3)).toBeVisible();
+    expect(await rowLines(rows), 'with the keyboard').toEqual(rest);
+  } finally {
+    await app.close();
   }
 });
