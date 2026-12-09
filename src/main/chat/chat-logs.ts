@@ -13,7 +13,7 @@ import { type FileHandle, mkdir, open } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { CHAT_LOG_MAX, type ChatMessage, type ChatPerson, chatDay } from '../../shared/chat';
 import { syncFolderOfLater } from '../folder-sync';
-import { throughLockLater } from '../state-file';
+import { throughLock, throughLockLater } from '../state-file';
 
 /*
  * The chat logs (alpha.27; the owner, 9 Dec 2026: "we can delete chat in the chat option (for both)", then "but save
@@ -208,7 +208,8 @@ export class ChatLogs implements ChatKeep {
   /**
    * Add what waits now, on Main's thread (Drashti quitting); nothing is taken after it. After the addition under way,
    * in one queue (review11 C1): one whose lines are in its file already is before these; one still opening its file is
-   * taken over, its lines first (it stands down once open).
+   * taken over, its lines first (it stands down once open). Its own addition, failed before its lines are in, is tried
+   * once more (its file held a moment on Windows is waited through first); nothing waits when nothing fails.
    */
   flush(): void {
     this.writeWaiting = false;
@@ -221,20 +222,39 @@ export class ChatLogs implements ChatKeep {
     }
     for (const day of this.unwritten) {
       if (day.waiting === '') continue;
+      // The day's last lines have no later chance (review11 C1): an addition that failed before they were in is tried
+      // once more. Once in, never again (they would be added twice), though its sync fails. Nothing more when it goes.
+      const put = { in: false };
+      let failed = this.addNow(day, put);
+      if (failed !== null && !put.in) failed = this.addNow(day, put);
+      if (failed === null) day.waiting = '';
+      else
+        this.deps.log('warn', `Chat: the day’s chat log could not be kept on disk (${codeOf(failed.error)})`);
+    }
+  }
+
+  /**
+   * A day's waiting lines added at its file's end now, on Main's thread (the quit): what failed, or null. Its file's
+   * opening waits through a moment's Windows lock (a scanner), as every addition's does (openToAdd), and only then.
+   */
+  private addNow(day: LogDay, put: { in: boolean }): { error: unknown } | null {
+    try {
+      mkdirSync(this.deps.folder, { recursive: true, mode: 0o700 });
+      let fd = -1;
+      throughLock(() => {
+        fd = openSync(day.file, APPEND, 0o600);
+      });
       try {
-        mkdirSync(this.deps.folder, { recursive: true, mode: 0o700 });
-        const fd = openSync(day.file, APPEND, 0o600);
-        try {
-          if (process.platform !== 'win32') fchmodSync(fd, 0o600);
-          writeSync(fd, day.waiting);
-          fdatasyncSync(fd);
-        } finally {
-          closeSync(fd);
-        }
-        day.waiting = '';
-      } catch (error) {
-        this.deps.log('warn', `Chat: the day’s chat log could not be kept on disk (${codeOf(error)})`);
+        if (process.platform !== 'win32') fchmodSync(fd, 0o600);
+        writeSync(fd, day.waiting);
+        put.in = true;
+        fdatasyncSync(fd);
+      } finally {
+        closeSync(fd);
       }
+      return null;
+    } catch (error) {
+      return { error };
     }
   }
 
