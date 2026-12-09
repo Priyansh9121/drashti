@@ -113,7 +113,8 @@ function Choices<T extends string>({
   firstStop = false,
 }: {
   label: string;
-  choices: readonly { id: T; label: string; picture: ReactNode; description?: string }[];
+  /** `shown`: a shorter word to show (alpha.27 A); `label` stays its name for a screen reader and its tooltip. */
+  choices: readonly { id: T; label: string; shown?: string; picture: ReactNode; description?: string }[];
   value: T | null;
   onChoose: (choice: T) => void;
   testId: string;
@@ -148,7 +149,10 @@ function Choices<T extends string>({
             role="radio"
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, value !== null)}
-            title={c.description}
+            aria-label={c.shown === undefined ? undefined : c.label}
+            title={
+              c.shown === undefined ? c.description : [c.label, c.description].filter(Boolean).join(': ')
+            }
             data-testid={`${testId}-${c.id}`}
             data-pip-first={firstStop && radioTabIndex(on, i, value !== null) === 0 ? '' : undefined}
             disabled={disabled}
@@ -158,7 +162,7 @@ function Choices<T extends string>({
             className={cx(CHOICE, on ? CHOSEN : UNCHOSEN)}
           >
             {c.picture}
-            <span className="min-w-0 truncate">{c.label}</span>
+            <span className="min-w-0 truncate">{c.shown ?? c.label}</span>
           </button>
         );
       })}
@@ -191,48 +195,55 @@ function OnTheScreens({
     <div
       role="status"
       data-testid="pip-panel-on"
-      className="space-y-1.5 rounded-md border-2 border-live-edge bg-panel-2 px-2.5 py-2 forced-colors:border-[Highlight]"
+      // One row (alpha.27 A, the owner's yes to short words): the live dot, what is in the box and where (cut short
+      // here, whole in its tooltip and below in the corner and size chosen), Swap and Take off. Its heading is read, not
+      // shown: the red edge and the dot say it.
+      className="flex items-center gap-1.5 rounded-md border-2 border-live-edge bg-panel-2 px-2 py-1 forced-colors:border-[Highlight]"
     >
-      <p className="flex items-center gap-2 text-sm font-bold">
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full bg-live-edge forced-colors:bg-[Highlight]"
-        />
-        On the screens now
-      </p>
-      <p className="text-xs text-muted" data-testid="pip-panel-on-line">
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 shrink-0 rounded-full bg-live-edge forced-colors:bg-[Highlight]"
+      />
+      <span className="sr-only">On the screens now: </span>
+      <p
+        className="min-w-0 flex-1 truncate text-xs font-bold"
+        data-testid="pip-panel-on-line"
+        title={boxLine(name, box.place, box.swapped)}
+      >
         {boxLine(name, box.place, box.swapped)}
       </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        <Button
-          size="sm"
-          instant
-          icon={ArrowLeftRight}
-          data-testid="pip-panel-swap"
-          data-pip-first=""
-          disabled={practising}
-          onClick={() => void dispatch({ type: 'swapPip' })}
-        >
-          Swap big and small
-        </Button>
-        <Button
-          size="sm"
-          instant
-          // The one thing to do while nothing else is offered; beside Put this in instead, a plain button.
-          variant={alone ? 'primary' : 'secondary'}
-          icon={X}
-          data-testid="pip-section-take-off"
-          aria-label="Take off Picture in Picture"
-          title="Take off Picture in Picture: only the box comes off"
-          disabled={practising}
-          onClick={() => {
-            onTakenOff();
-            void takeOffPip();
-          }}
-        >
-          Take off
-        </Button>
-      </div>
+      <Button
+        size="sm"
+        instant
+        icon={ArrowLeftRight}
+        className="shrink-0"
+        data-testid="pip-panel-swap"
+        data-pip-first=""
+        aria-label="Swap big and small"
+        title="Swap big and small"
+        disabled={practising}
+        onClick={() => void dispatch({ type: 'swapPip' })}
+      >
+        Swap
+      </Button>
+      <Button
+        size="sm"
+        instant
+        // The one thing to do while nothing else is offered; beside Put this in instead, a plain button.
+        variant={alone ? 'primary' : 'secondary'}
+        icon={X}
+        className="shrink-0"
+        data-testid="pip-section-take-off"
+        aria-label="Take off Picture in Picture"
+        title="Take off Picture in Picture: only the box comes off"
+        disabled={practising}
+        onClick={() => {
+          onTakenOff();
+          void takeOffPip();
+        }}
+      >
+        Take off
+      </Button>
     </div>
   );
 }
@@ -345,6 +356,9 @@ export function PipPanel() {
   const listed =
     (kind === 'input' && inputs !== null && inputs.length > 0) || (kind === 'media' && media.length > 0);
   const beside = listed && action.button !== null;
+  // The first-time hint, in the line (alpha.27 A): only while Show can be pressed, so a line saying why it cannot is
+  // never hidden behind it; gone after Got it or the first box from here, as before.
+  const hinted = !hintDone && !up && action.enabled;
   const place: PipPlace = box?.place ?? remembered ?? DEFAULT_PIP_PLACE;
 
   const change = (next: Partial<PipPlace>) => {
@@ -392,27 +406,6 @@ export function PipPanel() {
             focusNext.current = '[data-testid="pip-panel-show"]';
           }}
         />
-        {!hintDone && !up && (
-          <div
-            data-testid="pip-panel-hint"
-            className="flex items-start gap-2 rounded-md border border-accent bg-panel-2 px-2.5 py-1.5 text-xs forced-colors:border-[Highlight]"
-          >
-            <p className="min-w-0 flex-1">
-              Choose what to show small, then press <b>Show on the screens</b>. A corner or a size below moves
-              it.
-            </p>
-            <button
-              type="button"
-              data-testid="pip-panel-hint-ok"
-              className="h-6 shrink-0 rounded-md border border-accent bg-panel-2 px-2 text-xs font-bold text-accent hover:bg-panel-3 forced-colors:border-[ButtonText]"
-              onClick={() => {
-                setHintDone(true);
-              }}
-            >
-              Got it
-            </button>
-          </div>
-        )}
         <Choices
           label="What to show small"
           choices={PANEL_KINDS.map((k) => {
@@ -420,6 +413,7 @@ export function PipPanel() {
             return {
               id: k.id,
               label: k.label,
+              shown: k.short,
               description: k.line,
               picture: <KindIcon size={16} aria-hidden="true" className="shrink-0" />,
             };
@@ -506,9 +500,40 @@ export function PipPanel() {
             </Button>
           )}
         </div>
-        <p id={lineId} role="status" data-testid="pip-panel-line" className="text-xs text-muted">
-          {action.line}
-        </p>
+        {/* The line: what Show does or why it cannot be pressed. The first time, while it can be pressed and nothing is up,
+            it says what to do instead, with Got it (alpha.27 A: the hint folded into the line); none while a box is up
+            holding what is chosen (On the screens now says it). */}
+        {action.line !== null && (
+          <div className="flex items-start gap-2">
+            <p
+              id={lineId}
+              role="status"
+              data-testid="pip-panel-line"
+              className="min-w-0 flex-1 text-xs text-muted"
+            >
+              {hinted ? (
+                <span data-testid="pip-panel-hint" className="text-fg">
+                  Choose what to show small, then press <b>Show on the screens</b>. A corner or a size below
+                  moves it.
+                </span>
+              ) : (
+                action.line
+              )}
+            </p>
+            {hinted && (
+              <button
+                type="button"
+                data-testid="pip-panel-hint-ok"
+                className="h-6 shrink-0 rounded-md border border-accent bg-panel-2 px-2 text-xs font-bold text-accent hover:bg-panel-3 forced-colors:border-[ButtonText]"
+                onClick={() => {
+                  setHintDone(true);
+                }}
+              >
+                Got it
+              </button>
+            )}
+          </div>
+        )}
         {problem && (
           <Notice tone="danger" compact onDismiss={() => setProblem(null)}>
             {problem}

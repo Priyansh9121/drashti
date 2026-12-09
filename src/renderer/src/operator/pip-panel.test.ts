@@ -49,6 +49,12 @@ describe('what the panel starts on', () => {
     expect(PANEL_KINDS.map((k) => k.label)).toEqual(['Camera', 'Picture or video', 'The slides']);
     for (const kind of PANEL_KINDS) expect(kind.line).toMatch(/^[A-Z].*\.$/u);
   });
+
+  it('shows each tile by one short word, a part of its full name (alpha.27 A, the owner’s yes)', () => {
+    expect(PANEL_KINDS.map((k) => k.short)).toEqual(['Camera', 'Picture', 'Slides']);
+    // The word seen is in the name heard (WCAG 2.5.3, label in name).
+    for (const kind of PANEL_KINDS) expect(kind.label.toLowerCase()).toContain(kind.short.toLowerCase());
+  });
 });
 
 describe('the one button and the line under it', () => {
@@ -60,11 +66,11 @@ describe('the one button and the line under it', () => {
     });
   });
 
-  it('a box up with this in it: no button, and the corner and size move it at once', () => {
+  it('a box up with this in it: no button and no line (On the screens now says it; alpha.27 A)', () => {
     expect(panelAction({ ...facts, up: true, same: true })).toEqual({
       button: null,
       enabled: false,
-      line: 'On the screens now. A corner or a size moves it at once.',
+      line: null,
     });
   });
 
