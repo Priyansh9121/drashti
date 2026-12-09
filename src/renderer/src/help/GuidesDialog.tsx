@@ -154,12 +154,13 @@ function GuidesWindow() {
             </ul>
           </nav>
         )}
+        {/* Tab shows where the keyboard is here too, inside its edge (alpha.27, ui-dialogs11): until then nothing. */}
         <div
           ref={content}
           tabIndex={0}
           role="region"
           aria-label={query === '' ? `The ${tabOf(shown)} guide` : 'What the search found'}
-          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus:outline-none"
+          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus-visible:-outline-offset-2"
         >
           {query !== '' && (
             <div data-testid="guide-results" className="space-y-4">
