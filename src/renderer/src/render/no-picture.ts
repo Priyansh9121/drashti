@@ -154,7 +154,7 @@ function bufferedEndMs(v: HTMLVideoElement): number {
 }
 
 /** Frames a video has decoded (Chromium's count; 0 where the page cannot tell). */
-function decodedFrames(v: HTMLVideoElement): number {
+export function decodedFrames(v: HTMLVideoElement): number {
   const chromium = (v as HTMLVideoElement & { webkitDecodedFrameCount?: number }).webkitDecodedFrameCount;
   return typeof chromium === 'number' ? chromium : 0;
 }
