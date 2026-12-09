@@ -118,7 +118,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 1. Press **F9** (Oops) to put back what was up before.
 2. Or click the right row in the playlist.
-3. After **Clear all** by mistake, press **Put it back** at once.
+3. After **Clear all** by mistake, press **Put it back** at once: it stays 10 seconds. After that, **F9** (Oops) brings it all back.
 
 ![Put it back, straight after Clear all](../screenshots/simple-mode-put-it-back.png)
 
