@@ -153,11 +153,11 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
       await qr.getByRole('textbox', { name: 'Link or words' }).fill(LONG_LINK);
       await expect(qr.getByTestId('qr-code')).toBeVisible();
     });
-    await dialog(
-      'Tools › Picture in Picture…',
-      win.getByTestId('pip-dialog'),
-      menu('tools-picture-in-picture'),
-    );
+    // Tools › Picture in Picture… opens its panel beside LIVE since alpha.27 (pipux10); the dialog is its More choices….
+    await dialog('Picture in Picture’s More choices…', win.getByTestId('pip-dialog'), async () => {
+      await chooseMenuItem(app, 'tools-picture-in-picture');
+      await win.getByTestId('pip-panel').getByTestId('pip-open').click();
+    });
     await dialog(
       'Tools › Add a Video Input…',
       win.getByTestId('video-input-dialog'),
