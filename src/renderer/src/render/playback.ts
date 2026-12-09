@@ -11,6 +11,7 @@ import {
 } from '../../../shared/media';
 import { engineNow } from './clock';
 import { scheduleGoCheck } from './schedule-go-check';
+import { isLargePicture } from './still-copy';
 
 /**
  * A late start caught up (Session 57, C3's review M1; render/DeckStep.tsx alone asks): a deck's first clip whose first
@@ -131,6 +132,16 @@ export type Playback = (() => void) & { resync: () => void };
 
 /** How often a playing file is checked against the shared clock. */
 const CHECK_MS = 250;
+/**
+ * R13 (alpha.27, the 4K stall at each loop): a large picture (render/still-copy.ts isLargePicture) whose loop starts at
+ * its file's own start goes round to that first frame, a keyframe, so its landing decodes one frame. Aimed from the
+ * clock as far ahead as its jumps had taken to land, it came round 0.32-0.6 s into the file and decoded every frame
+ * from the keyframe to there first: on CI's Mac the longest freeze of nearly every looping 4K picture (HEVC 2160p30 on
+ * a screen 200-337 ms, H.264 2160p 454-578 ms; video4k-playback.spec.ts, runs 47614230553 and 48192382527). Its turn is
+ * started as long before its end as the quicker of its last two turns took to land, so it lands in step; never more
+ * than its jump point early, so a turn that once landed slowly never leaves it far enough ahead to jump.
+ */
+const ROUND_LANDINGS_KEPT = 2;
 /** How long after a sound lands before where it plays says how well the jump was aimed. */
 const SETTLE_MS = 300;
 /** Held at an end point: further from it than this (one frame at 60 Hz), it is put exactly there. */
@@ -291,6 +302,10 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   // How long the last jump took to land: the next one aims that far ahead, so it lands in step.
   let seekLead = 0;
   let seekFrom = 0;
+  // R13: how long this picture's latest turns round to its first frame took to land (s), and when the one landing now
+  // began (0: none). They time its next turn alone: no jump aimed from the clock learns from them, nor they from one.
+  const roundLandings: number[] = [];
+  let roundFrom = 0;
   // How long its latest jumps took to land (s), as they took (s60-video4k): a picture's slowest says whether a jump is
   // worth its landing (slowLanding below, which takes one slow landing alone at no more than LANDING_ALONE_MOST, V02).
   const landings: number[] = [];
@@ -313,12 +328,19 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   // How long a seek takes to land, and a sound to settle, are lengths of time on this computer (each video
   // aims its next jump by them); where a video should be is always the engine's time (clock()).
   const jump = (to: number) => {
+    roundFrom = 0;
     // eslint-disable-next-line no-restricted-properties -- a length of time: when this seek began, to see how long it takes to land
     seekFrom = performance.now();
     aimed = lead();
     v.currentTime = to + aimed;
   };
   const landed = () => {
+    if (roundFrom > 0) {
+      // eslint-disable-next-line no-restricted-properties -- a length of time: how long its turn round to its first frame took to land
+      roundLandings.push((performance.now() - roundFrom) / 1000);
+      if (roundLandings.length > ROUND_LANDINGS_KEPT) roundLandings.shift();
+      roundFrom = 0;
+    }
     if (seekFrom > 0) {
       // eslint-disable-next-line no-restricted-properties -- a length of time: how long the seek took to land
       const took = (performance.now() - seekFrom) / 1000;
@@ -356,6 +378,17 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       ? SLOW_SMALL_PICTURE_RATE_CHANGE
       : SLOW_PICTURE_RATE_CHANGE;
   };
+  /**
+   * R13: whether its loop goes round to its first frame (ROUND_LANDINGS_KEPT): a picture of 3840 x 2160 or more, not a
+   * sound, whose loop starts at the file's own start (`start`, s), always a keyframe. Every other file as before.
+   */
+  const roundsToFirstFrame = (start: number): boolean => {
+    const { videoWidth = 0, videoHeight = 0 } = v as Partial<HTMLVideoElement>;
+    return !audible && start <= 0 && isLargePicture(videoWidth, videoHeight);
+  };
+  /** R13: how long before its end its turn round to its first frame starts (s): the quicker of its latest landings. */
+  const roundEarly = (): number =>
+    roundLandings.length > 0 ? Math.min(limits.jumpOver, ...roundLandings) : 0;
   let framed = false;
   // Held still by its last check (s60-video4k2, options.still).
   let heldStill = false;
@@ -610,8 +643,11 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // A slow picture further ahead of its clock than its jump point, not to be jumped (alpha.27): held where it is,
     // its frame shown, until its clock comes within that point (HOLD_AHEAD below). A crossfade's easing goes first.
     // Within a check of its loop's end it is not held: its way round (wrap, below) is armed there and puts it where
-    // its clock is; held, it would stand on a frame at, or past, that end until its clock came round to it.
-    const nearLoopEnd = c.loop && span > 0 && end - v.currentTime < CHECK_MS / 1000 + 0.05;
+    // its clock is; held, it would stand on a frame at, or past, that end until its clock came round to it. A large
+    // picture going round to its first frame (R13) arms its turn that much earlier (roundEarly), and is not held there
+    // either.
+    const early = c.loop && span > 0 && roundsToFirstFrame(start) ? roundEarly() : 0;
+    const nearLoopEnd = c.loop && span > 0 && end - v.currentTime < CHECK_MS / 1000 + 0.05 + early;
     const holdAhead =
       ease === null &&
       slow !== null &&
@@ -709,7 +745,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // sound 0.2 to 0.3 s on a Mac, so a looping video's sound fell further behind each time round.
     if (c.loop && span > 0 && !wrap && !heldAhead) {
       const left = end - v.currentTime;
-      if (left < CHECK_MS / 1000 + 0.05)
+      // R13: a large picture going round to its first frame starts its turn that much before its end (early, above).
+      if (left < CHECK_MS / 1000 + 0.05 + early)
         // eslint-disable-next-line no-restricted-syntax -- sends a loop round when its own position reaches its end; check() keeps it in step by the engine's time too
         wrap = setTimeout(
           () => {
@@ -718,17 +755,29 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
             const bounds = playbackBounds(round.clip, v.duration);
             const length = bounds.end - bounds.start;
             if (!round.loop || length <= 0 || round.seek?.paused) return;
-            const there = playbackPosition(round, v.duration, engineNow());
             // A new time round may be aimed again as a start may: whatever the landings before it used up
             // (CI's Mac: a sound landed 0.2 s off just after two aimed again, and was left to its 2%).
             reaims = 0;
-            jump(bounds.start + ((there - bounds.start + lead()) % length) - lead());
+            if (roundsToFirstFrame(bounds.start)) {
+              // R13: round to its first frame itself, a keyframe, started early enough to land in step (above). Not
+              // a jump: nothing is aimed, and its landing is not measured as a jump's would be (no settling, no
+              // aiming again), so a picture a moment off after it is brought back by speed, never jumped mid-GOP.
+              seekFrom = 0;
+              settleFrom = 0;
+              startFrom = 0;
+              // eslint-disable-next-line no-restricted-properties -- a length of time: when this turn round began, to see how long it takes to land
+              roundFrom = performance.now();
+              v.currentTime = bounds.start;
+            } else {
+              const there = playbackPosition(round, v.duration, engineNow());
+              jump(bounds.start + ((there - bounds.start + lead()) % length) - lead());
+            }
             // Held up past the file's own end (a busy moment) with its own loop off (start and end points), it had
             // stopped there: it plays on from where it lands at once (Session 51), not frozen (and silent) until
             // the next check, up to a quarter of a second.
             if (v.paused) void v.play().catch(() => undefined);
           },
-          Math.max(0, ((left - HOLD_EARLY) / v.playbackRate) * 1000),
+          Math.max(0, ((left - HOLD_EARLY - early) / v.playbackRate) * 1000),
         );
     }
     armHold();
@@ -800,6 +849,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
         seekFrom = 0;
         settleFrom = 0;
         startFrom = 0;
+        roundFrom = 0;
         reaims = 0;
         sent = true;
       }
