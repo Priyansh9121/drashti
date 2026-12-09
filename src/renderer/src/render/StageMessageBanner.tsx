@@ -77,14 +77,30 @@ export function StageMessageOnStage({ state, now }: { state: EngineState; now: n
   );
 }
 
-/** The banner across the top of a stage screen of this canvas, while a message is up. */
-export function StageMessageBanner({ state, canvas }: { state: EngineState; canvas: Size }) {
+/**
+ * The banner across the top of a stage screen of this canvas, while a message is up. `below`: canvas pixels along the
+ * top taken by what is drawn there over it (a video's last seconds, render/StageEndsIn.tsx): the banner starts its
+ * margin below them, all its words seen (alpha.27, ui-output12: the strip was drawn over its first line).
+ */
+export function StageMessageBanner({
+  state,
+  canvas,
+  below = 0,
+}: {
+  state: EngineState;
+  canvas: Size;
+  below?: number;
+}) {
   const now = useNow(250);
   const place = useRef<HTMLDivElement>(null);
   const text = state.stageMessage;
   const k = canvas.height / 1080;
   const size = stageMessagePx(state.stageCall) * k;
-  useStageMessageFit(place, runsPast, `${text ?? ''}|${String(size)}|${String(canvas.width)}`);
+  useStageMessageFit(
+    place,
+    runsPast,
+    `${text ?? ''}|${String(size)}|${String(canvas.width)}|${String(below)}`,
+  );
   if (text === null) return null;
   return (
     <div
@@ -96,9 +112,9 @@ export function StageMessageBanner({ state, canvas }: { state: EngineState; canv
         position: 'absolute',
         left: 48 * k,
         right: 48 * k,
-        top: 48 * k,
-        // As tall as its words, up to the screen less its margins.
-        maxHeight: canvas.height - 96 * k,
+        top: below + 48 * k,
+        // As tall as its words, up to the screen less its margins (and what is along the top over it).
+        maxHeight: canvas.height - 96 * k - below,
         boxSizing: 'border-box',
         overflow: 'hidden',
         ...stageMessageColors(state.stageCall, now),
