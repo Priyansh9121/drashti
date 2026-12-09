@@ -433,6 +433,10 @@ const SceneBody = memo(function SceneBody({
   );
   const standardBand =
     standard.length === 0 ? 0 : standardDrawn > 0 ? standardDrawn : Math.round(canvas.height * MESSAGE_BAND);
+  // When the band went up: its first message's time up (none for one put back with no time).
+  const bandTimes = standard.flatMap((m) => (m.shownAt === undefined ? [] : [m.shownAt]));
+  const bandSince =
+    bandTimes.length > 0 && bandTimes.length === standard.length ? Math.min(...bandTimes) : undefined;
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
@@ -590,6 +594,8 @@ const SceneBody = memo(function SceneBody({
                   lift={
                     !lowerThirds && standardBand > 0 ? standardBand + Math.round(canvas.height * BAND_GAP) : 0
                   }
+                  // Moved up to it as the band comes in, under no cover (alpha.27).
+                  bandSince={!lowerThirds && !state.blackout && !state.wallpaper ? bandSince : undefined}
                 />
                 {/* A timer for the audience (Session 55, Part 15): over what is up, or over the wallpaper. */}
                 <AudienceTimerView
