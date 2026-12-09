@@ -8,13 +8,36 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import type * as Fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_LOG_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME, type ChatMessage } from '../../shared/chat';
 import { ChatLogs } from './chat-logs';
 import { ChatService } from './chat-service';
 import { ChatStore } from './chat-store';
+
+/** The quit's own additions answered as a disk or a Windows lock can (`opens`: its file's opening; `syncs`: its sync). */
+const failing = vi.hoisted(() => ({ opens: [] as string[], syncs: [] as string[] }));
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof Fs>();
+  const answer = (queue: string[]) => {
+    const code = queue.shift();
+    if (code) throw Object.assign(new Error(`${code}: placeholder answer`), { code });
+  };
+  return {
+    ...fs,
+    openSync: (...args: Parameters<typeof Fs.openSync>) => {
+      // Only an opening to add (a log read for its last byte opens it 'r').
+      if (args[1] !== 'r') answer(failing.opens);
+      return fs.openSync(...args);
+    },
+    fdatasyncSync: (...args: Parameters<typeof Fs.fdatasyncSync>) => {
+      answer(failing.syncs);
+      fs.fdatasyncSync(...args);
+    },
+  };
+});
 
 /*
  * The chat logs (alpha.27; the owner: "we can delete chat in the chat option (for both)", then "but save the logs"):
@@ -27,6 +50,9 @@ import { ChatStore } from './chat-store';
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  failing.opens = [];
+  failing.syncs = [];
+  vi.restoreAllMocks();
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -208,6 +234,74 @@ describe('the chat logs', () => {
         ].join('\n'),
       );
       expect(said).toEqual([]);
+    }
+  });
+
+  it('review11 C1: the quit’s own addition, failed once, is tried once more: its lines kept, nothing said', () => {
+    // The last chance for the day's last lines: lost before when it failed (an opening refused for a moment).
+    for (const code of ['EIO', 'EMFILE', 'ENOENT']) {
+      const { make, read, clock, logs: said } = setup();
+      const logs = make();
+      logs.message(message(clock.t, ONE, 'Placeholder last'));
+      failing.opens = [code];
+      logs.flush();
+      expect(failing.opens, code).toEqual([]);
+      expect(read(), code).toContain('10:00:00  Person 1: Placeholder last\n');
+      expect(said, code).toEqual([]);
+    }
+  });
+
+  it('review11 C1: the quit’s addition, failed twice, is said once in Drashti’s log and the quit goes on; tried no more', () => {
+    const { make, clock, folder, logs: said } = setup();
+    const logs = make();
+    logs.message(message(clock.t, ONE, 'Placeholder last'));
+    failing.opens = ['EIO', 'EIO', 'EIO'];
+    expect(() => {
+      logs.flush();
+    }).not.toThrow();
+    expect(failing.opens, 'tried twice, no more').toEqual(['EIO']);
+    expect(said).toEqual(['Chat: the day’s chat log could not be kept on disk (EIO)']);
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it('review11 C1: the quit’s lines once in their file are never added again, though its sync fails', () => {
+    const { make, read, clock, logs: said } = setup();
+    const logs = make();
+    logs.message(message(clock.t, ONE, 'Placeholder last'));
+    failing.syncs = ['EIO', 'EIO'];
+    logs.flush();
+    expect(failing.syncs, 'synced once: its lines were in').toEqual(['EIO']);
+    expect(read().split('Placeholder last')).toHaveLength(2);
+    expect(said).toEqual(['Chat: the day’s chat log could not be kept on disk (EIO)']);
+  });
+
+  it('review11 C1: on Windows the quit’s addition waits through a moment’s lock (a scanner), as every addition does; no wait when none holds it', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    // Main's thread waits with Atomics.wait (state-file.ts pause): counted here, never waited.
+    const waits: number[] = [];
+    vi.spyOn(Atomics, 'wait').mockImplementation((...args: Parameters<typeof Atomics.wait>) => {
+      waits.push(args[3] ?? Infinity);
+      return 'timed-out';
+    });
+    try {
+      const plain = setup();
+      const quiet = plain.make();
+      quiet.message(message(plain.clock.t, ONE, 'Placeholder plain'));
+      quiet.flush();
+      expect(plain.read()).toContain('Placeholder plain');
+      expect(waits, 'nothing holds it: the quit waits on nothing').toEqual([]);
+      const { make, read, clock, logs: said } = setup();
+      const logs = make();
+      logs.message(message(clock.t, ONE, 'Placeholder last'));
+      failing.opens = ['EBUSY', 'EPERM', 'EACCES'];
+      logs.flush();
+      expect(failing.opens).toEqual([]);
+      expect(waits).toEqual([25, 50, 100]);
+      expect(read()).toContain('10:00:00  Person 1: Placeholder last\n');
+      expect(said).toEqual([]);
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
     }
   });
 
