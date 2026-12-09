@@ -28,6 +28,15 @@ export interface ToolModalBoundary {
 }
 
 /**
+ * The empty drawer's line, level with the rail's first row (alpha.27, ui-live11's audit: 2 to 4 px off it): the rail's
+ * first tool is 32 px tall under its 4 px top (py-1), so the line is 32 px under 4 px; while the rail's steps show
+ * (only then is its up step there) its first row is that step's 28 px strip at the top, so the line is 28 px at the top.
+ * A least height, never a fixed one: in larger text the words still wrap below.
+ */
+export const EMPTY_LINE =
+  'mt-1 flex min-h-8 items-center px-3 text-xs text-muted group-has-[[data-testid=tool-steps-up]]/dock:mt-0 group-has-[[data-testid=tool-steps-up]]/dock:min-h-7';
+
+/**
  * Foundation host only. App/Simple/Panel wiring and canonical-store facts have separate release gates.
  * Supplied roots stay keyed/mounted; the matched-root protocol gates their actual bodies and portals.
  */
@@ -183,7 +192,7 @@ export function ToolDock({
     <div
       ref={root}
       data-testid="tool-dock"
-      className={`flex min-w-0 flex-col ${standing ? 'h-full min-h-0' : ''}`}
+      className={`group/dock flex min-w-0 flex-col ${standing ? 'h-full min-h-0' : ''}`}
     >
       <ToolDockStatus
         eligible={eligible}
@@ -233,9 +242,11 @@ export function ToolDock({
             ) : null,
           )}
           {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review of 8
-              Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes it. */}
+              Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes it.
+              Level with the rail's first row (ui-live11's audit: 2 to 4 px off it): its first tool's 32 px below the
+              rail's 4 px top, or its up step's 28 px when the steps show. */}
           {selected === null && (
-            <p className="px-3 py-2 text-xs text-muted" data-testid="tool-drawer-empty">
+            <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
               Choose a tool from the icons on the left.
             </p>
           )}

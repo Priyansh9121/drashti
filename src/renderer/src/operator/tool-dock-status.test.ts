@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { canonicalAudioFacts, iconFits, ToolDockStatus as StatusRooms } from './ToolDockStatus';
+import { canonicalAudioFacts, iconFits, IDLE_LINE, ToolDockStatus as StatusRooms } from './ToolDockStatus';
 import { initialEngineState } from '../../../shared/engine/state';
 import { TOOL_IDS } from './tool-dock-state';
 import type { ToolDockStatus, ToolDockStatusFacts } from './tool-dock-status';
@@ -350,8 +350,28 @@ describe("the running tools on one line (alpha.27, the owner's review of 8 Dec, 
   const rowClass = /<div[^>]*data-testid="tool-dock-status"[^>]*>/u.exec(html)?.[0] ?? '';
 
   it('never wraps: a second line of empty rooms was the empty box under the sliders', () => {
-    expect(rowClass).toContain('class="flex shrink-0 gap-0.5"');
+    // relative since alpha.27 (ui-live11, item 7): the place "Nothing running" is laid over, out of the flow.
+    expect(rowClass).toContain('class="relative flex shrink-0 gap-0.5"');
     expect(rowClass).not.toContain('flex-wrap');
+  });
+
+  it('says "Nothing running", quietly, while nothing runs, as tall as with a running tool, and never out loud', () => {
+    const idle = renderToStaticMarkup(
+      createElement(StatusRooms, { statuses: [], eligible: TOOL_IDS, onSelect: () => undefined }),
+    );
+    const line = /<p data-testid="tool-dock-idle" class="([^"]*)">Nothing running<\/p>/u.exec(idle);
+    expect(line?.[1]).toBe(IDLE_LINE);
+    // Out of the flow over the rooms, so the line's height is the rooms' 24 px with it as without it.
+    expect(IDLE_LINE.split(' ')).toEqual(
+      expect.arrayContaining(['absolute', 'inset-0', 'pointer-events-none', 'text-muted']),
+    );
+    expect(IDLE_LINE).not.toMatch(/\b(?:h|min-h|py|pt|pb|my|mt|mb|leading)-/u);
+    // Outside the live region: it comes and goes unsaid.
+    const region = /<span role="status"[^>]*>(.*?)<\/span>$/u.exec(idle.slice(0, idle.lastIndexOf('</div>')));
+    expect(region?.[1] ?? '').not.toContain('Nothing running');
+    expect(idle.indexOf('tool-dock-idle')).toBeLessThan(idle.indexOf('role="status"'));
+    // A running tool: no such line.
+    expect(html).not.toContain('tool-dock-idle');
   });
 
   it("gives Pro Mode's ten rooms a share of the live column at its least that holds a tone's icon", () => {

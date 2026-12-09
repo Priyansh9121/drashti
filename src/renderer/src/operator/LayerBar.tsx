@@ -166,7 +166,9 @@ function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string 
 
 /**
  * A layer's clear in its room: lit, its words and key; dimmed, its icon and its word (alpha.27; its key in its
- * tooltip). The button fills the held room in both states. Omitting decorative lit icons saves 21 px per room from
+ * tooltip). Lit, its words stand in the middle at rest (alpha.27, the lead's (b) on ui-live11's audit: help/help.css
+ * takes the hidden key out of the flow and evens the padding); with Help on or Alt held the key is back in the flow
+ * and the words make room for it inside the button, whose box stays the room's. The button fills the held room in both states. Omitting decorative lit icons saves 21 px per room from
  * 1280 px (approved B), while the unseen words/key copy holds its width and every actual button box stays fixed.
  */
 function LayerClear({
@@ -236,10 +238,30 @@ function LayerClear({
   );
 }
 
-/** Clear all's insides: its icon (from 1280 px), its words and key. */
+/**
+ * Clear all's insides: its icon (from 1280 px) and its words in the middle of the button, its key at the end of the room
+ * (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's audit: its see-through
+ * key kept its room after the words, which sat 13 to 14 px left of the middle). The key is out of the flow (OFF_KEY),
+ * as a cover's off; the room holds it on both sides of the words (ClearAllRoom), so it never meets them.
+ */
 function ClearAllLook({ keyText }: { keyText: string }) {
   return (
     <>
+      <BarIcon shape={Eraser} />
+      <span>Clear all</span>
+      {keyText !== '' && <Kbd className={OFF_KEY}>{keyText}</Kbd>}
+    </>
+  );
+}
+
+/**
+ * The room Clear all takes (its unseen copy): its key's room before its icon and words as well as after them, so the
+ * words stand in the middle with the key and a gap clear on each side; Put it back's copy holds its own.
+ */
+function ClearAllRoom({ keyText }: { keyText: string }) {
+  return (
+    <>
+      {keyText !== '' && <Kbd>{keyText}</Kbd>}
       <BarIcon shape={Eraser} />
       <WordsAndKey words="Clear all" keyText={keyText} />
     </>
@@ -260,6 +282,12 @@ function PutBackLook() {
  * The Wallpaper or Black-out: on in LIVE's red, saying so in words; off, dimmed and pressable. Its room is its on
  * look's (an unseen copy of its on words and key), off as on, so turning it on or off moves nothing beside it
  * (clearroom).
+ *
+ * Off, its icon and word in the middle (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec;
+ * ui-live11's audit: its see-through key kept its room after the word, which sat 12 to 17 px left of the middle). The
+ * key stands at the end of the room instead (OFF_KEY), where the on look's ends: the room is the on look's, so beside
+ * the shorter off word there is more than the key and a gap on each side (" is on" is wider than any key it has), the
+ * key never meets the word, and the room's least width can only be less, so no box changes.
  */
 function CoverButton({
   on,
@@ -298,11 +326,25 @@ function CoverButton({
         className={cx(BAR_BUTTON, ROOM_FILL, on ? ON : COVER_OFF)}
       >
         <BarIcon shape={icon} />
-        <WordsAndKey words={on ? onWords : words} keyText={keyText} />
+        {on ? (
+          <WordsAndKey words={onWords} keyText={keyText} />
+        ) : (
+          <>
+            <span>{words}</span>
+            {keyText !== '' && <Kbd className={OFF_KEY}>{keyText}</Kbd>}
+          </>
+        )}
       </button>
     </span>
   );
 }
+
+/**
+ * A cover's key while it is off, and Clear all's: out of the flow, at the end of the room inside the bar button's
+ * padding (px-2, px-2.5 from 1280 px), centred up and down, where a key in the flow ends (a cover's on look's), so a
+ * cover's key does not move as it goes on or off. No transform (nothing promoted: help.css).
+ */
+export const OFF_KEY = 'absolute inset-y-0 right-2 my-auto h-fit min-[1280px]:right-2.5';
 
 /**
  * An opener's insides: its words, each of `lines` a line of its own below 1440 px (read and copied as one line, a
@@ -538,7 +580,7 @@ export function LayerBar({
             Put it back, so neither moves what follows it (clearroom). */}
         <span className={ROOM} data-bar-room="clear-all">
           <Unseen className="font-semibold">
-            <ClearAllLook keyText={key('clearAll')} />
+            <ClearAllRoom keyText={key('clearAll')} />
           </Unseen>
           <Unseen>
             <PutBackLook />

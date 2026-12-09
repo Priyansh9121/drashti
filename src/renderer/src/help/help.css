@@ -1,15 +1,30 @@
 /*
  * The buttons' keys on demand (alpha.24, help-store.ts): while the operator window's root says so (Help off, Alt not
  * held), a key beside a button's words (ui/Kbd.tsx) is drawn see-through. It keeps its room, so a look with Alt, or
- * Help turned on, moves no button and nothing on one (lead 2's hands-on pass and the release lead's review of
- * cb5b4b753: clipped to 1 px, a key coming back slid the show controls and their words sideways); and it stays in the
- * button's name. Not visibility or display (they take the key out of the name) and not a transparent colour (forced
+ * Help turned on, moves no button (lead 2's hands-on pass and the release lead's review of cb5b4b753: clipped to 1 px,
+ * a key coming back slid the show controls and their words sideways); inside a few clear buttons the words make room
+ * for the key (below); and it stays in the button's name. Not visibility or display (they take the key out of the name) and not a transparent colour (forced
  * colours repaint it). Opacity alone, with no transition and nothing promoted, so no layer is made. A tooltip's key
  * and a menu item's stay, and so does a key in a sentence (none is inside a button). Outside any layer, so it holds
  * over the key's own utilities; a width query's `hidden` still hides it altogether.
  */
 :root[data-keys-hidden] :is(button, [role='button']):not([role^='menuitem']) :is(kbd, [data-keys]) {
   opacity: 0;
+}
+
+/*
+ * A lit clear in the bottom strip (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; the
+ * lead's ruling (b) on ui-live11's audit: its words sat 14 to 16 px left of the middle at rest). At rest its hidden key
+ * is out of the flow (still see-through, still in its name) and its padding even on both sides (the dot's 14 px), so
+ * its words stand in the middle of the button; with Help on or Alt held the key comes back into the flow and the words
+ * make room for it, at once (no transition: nothing to reduce, nothing promoted). The button is its room's width
+ * either way (LayerBar's ROOM_FILL), so no button, box or bar moves.
+ */
+:root[data-keys-hidden] [data-clear-room] > button[data-lit] {
+  padding-inline: calc(var(--spacing) * 3.5);
+}
+:root[data-keys-hidden] [data-clear-room] > button[data-lit] > kbd {
+  position: absolute;
 }
 
 /*
