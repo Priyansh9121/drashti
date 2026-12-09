@@ -26,6 +26,10 @@ import { keepInSight } from './keep-in-sight';
  * In a narrow column (the list under 15rem: the playlists' least width, as in a 1024-wide window) the three fold into
  * one ⋯, "Actions for item 3", opening that same menu (alpha.27, ui-flows12; the owner's choice for playlist rows):
  * beside three buttons a row's words had ~100 px and broke inside words. It is shown and reached as they are.
+ *
+ * The three (or the ⋯) keep no room on a row: shown, they go over its end on a backdrop, so a row never changes size
+ * as it is chosen or hovered, and its words have the list's whole width (alpha.27, a-flowrows; docs10: in the left
+ * column, ~265 px, beside the three's kept room a row's words had ~150 px and ran to 3 or 4 lines).
  */
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
@@ -193,7 +197,7 @@ export function FlowReadList({
             <li
               key={`${String(i)}-${item.no}`}
               data-index={i}
-              className={edits ? 'group flex min-w-0 items-start gap-0.5' : undefined}
+              className={edits ? 'group relative flex min-w-0 items-start' : undefined}
               onFocus={
                 edits
                   ? () => {
@@ -236,8 +240,7 @@ export function FlowReadList({
                     : undefined
                 }
                 className={cx(
-                  'flex min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
-                  edits ? 'flex-1' : 'w-full',
+                  'flex w-full min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
                   isNow
                     ? 'border-accent bg-accent/15 font-bold text-fg'
                     : 'border-transparent text-fg hover:bg-panel-2',
@@ -251,10 +254,17 @@ export function FlowReadList({
               </button>
               {/* Each 28 px button on the row's first line's middle (alpha.27, ui-flows12): the line's middle is 15 px down
                   the row (its border and py-1, then half its 20 px), so 1 px down (mt-0.5 had them 1 px low). From
-                  15rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too). */}
+                  15rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too).
+                  Over the row's end, with no room of their own (a-flowrows): on a backdrop, drawn with their buttons
+                  (under the mouse, or on the chosen row). */}
               {edits && (
                 <>
-                  <span className="mt-px hidden shrink-0 gap-0.5 @[15rem]/flow-rows:flex">
+                  <span
+                    className={cx(
+                      'absolute top-px right-px hidden gap-0.5 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:flex',
+                      focused === i ? 'visible' : 'invisible group-hover:visible',
+                    )}
+                  >
                     <RowAction
                       icon={Pencil}
                       label={`Edit item ${item.no}…`}
@@ -296,7 +306,10 @@ export function FlowReadList({
                       openMenu(i, menuBelow(button));
                     }}
                     testId="flow-row-more"
-                    className="mt-px @[15rem]/flow-rows:hidden"
+                    className={cx(
+                      'absolute top-px right-px rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:hidden',
+                      focused === i ? 'visible' : 'invisible group-hover:visible',
+                    )}
                     menu
                   />
                 </>
