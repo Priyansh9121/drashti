@@ -111,13 +111,17 @@ const where = (hall: Page) =>
     };
   });
 
-/** The box's player is in `place` and plays on there (0.3 s on, round the file's end too). */
+/**
+ * The box's player is in `place` and plays on there: 0.3 s on, round the file's end too (a 10 s file loops), and
+ * not back to an earlier place (a jump back would read as most of the file on).
+ */
 async function playsOn(hall: Page, place: string, what: string): Promise<void> {
   await expect.poll(async () => (await where(hall)).place, { timeout: 10_000 }).toBe(place);
   const was = await where(hall);
   const on = (now: { time: number; length: number }) =>
     (((now.time - was.time) % now.length) + now.length) % now.length;
   await expect.poll(async () => on(await where(hall)), { timeout: 10_000 }).toBeGreaterThan(0.3);
+  expect(on(await where(hall)), `${what}: on from where it was, not back`).toBeLessThan(3);
   expect((await where(hall)).paused, what).toBe(false);
 }
 
@@ -127,6 +131,25 @@ const watched = (hall: Page) =>
     const w = (window as unknown as { __onePlayer: Watch }).__onePlayer;
     return { made: w.made, loads: w.loads, bad: [...w.bad], frames: w.frames };
   });
+
+/**
+ * Every frame the hall drew since the player was marked: none with the box's own picture seen without its picture,
+ * nor the player seen outside its places; and frames were drawn (a hidden window draws none: no pass for nothing).
+ */
+async function drewWell(hall: Page, label: string): Promise<void> {
+  const looked = await watched(hall);
+  await hall.evaluate(() => {
+    (window as unknown as { __onePlayer: Watch }).__onePlayer.done = true;
+  });
+  console.log(
+    `PIP-ONE ${label}: ${String(looked.frames)} frames looked at, ${String(looked.bad.length)} bad`,
+  );
+  expect(looked.frames, 'the hall drew frames to look at').toBeGreaterThan(60);
+  expect(
+    looked.bad.slice(0, 20),
+    'frames with the box’s own picture seen without its picture, or the player seen outside its place',
+  ).toEqual([]);
+}
 
 /**
  * The app with a 4K long-GOP video from Media in the box over a picture, playing on the hall's screen; the hall's
@@ -244,6 +267,7 @@ test('a Swap moves the box’s own video into the main picture and back, one pla
     made: 0,
     loads: 0,
   });
+  await drewWell(hall, 'swap');
   await app.close();
 });
 
@@ -317,14 +341,6 @@ test('a Swap pressed in a swap’s dissolve, the next the moment it is taken, an
   await expect(hall.locator('[data-pip-main="source"]')).toHaveCount(0);
   await expect.poll(async () => (await where(hall)).place, { timeout: 10_000 }).toBe('gone');
 
-  const looked = await watched(hall);
-  await hall.evaluate(() => {
-    (window as unknown as { __onePlayer: Watch }).__onePlayer.done = true;
-  });
-  console.log(`PIP-ONE edges: ${String(looked.frames)} frames looked at, ${String(looked.bad.length)} bad`);
-  expect(
-    looked.bad.slice(0, 20),
-    'frames with the box’s own picture seen without its picture, or the player seen outside its place',
-  ).toEqual([]);
+  await drewWell(hall, 'edges');
   await app.close();
 });
