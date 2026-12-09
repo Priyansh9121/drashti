@@ -212,6 +212,10 @@ const bridge: DrashtiBridge = {
       on(IPC.opening.screens, () => {
         listener();
       }),
+    onShown: (listener) =>
+      on(IPC.opening.shown, () => {
+        listener();
+      }),
     view: () => invoke(IPC.opening.view),
     setOn: (on) => invoke(IPC.opening.setOn, on),
     setChoice: (choice) => invoke(IPC.opening.setChoice, choice),

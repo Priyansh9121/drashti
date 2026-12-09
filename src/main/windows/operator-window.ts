@@ -4,6 +4,8 @@ import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
 import { secureWebPreferences } from './web-preferences';
 import { quietTests } from './quiet';
+import { sw } from '../switches';
+import { operatorShownByTest } from '../opening/opening-start';
 
 /** The operator window, opening on its appearance's window colour (Sessions 39–40), so it never flashes another. */
 export function createOperatorWindow(background: string): BrowserWindow {
@@ -25,8 +27,11 @@ export function createOperatorWindow(background: string): BrowserWindow {
   });
   // A packaged Drashti with diagnostics on says so in its title (ELEC-1 C, alpha.27).
   keepTitleMarked(win, diagnosticsMarked(), 'operator window');
+  // A test that orders the start itself shows this window (DRASHTI_TEST_SHOW_OPERATOR=test: the opening's covered
+  // start, alpha.28 a-openshown). Off unless a test asks; never a packaged Drashti.
+  const shownByTest = operatorShownByTest(sw('DRASHTI_TEST_SHOW_OPERATOR'));
   win.once('ready-to-show', () => {
-    win.show();
+    if (!shownByTest) win.show();
   });
   void loadPage(win, 'index');
   return win;

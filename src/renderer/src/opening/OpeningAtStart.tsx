@@ -15,9 +15,11 @@ import {
   afterCoverFrame,
   type FrameWatch,
   openingHolds,
+  openingPrepares,
   releasedBy,
   stillAfterHold,
   type StartFacts,
+  waitToBeSeen,
   watchFrame,
   windowMayStart,
 } from './opening-order';
@@ -39,6 +41,12 @@ import { OpeningPlayer } from './OpeningPlayer';
  * (Session 58: its LIVE picture's, render/WarmUp.tsx), so its two seconds never share the GPU with it: on CI's Mac
  * the GPU was still making that warm-up's pipelines, every window waiting, as the opening moved. That hold is
  * OPENING_START_HOLD_MS at most, and then it moves as it would.
+ *
+ * On a Mac with one display, a show screen restored over the whole window before the window was ever on screen
+ * (alpha.28, a-openshown): the main process says so with its plan (`unseen`), and it holds, black, preparing neither
+ * its photo nor its sound, until the window is on screen (opening:shown), OPENING_UNSEEN_HOLD_MS at most. A Mac never
+ * counts such a window as shown, and a sound made in it stayed silent (CI's Mac, P10). Its other waits then count from
+ * there.
  */
 
 /** Asked once a page (StrictMode's second effect, or a window loaded again, is told no by the main process anyway). */
@@ -74,7 +82,10 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
   const [waitedOut, setWaitedOut] = useState(false);
   /** It has held for OPENING_START_HOLD_MS (the window's limit). */
   const [startWaitedOut, setStartWaitedOut] = useState(false);
+  /** The window is covered from its start and not yet on screen (OPENING_UNSEEN_HOLD_MS at most): a-openshown. */
+  const [windowUnseen, setWindowUnseen] = useState(false);
   const screensUp = useRef(false);
+  const seenUp = useRef(false);
   const warming = useRef(false);
   const playing = useRef(false);
   const dismissed = useRef(false);
@@ -96,6 +107,10 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
       screensUp.current = true;
       setScreensWarming(false);
     });
+    const offShown = window.drashti.opening.onShown(() => {
+      seenUp.current = true;
+      setWindowUnseen(false);
+    });
     asked ??= window.drashti.opening.atStart().catch(() => null);
     void asked.then((p) => {
       if (!live) return;
@@ -111,11 +126,13 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
         return;
       }
       setScreensWarming(p.hold === true && !screensUp.current);
+      setWindowUnseen(p.unseen === true && !seenUp.current);
       setPlan(p);
     });
     return () => {
       live = false;
       off();
+      offShown();
     };
   }, []);
   useEffect(() => {
@@ -191,10 +208,18 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
   useEffect(() => {
     warming.current = screensWarming;
   });
-  // It holds for the screens OPENING_HOLD_MS at most; not drawn by then, it plays still, so it never moves beside
-  // their warm-up (and stays still should they draw while it plays). For the window underneath, OPENING_START_HOLD_MS.
+  // Covered from its start, it waits for the window to be on screen OPENING_UNSEEN_HOLD_MS at most, then as before.
   useEffect(() => {
     if (!plan) return;
+    return waitToBeSeen(windowUnseen, () => {
+      setWindowUnseen(false);
+    });
+  }, [plan, windowUnseen]);
+  // It holds for the screens OPENING_HOLD_MS at most; not drawn by then, it plays still, so it never moves beside
+  // their warm-up (and stays still should they draw while it plays). For the window underneath, OPENING_START_HOLD_MS.
+  // Both count from when the window is on screen (at once, unless it was covered from its start).
+  useEffect(() => {
+    if (!plan || windowUnseen) return;
     const wait = setTimeout(() => {
       setWaitedOut(true);
       if (stillAfterHold({ waitedOut: true, screensWarming: warming.current })) setStill(true);
@@ -206,13 +231,15 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
       clearTimeout(wait);
       clearTimeout(start);
     };
-  }, [plan]);
+  }, [plan, windowUnseen]);
   // The opened attribute can arrive before the window has caught up with painting, and its own GPU warm-up goes on
   // after it. Keep black until that is over and across any long gaps that follow. The window's limit above caps this
   // wait; it begins once the screens have drawn (or their limit came), so the frames are read just before it moves.
   useEffect(() => {
     if (!plan || !covered || state !== 'playing' || startWaitedOut || windowFrameReady) return;
     if (screensWarming && !waitedOut) return;
+    // Its frames are read once the window is on screen.
+    if (windowUnseen) return;
     let watched: FrameWatch = { previous: null, steady: 0, warmedUp: false };
     let frame = 0;
     const sample = (at: number) => {
@@ -248,7 +275,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
       watch.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [covered, plan, screensWarming, startWaitedOut, state, waitedOut, windowFrameReady]);
+  }, [covered, plan, screensWarming, startWaitedOut, state, waitedOut, windowFrameReady, windowUnseen]);
   useEffect(() => {
     if (!plan) return;
     const check = () => {
@@ -281,6 +308,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
     windowWarming: windowWarming(),
     waitedOut,
     startWaitedOut,
+    windowUnseen,
     ended: state !== 'playing',
   };
   const mountApp = windowMayStart(facts);
@@ -322,7 +350,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
           plan={plan}
           still={still}
           held={held}
-          prepare={!screensWarming || waitedOut}
+          prepare={openingPrepares({ screensWarming, waitedOut, windowUnseen })}
           className="absolute inset-0"
           // The window starts under its black: the black stays until the photo is ready.
           coverWhilePreparing

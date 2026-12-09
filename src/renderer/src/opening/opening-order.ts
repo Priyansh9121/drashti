@@ -1,3 +1,5 @@
+import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+
 /*
  * Drashti's start in the operator window with the opening over it (Session 57, item 6: the opening starts on time and
  * runs its exact two seconds, smoothly, on Mac and Windows; the window under it is usable no later than before): what
@@ -39,6 +41,11 @@ export interface StartFacts {
   waitedOut: boolean;
   /** It has held for OPENING_START_HOLD_MS: the window's limit. */
   startWaitedOut: boolean;
+  /**
+   * The window was covered from its start and is not yet on screen (alpha.28, a-openshown: a Mac with one display, a
+   * show screen restored over it; OPENING_UNSEEN_HOLD_MS at most). Always false otherwise.
+   */
+  windowUnseen: boolean;
   /** It ended: a key, a click, or by itself. */
   ended: boolean;
 }
@@ -50,6 +57,8 @@ export interface StartFacts {
  */
 export function openingHolds(f: StartFacts): boolean {
   if (f.plan !== 'plays' || f.ended) return false;
+  // Covered from its start: until the window is on screen, past every other limit (it has one of its own).
+  if (f.windowUnseen) return true;
   const screens = f.screensWarming && !f.waitedOut;
   const starting = !f.startWaitedOut && (!f.windowOpened || f.windowWarming || !f.windowFrameReady);
   return screens || starting;
@@ -94,6 +103,33 @@ export function watchFrame(
 /** Whether the window underneath may start (the App mounts): at once with no opening, else once its black covers it. */
 export function windowMayStart(f: StartFacts): boolean {
   return f.plan === 'none' || f.ended || (f.plan === 'plays' && f.covered);
+}
+
+/**
+ * Whether it may prepare its photo and sound: once the hall's screens have drawn (or their limit came), and, covered
+ * from its start, once the window is on screen, so its sound is made in a window on screen (a Mac's covered window left
+ * it silent: P10).
+ */
+export function openingPrepares(
+  f: Pick<StartFacts, 'screensWarming' | 'waitedOut' | 'windowUnseen'>,
+): boolean {
+  return (!f.screensWarming || f.waitedOut) && !f.windowUnseen;
+}
+
+/**
+ * Covered from its start, wait for the window to be on screen OPENING_UNSEEN_HOLD_MS at most: `over` then, and it
+ * plays as at any start. Not covered, no timer at all. Returns what stops waiting (the window came on screen first).
+ */
+export function waitToBeSeen(
+  unseen: boolean,
+  over: () => void,
+  limitMs: number = OPENING_UNSEEN_HOLD_MS,
+): () => void {
+  if (!unseen) return () => undefined;
+  const limit = setTimeout(over, limitMs);
+  return () => {
+    clearTimeout(limit);
+  };
 }
 
 /** Whether it plays still once it moves: the hall's screens had not drawn within OPENING_HOLD_MS. */

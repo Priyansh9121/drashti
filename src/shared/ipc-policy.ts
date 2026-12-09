@@ -915,6 +915,7 @@ export const PAGE_METHODS = {
     'opening.onEnd',
     'opening.onOpen',
     'opening.onScreens',
+    'opening.onShown',
     'opening.removeSound',
     'opening.saveCopy',
     'opening.setChoice',
