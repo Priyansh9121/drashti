@@ -40,8 +40,17 @@ export function EmptyState({
       data-motion={arriving}
       {...data}
     >
+      {/* The lamp up by the room over its wick (alpha.27, ui-centre11, as Start here's): it is drawn 212/544 of its
+          size down its box (its drawing's letterbox and its wisp's room: 17.2 px at 44, 24.9 at 64), so what is drawn
+          sat 8.6 px under the centre of a place that centres it (the Library's "The library is empty") and 17 px
+          lower than its padding in one that does not (an empty playlist's dashed box). The wisp rises into the
+          padding above. */}
       {lamp ? (
-        <UnlitLamp size={compact ? 44 : 64} wisp={arriving !== undefined} />
+        <UnlitLamp
+          size={compact ? 44 : 64}
+          wisp={arriving !== undefined}
+          className={compact ? '-mt-[17px]' : '-mt-[25px]'}
+        />
       ) : (
         IconShape && (
           <IconShape size={compact ? 20 : 32} aria-hidden="true" strokeWidth={1.5} className="text-faint" />

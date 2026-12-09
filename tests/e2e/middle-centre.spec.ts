@@ -19,8 +19,9 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * 72 px lamp drawn 28 px down its box; at 1024 × 645 its steps' words were squeezed to two to four lines beside their
  * buttons; a presentation's slides' heading with an Arrangement ended its name "Placehold…" at 1280 × 720 with the ⋯
  * menu alone on a second row (at 1024 × 645 on a third); the Sabha flow's "No Sabha flow yet" sat at its panel's top;
- * the open playlist's timing line began under its icon, 22 px left of its name; and a chosen row's trash sat on its
- * name's line, 7.5 px above its live dot and picture. Each is pinned here, by what is
+ * the open playlist's timing line began under its icon, 22 px left of its name; a chosen row's trash sat on its
+ * name's line, 7.5 px above its live dot and picture; and an empty place's lamp (ui/States.tsx) was drawn 17 px under
+ * its padding, the Library's "The library is empty" 8.6 px under its sheet's centre. Each is pinned here, by what is
  * drawn (a lamp's strokes, not its box), in Black (the appearance does not move any of it).
  */
 
@@ -147,6 +148,89 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
       expect
         .soft(Math.abs(off), `${at(size)}: the flow's empty place centred (${off.toFixed(1)} px)`)
         .toBeLessThanOrEqual(1);
+  }
+  await app.close();
+});
+
+/**
+ * Each empty place with the unlit lamp now in sight (ui/States.tsx's EmptyState): its words, how far its lamp's drawn
+ * top is under its padding's top, and where its drawn parts sit in the box it is in (as for drawnIn).
+ */
+const lampPlaces = (win: Page) =>
+  win.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.lamp-empty')]
+      // Not the motion warm-up's hidden copy (ui/structure-warm-up.tsx): its lamp is its own.
+      .filter(
+        (empty) =>
+          !empty.closest('[data-chip-warm-up]') &&
+          empty.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+          empty.getBoundingClientRect().height > 0,
+      )
+      .map((empty) => {
+        const e = empty.getBoundingClientRect();
+        let lampTop = Infinity;
+        let inkBottom = -Infinity;
+        for (const el of empty.querySelectorAll('path, p, div')) {
+          if (el.classList.contains('lamp-wisp')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 1 && r.height < 1) continue;
+          if (el instanceof SVGGeometryElement) {
+            const half =
+              (Number.parseFloat(getComputedStyle(el).strokeWidth || '0') *
+                (el.ownerSVGElement?.getScreenCTM()?.a ?? 1)) /
+              2;
+            lampTop = Math.min(lampTop, r.top - half);
+          } else inkBottom = Math.max(inkBottom, r.bottom);
+        }
+        const place = empty.parentElement;
+        if (!place || lampTop === Infinity)
+          throw new Error('a lamp empty place without its lamp or its place');
+        const p = place.getBoundingClientRect();
+        const top = Math.max(p.top, 0);
+        const bottom = Math.min(p.bottom, window.innerHeight);
+        return {
+          title: empty.querySelector('p')?.textContent,
+          underPadding: lampTop - (e.top + Number.parseFloat(getComputedStyle(empty).paddingTop)),
+          down: (lampTop + inkBottom) / 2 - (top + bottom) / 2,
+          scrolls: place.scrollHeight > place.clientHeight + 1,
+          topInSight: lampTop >= top - 0.5,
+        };
+      }),
+  );
+
+test('an empty place’s unlit lamp: what is drawn starts at its padding, and the Library’s “The library is empty” is centred in its sheet', async () => {
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(win.getByText('No playlists yet')).toBeVisible();
+  const sheet = await openLibrary(win);
+  await expect(sheet.getByText('The library is empty')).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    const places = await lampPlaces(win);
+    expect(places.map((p) => p.title)).toContain('The library is empty');
+    for (const place of places) {
+      // Rc6: 17.1 px under it (the 44 px lamp drawn 212/544 of its size down its box).
+      expect
+        .soft(
+          Math.abs(place.underPadding),
+          `${at(size)}: “${String(place.title)}”'s lamp drawn from its padding (${place.underPadding.toFixed(1)} px)`,
+        )
+        .toBeLessThanOrEqual(1);
+      if (place.title !== 'The library is empty') continue;
+      if (place.scrolls)
+        expect.soft(place.topInSight, `${at(size)}: the Library's empty place, its top in sight`).toBe(true);
+      // Rc6: 8.6 px low.
+      else
+        expect
+          .soft(
+            Math.abs(place.down),
+            `${at(size)}: the Library's empty place centred (${place.down.toFixed(1)} px)`,
+          )
+          .toBeLessThanOrEqual(1);
+    }
   }
   await app.close();
 });
