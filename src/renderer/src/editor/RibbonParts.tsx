@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { cx } from '../ui/cx';
 
 /*
@@ -37,7 +37,30 @@ export function Cluster({
   );
 }
 
-/** A thin line between clusters. */
+/**
+ * A thin line between clusters, unseen where a row breaks beside it (alpha.27 A, ui-editor12: where a group went onto
+ * a second row, a line was left at the end of the first or the start of the second, between nothing). Unseen, not
+ * gone: it keeps its place, so the rows break where they did.
+ */
 export function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-9 w-px shrink-0 bg-line" />;
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const line = ref.current;
+    const row = line?.parentElement;
+    if (!line || !row) return;
+    const look = () => {
+      const top = line.getBoundingClientRect().top;
+      const sameRow = (el: Element | null) =>
+        el !== null && Math.abs(el.getBoundingClientRect().top - top) < 1;
+      line.style.visibility =
+        sameRow(line.previousElementSibling) && sameRow(line.nextElementSibling) ? '' : 'hidden';
+    };
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(row);
+    return () => {
+      watch.disconnect();
+    };
+  }, []);
+  return <span ref={ref} aria-hidden="true" className="mx-1 h-9 w-px shrink-0 bg-line" />;
 }
