@@ -78,7 +78,7 @@ Things arrive and leave; the show never waits for them. **Every duration, delay 
 - Line height is at least 1.45 (the body default), even in one-line rows: Gujarati and Devanagari marks sit above and below the line, and a tight line cuts them off.
 - Panel titles and section titles are 11 px bold capitals with wide tracking (`SectionTitle`, `Panel`). Nothing else is in capitals, and never a name someone typed (a playlist's header, a library's name): capitals do nothing to Gujarati or Hindi, and spaced letters break Devanagari's joining line, so typed names are shown as typed, 12 px bold at least (Session 25).
 - Numbers that change (timers, counts) use `tabular-nums`.
-- A percentage the operator reads is its number and **%** together, no space: **100%**, **0%** (alpha.27, the owner's screenshot: LIVE's Audio and Video lines said "100 %" beside the status bar's "100%"). Its words for a screen reader are the same, and so are the manual's and the panels' help when they quote one (`sound/percent-words.test.ts`).
+- A percentage the operator reads is its number and **%** together, no space: **100%**, **0%** (alpha.27, the owner's screenshot: LIVE's Audio and Video lines said "100 %" beside the status bar's "100%"). Its words for a screen reader are the same, and so are the manual's, the guides' and the panels' help where they quote one (`sound/percent-words.test.ts`); this file's own measurements (contrast, sizes, history) keep their old spacing.
 
 ## 5. Space, size and corners
 
