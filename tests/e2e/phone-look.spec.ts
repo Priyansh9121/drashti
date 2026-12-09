@@ -23,6 +23,7 @@ import { setUpPlaceholderShow } from './placeholder-show';
  * - The Chat tab's unread count stood at the tab's own corner, 20-40 px off its icon (on a tablet's side tab, far
  *   from its word). Someone else's message, not read yet.
  * - In the Playlist, a PowerPoint's row and its page's row had their LIVE 4 px apart.
+ * - A phone held sideways had its three tabs two by two, Chat alone under Show.
  */
 
 test.use({ actionTimeout: 20_000 });
@@ -34,7 +35,7 @@ const box = (p: Page, selector: string) =>
   }, selector);
 
 for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[])
-  test(`the phone remote’s look (${engine === 'webkit' ? 'Safari’s' : 'Chrome’s'} engine): a PDF’s page tiles numbered alone, Clear slide in words, the unread count at the Chat icon or word, LIVE lined up in the Playlist`, async () => {
+  test(`the phone remote’s look (${engine === 'webkit' ? 'Safari’s' : 'Chrome’s'} engine): a PDF’s page tiles numbered alone, Clear slide in words, the unread count at the Chat icon or word, LIVE lined up in the Playlist, a sideways phone’s tabs in one row`, async () => {
     test.setTimeout(180_000);
     const { app } = await launchApp(NETWORK_ENV);
     const phone = await device(engine);
@@ -115,6 +116,15 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
         'LIVE on the PowerPoint’s row and on its page’s',
       ).toBeLessThanOrEqual(0.5);
       await p.getByTestId('remote-tab-show').click();
+
+      // Held sideways: its three tabs in one row at its side.
+      await p.setViewportSize({ width: 844, height: 390 });
+      await expect(p.getByTestId('remote')).toHaveAttribute('data-layout', 'sideways');
+      const tops = await p
+        .locator('[data-testid^="remote-tab-"]')
+        .evaluateAll((tabs) => tabs.map((t) => Math.round(t.getBoundingClientRect().top)));
+      expect(tops).toHaveLength(3);
+      expect(new Set(tops).size, `the tabs' tops: ${tops.join(', ')}`).toBe(1);
 
       // A tablet upright: the count after the side tab's word, on its line.
       await p.setViewportSize({ width: 768, height: 1024 });
