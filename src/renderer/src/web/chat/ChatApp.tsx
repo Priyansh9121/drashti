@@ -49,7 +49,12 @@ export function ChatApp() {
     });
   }, []);
   return (
-    <div className="flex h-dvh flex-col bg-ink" data-testid="chat-page">
+    // The screen's height less the room body.web keeps for a notch and a home bar (alpha.27, ui-phones12), as the
+    // remote's: the whole height, inside that room, made the page itself scroll by it.
+    <div
+      className="flex h-[calc(100dvh_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] flex-col bg-ink"
+      data-testid="chat-page"
+    >
       <header className="flex shrink-0 items-center gap-3 border-b border-line bg-panel px-4 py-3">
         <Mark size={36} />
         <div className="min-w-0 flex-1">
@@ -58,7 +63,7 @@ export function ChatApp() {
         </div>
         {start?.kind === 'ready' && <ConnectionChip />}
       </header>
-      <main className="relative min-h-0 flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <main className="relative min-h-0 flex-1 overflow-y-auto p-4">
         {start === null ? (
           <p role="status" className="text-base text-muted">
             Opening the chat…

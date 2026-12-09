@@ -192,9 +192,12 @@ function useSwipes(enabled: boolean): {
 
 /**
  * On a phone held sideways (alpha.21, the fit pass): the live picture no wider than lets it, with its heading, stand
- * whole in the middle under the header (about 9.5rem of the screen's height), centred.
+ * whole in the middle under the header (about 9.5rem of the screen's height), centred. The screen's height is less a
+ * notch's and a home bar's room (alpha.27, ui-phones12), as the page's own is.
  */
-const SIDEWAYS_PICTURE = { maxWidth: 'calc((100dvh - 9.5rem) * 16 / 9)' } as const;
+const SIDEWAYS_PICTURE = {
+  maxWidth: 'calc((100dvh - 9.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9)',
+} as const;
 
 /** A line under the live picture saying what else is up (a video input, a box, a timer, Repeat Slides): said, never changed. */
 function UpLine({
@@ -889,9 +892,11 @@ export function BackNext({ layout, controls }: { layout: RemoteLayout; controls:
   return (
     <div
       className={
+        // The page itself keeps clear of a notch and a home bar (body.web's padding): no room of their own again here
+        // (alpha.27, ui-phones12: a phone held sideways lost 47 px more at its side, and the bar sat 34 px higher).
         sideways
-          ? 'flex w-52 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel py-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-3'
-          : 'shrink-0 border-t border-line bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+          ? 'flex w-52 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-3'
+          : 'shrink-0 border-t border-line bg-panel px-4 py-3'
       }
       data-testid="remote-back-next"
     >
@@ -1062,8 +1067,13 @@ function Layout() {
   );
   return (
     // One screen: the header, a middle that scrolls, and Back and Next below it (nothing scrolls under them); on a
-    // phone held sideways, beside it.
-    <div className="flex h-dvh flex-col bg-ink" data-testid="remote" data-layout={layout}>
+    // phone held sideways, beside it. The screen's height less the room body.web keeps for a notch and a home bar
+    // (alpha.27, ui-phones12): the whole height, inside that room, made the page itself scroll by it.
+    <div
+      className="flex h-[calc(100dvh_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] flex-col bg-ink"
+      data-testid="remote"
+      data-layout={layout}
+    >
       <header
         className={cx(
           'relative flex shrink-0 items-center gap-3 border-b border-line bg-panel px-4',

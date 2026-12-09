@@ -104,17 +104,18 @@ export function StageDisplay() {
       {feed !== 'online' && state && (
         <p
           role="status"
-          className="absolute right-3 bottom-3 rounded-md bg-warning-bg px-3 py-1 text-base text-warning-fg"
+          className="absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-md bg-warning-bg px-3 py-1 text-base text-warning-fg"
           data-testid="stage-offline"
         >
           Not connected to Drashti: showing the last picture, trying again…
         </p>
       )}
+      {/* Clear of a notch, a camera's cut-out and a home bar (alpha.27, ui-phones12), as the page's picture is not. */}
       {canFullscreen && !fullscreen && (
         <button
           type="button"
           onClick={() => void document.documentElement.requestFullscreen().catch(() => undefined)}
-          className="absolute top-3 right-3 min-h-11 rounded-md border border-line-strong bg-panel-2/80 px-3 text-base text-fg"
+          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] min-h-11 rounded-md border border-line-strong bg-panel-2/80 px-3 text-base text-fg"
         >
           Full screen
         </button>
