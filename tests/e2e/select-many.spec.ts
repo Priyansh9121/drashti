@@ -296,3 +296,86 @@ test('a box held over the library’s second presentation keeps it chosen: the l
   expect(await chosen()).toBe(2);
   await app.close();
 });
+
+test('a box held over one row while the chosen bar is shown keeps the bar’s room: the library’s presentations and media lists never move under it, and the bar goes once it is let go', async () => {
+  test.setTimeout(90_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-select-many-'));
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await win.setViewportSize({ width: 1280, height: 800 });
+  await importAndGetIds(
+    win,
+    [440, 330, 550].map((hz, i) =>
+      makeTestTone(join(dir, `Placeholder shown tone ${String(i + 1)}.wav`), { seconds: 1, hz }),
+    ),
+  );
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (const name of ['Placeholder shown one', 'Placeholder shown two', 'Placeholder shown three']) {
+      const made = await d.library.newFromWords(name, `${name} line\n`);
+      if (!made.ok) throw new Error(made.message);
+    }
+  });
+  const sheet = await openLibrary(win);
+  const frames = () =>
+    win.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+  // The bar's other path (review12 on e95d72ec4): it is shown as the box begins, and the box then chooses one row,
+  // so the bar goes. Its room stays the bar's height while the box is held; without that, the list came up by the
+  // bar's height under the held pointer, and the box went by where the pointer then was in the list.
+  for (const [tab, listId, rowId] of [
+    ['Presentations', 'presentation-list', 'presentation-row'],
+    ['Media', 'media-list', 'media-row'],
+  ] as const) {
+    if (tab === 'Media') await sheet.getByRole('tab', { name: 'Media', exact: true }).click();
+    const list = sheet.getByTestId(listId);
+    const rows = sheet.getByTestId(rowId);
+    await expect(rows.nth(2)).toBeVisible();
+    const chosen = () => list.locator('[data-marked="true"]').count();
+    const bare = await list.boundingBox();
+    if (!bare) throw new Error(`the ${tab} list is not drawn`);
+    // Every row chosen (an empty place clicked, then Cmd-A): the bar shows above the list and takes its room.
+    await win.mouse.click(bare.x + 3, bare.y + 4);
+    await win.keyboard.press(`${mod}+A`);
+    await expect(sheet.getByTestId('chosen-bar')).toBeVisible();
+    await frames();
+    const [listBox, first] = await Promise.all([list.boundingBox(), rows.first().boundingBox()]);
+    if (!listBox || !first) throw new Error(`the ${tab} list or its first row is not drawn`);
+    expect(listBox.y - bare.y, `${tab}: the bar takes its room above the list`).toBeGreaterThan(20);
+    // A box from the list's left edge to the first row's middle, held there, the pointer then stirring a pixel at a
+    // time, each move drawn: one row chosen, and the list stays where it was with the bar shown.
+    const x = listBox.x + 60;
+    const y = first.y + first.height / 2;
+    await win.mouse.move(listBox.x + 3, listBox.y + 4);
+    await win.mouse.down();
+    await win.mouse.move(x, y, { steps: 10 });
+    await expect(win.getByTestId('select-box')).toHaveCount(1);
+    for (let i = 1; i <= 4; i++) {
+      await frames();
+      await win.mouse.move(x + i, y);
+      await frames();
+      const top = (await list.boundingBox())?.y ?? Number.NaN;
+      expect(
+        Math.abs(top - listBox.y),
+        `${tab}: the list where it was under the held box (move ${String(i)})`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(await chosen(), `${tab}: one chosen under the held box (move ${String(i)})`).toBe(1);
+    }
+    // Let go: one chosen, so no bar, and the list takes its room back.
+    await win.mouse.up();
+    await expect(win.getByTestId('select-box')).toHaveCount(0);
+    await expect(sheet.getByTestId('chosen-bar')).toHaveCount(0);
+    expect(await chosen()).toBe(1);
+    await expect
+      .poll(async () => Math.abs(((await list.boundingBox())?.y ?? Number.NaN) - bare.y), {
+        message: `${tab}: the list back up where it was once the box is let go`,
+      })
+      .toBeLessThanOrEqual(0.5);
+  }
+  await app.close();
+});
