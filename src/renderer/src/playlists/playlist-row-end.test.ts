@@ -180,10 +180,15 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       const shown = [ordinary, repeat, folder, inFolder].filter(({ id }) =>
         html.includes(`data-select-id="${id}"`),
       );
+      // Pro Mode draws all four rows; Simple Mode at least the chosen row and a folder.
       expect(
         shown.map(({ id }) => id),
         `simple ${String(simple)}: the chosen row and others`,
-      ).toEqual(expect.arrayContaining([ordinary.id, folder.id]));
+      ).toEqual(
+        simple
+          ? expect.arrayContaining([ordinary.id, folder.id])
+          : [ordinary.id, repeat.id, folder.id, inFolder.id],
+      );
       for (const { id: row } of shown) {
         const item = itemOf(html, row);
         const id = `${simple ? 'Simple Mode' : 'Pro Mode'}, ${row}`;
