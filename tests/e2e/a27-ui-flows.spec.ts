@@ -527,3 +527,58 @@ test('the first start: the welcome never splits Set Up Screens… over two lines
     await app.close();
   }
 });
+
+test('the wallpapers: two to a row in a narrow column, so a name shows more than its first letters; three where it is wide', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-ui-flows-'));
+    const ids = await importAndGetIds(win, [
+      await makeTestImage(win, join(dir, 'Placeholder dusk.png'), {
+        width: 320,
+        height: 180,
+        color: '#5b2a86',
+      }),
+      await makeTestImage(win, join(dir, 'Placeholder dawn.png'), {
+        width: 320,
+        height: 180,
+        color: '#225588',
+      }),
+      await makeTestImage(win, join(dir, 'Placeholder noon.png'), {
+        width: 320,
+        height: 180,
+        color: '#885522',
+      }),
+    ]);
+    await win.evaluate(async (list) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const id of list) {
+        const added = await d.wallpapers.add([id], null);
+        if (!added.ok) throw new Error(added.message);
+      }
+    }, ids);
+    const tiles = win.getByTestId('wallpapers').getByTestId('wallpaper-tile');
+    await expect(tiles).toHaveCount(3);
+    const read = () =>
+      tiles.evaluateAll((all) => {
+        const first = all[0]?.getBoundingClientRect();
+        return {
+          // How many share the first row, and the room each name has.
+          perRow: all.filter((t) => Math.abs(t.getBoundingClientRect().top - (first?.top ?? 0)) < 1).length,
+          name: all.map(
+            (t) => t.querySelector('[title]:not([data-testid])')?.getBoundingClientRect().width ?? 0,
+          ),
+        };
+      });
+    // The least window: its left column is narrower than 15rem.
+    await sizeTo(app, win, SIZES[0]);
+    const narrow = await read();
+    expect(narrow.perRow).toBe(2);
+    for (const w of narrow.name) expect(w).toBeGreaterThanOrEqual(80);
+    await sizeTo(app, win, SIZES[1]);
+    expect((await read()).perRow).toBe(3);
+  } finally {
+    await app.close();
+  }
+});
