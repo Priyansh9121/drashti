@@ -437,6 +437,8 @@ export interface DrashtiBridge {
     onEnd(listener: () => void): () => void;
     /** Every hall screen has drawn its first frame. */
     onScreens(listener: () => void): () => void;
+    /** The operator window, covered from its start (a Mac, one display), is on screen (alpha.27, a-openshown). */
+    onShown(listener: () => void): () => void;
     view(): Promise<OpeningView>;
     setOn(on: boolean): Promise<OpeningResult>;
     setChoice(choice: OpeningChoice): Promise<OpeningResult>;

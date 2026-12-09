@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { OPENING_LATEST_MS, type OpeningStartFacts, OpeningKeys, openingAtStart } from './opening-start';
+import {
+  OPENING_LATEST_MS,
+  type OpeningStartFacts,
+  OpeningKeys,
+  openingAtStart,
+  openingKeysLimitMs,
+  openingWaitsToBeSeen,
+  operatorShownByTest,
+} from './opening-start';
+import { switchesFor } from '../switches';
 
 /*
  * Whether the opening plays as Drashti starts (Session 55, the owner's brief of 3 Nov 2026): once, when a person
@@ -111,5 +120,64 @@ describe('the keys while it plays', () => {
     expect(keys.take(down('KeyB'))).toBe(true);
     keys.reset();
     expect(keys.take(down('KeyB', true))).toBe(false);
+  });
+});
+
+/*
+ * Whether it waits for the operator window to be on screen (alpha.27, a-openshown): on a Mac, a show screen restored
+ * over the whole operator window before that window was ever on screen (one display). A Mac never counts that window
+ * as shown, and the opening's sound in it stayed silent (CI's Mac, P10). Never otherwise: the normal start is as before.
+ */
+describe('whether it waits for the operator window to be on screen', () => {
+  const covered = { mac: true, seen: false, covering: 1 };
+
+  it('waits on a Mac when an output already covers a window that has never been on screen', () => {
+    expect(openingWaitsToBeSeen(covered)).toBe(true);
+    expect(openingWaitsToBeSeen({ ...covered, covering: 2 })).toBe(true);
+  });
+
+  it('never with nothing over the window: the normal start, no added wait', () => {
+    expect(openingWaitsToBeSeen({ ...covered, covering: 0 })).toBe(false);
+  });
+
+  it('never once the window has been on screen (covered later, its sound plays: P10’s preview)', () => {
+    expect(openingWaitsToBeSeen({ ...covered, seen: true })).toBe(false);
+  });
+
+  it('never on Windows: a covered window there plays its sound (P10 passed there with the output over it)', () => {
+    expect(openingWaitsToBeSeen({ ...covered, mac: false })).toBe(false);
+  });
+
+  it('Main takes the opening’s keys 20 s at most, as before, or 60 s more while it waits to be on screen', () => {
+    // Before a-openshown: OPENING_MS + OPENING_START_HOLD_MS + 3000. Waiting, the opening plays at most 60 s later.
+    expect(openingKeysLimitMs(false)).toBe(20_000);
+    expect(openingKeysLimitMs(true)).toBe(80_000);
+  });
+});
+
+/*
+ * The test seam for a window covered from its start (alpha.27, a-openshown): DRASHTI_TEST_SHOW_OPERATOR=test leaves
+ * the operator window for the end-to-end test to show once it has put a show screen over it, as a restored show does
+ * at a Mac's start. Off unless a test asks for it, so Drashti shows its own window, as always; never packaged.
+ */
+describe('the test’s switch that leaves the operator window for the test to show (tests only)', () => {
+  const asks = { DRASHTI_TEST_SHOW_OPERATOR: 'test' };
+  /** What operator-window.ts gives it: the switch as switches.ts reads it. */
+  const seam = (packaged: boolean, given: Record<string, string>) =>
+    operatorShownByTest(switchesFor(packaged, given)('DRASHTI_TEST_SHOW_OPERATOR'));
+
+  it('is off by default: Drashti shows its own window, as always', () => {
+    expect(seam(false, {})).toBe(false);
+    expect(seam(false, { DRASHTI_TEST_SHOW_OPERATOR: '1' })).toBe(false);
+    expect(seam(false, { DRASHTI_TEST_OPENING: '1' })).toBe(false);
+  });
+
+  it('on only when a test asks for it, in a Drashti not packaged', () => {
+    expect(seam(false, asks)).toBe(true);
+  });
+
+  it('never in a packaged Drashti, the performance check’s run included', () => {
+    expect(seam(true, asks)).toBe(false);
+    expect(seam(true, { ...asks, DRASHTI_SELFTEST: 'performance' })).toBe(false);
   });
 });
