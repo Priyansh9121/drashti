@@ -667,6 +667,14 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(lines?.selector, part).toContain(part);
   });
 
+  it('puts the bar’s first and last buttons at the panels’ outer edges, never under a focus ring’s 4 px', () => {
+    // alpha.27, ui-live11's audit: at the bar's own px-1.5 its ends sat 2 px inside the panels above (each at the
+    // inner viewport's --depth-gap). The inset is that gap, which is also the least a focus ring needs (a 2 px outline
+    // 2 px out): a27-bar-centre.spec measures both ends against the panels.
+    expect(present(`${SCOPE} section[data-zone='bar']`)['padding-inline']).toBe('var(--depth-gap)');
+    expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('4px');
+  });
+
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
     expect(BUILT_IN).toHaveLength(68);
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
