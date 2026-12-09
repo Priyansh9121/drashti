@@ -598,6 +598,35 @@ export function pipMainPlaces(
   });
 }
 
+/*
+ * One player for the box's video (pip10, alpha.27, A wave). A Swap drew the box's video in the main picture's place
+ * with a new player of the same file, which found its place from the keyframe before it: a 4K with a keyframe every
+ * 5 s took 1.2 s on the dev Mac (9 Dec 2026), and each screen's swap stood still at its middle for it. The box's own
+ * picture is never shown in the box and the main picture at once (pipPlaces, pipMainPlaces: pip.test.ts reads every
+ * moment of a swap and a swap back), so each screen draws a video from Media in the box with one player, moved to
+ * the place that shows it (render/PipLayerView.tsx PipPlayerView): it plays on, with nothing to load or find.
+ */
+
+/** Whether the box's own picture is drawn by one player that moves (a video from Media); anything else as before. */
+export const pipOnePlayer = (layer: Pick<PipLayer, 'source'>): boolean =>
+  layer.source.kind === 'media' && layer.source.media === 'video';
+
+/** The one player's box: its file, put up at its moment (a file put up again is a new player); null for no file. */
+export const pipPlayerKey = (layer: Pick<PipLayer, 'source' | 'shownAt'>): string | null =>
+  layer.source.kind === 'media' ? `${layer.source.mediaId}@${String(layer.shownAt)}` : null;
+
+/**
+ * Of the places offering the one player a home (oldest first), the one it goes to: the newest that shows it now
+ * (seen, not ready unseen) and is on the page; none, -1: it waits out of sight in its own place.
+ */
+export function pipPlayerHome(offers: readonly { shown: boolean; connected: boolean }[]): number {
+  for (let i = offers.length - 1; i >= 0; i--) {
+    const offer = offers[i];
+    if (offer?.shown === true && offer.connected) return i;
+  }
+  return -1;
+}
+
 /** A video input is this computer's: only its own pages draw it (never a node or a phone). */
 export const pipShowsHere = (source: PipSource, live: boolean): boolean =>
   live || source.kind === 'slides' || source.kind === 'media';

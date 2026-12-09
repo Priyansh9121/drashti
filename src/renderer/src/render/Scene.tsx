@@ -29,8 +29,26 @@ import { LowerThirdView } from './LowerThirdView';
 import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
-import { pipMainPlaces, type PipPicture, type PipRun, pipShownFor, pipShowsHere, type PipSlot } from './pip';
-import { PipBox, type PipHolder, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
+import {
+  pipMainPlaces,
+  pipOnePlayer,
+  type PipPicture,
+  pipPlayerKey,
+  type PipRun,
+  pipShownFor,
+  pipShowsHere,
+  type PipSlot,
+} from './pip';
+import {
+  PipBox,
+  type PipHolder,
+  pipPlayer,
+  PipPlayerSpot,
+  PipPlayerView,
+  PipSourcePicture,
+  usePipMainDissolve,
+  usePipRun,
+} from './PipLayerView';
 import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/safe-areas';
 import { bandSidePx } from './title-safe';
 import { useHeightOf } from './height-of';
@@ -373,6 +391,9 @@ const SceneBody = memo(function SceneBody({
   // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
   const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
+  // One player for a video in the box, moved between the box and the main picture (pip10, A wave: PipPlayerView);
+  // none where there is no page to move it on (a drawing to markup: the tests'), drawn there as before.
+  const [player] = useState(() => (typeof document === 'undefined' ? null : pipPlayer()));
   // Nothing on the main picture: no background drawn (none, or its first frame not come) and no slide.
   const mainEmpty = (background === null || nothingDrawnYet) && (layers.slide === null || !shown('slide'));
   // Nothing up on these screens (the box counts), as the scene says it (data-nothing-up): what shows then (Session 55,
@@ -462,8 +483,12 @@ const SceneBody = memo(function SceneBody({
   // over the screen's black as one, as a slide's dissolve does.
   const dissolving = main.some((s) => s.adds === true);
   const slotOf = (picture: PipPicture) => main.find((s) => s.picture === picture);
+  // The box's video as one player (pip10, A wave): the box up's, else the one going out.
+  const played = up ?? boxRun?.layer ?? null;
+  const playerKey = player !== null && played !== null && pipOnePlayer(played) ? pipPlayerKey(played) : null;
+  const playedBy = (layer: PipLayer) => playerKey !== null && pipPlayerKey(layer) === playerKey;
   /** One of the screen's pictures in the box, at the box's size: the slide there as designed, made small. */
-  const inBox = (picture: PipPicture, size: Size): ReactNode => {
+  const inBox = (picture: PipPicture, size: Size, seen: boolean): ReactNode => {
     if (picture === 'background')
       return <BackgroundPicture background={background} annotate={false} movement={look.movement} />;
     if (picture === 'slide')
@@ -482,6 +507,8 @@ const SceneBody = memo(function SceneBody({
         />
       );
     const box = boxRun?.layer;
+    // A video from Media: the one player, at the box's size here while the box shows it (pip10, A wave).
+    if (player && box && playedBy(box)) return <PipPlayerSpot player={player} shown={seen} size={size} />;
     // A video in it between its file's start and end points, the engine's (Session 53).
     return box ? (
       <PipSourcePicture
@@ -548,15 +575,19 @@ const SceneBody = memo(function SceneBody({
                 {/* The box's own picture in the background's place, once swapped (Session 50), a video between its
                     file's start and end points as in the box (Session 53). */}
                 <MainSlot slot={slotOf('source')} swap={swap}>
-                  {up && (
-                    <PipSourcePicture
-                      source={up.source}
-                      shownAt={up.shownAt}
-                      clips={up.clips}
-                      seeks={up.seeks}
-                      size={canvas}
-                    />
-                  )}
+                  {up &&
+                    // A video from Media: the one player, whole here from the swap's middle (pip10, A wave).
+                    (player && playedBy(up) ? (
+                      <PipPlayerSpot player={player} shown={slotOf('source')?.shown === true} size={canvas} />
+                    ) : (
+                      <PipSourcePicture
+                        source={up.source}
+                        shownAt={up.shownAt}
+                        clips={up.clips}
+                        seeks={up.seeks}
+                        size={canvas}
+                      />
+                    ))}
                 </MainSlot>
                 <MainSlot slot={slotOf('slide')} swap={swap}>
                   <SlideLayerView
@@ -582,6 +613,9 @@ const SceneBody = memo(function SceneBody({
                     />
                   )}
                 </MainSlot>
+                {player && played !== null && playerKey !== null && (
+                  <PipPlayerView key={playerKey} player={player} layer={played} canvas={canvas} />
+                )}
                 {boxRun && (
                   <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} holder={holder} />
                 )}
