@@ -26,7 +26,7 @@ import {
   useConvert,
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
-import { EmptyState } from '../ui/States';
+import { CentredPlace, EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, visibleRows } from '../ui/virtual';
 import {
@@ -422,58 +422,73 @@ function MediaFiles({ platform }: { platform: string }) {
           }}
         />
       </SteadyRoom>
-      <ul
-        ref={listRef}
-        tabIndex={-1}
-        className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
-        data-testid="media-list"
-        data-count={media.length}
-        onPointerDown={box.onPointerDown}
-        onKeyDown={(e) => {
-          if (isSelectAll(e, platform)) {
+      {/* The list and, while there is nothing in it, "No media yet" over it, centred in its room. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <ul
+          ref={listRef}
+          tabIndex={-1}
+          className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
+          data-testid="media-list"
+          data-count={media.length}
+          onPointerDown={box.onPointerDown}
+          onKeyDown={(e) => {
+            if (isSelectAll(e, platform)) {
+              e.preventDefault();
+              const ids = media.map((m) => m.id);
+              useMedia.setState({ marked: ids, anchorId: ids[0] ?? null });
+              return;
+            }
+            // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
+            if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
             e.preventDefault();
-            const ids = media.map((m) => m.id);
-            useMedia.setState({ marked: ids, anchorId: ids[0] ?? null });
-            return;
-          }
-          // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
-          if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
-          e.preventDefault();
-          void requestMediaRemoval();
-        }}
-        onScroll={(e) => {
-          setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight });
-        }}
-      >
-        <BoxOverlay box={box.box} as="li" />
-        {media.slice(start, end).map((m, k) => {
-          const i = start + k;
-          return (
-            <li
-              key={m.id}
-              data-structure-row={m.id}
-              style={{ position: 'absolute', top: layout.offsets[i], left: 8, right: 8, height: heights[i] }}
-              className="pb-1"
-              aria-setsize={media.length}
-              aria-posinset={i + 1}
-            >
-              <MediaRow
-                m={m}
-                marked={markedSet.has(m.id)}
-                chosen={m.id === chosenId}
-                platform={platform}
-                job={jobFor(jobs, m.id)}
-              />
-            </li>
-          );
-        })}
-        <li aria-hidden="true" style={{ position: 'absolute', top: layout.total, height: 12, width: 1 }} />
-      </ul>
-      {loaded && media.length === 0 && (
-        <EmptyState icon={Image} title="No media yet" compact lamp className="absolute inset-x-0 top-0">
-          Import pictures, videos or sound, or presentations that use them.
-        </EmptyState>
-      )}
+            void requestMediaRemoval();
+          }}
+          onScroll={(e) => {
+            setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight });
+          }}
+        >
+          <BoxOverlay box={box.box} as="li" />
+          {media.slice(start, end).map((m, k) => {
+            const i = start + k;
+            return (
+              <li
+                key={m.id}
+                data-structure-row={m.id}
+                style={{
+                  position: 'absolute',
+                  top: layout.offsets[i],
+                  left: 8,
+                  right: 8,
+                  height: heights[i],
+                }}
+                className="pb-1"
+                aria-setsize={media.length}
+                aria-posinset={i + 1}
+              >
+                <MediaRow
+                  m={m}
+                  marked={markedSet.has(m.id)}
+                  chosen={m.id === chosenId}
+                  platform={platform}
+                  job={jobFor(jobs, m.id)}
+                />
+              </li>
+            );
+          })}
+          <li aria-hidden="true" style={{ position: 'absolute', top: layout.total, height: 12, width: 1 }} />
+        </ul>
+        {/* Centred as the Presentations tab's "The library is empty" is, from its top when there is no room (alpha.27,
+          ui-centre11 a-library: it sat at the top of its room, and the lamp jumped as the tabs changed). */}
+        {loaded && media.length === 0 && (
+          <div className="absolute inset-0 flex flex-col" data-testid="media-empty">
+            <CentredPlace>
+              <EmptyState icon={Image} title="No media yet" compact lamp>
+                Import pictures, videos or sound, or presentations that use them.
+              </EmptyState>
+            </CentredPlace>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
