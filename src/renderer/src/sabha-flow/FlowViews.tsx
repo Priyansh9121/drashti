@@ -23,32 +23,12 @@ import { keepInSight } from './keep-in-sight';
  * below… and Remove. From the keyboard, on a row: F2 edits it, Delete or Backspace removes it (Undo puts it back),
  * Shift+F10 or the Menu key opens its menu. Add item, under the list, adds one at the end.
  *
- * In a narrow column (the list under 15rem: the playlists' least width, as in a 1024-wide window) the three fold into
- * one ⋯, "Actions for item 3", opening that same menu (alpha.27, ui-flows12; the owner's choice for playlist rows):
- * beside three buttons a row's words had ~100 px and broke inside words. It is shown and reached as they are.
- *
- * The three (or the ⋯) keep no room on a row: shown, they go over its end on a backdrop, so a row never changes size
- * under the mouse, and its words have the list's whole width (alpha.27, a-flowrows; docs10: in the left column,
- * ~265 px, beside the three's kept room a row's words had ~150 px and ran to 3 or 4 lines). The chosen row, whose
- * buttons stay shown, keeps their room on its first line only, so none of its words is under them.
+ * In a narrow column (the list under 20rem: the left column as it is in every window, ~192 px at 1024 and ~265-272 px
+ * from 1280 to 1920) the three fold into one ⋯, "Actions for item 3", opening that same menu (alpha.27, ui-flows12;
+ * the owner's choice for playlist rows): beside three buttons a row's words had ~100 px and broke inside words, and in
+ * the left column ~150 px and ran to 3 or 4 lines (docs10; a-flowrows moved the fold from 15rem). It is shown and
+ * reached as they are, and keeps its room, as the playlists' ⋯ does: nothing lies over a row's words.
  */
-
-/**
- * The chosen row's first line: room for its buttons, which stay shown there (a-flowrows), so none of its words is under
- * them. A float one line tall at the start of its words: only that line is shortened. Their backdrop ends at the row's
- * end (its last button under the flow's Remove: a27-ui-flows) and is 92 px wide beside the three, 32 beside the ⋯; the
- * row's words end 9 px in (its border and px-2), so 88 and 28 px keep them 5 px clear. None on another row: a row under
- * the mouse alone is not moved.
- */
-export function ChosenRowRoom({ chosen }: { chosen: boolean }) {
-  return chosen ? (
-    <span
-      aria-hidden="true"
-      data-testid="flow-row-room"
-      className="float-right h-5 w-7 @[15rem]/flow-rows:w-[5.5rem]"
-    />
-  ) : null;
-}
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
 export { flowViews, statusWords } from '../../../shared/sabha-flow-lines';
@@ -204,8 +184,9 @@ export function FlowReadList({
           )}
         </div>
       )}
-      {/* Its width, for the rows' buttons: three from 15rem, else one ⋯ (the list is ~192 px in a 1024-wide window, the
-          playlists' least column, and ~272 px in their first one, 300). */}
+      {/* Its width, for the rows' buttons: three from 20rem, else one ⋯ (the list is ~192 px in a 1024-wide window, the
+          playlists' least column, and ~265-272 px in their first one, 300, so the ⋯ there too; the three from a
+          column ~350 px wide). */}
       <ol aria-label="Sabha flow items" className="@container/flow-rows flex flex-col gap-0.5">
         {flow.items.map((item, i) => {
           const line = flowLine(flow, i, 'full');
@@ -215,7 +196,7 @@ export function FlowReadList({
             <li
               key={`${String(i)}-${item.no}`}
               data-index={i}
-              className={edits ? 'group relative flex min-w-0 items-start' : undefined}
+              className={edits ? 'group flex min-w-0 items-start gap-0.5' : undefined}
               onFocus={
                 edits
                   ? () => {
@@ -258,7 +239,8 @@ export function FlowReadList({
                     : undefined
                 }
                 className={cx(
-                  'flex w-full min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
+                  'flex min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
+                  edits ? 'flex-1' : 'w-full',
                   isNow
                     ? 'border-accent bg-accent/15 font-bold text-fg'
                     : 'border-transparent text-fg hover:bg-panel-2',
@@ -267,23 +249,15 @@ export function FlowReadList({
                 {/* On the first line's middle (alpha.27, ui-flows12): 3 px down its 20 px (was 2, 1 px high). */}
                 {line.video && <Film size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-muted" />}
                 <span className="min-w-0 flex-1">
-                  {edits && <ChosenRowRoom chosen={focused === i} />}
                   <FlowLineWords line={line} lang={partsLang} />
                 </span>
               </button>
               {/* Each 28 px button on the row's first line's middle (alpha.27, ui-flows12): the line's middle is 15 px down
                   the row (its border and py-1, then half its 20 px), so 1 px down (mt-0.5 had them 1 px low). From
-                  15rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too).
-                  Over the row's end, with no room of their own (a-flowrows): on a backdrop, drawn with their buttons
-                  (under the mouse, or on the chosen row). */}
+                  20rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too). */}
               {edits && (
                 <>
-                  <span
-                    className={cx(
-                      'absolute top-px right-0 hidden gap-0.5 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:flex',
-                      focused === i ? 'visible' : 'invisible group-hover:visible',
-                    )}
-                  >
+                  <span className="mt-px hidden shrink-0 gap-0.5 @[20rem]/flow-rows:flex">
                     <RowAction
                       icon={Pencil}
                       label={`Edit item ${item.no}…`}
@@ -325,10 +299,7 @@ export function FlowReadList({
                       openMenu(i, menuBelow(button));
                     }}
                     testId="flow-row-more"
-                    className={cx(
-                      'absolute top-px right-0 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:hidden',
-                      focused === i ? 'visible' : 'invisible group-hover:visible',
-                    )}
+                    className="mt-px @[20rem]/flow-rows:hidden"
                     menu
                   />
                 </>

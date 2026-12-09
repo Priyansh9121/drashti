@@ -245,38 +245,38 @@ const rowLines = (rows: Locator) =>
     }),
   );
 
-/**
- * The words of a row beside its shown buttons (their line: a glyph box whose middle is between the backdrop's top and
- * bottom) that run into the backdrop: each as its text.
- */
+/** The words of a row that lie under one of its shown buttons: each as its text. */
 const wordsUnderButtons = (row: Locator) =>
   row.evaluate((el) => {
-    const backdrop = el.parentElement
-      ?.querySelector('[data-testid="flow-row-edit"], [data-testid="flow-row-more"]')
-      ?.closest('.absolute');
-    if (!backdrop) return ['no backdrop'];
-    const b = backdrop.getBoundingClientRect();
+    const shown = [...(el.parentElement?.querySelectorAll('[data-testid^="flow-row-"]') ?? [])]
+      .filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .map((b) => b.getBoundingClientRect());
+    if (shown.length === 0) return ['no button shown'];
     const out: string[] = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) {
-        const middle = r.top + r.height / 2;
-        if (r.width > 0.5 && middle > b.top && middle < b.bottom && r.right > b.left + 0.5)
-          out.push(
-            `“${n.textContent.trim()}” to ${String(Math.round(r.right))} (the backdrop from ${String(Math.round(b.left))})`,
-          );
-      }
+      for (const r of range.getClientRects())
+        if (
+          r.width > 0.5 &&
+          shown.some(
+            (b) =>
+              Math.min(r.right, b.right) - Math.max(r.left, b.left) > 0.5 &&
+              Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 0.5,
+          )
+        )
+          out.push(`“${n.textContent.trim()}”`);
     }
     return out;
   });
 
 // docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900) each row kept ~90 px for its hidden Edit, Add
-// item below and Remove, so its words had ~150 px and ran to 3 or 4 lines. CI's light runners and its Black job give
-// both looks.
-test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines; under the mouse its buttons go over its end and no row moves, and the chosen row’s first line keeps their room', async () => {
+// item below and Remove, so its words had ~150 px and ran to 3 or 4 lines; there they fold into the ⋯ (under 20rem),
+// which keeps its own room (nothing lies over a row: sabha-flow-now-next's fit sweep). CI's light runners and its Black
+// job give both looks.
+test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines beside its ⋯; under the mouse or the keyboard no row moves and no word is under a button', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
   try {
@@ -287,7 +287,7 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     const rows = panel.getByTestId('flow-row');
     await expect(rows).toHaveCount(5, { timeout: 30_000 });
-    // The left column's list: wide enough for the three (15rem), short of 20rem.
+    // The left column's list: under 20rem, so each row's ⋯ alone.
     const width = await panel
       .getByRole('list', { name: 'Sabha flow items' })
       .evaluate((list) => list.getBoundingClientRect().width);
@@ -297,20 +297,19 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     expect(rest).toHaveLength(5);
     for (const [i, row] of rest.entries())
       expect(row.lines, `row ${String(i + 1)}'s lines at ${String(width)} px`).toBeLessThanOrEqual(2);
-    // Under the mouse: its three shown, over its end; no row grows or moves.
+    await expect(panel.getByTestId('flow-row-edit')).toHaveCount(5);
+    for (const id of ['flow-row-edit', 'flow-row-add', 'flow-row-remove'])
+      await expect(panel.getByTestId(id).first()).toBeHidden();
+    // Under the mouse: its ⋯ shown, in its own room; no row grows or moves.
     await rows.nth(0).hover();
-    await expect(panel.getByTestId('flow-row-edit').nth(0)).toBeVisible();
+    await expect(panel.getByTestId('flow-row-more').nth(0)).toBeVisible();
     expect(await rowLines(rows), 'under the mouse').toEqual(rest);
-    // With the keyboard on a row, its buttons stay shown: its first line keeps their room, so none of its words is
-    // under their backdrop; it still reads in one or two lines, and the other rows are as they were.
+    expect(await wordsUnderButtons(rows.nth(0)), 'the words under the mouse’s row’s ⋯').toEqual([]);
+    // With the keyboard on a row: its ⋯ shown, the same.
     await rows.nth(3).focus();
-    await expect(panel.getByTestId('flow-row-edit').nth(3)).toBeVisible();
-    await expect(panel.getByTestId('flow-row-room')).toHaveCount(1);
-    const chosen = await rowLines(rows);
-    for (const [i, row] of chosen.entries())
-      if (i === 3) expect(row.lines, 'the chosen row’s lines').toBeLessThanOrEqual(2);
-      else expect(row, `row ${String(i + 1)} with the keyboard on row 4`).toEqual(rest[i]);
-    expect(await wordsUnderButtons(rows.nth(3)), 'the chosen row’s words under its buttons').toEqual([]);
+    await expect(panel.getByTestId('flow-row-more').nth(3)).toBeVisible();
+    expect(await rowLines(rows), 'with the keyboard').toEqual(rest);
+    expect(await wordsUnderButtons(rows.nth(3)), 'the chosen row’s words under its ⋯').toEqual([]);
   } finally {
     await app.close();
   }
