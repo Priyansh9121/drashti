@@ -277,16 +277,26 @@ describe('Picture in Picture’s panel: one width whether LIVE stands or the who
 describe('Picture in Picture’s panel, compact first part (alpha.27 A, S/drafts/a28-pip-compact.md)', () => {
   const src = panelSource ?? '';
 
-  it('the tiles: each icon beside its word in one short row, a long word over two lines, never cut short', () => {
+  it('the panel is the width its parts ask: under 16 rem (LIVE at its least, about 200 px) they stack as before', () => {
+    // At LIVE's least (300 px) a word beside its icon has about 34 px, less than "Camera" (CI's Black run 48226821880
+    // cut "Bottom", beside a corner's picture, at about 41): there the tiles and Show stack as they did before alpha.27 A
+    // (fit at the least, operator-fit.spec.ts). At 1280 wide LIVE is 380 and the panel about 300: side by side.
+    expect(tag(html(), 'pip-panel')).toContain('class="@container/pip-panel space-y-3"');
+  });
+
+  it('the tiles: each icon beside its word in one short row where there is room, above it where not, never cut short', () => {
     expect(src).toMatch(
-      /testId="pip-panel-kind"\s*\/\/[^\n]*\n\s*className="grid-cols-3 \[&>button\]:h-auto \[&>button\]:min-h-9 \[&>button\]:justify-center \[&>button\]:gap-1 \[&>button\]:px-1 \[&>button\]:py-1 \[&>button>span\]:whitespace-normal"/u,
+      /testId="pip-panel-kind"\s*(?:\/\/[^\n]*\n\s*)+className="grid-cols-3 \[&>button\]:h-auto \[&>button\]:min-h-9 \[&>button\]:justify-center \[&>button\]:gap-1 \[&>button\]:px-1 \[&>button\]:py-1 \[&>button>span\]:whitespace-normal @max-\[16rem\]\/pip-panel:\[&>button\]:flex-col @max-\[16rem\]\/pip-panel:\[&>button\]:gap-0\.5"/u,
     );
-    expect(tag(html(), 'pip-panel-kind-input')).not.toMatch(/flex-col/u);
+    // Beside unless narrow: no column of its own on the button.
+    expect(tag(html(), 'pip-panel-kind-input')).not.toMatch(/(?<![\w:/-])flex-col/u);
   });
 
   it('a camera to choose: Show on the screens beside its list, its words whole, the list taking what is left', () => {
     const page = html();
-    expect(tag(page, 'pip-panel-pick')).toContain('class="flex items-center gap-2"');
+    expect(tag(page, 'pip-panel-pick')).toContain(
+      'class="flex items-center gap-2 @max-[16rem]/pip-panel:flex-col @max-[16rem]/pip-panel:items-stretch"',
+    );
     const pick = page.indexOf('data-testid="pip-panel-pick"');
     expect(page.indexOf('data-testid="pip-panel-input"')).toBeGreaterThan(pick);
     expect(page.indexOf('data-testid="pip-panel-show"')).toBeGreaterThan(
@@ -295,8 +305,11 @@ describe('Picture in Picture’s panel, compact first part (alpha.27 A, S/drafts
     expect(page.indexOf('data-testid="pip-panel-line"')).toBeGreaterThan(
       page.indexOf('data-testid="pip-panel-show"'),
     );
-    expect(tag(page, 'pip-panel-show')).toMatch(/shrink-0 whitespace-nowrap/u);
-    expect(tag(page, 'pip-panel-show')).not.toMatch(/w-full/u);
+    expect(tag(page, 'pip-panel-show')).toMatch(
+      /shrink-0 whitespace-nowrap @max-\[16rem\]\/pip-panel:w-full/u,
+    );
+    // Full width only where narrow (under the list there).
+    expect(tag(page, 'pip-panel-show')).not.toMatch(/(?<![\w:/-])w-full/u);
   });
 
   it('no camera yet: Show on the screens stays under the row, full width, as before', () => {
