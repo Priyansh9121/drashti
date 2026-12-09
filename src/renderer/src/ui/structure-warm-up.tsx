@@ -56,6 +56,53 @@ function paintClippedStructuralCurves(pen: CanvasRenderingContext2D, target: HTM
   clippedPaint();
 }
 
+// WARM11 BEGIN analytic
+/**
+ * The Library's first focus and drag draw, in a resumed (loaded) MSAA pass, a translucent stroke and glyphs under a
+ * rounded clip applied analytically, and opaque concave and convex fills ("…w/ msaa load) + TessellateStrokesRenderStep
+ * + SolidColor SrcOver AnalyticClip" and its three neighbours). Only the native window's SVG drew them so, at its tile's
+ * third re-raster: on a cold start, after the warm-up's cap (CI's Mac, run 48192297563). Every pass of a canvas loads its
+ * picture, so drawn here, before the read, they are made by the early canvas's first paint.
+ */
+function paintAnalyticClips(pen: CanvasRenderingContext2D): void {
+  // A box on half pixels is the one canvas clip that Graphite applies analytically: a rounded, round or other curved
+  // clip goes into depth as a path, and a box on whole pixels becomes a scissor (both traced, warm11).
+  const box = new Path2D();
+  box.rect(0.5, 0.5, 223, 127);
+  // The native window's clipped curve, from outside the box across its edge.
+  const curve = new Path2D();
+  curve.moveTo(0, 0);
+  curve.bezierCurveTo(220, 0, 0, 88, 160, 88);
+  pen.save();
+  pen.clip(box);
+  pen.lineWidth = 2;
+  pen.strokeStyle = 'rgba(60,74,90,0.99)';
+  pen.stroke(curve);
+  pen.font = '500 14px sans-serif';
+  pen.fillStyle = '#3c4a5a';
+  pen.fillText('Aa', -4, 14);
+  pen.restore();
+  // The native window's opaque concave and convex fills.
+  const concave = new Path2D();
+  concave.moveTo(8, 24);
+  concave.lineTo(88, 24);
+  concave.lineTo(88, 40);
+  concave.lineTo(24, 40);
+  concave.lineTo(24, 72);
+  concave.lineTo(8, 72);
+  concave.closePath();
+  const convex = new Path2D();
+  convex.moveTo(16, 24);
+  convex.quadraticCurveTo(64, 0, 96, 24);
+  convex.quadraticCurveTo(112, 64, 64, 80);
+  convex.quadraticCurveTo(16, 64, 16, 24);
+  convex.closePath();
+  pen.fillStyle = '#3c4a5a';
+  pen.fill(concave);
+  pen.fill(convex);
+}
+
+// WARM11 END analytic
 /** A small on-screen tile with the same stencil-backed raster as the late curves canvas, drawn from mount. */
 export function EarlyStructuralCanvas() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -80,6 +127,9 @@ export function EarlyStructuralCanvas() {
       ring.closePath();
     }
     const paint = (frame: number) => {
+      // WARM11 BEGIN paint
+      paintAnalyticClips(pen);
+      // WARM11 END paint
       pen.fillStyle = frame % 2 === 0 ? 'rgba(60,74,90,0.35)' : 'rgba(61,74,90,0.35)';
       pen.fill(ring, 'evenodd');
       paintClippedStructuralCurves(pen, target);
@@ -689,6 +739,17 @@ function StructuralDrawing({
         style={{ position: 'absolute', width: 320, height: 180, transformOrigin: '0 0' }}
       >
         <EarlyStructuralCanvas />
+        {/* WARM11 BEGIN border */}
+        {/* The selected row's translucent rounded border makes "RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep
+            [InverseCover] + SolidColor SrcOver " at its tile's first raster (traced, warm11). The copy below holds one
+            too, but it is shown only at turns 16 and 17 of the 22-turn cycle, which a cold start (beginning at 18)
+            reaches after the cap: so one more, on its own tile and drawn from mount, beside the early canvas. */}
+        <span
+          data-warm-early-border=""
+          className={rowClass({ selected: true }) + ' absolute'}
+          style={{ left: 144, top: 80, width: 128, height: 32, zIndex: 1, willChange: 'transform' }}
+        />
+        {/* WARM11 END border */}
         <div data-warm-structure-copy="" className="absolute inset-0">
           <Sheet surface={false} />
         </div>
