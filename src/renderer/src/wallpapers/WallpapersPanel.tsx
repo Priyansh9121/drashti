@@ -287,8 +287,9 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       }}
     >
       {/* Import…'s words only where they fit beside the heading (alpha.21: the owner's column at its least cut the
-          heading to "Wallpap"); its icon alone narrower, named Import… either way. */}
-      <div className="@container/wallpapers flex h-9 shrink-0 items-center gap-1 px-3" data-strip="">
+          heading to "Wallpap"); its icon alone narrower, named Import… either way. On the left column's lines (alpha.27,
+          ui-top11): Import… (or its ?) ends 8 px in, where the pills, the rows and the tiles end. */}
+      <div className="@container/wallpapers flex h-9 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 text-sm font-bold">
           <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />
           Wallpapers

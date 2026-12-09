@@ -11,6 +11,7 @@ import { SabhaFlowButton } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
 import { cx } from '../ui/cx';
 import { useSheetMotion } from '../ui/structure-motion';
+import { SPACE_PILL } from './space-pill';
 import { PresentationList } from './PresentationList';
 
 /*
@@ -34,8 +35,12 @@ export function SpaceButtons({ library, flow }: { library: boolean; flow: boolea
   const libraryOpen = useLibraryTab((s) => s.open);
   const flowOpen = useFlowPanel((s) => s.open);
   if (!spaceButtonsShown({ library, flow }, { library: libraryOpen, flow: flowOpen })) return null;
+  // On the column's lines (alpha.27, ui-top11, the owner's "a lot of UI mis-center"): the pills 8 px in, as the playlist
+  // rows and the wallpapers' tiles under them, and each pill's icon on the Playlists and Wallpapers headings' icon line
+  // (its 7 px start padding and 1 px edge: SPACE_PILL). Until then the pills were 4 px narrower on each side than the
+  // rows and their icons 9 px right of the headings'.
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pt-2.5 pb-1">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1">
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
     </div>
@@ -59,7 +64,7 @@ function LibraryButton() {
       aria-expanded={false}
       aria-controls="library-sheet"
       title="Every presentation and media file, with search, Import… and New…"
-      className="min-w-max flex-1 justify-start"
+      className={cx('min-w-max flex-1 justify-start', SPACE_PILL)}
       onClick={openLibrary}
     >
       Library

@@ -1,0 +1,182 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { settledRead } from './help';
+import { makeTestImage } from './test-media';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+/*
+ * The operator window's edges line up (alpha.27, ui-top11; the owner, 9 Dec: "i still see a lot of UI mis-center in the
+ * app. please fix all UI issues"). In the left column: the Library and Sabha flow pills start and end where the playlist
+ * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line, and each strip's
+ * last part (New or Import…, or the ? beside it) ends on that same right edge; each strip's heading and button share a
+ * centre. In the top bar and the status bar every part shares the bar's centre. In Pro and Simple Mode, with a playlist
+ * and a wallpaper, at CI's 1024 × 645 and at 1280 × 720. Placeholder content only.
+ */
+
+const SIZES = [CI_WINDOW, { width: 1280, height: 720 }] as const;
+
+/** Every box this test lines up, as numbers (CSS px). */
+const lines = (win: Page) =>
+  win.evaluate(() => {
+    const seen = (el: Element) => el.getClientRects().length > 0;
+    const box = (el: Element | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, middle: r.top + r.height / 2 };
+    };
+    const column = document.querySelector('[data-left-column]');
+    const pills = ['library-button', 'sabha-flow-button'].map((id) =>
+      column?.querySelector(`[data-testid="${id}"]`),
+    );
+    const strips = [...(column?.querySelectorAll('[data-strip]') ?? [])].filter(seen);
+    const header = document.querySelector('[data-header]');
+    const footer = document.querySelector('footer[aria-label="Status"]');
+    const headerParts = header
+      ? [
+          ...header.querySelectorAll(
+            'h1, [data-badge], [data-testid="live-text"], [data-top-group], span.w-px, button:not([data-what-is-this])',
+          ),
+        ].filter(seen)
+      : [];
+    const footerParts = footer ? [...footer.querySelectorAll('button')].filter(seen) : [];
+    const name = (el: Element) =>
+      el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 24);
+    return {
+      pills: pills.flatMap((p) =>
+        p && seen(p) ? [{ ...box(p), icon: box(p.querySelector('svg'))?.left ?? null }] : [],
+      ),
+      rows: [...(column?.querySelectorAll('[data-testid="playlist-node"]') ?? [])].filter(seen).map(box),
+      tiles: [...(column?.querySelectorAll('[data-testid="wallpaper-tile"]') ?? [])].filter(seen).map(box),
+      headingIcons: [...(column?.querySelectorAll('[data-strip] h2 svg') ?? [])]
+        .filter(seen)
+        .map((s) => box(s)?.left),
+      strips: strips.map((s) => {
+        const parts = [...s.children].filter(seen);
+        return {
+          name: name(s),
+          last: box(parts.at(-1) ?? null)?.right ?? null,
+          middles: parts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? null })),
+        };
+      }),
+      header: {
+        middle: box(header)?.middle ?? 0,
+        border: header ? parseFloat(getComputedStyle(header).borderBottomWidth) : 0,
+        parts: headerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
+      },
+      footer: {
+        middle: box(footer)?.middle ?? 0,
+        border: footer ? parseFloat(getComputedStyle(footer).borderTopWidth) : 0,
+        parts: footerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
+      },
+    };
+  });
+
+/** Within half a pixel. */
+const near = (a: number | null | undefined, b: number | null | undefined) =>
+  a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
+
+test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, in Pro and Simple Mode at 1024 × 645 and 1280 × 720 (ui-top11)', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  // A playlist of the placeholder presentations, and a wallpaper of a generated picture, chosen.
+  const picture = await makeTestImage(
+    win,
+    join(mkdtempSync(join(tmpdir(), 'drashti-lines-')), 'Placeholder backdrop.png'),
+    {
+      width: 320,
+      height: 180,
+      color: '#1d4e89',
+    },
+  );
+  await importAndGetIds(win, [picture]);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const listed = await d.library.listPresentations();
+    const made = await d.playlists.create('Placeholder Ravi Sabha', null, false);
+    if (!made.ok) throw new Error(made.message);
+    const added = await d.playlists.addItems(
+      made.ids[0] ?? '',
+      null,
+      listed.map((p) => ({ kind: 'presentation' as const, presentationId: p.id })),
+    );
+    if (!added.ok) throw new Error(added.message);
+    const media = await d.library.listMedia();
+    const walls = await d.wallpapers.add(
+      [media.find((m) => m.name.startsWith('Placeholder backdrop'))?.id ?? ''],
+      null,
+    );
+    if (!walls.ok) throw new Error(walls.message);
+    const chose = await d.wallpapers.choose(walls.ids[0] ?? null);
+    if (!chose.ok) throw new Error(chose.message);
+  });
+  await expect(win.getByTestId('wallpaper-tile')).toHaveCount(1);
+
+  for (const mode of ['pro', 'simple'] as const) {
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+    for (const size of SIZES) {
+      const at = `${mode} ${String(size.width)} × ${String(size.height)}`;
+      await sizeOperatorWindow(app, win, size);
+      const got = await settledRead(win, size, () => lines(win), `${at}: the window settled`);
+      expect(got.rows.length, `${at}: playlist rows`).toBeGreaterThan(0);
+      expect(got.tiles.length, `${at}: wallpaper tiles`).toBe(1);
+      expect(got.headingIcons.length, `${at}: Playlists and Wallpapers headings`).toBe(2);
+      const [row] = got.rows;
+      const [tile] = got.tiles;
+      const left = row?.left ?? NaN;
+      const right = row?.right ?? NaN;
+      const faults: string[] = [];
+      if (!near(tile?.left, left))
+        faults.push(`the tile starts at ${String(tile?.left)}, the rows at ${String(left)}`);
+      // Pro Mode's Library and Sabha flow pills (Simple Mode shows Sabha flow only when chosen there).
+      if (mode === 'pro') expect(got.pills.length, `${at}: the pills`).toBe(2);
+      const headingIcon = got.headingIcons[0];
+      for (const icon of got.headingIcons)
+        if (!near(icon, headingIcon)) faults.push(`the headings' icons at ${String(got.headingIcons)}`);
+      // The pills side by side, or one under the other where the column is narrow: each line of them starts where the
+      // rows start, its first pill's icon on the headings' icon line, and ends where the rows end.
+      const pillLines = [...new Set(got.pills.map((p) => Math.round(p.middle ?? 0)))].map((middle) =>
+        got.pills.filter((p) => Math.round(p.middle ?? 0) === middle),
+      );
+      for (const line of pillLines) {
+        const first = line.reduce((a, b) => ((a.left ?? 0) <= (b.left ?? 0) ? a : b));
+        const last = line.reduce((a, b) => ((a.right ?? 0) >= (b.right ?? 0) ? a : b));
+        if (!near(first.left, left))
+          faults.push(`a line of pills starts at ${String(first.left)}, the rows at ${String(left)}`);
+        if (!near(first.icon, headingIcon))
+          faults.push(`a pill's icon at ${String(first.icon)}, the headings' at ${String(headingIcon)}`);
+        if (!near(last.right, right))
+          faults.push(`a line of pills ends at ${String(last.right)}, the rows at ${String(right)}`);
+      }
+      for (const strip of got.strips) {
+        if (!near(strip.last, right))
+          faults.push(`${strip.name} ends at ${String(strip.last)}, the rows at ${String(right)}`);
+        const first = strip.middles[0]?.middle;
+        for (const part of strip.middles)
+          if (!near(part.middle, first))
+            faults.push(
+              `${strip.name}: ${part.name} centred at ${String(part.middle)}, not ${String(first)}`,
+            );
+      }
+      // The bars: every part on the bar's centre (inside its 1 px line: the header's under it, the footer's over it).
+      const headerMiddle = got.header.middle - got.header.border / 2;
+      for (const part of got.header.parts)
+        if (!near(part.middle, headerMiddle))
+          faults.push(`top bar: ${part.name} centred at ${String(part.middle)}, not ${String(headerMiddle)}`);
+      const footerMiddle = got.footer.middle + got.footer.border / 2;
+      for (const part of got.footer.parts)
+        if (!near(part.middle, footerMiddle))
+          faults.push(
+            `status bar: ${part.name} centred at ${String(part.middle)}, not ${String(footerMiddle)}`,
+          );
+      expect(faults, at).toEqual([]);
+    }
+  }
+  await app.close();
+});
