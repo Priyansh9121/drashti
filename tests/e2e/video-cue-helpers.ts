@@ -137,6 +137,16 @@ export async function recordEngineCrossfades(page: Page): Promise<void> {
   });
 }
 
+/** The engine's state and every crossfade `win` has kept (recordEngineCrossfades; null before), in one read. */
+export async function snapshotWithFades(
+  win: Page,
+): Promise<{ state: Awaited<ReturnType<typeof snapshot>>; fades: EngineFadeSeen[] | null }> {
+  return win.evaluate(async () => ({
+    state: (await (globalThis as FadeGlobals).drashti.engine.snapshot()).state,
+    fades: (globalThis as FadeGlobals).s5EngineFades ?? null,
+  }));
+}
+
 /**
  * Until every page the prepared cue needs has acknowledged its exact first frame; null then. With `overtakenSince`
  * (recordEngineCrossfades on `win` first), also until the engine began a crossfade with a length at or after that
@@ -164,12 +174,7 @@ export async function cueReady(
       .poll(
         async () => {
           const { state, fades } =
-            since === undefined
-              ? { state: await snapshot(win), fades: null }
-              : await win.evaluate(async () => ({
-                  state: (await (globalThis as FadeGlobals).drashti.engine.snapshot()).state,
-                  fades: (globalThis as FadeGlobals).s5EngineFades ?? null,
-                }));
+            since === undefined ? { state: await snapshot(win), fades: null } : await snapshotWithFades(win);
           const cue = state.videoCue;
           last = cue;
           read.polls++;
