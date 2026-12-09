@@ -299,7 +299,9 @@ function useClearOfLowerThird(
     if (!scene) return;
     const own = String(timerCorner(place, lift, drop).bottom);
     const gap = Math.round(canvas.height * 0.02);
-    let third: HTMLElement | null = null;
+    // Not yet looked for: the first measure always starts the watching, lower third on air or not, so one that comes
+    // after the timer is seen (with null here, a timer drawn first was never watched and stayed under it).
+    let third: HTMLElement | null | undefined;
     const moves = new MutationObserver(() => {
       measure();
     });
