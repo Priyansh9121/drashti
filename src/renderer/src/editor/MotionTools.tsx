@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { type DeckEffect, type DeckSlide, stepCount } from '../../../shared/deck';
 import type { ElementMotion, SlideElement } from '../../../shared/model';
 import { elementMotionSchema } from '../../../shared/model-schema';
@@ -166,11 +166,15 @@ export function ImportedMotion({ deck, elements }: { deck: DeckSlide; elements?:
   );
 }
 
+/** What the seconds under each effect count from, and what animation means for a slide. */
+const PREVIEW_HINT = 'Seconds from the slide going up. Animated slides stay whole, including on the stream.';
+
 export function MotionTools() {
   const doc = useEditor((s) => s.doc);
   const slideId = useEditor((s) => s.slideId);
   const ids = useEditor((s) => s.selection);
   const preview = useEditor((s) => s.previewAt);
+  const hintId = useId();
   const slide = doc ? findSlide(doc, slideId) : undefined;
   const pdfPage = slide?.documentPage?.ext === 'pdf';
   if (doc && slide?.deck?.motion)
@@ -285,6 +289,8 @@ export function MotionTools() {
             variant="ghost"
             icon={preview === null ? Play : Square}
             data-testid="motion-preview"
+            aria-describedby={hintId}
+            title={PREVIEW_HINT}
             disabled={!canPreview}
             onClick={() => {
               finishTextEditing();
@@ -293,8 +299,10 @@ export function MotionTools() {
           >
             {preview === null ? 'Preview' : 'Stop preview'}
           </Button>
-          <span className="text-2xs leading-tight text-muted">
-            Seconds from the slide going up. Animated slides stay whole, including on the stream.
+          {/* Shown from xl; below it, the pointer over Preview shows it, and it describes Preview (alpha.27 A,
+              ui-editor12: at 1024 × 645 its four lines put this tool alone on a second row, the ribbon twice as tall). */}
+          <span id={hintId} className="hidden text-2xs leading-tight text-muted xl:block">
+            {PREVIEW_HINT}
           </span>
         </div>
       </Cluster>
