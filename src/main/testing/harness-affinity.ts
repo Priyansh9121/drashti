@@ -13,7 +13,7 @@
 export function harnessAffinity(previous: string, app: string): string | null {
   const had = mask(previous);
   const held = mask(app);
-  if (held === 0n) throw new Error(`The app's processor mask holds no processor: ${app}`);
+  if (held === 0n) throw new Error(`The processor mask given for the app holds no processor: ${app}`);
   const kept = had & ~held;
   return kept === 0n ? null : BigInt.asIntN(64, kept).toString();
 }
