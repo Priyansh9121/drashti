@@ -4,6 +4,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import { NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
 import type { PageGlobals } from './helpers';
 import {
+  closeLibrary,
   editorGroup,
   launchApp,
   openLibrary,
@@ -15,10 +16,12 @@ import {
 } from './helpers';
 import { addPhoneDeck, DECK, putUpFromComputer } from './phone-deck';
 import { setUpPlaceholderShow } from './placeholder-show';
+import { openPanel } from './sabha-flow';
 
 /*
  * Accessibility of what is seen (Session 15, WCAG 2.2 AA): the text made
- * larger (200%) loses no control, in Pro Mode, Simple Mode and a dialog;
+ * larger (200%) loses no control, in Pro Mode (with the library or the
+ * Sabha flow open too), Simple Mode and a dialog;
  * with the computer set to reduce motion, the interface's transitions stop
  * and the audience screens are not touched at all (Session 27);
  * and axe at 1280 x 720 on the screens other specs do not open (the words
@@ -81,6 +84,20 @@ test('with the text at 200%, every control can still be reached: Pro Mode, a dia
   expect(await win.evaluate(() => document.documentElement.scrollWidth)).toBeGreaterThanOrEqual(960);
   expect(await unreachable(win, '#root'), 'Pro Mode at 200%').toEqual([]);
   await expectNoSeriousA11yIssues(win, 'Pro Mode at 200%');
+
+  // The library, then the Sabha flow, over the playlists: what they cover is switched off (controls there, none of
+  // them to be reached meanwhile; the warm-up's own switched-off copies are hidden from screen readers too), and every
+  // control of theirs can be reached.
+  const covered = win.locator('[data-left-column] [inert]:not([aria-hidden="true"]) button');
+  await openLibrary(win);
+  expect(await covered.count(), 'controls switched off under the library').toBeGreaterThan(0);
+  expect(await unreachable(win, '[data-testid="library-sheet"]'), 'the library at 200%').toEqual([]);
+  await closeLibrary(win);
+  const flow = await openPanel(win);
+  expect(await covered.count(), 'controls switched off under the Sabha flow').toBeGreaterThan(0);
+  expect(await unreachable(win, '[data-testid="sabha-flow"]'), 'the Sabha flow at 200%').toEqual([]);
+  await flow.getByTestId('sabha-flow-close').click();
+  await expect(flow).toHaveCount(0);
 
   // A dialog: Screens, as large as the window allows, scrolling inside.
   await win.evaluate(() => {
