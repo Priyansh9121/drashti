@@ -30,6 +30,8 @@ The tools a sabha needs now and then each have a button of their own in the righ
 3. Press the same button, now **Hide**, to take it off.
 4. **Studio** or **New…** opens the studio to make one; so does **Lower Thirds** along the bottom.
 
+A lower third keeps clear of a message across the bottom of the hall's screens: it moves up out of the message's way, and back down when the message goes.
+
 ![The Lower Thirds panel with one up: its button says Hide](../screenshots/lower-thirds.png)
 
 ## The Lower Thirds studio
