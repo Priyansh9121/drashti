@@ -91,6 +91,13 @@ function cutChoices(el: Element, first: boolean): { choice: string; needs: numbe
     .filter((c) => c.needs > c.has);
 }
 
+/** The tops of a ribbon group's clusters: all one when they stand on one row. */
+function clusterTops(row: Element): number[] {
+  return Array.from(row.querySelectorAll(':scope > [role="group"]')).map((c) =>
+    Math.round(c.getBoundingClientRect().top),
+  );
+}
+
 const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
 
 async function openStudio(): Promise<{ app: ElectronApplication; studio: Page }> {
@@ -195,7 +202,7 @@ test('the slide editor’s Objects list: a row’s and its Hide’s focus rings 
   }
 });
 
-test('the slide editor’s selects show their words whole: Design’s every choice at any size, still on one row at 1024 × 645; Font’s first choice from 1280 wide', async () => {
+test('the slide editor’s selects show their words whole: Design’s every choice at any size, still on one row at 1024 × 645; Font’s first choice from 1280 wide, Words still on one row', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp();
   try {
@@ -226,13 +233,7 @@ test('the slide editor’s selects show their words whole: Design’s every choi
         ).toEqual([]);
       if (size === CI_WINDOW) {
         // The wider selects keep Design's tools on one row in the least window.
-        const tops = await ed
-          .getByTestId('design-group')
-          .evaluate((row) =>
-            Array.from(row.querySelectorAll(':scope > [role="group"]')).map((c) =>
-              Math.round(c.getBoundingClientRect().top),
-            ),
-          );
+        const tops = await ed.getByTestId('design-group').evaluate(clusterTops);
         expect(tops.length, `${at}: Design's tools`).toBeGreaterThanOrEqual(4);
         expect(new Set(tops).size, `${at}: Design's tools on one row (${JSON.stringify(tops)})`).toBe(1);
         continue;
@@ -243,6 +244,12 @@ test('the slide editor’s selects show their words whole: Design’s every choi
         await ed.getByTestId('field-font').evaluate(cutChoices, true),
         `${at}: the Font’s first choice`,
       ).toEqual([]);
+      // The wider Font keeps the Words group's tools on one row (review12 E2).
+      const tops = await ed.getByTestId('words-group').evaluate(clusterTops);
+      expect(tops.length, `${at}: the Words group's tools`).toBeGreaterThanOrEqual(4);
+      expect(new Set(tops).size, `${at}: the Words group's tools on one row (${JSON.stringify(tops)})`).toBe(
+        1,
+      );
     }
   } finally {
     await app.close();
