@@ -360,6 +360,26 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       received = join(dir, 'received.flv');
     receiver = rtmpListener(ffmpeg, port, received);
     const closed = new Promise<void>((resolve) => receiver?.once('close', () => resolve()));
+    // The test's own process off the app's two processors from here (a-liveans): it held them only so that the app would
+    // start on them, as it has (checked above). Left there, below normal as CI's Windows runner starts every program,
+    // under the app's Normal decoders, it read each answer 1-10 s late (rc6 48194268409: a playItem the engine answered
+    // in 20 ms came back to the test 9.8 s later). The app, all it starts and the receiver just started stay as they are.
+    if (process.platform === 'win32' && previousAffinity !== null) {
+      // Imported here so S5 stays at :293 (the release manifest's line).
+      const { harnessAffinity } = await import('../../src/main/testing/harness-affinity');
+      const own = harnessAffinity(previousAffinity, '3');
+      const me = String(process.pid);
+      const [now, priority, appNow] = powershell(
+        `$p=Get-Process -Id ${me}; ${own === null ? '' : `$p.ProcessorAffinity=${own}; `}$q=Get-Process -Id ${me}; ` +
+          `'' + $q.ProcessorAffinity.ToInt64() + ' ' + $q.PriorityClass + ' ' + ` +
+          `(Get-Process -Id ${String(mainPid)}).ProcessorAffinity.ToInt64()`,
+      ).split(' ');
+      console.log(
+        'S5_HARNESS ' + JSON.stringify({ before: previousAffinity, now, priority, moved: own !== null }),
+      );
+      if (own !== null) expect(now, 'the test’s own process leaves the app’s two processors').toBe(own);
+      expect(appNow, 'the app stays held to its two processors').toBe('3');
+    }
     await setUpStream(app, win, port, dir, false);
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
