@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer } from '../../../shared/engine/state';
@@ -228,6 +228,7 @@ export function LowerThirdView({
   place,
   lift = 0,
   bandSince,
+  bandOff,
   frozenAt,
 }: {
   layer: LowerThirdLayer | null;
@@ -246,6 +247,11 @@ export function LowerThirdView({
    * `lift` as the band comes in (render/lift-glide.ts). Left out: no move.
    */
   bandSince?: number | undefined;
+  /**
+   * When the standard messages' band went (the engine's clock, state.standardBandOff), while none is up: one on air
+   * then moves back down from where the band had it (render/lift-glide.ts). Left out: no move.
+   */
+  bandOff?: number | undefined;
   /** A template thumbnail paints one frame at this clock time. */
   frozenAt?: number | undefined;
 }) {
@@ -275,7 +281,14 @@ export function LowerThirdView({
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
   const own = shown ? (canvas.height * shown.look.bottom) / 100 : 0;
   const bottom = Math.max(own, lift);
-  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt }) : null;
+  // Where it was laid out when the band went: it moves back down from there (the A wave). Kept from the drawing before.
+  const [was, setWas] = useState({ bottom, bandOff });
+  const [down, setDown] = useState<{ off: number; from: number } | null>(null);
+  if (was.bottom !== bottom || was.bandOff !== bandOff) {
+    setWas({ bottom, bandOff });
+    if (bandOff !== undefined && bandOff !== was.bandOff) setDown({ off: bandOff, from: was.bottom });
+  }
+  const glide = shown ? liftGlideFor({ own, bottom, bandSince, shownAt, down }) : null;
   useLiftGlide(rootRef, glide);
   // Frame by frame from the engine's clock, while it moves (and, with a moving background, while it is up). At the
   // frame its in or out is over, drawn again at once, still (or gone), before that frame is shown. Started and
