@@ -101,6 +101,30 @@ describe("Back's and Next's words in the middle of their buttons", () => {
 });
 
 /*
+ * Oops's words centred too (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's
+ * audit: its see-through F9 kept its room after the words, "Oops" 15 px left of its middle). As Back's and Next's: the
+ * key in a fixed room, no margin before it but the button's gap, and the same room again before the icon.
+ */
+describe("Oops's words in the middle of its button", () => {
+  it("gives the key's room back at the start, so its icon and word are centred", () => {
+    const { own, key } = button(markup(), 'show-oops');
+    const start = size(own, '', 'pl');
+    const end = size(own, '', 'pr');
+    const gap = size(own, '', 'gap');
+    const keyWidth = size(key, '', 'w');
+    expect(
+      [start, end, gap, keyWidth].every((n) => n !== null),
+      `${own} / ${key}`,
+    ).toBe(true);
+    expect(
+      key.split(/\s+/u).some((n) => /(^|:)m[lrx]?-/u.test(n)),
+      key,
+    ).toBe(false);
+    expect(start).toBe((end ?? 0) + (gap ?? 0) + (keyWidth ?? 0));
+  });
+});
+
+/*
  * The row in line with LIVE's picture (alpha.27, the owner's review of 8 Dec, item 2: "align both buttons/next-preview/
  * Oops with the LIVE preview"). The row was Back, Next, then the next picture (1fr, 1fr, auto): the pair's middle sat
  * the picture's 56 px and a gap, halved, left of LIVE's middle (32 px). Now Back, the next picture, Next in even tracks
