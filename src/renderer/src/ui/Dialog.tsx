@@ -9,6 +9,7 @@ import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { X } from './icons';
 import { useArrival, useLeaving } from './motion';
+import { focusQuietly } from './quiet-focus';
 
 /*
  * Dialogs. While one is open the keyboard stays inside it (Tab wraps round),
@@ -124,7 +125,8 @@ export function useFocusTrap(
       // Something inside (autoFocus) may have taken the focus already; otherwise the first control.
       if (root.contains(document.activeElement)) return;
       const preferred = root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0] ?? root;
-      preferred.focus();
+      // Quietly: its ring, but not its tooltip over the dialog's first line (ui/quiet-focus.ts).
+      focusQuietly(preferred);
     };
     // What had the keyboard: what has it now, or (the operator window's focus keeper) what had it and went as this
     // opened (Set up Stage screen… goes as Screens opens: alpha.25 item 18). An autoFocus field may already have
@@ -193,7 +195,11 @@ export function useFocusTrap(
         if (!held) return;
         const from = trap.before;
         if (onTop && next && !(from && next.root.contains(from))) next.focusFirst();
-        else if (from) giveFocusBack(from);
+        // Back to the opener quietly too: Esc is a key, so its tooltip would pop up, for the mouse's user as well.
+        else if (from)
+          focusQuietly(from, () => {
+            giveFocusBack(from);
+          });
         completedHeldCleanup = true;
       } catch (error) {
         failedCleanup = true;
