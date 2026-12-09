@@ -1,0 +1,146 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  importAndGetIds,
+  launchApp,
+  onEditorSlide,
+  openSection,
+  operatorPage,
+  operatorReady,
+  sizeSlideEditor,
+  slideEditorWindow,
+  windowShowing,
+  type PageGlobals,
+} from './helpers';
+import { CI_WINDOW } from './window-size';
+
+/*
+ * alpha.27's UI pass on the slide editor's window and the Lower Thirds studio (ui-editor12): a control's focus ring
+ * whole inside what scrolls it, and the studio's preview the screens' shape at any size of its window. Placeholder
+ * words only.
+ */
+
+/**
+ * How much of the focused control's ring (its outline, width and offset, as drawn now) is cut: by anything between it
+ * and the window that hides what overflows it, or by the window. 0 when the whole ring shows.
+ */
+function ringCut(): { name: string; ring: number; cut: number; by: string } {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || a === document.body) return { name: 'nothing', ring: 0, cut: Infinity, by: 'no focus' };
+  const cs = getComputedStyle(a);
+  const ring = cs.outlineStyle === 'none' ? 0 : parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+  const r = a.getBoundingClientRect();
+  const ringBox = { l: r.left - ring, t: r.top - ring, r: r.right + ring, b: r.bottom + ring };
+  let cut = Math.max(-ringBox.l, -ringBox.t, ringBox.r - innerWidth, ringBox.b - innerHeight, 0);
+  let by = cut > 0 ? 'the window' : '';
+  for (let up = a.parentElement; up; up = up.parentElement) {
+    const ucs = getComputedStyle(up);
+    if (ucs.overflowX === 'visible' && ucs.overflowY === 'visible') continue;
+    const ur = up.getBoundingClientRect();
+    const l = ur.left + up.clientLeft;
+    const t = ur.top + up.clientTop;
+    const most = Math.max(
+      l - ringBox.l,
+      t - ringBox.t,
+      ringBox.r - (l + up.clientWidth),
+      ringBox.b - (t + up.clientHeight),
+    );
+    if (most > cut) {
+      cut = most;
+      by = `${up.tagName.toLowerCase()} ${up.getAttribute('role') ?? up.getAttribute('data-testid') ?? ''}`;
+    }
+  }
+  const name = a.getAttribute('aria-label') ?? a.getAttribute('data-testid') ?? a.textContent;
+  return { name: name.trim().slice(0, 60), ring, cut, by };
+}
+
+/** Tab on until `matches` has the keyboard (as a person would get there: its ring then shown). */
+async function tabTo(page: Page, matches: (el: Element) => boolean, what: string): Promise<void> {
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press('Tab');
+    if (await page.evaluate(`(${matches.toString()})(document.activeElement)`)) return;
+  }
+  throw new Error(`Tab never reached ${what}`);
+}
+
+async function expectWholeRing(page: Page, what: string): Promise<void> {
+  // The keyboard's place is brought into view a frame after it moves.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const read = await page.evaluate(ringCut);
+  expect(read.ring, `${what}: a ring is drawn (${JSON.stringify(read)})`).toBeGreaterThanOrEqual(3);
+  expect(read.cut, `${what}: the ring whole (${JSON.stringify(read)})`).toBeLessThanOrEqual(0.5);
+}
+
+const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
+
+async function openStudio(): Promise<{ app: ElectronApplication; studio: Page }> {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.setViewportSize({ width: 1440, height: 900 });
+    await openSection(win, 'lower-thirds');
+    const panel = win.getByTestId('lower-thirds-panel');
+    await panel.scrollIntoViewIfNeeded();
+    await panel.getByTestId('lower-third-studio').click();
+    const studio = await windowShowing(app, isStudio, 'the Lower Thirds studio');
+    await expect(studio.getByTestId('lt-studio')).toBeVisible({ timeout: 30_000 });
+    return { app, studio };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+async function sizeStudio(app: ElectronApplication, studio: Page, size: { width: number; height: number }) {
+  await app.evaluate(({ BrowserWindow }, want) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('lower-thirds.html'))
+      ?.setContentSize(want.width, want.height);
+  }, size);
+  await studio.setViewportSize(size);
+  await expect
+    .poll(() => studio.evaluate(() => [innerWidth, innerHeight]))
+    .toEqual([size.width, size.height]);
+}
+
+async function studioTab(studio: Page, name: string): Promise<void> {
+  const tab = studio.getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+test('the studio’s settings: a field’s and a choice’s focus ring whole inside the tab’s scroll, at its left and at the end of the scroll', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    await sizeStudio(app, studio, CI_WINDOW);
+    // The first line's field, at the panel's left edge (its ring's left 4 px were cut).
+    await studioTab(studio, 'Words');
+    await tabTo(studio, (el) => el.getAttribute('data-testid') === 'lower-third-line', 'the first line');
+    await expectWholeRing(studio, 'Words: the first line');
+    // The Background tab's last choice, at the end of its long list's scroll (its ring's foot was cut).
+    await studioTab(studio, 'Background');
+    await tabTo(
+      studio,
+      (el) => el.getAttribute('role') === 'radio' && !!el.closest('[data-testid="lower-third-motion"]'),
+      'the backgrounds',
+    );
+    await studio.keyboard.press('End');
+    const last = studio.getByTestId('lower-third-motion').locator('[data-choice]').last();
+    await expect(last).toBeFocused();
+    const panel = studio.getByRole('tabpanel');
+    expect(
+      await panel.evaluate((p) => p.scrollHeight > p.clientHeight + 1),
+      'the list scrolls at 1024 × 645',
+    ).toBe(true);
+    await expect
+      .poll(() => panel.evaluate((p) => Math.abs(p.scrollTop + p.clientHeight - p.scrollHeight) < 1))
+      .toBe(true);
+    await expectWholeRing(studio, 'Background: the last choice');
+  } finally {
+    await app.close();
+  }
+});
