@@ -179,9 +179,14 @@ test('playlists, the library’s presentations and Audio’s lists and sounds: m
   const rows = sheet.getByTestId('presentation-row');
   const before = await rows.count();
   // A box from the list's left edge over the first two rows (it draws only the rows in view; the box goes by
-  // where they lie).
+  // where they lie), to near the second one's foot, wherever it is: once two are chosen, the chosen bar shows above
+  // the list and moves it down under the held pointer, by the bar's height, so the box must reach far enough into
+  // the second row to stay in it then. A fixed 100 px down did so by 4 px until alpha.27 put the rows under 4 px of
+  // room for the first one's focus ring; then the box went back off the second row and only one stayed chosen.
   const library = sheet.getByTestId('presentation-list');
-  await dragBox(win, library, { x: 3, y: 4 }, { x: 60, y: 100 });
+  const [listBox, second] = await Promise.all([library.boundingBox(), rows.nth(1).boundingBox()]);
+  if (!listBox || !second) throw new Error('the library list or its second row is not drawn');
+  await dragBox(win, library, { x: 3, y: 4 }, { x: 60, y: second.y - listBox.y + second.height - 4 });
   await expect(sheet.getByTestId('chosen-bar')).toContainText('2 presentations chosen');
   await rows.first().click();
   await win.keyboard.press(`${mod}+A`);
