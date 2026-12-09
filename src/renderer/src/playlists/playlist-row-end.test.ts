@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistNode } from '../../../shared/playlists';
-import { MORE_ROOM, PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
+import { FORCED_END_GAP, MORE_ROOM, PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
 import { usePlaylists } from './playlist-store';
 import type * as PlaylistStore from './playlist-store';
 
@@ -200,6 +200,27 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       }
       // The mouse's ⋯ still shows under the mouse on every row.
       expect(item, `${id}: ⋯`).toMatch(/opacity-0 group-hover:opacity-100/u);
+    }
+  });
+
+  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-23 on the chosen row, pr-9 on another, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
+    expect(FORCED_END_GAP).toEqual({ chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' });
+    const html = markup();
+    for (const { id } of [ordinary, folder]) {
+      const opening = /^<button\b[^>]*>/u.exec(buttonOf(itemOf(html, id)))?.[0] ?? '';
+      const chosen = id === ordinary.id;
+      expect(classesOf(opening), id).toContain(chosen ? FORCED_END_GAP.chosen : FORCED_END_GAP.other);
+      expect(classesOf(opening), id).not.toContain(chosen ? FORCED_END_GAP.other : FORCED_END_GAP.chosen);
+      // In the other looks the room is as before: D2's and the owner's answer's.
+      expect(classesOf(opening), id).toContain(chosen ? ROW_END_ROOM : MORE_ROOM);
+    }
+    // A Repeat Slides row's end is its own part, not padding (a25): none there.
+    for (const { id } of [repeat, inFolder]) {
+      const opening = /^<button\b[^>]*>/u.exec(buttonOf(itemOf(html, id)))?.[0] ?? '';
+      expect(
+        classesOf(opening).filter((c) => c.startsWith('forced-colors:pr-')),
+        id,
+      ).toEqual([]);
     }
   });
 });

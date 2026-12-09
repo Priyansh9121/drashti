@@ -483,7 +483,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
                     // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
                     // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
-                    node.kind !== 'repeat' && (selectedNodeId === node.id ? ROW_END_ROOM : MORE_ROOM),
+                    node.kind !== 'repeat' &&
+                      (selectedNodeId === node.id
+                        ? cx(ROW_END_ROOM, FORCED_END_GAP.chosen)
+                        : cx(MORE_ROOM, FORCED_END_GAP.other)),
                   )}
                 >
                   <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
@@ -630,6 +633,13 @@ export const ROW_END_ROOM = 'pr-22';
  * chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too).
  */
 export const MORE_ROOM = 'pr-8';
+
+/**
+ * 4 px more of each in a contrast theme (forced colours), where Rename, Delete and ⋯ are drawn with edges: there a
+ * row's count, or its name's "…", touched the edge of the button beside it (alpha.27, ui-top11's A pass; in the other
+ * looks those buttons have no edge and their icons sit 7 px in).
+ */
+export const FORCED_END_GAP = { chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' } as const;
 
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
