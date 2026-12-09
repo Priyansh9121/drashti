@@ -123,6 +123,11 @@ export class NotUsedDisplays {
     return parsed.success ? parsed.data.slice(-NOT_USED_MAX) : [];
   }
 
+  /** The displays set Not used, as kept. */
+  keys(): DisplayKey[] {
+    return this.list();
+  }
+
   /** The displays among these set Not used. */
   among(displays: readonly DisplayInfo[]): Set<number> {
     const list = this.list();
@@ -165,6 +170,36 @@ export function memoryNotUsed(): NotUsedDisplays {
 }
 
 // ---- giving them their jobs ----------------------------------------------------------------------------------------
+
+const held = (hardwareId: string | null | undefined): boolean =>
+  typeof hardwareId === 'string' && hardwareId !== '';
+
+/**
+ * Whether the displays' own reading (display-ids.ts) could change these jobs (a-displayfast): it gives the displays
+ * their identities, and only through them does it match a display to a screen or a Not used display it had not
+ * matched before, or tell apart two it had matched (shared/display-match.ts). So it cannot when no display
+ * remembered (`remembered`: the screens' and the Not used displays' keys) holds an identity. Otherwise only when
+ * every display not given a job, but the controls' and a built-in one, is read already, and each given one is read
+ * already or is one never remembered: it has a name, no other display has it, and no display remembered had it.
+ */
+export function readingCannotChange(
+  displays: readonly DisplayInfo[],
+  jobs: readonly JobFor[],
+  remembered: readonly DisplayKey[],
+  controlsDisplayId: number | null,
+): boolean {
+  if (!remembered.some((k) => held(k.hardwareId))) return true;
+  const given = new Set(jobs.map((j) => j.display.id));
+  return displays.every((d) => {
+    if (held(d.key.hardwareId)) return true;
+    if (!given.has(d.id)) return d.internal || d.id === controlsDisplayId;
+    return (
+      d.label !== '' &&
+      !displays.some((o) => o.id !== d.id && o.label === d.label) &&
+      !remembered.some((k) => k.label === d.label)
+    );
+  });
+}
 
 export interface AutoScreensDeps {
   /** Off: displays never set themselves (tests not about it). */
@@ -209,6 +244,30 @@ export class AutoScreens {
       this.deps.notUsed.among(displays),
     );
     if (jobs.length === 0) return;
+    this.give(jobs, displays);
+  }
+
+  /**
+   * Windows (a-displayfast, after lower-thirds-studio-backdrop:145): before the displays are read, which can take up
+   * to 30 s there, the displays plugged in are given their jobs at once when that reading could not change them
+   * (readingCannotChange: `remembered` is the screens' display keys). Otherwise they wait for it, then check, as
+   * before. Mirroring is said once the displays are read (check).
+   */
+  checkAtOnce(remembered: readonly DisplayKey[]): void {
+    if (!this.deps.on) return;
+    const displays = this.deps.displays();
+    const controls = this.deps.controlsDisplayId();
+    const jobs = jobsFor(displays, this.deps.uses(), controls, this.deps.notUsed.among(displays));
+    if (jobs.length === 0) return;
+    if (!readingCannotChange(displays, jobs, [...remembered, ...this.deps.notUsed.keys()], controls)) {
+      this.deps.log('Screens: a display plugged in waits for the displays to be read');
+      return;
+    }
+    this.deps.log('Screens: given at once, before the displays are read (their reading cannot change it)');
+    this.give(jobs, displays);
+  }
+
+  private give(jobs: readonly JobFor[], displays: readonly DisplayInfo[]): void {
     const given = this.deps.give(jobs);
     if (!given.ok) {
       this.deps.log(`Screens: a display plugged in could not be given its job (${given.message})`);
