@@ -277,7 +277,10 @@ describe('giving them their jobs', () => {
   });
 
   it('at once: a display never remembered, beside displays already read', () => {
-    const t = auto({ displays: [laptop, pjA, fresh], uses: [unused(laptop), used(pjA, 'audience'), unused(fresh)] });
+    const t = auto({
+      displays: [laptop, pjA, fresh],
+      uses: [unused(laptop), used(pjA, 'audience'), unused(fresh)],
+    });
     t.a.checkAtOnce([saved(pjA)]);
     expect(t.given.map(jobs)).toEqual([[[8, 'stage']]]);
     expect(t.said.map((s) => [s.kind, s.displayIds])).toEqual([['set', [8]]]);
@@ -288,7 +291,10 @@ describe('giving them their jobs', () => {
   });
 
   it('a display read already: at once, whatever its name', () => {
-    const t = auto({ displays: [laptop, pjA, pjB], uses: [unused(laptop), used(pjA, 'audience'), unused(pjB)] });
+    const t = auto({
+      displays: [laptop, pjA, pjB],
+      uses: [unused(laptop), used(pjA, 'audience'), unused(pjB)],
+    });
     t.a.checkAtOnce([saved(pjA)]);
     expect(t.given.map(jobs)).toEqual([[[6, 'stage']]]);
   });
@@ -297,7 +303,10 @@ describe('giving them their jobs', () => {
     const nameless = display(8, '', 7680);
     const twin = display(8, 'PLACEHOLDER PJ', 7680);
     for (const d of [nameless, twin]) {
-      const t = auto({ displays: [laptop, pjA, d], uses: [unused(laptop), used(pjA, 'audience'), unused(d)] });
+      const t = auto({
+        displays: [laptop, pjA, d],
+        uses: [unused(laptop), used(pjA, 'audience'), unused(d)],
+      });
       t.a.checkAtOnce([saved(pjA)]);
       expect(t.given).toEqual([]);
       expect(t.said).toEqual([]);
@@ -317,7 +326,10 @@ describe('giving them their jobs', () => {
 
   it('waits while a display in use is not read yet: its reading could move its screen', () => {
     const unread = display(5, 'PLACEHOLDER PJ', 1920);
-    const t = auto({ displays: [laptop, unread, fresh], uses: [unused(laptop), used(unread, 'audience'), unused(fresh)] });
+    const t = auto({
+      displays: [laptop, unread, fresh],
+      uses: [unused(laptop), used(unread, 'audience'), unused(fresh)],
+    });
     t.a.checkAtOnce([saved(pjA)]);
     expect(t.given).toEqual([]);
   });
