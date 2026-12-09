@@ -1,14 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
-import { launchApp, NO_PLACEHOLDERS, openLibrary, operatorPage, operatorReady } from './helpers';
+import { launchApp, NO_PLACEHOLDERS, openLibrary, operatorPage, operatorReady, showExtras } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * The Library sheet lined up (alpha.27 candidate A, ui-centre11 a-library, the owner's "please fix all UI issues" of
  * 9 Dec). Found on f3834b247: the Media tab's "No media yet" sat at the top of its room while the Presentations tab's
- * "The library is empty" is centred in the same sheet, so the lamp jumped as the tabs changed. Each is pinned here at
- * the CI window and the sizes the owner uses.
+ * "The library is empty" is centred in the same sheet, so the lamp jumped as the tabs changed; the Books tab's "No books
+ * loaded" was meant to be centred too (flex-1) but its scroller was no flex box, so it sat at the top. Each is pinned
+ * here at the CI window and the sizes the owner uses.
  */
 
 const SIZES = [
@@ -71,6 +72,55 @@ test('the Media tab’s “No media yet” is centred in the list’s room, as t
           `${at(size)}: “No media yet” from the top of a room too short for it`,
         )
         .toBeLessThanOrEqual(0.5);
+  }
+  await app.close();
+});
+
+test('the Books tab’s “No books loaded” is centred in the tab’s room, as the Presentations tab’s empty places are', async () => {
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'white' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  await showExtras(win);
+  const sheet = await openLibrary(win);
+  await sheet.getByRole('tab', { name: 'Books', exact: true }).click();
+  const title = sheet.getByText('No books loaded', { exact: true });
+  await expect(title).toBeVisible();
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    // What is drawn (its icon to its last line) against the room inside the scroller's padding.
+    const placed = await title.evaluate((p) => {
+      const empty = p.parentElement;
+      const scroller = empty?.parentElement;
+      if (!empty || !scroller) throw new Error('“No books loaded” without its place or its scroller');
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (const part of empty.children) {
+        const r = part.getBoundingClientRect();
+        if (r.height === 0) continue;
+        top = Math.min(top, r.top);
+        bottom = Math.max(bottom, r.bottom);
+      }
+      const s = scroller.getBoundingClientRect();
+      const cs = getComputedStyle(scroller);
+      const roomTop = s.top + Number.parseFloat(cs.paddingTop);
+      const roomBottom = s.bottom - Number.parseFloat(cs.paddingBottom);
+      return {
+        down: (top + bottom) / 2 - (roomTop + roomBottom) / 2,
+        fits: scroller.scrollHeight <= scroller.clientHeight,
+        topInSight: top >= roomTop - 0.5,
+      };
+    });
+    // F3834b247: at the top of the room (its own padding above), far above the room's middle at every size.
+    if (placed.fits)
+      expect
+        .soft(
+          Math.abs(placed.down),
+          `${at(size)}: “No books loaded” centred in the Books tab (${placed.down.toFixed(1)} px)`,
+        )
+        .toBeLessThanOrEqual(1);
+    else expect.soft(placed.topInSight, `${at(size)}: “No books loaded”, its top in sight`).toBe(true);
   }
   await app.close();
 });

@@ -224,7 +224,9 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
             ? 'No passage found'
             : `${plural(hits.length, 'passage')} found`}
       </p>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      {/* A column, so "No books loaded" (flex-1) fills it and is centred, as the Presentations tab's empty places are
+          (alpha.27, ui-centre11 a-library: not a flex box, it sat at the top). */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2">
         {query.trim() !== '' ? (
           hits === null ? null : hits.length === 0 ? (
             <EmptyState icon={Search} title="Nothing found" compact>
