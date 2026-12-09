@@ -180,7 +180,9 @@ const held = (hardwareId: string | null | undefined): boolean =>
  * matched before, or tell apart two it had matched (shared/display-match.ts). So it cannot when no display
  * remembered (`remembered`: the screens' and the Not used displays' keys) holds an identity. Otherwise only when
  * every display not given a job, but the controls' and a built-in one, is read already, and each given one is read
- * already or is one never remembered: it has a name, no other display has it, and no display remembered had it.
+ * already or is one never remembered: it has a name, no other display has it, no display remembered had it, and
+ * every identity remembered is on a display read now (else it may be a display remembered, giving another name
+ * now: review11 N63).
  */
 export function readingCannotChange(
   displays: readonly DisplayInfo[],
@@ -189,11 +191,15 @@ export function readingCannotChange(
   controlsDisplayId: number | null,
 ): boolean {
   if (!remembered.some((k) => held(k.hardwareId))) return true;
+  const away = remembered.some(
+    (k) => held(k.hardwareId) && !displays.some((d) => d.key.hardwareId === k.hardwareId),
+  );
   const given = new Set(jobs.map((j) => j.display.id));
   return displays.every((d) => {
     if (held(d.key.hardwareId)) return true;
     if (!given.has(d.id)) return d.internal || d.id === controlsDisplayId;
     return (
+      !away &&
       d.label !== '' &&
       !displays.some((o) => o.id !== d.id && o.label === d.label) &&
       !remembered.some((k) => k.label === d.label)
