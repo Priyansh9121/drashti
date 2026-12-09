@@ -98,7 +98,11 @@ export function SearchResults() {
         ))}
       </ul>
       {result?.more && (
-        <p className="px-2 py-2 text-xs text-muted">More presentations match: type more to narrow it down.</p>
+        // Its words under the results' words: past a row's 1 px edge and its px-2.5 (alpha.27, ui-centre11 a-library:
+        // px-2 started them 3 px further left).
+        <p className="py-2 pr-2 pl-2.75 text-xs text-muted">
+          More presentations match: type more to narrow it down.
+        </p>
       )}
       {result && result.legacyCount > 0 && (
         <Notice

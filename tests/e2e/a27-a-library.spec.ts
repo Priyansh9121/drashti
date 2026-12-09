@@ -11,6 +11,7 @@ import {
   openLibrary,
   operatorPage,
   operatorReady,
+  type PageGlobals,
   showExtras,
 } from './helpers';
 import { makeTestImage, makeTestTone } from './test-media';
@@ -21,8 +22,9 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * 9 Dec). Found on f3834b247: the Media tab's "No media yet" sat at the top of its room while the Presentations tab's
  * "The library is empty" is centred in the same sheet, so the lamp jumped as the tabs changed; the Books tab's "No books
  * loaded" was meant to be centred too (flex-1) but its scroller was no flex box, so it sat at the top; and a media
- * row's trash and Picture editor buttons sat 1 px below its middle, a step down from the markers button beside them.
- * Each is pinned here at the CI window and the sizes the owner uses.
+ * row's trash and Picture editor buttons sat 1 px below its middle, a step down from the markers button beside them;
+ * and a search's "More presentations match" began 3 px left of the results' words. Each is pinned here, at the CI
+ * window and the sizes the owner uses where a size can move it.
  */
 
 const SIZES = [
@@ -183,5 +185,50 @@ test('a media row’s trash and Picture editor buttons sit on the row’s middle
       .soft(Math.abs(middles.beside - middles.icon), `${name}: its ${beside} on the row's middle`)
       .toBeLessThanOrEqual(0.5);
   }
+  await app.close();
+});
+
+test('a search’s “More presentations match” starts under the results’ words', async () => {
+  const { app } = await launchApp(NO_PLACEHOLDERS);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  // One more than a search shows (SEARCH_LIMIT, 50), every one with the word searched for.
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (let i = 1; i <= 51; i++) {
+      const made = await d.library.newFromWords(
+        `Placeholder hymn ${String(i)}`,
+        `Placeholder hymn line ${String(i)}\n`,
+      );
+      if (!made.ok) throw new Error(made.message);
+    }
+  });
+  const sheet = await openLibrary(win);
+  await sheet.getByTestId('library-search').fill('hymn');
+  const more = sheet.getByText('More presentations match: type more to narrow it down.');
+  await expect(more).toBeVisible();
+  await expect(sheet.getByTestId('search-hit')).toHaveCount(50);
+  // Where each one's words begin, by the words themselves (a range over their text).
+  const [moreAt, hitAt] = await Promise.all([
+    more.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().left;
+    }),
+    sheet
+      .getByTestId('search-hit')
+      .first()
+      .locator('span')
+      .first()
+      .evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().left;
+      }),
+  ]);
+  // F3834b247: px-2 began it 3 px left of the results' words (a row's 1 px edge and its px-2.5).
+  expect(Math.abs(moreAt - hitAt), `“More presentations match” under the results' words`).toBeLessThanOrEqual(
+    0.5,
+  );
   await app.close();
 });
