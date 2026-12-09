@@ -281,11 +281,11 @@ To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn
 | Picture in Picture…: the choices, with the arrows; close it | **←**, **→**, **↑**, **↓**, **Esc** |
 | A Sabha flow row (Pro Mode): remove it (Undo puts it back)  | **Delete** or **Backspace**         |
 
-| What it does                                                             | Windows                   | Mac with Apple silicon     | Mac with Intel             |
-| ------------------------------------------------------------------------ | ------------------------- | -------------------------- | -------------------------- |
-| The Sabha flow’s zoom: keep the size typed, or put it back               | **Enter**, **Esc**        | **↩**, **Esc**             | **↩**, **Esc**             |
-| A Sabha flow row (Pro Mode): edit it                                     | **F2**                    | **F2** (fn or Touch Bar)   | **F2** (fn or Touch Bar)   |
-| A Sabha flow row (Pro Mode): its menu (Add item above…, Add item below…) | **Shift+F10** or **Menu** | **⇧F10** (fn or Touch Bar) | **⇧F10** (fn or Touch Bar) |
+| What it does                                                                            | Windows                   | Mac with Apple silicon     | Mac with Intel             |
+| --------------------------------------------------------------------------------------- | ------------------------- | -------------------------- | -------------------------- |
+| The Sabha flow’s zoom: keep the size typed, or put it back                              | **Enter**, **Esc**        | **↩**, **Esc**             | **↩**, **Esc**             |
+| A Sabha flow row (Pro Mode): edit it                                                    | **F2**                    | **F2** (fn or Touch Bar)   | **F2** (fn or Touch Bar)   |
+| A Sabha flow row (Pro Mode): its menu (Edit…, Add item above…, Add item below…, Remove) | **Shift+F10** or **Menu** | **⇧F10** (fn or Touch Bar) | **⇧F10** (fn or Touch Bar) |
 
 ### The Access List and the Lower Thirds studio
 

@@ -353,7 +353,7 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
   },
   {
     window: 'The Sabha flow and Picture in Picture…',
-    what: 'A Sabha flow row (Pro Mode): its menu (Add item above…, Add item below…)',
+    what: 'A Sabha flow row (Pro Mode): its menu (Edit…, Add item above…, Add item below…, Remove)',
     keys: ['Shift+F10', 'ContextMenu'],
     mac: ['Shift+F10'],
   },

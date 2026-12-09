@@ -206,7 +206,7 @@ A picture that says **Convert picture**, such as HEIC, needs converting in **Med
 6. **Add item** under the list adds one at the end. On a row, **F2** edits it and **Delete** or **Backspace** removes it. **Undo** takes back each change.
 7. **Replace…** beside its name chooses another PDF; **Remove** takes Drashti's copy away, asking first.
 
-Changes to the list are kept with the PDF across restarts and show on a paired phone at once. **Now** stays on its item: when the item that is Now is removed, Now goes to the one before it. The PDF and its page stay as they are, and **Replace…** reads the new PDF afresh, without the changes.
+Changes to the list are kept with the PDF across restarts and show on a paired phone at once. **Now** stays on its item: when the item that is Now is removed, Now goes to the one before it (the first item removed, Now is not started and **Next up** is the new first item). The PDF and its page stay as they are, and **Replace…** reads the new PDF afresh, without the changes.
 
 In Pro Mode, drop a PDF on Sabha flow to use it as the running order; with one already loaded, confirm **Replace the running order?** or Cancel to keep it, and when several PDFs are dropped only the first is used. A drop with no PDF in it is imported as anywhere else on the window. Files dropped with a PDF are left out, and Sabha flow says so. In Simple Mode, files dropped on Sabha flow go into the playlist.
 
