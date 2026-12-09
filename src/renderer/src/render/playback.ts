@@ -1,4 +1,4 @@
-import { audioOnlyTracks } from './audio-only-tracks';
+import { audioOnlyTracks, playsNoSound } from './audio-only-tracks';
 import type { DrashtiBridge } from '../../../shared/bridge';
 import type { CorrectionLimits, PlaybackClip, PlaybackSeek } from '../../../shared/media';
 import {
@@ -336,6 +336,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   let framed = false;
   // Held still by its last check (s60-video4k2, options.still).
   let heldStill = false;
+  // A sound player whose file has no sound (pip10): let go of at once, nothing more to do.
+  let noSound = false;
   const expected = () => playbackPosition(clock(), v.duration, engineNow());
   const frame = () => {
     if (framed) return;
@@ -402,6 +404,18 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   const onMetadata = () => {
     if (audible) audioOnlyTracks(v);
     tellLength(mediaId, v.duration);
+    // A file with no sound has nothing for a sound player to play (pip10, render/audio-only-tracks.ts playsNoSound):
+    // it lets go of the file and its player, as stop() does, and is ready at once (a cue waits on nothing), silent as
+    // it always was. Its picture plays on every screen as before.
+    if (audible && playsNoSound(v)) {
+      noSound = true;
+      v.removeEventListener('error', failed);
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      frame();
+      return;
+    }
     const at = expected();
     // Within a moment of where it is, it plays from there at once: a file just loaded is at its start, and one loaded
     // ahead may wait decoded at the frame its clock starts it from (C3, Session 58: a click on a deck slide's row, past
@@ -458,6 +472,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     armHold();
   };
   const check = () => {
+    if (noSound) return;
     if (!framed || v.seeking || v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
       // Only a video that had its first frame and whose data is not in now: before its first frame, frame() starts
       // it (a deck's cold first clip paints that frame, then plays, its own way: DeckStep.tsx's FirstClip, C3T-2), and
