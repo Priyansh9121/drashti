@@ -123,8 +123,10 @@ export function StyleTab() {
           }}
         />
       </Field>
+      {/* The Font a row of its own, the Weight under it (alpha.27 A, ui-editor12: beside the Weight, every font's
+          languages were cut, "Noto Sans (English, ગુજરાતી, …" at every size of the window). */}
       <div className="flex flex-wrap gap-3">
-        <Field label="Font" className="min-w-0 flex-1">
+        <Field label="Font" className="min-w-0 basis-full">
           <Select
             value={look.font}
             data-testid="lower-third-font"
