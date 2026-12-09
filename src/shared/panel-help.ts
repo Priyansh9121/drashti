@@ -111,7 +111,7 @@ export const PANEL_HELP = {
     chapter: 'playlists',
     feature: 'Sabha flow',
     doc: 'operator',
-    text: 'The sabha’s running order, from a PDF, for this window and a paired phone only: it never goes on the screens. Choose PDF… reads its numbered items in its own language, English, Gujarati or Hindi; click a row, or press Next, to mark Now, and Next up shows the item after it; in Pro Mode a row’s pencil, + and trash edit, add and remove items, each with Undo, never the PDF. A scanned PDF, or one whose letters come out wrong, says so and shows only its page.',
+    text: 'The sabha’s running order, from a PDF, for this window and a paired phone only: it never goes on the screens. Choose PDF… reads its numbered items in its own language, English, Gujarati or Hindi; click a row, or press Next, to mark Now, and Next up shows the item after it; in Pro Mode a row’s pencil, + and trash (its ⋯ in a narrow column) edit, add and remove items, each with Undo, never the PDF. A scanned PDF, or one whose letters come out wrong, says so and shows only its page.',
     guide: '**Sabha flow.** At the top of the left column',
   },
   playlist: {
