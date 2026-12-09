@@ -30,7 +30,7 @@ import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
 import { pipMainPlaces, type PipPicture, type PipRun, pipShownFor, pipShowsHere, type PipSlot } from './pip';
-import { PipBox, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
+import { PipBox, type PipHolder, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
 import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/safe-areas';
 import { AudienceTimerView } from './AudienceTimer';
 import { HallMessages } from './HallMessages';
@@ -219,12 +219,15 @@ function MainSlot({
   children,
 }: {
   slot: PipSlot | undefined;
-  /** The box up's run (null when this screen draws none) and the screen's canvas. */
-  swap: { run: PipRun | null; canvas: Size };
+  /**
+   * The box up's run (null when this screen draws none), the screen's canvas, and its hold of a swap for its new
+   * pictures (pip10).
+   */
+  swap: { run: PipRun | null; canvas: Size; holder: PipHolder };
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  usePipMainDissolve(ref, swap.run, slot?.dissolve, swap.canvas);
+  usePipMainDissolve(ref, swap.run, slot?.dissolve, swap.canvas, swap.holder);
   if (!slot) return null;
   return (
     <div
@@ -362,7 +365,8 @@ const SceneBody = memo(function SceneBody({
     pipShowsHere(box.source, live) &&
     (box.source.kind !== 'slides' || (layers.slide !== null && shown('slide')));
   // Worked out at every drawing from the engine's time, kept while it draws the same (Session 51).
-  const [run, refreshRun] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
+  // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
+  const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
   // Nothing on the main picture: no background drawn (none, or its first frame not come) and no slide.
   const mainEmpty = (background === null || nothingDrawnYet) && (layers.slide === null || !shown('slide'));
@@ -434,7 +438,7 @@ const SceneBody = memo(function SceneBody({
   // render/pip.ts pipMainPlaces).
   const upRun = up !== null && run.layer === up ? run : null;
   const main = pipMainPlaces(up?.source.kind ?? null, upRun, up?.swapped ?? false);
-  const swap = { run: upRun, canvas };
+  const swap = { run: upRun, canvas, holder };
   // While it dissolves, the main picture's pictures blend with each other only, in a group of their own, then go
   // over the screen's black as one, as a slide's dissolve does.
   const dissolving = main.some((s) => s.adds === true);
@@ -559,7 +563,9 @@ const SceneBody = memo(function SceneBody({
                     />
                   )}
                 </MainSlot>
-                {boxRun && <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} />}
+                {boxRun && (
+                  <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} holder={holder} />
+                )}
                 <LowerThirdView
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}
