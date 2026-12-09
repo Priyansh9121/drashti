@@ -6,7 +6,7 @@ import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
 import { DEFAULT_LOWER_THIRD_LOOK, NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
 import { MESSAGE_BAND } from '../../../shared/safe-areas';
 import { holdClock } from './clock';
-import { LIFT_GLIDE_MS, liftGlideFor, liftGlideOffset } from './lift-glide';
+import { LIFT_GLIDE_MS, liftGlideFor, liftGlideOffset, liftGlideTransform } from './lift-glide';
 import { Scene } from './Scene';
 
 /*
@@ -106,5 +106,37 @@ describe('a lower third on air as the standard messages’ band comes in', () =>
     expect(liftGlideOffset(glide, 5_000)).toBe(50);
     expect(liftGlideOffset(glide, 5_000 + LIFT_GLIDE_MS)).toBe(0);
     expect(liftGlideOffset(null, 5_000)).toBe(0);
+  });
+});
+
+describe('a lower third on air as the standard messages’ band goes', () => {
+  const at = { own: 86.4, bottom: 86.4, bandSince: undefined, shownAt: 1_000 };
+  const down = { off: 9_000, from: 137 };
+
+  it('moves back down from where the band had it, from when the band went, in a quarter of a second', () => {
+    expect(liftGlideFor({ ...at, down })).toEqual({ distance: 86.4 - 137, start: 9_000 });
+    const glide = { distance: 86.4 - 137, start: 9_000 };
+    expect(liftGlideOffset(glide, 9_000)).toBeCloseTo(86.4 - 137, 9);
+    const half = liftGlideOffset(glide, 9_000 + LIFT_GLIDE_MS / 2);
+    expect(half).toBeLessThan(0);
+    expect(half).toBeGreaterThan(86.4 - 137);
+    expect(liftGlideOffset(glide, 9_000 + LIFT_GLIDE_MS)).toBe(0);
+    // Drawn above its place, moving down to it.
+    expect(liftGlideTransform(86.4 - 137)).toBe('translateY(-50.6px)');
+    expect(liftGlideTransform(-0.001)).toBe('');
+  });
+
+  it('does not move for one up after the band went, nor from where it already is, nor with no band gone', () => {
+    expect(liftGlideFor({ ...at, shownAt: 9_000, down })).toBeNull();
+    expect(liftGlideFor({ ...at, down: { off: 9_000, from: 86.4 } })).toBeNull();
+    expect(liftGlideFor({ ...at, down: null })).toBeNull();
+    expect(liftGlideFor(at)).toBeNull();
+  });
+
+  it('moves up, not down, while a band is up again', () => {
+    expect(liftGlideFor({ ...at, bottom: 137, bandSince: 12_000, down })).toEqual({
+      distance: 137 - 86.4,
+      start: 12_000,
+    });
   });
 });
