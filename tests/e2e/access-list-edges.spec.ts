@@ -5,7 +5,9 @@ import { chooseMenuItem, launchApp, operatorPage, operatorReady, windowShowing }
 /*
  * The Access List's own edges (alpha.27, a-settings, ui-dialogs11), at CI's 1024 × 645 and wider:
  * - its search field shows the whole of what it says it finds (“Gmail, name, computer or note”), which was cut at
- *   every size, the field a fixed 224 px, while its toolbar stays one row.
+ *   every size, the field a fixed 224 px, while its toolbar stays one row;
+ * - the Gmail column's words start where its heading's do, as every other column's: the chosen row's 2 px mark at
+ *   its left had put them 2 px further in than their heading.
  */
 
 const isList = (p: Page) => p.url().includes('access-list.html');
@@ -20,7 +22,7 @@ async function sizeList(app: ElectronApplication, list: Page, size: { width: num
   await expect.poll(() => list.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);
 }
 
-test('the Access List’s search says all it finds and its toolbar stays one row, at 1024 × 645 and wider', async () => {
+test('the Access List’s search says all it finds, its toolbar one row, and the Gmail column’s words under their heading, at 1024 × 645 and wider', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp({}, undefined, { as: 'owner' });
   try {
@@ -67,6 +69,41 @@ test('the Access List’s search says all it finds and its toolbar stays one row
         Math.max(...middles) - Math.min(...middles),
         `${at}: the toolbar one row (${middles.join(', ')})`,
       ).toBeLessThanOrEqual(1);
+
+      // Each of the first two columns: its cells' content where its heading's words start.
+      const lefts = await list.getByTestId('access-table').evaluate((table) => {
+        const wordsLeft = (el: Element | null) => {
+          if (!el) throw new Error('A heading or a cell is missing');
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!n.textContent?.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const r = range.getBoundingClientRect();
+            if (r.width > 0) return r.left;
+          }
+          throw new Error('No words in a heading or a cell');
+        };
+        const heads = table.querySelectorAll('thead th');
+        const row = table.querySelector('[data-testid="access-row"]');
+        const cells = row ? row.querySelectorAll(':scope > th, :scope > td') : [];
+        // A cell's content starts inside its border and padding (a badge in it brings padding of its own).
+        const contentLeft = (el: Element | undefined) => {
+          if (!el) throw new Error('A cell is missing');
+          return (
+            el.getBoundingClientRect().left + el.clientLeft + parseFloat(getComputedStyle(el).paddingLeft)
+          );
+        };
+        return [0, 1].map((i) => ({
+          heading: wordsLeft(heads[i]?.querySelector('span') ?? null),
+          cell: contentLeft(cells[i]),
+        }));
+      });
+      for (const [i, { heading, cell }] of lefts.entries())
+        expect(
+          Math.abs(cell - heading),
+          `${at}: column ${String(i + 1)}’s cells under its heading’s words`,
+        ).toBeLessThanOrEqual(0.5);
     }
   } finally {
     await app.close();
