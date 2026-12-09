@@ -53,6 +53,19 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
+  // RED copy only: the window's resize event brought 1.5 s late (once), as on trial6's slow Mac VM.
+  await win.evaluate(() => {
+    let timer = 0;
+    const hold = (e: Event) => {
+      e.stopImmediatePropagation();
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        window.removeEventListener('resize', hold, { capture: true });
+        window.dispatchEvent(new Event('resize'));
+      }, 1500);
+    };
+    window.addEventListener('resize', hold, { capture: true });
+  });
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { space, button, library } = parts(win);
 
