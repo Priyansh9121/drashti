@@ -86,7 +86,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **How:**
 
-1. Press **Picture in Picture** in the top bar or along the bottom. Its panel opens under **LIVE**.
+1. Press **Picture in Picture** in the top bar or along the bottom. Its panel opens under **LIVE**. The first time, a line there says what to do: **Got it** hides it.
 2. Under **What to show small**, press **Camera**, **Picture or video** or **The slides**. With more than one camera or file, choose it in the list under them.
 3. Press **Show on the screens**. Nothing reaches the hall before that: until then the line under it says **Not on the screens yet**, and the picture below is a preview.
 4. To move it, press a corner under **Where: press a corner**. To change its size, press **Small**, **Medium** or **Large**. While the box is up, both change it on the screens at once.
