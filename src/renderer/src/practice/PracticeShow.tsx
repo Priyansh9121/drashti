@@ -110,7 +110,10 @@ function PracticeSlides() {
   const live = usePractice((s) => s.practice.index);
   return (
     <section aria-labelledby="practice-slides" className="flex min-h-0 flex-1 flex-col">
-      <h2 id="practice-slides" className="border-b border-line px-4 py-3 text-lg font-bold">
+      {/* On the show's heading line (alpha.27, ui-flows12): the size of the middle's own heading in a show, its words'
+          middle 24 px down with Try the keys and LIVE beside it (it was 26, in text-lg), its line where the show's
+          middle has its own (49 px down). Its words start over the slides' (16 px in). */}
+      <h2 id="practice-slides" className="border-b border-line px-4 py-2 text-base leading-8 font-bold">
         {playlist === null ? 'Practice slides' : `Practising “${playlist}”`}
       </h2>
       <ol
