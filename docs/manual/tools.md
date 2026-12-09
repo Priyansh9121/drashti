@@ -96,7 +96,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **More choices.** **More choices…**, at the foot of the panel, opens Picture in Picture… for the border, the rounded corners and how it comes on and goes off. **Tools › Picture in Picture…** in the menu bar opens the panel.
 
-**In a short window.** On a very short screen (the window's inside about 660 px tall or less, such as 1024 × 645), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
+**In a short window.** On a short screen, such as 1024 × 645 (the window's inside about 660 px tall or less, or about 715 px while a box is up), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
 
 **No camera yet.** With no camera named, **Camera** says **No camera yet.** and offers **Add a camera…**, which opens **Add a Video Input…** (see **Video inputs** above). With no pictures or videos, import them in the **Library** first.
 
