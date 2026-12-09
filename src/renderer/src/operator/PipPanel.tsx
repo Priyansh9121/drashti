@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipCorner, PipPlace, PipSize, PipSource } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_SIZES } from '../../../shared/engine/state';
@@ -25,6 +25,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 import { openAddInput, useVideoInputs } from '../video-inputs/video-inputs-store';
 import { dispatch } from './actions';
 import { isKeyboardFocused } from './focus-origin';
+import { SHORT_WINDOW } from './live-stand';
 import { useLiveStanding } from './live-standing';
 import {
   boxLine,
@@ -170,6 +171,27 @@ function Choices<T extends string>({
   );
 }
 
+/**
+ * Whether the window is short (live-stand.ts SHORT_WINDOW): read as each render is made, so in the render that brings
+ * LIVE's verdict (live-standing.ts) the two agree, and heard as the window crosses the line with no verdict changed.
+ */
+function useShortWindow(): boolean {
+  return useSyncExternalStore(hearShortWindow, isShortWindow, () => false);
+}
+
+function hearShortWindow(changed: () => void): () => void {
+  if (typeof matchMedia !== 'function') return () => undefined;
+  const list = matchMedia(SHORT_WINDOW);
+  list.addEventListener('change', changed);
+  return () => {
+    list.removeEventListener('change', changed);
+  };
+}
+
+function isShortWindow(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(SHORT_WINDOW).matches;
+}
+
 /** Whether the box up holds what is chosen. */
 function sameSource(box: PipSource, chosen: Extract<EngineCommand, { type: 'showPip' }>['source']): boolean {
   if (chosen.kind === 'slides') return box.kind === 'slides';
@@ -272,9 +294,11 @@ export function PipPanel() {
   // may stand or give way with it.
   const [chosenAt, setChosenAt] = useState(0);
   const standing = useLiveStanding();
-  // The drawer's scrollbar's width while LIVE stands, kept free while it does not (pip-panel.ts gutterWhileScrolling).
+  // The drawer's scrollbar's width while LIVE stands, kept free while it does not in a short window (pip-panel.ts
+  // gutterWhileScrolling).
+  const short = useShortWindow();
   const [bar] = useState(() => (typeof document === 'undefined' ? 0 : thinBarWidth(document)));
-  const gutter = gutterWhileScrolling(standing, bar);
+  const gutter = gutterWhileScrolling(standing, short, bar);
   const top = useRef<HTMLDivElement>(null);
   // A button the keyboard goes to once it is drawn, as the one pressed goes (Show on the screens, Take off).
   const focusNext = useRef<string | null>(null);
