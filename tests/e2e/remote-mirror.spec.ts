@@ -157,7 +157,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Background',
           'Audio',
           'Messages',
-          // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1440 px.
+          // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1280 px.
           'Picture in Picture',
           'Lower Thirds',
           'Wallpaper F12',
