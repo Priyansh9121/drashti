@@ -318,7 +318,9 @@ export function AccessListApp() {
           className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2"
           data-testid="access-toolbar"
         >
-          <span className="relative inline-flex w-56 min-w-40 items-center">
+          {/* From 224 px into the toolbar's free room, up to 256: all its words then show at 1024 × 645 and wider, and
+              the toolbar breaks into rows only where it did (alpha.27, a-settings: they were cut at every size). */}
+          <span className="relative inline-flex min-w-40 grow basis-56 max-w-64 items-center">
             <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-muted" />
             <TextInput
               ref={searchBox}
