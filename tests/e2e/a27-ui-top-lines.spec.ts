@@ -288,9 +288,18 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
   await app.close();
 });
 
-/** A dialog's header: where each of its controls is, the ? or its held room among them (CSS px). */
-const headerPlaces = (dialog: Locator) =>
-  dialog
+/**
+ * A dialog's header: where each of its controls is, the ? or its held room among them (CSS px), with the dialog at
+ * rest. A side panel arrives sliding in from 8 px to the right (transient-motion.css), so its own arrival is finished
+ * first: on CI's Mac the compositor can stall while the stream's page warms up, holding the arrival at its first frame
+ * for longer than a still read waits, and every place was read 8 px to the right with Help off (a27 fallback run
+ * 48242112638).
+ */
+const headerPlaces = async (dialog: Locator) => {
+  await dialog.evaluate((panel) => {
+    for (const arrival of panel.getAnimations()) arrival.finish();
+  });
+  return dialog
     .locator('header')
     .first()
     .locator('button, [data-what-is-this-room]')
@@ -300,6 +309,7 @@ const headerPlaces = (dialog: Locator) =>
         return [r.x, r.y, r.width, r.height];
       }),
     );
+};
 
 test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar: with Help on one click opens the manual over the panel at their passage and Esc gives the keyboard back to the ?, and with Help off their room is held, so nothing in the header moves as Help comes and goes (ui-top11, the lead’s call A)', async () => {
   test.setTimeout(120_000);
