@@ -56,6 +56,63 @@ async function start(
   return { app, win, out };
 }
 
+/**
+ * A click on the studio's question that closes the studio (Throw them away; Save changes where that closes it): on
+ * Windows the window can close before Electron acknowledges the click itself (run 48191672383), so only that
+ * intended close may end the click (expected-studio-close.ts, as the test of its own close below).
+ */
+async function clickClosingStudio(
+  app: ElectronApplication,
+  win: Page,
+  studio: Page,
+  name: 'Throw them away' | 'Save changes',
+): Promise<void> {
+  const flags = {
+    studioClosed: false,
+    studioCrashed: false,
+    operatorClosed: false,
+    operatorCrashed: false,
+    appClosed: false,
+    mainExited: false,
+  };
+  const main = app.process();
+  studio.once('close', () => {
+    flags.studioClosed = true;
+  });
+  studio.once('crash', () => {
+    flags.studioCrashed = true;
+  });
+  win.once('close', () => {
+    flags.operatorClosed = true;
+  });
+  win.once('crash', () => {
+    flags.operatorCrashed = true;
+  });
+  app.once('close', () => {
+    flags.appClosed = true;
+  });
+  main.once('exit', () => {
+    flags.mainExited = true;
+  });
+  try {
+    await studio.getByTestId('keep-changes').getByRole('button', { name }).click({ noWaitAfter: true });
+  } catch (error) {
+    const state = {
+      ...flags,
+      studioIsClosed: studio.isClosed(),
+      studioStillListed: app.windows().some(isStudio),
+      parentAlive:
+        !win.isClosed() &&
+        !flags.operatorCrashed &&
+        !flags.appClosed &&
+        main.exitCode === null &&
+        main.signalCode === null,
+    };
+    if (!isExpectedStudioDiscardClose(error, state, name)) throw error;
+    console.log(`Studio ${name} acknowledgement ended at its verified close`);
+  }
+}
+
 /** The studio, opened from the Lower Thirds panel as the operator would (its section under LIVE). */
 async function openStudio(app: ElectronApplication, win: Page): Promise<Page> {
   await openSection(win, 'lower-thirds');
@@ -1070,10 +1127,15 @@ test('review 10: an open studio with changes not saved asks before the practice 
     // Again, Throw them away: the studio closes, the practice show goes on, and one line says why.
     await practise();
     await expect(ask).toBeVisible();
-    await ask.getByRole('button', { name: 'Throw them away' }).click({ noWaitAfter: true });
+    await clickClosingStudio(app, win, studio, 'Throw them away');
     await expect.poll(() => app.windows().some(isStudio)).toBe(false);
     await expect(win.getByTestId('practice-banner')).toBeVisible();
     await expect(notice).toContainText(STUDIO_CLOSED_PRACTICE);
+    const kept = await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.list());
+    expect(
+      kept.map((lt) => lt.lines[0]),
+      'thrown away, not saved',
+    ).not.toContain('Placeholder unsaved name');
     await win.getByTestId('practice-banner').getByRole('button', { name: 'Stop practising' }).click();
     await expect(win.getByTestId('practice-banner')).toHaveCount(0);
 
@@ -1093,7 +1155,7 @@ test('review 10: an open studio with changes not saved asks before the practice 
     // Again, Save changes: saved, the studio closes, Simple Mode, and one line says why.
     const going = toSimple();
     await expect(ask).toBeVisible();
-    await ask.getByRole('button', { name: 'Save changes' }).click({ noWaitAfter: true });
+    await clickClosingStudio(app, win, studio, 'Save changes');
     expect(await going).toMatchObject({ ok: true, mode: 'simple' });
     await expect.poll(() => app.windows().some(isStudio)).toBe(false);
     await expect(win.getByTestId('simple-mode')).toBeVisible();
