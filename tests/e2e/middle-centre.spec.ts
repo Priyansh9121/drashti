@@ -154,8 +154,9 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
 });
 
 /**
- * Each empty place with the unlit lamp now in sight (ui/States.tsx's EmptyState): its words, how far its lamp's drawn
- * top is under its padding's top, and where its drawn parts sit in the box it is in (as for drawnIn).
+ * Each empty place with the unlit lamp now in sight (ui/States.tsx's EmptyState): its words, how much more room its
+ * drawn parts have above them than below them inside its padding (none where its box fits them, and none where its
+ * box is taller and centres them), and where they sit in the box it is in (as for drawnIn).
  */
 const lampPlaces = (win: Page) =>
   win.evaluate(() =>
@@ -169,6 +170,7 @@ const lampPlaces = (win: Page) =>
       )
       .map((empty) => {
         const e = empty.getBoundingClientRect();
+        const cs = getComputedStyle(empty);
         let lampTop = Infinity;
         let inkBottom = -Infinity;
         for (const el of empty.querySelectorAll('path, p, div')) {
@@ -191,7 +193,10 @@ const lampPlaces = (win: Page) =>
         const bottom = Math.min(p.bottom, window.innerHeight);
         return {
           title: empty.querySelector('p')?.textContent,
-          underPadding: lampTop - (e.top + Number.parseFloat(getComputedStyle(empty).paddingTop)),
+          uneven:
+            lampTop -
+            (e.top + Number.parseFloat(cs.paddingTop)) -
+            (e.bottom - Number.parseFloat(cs.paddingBottom) - inkBottom),
           down: (lampTop + inkBottom) / 2 - (top + bottom) / 2,
           scrolls: place.scrollHeight > place.clientHeight + 1,
           topInSight: lampTop >= top - 0.5,
@@ -199,7 +204,7 @@ const lampPlaces = (win: Page) =>
       }),
   );
 
-test('an empty place’s unlit lamp: what is drawn starts at its padding, and the Library’s “The library is empty” is centred in its sheet', async () => {
+test('an empty place’s unlit lamp: what is drawn sits evenly in its box, and the Library’s “The library is empty” is centred in its sheet', async () => {
   const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -213,11 +218,12 @@ test('an empty place’s unlit lamp: what is drawn starts at its padding, and th
     const places = await lampPlaces(win);
     expect(places.map((p) => p.title)).toContain('The library is empty');
     for (const place of places) {
-      // Rc6: 17.1 px under it (the 44 px lamp drawn 212/544 of its size down its box).
+      // Rc6: 17.1 px more above (the 44 px lamp drawn 212/544 of its size down its box). Its box fits it ("No
+      // playlists yet") or is the sheet's height and centres it ("The library is empty").
       expect
         .soft(
-          Math.abs(place.underPadding),
-          `${at(size)}: “${String(place.title)}”'s lamp drawn from its padding (${place.underPadding.toFixed(1)} px)`,
+          Math.abs(place.uneven),
+          `${at(size)}: “${String(place.title)}” evenly in its box (${place.uneven.toFixed(1)} px more above)`,
         )
         .toBeLessThanOrEqual(1);
       if (place.title !== 'The library is empty') continue;
