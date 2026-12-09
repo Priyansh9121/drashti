@@ -289,12 +289,14 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
 });
 
 // alpha.27 (the owner on 9 Dec: "give full name rather than just symbols"; option A): Picture in Picture and Lower
-// Thirds show their words at every width, below 1440 px on two lines in small type with no icon ("Picture in /
-// Picture", "Lower / Thirds"), from 1440 px their icon and one line (their icon alone below 1440 px before). With
+// Thirds show their words at every width, below 1280 px on two lines in small type with no icon ("Picture in /
+// Picture", "Lower / Thirds"), from 1280 px their icon and one line (their icon alone below 1440 px before; from 1440
+// until a-opener1280, when at 1280 to 1439 px they stood on two lines beside ~190 px of empty bar: one line takes
+// 176 px more, so at 1280 with Help on the bar keeps ~20, more than 1008's 15; under 1280 nothing changed). With
 // nothing up and with every clear lit and both covers on, Help off and on (its ? too: the bar at its widest), the bar
 // is one row, nothing on it cut or scrolling, from Windows' smallest window (1008) up; Picture in Picture's room holds
 // Take off's look too.
-test('Picture in Picture and Lower Thirds show their words at every width: two lines below 1440 px, their icon and one line from 1440; the bar whole from 1008 px', async () => {
+test('Picture in Picture and Lower Thirds show their words at every width: two lines below 1280 px, their icon and one line from 1280; the bar whole from 1008 px', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
@@ -359,7 +361,7 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
       });
     const measured = [];
     let rev = 2_000_000;
-    for (const width of [1008, 1024, 1280, 1439, 1440, 1600] as const) {
+    for (const width of [1008, 1024, 1279, 1280, 1439, 1440, 1600] as const) {
       await win.setViewportSize({ width, height: 645 });
       // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
       for (const [what, mask, covers, help] of [
@@ -377,7 +379,7 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
         expect(now.rows, `${at}: one row`).toBeLessThanOrEqual(2);
         expect(now.cut, `${at}: no button cut`).toEqual([]);
         expect(now.spare ?? -1, `${at}: room to spare before the ?`).toBeGreaterThanOrEqual(0);
-        const narrow = width < 1440;
+        const narrow = width < 1280;
         for (const opener of now.openers) {
           const where = `${at}: ${opener.id}`;
           expect(opener.words, where).toBe(opener.id === 'bar-pip' ? 'Picture in Picture' : 'Lower Thirds');
