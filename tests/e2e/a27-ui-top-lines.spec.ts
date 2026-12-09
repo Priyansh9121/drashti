@@ -417,3 +417,71 @@ test('Simple Mode’s header states are one height: its Simple Mode badge as tal
   ).toBeLessThanOrEqual(0.5);
   await app.close();
 });
+
+/** Focus a control as the keyboard does: whether it has the keyboard, draws a ring, and how much of it what holds it cuts. */
+const ringCut = (target: Locator) =>
+  target.evaluate((el) => {
+    (el as HTMLElement).focus({ focusVisible: true });
+    const s = getComputedStyle(el);
+    const b = el.getBoundingClientRect();
+    const out = Math.max(0, parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth));
+    const ring = { l: b.left - out, t: b.top - out, r: b.right + out, b: b.bottom + out };
+    let worst = 0;
+    for (let x = el.parentElement; x; x = x.parentElement) {
+      const xs = getComputedStyle(x);
+      if (xs.overflowX === 'visible' && xs.overflowY === 'visible') continue;
+      const xb = x.getBoundingClientRect();
+      const l = xb.left + parseFloat(xs.borderLeftWidth);
+      const t = xb.top + parseFloat(xs.borderTopWidth);
+      worst = Math.max(
+        worst,
+        l - ring.l,
+        ring.r - (l + x.clientWidth),
+        t - ring.t,
+        ring.b - (t + x.clientHeight),
+      );
+    }
+    return {
+      focused: document.activeElement === el && el.matches(':focus-visible'),
+      ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2,
+      worst,
+    };
+  });
+
+test('the left column’s focus rings are whole: the empty playlists note where it scrolls and so takes the keyboard (1024 × 645, Help off), and the first wallpaper tile (ui-top11’s pass 2: 4 px of each cut before)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const note = win.locator('[data-left-column] [data-testid="playlist-tree"][aria-label="No playlists yet"]');
+  await expect(note).toBeVisible();
+  // It scrolls at this size, so it is a Tab stop (ui/scrolls.ts).
+  await expect(note).toHaveAttribute('tabindex', '0');
+  const onNote = await ringCut(note);
+  expect(onNote.focused, 'the note has the keyboard').toBe(true);
+  expect(onNote.ring, 'its ring is drawn').toBe(true);
+  expect(onNote.worst, 'px of its ring cut by what holds it').toBeLessThanOrEqual(0.5);
+  // A wallpaper: its tile, the first row's, at the list's top edge.
+  const picture = await makeTestImage(
+    win,
+    join(mkdtempSync(join(tmpdir(), 'drashti-rings-')), 'Placeholder backdrop.png'),
+    { width: 320, height: 180, color: '#1d4e89' },
+  );
+  await importAndGetIds(win, [picture]);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const media = await d.library.listMedia();
+    const walls = await d.wallpapers.add(
+      [media.find((m) => m.name.startsWith('Placeholder backdrop'))?.id ?? ''],
+      null,
+    );
+    if (!walls.ok) throw new Error(walls.message);
+  });
+  const tile = win.locator('[data-left-column]').getByTestId('wallpaper-tile');
+  await expect(tile).toHaveCount(1);
+  const onTile = await ringCut(tile);
+  expect(onTile.focused, 'the tile has the keyboard').toBe(true);
+  expect(onTile.ring, 'its ring is drawn').toBe(true);
+  expect(onTile.worst, 'px of its ring cut by what holds it').toBeLessThanOrEqual(0.5);
+  await app.close();
+});
