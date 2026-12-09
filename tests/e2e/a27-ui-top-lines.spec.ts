@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualChapter } from '../../src/shared/manual';
 import { PANEL_HELP } from '../../src/shared/panel-help';
-import { NETWORK_ENV } from './devices';
+import { NETWORK_ENV, networkOn } from './devices';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { settledRead } from './help';
 import { makeTestImage } from './test-media';
@@ -365,5 +365,55 @@ test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar
     await toggle.dispatchEvent('click');
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   }
+  await app.close();
+});
+
+test('Simple Mode’s header states are one height: its Simple Mode badge as tall as the network’s badge beside it, both on the header’s middle (ui-top11’s pass 2, ui-live11’s finding: 18 px among 22 px)', async () => {
+  const { app } = await launchApp(NETWORK_ENV);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await networkOn(win);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  const header = win.getByTestId('simple-mode').locator('[data-header]');
+  const simple = header.locator('[data-badge]', { hasText: 'Simple Mode' });
+  const network = header.getByTestId('network-badge');
+  await expect(simple).toBeVisible();
+  await expect(network).toBeVisible();
+  const size = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const got = await settledRead(
+    win,
+    size,
+    () =>
+      header.evaluate((h) => {
+        const box = (el: Element | null) => {
+          const b = el?.getBoundingClientRect();
+          return b ? { height: b.height, middle: b.top + b.height / 2 } : null;
+        };
+        const hb = h.getBoundingClientRect();
+        const s = getComputedStyle(h);
+        return {
+          simple: box(
+            [...h.querySelectorAll('[data-badge]')].find((b) => b.textContent === 'Simple Mode') ?? null,
+          ),
+          network: box(h.querySelector('[data-testid="network-badge"]')),
+          middle: (hb.top + hb.bottom - parseFloat(s.borderBottomWidth)) / 2,
+        };
+      }),
+    'Simple Mode’s header settled, the network on',
+  );
+  expect(got.simple, 'the Simple Mode badge').not.toBeNull();
+  expect(got.network, 'the network’s badge').not.toBeNull();
+  expect(
+    Math.abs((got.simple?.height ?? 0) - (got.network?.height ?? 0)),
+    'their heights',
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs((got.simple?.middle ?? 0) - got.middle),
+    'the Simple Mode badge on the header’s middle',
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs((got.network?.middle ?? 0) - got.middle),
+    'the network’s badge on the header’s middle',
+  ).toBeLessThanOrEqual(0.5);
   await app.close();
 });
