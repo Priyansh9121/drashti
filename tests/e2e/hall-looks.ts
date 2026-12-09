@@ -435,9 +435,21 @@ export async function watch(
   return { looks, off, blackWithSound, black, video };
 }
 
-/** Drashti's settings for these tests: a pretend display that sets itself as the audience's. */
+/**
+ * Drashti's settings for these tests: a pretend display that sets itself as the audience's.
+ *
+ * Its own identity is the stand-in's, none, as stage-switch and screens-set-themselves give theirs
+ * (DRASHTI_TEST_DISPLAY_SERIALS): a pretend display is no display the system knows, so the real reading (PowerShell on
+ * Windows, system_profiler on a Mac) gives it none either. Without it each start waited on that child, and a display
+ * plugged in gets its job only once a reading ends: a PowerShell that hung for its 30 s limit kept the audience screen
+ * from opening for as long as audienceScreen waits (rc6 Windows run 48221305043,
+ * lower-thirds-studio-backdrop.spec.ts:145). ',' is two empty serials (an empty switch may not reach Windows' Drashti
+ * at all). A display with no serial is what nameless-display-mode-change tests. The real reading is tested by
+ * main/outputs/display-ids.test.ts, and on a computer with a second real display by screens-set-themselves.
+ */
 export const SCREENS = {
   DRASHTI_TEST_AUTO_SCREENS: 'pretend',
   DRASHTI_WINDOWED_OUTPUTS: '1',
   DRASHTI_TEST_DISPLAY_CHANGES: '1',
+  DRASHTI_TEST_DISPLAY_SERIALS: ',',
 };
