@@ -182,7 +182,11 @@ export function thinBarWidth(doc: ProbeDocument): number {
  * the drawer does not, and the panel would be that much wider. Its first part (data-live-whole) wraps by its width, so
  * its height, and with it LiveColumn's verdict (live-stand.ts), could change with the verdict itself, round and round.
  * The same room as the scrollbar keeps the panel's width, and so its first part's height, one and the same either way.
+ * Only in a short window (live-stand.ts SHORT_WINDOW), the one where the verdict is judged by that height
+ * (wholeFitsUnderLive): in a taller one it never is, so where LIVE gives way there for another reason (the notices
+ * taking the room under it), the room kept would only be empty, about 11 px at the panel's right on Windows (review12's
+ * E1, alpha.27).
  */
-export function gutterWhileScrolling(standing: boolean, bar: number): number {
-  return standing ? 0 : bar;
+export function gutterWhileScrolling(standing: boolean, short: boolean, bar: number): number {
+  return standing || !short ? 0 : bar;
 }
