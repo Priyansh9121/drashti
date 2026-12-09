@@ -93,6 +93,13 @@ describe('this version’s notes from CHANGELOG.md', () => {
     expect(notes).not.toMatch(/^#|\*\*|__|`|\]\(/mu);
   });
 
+  it('in this repository’s CHANGELOG.md, hold no TODO placeholder for a change still to land (alpha.27)', () => {
+    // A line kept for a feature not yet finished ("- TODO(name): …") is replaced when it lands, or dropped
+    // when it moves to the next release. One left over would reach the Updates dialog as it is.
+    const changelog = readFileSync(join(app, 'CHANGELOG.md'), 'utf8');
+    expect(changelog.split(/\r?\n/u).filter((line) => /\bTODO\b/u.test(line))).toEqual([]);
+  });
+
   it('waiting under "## Unreleased" in this repository’s CHANGELOG.md, still fit in one release (Session 25b)', () => {
     // Caught here, not when the next release is made: what waits becomes that release's notes as it is.
     const changelog = readFileSync(join(app, 'CHANGELOG.md'), 'utf8');
