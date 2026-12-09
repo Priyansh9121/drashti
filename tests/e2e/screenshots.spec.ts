@@ -85,6 +85,7 @@ import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { choosePreviewSize, chooseView } from './playlist-view';
+import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -4082,6 +4083,55 @@ test('Chat: the section with Chat logs beside Clear chat, and a message’s Dele
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toHaveCount(0);
     await expect(messages).toHaveCount(3);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * Changing the Sabha flow's list (alpha.27, flowedit10 a24336fdf, the owner's "in sabha flow, i can edit, remove or add
+ * new stuff in the list (not in pdf off course)"), for the manual's Sabha flow steps (playlists.md):
+ *   - sabha-flow-menu: the read list with Now on item 2, item 3's right-click menu open (Edit…, Add item above…, Add
+ *     item below…, Remove);
+ *   - sabha-flow-item: item 3's Edit: its No. and the PDF's own columns (Program, Details, Duration, Presenter).
+ * The placeholder PDF is the flow specs' English one; Escape and Cancel change nothing.
+ */
+test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flowedit10)', async () => {
+  test.setTimeout(180_000);
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // Room for the space's five rows, its title and total, under Library.
+    await win.setViewportSize({ width: 1280, height: 900 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    await rows.nth(1).click();
+    await expect(panel.getByTestId('flow-now')).toContainText('Flowcheck clip');
+
+    await rows.nth(2).click({ button: 'right' });
+    const menu = win.getByRole('menu', { name: 'Item 3', exact: true });
+    for (const name of ['Edit…', 'Add item above…', 'Add item below…', 'Remove'])
+      await expect(menu.getByRole('menuitem', { name })).toBeVisible();
+    await expect(panel.getByTestId('flow-total')).toBeInViewport();
+    await part(win, 'sabha-flow-menu', [panel, menu]);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    await rows.nth(2).hover();
+    await panel.getByTestId('flow-row-edit').nth(2).click();
+    const dialog = win.getByTestId('flow-item-dialog');
+    await expect(dialog).toContainText('Only Drashti’s list changes: the PDF stays as it is.');
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await expect(dialog.getByTestId('flow-item-cell')).toHaveCount(4);
+    await expect(dialog.getByTestId('flow-item-cell').nth(1)).toHaveValue('Flowcheck words three');
+    await part(win, 'sabha-flow-item', [dialog]);
+    await dialog.getByTestId('flow-item-cancel').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rows).toHaveCount(5);
   } finally {
     await app.close();
   }
