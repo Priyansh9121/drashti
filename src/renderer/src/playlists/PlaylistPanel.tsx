@@ -171,7 +171,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   const many = markedNodes.length > 1;
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
-  // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going never moves New.
+  // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going never moves New. Before New since
+  // alpha.27 (ui-top11), so the held room is never a gap at the column's edge.
   const help = useWhatIsThis('playlists', { keepRoom: true });
   // The empty list's words scroll in a short window (1024 × 645): the keyboard can scroll them then (ui/scrolls.ts).
   const [emptyBox, emptyScrolls] = useScrolls();
@@ -235,9 +236,12 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   return (
     <>
       {/* On the left column's lines (alpha.27, ui-top11): its heading's icon 16 px in, under the Library and Sabha flow
-          pills' icons; New (or its ?) ending 8 px in, where the pills, the rows and the wallpapers' tiles end. */}
+          pills' icons; New ending 8 px in, where the pills, the rows and the wallpapers' tiles end. */}
       <div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <ViewTabs simple={simple} />
+        {/* Its ? before New (alpha.27, ui-top11, the lead's call C): its room, held while Help is off, lies in the
+            heading's own free space, so New ends on the column's edge with Help off as on. */}
+        {help.button}
         {/* + New (Session 26a: words, not just an icon): a playlist, a folder, or a smart playlist
             following a folder on the computer (Session 26c), each with a line saying what it is (Session 56);
             Repeat Slides (Session 26d) is Pro Mode's. */}
@@ -277,7 +281,6 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
         >
           New
         </MenuButton>
-        {help.button}
       </div>
       <TabPanel group="playlist-view" id="playlists" className="flex min-h-0 flex-1 flex-col">
         {/* A read that failed is said, with Try again (Session 39): what was read before stays below. */}
