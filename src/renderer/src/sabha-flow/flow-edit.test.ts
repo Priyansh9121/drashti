@@ -11,7 +11,7 @@ import type {
 import { undoRemoval, useUndo } from '../library/undo';
 import { FlowNowNext } from './FlowNowNext';
 import { itemChange, itemColumns, NEEDS_NUMBER } from './FlowItemDialog';
-import { ChosenRowRoom, type FlowListEdits, FlowReadList, rowMenu } from './FlowViews';
+import { type FlowListEdits, FlowReadList, rowMenu } from './FlowViews';
 import {
   canAddItem,
   EDIT_NOT_MADE,
@@ -323,52 +323,30 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
         .match(/<button[^>]*data-testid="flow-row-more"[^>]*>/gu)
         ?.every((b) => b.includes('aria-haspopup="menu"')),
     ).toBe(true);
-    // The list is the container its rows ask: the three from 15rem, the ⋯ under it (the e2e spec sees each width).
+    // The list is the container its rows ask: the three from 20rem, the ⋯ under it (the e2e spec sees each width).
     expect(pro).toMatch(/<ol[^>]*class="[^"]*@container\/flow-rows/u);
-    expect(pro).toContain('hidden gap-0.5 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:flex');
+    expect(pro).toContain('hidden shrink-0 gap-0.5 @[20rem]/flow-rows:flex');
     expect(pro).toMatch(
-      /class="[^"]*@\[15rem\]\/flow-rows:hidden[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*<button[^>]*data-testid="flow-row-more"/u,
+      /class="[^"]*@\[20rem\]\/flow-rows:hidden[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*<button[^>]*data-testid="flow-row-more"/u,
     );
   });
 
-  // docs10 (9 Dec): in the left column (~265 px) each row kept ~90 px for its hidden three, so its words ran to 3 or 4
-  // lines (tests/e2e/sabha-flow-edit.spec.ts pins the lines at 1280 × 900).
-  it('keeps no room on a row for its hidden buttons: they go over its end, on a backdrop, under the mouse or the keyboard', () => {
+  // docs10 (9 Dec): in the left column (~265 px) each row kept ~90 px for its three, so its words had ~150 px and ran
+  // to 3 or 4 lines; there the ⋯ alone now (under 20rem), in its own room, as the playlists' (the owner's choice):
+  // nothing over a row's words, which the fit sweep holds to (sabha-flow-now-next). The e2e spec pins the lines.
+  it('folds the three into the ⋯ under 20rem, the left column’s width, each in its own room beside the row: none over its words', () => {
     const pro = html(edits());
-    // The row spans its item: its words take the list's width.
-    const rows = pro.match(/<button[^>]*data-testid="flow-row"[^>]*>/gu) ?? [];
-    expect(rows).toHaveLength(3);
-    for (const row of rows) {
-      expect(row).toMatch(/class="[^"]*\bw-full\b/u);
-      expect(row).not.toMatch(/class="[^"]*\bflex-1\b/u);
-    }
-    // Each item holds its buttons' place: the three's (from 15rem) and the ⋯'s (under it).
-    const items = pro.match(/<li[^>]*data-index="\d+"[^>]*>/gu) ?? [];
-    expect(items).toHaveLength(3);
-    for (const li of items) expect(li).toMatch(/class="[^"]*\brelative\b/u);
+    expect(pro).not.toContain('@[15rem]/flow-rows');
     const places = [
-      ...pro.matchAll(/<span[^>]*class="([^"]*@\[15rem\]\/flow-rows:(?:flex|hidden)[^"]*)"/gu),
+      ...pro.matchAll(/<span[^>]*class="([^"]*@\[20rem\]\/flow-rows:(?:flex|hidden)[^"]*)"/gu),
     ].map((m) => (m[1] ?? '').split(' '));
     expect(places).toHaveLength(6);
     for (const place of places) {
-      // Out of the row's flow, ending at its end and 1 px down as before (under the flow's Remove, on the first line's
-      // middle: a27-ui-flows).
-      for (const name of ['absolute', 'right-0', 'top-px']) expect(place).toContain(name);
-      // On a backdrop over the words it covers, drawn only with its buttons: under the mouse, or on the chosen row.
-      for (const name of ['bg-panel-2', 'invisible', 'group-hover:visible']) expect(place).toContain(name);
+      expect(place).toContain('shrink-0');
+      expect(place).not.toContain('absolute');
     }
-    // No row is chosen yet: none keeps room for its buttons (the chosen row's first line does: the e2e spec).
-    expect(count(pro, 'flow-row-room')).toBe(0);
-  });
-
-  it('gives the chosen row’s first line its shown buttons’ room: a float one line tall, 88 px beside the three, 28 beside the ⋯', () => {
-    expect(renderToStaticMarkup(createElement(ChosenRowRoom, { chosen: false }))).toBe('');
-    const room = renderToStaticMarkup(createElement(ChosenRowRoom, { chosen: true }));
-    expect(room).toContain('aria-hidden="true"');
-    expect(room).toContain('data-testid="flow-row-room"');
-    const names = /class="([^"]*)"/u.exec(room)?.[1]?.split(' ') ?? [];
-    for (const name of ['float-right', 'h-5', 'w-7', '@[15rem]/flow-rows:w-[5.5rem]'])
-      expect(names).toContain(name);
+    for (const row of pro.match(/<button[^>]*data-testid="flow-row"[^>]*>/gu) ?? [])
+      expect(row).toMatch(/class="[^"]*\bflex-1\b/u);
   });
 
   it('a row’s menu: Edit…, Add item above…, Add item below… (at the row, after it) and Remove', () => {
