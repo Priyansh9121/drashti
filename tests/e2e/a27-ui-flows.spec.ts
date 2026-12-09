@@ -356,8 +356,16 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
     await expect(panel.getByTestId('flow-total')).toBeVisible();
-    for (const s of SIZES) {
+    // Both rows' layouts (a-flowrows): the ⋯ at 1024 and at 1920 as it opens (the list under 20rem), and the three with
+    // the playlists' column at its most (520 px), last, as it is kept.
+    const CASES = [
+      { s: SIZES[0], most: false },
+      { s: SIZES[1], most: false },
+      { s: SIZES[1], most: true },
+    ] as const;
+    for (const { s, most } of CASES) {
       await sizeTo(app, win, s);
+      if (most) await playlistsColumn(win, 'End');
       const got = await panel.evaluate((space) => {
         const at = space.getBoundingClientRect().left;
         const left = (el: Element | null | undefined) => (el ? el.getBoundingClientRect().left - at : NaN);
@@ -387,7 +395,7 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
       });
       const title = (await boxOf(panel.getByTestId('flow-read-list').locator('p').first()))?.left ?? NaN;
       const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
-      const at = `at ${String(s.width)}`;
+      const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
       const line = got.line.heading;
       expect(Math.abs(line - 12), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
       for (const [name, x] of Object.entries(got.line))
