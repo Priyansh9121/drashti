@@ -129,3 +129,51 @@ export function keyboardOnly<E extends { target: unknown }>(
 export function letGoAfterPointer(el: { blur(): void }, byKeyboard: (el: unknown) => boolean): void {
   if (!byKeyboard(el)) el.blur();
 }
+
+/** What `thinBarWidth` reads and makes: a page's elements, as much as measuring a probe needs. */
+export interface ProbeDocument {
+  createElement(tag: 'div'): {
+    style: { cssText: string };
+    readonly offsetWidth: number;
+    readonly clientWidth: number;
+    remove(): void;
+  };
+  body: { appendChild(node: unknown): unknown };
+}
+
+let measuredBar: number | null = null;
+
+/**
+ * The width a thin scrollbar (app.css: every one is thin) takes from what it scrolls: 0 where scrollbars float over
+ * the page (a Mac's, by default), about 11 px on Windows. Measured once, on a hidden probe that always scrolls.
+ */
+export function thinBarWidth(doc: ProbeDocument): number {
+  if (measuredBar !== null) return measuredBar;
+  const probe = doc.createElement('div');
+  probe.style.cssText = [
+    'position:absolute',
+    'top:-9999px',
+    'left:-9999px',
+    'width:100px',
+    'height:50px',
+    'overflow-y:scroll',
+    'scrollbar-width:thin',
+    'visibility:hidden',
+  ].join(';');
+  doc.body.appendChild(probe);
+  measuredBar = Math.max(0, probe.offsetWidth - probe.clientWidth);
+  probe.remove();
+  return measuredBar;
+}
+
+/**
+ * The room the panel leaves at its right while LIVE does not stand (alpha.27, pipux10, found naming the panel in
+ * live-stand.ts for review11). In a short window, while LIVE stands, the rail's drawer always scrolls the panel (some 600 px in a
+ * drawer of 400 at most), so its scrollbar takes `bar` from the panel's width; while the whole column scrolls instead,
+ * the drawer does not, and the panel would be that much wider. Its first part (data-live-whole) wraps by its width, so
+ * its height, and with it LiveColumn's verdict (live-stand.ts), could change with the verdict itself, round and round.
+ * The same room as the scrollbar keeps the panel's width, and so its first part's height, one and the same either way.
+ */
+export function gutterWhileScrolling(standing: boolean, bar: number): number {
+  return standing ? 0 : bar;
+}

@@ -221,3 +221,13 @@ describe('Picture in Picture’s panel: the keyboard’s next place, when the bo
     );
   });
 });
+
+describe('Picture in Picture’s panel: one width whether LIVE stands or the whole column scrolls', () => {
+  it('keeps the drawer’s scrollbar’s room at its right only while LIVE does not stand (none as it stands)', () => {
+    expect(tag(html(), 'pip-panel')).not.toContain('style=');
+    expect(panelSource).toMatch(
+      /const \[bar\] = useState\(\(\) => \(typeof document === 'undefined' \? 0 : thinBarWidth\(document\)\)\);\s*const gutter = gutterWhileScrolling\(standing, bar\);/u,
+    );
+    expect(panelSource).toMatch(/style=\{gutter > 0 \? \{ paddingRight: gutter \} : undefined\}/u);
+  });
+});
