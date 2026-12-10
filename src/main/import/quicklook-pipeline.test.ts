@@ -128,6 +128,8 @@ describe('a .ppt or .key on a Mac comes in by Quick Look, with no other app open
     expect(quickLook).toHaveBeenCalledTimes(1);
     expect(item).toMatchObject({ outcome: 'imported', format: 'pictures', counts: { slides: 2 } });
     const gap = item?.issues.find((issue) => issue.code === 'deck-own-reading-gap');
-    expect(gap?.message).toMatch(/^Drashti’s own reading could not draw slides? [0-9, and]+ of this deck,/u);
+    expect(gap?.message).toMatch(
+      /^Drashti’s own reading could not draw slides? [0-9, and]+ of this deck, .* Check its pictures look right\.$/u,
+    );
   });
 });

@@ -361,8 +361,18 @@ describe('another app’s reasons', () => {
         ),
       ].map((m) => ({ file, reason: m[2] ?? '' })),
     );
-    // Windows' PowerPoint's reasons (alpha.28: a Mac's were removed with its app routes).
-    expect(reasons.length).toBeGreaterThan(5);
+    // Exactly these (alpha.28: a Mac's were removed with its app routes): Windows' PowerPoint's and the movie's.
+    expect(reasons.map(({ file, reason }) => `${file}: ${reason}`)).toEqual([
+      'deck-converters.ts: cancelled',
+      'deck-converters.ts: it is not on this computer',
+      'deck-converters.ts: it stopped answering',
+      'deck-converters.ts: it stopped with an error',
+      'deck-converters.ts: it stopped answering',
+      'deck-converters.ts: it made no progress on the movie for a minute',
+      `${join('deck', 'bake.ts')}: it did not save the slides as PDF`,
+      `${join('deck', 'bake.ts')}: cancelled`,
+      `${join('deck', 'bake.ts')}: an error stopped it`,
+    ]);
     expect(
       reasons.filter(({ reason }) => /PowerPoint|Keynote|\$\{name\}|appName|by hand/u.test(reason)),
     ).toEqual([]);

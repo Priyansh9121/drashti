@@ -886,7 +886,7 @@ export function ownReadingGapIssue(slides: readonly number[]): ImportIssue {
   return {
     severity: 'warning',
     code: 'deck-own-reading-gap',
-    message: `Drashti’s own reading could not draw${list || ' every slide'} of this deck, so it came in as its slides’ pictures, without its animations.`,
+    message: `Drashti’s own reading could not draw${list || ' every slide'} of this deck, so it came in as its slides’ pictures, without its animations. Check its pictures look right.`,
     fix: null,
   };
 }
