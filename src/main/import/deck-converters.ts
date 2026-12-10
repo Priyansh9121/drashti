@@ -65,8 +65,8 @@ export function convertersFor(
  * alpha.28 (the owner, 10 Dec 2026: "any time ppt or pdf opens, no other apps should open"): whether a deck of this
  * kind is drawn and played by Drashti's own reading only, with no PowerPoint or Keynote opened at import.
  */
-export function ownReadingOnly(_source: PictureSource, _platform: NodeJS.Platform): boolean {
-  return false;
+export function ownReadingOnly(source: PictureSource, platform: NodeJS.Platform): boolean {
+  return platform === 'darwin' && source === 'pptx';
 }
 
 export function noConverterMessage(source: PictureSource): string {

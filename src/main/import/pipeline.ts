@@ -74,6 +74,7 @@ import {
   convertToPdf,
   findConverters,
   noConverterMessage,
+  ownReadingOnly,
 } from './deck-converters';
 import { standInPdf } from './stand-in-converter';
 import {
@@ -1181,7 +1182,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           ? source === 'pptx'
             ? ['stand-in']
             : []
-          : onlyAsked(convertersFor(source, process.platform, await findConverters()));
+          : // alpha.28: a .pptx on a Mac never opens PowerPoint or Keynote for its movie (ownReadingOnly).
+            ownReadingOnly(source, process.platform)
+            ? []
+            : onlyAsked(convertersFor(source, process.platform, await findConverters()));
     const onAir = ctx.onAir ?? (() => Promise.resolve(false));
     const canBake = bakers.length > 0 && !(await onAir());
     // A deck where nothing moves comes in as its pictures with no movie at all (Session 56): it is never asked to come
@@ -1289,8 +1293,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           {
             ffmpeg: ctx.ffmpeg ?? '',
             onAir,
+            // alpha.28: a still .pptx on a Mac is drawn by Drashti's own reading, PowerPoint and Keynote never opened.
             noPictureConverter: async () =>
-              ctx.converters !== 'stand-in' && (await pictureApps()).length === 0,
+              ctx.converters !== 'stand-in' &&
+              (ownReadingOnly(source, process.platform) || (await pictureApps()).length === 0),
             signal: ctx.signal,
             slideCount: slides?.length,
             log: ctx.log && ((line) => ctx.log?.(line.startsWith('Deck: ') ? line : `Deck: ${line}`)),
