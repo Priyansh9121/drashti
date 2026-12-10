@@ -41,13 +41,13 @@ function storage(available = true) {
     },
     encryptString: (text) => {
       asked.encrypt++;
-      return Buffer.from(`sealed:${[...text].reverse().join('')}`);
+      return Buffer.from(`sealed:${Buffer.from(text).toString('base64')}`);
     },
     decryptString: (sealed) => {
       asked.decrypt++;
       const text = sealed.toString();
       if (!text.startsWith('sealed:')) throw new Error('not sealed');
-      return [...text.slice('sealed:'.length)].reverse().join('');
+      return Buffer.from(text.slice('sealed:'.length), 'base64').toString();
     },
   };
   return { secure, asked };
@@ -77,13 +77,52 @@ async function handshake(
         resolve({ ok: true, error: null });
       });
       socket.once('error', (error: NodeJS.ErrnoException) =>
-        resolve({ ok: false, error: error.code ?? error.message }),
+        resolve({ ok: false, error: `${error.code ?? ''} ${error.message}` }),
       );
     });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }
+
+/** One DER element at `at`: its tag, and where its content starts and ends. */
+function element(der: Buffer, at: number): { tag: number; start: number; end: number } {
+  const tag = der[at] ?? 0;
+  let length = der[at + 1] ?? 0;
+  let start = at + 2;
+  if (length & 0x80) {
+    const bytes = length & 0x7f;
+    length = 0;
+    for (let i = 0; i < bytes; i++) length = length * 256 + (der[start + i] ?? 0);
+    start += bytes;
+  }
+  return { tag, start, end: start + length };
+}
+
+/**
+ * The authority's name constraints as read from its DER: each permitted name as "<tag> <hex>" (87: an address and its
+ * mask; 82: a DNS name), and whether anything else is there (excluded names, or a minimum or maximum on a subtree).
+ */
+function permitted(raw: Buffer): { names: string[]; other: boolean } {
+  const marker = critical(0x1e);
+  const value = element(raw, raw.indexOf(marker) + marker.length);
+  const constraints = element(raw, value.start);
+  const subtrees = element(raw, constraints.start);
+  const names: string[] = [];
+  let other = value.tag !== 0x04 || constraints.tag !== 0x30 || subtrees.tag !== 0xa0;
+  other ||= subtrees.end !== constraints.end;
+  for (let at = subtrees.start; at < subtrees.end;) {
+    const subtree = element(raw, at);
+    const general = element(raw, subtree.start);
+    names.push(`${general.tag.toString(16)} ${raw.subarray(general.start, general.end).toString('hex')}`);
+    other ||= general.end !== subtree.end;
+    at = subtree.end;
+  }
+  return { names, other };
+}
+
+/** Electron's own TLS (BoringSSL) reads no address rules in a certificate; plain Node's (OpenSSL) does. */
+const readsAddressRules = !process.versions.electron;
 
 describe('Drashti’s authority for phones', () => {
   it('is an authority with no authority below it, for certificates only, constrained to private addresses', () => {
@@ -101,27 +140,50 @@ describe('Drashti’s authority for phones', () => {
     expect(authority.fingerprint).toMatch(/^[0-9a-f]{64}$/u);
   });
 
-  it('vouches for this computer’s private addresses and refuses a certificate for any address on the internet', async () => {
+  it('permits only private, link-local and loopback addresses and the .local and localhost names, nothing else', () => {
+    const authority = makeAuthority(NOW);
+    const ascii = (name: string) => Buffer.from(name, 'ascii').toString('hex');
+    expect(permitted(new X509Certificate(authority.certPem).raw)).toEqual({
+      names: [
+        '87 0a000000ff000000',
+        '87 ac100000fff00000',
+        '87 c0a80000ffff0000',
+        '87 a9fe0000ffff0000',
+        '87 7f000000ff000000',
+        `87 fc${'0'.repeat(30)}fe${'0'.repeat(30)}`,
+        `87 fe80${'0'.repeat(28)}ffc0${'0'.repeat(28)}`,
+        `87 ${'0'.repeat(31)}1${'f'.repeat(32)}`,
+        `82 ${ascii('local')}`,
+        `82 ${ascii('localhost')}`,
+      ],
+      other: false,
+    });
+  });
+
+  it('a TLS check refuses a certificate for an address on the internet; one that cannot read the rule refuses all', async () => {
     const authority = makeAuthority(NOW);
     const names = phoneNames(['192.168.1.20', '10.0.0.5'], 'placeholder-mac.local');
     const good = makeServerCertificate(authority, names, new Date());
-    expect(await handshake(authority.certPem, `${good.certPem}${authority.certPem}`, good.keyPem)).toEqual({
-      ok: true,
-      error: null,
-    });
-    // The same authority, made to sign a public address too: a phone's check (here OpenSSL's) refuses the chain.
+    // A phone's check reads the rule and accepts this computer's own addresses (OpenSSL here; iOS and Android in the
+    // owner's steps). Electron's TLS cannot read it and refuses the chain: the rule is never ignored. Drashti itself
+    // never connects to its secure address, so nothing in it depends on that check.
+    const accepted = await handshake(authority.certPem, `${good.certPem}${authority.certPem}`, good.keyPem);
+    expect(accepted.ok).toBe(readsAddressRules);
+    expect(accepted.error ?? '').toMatch(readsAddressRules ? /^$/u : /unsupported name constraint/iu);
+    // The same authority, made to sign a public address or name too: refused, whichever check it meets.
+    const refusedAs = readsAddressRules ? /PERMITTED_SUBTREE|SUBTREE|NAME_CONSTRAINT/iu : /name constraint/iu;
     const bad = makeServerCertificate(authority, { ips: ['127.0.0.1', '203.0.113.7'], dns: [] }, new Date());
     const refused = await handshake(authority.certPem, `${bad.certPem}${authority.certPem}`, bad.keyPem);
     expect(refused.ok).toBe(false);
-    expect(String(refused.error)).toMatch(/PERMITTED_SUBTREE|SUBTREE|NAME_CONSTRAINT/iu);
+    expect(refused.error ?? '').toMatch(refusedAs);
     const website = makeServerCertificate(
       authority,
       { ips: ['127.0.0.1'], dns: ['example.com'] },
       new Date(),
     );
-    expect(
-      (await handshake(authority.certPem, `${website.certPem}${authority.certPem}`, website.keyPem)).ok,
-    ).toBe(false);
+    const site = await handshake(authority.certPem, `${website.certPem}${authority.certPem}`, website.keyPem);
+    expect(site.ok).toBe(false);
+    expect(site.error ?? '').toMatch(refusedAs);
   });
 });
 

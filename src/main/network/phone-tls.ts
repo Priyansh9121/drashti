@@ -90,7 +90,7 @@ const AUTHORITY_KEY_ID = '2.5.29.35';
 
 /** RFC 5280: UTCTime through 2049, GeneralizedTime from 2050. */
 function validity(at: Date): Buffer {
-  const text = at.toISOString().replace(/[-:T]/gu, '').slice(0, 14);
+  const text = at.toISOString().replace(/[-:T]/gu, '').replace(/\..*$/u, '');
   return at.getUTCFullYear() < 2050
     ? tlv(0x17, Buffer.from(`${text.slice(2)}Z`, 'ascii'))
     : tlv(0x18, Buffer.from(`${text}Z`, 'ascii'));

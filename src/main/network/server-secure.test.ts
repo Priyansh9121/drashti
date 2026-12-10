@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request as plainRequest } from 'node:http';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:tls';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
@@ -108,6 +109,18 @@ function secureGet(
   });
 }
 
+/** The certificate the secure port shows a new connection (not checked: only read). */
+function presented(port: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const socket = connect({ host: '127.0.0.1', port, rejectUnauthorized: false }, () => {
+      const raw = socket.getPeerCertificate().raw;
+      socket.end();
+      resolve(raw);
+    });
+    socket.once('error', reject);
+  });
+}
+
 describe('Remote and Stage over HTTPS (alpha.28)', () => {
   it('serves the Remote and Stage pages over HTTPS, its feed over WSS, and keeps the plain port', async () => {
     const { plain, secure } = await start();
@@ -138,7 +151,8 @@ describe('Remote and Stage over HTTPS (alpha.28)', () => {
     // The feed over WSS, said hello to with a Stage token.
     const ws = new WebSocket(`wss://127.0.0.1:${port}/api/v1/feed`, {
       ca: identity.certPem,
-      checkServerIdentity: () => undefined,
+      // Node takes any falsy answer as "the name matches" (ws's types want a boolean): the chain is still checked.
+      checkServerIdentity: () => false,
       headers: { Origin: `https://127.0.0.1:${port}` },
     });
     const welcome = await new Promise<unknown>((resolve, reject) => {
@@ -227,8 +241,9 @@ describe('the trust guide and the secure address’s own checks (alpha.28)', () 
       fingerprint: authority.fingerprint,
     });
     expect(swapped).toEqual({ ok: true, port });
-    const after = await secureGet(port, '/remote', { Accept: 'text/html' }, authority.certPem);
-    expect(after.status).toBe(200);
+    // The next connection is shown the renewed certificate (read as presented: Electron's own TLS cannot check a chain
+    // from the name-constrained authority, phone-tls.test.ts).
+    expect((await presented(port)).equals(new X509Certificate(renewed.certPem).raw)).toBe(true);
     // The guide's certificate is the new authority's now.
     const crt = await plainGet(plain, '/secure/drashti-phones.crt');
     expect(crt.body.equals(new X509Certificate(authority.certPem).raw)).toBe(true);

@@ -22,7 +22,8 @@ const escape = (text: string): string => text.replace(/[&<>"']/gu, (c) => `&#${c
 export function authorityName(authorityPem: string): string {
   try {
     const cn = /CN=([^\n]+)/u.exec(new X509Certificate(authorityPem).subject)?.[1];
-    return cn?.trim() || 'Drashti phones';
+    const name = cn?.trim() ?? '';
+    return name.length > 0 ? name : 'Drashti phones';
   } catch {
     return 'Drashti phones';
   }
