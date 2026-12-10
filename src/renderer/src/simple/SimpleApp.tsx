@@ -300,7 +300,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       >
         <LookMotion where="header" />
         <h1 className="shrink-0 text-base font-bold tracking-wide">
-          <WordMark />
+          <WordMark art />
         </h1>
         <HeaderStates>
           {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with

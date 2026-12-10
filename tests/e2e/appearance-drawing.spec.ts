@@ -29,16 +29,24 @@ const headerGradient = (a: Appearance) =>
     : `linear-gradient(90deg, ${rgb(a.decoration.header)}, ${rgb(a.decoration['header-2'])})`;
 
 async function plainHeader(header: Locator, name: string, a: Appearance) {
-  // The mark beside the name, decoration only: the heading still reads "Drashti".
+  // The mark beside the name, decoration only: the heading still reads "Drashti". Since alpha.28 (ui29 P13) it is
+  // Drashti's Blender diya, in this appearance's light or dark, once loaded (the vector mark is drawn first).
   await expect(header.getByRole('heading', { level: 1 })).toHaveText(name);
-  await expect(header.locator('h1 svg[data-mark]')).toBeVisible();
+  const art = header.locator('h1 [data-art="emblem-topbar"] img');
+  await expect(art).toBeVisible();
+  expect(await art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  const box = await art.boundingBox();
+  expect([box?.width, box?.height]).toEqual([24, 24]);
   // No light across the header and no hairline: the appearance's header colour (Session 42; Black's and White's
   // their panel), and since Session 44 its static gradient to its far end (none in Black and White), nothing
   // drawn before it.
   expect(await style(header, 'background-color')).toBe(rgb(a.decoration.header));
   expect(await style(header, 'background-image')).toBe(headerGradient(a));
   expect(await style(header, 'content', '::before')).toBe('none');
-  expect(await style(header.locator('.mark-halo').first(), 'content', '::before')).toBe('none');
+  // No light behind the diya either (alpha.28: the vector mark's halo went with it).
+  expect(await style(header.locator('[data-art="emblem-topbar"]').first(), 'content', '::before')).toBe(
+    'none',
+  );
 }
 
 /*

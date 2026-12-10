@@ -75,7 +75,7 @@ export function Header({
       >
         <LookMotion where="header" />
         <h1 className="shrink-0 text-base font-bold tracking-wide">
-          <WordMark />
+          <WordMark art />
         </h1>
         <HeaderStates>
           <OnAirBadges />
