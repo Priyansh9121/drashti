@@ -140,26 +140,32 @@ export function parseAuthority(value: string): { host: string; port: number | nu
   return { host: plain[1] ?? '', port: plain[2] ? Number(plain[2]) : null };
 }
 
-/** The Host header names this server: one of its own addresses or names, on its port. */
+/** The Host header names this server: one of its own addresses or names, on its port (the secure one's, alpha.28). */
 export function hostAllowed(
   hostHeader: string | undefined,
   port: number,
   allowed: ReadonlySet<string>,
+  scheme: 'http' | 'https' = 'http',
 ): boolean {
   if (!hostHeader) return false;
   const parsed = parseAuthority(hostHeader);
   if (!parsed) return false;
-  if ((parsed.port ?? 80) !== port) return false;
+  if ((parsed.port ?? (scheme === 'https' ? 443 : 80)) !== port) return false;
   return allowed.has(parsed.host);
 }
 
 /**
  * A browser page's Origin is Drashti's own (same scheme, host and port as
- * the request). Requests without one (curl, Companion) are let through:
- * they still need a device token.
+ * the request): https:// on the secure address (alpha.28), http:// on the
+ * plain one. Requests without one (curl, Companion) are let through: they
+ * still need a device token.
  */
-export function originAllowed(originHeader: string | undefined, hostHeader: string | undefined): boolean {
+export function originAllowed(
+  originHeader: string | undefined,
+  hostHeader: string | undefined,
+  scheme: 'http' | 'https' = 'http',
+): boolean {
   if (originHeader === undefined) return true;
   if (!hostHeader) return false;
-  return originHeader.trim().toLowerCase() === `http://${hostHeader.trim().toLowerCase()}`;
+  return originHeader.trim().toLowerCase() === `${scheme}://${hostHeader.trim().toLowerCase()}`;
 }

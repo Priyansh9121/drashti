@@ -2,6 +2,9 @@ import { deviceMessage } from './feed-message';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, type ReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer as createSecureServer, type Server as SecureServer } from 'node:https';
+import type { Socket } from 'node:net';
+import { TLSSocket } from 'node:tls';
 import { basename } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
@@ -35,6 +38,7 @@ import {
   isLoopback,
   localInterfaceAddresses,
   originAllowed,
+  parseAuthority,
 } from './addresses';
 import { RateLimiter, WrongCodeLimiter } from './limits';
 import { MediaServing, sendFile } from './media-serving';
@@ -54,6 +58,13 @@ import { desktopRoutes } from './desktop-routes';
 import { engineForAlpha17Phone } from './phone-lower-third-motion';
 import { phoneRoutes } from './phone-routes';
 import { flowPagePng, flowRoutes } from './flow-routes';
+import {
+  TRUST_CERTIFICATE,
+  TRUST_CERTIFICATE_SAVED,
+  TRUST_PAGE,
+  trustCertificate,
+  trustPage,
+} from './trust-page';
 import {
   connectionSeats,
   PairedSeats,
@@ -95,7 +106,25 @@ export interface ServerOptions {
   chatFeeds?: number;
   /** Files phones add (Session 54): the uploads folder, inside the media folder. None are taken without it. */
   uploads?: { dir: string; mediaDir: string };
+  /** The secure address for Remote and Stage phones (alpha.28, phone-tls.ts), on a port of its own; none without it. */
+  secure?: SecureListen | null;
 }
+
+/**
+ * The secure address's listener (alpha.28): HTTPS and WSS, beside the plain one, with the same pages, checks, tokens
+ * and limits. The server certificate and its key, and the authority's PUBLIC certificate (what a phone downloads to
+ * trust): never the authority's key, which stays in the main process.
+ */
+export interface SecureListen {
+  port: number;
+  cert: string;
+  key: string;
+  authority: string;
+  /** SHA-256 of the authority's certificate, hexadecimal. */
+  fingerprint: string;
+}
+
+export type SecureStartResult = { ok: true; port: number } | { ok: false; message: string };
 
 export interface ServerHost {
   /** A device's request that the main process answers (it checks the device and kind again). */
@@ -119,7 +148,8 @@ export interface ServerHost {
   arrived?(file: ArrivedFile): void;
 }
 
-export type StartResult = { ok: true; port: number } | { ok: false; message: string };
+export type StartResult =
+  { ok: true; port: number; secure?: SecureStartResult | null } | { ok: false; message: string };
 
 /** Limits: requests, bodies, connections and how far a slow phone may fall behind. */
 const MAX_BODY = 16 * 1024;
@@ -347,6 +377,9 @@ function matchRoute(method: string, parts: readonly string[]): RouteMatch {
   return { found: false, method: otherMethod };
 }
 
+const SECURE_COULD_NOT =
+  'Drashti could not open its secure address for phones. The plain address still works.';
+
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
@@ -411,6 +444,9 @@ function readJson(req: IncomingMessage, maxBytes = MAX_BODY): Promise<Record<str
 
 export class NetworkServer {
   private server: Server | null = null;
+  /** The secure address's listener (alpha.28), and what it serves with. */
+  private secureServer: SecureServer | null = null;
+  private secure: SecureListen | null = null;
   private wss: WebSocketServer | null = null;
   private options: ServerOptions | null = null;
   private files = new Map<string, WebFile>();
@@ -513,17 +549,8 @@ export class NetworkServer {
     this.sockets = new PairedSeats<string>(connectionSeats(limits.total, limits.perAddress), () =>
       this.capacityBusy(),
     );
-    server.on('connection', (socket) => {
-      const key = socketSeat(socket);
-      const close = () => socket.destroy();
-      if (!this.sockets.add(key, socket.remoteAddress ?? '', close)) {
-        socket.destroy();
-        return;
-      }
-      // Its own place only: a new connection from the same peer port may hold the key by now (858-B).
-      socket.once('close', () => {
-        if (this.sockets.remove(key, close)) this.socketDevices.delete(key);
-      });
+    server.on('connection', (socket: Socket) => {
+      this.seat(socket);
     });
     const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FEED_MESSAGE, clientTracking: false });
     server.on('upgrade', (req, socket, head) => {
@@ -547,7 +574,104 @@ export class NetworkServer {
           this.beat();
         }, HEARTBEAT_MS);
         const address = server.address();
-        resolve({ ok: true, port: typeof address === 'object' && address ? address.port : options.port });
+        const port = typeof address === 'object' && address ? address.port : options.port;
+        if (!options.secure) {
+          resolve({ ok: true, port });
+          return;
+        }
+        void this.setSecure(options.secure).then((secure) => {
+          resolve({ ok: true, port, secure });
+        });
+      });
+    });
+  }
+
+  /** A connection, on either listener, takes its place (or is refused one) as every connection does. */
+  private seat(socket: Socket): void {
+    const key = socketSeat(socket);
+    const close = () => socket.destroy();
+    if (!this.sockets.add(key, socket.remoteAddress ?? '', close)) {
+      socket.destroy();
+      return;
+    }
+    // Its own place only: a new connection from the same peer port may hold the key by now (858-B).
+    socket.once('close', () => {
+      if (this.sockets.remove(key, close)) this.socketDevices.delete(key);
+    });
+  }
+
+  /**
+   * The secure address (alpha.28): listens on its port with this certificate, or, already listening, takes the new
+   * certificate for the next connection (a renewal: the connections open keep theirs). TLS 1.2 at least. The plain
+   * listener must be listening first; a secure one that cannot listen leaves the plain one as it is.
+   */
+  setSecure(secure: SecureListen): Promise<SecureStartResult> {
+    const options = this.options;
+    if (!this.server || !options) return Promise.resolve({ ok: false, message: SECURE_COULD_NOT });
+    // TLS 1.2 at least; a handshake gets 10 s (Node's own 120 would let a stalled one hold a place for 2 minutes).
+    const tls = {
+      cert: secure.cert,
+      key: secure.key,
+      minVersion: 'TLSv1.2' as const,
+      handshakeTimeout: 10_000,
+    };
+    const running = this.secureServer;
+    if (running) {
+      try {
+        running.setSecureContext({ cert: secure.cert, key: secure.key, minVersion: 'TLSv1.2' });
+      } catch {
+        return Promise.resolve({ ok: false, message: SECURE_COULD_NOT });
+      }
+      this.secure = { ...secure, port: this.securePort() };
+      return Promise.resolve({ ok: true, port: this.securePort() });
+    }
+    let server: SecureServer;
+    try {
+      server = createSecureServer(tls, (req, res) => {
+        this.onRequest(req, res);
+      });
+    } catch {
+      return Promise.resolve({ ok: false, message: SECURE_COULD_NOT });
+    }
+    server.headersTimeout = 10_000;
+    server.requestTimeout = 30_000;
+    server.keepAliveTimeout = 5000;
+    server.maxHeadersCount = 50;
+    // A phone that does not trust the certificate yet ends its handshake: nothing to log, nothing to answer.
+    server.on('tlsClientError', () => undefined);
+    server.on('connection', (socket: Socket) => {
+      // Off the local network: closed before any handshake (the plain address answers such a request 403).
+      if (!this.addressAllowed(socket.remoteAddress ?? '')) {
+        socket.destroy();
+        return;
+      }
+      this.seat(socket);
+    });
+    server.on('upgrade', (req, socket, head) => {
+      this.onUpgrade(req, socket, head);
+    });
+    return new Promise((resolve) => {
+      server.once('error', (error: NodeJS.ErrnoException) => {
+        this.host.log('warn', `The secure phone address did not start (${error.code ?? 'no code'})`);
+        resolve({
+          ok: false,
+          message:
+            error.code === 'EADDRINUSE'
+              ? `Port ${secure.port} (Drashti’s secure address) is in use by another program on this computer. Choose another port for Drashti, or close that program.`
+              : SECURE_COULD_NOT,
+        });
+      });
+      server.listen(secure.port, options.bind, () => {
+        if (!this.server) {
+          server.close();
+          resolve({ ok: false, message: SECURE_COULD_NOT });
+          return;
+        }
+        this.secureServer = server;
+        const address = server.address();
+        const port = typeof address === 'object' && address ? address.port : secure.port;
+        this.secure = { ...secure, port };
+        resolve({ ok: true, port });
       });
     });
   }
@@ -560,11 +684,20 @@ export class NetworkServer {
     for (const c of this.clients) this.bye(c, reason);
     const server = this.server;
     this.server = null;
+    const secureServer = this.secureServer;
+    this.secureServer = null;
+    this.secure = null;
+    const secureClosed = secureServer
+      ? new Promise<void>((resolve) => {
+          secureServer.close(() => resolve());
+          secureServer.closeAllConnections();
+        })
+      : Promise.resolve();
     this.wss = null;
     this.updateConnected();
     const filesClosed = [...this.pageFiles.values()];
     for (const stream of this.pageFiles.keys()) stream.destroy();
-    if (!server) return Promise.all(filesClosed).then(() => undefined);
+    if (!server) return Promise.all([secureClosed, ...filesClosed]).then(() => undefined);
     this.sockets.closeWaiting();
     const listenerClosed = new Promise<void>((resolve) => {
       server.close(() => {
@@ -575,7 +708,7 @@ export class NetworkServer {
       });
       server.closeAllConnections();
     });
-    return Promise.all([listenerClosed, ...filesClosed]).then(() => undefined);
+    return Promise.all([listenerClosed, secureClosed, ...filesClosed]).then(() => undefined);
   }
 
   /** The paired devices (replacing the list): one no longer there is cut off at once. */
@@ -698,14 +831,27 @@ export class NetworkServer {
     return typeof address === 'object' && address ? address.port : (this.options?.port ?? 0);
   }
 
+  private securePort(): number {
+    const address = this.secureServer?.address();
+    return typeof address === 'object' && address ? address.port : (this.secure?.port ?? 0);
+  }
+
+  /** Which address a request came to: the secure one (alpha.28) or the plain one. */
+  private scheme(req: IncomingMessage): 'https' | 'http' {
+    return req.socket instanceof TLSSocket ? 'https' : 'http';
+  }
+
   /** Why a request is refused before anything else, or null when it may go on. */
   private gate(req: IncomingMessage): { status: number; message: string } | null {
     const address = req.socket.remoteAddress ?? '';
     if (!this.addressAllowed(address))
       return { status: 403, message: 'Only devices on this local network can reach Drashti.' };
-    if (!hostAllowed(req.headers.host, this.port(), this.allowedNames()))
+    const scheme = this.scheme(req);
+    // Each listener's own port: a Host naming the other address's port is another address.
+    const port = scheme === 'https' ? this.securePort() : this.port();
+    if (!hostAllowed(req.headers.host, port, this.allowedNames(), scheme))
       return { status: 421, message: 'Open Drashti by this computer’s own address.' };
-    if (!originAllowed(req.headers.origin, req.headers.host))
+    if (!originAllowed(req.headers.origin, req.headers.host, scheme))
       return { status: 403, message: 'Requests from other web pages are refused.' };
     return null;
   }
@@ -758,7 +904,59 @@ export class NetworkServer {
       this.json(res, 503, { ok: false, message: PAIRED_SEATS_BUSY });
       return;
     }
+    if (path === TRUST_PAGE || path === TRUST_CERTIFICATE || path === TRUST_CERTIFICATE_SAVED) {
+      this.trust(req, res, path);
+      return;
+    }
     this.serveFile(req, res, path);
+  }
+
+  /**
+   * The trust guide and the authority's certificate (alpha.28, trust-page.ts), on either address: public, the same
+   * for everyone, and nothing of the show. Never a pairing code.
+   */
+  private trust(req: IncomingMessage, res: ServerResponse, path: string): void {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      this.json(res, 405, { ok: false, message: 'Only GET is served here.' });
+      return;
+    }
+    const secure = this.secure && this.secureServer ? this.secure : null;
+    if (path === TRUST_CERTIFICATE || path === TRUST_CERTIFICATE_SAVED) {
+      if (!secure) {
+        this.json(res, 404, { ok: false, message: 'There is no such page.' });
+        return;
+      }
+      const body = trustCertificate(secure.authority);
+      // An iPhone's Safari offers a certificate as a profile to install; Android keeps a plain download in Downloads.
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        ...(path === TRUST_CERTIFICATE
+          ? { 'Content-Type': 'application/x-x509-ca-cert' }
+          : {
+              'Content-Type': 'application/octet-stream',
+              'Content-Disposition': 'attachment; filename="drashti-phones.crt"',
+            }),
+        'Content-Length': body.length,
+        'Cache-Control': 'no-store',
+      });
+      res.end(body);
+      return;
+    }
+    const host = parseAuthority(req.headers.host ?? '')?.host ?? null;
+    const shown = host ? (host.includes(':') ? `[${host}]` : host) : null;
+    const page = trustPage(
+      secure?.authority ?? null,
+      secure && shown ? `https://${shown}:${this.securePort()}` : null,
+    );
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': Buffer.byteLength(page),
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    });
+    res.end(page);
   }
 
   /** A page taken out of Drashti: its one line, as 410 Gone, loading, running and following nothing (N13). */
@@ -799,9 +997,11 @@ export class NetworkServer {
     };
     if (file.type.startsWith('text/html')) {
       const host = req.headers.host ?? '';
+      // The feed at the page's own address: wss:// on the secure one (alpha.28), never ws:// there.
+      const feed = this.scheme(req) === 'https' ? 'wss' : 'ws';
       headers['Content-Security-Policy'] =
         `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; ` +
-        `font-src 'self' data:; connect-src 'self' ws://${host}; object-src 'none'; base-uri 'none'; ` +
+        `font-src 'self' data:; connect-src 'self' ${feed}://${host}; object-src 'none'; base-uri 'none'; ` +
         `form-action 'none'; frame-ancestors 'none'`;
     }
     res.writeHead(200, headers);

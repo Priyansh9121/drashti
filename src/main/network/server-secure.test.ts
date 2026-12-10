@@ -1,4 +1,6 @@
+import { X509Certificate } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { request as plainRequest } from 'node:http';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,8 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import type { DeviceAuth } from '../../shared/network-api';
 import { makeIdentity } from '../nodes/certificate';
+import { makeAuthority, makeServerCertificate, phoneNames } from './phone-tls';
 import { NetworkServer, type ServerHost } from './server';
 import { hashToken } from './tokens';
+import { WEB_PAGES } from './web-files';
 
 /*
  * alpha.28: Remote and Stage phones reach Drashti over HTTPS and the feed over WSS, on a second, secure port beside the
@@ -42,11 +46,11 @@ afterEach(async () => {
 // A certificate pinned below (no name check here: phone-tls.test.ts checks the names a phone sees).
 const identity = makeIdentity('Placeholder secure phones');
 
-async function start() {
+async function start(withSecure = true) {
   dir = mkdtempSync(join(tmpdir(), 'drashti-net-secure-'));
   mkdirSync(join(dir, 'web', 'assets'), { recursive: true });
-  for (const page of ['pair', 'remote', 'stage'])
-    writeFileSync(join(dir, 'web', `${page}.html`), `<!doctype html><title>${page}</title>`);
+  for (const [path, file] of Object.entries(WEB_PAGES))
+    writeFileSync(join(dir, 'web', file), `<!doctype html><title>${path.slice(1)}</title>`);
   server = new NetworkServer(host);
   const started = await server.start({
     port: 0,
@@ -55,13 +59,15 @@ async function start() {
     ffmpeg: null,
     previewDir: join(dir, 'previews'),
     localName: null,
-    secure: {
-      port: 0,
-      cert: identity.certPem,
-      key: identity.keyPem,
-      authority: identity.certPem,
-      fingerprint: identity.fingerprint,
-    },
+    secure: withSecure
+      ? {
+          port: 0,
+          cert: identity.certPem,
+          key: identity.keyPem,
+          authority: identity.certPem,
+          fingerprint: identity.fingerprint,
+        }
+      : null,
   });
   if (!started.ok) throw new Error(started.message);
   server.setDevices(devices);
@@ -73,6 +79,7 @@ function secureGet(
   port: number,
   path: string,
   headers: Record<string, string> = {},
+  ca: string = identity.certPem,
 ): Promise<{ status: number; body: string; headers: Record<string, string | string[] | undefined> }> {
   return new Promise((resolve, reject) => {
     const req = request(
@@ -80,7 +87,7 @@ function secureGet(
         host: '127.0.0.1',
         port,
         path,
-        ca: identity.certPem,
+        ca,
         checkServerIdentity: () => undefined,
         headers: { Host: `127.0.0.1:${port}`, ...headers },
       },
@@ -88,7 +95,11 @@ function secureGet(
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
         res.on('end', () => {
-          resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8'), headers: res.headers });
+          resolve({
+            status: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString('utf8'),
+            headers: res.headers,
+          });
         });
       },
     );
@@ -108,7 +119,9 @@ describe('Remote and Stage over HTTPS (alpha.28)', () => {
       expect(r.status, page).toBe(200);
       expect(r.body, page).toContain(`<title>${page.slice(1)}</title>`);
       // The page's feed is wss:// to the same address, never ws://.
-      expect(r.headers['content-security-policy'], page).toContain(`connect-src 'self' wss://127.0.0.1:${port};`);
+      expect(r.headers['content-security-policy'], page).toContain(
+        `connect-src 'self' wss://127.0.0.1:${port};`,
+      );
       expect(r.headers['content-security-policy'], page).not.toContain('ws://');
     }
     // The page's own origin is https://: its API calls pass; the plain origin's do not, on the secure port.
@@ -138,5 +151,86 @@ describe('Remote and Stage over HTTPS (alpha.28)', () => {
     });
     expect(welcome).toEqual({ type: 'welcome', device: { name: 'Placeholder tablet', kind: 'stage' } });
     ws.close();
+  });
+});
+
+function plainGet(
+  port: number,
+  path: string,
+): Promise<{ status: number; body: Buffer; headers: Record<string, string | string[] | undefined> }> {
+  return new Promise((resolve, reject) => {
+    const req = plainRequest(
+      { host: '127.0.0.1', port, path, headers: { Host: `127.0.0.1:${port}` } },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => {
+          resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers });
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+describe('the trust guide and the secure address’s own checks (alpha.28)', () => {
+  it('serves the guide and the authority’s certificate on the plain address, with no pairing code and no script', async () => {
+    const { plain, secure } = await start();
+    const port = secure?.ok ? secure.port : 0;
+    const page = await plainGet(plain, '/secure');
+    expect(page.status).toBe(200);
+    const html = page.body.toString('utf8');
+    expect(html).toContain('Get Drashti’s certificate');
+    expect(html).toContain('Certificate Trust Settings');
+    expect(html).toContain('CA certificate');
+    expect(html).toContain(`https://127.0.0.1:${port}`);
+    expect(html).not.toMatch(/<script|#c=/u);
+    expect(page.headers['content-security-policy']).toMatch(/^default-src 'none';/u);
+    const crt = await plainGet(plain, '/secure/drashti-phones.crt');
+    expect(crt.status).toBe(200);
+    expect(crt.headers['content-type']).toBe('application/x-x509-ca-cert');
+    // Exactly the authority's public certificate (DER), never a key.
+    expect(crt.body.equals(new X509Certificate(identity.certPem).raw)).toBe(true);
+    expect(crt.body.toString('latin1')).not.toContain('PRIVATE');
+    // Android's: the same certificate, as a file kept in Downloads.
+    const saved = await plainGet(plain, '/secure/drashti-phones-android.crt');
+    expect(saved.headers['content-type']).toBe('application/octet-stream');
+    expect(saved.headers['content-disposition']).toBe('attachment; filename="drashti-phones.crt"');
+    expect(saved.body.equals(crt.body)).toBe(true);
+    expect(html).toContain('href="/secure/drashti-phones.crt" data-for="apple"');
+    expect(html).toContain('href="/secure/drashti-phones-android.crt" download="drashti-phones.crt"');
+  });
+
+  it('with no secure address, the guide says it is not ready and there is no certificate to get', async () => {
+    const { plain, secure } = await start(false);
+    expect(secure).toBeUndefined();
+    const page = await plainGet(plain, '/secure');
+    expect(page.status).toBe(200);
+    expect(page.body.toString('utf8')).toContain('not ready');
+    expect((await plainGet(plain, '/secure/drashti-phones.crt')).status).toBe(404);
+  });
+
+  it('refuses a Host naming the plain port on the secure one, and takes a renewed certificate for the next connection', async () => {
+    const { plain, secure } = await start();
+    const port = secure?.ok ? secure.port : 0;
+    const wrong = await secureGet(port, '/remote', { Host: `127.0.0.1:${plain}` });
+    expect(wrong.status).toBe(421);
+    // Renewed (a new address, say): Drashti's own authority and a server certificate from it.
+    const authority = makeAuthority();
+    const renewed = makeServerCertificate(authority, phoneNames([], null));
+    const swapped = await server?.setSecure({
+      port,
+      cert: `${renewed.certPem}${authority.certPem}`,
+      key: renewed.keyPem,
+      authority: authority.certPem,
+      fingerprint: authority.fingerprint,
+    });
+    expect(swapped).toEqual({ ok: true, port });
+    const after = await secureGet(port, '/remote', { Accept: 'text/html' }, authority.certPem);
+    expect(after.status).toBe(200);
+    // The guide's certificate is the new authority's now.
+    const crt = await plainGet(plain, '/secure/drashti-phones.crt');
+    expect(crt.body.equals(new X509Certificate(authority.certPem).raw)).toBe(true);
   });
 });
