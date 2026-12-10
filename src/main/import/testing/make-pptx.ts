@@ -15,8 +15,13 @@ export interface TestPptxSlide {
   hidden?: boolean;
   /** The words come in with a fade (an entrance animation). */
   animated?: boolean;
-  /** With `animated`: the fade starts and ends smoothly (accel and decel), which Drashti's own motion only approximates. */
+  /** With `animated`: the fade starts and ends smoothly (accel and decel), played exactly by Drashti's own motion. */
   eased?: boolean;
+  /**
+   * With `animated`: the words come in word by word (p:iterate), which Drashti's own motion only approximates and
+   * leaves to PowerPoint's video.
+   */
+  wordByWord?: boolean;
   /** Moves on by itself after this long in the slide show (its transition's advTm; alpha.27 loop). */
   advanceMs?: number;
 }
@@ -54,6 +59,19 @@ const NOTES_MASTER = `${XML}<p:notesMaster ${NS}><p:cSld><p:spTree>${GROUP}</p:s
 const FADE_IN =
   '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="2"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="7" dur="500"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="2" grpId="0"/></p:bldLst></p:timing>';
 
+/** The words' fade in, as the slide asks for it. */
+function fadeIn(slide: TestPptxSlide): string {
+  let xml = FADE_IN;
+  if (slide.eased)
+    xml = xml.replace('nodeType="clickEffect"', 'accel="50000" decel="50000" nodeType="clickEffect"');
+  if (slide.wordByWord)
+    xml = xml.replace(
+      'nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst>',
+      'nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:iterate type="wd"><p:tmPct val="10000"/></p:iterate>',
+    );
+  return xml;
+}
+
 const paragraphs = (text: string) =>
   text
     .split('\n')
@@ -65,7 +83,7 @@ export type TestPptxShape = '16:9' | '4:3';
 const WIDTH: Record<TestPptxShape, number> = { '16:9': 12192000, '4:3': 9144000 };
 
 function slideXml(slide: TestPptxSlide, shape: TestPptxShape): string {
-  return `${XML}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${slide.color}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${GROUP}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Placeholder words"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="2743200"/><a:ext cx="${String(WIDTH[shape] - 2 * 914400)}" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="4000" dirty="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>${slide.font ? `<a:latin typeface="${escape(slide.font).replace(/"/gu, '&quot;')}"/>` : ''}</a:rPr><a:t>${escape(slide.text)}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${slide.advanceMs === undefined ? '' : `<p:transition advTm="${String(slide.advanceMs)}"/>`}${slide.animated ? (slide.eased ? FADE_IN.replace('nodeType="clickEffect"', 'accel="50000" decel="50000" nodeType="clickEffect"') : FADE_IN) : ''}</p:sld>`;
+  return `${XML}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${slide.color}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${GROUP}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Placeholder words"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="2743200"/><a:ext cx="${String(WIDTH[shape] - 2 * 914400)}" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="4000" dirty="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>${slide.font ? `<a:latin typeface="${escape(slide.font).replace(/"/gu, '&quot;')}"/>` : ''}</a:rPr><a:t>${escape(slide.text)}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${slide.advanceMs === undefined ? '' : `<p:transition advTm="${String(slide.advanceMs)}"/>`}${slide.animated ? fadeIn(slide) : ''}</p:sld>`;
 }
 
 function notesXml(notes: string): string {

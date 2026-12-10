@@ -78,7 +78,7 @@ async function importDeck(slides: TestPptxSlide[]) {
 describe('a .pptx on a Mac comes in by Drashti’s own reading, with no other app opened', () => {
   it('plays a deck whose motion it only approximates itself: no movie, no PDF', async () => {
     const item = await importDeck([
-      { color: '203040', text: 'Placeholder eased words', animated: true, eased: true },
+      { color: '203040', text: 'Placeholder word-by-word words', animated: true, wordByWord: true },
       { color: '402030', text: 'Placeholder still words' },
     ]);
     expect(bake).not.toHaveBeenCalled();

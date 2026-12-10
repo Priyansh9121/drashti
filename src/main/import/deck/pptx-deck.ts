@@ -766,9 +766,6 @@ function matchesVisibilitySet(
   return phase === 'out' && value === 'hidden' && (clock.start === end || clock.end === end);
 }
 
-/** The effects whose smooth start and end were compared with PowerPoint's own movie (runs 1 and 2, 13 Nov 2026). */
-const EASED_AS_POWERPOINT: ReadonlySet<DeckEffect['kind']> = new Set(['fly', 'float', 'grow-shrink']);
-
 function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedule: NativeSchedule): void {
   const behaviours = [
     ...(VISUAL_BEHAVIOURS.has(node.name) ? [node] : []),
@@ -829,11 +826,11 @@ function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedul
     partial ||
     background ||
     paragraphs ||
+    // A smooth start or end (accel, decel) is the timing node's own clock (ECMA-376 p:cTn): every behaviour under it
+    // runs on the same smoothed time, whatever the effect, as Drashti plays it (shared/deck-motion.ts, smoothedProgress:
+    // PowerPoint's half-cosine ramps, compared with its movie for a Fly, a Float and a Grow/Shrink on 13 Nov 2026;
+    // alpha.28's run 7 compares a Fade, a Grow/Shrink and a Wipe so eased).
     !ease ||
-    // A smooth start or end is played with PowerPoint's own ramps (shared/deck-motion.ts, smoothedProgress), compared
-    // with its movie for a Fly, a Float and a Grow/Shrink (13 Nov 2026, runs 1 and 2); any other effect so eased keeps
-    // PowerPoint's video until its own is.
-    ((ease[0] > 0 || ease[1] > 0) && !EASED_AS_POWERPOINT.has(look.kind)) ||
     durationMs < 0 ||
     (durationMs === 0 && look.kind !== 'appear') ||
     behaviours.some(

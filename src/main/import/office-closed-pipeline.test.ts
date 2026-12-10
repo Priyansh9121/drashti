@@ -103,10 +103,10 @@ async function importDeck(slides: TestPptxSlide[]) {
 }
 
 describe('after macOS keeps Drashti out of PowerPoint’s folder, Keynote is not tried', () => {
-  // Eased, so its movie is asked for (an effect Drashti plays exactly itself needs none).
+  // Built word by word, so its movie is asked for (an effect Drashti plays exactly itself needs none).
   it('for the movie of a deck that moves: Drashti’s own reading plays it, with the plain line', async () => {
     const { item } = await importDeck([
-      { color: '203040', text: 'Placeholder moving words', animated: true, eased: true },
+      { color: '203040', text: 'Placeholder moving words', animated: true, wordByWord: true },
       { color: '402030', text: 'Placeholder still words' },
     ]);
     expect(bake.mock.calls.map(([baker]) => baker)).toEqual(['powerpoint']);
