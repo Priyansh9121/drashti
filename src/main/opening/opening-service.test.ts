@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mediaUrl } from '../../shared/media';
-import { OPENING_DEFAULT_PHOTO_URL, openingPhotoUrl, openingSoundUrl } from '../../shared/opening';
+import {
+  OPENING_DEFAULT_MOTION_URL,
+  OPENING_DEFAULT_PHOTO_URL,
+  openingPhotoUrl,
+  openingSoundUrl,
+} from '../../shared/opening';
 import { openingCopyPath, openingSoundPath } from './opening-files';
 import { type OpeningServiceDeps, OpeningService } from './opening-service';
 
@@ -72,6 +77,8 @@ function service(
     boot?: Partial<OpeningServiceDeps['boot']>;
     /** Whether the default photo's file is there (it is, unless a test says not). */
     defaultPhoto?: boolean;
+    /** Whether the default photo's push-in clip is there (alpha.28; it is not, unless a test says so). */
+    defaultMotion?: boolean;
   } = {},
 ) {
   const store = new Map<string, unknown>();
@@ -104,6 +111,7 @@ function service(
     },
     hasCopy: (sha) => copies.has(sha),
     defaultPhoto: () => o.defaultPhoto ?? true,
+    defaultMotion: () => o.defaultMotion ?? false,
     mediaDir: dir,
     welcome: () => welcome,
     importPhotos: (paths) => {
@@ -199,6 +207,14 @@ describe('as Drashti starts', () => {
     const gone = service({ kept: { photo: 'gone-1', sound: keptSound() } });
     expect(gone.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
     expect(gone.lines).toEqual(['Opening: plays (the default photo; its photo is no longer in Media)']);
+  });
+
+  it('the default photo with its push-in clip there (alpha.28): the clip with it, said; never with the mandir’s photo or the lamp', () => {
+    const s = service({ defaultMotion: true });
+    expect(s.opening.atStart(START)).toEqual({ ...DEFAULT_PHOTO, motion: OPENING_DEFAULT_MOTION_URL });
+    expect(s.lines).toEqual(['Opening: plays (the default photo, with its push-in)']);
+    const lamp = service({ defaultPhoto: false, defaultMotion: true });
+    expect(lamp.opening.atStart(START)).toEqual({ photo: null });
   });
 
   it('reads alpha.15’s several photos and lines as its first photo, with no words', () => {

@@ -161,23 +161,36 @@ export interface OpeningPlan {
   unseen?: boolean;
   /** Drashti's default photo, nothing being chosen: shown whole, and never with a sound. */
   defaultPhoto?: boolean;
+  /**
+   * The default photo's push-in (alpha.28, the owner's pick of 10 Dec 2026): a two-second clip made from that photo
+   * alone, its first frame the photo exactly, which plays in the photo's place with motion on (OpeningPlayer.tsx). Only
+   * with the default photo, and only when its file is there.
+   */
+  motion?: string;
 }
 
 /** Drashti's default photo, as the operator window asks for it (main/opening/opening-photo.ts says where it is). */
 export const OPENING_DEFAULT_PHOTO_URL = `${MEDIA_SCHEME}://opening-default/photo`;
+/** The default photo's push-in clip (alpha.28), beside the photo (main/opening/opening-photo.ts). */
+export const OPENING_DEFAULT_MOTION_URL = `${MEDIA_SCHEME}://opening-default/motion`;
 
 /**
  * What plays: the mandir's photo (its URL), with the pack's sound when there is one; with no photo (nothing chosen, or
  * the chosen one gone from Media), Drashti's default photo alone and never a sound (the owner, 11 Nov 2026); its file
- * missing (`defaultPhoto` false), the lamp alone.
+ * missing (`defaultPhoto` false), the lamp alone. The default photo's push-in clip (alpha.28) goes with the default
+ * photo alone, when its file is there (`motion`).
  */
 export function openingPlanOf(
   photo: string | null,
   sound: string | null,
   defaultPhoto: boolean,
+  motion = false,
 ): OpeningPlan {
   if (photo !== null) return sound ? { photo, sound } : { photo };
-  return defaultPhoto ? { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true } : { photo: null };
+  if (!defaultPhoto) return { photo: null };
+  return motion
+    ? { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true, motion: OPENING_DEFAULT_MOTION_URL }
+    : { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true };
 }
 
 /** How it ended, for the log: by itself, or a key, a click or a tap. */
@@ -233,6 +246,8 @@ export interface OpeningView {
   photo: { mediaId: string; name: string; ready: boolean; gone: boolean } | null;
   sound: { name: string; url: string } | null;
   defaultPhoto: boolean;
+  /** The default photo's push-in clip is there (alpha.28): File › Opening…'s preview plays it too. */
+  defaultMotion?: boolean;
 }
 
 export type OpeningResult = { ok: true; view: OpeningView } | { ok: false; message: string };

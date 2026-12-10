@@ -41,6 +41,7 @@ function planOf(view: OpeningView): OpeningPlan {
     photo && !photo.gone ? (photo.ready ? openingPhotoUrl(photo.mediaId) : mediaUrl(photo.mediaId)) : null,
     view.sound?.url ?? null,
     view.defaultPhoto,
+    view.defaultMotion === true,
   );
 }
 

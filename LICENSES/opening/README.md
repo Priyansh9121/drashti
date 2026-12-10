@@ -4,8 +4,11 @@ Drashti's default opening photo is **a photograph of Swamishri**, by **BAPS**. I
 
 It is built into Drashti by the owner's decision of 5 November 2026: an exception, for this one photo only, to the project's rule that no darshan pictures go into the repository, made knowing the repository is public. Drashti's tests never show it: every Drashti a test starts shows a placeholder picture the test run makes instead (`tests/e2e/opening-photo.ts`).
 
-| What                                                 | Where it came from | Licence                                                                                  |
-| ---------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
-| The default opening photo, a photograph of Swamishri | BAPS               | BAPS's photograph, under no open licence; built in by the owner's decision of 5 Nov 2026 |
+| What                                                      | Where it came from                                    | Licence                                                                                                            |
+| --------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| The default opening photo, a photograph of Swamishri      | BAPS                                                  | BAPS's photograph, under no open licence; built in by the owner's decision of 5 Nov 2026                           |
+| Its push-in clip, `resources/opening/default-motion.webm` | Made from the photo in Blender for Drashti (alpha.28) | The photograph's own terms: it is the photo, moved, and nothing added; built in by the owner's pick of 10 Dec 2026 |
 
 The photograph is BAPS's, credited to BAPS here and in the README. It is not Drashti's own, and is under no open licence and not under Drashti's own terms.
+
+The push-in clip (`resources/opening/default-motion.webm`, alpha.28) is the same photograph, set on a hand-made depth map in Blender and filmed with a slow camera move for two seconds. Its first frame is the photo exactly. Nothing is drawn or added to the photo, so it is under the photograph's own terms. The opening plays it in the photo's place, with motion on, and only with this photo (`src/renderer/src/opening/OpeningPlayer.tsx`).

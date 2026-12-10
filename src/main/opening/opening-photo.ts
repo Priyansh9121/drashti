@@ -17,6 +17,14 @@ import { dirname, join } from 'node:path';
 
 /** The photo's file, in its folder. */
 export const OPENING_PHOTO_FILE = 'default.jpg';
+/**
+ * The default photo's push-in clip (alpha.28, the owner's pick of 10 Dec 2026): two seconds made from the photo in
+ * Blender (a 2.5D push-in, its first frame the photo exactly), beside it in the same folder. A test's own picture has
+ * none unless the test puts one beside it. Its file missing, the photo zooms as before.
+ */
+export const OPENING_MOTION_FILE = 'default-motion.webm';
+/** The clip's most bytes, as shipped. */
+export const OPENING_MOTION_MAX_BYTES = 1024 * 1024;
 
 /** Where the photo is: its file, and the folder it must be inside. */
 export interface OpeningPhotoPlace {
@@ -39,7 +47,12 @@ export function openingPhotoPlace(p: {
   return { dir, file: join(dir, OPENING_PHOTO_FILE) };
 }
 
-/** Whether the photo is there (a file, not a folder). */
+/** Where the push-in clip is: beside the photo, or nowhere when there is no photo. */
+export function openingMotionPlace(place: OpeningPhotoPlace | null): OpeningPhotoPlace | null {
+  return place ? { dir: place.dir, file: join(place.dir, OPENING_MOTION_FILE) } : null;
+}
+
+/** Whether the photo (or its clip) is there (a file, not a folder). */
 export function openingPhotoThere(place: OpeningPhotoPlace | null): boolean {
   if (!place) return false;
   try {
