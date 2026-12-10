@@ -1,6 +1,6 @@
 # Drashti on your phone or iPad: a guide for presenters
 
-This guide describes **1.0.0-alpha.27**. A phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF. Since alpha.23 everything else is done on Drashti's computer.
+This guide describes **1.0.0-alpha.28**. A phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF. Since alpha.23 everything else is done on Drashti's computer.
 
 Live captions are **Trial** and start off. They can slow the screens while on. Ask the operator about a slowdown. The switch is on the Drashti computer.
 

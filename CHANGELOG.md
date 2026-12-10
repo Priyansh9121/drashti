@@ -2,22 +2,21 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## Unreleased
+## 1.0.0-alpha.28 (11 Dec 2026)
 
 - Not yet tried on real show hardware; please test before a live event.
-- LIVE: while a tool runs, the running tools' empty places show their tools' icons, faint, so the lit ones read as one row; nothing moves as a tool starts or stops.
-- In a 1024 px wide window, Picture in Picture and Lower Thirds along the bottom show a short name on one line, "Picture" and "Thirds", instead of two small lines; their tooltips keep the whole name.
-- Picture in Picture: a box in a corner keeps clear of messages, moving up as one comes across the bottom of the screens and back down as it goes, as a lower third does; with a lower third up, a box in a top corner moves down clear of messages along the top. A box you dragged stays put.
-- Stage screens: in a video's last seconds, captions at the top start below "Video ends in", so that line no longer hides their first.
-- Stream: End stream waits up to 30 seconds for the stream's last seconds to go out to each place, saying "Finishing the recording…" with Stop waiting to end it at once; before, a slow place was cut about 3 seconds after the encoder caught up, losing the end of the sabha.
-- Playlists: the chosen playlist's name has the whole row; its Rename and Delete show under the pointer or with the keyboard on it.
-- Chat: a message's Delete is always there, faint, and brighter under the pointer or the keyboard, so NVDA and JAWS read out only what can be seen.
-- Screens: a hall screen whose video plays on while its drawing pauses on a slow computer is restarted only if it is still behind at a second check, about 5 seconds after the change, not 3, so a short pause no longer blinks the hall. A screen that crashes or goes silent restarts as quickly as before.
-- Words: a sentence that ends on a menu's name ends with its "…", no extra full stop (Help › Report a Problem…, File › Restore Library…), in the window, the manual and the guides.
-- For the access list's owner: its page for a list not yet set up now ends "Drashti › Set up…" with no extra full stop. No paste just for this: it comes with the next time you paste the script for another reason (access-setup.md, section 11).
-- Mac with one display: if a show screen covers Drashti's window at start, the opening waits until the window is uncovered (a minute at most), then plays with its sound. The opening's sound no longer waits on the computer's video and sound players.
-- Known issue: on a slower computer a video can stand still about a second after a 15-second jump, then play a little fast until back in step. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is still unsettled.
-- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run on briefly once hidden; with one display, if a show screen covers Drashti's window at start, the opening's sound can stay silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer, two screens showing the same 4K video can be a moment apart after a jump, until the slower one catches up.
+- Picture in Picture: a box in a corner moves clear of messages, up as one crosses the bottom and back as it goes, and down clear of those along the top over a lower third. A box you dragged stays put.
+- Stage screens: in a video's last seconds, top captions start below "Video ends in".
+- End stream waits up to 30 s for the last seconds to reach each place, saying "Finishing the recording…" with Stop waiting; before, a slow place could lose the end of the sabha.
+- Hall screens: a cut to a video held still keeps the picture before until the new one is on screen (2 s at most), so no black between. A screen whose drawing pauses on a slow computer while its video plays is restarted only if still behind at a second check, about 5 s on; a crashed or silent one restarts at once, as before.
+- Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s, so a 15 s jump in one stands still far less on a slower computer.
+- LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
+- Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
+- Chat: a message's Delete is always there, faint, brighter under the pointer or the keyboard, so screen readers read only what is seen.
+- Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.
+- Words: a sentence ending on a menu's name ends with its "…", no extra full stop, in the window, the manual and the guides. The access list's page for a list not yet set up changes too, with its next paste made for another reason (access-setup.md, section 11).
+- Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
+- Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden; with one display, a show screen covering Drashti's window at start can leave the opening silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.
 - Known issue: Remote and Stage phones use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
 - The alpha.25 backup (drashti.sqlite.v94.bak, unchanged) may still hold a stream key once saved in an address.
 
