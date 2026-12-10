@@ -37,6 +37,10 @@ import { testFfmpeg } from './stream-helpers';
  * PowerPoint is the tests' stand-in, its movie as big as PowerPoint's own (1080 lines), unless
  * DRASHTI_IMPORT_TIMING_REAL=1: this Mac's own PowerPoint (DRASHTI_IMPORT_TIMING_APP=keynote: Keynote), which opens on
  * the screen for a moment, so only with the owner told first; then only the decks are imported.
+ *
+ * alpha.28 (the owner, 10 Dec 2026: "when i IMPORT VERY heavy PPT, it takes a lot of time. i want faster"): the same
+ * decks again, drawn and played by Drashti's own reading with no app asked at all, as a .pptx now always comes in on a
+ * Mac (main/import/deck-converters.ts, ownReadingOnly): the rows named "own reading".
  */
 
 const asked =
@@ -64,6 +68,8 @@ interface Placeholder {
   name: string;
   kind: 'deck' | 'pdf';
   count: number;
+  /** alpha.28: drawn and played by Drashti's own reading, with no app (and no stand-in) asked. */
+  own?: boolean;
 }
 const PLACEHOLDERS: Placeholder[] = [
   { name: 'Placeholder deck 6', kind: 'deck', count: 6 },
@@ -71,6 +77,9 @@ const PLACEHOLDERS: Placeholder[] = [
   { name: 'Placeholder deck 60', kind: 'deck', count: 60 },
   { name: 'Placeholder PDF 10', kind: 'pdf', count: 10 },
   { name: 'Placeholder PDF 100', kind: 'pdf', count: 100 },
+  { name: 'Placeholder deck 6 own reading', kind: 'deck', count: 6, own: true },
+  { name: 'Placeholder deck 30 own reading', kind: 'deck', count: 30, own: true },
+  { name: 'Placeholder deck 60 own reading', kind: 'deck', count: 60, own: true },
 ];
 
 interface Row {
@@ -184,13 +193,16 @@ for (const p of PLACEHOLDERS.filter((x) => !real || x.kind === 'deck')) {
     test.setTimeout(40 * 60_000);
     const file = made(p);
     const fileName = file.split(/[\\/]/u).pop() ?? '';
-    const env: Record<string, string> = real
-      ? { DRASHTI_TEST_DECK_APPS: realApp }
-      : {
-          DRASHTI_TEST_DECK_BAKER: '1',
-          DRASHTI_TEST_DECK_CONVERTER: '1',
-          DRASHTI_TEST_DECK_BAKER_LINES: '1080',
-        };
+    // Own reading: as if no Keynote or PowerPoint were here, the way a .pptx comes in on a Mac whatever is installed.
+    const env: Record<string, string> = p.own
+      ? { DRASHTI_TEST_NO_CONVERTER: '1' }
+      : real
+        ? { DRASHTI_TEST_DECK_APPS: realApp }
+        : {
+            DRASHTI_TEST_DECK_BAKER: '1',
+            DRASHTI_TEST_DECK_CONVERTER: '1',
+            DRASHTI_TEST_DECK_BAKER_LINES: '1080',
+          };
     const { app, userData } = await launchApp(env);
     try {
       const win = await operatorPage(app);
