@@ -7,6 +7,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Not yet tried on real show hardware; please test before a live event.
 - Picture in Picture: a box in a corner keeps clear of messages, moving up as one comes across the bottom of the screens and back down as it goes, as a lower third does; with a lower third up, a box in a top corner moves down clear of messages along the top. A box you dragged stays put.
 - Stage screens: in a video's last seconds, captions at the top start below "Video ends in", so that line no longer hides their first.
+- Stream: End stream waits up to 30 seconds for the stream's last seconds to go out to each place, saying "Finishing the recording…" with Stop waiting to end it at once; before, a slow place was cut about 3 seconds after the encoder caught up, losing the end of the sabha.
 - Chat: a message's Delete is always there, faint, and brighter under the pointer or the keyboard, so NVDA and JAWS read out only what can be seen.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until the window is uncovered (a minute at most), then plays with its sound. The opening's sound no longer waits on the computer's video and sound players.
 - Known issue: on a slower computer a video can stand still about a second after a 15-second jump, then play a little fast until back in step. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is still unsettled.

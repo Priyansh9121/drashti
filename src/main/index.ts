@@ -10141,6 +10141,7 @@ function start(): void {
       warn: (line) => log.warn(line),
     });
   });
+  handle(IPC.stream.stopWaiting, (e) => (fromOperator(e) ? streaming.stopWaiting() : notOperator));
   handle(IPC.stream.startRecording, (e) => (fromOperator(e) ? streaming.startRecording() : notOperator));
   handle(IPC.stream.startSoundRecording, (e) =>
     fromOperator(e) ? streaming.startSoundRecording() : notOperator,

@@ -40,6 +40,7 @@ describe('a stream request that fails in Main says which button did not work (O2
     expect(STREAM_FAILED).toEqual({
       goLive: 'Go live did not work. Try Go live again.',
       end: 'End the stream did not work. Try End the stream again.',
+      stopWaiting: 'Stop waiting did not work. Try Stop waiting again.',
       layout: 'Changing what the stream shows did not work. Choose it again.',
       inputs: 'Changing the camera or sound input did not work. Choose it again.',
       saveProfile: 'Save profile did not work. Try Save profile again.',

@@ -42,8 +42,9 @@ When the stream starts following a show already running, the current picture is 
 **How:**
 
 1. Press **End the stream…**, then **End the stream**.
-2. ON AIR goes from the header.
-3. End the broadcast in YouTube Studio too, unless Drashti scheduled it (then it ends there by itself).
+2. The panel says **Finishing the recording…** while the stream's last seconds still go out, for up to 30 seconds on a slow computer or connection. **Stop waiting** ends it at once, without them.
+3. ON AIR goes from the header.
+4. End the broadcast in YouTube Studio too, unless Drashti scheduled it (then it ends there by itself).
 
 ![The Stream panel on air and recording](../screenshots/stream-panel.png)
 

@@ -50,6 +50,9 @@ port.on('message', (event) => {
     case 'endLive':
       pipeline.endLive(message.id);
       return;
+    case 'stopWaiting':
+      pipeline.stopWaiting();
+      return;
     case 'record':
       pipeline.record(message.file, message.keepFreeBytes, message.partBytes);
       return;

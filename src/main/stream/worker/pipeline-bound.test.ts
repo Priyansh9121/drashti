@@ -9,7 +9,7 @@ import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
 import { MkvWriter } from './mkv';
 import { partFile, STOP_EXIT_MS, STOP_KILL_MS, STOP_TERM_MS, StreamPipeline } from './pipeline';
-import type { WorkerStatus } from './protocol';
+import { DRAIN_MS, type WorkerStatus } from './protocol';
 
 /*
  * A place that is not on air 30 s after its try started is let go and connects again (S02, n-a27-connecting.md,
@@ -524,7 +524,7 @@ describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or
     expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
   });
 
-  it('kills a try let go when the encoder starts again, or when the stream ends, once it ignores SIGTERM for 3 s', async () => {
+  it('kills a try let go when the encoder starts again (asked 3 s on) or when the stream ends (asked at DRAIN_MS: the owner’s 30 s for its last seconds), once it ignores SIGTERM for 3 s', async () => {
     for (const how of ['the encoder starts again', 'the stream ends'] as const) {
       const run = await goLive();
       await keyframe(run.encoders()[0]);
@@ -535,7 +535,11 @@ describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or
       else run.p.endLive();
       await turn();
       expect(run.try(1, 0).stdin.writableEnded, how).toBe(true);
-      await run.wait(3000);
+      // End lets a place on air finish sending what it has, up to DRAIN_MS (the owner's ruling of 10 Dec 2026).
+      const asked = how === 'the stream ends' ? DRAIN_MS : 3000;
+      await run.wait(asked - 1);
+      expect(signals, how).toEqual([]);
+      await run.wait(1);
       expect(signals, how).toEqual(['SIGTERM']);
       await run.wait(3000);
       expect(signals, how).toEqual(['SIGTERM', 'SIGKILL']);

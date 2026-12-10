@@ -1082,6 +1082,8 @@ export interface DrashtiBridge {
     removeKey(id: string, place?: string): Promise<StreamProfilesResult>;
     goLive(confirm: { confirmed: true }): Promise<StreamResult>;
     end(confirm: { confirmed: true }): Promise<StreamResult>;
+    /** While End lets the places take the stream's last seconds: stop waiting, and end it now (the owner, 10 Dec 2026). */
+    stopWaiting(): Promise<StreamResult>;
     startRecording(): Promise<StreamResult>;
     startSoundRecording(): Promise<StreamResult>;
     stopRecording(): Promise<StreamResult>;

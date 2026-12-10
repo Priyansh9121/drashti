@@ -1259,6 +1259,8 @@ export const IPC = {
     /** Public: the window must say the operator confirmed. */
     goLive: 'stream:go-live',
     end: 'stream:end',
+    /** End's wait for the places to take the stream's last seconds is cut now (the owner, 10 Dec 2026). */
+    stopWaiting: 'stream:stop-waiting',
     startRecording: 'stream:start-recording',
     startSoundRecording: 'stream:start-sound-recording',
     stopRecording: 'stream:stop-recording',
@@ -2267,6 +2269,7 @@ export interface InvokeContract {
   [IPC.stream.removeKey]: { args: [id: string, place?: string]; result: StreamProfilesResult };
   [IPC.stream.goLive]: { args: [confirm: { confirmed: true }]; result: StreamResult };
   [IPC.stream.end]: { args: [confirm: { confirmed: true }]; result: StreamResult };
+  [IPC.stream.stopWaiting]: { args: []; result: StreamResult };
   [IPC.stream.startRecording]: { args: []; result: StreamResult };
   [IPC.stream.startSoundRecording]: { args: []; result: StreamResult };
   [IPC.stream.stopRecording]: { args: []; result: StreamResult };

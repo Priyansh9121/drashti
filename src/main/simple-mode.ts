@@ -181,6 +181,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.stream.removeKey,
   IPC.stream.goLive,
   IPC.stream.end,
+  IPC.stream.stopWaiting,
   IPC.stream.pickFolder,
   // Video out (x30): turned on, off or named in Pro Mode only (it keeps sending in Simple Mode).
   IPC.stream.setVideoOut,
