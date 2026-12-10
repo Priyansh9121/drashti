@@ -83,7 +83,9 @@ const swapUsage = (): Promise<string> =>
 export async function startBeats(app: ElectronApplication, pages: [string, Page][]): Promise<Beats> {
   const t0 = Date.now();
   const args = { t0, beat: BEAT_MS, late: LATE_MS, gap: FRAME_GAP_MS, cap: CAP, cpuEvery: CPU_EVERY_MS };
-  await app.evaluate(({ app: a, webContents }, o) => {
+  await app.evaluate(async ({ app: a, webContents }, o) => {
+    // Main's own turn before its Node timers start: never inside the call (a24-nature-hang, e2e-main-evaluate.test.ts).
+    await new Promise<void>((resolve) => setImmediate(resolve));
     const owners = new Map<number, string>();
     for (const w of webContents.getAllWebContents()) {
       const url = w
@@ -193,7 +195,9 @@ export async function stopBeats(b: Beats) {
   clearInterval(b.runnerTimer);
   clearInterval(b.vmTimer);
   const windowMs = Date.now() - b.t0;
-  const main: MainBeat | null = await b.app.evaluate(() => {
+  const main: MainBeat | null = await b.app.evaluate(async () => {
+    // Main's own turn before its Node timers stop: never inside the call (a24-nature-hang, e2e-main-evaluate.test.ts).
+    await new Promise<void>((resolve) => setImmediate(resolve));
     const s = (globalThis as unknown as { a28Beat?: MainBeat & { timers: NodeJS.Timeout[] } }).a28Beat;
     if (!s) return null;
     for (const t of s.timers) clearInterval(t);
