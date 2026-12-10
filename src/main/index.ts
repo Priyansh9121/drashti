@@ -384,6 +384,8 @@ import { AUDIO_PARTITION, createAudioWindow } from './windows/audio-window';
 import { createPicturesWindow } from './pictures/pictures-window';
 import { createSharpenWindow, pictureWorkerPriority } from './pictures/sharpen-window';
 import { PdfPictures, pictureSize } from './pictures/pdf-pictures';
+import { quickLookPictures } from './pictures/quicklook-pictures';
+import { drawQuickLookSlides } from './pictures/quicklook-window';
 import { FLOW_PAGE_ROOM, SabhaFlowStore } from './sabha-flow/sabha-flow-store';
 import { sourceReader } from './documents/source-reader';
 import { SourceReaderQueue } from './documents/source-reader-queue';
@@ -5713,6 +5715,23 @@ function start(): void {
       standInHold: packaged() ? null : (sw('DRASHTI_TEST_DECK_BAKER_HOLD') ?? null),
     },
     drawPdf: (pdf, outDir, signal, readPageText) => pdfPictures.draw(pdf, outDir, signal, readPageText),
+    // alpha.28 (the owner: "any time ppt or pdf opens, no other apps should open"): a .ppt or a .key on a Mac drawn by
+    // macOS's Quick Look, its page shown in a window with no script, PowerPoint and Keynote never opened.
+    ...(process.platform === 'darwin'
+      ? {
+          quickLookPictures: (file: string, outDir: string, signal: AbortSignal) =>
+            quickLookPictures(
+              file,
+              outDir,
+              {
+                drawPdf: (pdf, out) => pdfPictures.draw(pdf, out, signal),
+                drawSlides: drawQuickLookSlides,
+                canvas: pictureSize(screenRepo.allScreens(), screenRepo.firstGroup('audience')),
+              },
+              signal,
+            ),
+        }
+      : {}),
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
     // A deck with its animations where this computer's setting says so (Session 54, C2 and its review). Tests only
     // (never a packaged Drashti): a stand-in makes its movie, or (with the stand-ins or no converter above) no

@@ -10,7 +10,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - End stream waits up to 30 s for the last seconds to reach each place, saying "Finishing the recording…" with Stop waiting; before, a slow place could lose the end of the sabha.
 - Hall screens: a cut to a video held still keeps the picture before until the new one is on screen (2 s at most), so no black between. A screen whose drawing pauses on a slow computer while its video plays is restarted only if still behind at a second check, about 5 s on; a crashed or silent one restarts at once, as before.
-- Decks on a Mac: a PowerPoint (.pptx) deck comes in by Drashti's own drawing, at once, and PowerPoint and Keynote never open; before, they could open and wait on a question nobody saw.
+- Decks on a Mac: a .pptx comes in by Drashti's own drawing, at once, and a .ppt or Keynote file by macOS's own preview. PowerPoint and Keynote never open; before, they could open and wait on a question nobody saw.
 - Decks on a Mac: where macOS keeps Drashti out of PowerPoint's folder, the import says so plainly and opens neither PowerPoint nor Keynote.
 - Decks: a Fade, Wipe, Split or Zoom with a smooth start or end, and an emphasis that goes and comes back, play on PowerPoint's own clock, no longer as the closest effect.
 - Decks: when a deck's video is slow to start on a screen, LIVE says "Starting on the screen …" under it until that screen really shows it.

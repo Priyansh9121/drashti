@@ -30,6 +30,9 @@ vi.mock('./deck-converters', async (original) => {
     findConverters: () => Promise.resolve({ keynote: true, powerpoint: false }),
     convertersFor: (...[source, _platform, has]: Parameters<typeof Converters.convertersFor>) =>
       actual.convertersFor(source, 'darwin', has),
+    // Keynote's own path, as it is where Quick Look does not draw the file (alpha.28: a Mac's imports use Quick Look,
+    // quicklook-pipeline.test.ts): the same on every runner.
+    ownReadingOnly: () => false,
     convertToPdf: convert,
   };
 });

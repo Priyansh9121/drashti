@@ -69,10 +69,11 @@ export function convertersFor(
 /** What to do when nothing here can save the file as PDF, said plainly. */
 /**
  * alpha.28 (the owner, 10 Dec 2026: "any time ppt or pdf opens, no other apps should open"): whether a deck of this
- * kind is drawn and played by Drashti's own reading only, with no PowerPoint or Keynote opened at import.
+ * kind is drawn and played by Drashti's own reading (a .pptx) or drawn by macOS's Quick Look (a .ppt or a .key) only,
+ * with no PowerPoint or Keynote opened at import.
  */
 export function ownReadingOnly(source: PictureSource, platform: NodeJS.Platform): boolean {
-  return platform === 'darwin' && source === 'pptx';
+  return platform === 'darwin' && (source === 'pptx' || source === 'ppt' || source === 'key');
 }
 
 export function noConverterMessage(source: PictureSource): string {

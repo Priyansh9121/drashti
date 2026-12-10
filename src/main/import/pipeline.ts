@@ -185,6 +185,11 @@ export interface PipelineContext {
   /** Draws a PDF's pages as pictures (the main process does, in a window; Session 15). */
   drawPdf?: DrawPdf;
   /**
+   * A deck's slides as pictures by macOS's Quick Look, with no app opened (the main process does, in a window with no
+   * script; alpha.28). On a Mac a .ppt and a .key come in this way, PowerPoint and Keynote never opened.
+   */
+  quickLookPictures?: (file: string, outDir: string) => Promise<PicturesResult>;
+  /**
    * Whether Keynote or PowerPoint may save PowerPoint and Keynote files as PDF (default yes), or
    * 'stand-in' (tests only: ./stand-in-converter.ts saves PowerPoint files as PDF in their place).
    */
@@ -1429,9 +1434,23 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           pdf = flow.pdf;
           converter = flow.converter;
         }
-        const apps = flow.pdf ? [] : await pictureApps();
-        if (flow.pdf) {
-          // Saved already.
+        // alpha.28 (the owner: "any time ppt or pdf opens, no other apps should open"): on a Mac a .ppt or a .key is
+        // drawn by Quick Look, PowerPoint and Keynote never opened.
+        const quickLook =
+          !flow.pdf && !flow.drawn && source !== 'pptx' && ownReadingOnly(source, process.platform)
+            ? ctx.quickLookPictures
+            : undefined;
+        if (quickLook) {
+          const looked = await steps.time('quicklook', () => quickLook(deckPath, join(work, 'quicklook')));
+          if (!looked.ok) {
+            fail('pictures-not-drawn', looked.message);
+            return;
+          }
+          reuse = looked;
+        }
+        const apps = flow.pdf || quickLook ? [] : await pictureApps();
+        if (flow.pdf || quickLook) {
+          // Saved or drawn already.
         } else if (ctx.converters === 'stand-in' && source === 'pptx') {
           // Tests only: saved as PDF as PowerPoint would (Session 26a, so CI can make decks).
           pdf = await steps.time('app-pdf', () => standInPdf(deckPath, slides, work));
@@ -1485,7 +1504,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           if (converted.officeClosed) break;
         }
         const first = failures[0];
-        if (!converter) {
+        if (!converter && !quickLook) {
           const also = failures
             .slice(1)
             .map(

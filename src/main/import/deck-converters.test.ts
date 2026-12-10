@@ -374,8 +374,10 @@ describe('which decks never open PowerPoint or Keynote at import (alpha.28)', ()
   });
   it('is not a .pptx on Windows, nor a .ppt or a Keynote file on a Mac (yet)', () => {
     expect(ownReadingOnly('pptx', 'win32')).toBe(false);
-    expect(ownReadingOnly('ppt', 'darwin')).toBe(false);
-    expect(ownReadingOnly('key', 'darwin')).toBe(false);
+    // A .ppt and a .key by Quick Look (alpha.28: quicklook-pipeline.test.ts).
+    expect(ownReadingOnly('ppt', 'darwin')).toBe(true);
+    expect(ownReadingOnly('key', 'darwin')).toBe(true);
+    expect(ownReadingOnly('ppt', 'win32')).toBe(false);
     expect(ownReadingOnly('pdf', 'darwin')).toBe(false);
   });
 });

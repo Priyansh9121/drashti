@@ -144,6 +144,7 @@ const STEP_COLUMNS = [
   'cut',
   'deck',
   'pictures',
+  'quicklook',
   'write',
 ];
 
