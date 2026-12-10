@@ -40,19 +40,29 @@ describe('what plays as it is and what is converted by itself (alpha.20, x47)', 
       height: 360,
       still: false,
       interlaced: true,
+      fps: 10,
     });
     expect(parseFfmpegInfo(MPEG2_BOTTOM).video).toMatchObject({ codec: 'mpeg2video', interlaced: true });
     // One more pair of brackets inside its pixels' (FFmpeg's swapped field order): still read, size and all.
     expect(
       parseFfmpegInfo(INTERLACED.replace('yuv420p(top first)', 'yuv420p(tv, top coded first (swapped))'))
         .video,
-    ).toEqual({ codec: 'h264', pixFmt: 'yuv420p', width: 640, height: 360, still: false, interlaced: true });
+    ).toEqual({
+      codec: 'h264',
+      pixFmt: 'yuv420p',
+      width: 640,
+      height: 360,
+      still: false,
+      interlaced: true,
+      fps: 10,
+    });
     expect(parseFfmpegInfo(H264_8K).video).toEqual({
       codec: 'h264',
       pixFmt: 'yuv420p',
       width: 7680,
       height: 4320,
       still: false,
+      fps: 10,
     });
   });
 

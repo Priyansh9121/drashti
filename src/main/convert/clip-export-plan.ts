@@ -1,6 +1,6 @@
 import { clipPartsInOrder, type ClipPart } from '../../shared/clip-parts';
 import { libraryInput } from '../media/ffmpeg-input';
-import { hasAlpha, type MediaInfo } from './plan';
+import { hasAlpha, keyframeGapArgs, type MediaInfo } from './plan';
 export interface ClipPlan {
   source: string;
   startMs: number;
@@ -94,7 +94,18 @@ export function clipExportArgs(input: ClipPlan, dest: string): string[] {
     filter,
     ...(webm
       ? ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '24', '-auto-alt-ref', '0']
-      : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-movflags', '+faststart']),
+      : [
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '18',
+          // A keyframe at least every 2 s (a28-seek).
+          ...keyframeGapArgs(info.video.fps),
+          '-movflags',
+          '+faststart',
+        ]),
     ...(sound ? ['-c:a', webm ? 'libopus' : 'aac', '-b:a', '192k'] : ['-an']),
     '-pix_fmt',
     alpha ? 'yuva420p' : 'yuv420p',
@@ -184,7 +195,18 @@ function joinedArgs(
     '-dn',
     ...(webm
       ? ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '24', '-auto-alt-ref', '0']
-      : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-movflags', '+faststart']),
+      : [
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '18',
+          // A keyframe at least every 2 s (a28-seek).
+          ...keyframeGapArgs(input.info.video?.fps),
+          '-movflags',
+          '+faststart',
+        ]),
     ...(sound ? ['-c:a', webm ? 'libopus' : 'aac', '-b:a', '192k'] : ['-an']),
     '-pix_fmt',
     alpha ? 'yuva420p' : 'yuv420p',

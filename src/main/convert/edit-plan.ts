@@ -1,6 +1,6 @@
 import { videoEditRecipeSchema, type VideoEditRecipe, type VideoEditFrame } from '../../shared/video-edit';
 import { libraryInput } from '../media/ffmpeg-input';
-import { hasAlpha, type MediaInfo } from './plan';
+import { hasAlpha, keyframeGapArgs, type MediaInfo } from './plan';
 
 export interface EditPlanInput {
   file: string;
@@ -174,7 +174,16 @@ export function editPlan(input: EditPlanInput): EditPlan {
       '1',
       ...(alpha
         ? ['-crf', '30', '-b:v', '0', '-auto-alt-ref', '0', '-deadline', 'good', '-cpu-used', '4']
-        : ['-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart+use_metadata_tags']),
+        : [
+            '-preset',
+            'veryfast',
+            '-crf',
+            '20',
+            // A keyframe at least every 2 s (a28-seek), at the rate it is made at: its source's, times its speed.
+            ...keyframeGapArgs(video.fps === undefined ? undefined : video.fps * r.speed),
+            '-movflags',
+            '+faststart+use_metadata_tags',
+          ]),
       ...(input.info.audio ? ['-c:a', alpha ? 'libopus' : 'aac', '-b:a', alpha ? '160k' : '192k'] : []),
       '-map_metadata',
       '0',
