@@ -158,8 +158,14 @@ jobs:
       # exactly one part (the check below lists the parts with these numbers). Each edge falls inside a spec file, not
       # on its first test, so a test or two more or fewer elsewhere moves at most a short file across it. The same two
       # lines are in app-parts.
+      # alpha.27 (A's gate): the chat specs open part 2. At the end of part 1 (128-152 min into its tests, after the
+      # unit tests and installers) the WebKit phones of chat-group, chat-phone and chat-safety failed both tries
+      # (trial7, pend-254). The weights are now the parts' test counts (2,081 in all), measured on that run's four
+      # parts: part 1 ends inside captions (~129 min), part 2 runs the chat specs first (0-7 min) and ends inside
+      # motionpanels (~129), part 3 inside sabha-flow-edit (~121), part 4 at the end (~167). No WebKit spec starts
+      # later than ~116 min into any part.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '426:538:472:645' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -764,7 +770,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '426:538:472:645' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
