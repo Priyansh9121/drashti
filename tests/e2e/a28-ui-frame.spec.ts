@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * The operator window's frame (alpha.28 UI, Direction A; ui29 R3): full-bleed columns with ONE line between them, as
@@ -49,6 +50,35 @@ for (const appearance of ['white', 'black'] as const) {
       expect(frame.middleToRight).toBeLessThanOrEqual(1);
       const sep = await win.getByRole('separator', { name: /live column/i }).boundingBox();
       expect(sep?.width ?? 0).toBeGreaterThanOrEqual(8);
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+/*
+ * The columns' widths (the lead's ruling, 10 Dec): the live column keeps its full 380 in every window; the playlists
+ * have their default 316 (292 px of content beside the divider's empty 24 px) where the window allows it, and give way
+ * first at 1024.
+ */
+for (const size of [
+  { width: 1024, height: 645, left: 242, right: 380 },
+  { width: 1280, height: 720, left: 316, right: 380 },
+  { width: 1512, height: 982, left: 316, right: 380 },
+]) {
+  test(`the live column keeps 380 and the playlists ${String(size.left)} at ${String(size.width)} × ${String(size.height)}`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, size);
+      const widths = () =>
+        win.evaluate(() =>
+          ['column-left', 'column-right'].map((id) =>
+            Math.round(document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().width ?? 0),
+          ),
+        );
+      await expect.poll(widths).toEqual([size.left, size.right]);
     } finally {
       await app.close();
     }

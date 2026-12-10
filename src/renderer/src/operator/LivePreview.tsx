@@ -133,10 +133,12 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
     if (warming) return;
     return preloadStudioFontsOnceDrawn();
   }, [warming]);
-  // Keep the frame at the controls' full width. A short window uses a shallower box, with the whole canvas
-  // fitted inside it, so it releases section room without changing the frame's edges or cropping the picture.
+  // Keep the frame at the controls' full width, 16:9 from 700 px tall: alpha.28's UI (Direction A, ui29 R1) gave the
+  // owner's 1280 × 720 its whole picture back (a28-ui-live-size.spec.ts). Below 700 (CI's 1024 × 645 and Windows'
+  // unsized 1008 × 681) the 112 px strip stays, with the whole canvas fitted inside it, until the labelled tool
+  // sections (ui29 P4) fit under a full picture there.
   const pictureBox =
-    'relative aspect-video w-full [@media(max-height:740px)]:aspect-auto [@media(max-height:740px)]:h-28';
+    'relative aspect-video w-full [@media(max-height:699px)]:aspect-auto [@media(max-height:699px)]:h-28';
   const picture = (
     <>
       {/* The same scene as the outputs: if it fails as it draws, the preview is black (the rest of

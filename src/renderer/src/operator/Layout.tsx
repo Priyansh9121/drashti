@@ -17,7 +17,10 @@ import { popPlaceRef } from './pop-place';
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const LEFT = { initial: 300, min: 220, max: 520 };
+// alpha.28 UI (Direction A): 316 and at least 242, so the playlists keep alpha.28's 292 px of content and its least
+// (218) beside the divider's empty 24 px (pr-6). The live column is sized first: at 1024 the playlists give way, never
+// LIVE (its 380 still fits there, a28-ui-frame.spec.ts).
+const LEFT = { initial: 316, min: 242, max: 520 };
 const RIGHT = { initial: 380, min: 300, max: 620 };
 const MIDDLE_MIN = 400;
 const PLAYLISTS = { initial: 0.42, min: 0.15, max: 0.8 };

@@ -66,7 +66,7 @@ const fixedLiveRects = (win: Page) =>
 
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
-    { width: 1024, height: 645, resetWidth: 380, liveMax: 402 },
+    { width: 1024, height: 645, resetWidth: 380, liveMax: 380 },
     { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
     { width: 1440, height: 820, resetWidth: 380, liveMax: 620 },
   ]) {
@@ -85,7 +85,7 @@ for (const mode of ['pro', 'simple'] as const) {
         // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
         const soft = expect.configure({ soft: true });
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-        // Two 1 px dividers (alpha.28 UI, Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 402.
+        // Two 1 px dividers (alpha.28 UI, Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 380.
         await expect(splitter).toHaveAttribute('aria-valuemax', String(size.liveMax));
         for (const [key, columnWidth] of [
           ['Enter', size.resetWidth],
@@ -112,7 +112,7 @@ for (const mode of ['pro', 'simple'] as const) {
                 return {
                   rightWidth: boxes[2]?.width,
                   columnMinima: [
-                    (boxes[0]?.width ?? 0) >= 219.5,
+                    (boxes[0]?.width ?? 0) >= 241.5,
                     (boxes[1]?.width ?? 0) >= 399.5,
                     (boxes[2]?.width ?? 0) >= 299.5,
                   ],

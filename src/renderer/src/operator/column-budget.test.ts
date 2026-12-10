@@ -48,10 +48,11 @@ const WIDTHS = [1280, 1024, 1008] as const;
  */
 const BOXES = {
   // alpha.28 UI (Direction A): 1 px dividers, not 20 px each, give 38 px back: the middle at 1280, the right column at
-  // its full 380 and the left a little wider in the smallest windows.
-  1280: [300, 598, 380],
+  // its full 380 and the playlists 316 at 1280 (292 of content), giving way first in the smallest windows (their least, 242,
+  // keeps 218 of content; at 1008 the live column has 364).
+  1280: [316, 582, 380],
   1024: [242, 400, 380],
-  1008: [226, 400, 380],
+  1008: [242, 400, 364],
 } as const;
 
 describe('the columns’ room (U03), Layout.tsx’s half', () => {

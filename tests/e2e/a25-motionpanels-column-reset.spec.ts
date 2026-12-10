@@ -5,11 +5,12 @@ import { sizeOperatorWindow } from './window-size';
 
 // Fixed acceptance fixtures, independent of Layout's constants and the separator's reported maximum.
 const SIZES = [
-  // alpha.28 UI (Direction A): two 1 px dividers, so the live column's most is the width less 622, up to 620.
-  { width: 1008, reset: 380, max: 386, shiftLeft: 380, arrowRight: 364 },
-  { width: 1024, reset: 380, max: 402, shiftLeft: 380, arrowRight: 364 },
-  { width: 1039, reset: 380, max: 417, shiftLeft: 380, arrowRight: 364 },
-  { width: 1040, reset: 380, max: 418, shiftLeft: 380, arrowRight: 364 },
+  // alpha.28 UI (Direction A): two 1 px dividers and the playlists' least 242, so the live column's most is the width
+  // less 644, up to 620: its default 380 fits from 1024.
+  { width: 1008, reset: 364, max: 364, shiftLeft: 364, arrowRight: 348 },
+  { width: 1024, reset: 380, max: 380, shiftLeft: 380, arrowRight: 364 },
+  { width: 1039, reset: 380, max: 395, shiftLeft: 380, arrowRight: 364 },
+  { width: 1040, reset: 380, max: 396, shiftLeft: 380, arrowRight: 364 },
   { width: 1280, reset: 380, max: 620, shiftLeft: 380, arrowRight: 364 },
 ] as const;
 const LIVE = 'Resize the live column';
@@ -101,7 +102,7 @@ function geometry(win: Page, expectedWidth: number) {
     const widths = columns.map((el) => el.getBoundingClientRect().width);
     if (widths[2] !== expected)
       faults.push(`Actual LIVE width ${String(widths[2])}, expected fixed ${String(expected)}`);
-    for (const [i, min] of [220, 400, 300].entries()) {
+    for (const [i, min] of [242, 400, 300].entries()) {
       if ((widths[i] ?? 0) < min - 0.5) faults.push(`Column ${String(i)} is below ${String(min)}`);
     }
     const separators = [
@@ -285,23 +286,23 @@ for (const mode of ['pro', 'simple'] as const) {
           .poll(() => win.evaluate((key) => localStorage.getItem(key), STORED_WIDTH))
           .toBe(String(width));
       };
-      // alpha.28 UI (Direction A): with 1 px dividers no allowed window clamps the default (380; 1008 allows 386), so
+      // alpha.28 UI (Direction A): from 1024 no window clamps the default (380; 1024 allows 380), so
       // the clamping is shown with the widest preference, End's 620 at 1280.
       await resize(app, win, 1280, 620);
       await splitter.press('End');
       await widthIs(win, 620);
       await storedIs(620);
-      await resize(app, win, 1024, 402);
-      await widthIs(win, 402);
+      await resize(app, win, 1024, 380);
+      await widthIs(win, 380);
       await storedIs(620);
-      await resize(app, win, 1040, 418);
-      await widthIs(win, 418);
+      await resize(app, win, 1040, 396);
+      await widthIs(win, 396);
       await storedIs(620);
       await splitter.press('Enter');
       await widthIs(win, 380);
       await storedIs(380);
       for (const reset of ['Enter', 'double-click'] as const) {
-        await resize(app, win, 1024, 402);
+        await resize(app, win, 1024, 380);
         await splitter.press('Home');
         await widthIs(win, 300);
         await storedIs(300);
@@ -310,7 +311,7 @@ for (const mode of ['pro', 'simple'] as const) {
         // U02 (the lead's ruling A, 2 Dec): the default is stored, and shown whole (no allowed window clamps it now).
         await widthIs(win, 380);
         await storedIs(380);
-        await resize(app, win, 1040, 418);
+        await resize(app, win, 1040, 396);
         await widthIs(win, 380);
         await storedIs(380);
         if (reset === 'Enter') await splitter.press('Enter');
@@ -324,8 +325,8 @@ for (const mode of ['pro', 'simple'] as const) {
   });
 
   // U02's note (n-ui3-a27-u02): the playlists' splitter keeps the live column's rule. At 1024 the playlists have room for
-  // 242 (alpha.28 UI: 1 px dividers); Enter or a double-click there stores their default, 300, not the 242 shown, so a
-  // window wide enough for it (1120) shows 300 again.
+  // 242 (alpha.28 UI: 1 px dividers); Enter or a double-click there stores their default, 316, not the 242 shown, so a
+  // window wide enough for it (1120) shows 316 again.
   test(`${mode}: narrow Enter and double-click on the playlists store their default, shown clamped`, async () => {
     const { app } = await launchApp();
     try {
@@ -348,14 +349,14 @@ for (const mode of ['pro', 'simple'] as const) {
       for (const reset of ['Enter', 'double-click'] as const) {
         await resize(app, win, 1280, 620);
         await splitter.press('Home');
-        await playlistsAre(220, 220);
-        await resize(app, win, 1024, 402);
-        await playlistsAre(220, 220);
+        await playlistsAre(242, 242);
+        await resize(app, win, 1024, 380);
+        await playlistsAre(242, 242);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
-        await playlistsAre(242, 300);
-        await resize(app, win, 1120, 498);
-        await playlistsAre(300, 300);
+        await playlistsAre(242, 316);
+        await resize(app, win, 1120, 476);
+        await playlistsAre(316, 316);
       }
     } finally {
       await app.close();
