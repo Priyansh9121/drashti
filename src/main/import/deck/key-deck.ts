@@ -53,6 +53,32 @@ const MAX_SLIDES = 10_000;
 const MAX_DRAWABLES = 5_000;
 const MAX_GROUP_DEPTH = 16;
 
+/** One chunk of a slide's builds, in the order they play (alpha.28, #8: ./key-builds.ts draws each click). */
+export interface KeyBuildChunk {
+  /** Its build's object. */
+  build: number;
+  /** The object it brings in or takes away; null for an action (Start Movie and the like). */
+  drawable: number | null;
+  /** It takes its object away (a Build Out). */
+  out: boolean;
+  /** Keynote's effect (`apple:dissolve` …). */
+  effect: string;
+  /** The step it plays in: 0 with the slide, then one per click. */
+  step: number;
+  /** When it starts in its step, and how long it runs (ms). */
+  delayMs: number;
+  durationMs: number;
+  /** One of several chunks of one build (By Bullet and the like). */
+  bullets: boolean;
+}
+
+/** A slide's builds, with the slide's own objects' identifiers, for copies of the file (./key-builds.ts). */
+export interface KeySlideBuilds {
+  node: number;
+  slide: number;
+  chunks: KeyBuildChunk[];
+}
+
 /** A slide's show, as Drashti runs it (./show-setup.ts), and the soundtrack's files. */
 export interface KeyDeck extends PptxDeck {
   /** Loop slideshow; self-playing decks move on by themselves (their slides' `advanceMs`). */
@@ -62,6 +88,10 @@ export interface KeyDeck extends PptxDeck {
    * it loops, and its volume. Its first file is also on the first shown slide's media, playing across every slide.
    */
   soundtrack: { parts: string[]; loop: boolean; volume: number } | null;
+  /** Each slide's node, in the slides' order (a copy of the file skips slides by them). */
+  nodes: number[];
+  /** Each slide's builds, in the slides' order; null for a slide with none. */
+  builds: (KeySlideBuilds | null)[];
 }
 
 /** A deck read from a Keynote file (it has its show and soundtrack), not a .pptx. */
@@ -155,15 +185,15 @@ class Document {
 }
 
 /** The slide nodes in the show's order: the slide tree's list, or its root's children depth first. */
-function slideNodes(doc: Document, show: Proto): Proto[] {
+function slideNodes(doc: Document, show: Proto): { id: number; node: Proto }[] {
   const tree = protoMessage(show, 3);
   if (!tree) return [];
   const listed = protoRefs(tree, 2);
-  const out: Proto[] = [];
+  const out: { id: number; node: Proto }[] = [];
   if (listed.length > 0) {
     for (const id of listed.slice(0, MAX_SLIDES)) {
       const node = doc.get(id);
-      if (node) out.push(node);
+      if (node) out.push({ id, node });
     }
     return out;
   }
@@ -174,7 +204,7 @@ function slideNodes(doc: Document, show: Proto): Proto[] {
       seen.add(id);
       const node = doc.get(id);
       if (!node) continue;
-      if (protoRef(node, 2) !== undefined) out.push(node);
+      if (protoRef(node, 2) !== undefined) out.push({ id, node });
       walk(protoRefs(node, 1), depth + 1);
     }
   };
@@ -261,6 +291,48 @@ function groupsOf(chunks: readonly Chunk[]): { groups: PptxGroup[]; groupOf: Map
     if (!groupOf.has(chunk.build)) groupOf.set(chunk.build, groups.length - 1);
   }
   return { groups, groupOf };
+}
+
+/**
+ * A slide's builds chunk by chunk: the object each brings in or takes away, and the step it plays in and when (as
+ * `groupsOf` counts them: a chunk that waits for a click starts a step; one that follows by itself starts after the
+ * chunk before it ends, plus its delay).
+ */
+function buildsOf(
+  doc: Document,
+  node: number,
+  slide: number,
+  chunks: readonly Chunk[],
+): KeySlideBuilds | null {
+  if (chunks.length === 0) return null;
+  const counts = new Map<number, number>();
+  for (const chunk of chunks) counts.set(chunk.build, (counts.get(chunk.build) ?? 0) + 1);
+  let step = 0;
+  let at = 0;
+  const played = chunks.slice(0, MAX_DRAWABLES).map((chunk): KeyBuildChunk => {
+    if (!chunk.automatic) {
+      step++;
+      at = 0;
+    }
+    const kind = buildKind(doc, chunk.build);
+    const away = /out/iu.test(kind.type);
+    // Keynote 16 saves a movie's start (on click or by itself) as a Build In named Start Movie: it plays, never hides.
+    const plays = /^apple:(?:movie|audio)-/u.test(kind.effect);
+    const brings = !plays && (away || /in$/iu.test(kind.type));
+    const delayMs = at + chunk.delayMs;
+    at = delayMs + chunk.durationMs;
+    return {
+      build: chunk.build,
+      drawable: brings ? (protoRef(doc.get(chunk.build) ?? NONE, 1) ?? null) : null,
+      out: away,
+      effect: kind.effect,
+      step,
+      delayMs,
+      durationMs: chunk.durationMs,
+      bullets: (counts.get(chunk.build) ?? 0) > 1,
+    };
+  });
+  return { node, slide, chunks: played };
 }
 
 /** A build's kind (BuildIn, BuildOut, Action) and effect (`apple:dissolve`, `apple:movie-start` …). */
@@ -469,11 +541,18 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
     h: sizeOf ? (protoReal(sizeOf, 2) ?? 1080) : 1080,
   };
   const selfPlaying = protoNumber(show, 9) === 1 ? ms(protoReal(show, 10) ?? 5) : null;
-  const slides: PptxSlide[] = slideNodes(doc, show).map((node) => {
-    const slide = doc.get(protoRef(node, 2));
+  const nodes = slideNodes(doc, show);
+  const slideBuilds: (KeySlideBuilds | null)[] = [];
+  const slides: PptxSlide[] = nodes.map(({ id, node }) => {
+    const slideId = protoRef(node, 2);
+    const slide = doc.get(slideId);
     const hidden = protoBool(node, 4) === true;
-    if (!slide) return { hidden, notes: '', animated: false };
+    if (!slide || slideId === undefined) {
+      slideBuilds.push(null);
+      return { hidden, notes: '', animated: false };
+    }
     const chunks = chunksOf(doc, slide);
+    slideBuilds.push(buildsOf(doc, id, slideId, chunks));
     const { groups, groupOf } = groupsOf(chunks);
     const builds = protoRefs(slide, 2).flatMap((id) => {
       const target = protoRef(doc.get(id) ?? NONE, 1);
@@ -496,6 +575,8 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
     slides,
     show: { loop: protoBool(show, 8) === true, timings: true },
     soundtrack,
+    nodes: nodes.map((n) => n.id),
+    builds: slideBuilds,
   };
 }
 

@@ -89,6 +89,7 @@ import { runDeck } from './deck/deck-flow';
 import { readDeckFontIssues } from './deck/deck-fonts';
 import { type DeckShow, readDeckShowOf, withDeckShow } from './deck/show-setup';
 import { isKeyDeck } from './deck/key-deck';
+import { withKeyBuilds } from './deck/key-builds';
 import { keyTransitionsIssue, withKeyTransitions } from './deck/key-slides';
 import { soundtrackNotJoinedIssue, withJoinedSoundtrack } from './deck/key-soundtrack';
 import {
@@ -1594,6 +1595,24 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           (place) => slidesIn[place]?.documentPage?.page,
         );
         if (moved > 0) parsed.issues.push(keyTransitionsIssue(moved));
+        // Its builds, click by click: Quick Look's pictures of copies of it, as each click leaves the slide (#8).
+        const look = ctx.quickLookPictures;
+        const keyDeck = isKeyDeck(deckRead.deck) ? deckRead.deck : null;
+        if (keyDeck && look && ownReadingOnly(source, process.platform)) {
+          const keyFile = deckRead.file;
+          const lines = await steps.time('deck', () =>
+            withKeyBuilds(
+              parsed,
+              keyDeck,
+              keyFile,
+              (place) => slidesIn[place]?.documentPage?.page,
+              look,
+              join(work, 'key-builds'),
+              ctx.signal,
+            ),
+          );
+          parsed.issues.push(...lines);
+        }
       }
       await addDeckFonts(parsed);
       asShown(parsed);

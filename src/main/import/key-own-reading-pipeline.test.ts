@@ -12,6 +12,7 @@ import type * as Bake from './deck/bake';
 import { MediaStore } from './media-store';
 import { runImport } from './pipeline';
 import { editablePicture } from './testing/editable-pptx-fixture';
+import { readKeyDeck } from './deck/key-deck';
 import { type KeySpec, makeTestKey } from './testing/make-key';
 
 /*
@@ -59,7 +60,14 @@ const quickLookOf = (shown: number) =>
     return Promise.resolve({ ok: true, width: 1920, height: 1080, pages, total: shown, failed: [] });
   });
 
-async function importKey(spec: KeySpec, shown: number) {
+/** Quick Look's stand-in that draws the slides the file it is given shows: the deck's, or a copy the import made. */
+const quickLookAsDrawn = () =>
+  vi.fn(async (file: string, outDir: string): Promise<PicturesResult> => {
+    const shown = (await readKeyDeck(file)).slides.filter((s) => !s.hidden).length;
+    return quickLookOf(shown)(file, outDir);
+  });
+
+async function importKey(spec: KeySpec, shown: number | 'as-drawn') {
   const root = mkdtempSync(join(tmpdir(), 'drashti-key-import-'));
   roots.push(root);
   const db = openDatabase(join(root, 'drashti.sqlite'));
@@ -82,7 +90,7 @@ async function importKey(spec: KeySpec, shown: number) {
       ffmpeg: join(root, 'placeholder-ffmpeg'),
       onWrote: ({ presentationId }) => written.push(presentationId),
       drawPdf: () => Promise.resolve({ ok: false, message: 'Placeholder: no PDF drawn here' }),
-      quickLookPictures: quickLookOf(shown),
+      quickLookPictures: shown === 'as-drawn' ? quickLookAsDrawn() : quickLookOf(shown),
     });
     expect(convert).not.toHaveBeenCalled();
     expect(bake).not.toHaveBeenCalled();
@@ -178,6 +186,39 @@ describe('a .key on a Mac, read by Drashti itself beside Quick Look’s pictures
     ]);
     expect(item?.issues.filter((i) => i.code === 'key-soundtrack-first-song').map((i) => i.message)).toEqual([
       'The soundtrack’s 2 songs could not be joined into one, so only its first plays across the slides. Add the others to the first slide’s sounds in the editor.',
+    ]);
+  });
+
+  it('plays a slide’s builds click by click, as Quick Look draws copies of the file, after its transition', async () => {
+    const { item, doc } = await importKey(
+      {
+        slides: [
+          {},
+          {
+            shapes: 2,
+            transition: { effect: 'apple:dissolve', duration: 1 },
+            builds: [
+              { shape: 0, type: 'BuildIn', effect: 'apple:dissolve', duration: 1 },
+              { shape: 1, type: 'BuildIn', effect: 'apple:appear', duration: 0.5 },
+            ],
+          },
+        ],
+      },
+      'as-drawn',
+    );
+    const built = doc?.groups.flatMap((g) => g.slides)[1]?.slide;
+    expect(built?.elements.map((e) => e.kind)).toEqual(['image', 'image', 'image']);
+    expect(built?.deck?.transition?.name).toBe('dissolve');
+    expect(built?.deck?.motion?.effects.map((e) => [e.step, e.kind, e.durationMs])).toEqual([
+      [1, 'fade', 1000],
+      [2, 'appear', 500],
+    ]);
+    // Each click's effect still finds its picture once stored.
+    expect(built?.deck?.motion?.effects.map((e) => e.shapeId)).toEqual(
+      built?.elements.slice(1).map((e) => e.sourceShapeId),
+    );
+    expect(item?.issues.filter((i) => i.code.startsWith('key-builds')).map((i) => i.message)).toEqual([
+      'One slide plays its builds click by click, each as Keynote draws it.',
     ]);
   });
 

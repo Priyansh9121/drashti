@@ -129,6 +129,10 @@ export interface KeyMovieSpec {
 export interface KeyBuildSpec {
   /** The slide's movie it builds (its index in `movies`), or another object of the slide. */
   movie?: number;
+  /** The slide's plain object it builds (its index in `shapes`). */
+  shape?: number;
+  /** By Bullet: the build's chunks, each waiting for a click (1 when left out). */
+  chunks?: number;
   /** KN.AnimationAttributesArchive's animation_type ("BuildIn", "BuildOut", "Action") and effect. */
   type: string;
   effect: string;
@@ -143,6 +147,8 @@ export interface KeySlideSpec {
   notes?: string;
   transition?: { effect: string; duration: number; direction?: number; automatic?: boolean; delay?: number };
   movies?: KeyMovieSpec[];
+  /** Plain objects (shapes with text) on the slide, after its movies. */
+  shapes?: number;
   builds?: KeyBuildSpec[];
   /** Keynote 6's chunks as their own objects (the slide's field 43), rather than kept in the slide (field 3). */
   chunkObjects?: boolean;
@@ -240,18 +246,31 @@ export function makeTestKey(spec: KeySpec): Buffer {
         drawables.push(groupId);
       } else drawables.push(movieId);
     }
+    const shapeIds: number[] = [];
+    for (let s = 0; s < (slide.shapes ?? 0); s++) {
+      const shapeId = id();
+      shapeIds.push(shapeId);
+      objects.push({ id: shapeId, type: 2011, message: pb([[1, geometry(100 + s * 300, 100, 200, 100)]]) });
+      drawables.push(shapeId);
+    }
     const buildIds: number[] = [];
     const chunks: Buffer[] = [];
     for (const build of slide.builds ?? []) {
       const buildId = id();
       buildIds.push(buildId);
-      const target = build.movie === undefined ? id() : (movieIds[build.movie] ?? id());
+      const target =
+        build.shape !== undefined
+          ? (shapeIds[build.shape] ?? id())
+          : build.movie === undefined
+            ? id()
+            : (movieIds[build.movie] ?? id());
+      const count = build.chunks ?? 1;
       objects.push({
         id: buildId,
         type: 8,
         message: pb([
           [1, ref(target)],
-          [2, 'kKNBuildDeliveryByObject'],
+          [2, count > 1 ? 'kKNBuildDeliveryByBullet' : 'kKNBuildDeliveryByObject'],
           [
             4,
             pb([
@@ -267,14 +286,16 @@ export function makeTestKey(spec: KeySpec): Buffer {
           ],
         ]),
       });
-      chunks.push(
-        pb([
-          [1, ref(buildId)],
-          [3, { double: build.delay ?? 0 }],
-          [4, { double: build.duration ?? 1 }],
-          [5, build.automatic === true],
-        ]),
-      );
+      for (let c = 0; c < count; c++)
+        chunks.push(
+          pb([
+            [1, ref(buildId)],
+            [2, c],
+            [3, { double: build.delay ?? 0 }],
+            [4, { double: build.duration ?? 1 }],
+            [5, c === 0 && build.automatic === true],
+          ]),
+        );
     }
     const chunkFields: [number, Pb][] = [];
     for (const chunk of chunks) {
