@@ -120,6 +120,17 @@ export const IDLE_LINE =
   'pointer-events-none absolute inset-0 flex items-center justify-center text-2xs text-muted';
 
 /**
+ * An empty room's icon while a tool runs (alpha.28, the owner on 10 Dec: the lit pills had floated alone at 1280 and
+ * 1920 px): the room's own tool, faint, so the line reads as one row of places with the running ones lit. The quietest
+ * words' colour at half strength: 2:1 to under 3:1 on the live column in every appearance (tool-dock-status.test.ts),
+ * so it is seen as a place but never taken for a control (a control's edge is 3:1 or more). In forced colours the
+ * system's colour for what cannot be used, whole (as a disabled button's). No control: its room's place is unseen by
+ * screen readers and inert, with no tooltip, so nothing a pointer, Tab or a screen reader meets changes.
+ */
+export const FAINT_ICON =
+  'shrink-0 text-faint opacity-50 forced-colors:text-[GrayText] forced-colors:opacity-100';
+
+/**
  * The tool's icon beside a count only where both fit (icon 12, gap 2, edges 2): a two-figure count from 30 px, Chat's
  * 99+ from 38 px. A one-figure count and a tone's icon fit in the least room.
  */
@@ -141,6 +152,10 @@ export function iconFits(badge: string | undefined): string {
  * above the Tools box): "Nothing running", muted, in the middle of the line, over its empty rooms and out of the flow,
  * so the line is exactly as tall with it as with a running tool's status, and nothing moves as a tool starts or stops.
  * Outside the live region: nothing is said as it comes and goes.
+ *
+ * While a tool runs, each empty room shows its own tool's icon, faint (alpha.28, the owner on 10 Dec; FAINT_ICON),
+ * so the lit rooms read as one row; the rooms keep their size and place, so a tool starting or stopping still moves
+ * nothing. While none runs the rooms stay empty under "Nothing running", whose words would stand over the icons.
  */
 export function ToolDockStatus({
   statuses,
@@ -163,6 +178,7 @@ export function ToolDockStatus({
     statuses !== undefined || engineRead,
   );
   if (rooms.length === 0) return null;
+  const running = rooms.some((id) => byTool.has(id));
   return (
     <div
       role="group"
@@ -211,12 +227,20 @@ export function ToolDockStatus({
                 </button>
               </Tooltip>
             ) : (
-              <span aria-hidden="true" inert className="block h-[24px] w-full" />
+              // Unseen by screen readers and inert either way; while a tool runs, its tool's icon, faint (FAINT_ICON).
+              <span
+                aria-hidden="true"
+                inert
+                data-tool-status-faint={running ? '' : undefined}
+                className="flex h-[24px] w-full items-center justify-center"
+              >
+                {running && <Icon size={12} aria-hidden="true" className={FAINT_ICON} />}
+              </span>
             )}
           </span>
         );
       })}
-      {!rooms.some((id) => byTool.has(id)) && (
+      {!running && (
         <p data-testid="tool-dock-idle" className={IDLE_LINE}>
           Nothing running
         </p>

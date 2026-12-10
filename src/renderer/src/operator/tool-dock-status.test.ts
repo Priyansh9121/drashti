@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { canonicalAudioFacts, iconFits, IDLE_LINE, ToolDockStatus as StatusRooms } from './ToolDockStatus';
 import { initialEngineState } from '../../../shared/engine/state';
-import { TOOL_IDS } from './tool-dock-state';
+import { BUILT_IN } from '../../../shared/appearance/appearances';
+import { contrastRatio, over } from '../../../shared/contrast';
+import { TOOL_BY_ID } from './live-tools';
+import { TOOL_IDS, type ToolId } from './tool-dock-state';
 import type { ToolDockStatus, ToolDockStatusFacts } from './tool-dock-status';
 import { emptyToolDockFacts, projectToolStatuses } from './tool-dock-status';
 
@@ -445,5 +448,100 @@ describe('canonical drawing snapshots in the running strip', () => {
     expect(projectToolStatuses(facts)).toMatchObject([
       { toolId: 'audio', tone: 'paused', label: 'Audio: music paused' },
     ]);
+  });
+});
+
+describe("the empty rooms' faint icons (alpha.28, the owner on 10 Dec: the pills read as one row)", () => {
+  const draw = (statuses: readonly ToolDockStatus[]) =>
+    renderToStaticMarkup(
+      createElement(StatusRooms, { statuses, eligible: TOOL_IDS, onSelect: () => undefined }),
+    );
+  /** One room's own markup, up to the next room (or the line's own end). */
+  const roomOf = (html: string, id: ToolId): string => {
+    const start = html.indexOf(`data-tool-status-room="${id}"`);
+    if (start < 0) throw new Error(`No room for ${id}`);
+    const rest = html.slice(start + 1);
+    const ends = [rest.indexOf('data-tool-status-room='), rest.indexOf('data-testid="tool-dock-idle"')]
+      .concat(rest.indexOf('role="status"'))
+      .filter((at) => at >= 0);
+    return html.slice(start, start + 1 + Math.min(...ends));
+  };
+  /** The tool's own icon, by Lucide's class for it (lucide-timer, …). */
+  const iconClass = (id: ToolId): string => {
+    const drawn = renderToStaticMarkup(createElement(TOOL_BY_ID[id].icon, { size: 12 }));
+    const own = /class="[^"]*\b(lucide-(?!icon\b)[a-z0-9-]+)/u.exec(drawn)?.[1];
+    if (!own) throw new Error(`No Lucide class for ${id}'s icon`);
+    return own;
+  };
+  const rooms = TOOL_IDS.filter((id) => id !== 'qr-code');
+  const timerRunning = (): readonly ToolDockStatus[] => {
+    const facts = readyFacts();
+    facts.timers.runningCount = 1;
+    return projectToolStatuses(facts);
+  };
+
+  it("with a tool running, every empty room shows its tool's icon, faint, hidden from screen readers, never a button", () => {
+    const html = draw(timerRunning());
+    expect(roomOf(html, 'timers')).toContain('data-testid="tool-status-timers"');
+    const empty = rooms.filter((id) => id !== 'timers');
+    expect(empty).toHaveLength(9);
+    for (const id of empty) {
+      const room = roomOf(html, id);
+      // Inside the room's one unseen, inert place: no button, no tooltip, nothing a pointer or Tab can reach.
+      const place =
+        /<span aria-hidden="true" inert=""[^>]*data-tool-status-faint=""[^>]*>([\s\S]*?)<\/span>/u.exec(room);
+      expect(place, `${id}: its faint place`).not.toBeNull();
+      const icon = /<svg[^>]*>/u.exec(place?.[1] ?? '')?.[0] ?? '';
+      expect(icon, `${id}: its own icon`).toContain(iconClass(id));
+      expect(icon, id).toContain('aria-hidden="true"');
+      // Faint: the quietest words' colour at half strength (2:1 to 3:1, below); in forced colours the system's
+      // colour for what cannot be used, whole.
+      for (const c of [
+        'text-faint',
+        'opacity-50',
+        'forced-colors:text-[GrayText]',
+        'forced-colors:opacity-100',
+      ])
+        expect(icon.split('class="')[1]?.split('"')[0]?.split(' '), `${id}: ${c}`).toContain(c);
+      expect(room, id).not.toContain('<button');
+      expect(room, id).not.toContain('tabindex');
+      expect(room, id).not.toContain('aria-label');
+    }
+    // Still one button: the running timer's.
+    expect(html.match(/<button\b/gu)).toHaveLength(1);
+  });
+
+  it('keeps every room its size and place: the faint icon is inside the room, which has no class of its own for it', () => {
+    const fixedRoom =
+      /class="@container\/status-room inline-flex h-\[24px\] max-w-\[40px\] min-w-0 flex-1 items-center justify-center"/gu;
+    for (const html of [draw([]), draw(timerRunning()), draw(projectToolStatuses(allRunningFacts()))])
+      expect(html.match(fixedRoom)).toHaveLength(rooms.length);
+    // The faint place fills the room as the empty one did (24 px tall, its whole width), its icon in the middle.
+    const room = roomOf(draw(timerRunning()), 'audio');
+    expect(room).toMatch(
+      /data-tool-status-faint="" class="flex h-\[24px\] w-full items-center justify-center"/u,
+    );
+  });
+
+  it('while nothing runs the rooms stay empty under "Nothing running" (its words over them, nothing behind)', () => {
+    const idle = draw([]);
+    expect(idle).toContain('Nothing running');
+    expect(idle).not.toContain('data-tool-status-faint');
+    expect(idle).not.toContain('<svg');
+  });
+
+  it('reads as a place, not a control, in every built-in appearance: 2:1 to under 3:1 on the live column', () => {
+    // opacity-50 over the right column's panel (Layout.tsx: bg-panel in its zone; Depth draws the line on the
+    // column). At least 2:1 is seen (more than most appearances' dividers that must be seen); under 3:1 is less than
+    // any control's edge (WCAG 1.4.11's 3:1), so no empty room is taken for a button.
+    const ratios = BUILT_IN.map((a) => {
+      const panel = a.zones.right.panel;
+      return { id: a.id, ratio: contrastRatio(over(a.colours.faint, 0.5, panel), panel) };
+    });
+    expect(ratios.length).toBeGreaterThan(2);
+    for (const { id, ratio } of ratios) {
+      expect(ratio, id).toBeGreaterThanOrEqual(2);
+      expect(ratio, id).toBeLessThan(3);
+    }
   });
 });
