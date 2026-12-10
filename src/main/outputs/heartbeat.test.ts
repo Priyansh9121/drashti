@@ -1228,7 +1228,12 @@ describe('a page whose videos are healthy gets a second check before it is resta
     expect(stuck).toEqual([]);
     playing(1000, () => 6);
     expect(stuck).toEqual([
-      { screenId: 'hall', reason: 'painted revision 6 of 7, 5 s after the change', at: changedAt + 5000, inARow: 1 },
+      {
+        screenId: 'hall',
+        reason: 'painted revision 6 of 7, 5 s after the change',
+        at: changedAt + 5000,
+        inARow: 1,
+      },
     ]);
   });
 
@@ -1265,9 +1270,10 @@ describe('a page whose videos are healthy gets a second check before it is resta
       make();
       const changedAt = frozenAtSix(next);
       while (stuck.length === 0 && now < changedAt + 30_000) playing(CHECK_EVERY_MS, () => 6, next);
-      expect(stuck.map((s) => ({ at: s.at, reason: s.reason })), what).toEqual([
-        { at: changedAt + 3000, reason: 'painted revision 6 of 7, 3 s after the change' },
-      ]);
+      expect(
+        stuck.map((s) => ({ at: s.at, reason: s.reason })),
+        what,
+      ).toEqual([{ at: changedAt + 3000, reason: 'painted revision 6 of 7, 3 s after the change' }]);
     }
   });
 
@@ -1275,7 +1281,11 @@ describe('a page whose videos are healthy gets a second check before it is resta
     const changedAt = frozenAtSix();
     playing(4000, () => 6);
     expect(stuck).toEqual([]);
-    playing(1000, () => 6, () => [video(4, true, 5.5, decoded)]);
+    playing(
+      1000,
+      () => 6,
+      () => [video(4, true, 5.5, decoded)],
+    );
     expect(stuck.map((s) => ({ at: s.at, reason: s.reason }))).toEqual([
       { at: changedAt + 5000, reason: 'painted revision 6 of 7, 5 s after the change' },
     ]);
