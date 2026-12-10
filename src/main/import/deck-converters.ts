@@ -312,14 +312,10 @@ export type Converted =
   | {
       ok: true;
       pdf: string;
-      /** Keynote’s readable PowerPoint export, retained in the caller’s work folder. */
-      editablePptx?: string;
       /** Each slide, as the app told it (null: the file itself is read for them, or none). */
       slides: PptxSlide[] | null;
       /** The notes are for shown slides only, already in the PDF's order. */
       shownOnly: boolean;
-      /** Keynote's speaker notes in the PDF's page order, independent of the PowerPoint copy. */
-      pdfNotes?: string[];
     }
   | {
       ok: false;
@@ -334,11 +330,6 @@ export type Converted =
       cancelled?: boolean;
       /** macOS was told not to let Drashti control the app. */
       notAllowed?: boolean;
-      /**
-       * macOS keeps Drashti out of PowerPoint's own folder, so PowerPoint for Mac cannot be handed the file (alpha.28):
-       * no other app is tried after it.
-       */
-      officeClosed?: boolean;
     };
 
 export interface ConvertOptions {

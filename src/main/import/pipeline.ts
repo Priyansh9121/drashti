@@ -78,7 +78,6 @@ import {
 } from './deck-converters';
 import { standInPdf } from './stand-in-converter';
 import {
-  keynoteShift,
   notesForPages,
   picturesIssues,
   picturesPresentation,
@@ -1170,12 +1169,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     }
     const hash = kept.original.sha256;
     const retained: OriginalDescriptor[] = [kept.original];
-    const keepEditableKeynote = async (candidate: string): Promise<OriginalDescriptor | null> => {
-      const staged = await steps.time('original', () => originals.stage(candidate, 'pptx', ctx.signal));
-      if (!staged.ok) return null;
-      retained.push(staged.original);
-      return staged.original;
-    };
     const visibleIndices = (list: readonly PptxSlide[] | null) =>
       list?.flatMap((slide, index) => (slide.hidden ? [] : [index])) ?? [];
     time('read', t);
@@ -1223,8 +1216,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       let converter: Converter | null = null;
       let firstTried: { converter: Converter; reason: string } | null = null;
       let slides: PptxSlide[] | null = null;
-      let keynoteExport: { file: string; slides: readonly PptxSlide[] } | null = null;
-      let keynotePdfNotes: readonly string[] | undefined;
       /** The deck as read, for its videos and sounds beside its pictures (Session 54, C2), and why no animations. */
       let deckRead: { deck: PptxDeck; file: string } | null = null;
       const deckIssues: ImportIssue[] = [];
@@ -1352,32 +1343,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         if (flow.kind === 'baked') {
           const indices = flow.sourceIndices ?? visibleIndices(slides);
           const pages = flow.parsed.groups.flatMap((group) => group.slides);
-          const editablePptx =
-            source === 'key' && 'editablePptx' in flow && typeof flow.editablePptx === 'string'
-              ? flow.editablePptx
-              : undefined;
-          const copySlideCount = flow.editablePptxSlideCount ?? 0;
-          const sourcePages = new Set(indices);
-          const matchesCopy =
-            indices.length === pages.length &&
-            sourcePages.size === indices.length &&
-            [...sourcePages].every((page) => Number.isInteger(page) && page >= 0 && page < copySlideCount);
-          let exported: OriginalDescriptor | null = null;
-          if (editablePptx && matchesCopy) {
-            exported = await keepEditableKeynote(editablePptx);
-            if (ctx.signal?.aborted) {
-              fail('pictures-cancelled', 'Cancelled while the PowerPoint copy was being kept.');
-              return;
-            }
-          }
           for (const [index, slide] of pages.entries()) {
-            slide.documentPage = {
-              sha256: exported?.sha256 ?? hash,
-              ext: exported?.ext ?? source,
-              page: editablePptx && !matchesCopy ? index : (indices[index] ?? index),
-            };
+            slide.documentPage = { sha256: hash, ext: source, page: indices[index] ?? index };
           }
-          await addDeckFonts(flow.parsed, editablePptx);
+          await addDeckFonts(flow.parsed);
           asShown(flow.parsed);
           told.how = 'baked';
           told.slides = slideCount(flow.parsed);
@@ -1425,7 +1394,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         if (flow.drawn) reuse = flow.drawn;
         if (flow.deck && flow.deckFile) {
           deckRead = { deck: flow.deck, file: flow.deckFile };
-          if (source === 'key') keynoteExport = { file: flow.deckFile, slides: flow.deck.slides };
         }
         // A Keynote file's or an old .ppt's notes, from the .pptx made of it as it was tried.
         if (!slides && flow.deck) slides = flow.deck.slides;
@@ -1486,11 +1454,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           if (converted.ok) {
             converter = app;
             pdf = converted.pdf;
-            if (source === 'key') {
-              keynotePdfNotes = converted.pdfNotes;
-              if (converted.editablePptx && converted.slides && !converted.shownOnly)
-                keynoteExport = { file: converted.editablePptx, slides: converted.slides };
-            }
             // The file's own notes when it could be read; otherwise what the app told.
             if (!slides?.some((sl) => sl.notes !== '') && converted.slides) slides = converted.slides;
             break;
@@ -1500,8 +1463,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             return;
           }
           failures.push({ converter: app, message: converted.message, reason: converted.reason });
-          // alpha.28: macOS keeps Drashti out of PowerPoint's folder: no other app is opened after it.
-          if (converted.officeClosed) break;
         }
         const first = failures[0];
         if (!converter && !quickLook) {
@@ -1531,55 +1492,19 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       t = performance.now();
       const drawPdf = ctx.drawPdf;
       // Drawn already as the deck's movie was made (Session 56): its slides shown as these pictures.
-      const drawn =
-        reuse ??
-        (await steps.time('pictures', () => drawPdf(pdf, join(work, 'pages'), keynoteExport !== null)));
+      const drawn = reuse ?? (await steps.time('pictures', () => drawPdf(pdf, join(work, 'pages'))));
       time('parse', t);
       if (!drawn.ok) {
         fail('pictures-not-drawn', drawn.message);
         return;
       }
-      // Keynote's two copies' pages in different orders (C15): the PowerPoint copy is set aside, said in the log too.
-      const shift = keynoteExport !== null ? keynoteShift(keynoteExport.slides, drawn) : null;
-      const shifted = shift !== null;
-      const pdfNotes = keynotePdfNotes?.length === drawn.total ? keynotePdfNotes : null;
-      const notes = shifted ? pdfNotes : slides ? notesForPages(slides, drawn.total) : null;
+      const notes = slides ? notesForPages(slides, drawn.total) : null;
       const parsed = picturesPresentation(
         fileName,
         drawn,
         drawn.pages.map((p) => notes?.[p.index] ?? ''),
       );
-      let editableSlides: readonly PptxSlide[] | null = shifted ? null : slides;
-      if (shift) {
-        ctx.log?.(
-          `Keynote: PDF page ${String(shift.page + 1)} has the words of slide ${String(shift.slide + 1)} of its PowerPoint copy (by the page count, slide ${String(shift.expected + 1)}), and another page confirms the shift, so the copy was set aside and Edit slides uses the PDF`,
-        );
-        const notesLeftOut = !notes && keynoteExport?.slides.some((slide) => slide.notes !== '');
-        deckIssues.push({
-          severity: 'warning',
-          code: 'keynote-copy-left-out',
-          message:
-            'Keynote’s PDF and PowerPoint copy have different page orders, so Edit slides uses the PDF.' +
-            (notesLeftOut ? ' The deck’s speaker notes were left out.' : '') +
-            ' To edit from PowerPoint, export the deck from Keynote as PowerPoint and import that file.',
-          fix: null,
-        });
-      }
-      if (keynoteExport && !shifted) {
-        const exportSlides = keynoteExport.slides;
-        const shown = visibleIndices(exportSlides);
-        if (drawn.total === exportSlides.length || drawn.total === shown.length) {
-          const exported = await keepEditableKeynote(keynoteExport.file);
-          if (ctx.signal?.aborted) {
-            fail('pictures-cancelled', 'Cancelled while the PowerPoint copy was being kept.');
-            return;
-          }
-          if (exported) {
-            editableOriginal = exported;
-            editableSlides = exportSlides;
-          }
-        }
-      }
+      const editableSlides: readonly PptxSlide[] | null = slides;
       const shownIndices = visibleIndices(editableSlides);
       parsed.groups
         .flatMap((g) => g.slides)
@@ -1603,7 +1528,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       }));
       // The deck's own videos on its pictures' slides, and a sound that starts with its slide (Session 54, C2).
       const added =
-        deckRead && !shifted && drawn.pages.length === drawn.total
+        deckRead && drawn.pages.length === drawn.total
           ? await steps.time('deck', () =>
               addDeckMedia(
                 parsed,
@@ -1634,15 +1559,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         failed: drawn.failed,
         withNotes: parsed.groups.flatMap((g) => g.slides).filter((sl) => sl.notes !== '').length,
         animated: shown.filter((sl) => sl.animated).length,
-        notesUnmatched: !shifted && slides !== null && notes === null && slides.some((sl) => sl.notes !== ''),
+        notesUnmatched: slides !== null && notes === null && slides.some((sl) => sl.notes !== ''),
       });
-      parsed.issues.splice(
-        1,
-        0,
-        ...deckIssues,
-        ...picturesMediaIssues(shifted ? { ...added, outOfOrder: true } : added),
-      );
-      await addDeckFonts(parsed, keynoteExport?.file);
+      parsed.issues.splice(1, 0, ...deckIssues, ...picturesMediaIssues(added));
+      await addDeckFonts(parsed);
       asShown(parsed);
       told.how = 'pictures';
       told.slides = slideCount(parsed);

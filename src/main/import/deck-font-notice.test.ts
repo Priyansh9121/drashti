@@ -11,7 +11,6 @@ import { runImport } from './pipeline';
 import { deckWithOldFonts } from './testing/deck-font-fixture';
 import { editablePicture } from './testing/editable-pptx-fixture';
 import { makeTestPdf } from './testing/make-pdf';
-import { makeZip } from './testing/zip-writer';
 
 vi.mock('./deck-converters', async (original) => {
   const actual = await original<typeof Converters>();
@@ -29,34 +28,29 @@ vi.mock('./deck-converters', async (original) => {
           ],
     convertToPdf: (_app, _input, work) => {
       const pdf = join(work, 'pictures.pdf');
-      const editablePptx = join(work, 'keynote-export.pptx');
       writeFileSync(
         pdf,
         makeTestPdf([{ width: 960, height: 540, color: [32, 64, 96], text: 'Placeholder words' }]),
       );
-      writeFileSync(editablePptx, deckWithOldFonts());
       return Promise.resolve({
         ok: true,
         pdf,
         slides: [{ hidden: false, notes: '', animated: false }],
         shownOnly: false,
-        editablePptx,
       });
     },
   } satisfies typeof Converters;
 });
 
-it.each(['pptx', 'key'] as const)('reports old fonts from the theme and runs of a %s deck', async (ext) => {
+// A .key's fonts came from Keynote's PowerPoint copy, removed in alpha.28 with the Mac's app routes.
+it.each(['pptx'] as const)('reports old fonts from the theme and runs of a %s deck', async (ext) => {
   const root = mkdtempSync(join(tmpdir(), 'drashti-deck-fonts-'));
   const mediaDir = join(root, 'Media');
   mkdirSync(mediaDir);
   const db = openDatabase(join(root, 'drashti.sqlite'));
   try {
     const file = join(root, `Placeholder slides.${ext}`);
-    writeFileSync(
-      file,
-      ext === 'pptx' ? deckWithOldFonts() : makeZip([{ name: 'Index/Document.iwa', data: Buffer.alloc(16) }]),
-    );
+    writeFileSync(file, deckWithOldFonts());
     const run = await runImport({
       db,
       media: new MediaStore(db, { dir: mediaDir, freeBytes: () => 1024 ** 4 }),
@@ -64,7 +58,7 @@ it.each(['pptx', 'key'] as const)('reports old fonts from the theme and runs of 
       paths: [file],
       options: {},
       baker: false,
-      ...(ext === 'pptx' ? { converters: 'stand-in' as const } : {}),
+      converters: 'stand-in',
       tempDir: root,
       drawPdf: (_pdf, outDir) => {
         mkdirSync(outDir, { recursive: true });
