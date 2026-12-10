@@ -9,7 +9,7 @@ import { Kbd } from '../ui/Kbd';
 import { openWelcome } from '../setup/Welcome';
 import { Columns } from '../operator/Layout';
 import { LiveLines, LivePreview } from '../operator/LivePreview';
-import { NextBack } from '../operator/NextBack';
+import { NextBack, Oops } from '../operator/NextBack';
 import type { OperatorAction } from '../../../shared/keymap';
 import { runPractice, stopPractice, usePractice } from './practice-store';
 
@@ -58,7 +58,8 @@ export function PracticeShow({ platform, run }: { platform: string; run: (action
         middle={<PracticeSlides />}
         right={
           <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3" aria-label="Live">
-            <LivePreview />
+            {/* Oops beside the LIVE word, as in a show (alpha.28 UI P5). */}
+            <LivePreview oops={<Oops platform={platform} run={run} />} />
             <NextBack platform={platform} run={run} />
             {/* LIVE's own rows and lines, under Next and Back as in a show (alpha.24, liverows). No cued video's card
             here (a25 item 42, B): it was the show's cue, and its Go acted on the hall's screens; the show's cue waits

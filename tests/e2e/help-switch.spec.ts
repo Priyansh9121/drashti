@@ -223,8 +223,8 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   const clearAllKey = clearAll.locator('kbd');
   await expect.poll(() => seen(nextKey)).toBe(false);
   await expect.poll(() => seen(clearAllKey)).toBe(false);
-  // Read out with its key all the same.
-  await expect(next).toHaveAccessibleName(/^Next\s*→$/u);
+  // Read out with its key all the same: Space since alpha.28 (UI P5, the key the operators press; → until then).
+  await expect(next).toHaveAccessibleName(/^Next\s*Space$/u);
   await expect(clearAll).toHaveAccessibleName(/^Clear all\s*F1$/u);
   await expectNoSeriousA11yIssues(win, 'Help off');
 
@@ -258,7 +258,7 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   await expect(win.getByTestId('what-is-this-statusbar')).toBeVisible();
   await expect.poll(() => seen(nextKey)).toBe(true);
   await expect.poll(() => seen(clearAllKey)).toBe(true);
-  await expect(next).toHaveAccessibleName(/^Next\s*→$/u);
+  await expect(next).toHaveAccessibleName(/^Next\s*Space$/u);
   await expect(clearAll).toHaveAccessibleName(/^Clear all\s*F1$/u);
   // A ? opens its words as before.
   await win.getByTestId('what-is-this-live').click();

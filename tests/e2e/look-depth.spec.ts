@@ -241,8 +241,9 @@ function newWaysToDraw(win: Page) {
 }
 
 /**
- * Back's and Oops's left edges and Next's right edge, each against the live picture's own (0: in line with it), the
- * next picture's middle against the picture's middle, and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
+ * Back's left edge and Next's right edge, each against the live picture's own (0: in line with it), the next picture's
+ * left edge against the picture's (on the line under Back and Next since alpha.28 UI P5, in Pro and Simple Mode), Oops
+ * on the LIVE word's line, that line's end at the picture's right edge (Oops, or the ? after it), and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
  * 202 in CI's 380 px live column), 4 px past the row under it on each side (lead 2's lookcheck); the row and Oops's
  * line reach the inner viewport's room back too, so they line up with the picture again, as in a flat look.
  */
@@ -259,14 +260,28 @@ function liveEdges(win: Page) {
         ? [picture.x, picture.width, picture.height].map((v) => Math.round(v * 10) / 10)
         : null,
       back: step(box('show-back')?.left, picture?.left),
-      oops: step(box('show-oops')?.left, picture?.left),
+      // Oops beside the LIVE word (alpha.28 UI P5): its line's last control (Oops, or the ? after it with Help on) ends at
+      // the picture's right edge, and Oops's middle is the LIVE word's middle (0 and 0).
+      oops: (() => {
+        const oops = box('show-oops');
+        const word = document
+          .querySelector('[data-testid="column-right"] #live-preview-title')
+          ?.getBoundingClientRect();
+        const ask = box('what-is-this-live');
+        if (!oops || !word || !picture) return null;
+        const end = Math.max(oops.right, ask?.right ?? -Infinity);
+        return [
+          step(picture.right, end),
+          Math.round((oops.top + oops.height / 2 - (word.top + word.height / 2)) * 10) / 10 || 0,
+        ];
+      })(),
       next: step(picture?.right, box('show-next')?.right),
-      // The next picture in the row's middle, between Back and Next: its middle against the picture's (alpha.27,
-      // the owner's review of 8 Dec, item 2; it ended at the picture's right edge, after Next, until then).
+      // The next picture first on the line under Back and Next: its left edge against the picture's (alpha.28 UI P5;
+      // in the row's middle, between Back and Next, from alpha.27, the owner's review of 8 Dec, item 2).
       nextUp: (() => {
         const up = box('next-up');
         if (!picture || !up) return null;
-        return Math.round(((up.left + up.right) / 2 - (picture.left + picture.right) / 2) * 10) / 10 || 0;
+        return Math.round((up.left - picture.left) * 10) / 10 || 0;
       })(),
       // Oops's icon and word in its middle, its see-through key's room given back before them (alpha.27, ui-live11:
       // 15 px left of its middle until then), to the whole pixel.
@@ -558,14 +573,15 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     );
     expect(await newWaysToDraw(win), `${a.name}: in a show`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners in a show`).toEqual([]);
-    // Back, Oops and Next in line with the live picture's edges, the next picture in its middle.
+    // Back and Next in line with the live picture's edges, Oops at the end of the LIVE word's line, the next picture
+    // from the picture's left edge on Up next's line (alpha.28 UI P5).
     const edges = await liveEdges(win);
     expect(
       edges,
-      `${a.name}: Back, Oops and Next at the picture's edges, Next up in its middle`,
+      `${a.name}: Back, Oops and Next at the picture's edges, Next up from its left edge`,
     ).toMatchObject({
       back: 0,
-      oops: 0,
+      oops: [0, 0],
       oopsWords: 0,
       next: 0,
       nextUp: 0,
@@ -584,7 +600,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       .poll(() => liveEdges(win), { message: `${a.name}: the scrolling LIVE column at 1024 × 645` })
       .toMatchObject({
         back: 0,
-        oops: 0,
+        oops: [0, 0],
         oopsWords: 0,
         next: 0,
         nextUp: 0,
@@ -624,10 +640,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   });
   expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
-  // Simple Mode's Back and Next in line with its live picture, the next picture in its middle (it has no Oops).
+  // Simple Mode's Back and Next in line with its live picture, the next picture from its left edge (it has no Oops).
   expect(
     await liveEdges(win),
-    "Simple Mode: Back and Next at the picture's edges, Next up in its middle",
+    "Simple Mode: Back and Next at the picture's edges, Next up from its left edge",
   ).toMatchObject({
     back: 0,
     oops: null,
@@ -668,10 +684,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   const namedEdges = await liveEdges(win);
   expect(
     namedEdges,
-    'named Black: Back, Oops and Next retain the picture edges, Next up its middle',
+    'named Black: Back, Oops and Next retain the picture edges, Next up from its left edge',
   ).toMatchObject({
     back: 0,
-    oops: 0,
+    oops: [0, 0],
     oopsWords: 0,
     next: 0,
     nextUp: 0,
