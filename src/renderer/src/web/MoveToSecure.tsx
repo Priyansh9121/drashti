@@ -29,7 +29,7 @@ export function MoveToSecure({ className, shown = true }: { className?: string; 
       data-testid="move-to-secure"
       data-shown={shown ? 'true' : 'false'}
       className={cx(
-        'rounded-md border border-warning/60 bg-warning-bg px-3 py-2 text-base text-warning-fg transition-opacity duration-300',
+        'rounded-md border border-warning/60 bg-warning-bg px-3 py-2 text-base text-warning-fg transition-opacity [transition-duration:var(--dur-exit)] motion-reduce:transition-none',
         !shown && 'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100',
         className,
       )}

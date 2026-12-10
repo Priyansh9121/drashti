@@ -12,7 +12,7 @@
 
 1. Press **Phones** in the top bar.
 2. A phone not yet on the mandir's Wi-Fi scans the QR code under **1. Join the Wi-Fi**. With none set up, the panel says so: join the Wi-Fi in the phone's settings instead.
-3. Turn on **Let paired phones and tablets connect**. A note under it says which phones connect securely: Remote and Stage phones paired at the secure address. Chat QR phones, and phones paired before alpha.28, connect without encryption: keep them on a Wi-Fi that visitors do not join.
+3. Turn on **Let paired phones and tablets connect**. A note under it says which phones connect securely (Remote and Stage, paired at the secure address) and which do not: keep those on a Wi-Fi that visitors do not join.
 4. Check each device in the list says **Connected**.
 5. Press **Remove** beside a phone that is lost: it is cut off at once.
 
@@ -48,6 +48,8 @@
 4. On Android: tap **Get Drashti's certificate**. In **Settings**, search for **CA certificate**, tap **Install anyway** and choose **drashti-phones.crt**.
 5. Check the certificate's SHA-256 fingerprint in the phone's settings starts with the code Drashti shows in **First time on this phone?**. If it does not, remove it from the phone and do not pair.
 6. Scan the pairing QR code.
+
+![The Phones panel, where a Remote or Stage pairing starts](../screenshots/phones-panel.png)
 
 When this computer's address changes, Drashti makes a new certificate for it the next time a phone is paired; phones that trust Drashti need nothing new. Phones paired before alpha.28 keep working at the plain address and say **Move this phone to the secure address**: pair each again when it suits you. The Chat QR stays on the plain address. Without the computer's secure storage for passwords, there is no secure address: Phones says so, and Remote and Stage pair on the plain address as before.
 
@@ -137,8 +139,8 @@ When this computer's address changes, Drashti makes a new certificate for it the
 
 **How:**
 
-1. When the Mac asks to accept incoming connections, press **Allow**. On Windows, tick **Private networks** only, then **Allow**.
-2. Use the mandir's own Wi-Fi, never a guest one. Remote and Stage phones paired at the secure address are encrypted; Chat QR phones and phones paired before alpha.28 are not, so keep them on a private Wi-Fi that visitors do not join. The firewall question covers both of Drashti's ports.
+1. When the Mac asks to accept incoming connections, press **Allow**. On Windows, tick **Private networks** only, then **Allow**. The one question covers both of Drashti's ports.
+2. Use the mandir's own Wi-Fi, never a guest one. Chat QR phones, and phones not yet at the secure address, are not encrypted: keep them on a private Wi-Fi that visitors do not join.
 3. Ask for this computer's address to be reserved in the router, so phones always find it.
 
 ![The Phones panel with its address](../screenshots/phones-panel.png)
