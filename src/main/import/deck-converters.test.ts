@@ -361,7 +361,8 @@ describe('another app’s reasons', () => {
         ),
       ].map((m) => ({ file, reason: m[2] ?? '' })),
     );
-    expect(reasons.length).toBeGreaterThan(10);
+    // Windows' PowerPoint's reasons (alpha.28: a Mac's were removed with its app routes).
+    expect(reasons.length).toBeGreaterThan(5);
     expect(
       reasons.filter(({ reason }) => /PowerPoint|Keynote|\$\{name\}|appName|by hand/u.test(reason)),
     ).toEqual([]);
@@ -372,7 +373,7 @@ describe('which decks never open PowerPoint or Keynote at import (alpha.28)', ()
   it('is a .pptx on a Mac: Drashti draws and plays it itself', () => {
     expect(ownReadingOnly('pptx', 'darwin')).toBe(true);
   });
-  it('is not a .pptx on Windows, nor a .ppt or a Keynote file on a Mac (yet)', () => {
+  it('is a .ppt or a Keynote file on a Mac too (by Quick Look), and nothing on Windows', () => {
     expect(ownReadingOnly('pptx', 'win32')).toBe(false);
     // A .ppt and a .key by Quick Look (alpha.28: quicklook-pipeline.test.ts).
     expect(ownReadingOnly('ppt', 'darwin')).toBe(true);
