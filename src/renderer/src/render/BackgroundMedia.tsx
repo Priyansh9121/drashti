@@ -317,7 +317,8 @@ function VideoSlot({
       // A frame that never comes (a decoder that stopped, a page that draws nothing for long): the no-first-frame watch
       // ends the wait, the picture before going then, never kept for ever; nothing said to Main (present-wait.ts).
       quietEndOfWait(v, mediaId),
-      // Held still, it goes on its timer only once a frame of its load has been presented (CI 48221775238).
+      // Held still, it goes on its timer only once a frame of its load has been presented (CI 48221775238), or at the
+      // short cap with none presented (a28-cut).
       () => firstFrame.current?.presented() === true,
     );
   }, [presenting, key, mediaId, dispatch]);

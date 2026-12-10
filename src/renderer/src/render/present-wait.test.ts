@@ -522,7 +522,10 @@ describe('a background video drawn over the picture before (render/present-wait.
       vi.advanceTimersByTime(1);
       expect(presented, `${hold}: let go at the cap, never presented`).toHaveBeenCalledTimes(1);
       expect(watch.stopped, hold).toBe(1);
-      expect(video.asked, hold).toBe(0);
+      expect(
+        video.asked,
+        `${hold}: the wait asks nothing more (the first-frame watch's ask stops with its load)`,
+      ).toBe(1);
     }
   });
 

@@ -25,6 +25,18 @@ import { watchStart } from './no-picture';
  * its load presented now waits as one that plays does, until the page draws again (it goes then) or the watch's end;
  * it went at 300 ms before, unseen either way. A later seek of a load that has presented a frame is let go 300 ms on
  * as before, its new frame perhaps not presented yet: the frame before it shows meanwhile, never black.
+ *
+ * Presented out of sight is not presented (alpha.28, a28-cut): Chromium runs a video's frame callbacks at the page's next
+ * rendering step after it presents a frame, every callback asked by then included. The first-frame watch, asked as the
+ * file is set (opacity 0), had that run come for the load's first frame; the wait, asked as the video is drawn over the
+ * picture before, joined it and let the picture before go at once, for a frame presented before the video was drawn.
+ * CI's Mac (S5's reset cut to a red held still, video-cue-cost.spec.ts:301): 1-3 black frames 0.25-0.8 s after the cut
+ * in 2 of 11 and 3 of 12 tries, none in 10 before the watch. Electron 44, offscreen at 30 fps as the stream's page: the
+ * blue went 22-27 ms before the first paint that showed the red, against about 250 ms after it before the watch. Now a
+ * frame ends the wait only if presented after it began (its presentationTime); for one presented before, it asks again.
+ * A video held still then goes 300 ms on as before the watch, its frame long on screen. One held still with no frame of
+ * its load presented goes PRESENT_CAP_MS after it began to hold still, so one that never paints (its page drawing
+ * nothing, a frame that never comes) keeps the picture before a short while only, not until the watch's end (10 s).
  */
 
 /** How long a video that holds still, drawn over the picture before, is waited on before it is taken as ready. */
@@ -115,11 +127,11 @@ const holdsStill = (video: PresentingVideo): boolean =>
   video.readyState >= HAVE_CURRENT_DATA;
 
 /**
- * Wait for the video's first presented frame, then say so (`presented`, once). A video that holds still presents no new
- * frame, so it is not waited on long once a frame of its load has been presented (`firstFrame`, from watchFirstFrame):
- * PRESENT_WAIT_MS, while it still holds still. One that plays (or seeks), or holds still with no frame of it presented
- * yet, is waited on until a frame of it is presented, or until `endOfWait` gives up. The wait, to stop as the slot
- * changes.
+ * Wait for the video's first frame presented while it is drawn (after the wait began), then say so (`presented`,
+ * once). A video that holds still presents no new frame, so it is not waited on long once a frame of its load has been
+ * presented (`firstFrame`, from watchFirstFrame): PRESENT_WAIT_MS, while it still holds still; with none of its load
+ * presented, up to PRESENT_CAP_MS from when it began to hold still. One that plays (or seeks) is waited on until a frame
+ * of it is presented, or until `endOfWait` gives up. The wait, to stop as the slot changes.
  */
 export function untilPresented(
   video: PresentingVideo,
@@ -127,6 +139,10 @@ export function untilPresented(
   endOfWait: EndOfWait,
   firstFrame: () => boolean,
 ): () => void {
+  // When the wait began, on the clock Chromium gives a presented frame's time by: a frame presented before it, the video
+  // not yet drawn over the picture before, is not its frame (a28-cut, onFrame below).
+  // eslint-disable-next-line no-restricted-properties -- compared with a frame callback's presentationTime only (performance.now()'s clock), never a moment on a screen
+  const began = performance.now();
   let done = false;
   let still: ReturnType<typeof setTimeout> | null = null;
   const listening = new AbortController();
@@ -146,18 +162,44 @@ export function untilPresented(
     presented();
   };
   /**
+   * A frame presented: the end of the wait only if presented after it began, the video drawn over the picture before.
+   * Chromium runs a video's frame callbacks at the page's next rendering step after it presents a frame, every callback
+   * asked by then included: the first-frame watch's, asked at opacity 0, had that run come after this wait asked, for a
+   * frame presented out of sight, and the picture before went before the new video was on screen (a28-cut). For such a
+   * frame it asks again, for the next.
+   */
+  const onFrame: VideoFrameRequestCallback = (_now, metadata) => {
+    if (done) return;
+    if (metadata.presentationTime < began) {
+      callback = video.requestVideoFrameCallback(onFrame);
+      return;
+    }
+    finish();
+  };
+  /**
    * Holding still now: let go after PRESENT_WAIT_MS, if it still does then and a frame of its load has been presented
-   * (played or sent on meanwhile, or decoded with nothing of it presented yet, it waits on for its frame).
+   * (played or sent on meanwhile, it waits on for its frame). Decoded with nothing of its load presented yet, its frame
+   * is waited for, up to PRESENT_CAP_MS from when it began to hold still, then let go: a video that never paints keeps
+   * the picture before a short while only.
    */
   const holding = () => {
     if (done || still !== null || !holdsStill(video)) return;
     // eslint-disable-next-line no-restricted-syntax -- only stops waiting for a frame callback of a video that holds still: what shows is decided by the slots
     still = setTimeout(() => {
       still = null;
-      if (holdsStill(video) && firstFrame()) finish();
+      if (!holdsStill(video)) return;
+      if (firstFrame()) {
+        finish();
+        return;
+      }
+      // eslint-disable-next-line no-restricted-syntax -- the cap on that wait for a video held still: what shows is decided by the slots
+      still = setTimeout(() => {
+        still = null;
+        if (holdsStill(video)) finish();
+      }, PRESENT_CAP_MS - PRESENT_WAIT_MS);
     }, PRESENT_WAIT_MS);
   };
-  callback = video.requestVideoFrameCallback(finish);
+  callback = video.requestVideoFrameCallback(onFrame);
   for (const event of STILL_EVENTS) video.addEventListener(event, holding, { signal: listening.signal });
   holding();
   stopWatch = endOfWait(finish);
