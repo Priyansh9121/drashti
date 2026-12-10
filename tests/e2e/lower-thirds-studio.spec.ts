@@ -483,7 +483,7 @@ test('the studio previews a Max template with its Blender light, from the app’
   });
   await studio.getByTestId('studio-templates').click();
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
-  await picker.getByRole('searchbox', { name: 'Find a template' }).fill('Golden streak');
+  await picker.getByRole('button', { name: 'Max', exact: true }).click();
   const tile = picker.getByRole('button', { name: 'Golden streak', exact: true });
   await tile.hover();
   await expect(tile.locator('[data-template-preview]')).toHaveAttribute('data-preview-playing', 'true');

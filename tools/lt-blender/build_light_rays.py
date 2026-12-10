@@ -18,6 +18,8 @@ import lt_common as lt  # noqa: E402
 WARM = (1.0, 0.92, 0.75)
 IN_MS, OUT_MS, LOOP_MS, FPS, LOOP_FPS = 900, 550, 6000, 60, 30
 SLANT = -0.35
+# Half a shaft's length: it fades out inside the strip (1.8 above and below the middle), never cut by its edge.
+TALL = 1.6
 # Each shaft: how far behind the head, its half width, its brightness.
 SHAFTS = [(0.0, 0.45, 2.0), (0.9, 0.22, 1.2), (1.7, 0.35, 1.0), (2.8, 0.16, 0.8), (3.6, 0.3, 0.7), (4.9, 0.2, 0.5)]
 
@@ -31,7 +33,7 @@ def main():
 
     def rays(f, x, side, strength):
         for obj, (behind, half, bright) in zip(objs, SHAFTS):
-            lt.key(obj, f, x - side * behind, 0, half, 2.4, bright * strength, rot=SLANT)
+            lt.key(obj, f, x - side * behind, 0, half, TALL, bright * strength, rot=SLANT)
 
     n = lt.frames_of(IN_MS, FPS)
     heads = []
@@ -64,7 +66,7 @@ def main():
         t = f / n
         for k, obj in enumerate(objs):
             x = -lt.HALF_W - 4 + (k * spacing + t * spacing) % span
-            lt.key(obj, f, x, 0, 0.3, 2.4, 0.35, rot=SLANT)
+            lt.key(obj, f, x, 0, 0.3, TALL, 0.35, rot=SLANT)
     lt.render_clip(scene, args["out"], "loop", n)
     lt.write_timing(args["out"], timing)
     lt.save_blend(args["blend"])
