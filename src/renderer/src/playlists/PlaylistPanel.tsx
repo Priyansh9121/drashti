@@ -498,11 +498,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
                         : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
                       // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
-                      // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
+                      // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept. The
+                      // chosen row keeps only that room too, and takes Rename's and Delete's while they show (the
+                      // owner's 10 Dec answer, alpha.28: its name has the whole row; CHOSEN_SHOWN_ROOM).
                       node.kind !== 'repeat' &&
-                        (selectedNodeId === node.id
-                          ? cx(ROW_END_ROOM, FORCED_END_GAP.chosen)
-                          : cx(MORE_ROOM, FORCED_END_GAP.other)),
+                        cx(MORE_ROOM, FORCED_END_GAP.other, selectedNodeId === node.id && CHOSEN_SHOWN_ROOM),
                     )}
                   >
                     <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
@@ -554,14 +554,19 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 </Tooltip>
                 {/* Repeat Slides: Start, or Stop while it goes round, always shown (Session 26d). */}
                 {node.kind === 'repeat' && <RepeatRowButton playlistId={node.id} name={node.name} />}
-                {/* Rename, and Delete as the Delete key does on the row: shown on the chosen row (Tab stops), and
-                    under the mouse there only since alpha.27 (the owner's 9 Dec answer, "Yes, show only ⋯"; Session
-                    26a's rows showed them under the mouse on every row). Both are in the ⋯ menu too. */}
+                {/* Rename, and Delete as the Delete key does on the row: the chosen row's (Tab stops), and under the
+                    mouse there only since alpha.27 (the owner's 9 Dec answer, "Yes, show only ⋯"; Session 26a's rows
+                    showed them under the mouse on every row). Seen there under the pointer or with the keyboard's
+                    focus in the row since alpha.28 (CHOSEN_SHOWN). Both are in the ⋯ menu too. */}
                 <RowRename
                   label={`Rename ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
                   underMouse={false}
-                  className={cx('absolute right-[3.75rem]', node.kind === 'repeat' && 'bottom-0.5')}
+                  className={cx(
+                    'absolute right-[3.75rem]',
+                    node.kind === 'repeat' && 'bottom-0.5',
+                    selectedNodeId === node.id && CHOSEN_SHOWN,
+                  )}
                   onRename={() => {
                     selectNode(node.id);
                     startRenaming(node.id);
@@ -571,7 +576,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   label={`Delete ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
                   underMouse={false}
-                  className={cx('absolute right-8', node.kind === 'repeat' && 'bottom-0.5')}
+                  className={cx(
+                    'absolute right-8',
+                    node.kind === 'repeat' && 'bottom-0.5',
+                    selectedNodeId === node.id && CHOSEN_SHOWN,
+                  )}
                   onDelete={() => {
                     selectNode(node.id);
                     if (markedNodes.length > 1 && markedNodes.includes(node.id))
@@ -639,17 +648,37 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
 const REPEAT_ROW_END = 'h-7 w-[7.125rem] shrink-0';
 
 /**
- * Every other row's end padding: the room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem)
- * take at its end, each a small IconButton (28 px), so they reach 5.5rem: pr-22 (alpha.27, ui-top11's pass 2, the
- * lead's D2; pr-24 before, 8 px more than they need).
+ * The room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem) take at a row's end, each a small
+ * IconButton (28 px), so they reach 5.5rem: pr-22 (alpha.27, ui-top11's pass 2, the lead's D2; pr-24 before, 8 px more
+ * than they need). Since alpha.28 the chosen row takes it only while they show (CHOSEN_SHOWN_ROOM).
  */
 export const ROW_END_ROOM = 'pr-22';
 
 /**
- * A row not chosen keeps only the mouse's ⋯'s room (from 0.25rem, 28 px: 2rem), as Rename and Delete show on the
- * chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too).
+ * Every row but a Repeat Slides one keeps only the mouse's ⋯'s room (from 0.25rem, 28 px: 2rem): Rename and Delete
+ * show on the chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too),
+ * and there only while wanted (alpha.28, CHOSEN_SHOWN).
  */
 export const MORE_ROOM = 'pr-8';
+
+/**
+ * The chosen row's Rename and Delete (alpha.28, the owner's 10 Dec answer: "The chosen playlist's name uses the full
+ * width, and its Rename and Delete buttons appear on hover or keyboard focus, as list rows already do"): see-through
+ * at rest, so its name has the room every row's has (MORE_ROOM; before, it lost 56 px to them and was cut even at
+ * 1920 × 1080), and seen under the pointer, as the mouse's ⋯ is (its classes), or with the keyboard's focus anywhere
+ * in the row (on the row, Rename or Delete). See-through, not unseen (visibility): they stay Tab stops and in the
+ * accessibility tree, so Tab reaches them from the row and Shift+Tab from the row after, and a screen reader finds both.
+ * The pointer cannot meet them see-through: over the row, they show.
+ */
+export const CHOSEN_SHOWN = 'opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100';
+
+/**
+ * While CHOSEN_SHOWN shows them, the chosen row takes their room back (ROW_END_ROOM, and FORCED_END_GAP.chosen in a
+ * contrast theme), so they lie beside its name and count, never over them. Only its padding changes: the row keeps its
+ * size (a row that changes under the pointer cancels a drag), and its name, cut then, is whole in its title.
+ */
+export const CHOSEN_SHOWN_ROOM =
+  'group-hover:pr-22 group-has-[:focus-visible]:pr-22 forced-colors:group-hover:pr-23 forced-colors:group-has-[:focus-visible]:pr-23';
 
 /** A row's name ends in "…": wider than its room. */
 const nameCut = (row: HTMLElement | null) => {

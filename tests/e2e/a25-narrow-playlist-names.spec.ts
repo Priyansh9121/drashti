@@ -26,6 +26,11 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * letters at 1024 × 645): a row not chosen shows only the mouse's ⋯ under the pointer (and a Repeat Slides row its
  * Start), and keeps only ⋯'s room at its end; Rename and Delete are the chosen row's, and in the ⋯ menu. So each row is
  * also seen not chosen and under the pointer, its controls just those.
+ *
+ * Since alpha.28 (the owner's 10 Dec 2026 answer: the chosen playlist's name has the whole row): the chosen row keeps
+ * only ⋯'s room too, and shows Rename and Delete under the pointer or with the keyboard's focus in it, taking their room
+ * back then. So the chosen row with the pointer away shows neither (a Repeat Slides row its Start), and under the
+ * pointer all three, beside its name (a28-playlist-name-room.spec.ts measures that, and the keyboard).
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
@@ -248,18 +253,22 @@ async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promi
     await row.scrollIntoViewIfNeeded();
     const chosen = await seen(win, id);
     check(chosen, where, kind, 'chosen');
+    // Rename and Delete see-through until the pointer or the keyboard's focus is in the row (the owner's 10 Dec 2026
+    // answer, alpha.28: the chosen row's name has the whole row; a28-playlist-name-room.spec.ts).
     expect(
       chosen.controls.map((c) => c.label.split(' ')[0]),
-      `${where}, ${kind.what}, chosen: Rename and Delete shown`,
-    ).toEqual(expect.arrayContaining(['Rename', 'Delete']));
-    // Under the pointer: the mouse's ⋯ too.
-    await name.hover();
+      `${where}, ${kind.what}, chosen, the pointer away: Rename and Delete not seen${kind.start ? ', Start seen' : ''}`,
+    ).toEqual(kind.start ? ['Start'] : []);
+    // Under the pointer: Rename, Delete and the mouse's ⋯, none over its name or count (check). The pointer on its
+    // name's first letters: at rest, in a narrow column, the middle of the name lies where Rename and Delete come, and
+    // there, see-through, they take the pointer (a11y-display's reach), showing as it comes over the row.
+    await name.hover({ position: { x: 4, y: 4 } });
     const hovered = await seen(win, id);
     check(hovered, where, kind, 'under the pointer');
     expect(
-      hovered.controls.some((c) => c.label.startsWith('More for ')),
-      `${where}, ${kind.what}, under the pointer: ⋯ shown`,
-    ).toBe(true);
+      hovered.controls.map((c) => c.label.split(' ')[0]),
+      `${where}, ${kind.what}, chosen, under the pointer: Rename, Delete and ⋯ shown`,
+    ).toEqual(expect.arrayContaining(['Rename', 'Delete', 'More']));
     // The same size, idle, chosen and hovered.
     for (const other of [idleHovered, chosen, hovered]) {
       expect(other.row.height, `${where}, ${kind.what}: the row keeps its height`).toBeCloseTo(

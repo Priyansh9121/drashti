@@ -2,7 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistNode } from '../../../shared/playlists';
-import { FORCED_END_GAP, MORE_ROOM, PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
+import {
+  CHOSEN_SHOWN,
+  CHOSEN_SHOWN_ROOM,
+  FORCED_END_GAP,
+  MORE_ROOM,
+  PlaylistPanel,
+  ROW_END_ROOM,
+} from './PlaylistPanel';
 import { usePlaylists } from './playlist-store';
 import type * as PlaylistStore from './playlist-store';
 
@@ -134,8 +141,21 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('keeps the chosen row’s end room exactly the buttons’ (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before)', () => {
+  it('keeps the chosen row’s end room exactly the buttons’ (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before), taken while they show (alpha.28)', () => {
     expect(ROW_END_ROOM).toBe('pr-22');
+    // Under the pointer or with the keyboard's focus in the row: that room, 4 px more in a contrast theme.
+    expect(CHOSEN_SHOWN_ROOM.split(' ')).toEqual([
+      `group-hover:${ROW_END_ROOM}`,
+      `group-has-[:focus-visible]:${ROW_END_ROOM}`,
+      FORCED_END_GAP.chosen.replace('forced-colors:', 'forced-colors:group-hover:'),
+      FORCED_END_GAP.chosen.replace('forced-colors:', 'forced-colors:group-has-[:focus-visible]:'),
+    ]);
+    // Shown when, and as, the room is taken: the mouse's ⋯'s classes, and the keyboard's focus in the row.
+    expect(CHOSEN_SHOWN.split(' ')).toEqual([
+      'opacity-0',
+      'group-hover:opacity-100',
+      'group-has-[:focus-visible]:opacity-100',
+    ]);
     const html = markup();
     for (const { id } of others) {
       const item = itemOf(html, id);
@@ -155,10 +175,14 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       expect(classesOf(opening), id).toEqual(
         expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1']),
       );
-      // The chosen row keeps Rename's, Delete's and ⋯'s room; one not chosen only ⋯'s (the owner's 9 Dec answer).
+      // Every row keeps only ⋯'s room (the owner's 9 Dec answer); the chosen one takes Rename's and Delete's too, only
+      // while they show (the owner's 10 Dec answer: its name has the whole row).
       const chosen = id === ordinary.id;
-      expect(classesOf(opening), id).toContain(chosen ? ROW_END_ROOM : MORE_ROOM);
-      expect(classesOf(opening), id).not.toContain(chosen ? MORE_ROOM : ROW_END_ROOM);
+      expect(classesOf(opening), id).toContain(MORE_ROOM);
+      expect(classesOf(opening), id).not.toContain(ROW_END_ROOM);
+      for (const shown of CHOSEN_SHOWN_ROOM.split(' '))
+        if (chosen) expect(classesOf(opening), id).toContain(shown);
+        else expect(classesOf(opening), id).not.toContain(shown);
       expect(classesOf(opening), id).not.toContain('flex-wrap');
       const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
@@ -219,12 +243,20 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
               'pointer-events-none',
             );
             expect(room?.[2], `${id}: ${which}'s room drawn`).toBeUndefined();
+            // See-through until the pointer is over the row or the keyboard's focus in it (alpha.28), never unseen:
+            // a Tab stop, and in the accessibility tree (nothing hides it from a screen reader).
+            expect(classesOf(`class="${room?.[1] ?? ''}"`), `${id}: ${which} see-through at rest`).toEqual(
+              expect.arrayContaining(CHOSEN_SHOWN.split(' ')),
+            );
+            expect(button, `${id}: ${which} a Tab stop`).toContain('tabindex="0"');
+            expect(button, `${id}: ${which} to a screen reader`).not.toContain('aria-hidden');
           } else {
             expect(
               classesOf(`class="${room?.[1] ?? ''}"`),
               `${id}: ${which}'s room takes no pointer`,
             ).toContain('pointer-events-none');
             expect(room?.[2], `${id}: ${which}'s room not drawn`).toBe(' hidden=""');
+            expect(classesOf(`class="${room?.[1] ?? ''}"`), `${id}: ${which}`).not.toContain('opacity-0');
           }
         }
         // The mouse's ⋯ still shows under the mouse on every row.
@@ -233,16 +265,23 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-23 on the chosen row, pr-9 on another, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
+  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-23 on the chosen row while Rename and Delete show, pr-9 otherwise, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
     expect(FORCED_END_GAP).toEqual({ chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' });
     const html = markup();
     for (const { id } of [ordinary, folder]) {
       const opening = /^<button\b[^>]*>/u.exec(buttonOf(itemOf(html, id)))?.[0] ?? '';
       const chosen = id === ordinary.id;
-      expect(classesOf(opening), id).toContain(chosen ? FORCED_END_GAP.chosen : FORCED_END_GAP.other);
-      expect(classesOf(opening), id).not.toContain(chosen ? FORCED_END_GAP.other : FORCED_END_GAP.chosen);
-      // In the other looks the room is as before: D2's and the owner's answer's.
-      expect(classesOf(opening), id).toContain(chosen ? ROW_END_ROOM : MORE_ROOM);
+      // At rest every row has ⋯'s gap; the chosen row takes pr-23 while Rename and Delete show (alpha.28).
+      expect(classesOf(opening), id).toContain(FORCED_END_GAP.other);
+      expect(classesOf(opening), id).not.toContain(FORCED_END_GAP.chosen);
+      expect(
+        classesOf(opening).filter((c) => c.startsWith('forced-colors:group-')),
+        id,
+      ).toEqual(
+        chosen ? ['forced-colors:group-hover:pr-23', 'forced-colors:group-has-[:focus-visible]:pr-23'] : [],
+      );
+      // In the other looks the room is as before at rest: the owner's answers' (9 and 10 Dec).
+      expect(classesOf(opening), id).toContain(MORE_ROOM);
     }
     // A Repeat Slides row's end is its own part, not padding (a25): none there.
     for (const { id } of [repeat, inFolder]) {

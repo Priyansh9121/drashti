@@ -8,6 +8,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Picture in Picture: a box in a corner keeps clear of messages, moving up as one comes across the bottom of the screens and back down as it goes, as a lower third does; with a lower third up, a box in a top corner moves down clear of messages along the top. A box you dragged stays put.
 - Stage screens: in a video's last seconds, captions at the top start below "Video ends in", so that line no longer hides their first.
 - Stream: End stream waits up to 30 seconds for the stream's last seconds to go out to each place, saying "Finishing the recording…" with Stop waiting to end it at once; before, a slow place was cut about 3 seconds after the encoder caught up, losing the end of the sabha.
+- Playlists: the chosen playlist's name has the whole row; its Rename and Delete show under the pointer or with the keyboard on it.
 - Chat: a message's Delete is always there, faint, and brighter under the pointer or the keyboard, so NVDA and JAWS read out only what can be seen.
 - Screens: a hall screen whose video plays on while its drawing pauses on a slow computer is restarted only if it is still behind at a second check, about 5 seconds after the change, not 3, so a short pause no longer blinks the hall. A screen that crashes or goes silent restarts as quickly as before.
 - Words: a sentence that ends on a menu's name ends with its "…", no extra full stop (Help › Report a Problem…, File › Restore Library…), in the window, the manual and the guides.
