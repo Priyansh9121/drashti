@@ -66,7 +66,7 @@ const fixedLiveRects = (win: Page) =>
 
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
-    { width: 1024, height: 645, resetWidth: 364, liveMax: 364 },
+    { width: 1024, height: 645, resetWidth: 380, liveMax: 402 },
     { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
     { width: 1440, height: 820, resetWidth: 380, liveMax: 620 },
   ]) {
@@ -85,7 +85,7 @@ for (const mode of ['pro', 'simple'] as const) {
         // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
         const soft = expect.configure({ soft: true });
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-        // UI1's two 20 px splitter spaces (Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 364.
+        // Two 1 px dividers (alpha.28 UI, Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 402.
         await expect(splitter).toHaveAttribute('aria-valuemax', String(size.liveMax));
         for (const [key, columnWidth] of [
           ['Enter', size.resetWidth],
@@ -127,7 +127,8 @@ for (const mode of ['pro', 'simple'] as const) {
                     ];
                   }),
                   fillsViewport:
-                    Math.abs(boxes.reduce((sum, box) => sum + box.width, 0) + 40 - innerWidth) <= 1,
+                    // Two column dividers of 1 px each (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
+                    Math.abs(boxes.reduce((sum, box) => sum + box.width, 0) + 2 - innerWidth) <= 1,
                   noSidewaysScroll: columns.every((el) => el.scrollWidth <= el.clientWidth + 1),
                 };
               }),
@@ -135,9 +136,10 @@ for (const mode of ['pro', 'simple'] as const) {
             .toEqual({
               rightWidth: columnWidth,
               columnMinima: [true, true, true],
+              // Each divider: a 25 px grab area, 24 px over the column before it, 1 px of its own (ui/splitter-targets.css).
               targets: [
-                [24, 4, 20],
-                [24, 4, 20],
+                [25, 24, 1],
+                [25, 24, 1],
               ],
               fillsViewport: true,
               noSidewaysScroll: true,

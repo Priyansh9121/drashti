@@ -128,24 +128,31 @@ function overlaps(col: ElementBox): string[] {
 }
 
 describe('Depth: the e2e corner probe sees what paints', () => {
-  it('rejects a missing ring instead of accepting an empty corner result', () => {
+  it('accepts a square column with no ring (alpha.28’s full-bleed columns), but not a rounded one with none', () => {
     const col = column(-1);
     delete col.pseudos['::after'];
-    expect(overlaps(col)).toEqual([expect.stringContaining('missing generated rounded corner ring')]);
+    expect(overlaps(col)).toEqual([]);
+    const roundedCol = new ElementBox(
+      'column-right',
+      { left: 0, top: 0, width: 100, height: 100 },
+      { ...rounded('12px'), overflowX: 'clip', overflowY: 'clip' },
+    );
+    expect(overlaps(roundedCol)).toEqual([expect.stringContaining('rounded with no corner ring')]);
   });
 
-  it.each(['::before', '::after'] as const)('requires the %s ring to be generated and rounded', (pseudo) => {
+  it.each(['::before', '::after'] as const)('takes the %s ring only when generated and rounded', (pseudo) => {
     const col = column(-1);
     const ring = col.pseudos['::after'];
     if (!ring) throw new Error('Missing ring fixture');
     delete col.pseudos['::after'];
     col.pseudos[pseudo] = ring;
     expect(overlaps(col)).toEqual([]);
+    // No ring generated, or a square one: a square column, so nothing to protect (alpha.28 UI).
     ring['content'] = 'none';
-    expect(overlaps(col)).toEqual([expect.stringContaining('missing generated rounded corner ring')]);
+    expect(overlaps(col)).toEqual([]);
     ring['content'] = '""';
     Object.assign(ring, rounded('0px'));
-    expect(overlaps(col)).toEqual([expect.stringContaining('missing generated rounded corner ring')]);
+    expect(overlaps(col)).toEqual([]);
   });
 
   it('rejects a ring that takes pointer events', () => {

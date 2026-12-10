@@ -493,7 +493,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       '--radius-row': 'var(--radius-md)',
       '--radius-panel': 'var(--radius-lg)',
       '--radius-pill': '9999px',
-      '--depth-gap': '4px',
+      '--depth-gap': '0px',
       '--type-title': '1.0625rem',
       '--depth-ground': 'var(--color-ink)',
     });
@@ -590,10 +590,10 @@ describe('B · Depth: styles/look-depth.css', () => {
     for (const rule of reaching) expect(rule.decls, `${rule.selector} declares nothing`).not.toEqual({});
   });
 
-  it('rounds the columns with a static under-content ring and square four-pixel inner viewports', () => {
+  it('draws full-bleed square columns: no ring, no inset, no edge of their own (alpha.28 UI, Direction A)', () => {
     // The release lead's review, S1: a rounded overflow clip over a column's scrolling parts may cost a layer drawn
-    // afresh at every frame; a square clip and a no-blur ring in the ground's colour round the corners instead.
-    // Only the static outer ::before ring is rounded; all scrolling viewports stay square.
+    // afresh at every frame, so every viewport stays square. Since alpha.28's UI (ui29 R3) the columns are not panels
+    // at all: no ::before ring, no inset and no edge line; the divider's 1 px line is the one line between them.
     const columns = rules.filter(
       (r) => r.selector.includes("[data-testid='column-middle']") && !r.selector.endsWith('::before'),
     );
@@ -603,18 +603,11 @@ describe('B · Depth: styles/look-depth.css', () => {
       if (r.decls['overflow'] !== undefined) expect(r.decls['overflow'], r.selector).toBe('clip');
     }
     expect(block(`${COLUMNS}::after`)).toEqual({});
-    expect(block(`${COLUMNS}::before`)).toMatchObject({
-      content: "''",
-      position: 'absolute',
-      inset: '0',
-      'z-index': '-1',
-      'border-radius': 'var(--radius-panel)',
-      'box-shadow': '0 0 0 var(--radius-panel) var(--depth-ground)',
-      'pointer-events': 'none',
-    });
+    expect(block(`${COLUMNS}::before`)).toEqual({ content: 'none' });
+    expect(block(COLUMNS)['box-shadow']).toBe('none');
     expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)', overflow: 'clip' });
     expect(block(VIEWPORTS)['border-radius'] ?? '0').toBe('0');
-    expect(block(LIGHT_COLUMNS)['box-shadow']).toContain('inset 0 0 0 1px var(--color-line)');
+    expect(block(LIGHT_COLUMNS)['box-shadow']).toBeUndefined();
     expect(rules.some((rule) => rule.selector.includes('[data-appearance'))).toBe(false);
   });
 
@@ -667,14 +660,14 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(lines?.selector, part).toContain(part);
   });
 
-  it('puts the bar’s first and last buttons at the panels’ outer edges, never under a focus ring’s 4 px', () => {
+  it('keeps the bar’s first and last buttons a focus ring’s 4 px in from the window’s edges', () => {
     // alpha.27, ui-live11's audit: at the bar's own px-1.5 its ends sat 2 px inside the panels above (each at the
     // inner viewport's --depth-gap). The inset is that gap, which is also the least a focus ring needs (a 2 px outline
     // 2 px out): a27-bar-centre.spec measures both ends against the panels.
     expect(
       present(`${SCOPE} :is([data-testid='layer-bar'], [data-testid='simple-buttons'])`)['padding-inline'],
-    ).toBe('var(--depth-gap)');
-    expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('4px');
+    ).toBe('4px');
+    expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('0px');
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {

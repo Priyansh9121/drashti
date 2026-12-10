@@ -58,12 +58,12 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
           the column clips whatever is left as a last guard. */}
       <div
         style={{ width: leftWidth }}
-        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel pr-1"
+        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel pr-6"
         data-testid="column-left"
         data-zone="left"
       >
-        {/* Its last 4 px (pr-1) are kept for the column splitter's reach, never a row's or a scrollbar's; in Depth
-            the inner viewport's own margin is that edge (look-depth.css). */}
+        {/* Its last 24 px (pr-6) are kept for the column divider's reach, never a row's or a scrollbar's (alpha.28 UI,
+            Direction A: ui/splitter-targets.css). */}
         <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
           {left}
         </div>
@@ -79,18 +79,16 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
       />
       {/* The window's ink, in the middle's own colour (Session 44: its zone; Black and White their own ink). */}
       <div
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-1"
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-6"
         data-testid="column-middle"
         data-zone="middle"
       >
         {middle}
         {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
-            Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. It
-            reaches over the column's last 4 px (pr-1, the splitter target's) so the card is centred over the whole
-            middle, as the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. In
-            Depth, its main the inner viewport, the column keeps no pr-1 and look-depth.css takes this -mr-1 away
-            with it. */}
-        <div ref={popPlaceRef} className="relative -mr-1 h-0 shrink-0" data-testid="pop-place" />
+            Depth can clip the existing direct main, without moving this anchor into a scrolling wrapper. It reaches
+            over the column's last 24 px (pr-6, the divider target's) so the card is centred over the whole middle, as
+            the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. */}
+        <div ref={popPlaceRef} className="relative -mr-6 h-0 shrink-0" data-testid="pop-place" />
       </div>
       <Splitter
         value={rightWidth}

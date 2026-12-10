@@ -5,10 +5,11 @@ import { sizeOperatorWindow } from './window-size';
 
 // Fixed acceptance fixtures, independent of Layout's constants and the separator's reported maximum.
 const SIZES = [
-  { width: 1008, reset: 348, max: 348, shiftLeft: 348, arrowRight: 332 },
-  { width: 1024, reset: 364, max: 364, shiftLeft: 364, arrowRight: 348 },
-  { width: 1039, reset: 379, max: 379, shiftLeft: 379, arrowRight: 363 },
-  { width: 1040, reset: 380, max: 380, shiftLeft: 380, arrowRight: 364 },
+  // alpha.28 UI (Direction A): two 1 px dividers, so the live column's most is the width less 622, up to 620.
+  { width: 1008, reset: 380, max: 386, shiftLeft: 380, arrowRight: 364 },
+  { width: 1024, reset: 380, max: 402, shiftLeft: 380, arrowRight: 364 },
+  { width: 1039, reset: 380, max: 417, shiftLeft: 380, arrowRight: 364 },
+  { width: 1040, reset: 380, max: 418, shiftLeft: 380, arrowRight: 364 },
   { width: 1280, reset: 380, max: 620, shiftLeft: 380, arrowRight: 364 },
 ] as const;
 const LIVE = 'Resize the live column';
@@ -155,13 +156,14 @@ function geometry(win: Page, expectedWidth: number) {
       const before = el.previousElementSibling?.getBoundingClientRect();
       const after = el.nextElementSibling?.getBoundingClientRect();
       const name = el.getAttribute('aria-label') ?? 'Unnamed splitter';
-      if (r.width !== 24 || r.height < 24)
-        faults.push(`${name}: target is not 24px wide and at least 24px tall`);
+      // alpha.28 UI (Direction A): 24 px back over the column before it and its own 1 px line (ui/splitter-targets.css).
+      if (r.width !== 25 || r.height < 24)
+        faults.push(`${name}: target is not 25px wide and at least 24px tall`);
       if (
         !before ||
         !after ||
-        Math.abs(before.right - r.left - 4) > 0.5 ||
-        Math.abs(after.left - before.right - 20) > 0.5 ||
+        Math.abs(before.right - r.left - 24) > 0.5 ||
+        Math.abs(after.left - before.right - 1) > 0.5 ||
         Math.abs(r.right - after.left) > 0.5
       )
         faults.push(`${name}: protected overlap/gap changed`);
@@ -176,7 +178,8 @@ function geometry(win: Page, expectedWidth: number) {
       for (const track of tracks)
         if (meet(r, track)) faults.push(`${name}: overlaps a scrollbar track/thumb`);
     }
-    if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + 40 - innerWidth) > 1)
+    // Two 1 px dividers (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
+    if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + 2 - innerWidth) > 1)
       faults.push('Columns and gaps do not fill viewport');
     if (columns.some((el) => el.scrollWidth > el.clientWidth + 1)) faults.push('A column scrolls sideways');
     if (document.documentElement.scrollWidth > innerWidth + 1) faults.push('The window scrolls sideways');
@@ -282,27 +285,32 @@ for (const mode of ['pro', 'simple'] as const) {
           .poll(() => win.evaluate((key) => localStorage.getItem(key), STORED_WIDTH))
           .toBe(String(width));
       };
+      // alpha.28 UI (Direction A): with 1 px dividers no allowed window clamps the default (380; 1008 allows 386), so
+      // the clamping is shown with the widest preference, End's 620 at 1280.
       await resize(app, win, 1280, 620);
+      await splitter.press('End');
+      await widthIs(win, 620);
+      await storedIs(620);
+      await resize(app, win, 1024, 402);
+      await widthIs(win, 402);
+      await storedIs(620);
+      await resize(app, win, 1040, 418);
+      await widthIs(win, 418);
+      await storedIs(620);
       await splitter.press('Enter');
       await widthIs(win, 380);
       await storedIs(380);
-      await resize(app, win, 1024, 364);
-      await widthIs(win, 364);
-      await storedIs(380);
-      await resize(app, win, 1040, 380);
-      await widthIs(win, 380);
-      await storedIs(380);
       for (const reset of ['Enter', 'double-click'] as const) {
-        await resize(app, win, 1024, 364);
+        await resize(app, win, 1024, 402);
         await splitter.press('Home');
         await widthIs(win, 300);
         await storedIs(300);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
-        // U02 (the lead's ruling A, 2 Dec): the default is stored; the narrow window shows it clamped, a wider one whole.
-        await widthIs(win, 364);
+        // U02 (the lead's ruling A, 2 Dec): the default is stored, and shown whole (no allowed window clamps it now).
+        await widthIs(win, 380);
         await storedIs(380);
-        await resize(app, win, 1040, 380);
+        await resize(app, win, 1040, 418);
         await widthIs(win, 380);
         await storedIs(380);
         if (reset === 'Enter') await splitter.press('Enter');
@@ -315,9 +323,9 @@ for (const mode of ['pro', 'simple'] as const) {
     }
   });
 
-  // U02's note (n-ui3-a27-u02): the playlists' splitter keeps the live column's rule. At 1024 the playlists show their
-  // least, 220; Enter or a double-click there stores their default, 300, not the 220 shown, so a window wide enough for
-  // it (1120) shows 300 again.
+  // U02's note (n-ui3-a27-u02): the playlists' splitter keeps the live column's rule. At 1024 the playlists have room for
+  // 242 (alpha.28 UI: 1 px dividers); Enter or a double-click there stores their default, 300, not the 242 shown, so a
+  // window wide enough for it (1120) shows 300 again.
   test(`${mode}: narrow Enter and double-click on the playlists store their default, shown clamped`, async () => {
     const { app } = await launchApp();
     try {
@@ -341,12 +349,12 @@ for (const mode of ['pro', 'simple'] as const) {
         await resize(app, win, 1280, 620);
         await splitter.press('Home');
         await playlistsAre(220, 220);
-        await resize(app, win, 1024, 364);
+        await resize(app, win, 1024, 402);
         await playlistsAre(220, 220);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
-        await playlistsAre(220, 300);
-        await resize(app, win, 1120, 460);
+        await playlistsAre(242, 300);
+        await resize(app, win, 1120, 498);
         await playlistsAre(300, 300);
       }
     } finally {

@@ -179,13 +179,14 @@ for (const simple of [false, true])
           };
         });
         expect(ends.panels, `${String(width)}: the panels above the bar`).toBeGreaterThan(0);
+        // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's ends sit its 4 px in from theirs.
         soft(
-          Math.abs(ends.first),
-          `${String(width)}: the first button at the panels' left edge`,
+          Math.abs(ends.first - 4),
+          `${String(width)}: the first button 4 px in from the columns' left edge`,
         ).toBeLessThanOrEqual(0.5);
         soft(
-          Math.abs(ends.last),
-          `${String(width)}: the last button at the panels' right edge`,
+          Math.abs(ends.last - 4),
+          `${String(width)}: the last button 4 px in from the columns' right edge`,
         ).toBeLessThanOrEqual(0.5);
         soft(ends.padding, `${String(width)}: 4 px ends, a focus ring's room`).toEqual(['4px', '4px']);
         spares.push({ width, spare: ends.spare });

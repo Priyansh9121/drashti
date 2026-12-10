@@ -162,7 +162,14 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
           await fixed(),
           `${tool.name}: standing LIVE and levels remain in place while its drawer scrolls`,
         ).toEqual(before);
-      } else
+      } else if (tool.name === 'Picture in Picture')
+        // alpha.28 UI (Direction A): the live column's full 380 px at 1024 (1 px dividers) lets PiP's whole part stand
+        // under LIVE at 1024 × 645 (live-stand.ts's verdict); Chat's messages still cannot.
+        await expect(live, `${tool.name}: LIVE still stands, its whole part fits under it`).toHaveAttribute(
+          'data-still',
+          'true',
+        );
+      else
         await expect(
           live,
           `${tool.name}: LIVE gives way, its whole part cannot stand under it at 1024 × 645`,
