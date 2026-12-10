@@ -36,12 +36,15 @@ vi.mock('../import/deck-converters', async (original) => {
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: false, powerpoint: true }),
-    // Linux's unit runner takes the same PowerPoint choice as a supported host.
+    // Every runner plays Windows, where PowerPoint (with no window) saves a phone's still deck as pictures; on a Mac
+    // Drashti's own reading draws it (alpha.28, import/pptx-own-reading-pipeline.test.ts).
     convertersFor: (
       source: Parameters<typeof Converters.convertersFor>[0],
-      platform: NodeJS.Platform,
+      _platform: NodeJS.Platform,
       has: Converters.Converters,
-    ) => actual.convertersFor(source, platform === 'linux' ? 'win32' : platform, has),
+    ) => actual.convertersFor(source, 'win32', has),
+    ownReadingOnly: (source: Parameters<typeof Converters.ownReadingOnly>[0]) =>
+      actual.ownReadingOnly(source, 'win32'),
     convertToPdf: convert,
   };
 });
