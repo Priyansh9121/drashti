@@ -822,6 +822,24 @@ describe('PowerPoint slide animation timing', () => {
     expect(drawn(1)).toEqual(['placeholder-text-box-fill']);
   });
 
+  it('plays an emphasis that goes and comes back (autoRev) as PowerPoint does: there and back, each way smoothed', () => {
+    // alpha.28 (ECMA-376 p:cTn autoRev, SMIL's autoReverse): the behaviour's own length forward, then the same back,
+    // so the effect lasts twice it; its smooth start and end apply to each way.
+    const pulse = (attributes: string) =>
+      `<p:animScale><p:cBhvr><p:cTn id="21" dur="250" ${attributes} fill="hold"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale>`;
+    expect(alone('6', 'emph', pulse('autoRev="1"'))).toMatchObject({
+      approximate: false,
+      effects: [{ kind: 'grow-shrink', phase: 'emphasis', scale: 1.05, durationMs: 500, autoReverse: true }],
+    });
+    expect(alone('6', 'emph', pulse('decel="50000" autoRev="1"'))).toMatchObject({
+      approximate: false,
+      effects: [{ kind: 'grow-shrink', durationMs: 500, decel: 0.5, autoReverse: true }],
+    });
+    expect(alone('6', 'emph', pulse(''))?.effects[0]).not.toHaveProperty('autoReverse');
+    // Repeated as well, it keeps PowerPoint's video for now.
+    expect(alone('6', 'emph', pulse('autoRev="1" repeatCount="2000"'))?.approximate).toBe(true);
+  });
+
   it('keeps a word-by-word or letter-by-letter build for PowerPoint’s video', () => {
     const effect = parallel(
       10,

@@ -64,6 +64,7 @@ const effectSchema = z.looseObject({
   durationMs: ms,
   accel: z.number().min(0).max(1).optional(),
   decel: z.number().min(0).max(1).optional(),
+  autoReverse: z.literal(true).optional(),
   direction: z.enum(['left', 'right', 'up', 'down']).optional(),
   verticalDirection: z.enum(['up', 'down']).optional(),
   degrees: z.number().optional(),

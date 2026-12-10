@@ -288,6 +288,8 @@ interface NativeSchedule {
   step: number;
   windows: Map<string, TimeWindow>;
   byNode: Map<XmlNode, TimeWindow>;
+  /** Behaviours that go there and back (autoRev, alpha.28), their windows twice their own length. */
+  reversed: Set<XmlNode>;
   effects: DeckEffect[];
   approximate: boolean;
 }
@@ -712,6 +714,21 @@ function unsupportedTiming(tn: XmlNode): boolean {
   );
 }
 
+/**
+ * There and back, and nothing else unusual (alpha.28): ECMA-376 autoRev plays the node's own length forward, then the
+ * same backwards (SMIL's autoReverse), each way smoothed by its accel and decel.
+ */
+function onlyReverses(tn: XmlNode): boolean {
+  const { repeatCount, repeatDur, autoRev } = tn.attrs;
+  return (
+    (autoRev === '1' || autoRev === 'true') &&
+    (repeatCount === undefined || repeatCount === '1000') &&
+    repeatDur === undefined &&
+    kid(tn, 'p:endCondLst') === undefined &&
+    kid(tn, 'p:iterate') === undefined
+  );
+}
+
 /** A timing node's smooth start and smooth end (accel, decel), as shares of its duration. */
 function easeOf(tn: XmlNode): [number, number] {
   const share = (value: string | undefined) => Math.min(1, Math.max(0, num(value) ?? 0) / 100_000);
@@ -817,10 +834,12 @@ function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedul
     schedule.approximate = true;
     return;
   }
-  const ease = smoothing(
-    tn,
-    behaviours.filter((b) => b.name !== 'p:set' && played.includes(b.name)),
-  );
+  const moving = behaviours.filter((b) => b.name !== 'p:set' && played.includes(b.name));
+  const ease = smoothing(tn, moving);
+  // There and back: an emphasis whose every moving behaviour goes and comes back; any mix keeps PowerPoint's video.
+  const reversing = moving.filter((b) => schedule.reversed.has(b)).length;
+  const autoReverse = reversing > 0 && reversing === moving.length && phase === 'emphasis';
+  if (reversing > 0 && !autoReverse) schedule.approximate = true;
   if (
     !native ||
     partial ||
@@ -850,6 +869,7 @@ function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedul
     durationMs: Math.max(0, durationMs),
     ...(ease && ease[0] > 0 ? { accel: ease[0] } : {}),
     ...(ease && ease[1] > 0 ? { decel: ease[1] } : {}),
+    ...(autoReverse ? { autoReverse: true } : {}),
     ...(paragraphs ? { paragraphs } : {}),
   };
   schedule.effects.push(effect);
@@ -897,7 +917,10 @@ function scheduleNative(
   // An effect's own smooth start and end, and its behaviours', are played; any other node's are not.
   if ((accel > 0 || decel > 0) && !effect && !(insideEffect && VISUAL_BEHAVIOURS.has(node.name)))
     schedule.approximate = true;
-  if (unsupportedTiming(tn)) {
+  if (insideEffect && VISUAL_BEHAVIOURS.has(node.name) && duration !== null && onlyReverses(tn)) {
+    window.end = start + 2 * Math.max(0, duration);
+    schedule.reversed.add(node);
+  } else if (unsupportedTiming(tn)) {
     schedule.approximate = true;
     window.end = start + runLength(node, true);
   }
@@ -917,6 +940,7 @@ function readNativeMotion(timing: XmlNode | undefined): PptxDeckSlide['motion'] 
     step: 0,
     windows: new Map(anchors),
     byNode: new Map(),
+    reversed: new Set(),
     effects: [],
     approximate: false,
   };

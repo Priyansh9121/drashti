@@ -47,6 +47,11 @@ export interface DeckEffect {
   /** PowerPoint's smooth start and smooth end, as shares of the duration (SMIL's accelerate and decelerate). */
   accel?: number;
   decel?: number;
+  /**
+   * There and back (ECMA-376 autoRev, SMIL's autoReverse, alpha.28): the first half of `durationMs` plays the effect,
+   * the second plays it backwards, each half smoothed by `accel` and `decel`; it ends where it began.
+   */
+  autoReverse?: true;
   /** The direction of travel. */
   direction?: DeckEffectDirection;
   /** The second axis of a diagonal Fly. */

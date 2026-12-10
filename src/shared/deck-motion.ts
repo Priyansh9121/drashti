@@ -291,7 +291,9 @@ export function deckMotionFrame(
       continue;
     }
     const run = effect.durationMs === 0 ? 1 : Math.min(1, local / effect.durationMs);
-    const progress = smoothedProgress(run, effect.accel, effect.decel);
+    // There and back (alpha.28): forward over the first half, backwards over the second, each way smoothed alike.
+    const way = effect.autoReverse ? 1 - Math.abs(1 - 2 * run) : run;
+    const progress = smoothedProgress(way, effect.accel, effect.decel);
     frame.moving ||= run < 1;
     if (effect.phase === 'emphasis') {
       if (effect.kind === 'spin') frame.rotation += (effect.degrees ?? 360) * progress;

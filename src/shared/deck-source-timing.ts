@@ -128,6 +128,7 @@ const EFFECT_KEYS: Record<keyof DeckEffect, true> = {
   durationMs: true,
   accel: true,
   decel: true,
+  autoReverse: true,
   direction: true,
   verticalDirection: true,
   degrees: true,
