@@ -25,6 +25,16 @@ const STANDARD = [
   'Name lands',
   'Diya calm',
 ];
+const PRO = [
+  'Glint plate',
+  'Slant whip',
+  'Colour chase',
+  'Word punch',
+  'Layer stack',
+  'Edge trace',
+  'Ticker flip',
+  'Aarti sweep',
+];
 const templateOf = (id: string) => LOWER_THIRD_TEMPLATES.find((t) => t.id === id);
 
 describe('alpha.28 templates', () => {
@@ -40,6 +50,16 @@ describe('alpha.28 templates', () => {
     const standard = ALPHA28_DESIGNS.filter((d) => d.tier === 'standard');
     expect(standard.map((d) => d.name)).toEqual(STANDARD);
     expect(new Set(standard.map((d) => d.animation)).size).toBe(STANDARD.length);
+  });
+
+  it('Pro: the eight, richer: light, colour or a frame crossing, words punched in one by one, most moving gently while up', () => {
+    const pro = ALPHA28_DESIGNS.filter((d) => d.tier === 'pro');
+    expect(pro.map((d) => d.name)).toEqual(PRO);
+    const moves = pro.map((d) => CHOREOGRAPHIES[d.animation]);
+    expect(new Set(pro.map((d) => d.animation)).size).toBe(PRO.length);
+    expect(new Set(moves.map((c) => c.flare).filter(Boolean))).toEqual(new Set(['glint', 'block', 'frame']));
+    expect(moves.filter((c) => c.idle).length).toBeGreaterThanOrEqual(5);
+    expect(moves.some((c) => c.unit === 'word')).toBe(true);
   });
 
   it('each one’s move is a choreography of its tier, its look one the studio offers, its words placeholders', () => {

@@ -5,8 +5,10 @@ import {
   motionAt,
   motionPieces,
 } from '../../../shared/lower-third-styles';
+import { animationById, animationFrame } from '../../../shared/lower-third-animations';
+import { CHOREOGRAPHIES, CHOREOGRAPHY_IDS } from '../../../shared/lower-third-choreographies';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
-import { WARM_BACKGROUNDS, WARM_BACKGROUNDS_SCENE, warmScenes } from './WarmUp';
+import { WARM_BACKGROUNDS, WARM_BACKGROUNDS_SCENE, WARM_FLARES, warmScenes } from './WarmUp';
 
 /*
  * The warm-up draws every moving background of the Lower Thirds studio (Session 58, Q58-18). Until now none was drawn
@@ -60,6 +62,17 @@ describe('the warm-up’s moving backgrounds', () => {
         );
         expect(most, `${motion} piece ${String(i)}`).toBeGreaterThan(0.05);
       }
+    }
+  });
+
+  it('draws each kind of alpha.28 flare (a glint, a block, a frame) once, at a moment of its in where it shows', () => {
+    const kinds = new Set(CHOREOGRAPHY_IDS.map((id) => CHOREOGRAPHIES[id].flare).filter(Boolean));
+    expect(new Set(WARM_FLARES.map((f) => CHOREOGRAPHIES[f.animation].flare))).toEqual(kinds);
+    expect(WARM_FLARES).toHaveLength(kinds.size);
+    for (const { animation, part } of WARM_FLARES) {
+      const c = CHOREOGRAPHIES[animation];
+      const frame = animationFrame(animationById(animation), 'in', c.inMs * part, 2);
+      expect(frame.flare?.opacity ?? 0, animation).toBeGreaterThan(0.5);
     }
   });
 });
