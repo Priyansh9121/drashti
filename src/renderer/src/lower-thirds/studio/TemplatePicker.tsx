@@ -1,14 +1,17 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
+import { TIER_NAMES } from '../../../../shared/lower-third-choreographies';
 import {
   BEST_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES,
   type LowerThirdTemplate,
+  templatesOfTier,
 } from '../../../../shared/lower-third-templates';
 import { Button, IconButton } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Dialog } from '../../ui/Dialog';
-import { LayoutTemplate, Star } from '../../ui/icons';
+import { LayoutTemplate, Play, Star } from '../../ui/icons';
+import { motionOff } from '../../ui/motion';
 import { usePersistentState } from '../../ui/persist';
 import { FindBox } from './FindBox';
 import { makeNew } from './studio-store';
@@ -18,10 +21,14 @@ import { StudioPreview } from './StudioPreview';
 const COLLECTIONS = {
   best: 'Best 20',
   all: 'All templates',
+  // alpha.28's tiers (the owner, 10 Dec 2026): Standard for any computer, Pro richer, Max the most animated.
+  standard: 'Standard',
+  pro: 'Pro',
+  max: 'Max',
   favourites: 'Favourites',
   recent: 'Recently used',
 } as const;
-const COLLECTION_KEYS = ['best', 'all', 'favourites', 'recent'] as const;
+const COLLECTION_KEYS = ['best', 'all', 'standard', 'pro', 'max', 'favourites', 'recent'] as const;
 type Collection = (typeof COLLECTION_KEYS)[number];
 
 /*
@@ -53,6 +60,10 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
       return BEST_LOWER_THIRD_TEMPLATES;
     case 'all':
       return LOWER_THIRD_TEMPLATES;
+    case 'standard':
+    case 'pro':
+    case 'max':
+      return templatesOfTier(collection);
     case 'favourites':
       return LOWER_THIRD_TEMPLATES.filter((t) => favourites.includes(t.id));
     case 'recent':
@@ -63,10 +74,15 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
   }
 }
 
-const TemplateTile = memo(function TemplateTile({
+/**
+ * A template in the gallery. Hovered or focused, it plays once; under Reduce motion (the lead, 10 Dec 2026) it stays
+ * on its settled frame, and its small Play preview button plays it on demand.
+ */
+export const TemplateTile = memo(function TemplateTile({
   template,
   active,
   favourite,
+  reduce,
   onPlay,
   onStop,
   onChoose,
@@ -75,13 +91,16 @@ const TemplateTile = memo(function TemplateTile({
   template: LowerThirdTemplate;
   active: boolean;
   favourite: boolean;
+  /** Reduce motion (the system's, or Motion: Off): a hover shows its settled frame. */
+  reduce: boolean;
   onPlay: (id: string) => void;
   onStop: (id: string) => void;
   onChoose: (template: LowerThirdTemplate) => void;
   onFavourite: (id: string) => void;
 }) {
-  const { id, name, direction, kind, feel, speed } = template;
+  const { id, name, direction, kind, feel, speed, tier } = template;
   const description = [
+    ...(tier === 'standard' ? [] : [TIER_NAMES[tier]]),
     TAGS.kind[kind],
     DIRECTIONS[direction],
     TAGS.feel[feel] + ' feel',
@@ -95,7 +114,7 @@ const TemplateTile = memo(function TemplateTile({
     <li
       className="flex min-w-0 flex-col rounded-lg border border-field bg-panel-2 hover:border-accent"
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'touch') onPlay(id);
+        if (event.pointerType !== 'touch' && !reduce) onPlay(id);
       }}
       onPointerLeave={() => {
         onStop(id);
@@ -115,10 +134,11 @@ const TemplateTile = memo(function TemplateTile({
         data-direction={direction}
         data-kind={kind}
         data-feel={feel}
+        data-tier={tier}
         data-speed={speed}
         aria-description={description}
         onFocus={(event) => {
-          if (event.currentTarget.matches(':focus-visible')) onPlay(id);
+          if (!reduce && event.currentTarget.matches(':focus-visible')) onPlay(id);
         }}
         onClick={() => {
           onChoose(template);
@@ -146,6 +166,19 @@ const TemplateTile = memo(function TemplateTile({
         >
           {name}
         </label>
+        {reduce && (
+          <IconButton
+            icon={Play}
+            label={'Play preview of ' + name}
+            variant="secondary"
+            size="sm"
+            tooltipSide="bottom"
+            className="shrink-0"
+            onClick={() => {
+              onPlay(id);
+            }}
+          />
+        )}
         <IconButton
           icon={Star}
           label={'Favourite ' + name}
@@ -179,6 +212,7 @@ function Gallery({
   const [collection, setCollection] = useState<Collection>('best');
   const [query, setQuery] = useState('');
   const [playing, setPlaying] = useState<string | null>(null);
+  const reduce = motionOff();
   const favouritesButton = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const finding = useRef<HTMLDivElement>(null);
@@ -296,6 +330,7 @@ function Gallery({
                 template={template}
                 active={playing === template.id}
                 favourite={favourites.includes(template.id)}
+                reduce={reduce}
                 onPlay={setPlaying}
                 onStop={stop}
                 onChoose={onChoose}

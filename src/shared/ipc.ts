@@ -1071,6 +1071,8 @@ export const IPC = {
     watchLive: 'lowerthirds:watch-live',
     /** main -> the studio: Live's still (shared/studio-live.ts), or null with nothing to take it from. */
     live: 'lowerthirds:live',
+    /** A logo (alpha.28): Choose…, the system's open dialog; the picture is added to the library as Add files… adds one. */
+    pickLogo: 'lowerthirds:pick-logo',
   },
   /**
    * The slide editor's window (Session 55, Part 17a): the operator window opens it on a presentation (or brings it
@@ -2152,6 +2154,7 @@ export interface InvokeContract {
   [IPC.lowerThirds.closeStudio]: { args: [why: StudioCloseReason]; result: StudioClosing };
   [IPC.lowerThirds.keepOpen]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
+  [IPC.lowerThirds.pickLogo]: { args: []; result: SlidePictureResult };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
     result: { ok: true } | { ok: false; message: string };

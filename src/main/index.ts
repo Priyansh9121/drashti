@@ -79,7 +79,9 @@ import {
   IMAGE_FILE_FILTER,
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
+  unreadPictureWords,
 } from '../shared/media';
+import type { SlidePictureResult } from '../shared/slide-picture';
 import { NOT_USED } from '../shared/media-removal';
 import { mediaUpNow } from '../shared/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
@@ -5852,8 +5854,9 @@ function start(): void {
   edits.add(IPC.playlists.setPlayOptions);
   for (const c of [IPC.library.importPaths, IPC.library.pickImportPaths, IPC.library.relinkMedia])
     edits.delete(c);
-  // The slide editor's picture import joins the same queue.
+  // The slide editor's picture import joins the same queue, as does a lower third's logo (alpha.28).
   edits.delete(IPC.slideEditor.addPicture);
+  edits.delete(IPC.lowerThirds.pickLogo);
   // Its file reads and queued import finish before playlistFileWrite takes the library’s write lock.
   edits.delete(IPC.playlists.importM3u);
   // Export reads the library and writes only the chosen file; no library write lock spans its dialog.
@@ -6829,6 +6832,18 @@ function start(): void {
     (mode === 'pro'
       ? !simpleAccess()
       : presentationId === undefined || aPlaylistsPresentation(simpleScope(), presentationId));
+  /** One picture added to the library as Add files… adds it: its media id (a slide's picture, a lower third's logo). */
+  const importPicture = async (file: string): Promise<SlidePictureResult> => {
+    const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
+    if (!done.ok) return done;
+    const item = importRepo.report(done.run.id)?.items[0];
+    if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
+    const issue = item?.issues.find((problem) => problem.severity === 'error');
+    return {
+      ok: false,
+      message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
+    };
+  };
   handleSlideEditor({
     editor: editorWindow,
     fromOperator,
@@ -6846,17 +6861,7 @@ function start(): void {
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },
-      importFile: async (file) => {
-        const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
-        if (!done.ok) return done;
-        const item = importRepo.report(done.run.id)?.items[0];
-        if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
-        const issue = item?.issues.find((problem) => problem.severity === 'error');
-        return {
-          ok: false,
-          message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
-        };
-      },
+      importFile: importPicture,
     },
     // The show's F-keys from the editor's window: pressed in the operator window's page, which acts on them.
     showKey: (key) => {
@@ -7912,6 +7917,28 @@ function start(): void {
     const back = lowerThirds.restore(ids.data);
     if (back.length > 0) lowerThirdsChanged();
     return { ok: true as const, ids: back };
+  });
+  // A lower third's logo (alpha.28): a picture chosen in the open dialog, added to the library (the user's own picture,
+  // in its media folder), as a slide's picture is.
+  handle(IPC.lowerThirds.pickLogo, async (e) => {
+    if (!fromLowerThirds(e)) return notLowerThirdOperator;
+    const parent = BrowserWindow.fromWebContents(e.sender);
+    if (!parent) return { ok: true as const, mediaId: null };
+    const picked = await dialog.showOpenDialog(parent, {
+      title: 'Choose a logo',
+      buttonLabel: 'Choose',
+      properties: ['openFile'],
+      filters: [IMAGE_FILE_FILTER],
+    });
+    const file = picked.canceled ? null : (picked.filePaths[0] ?? null);
+    if (file === null) return { ok: true as const, mediaId: null };
+    if (mediaKindOf(file) !== 'image')
+      return {
+        ok: false as const,
+        message: unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG.',
+      };
+    if (!fromLowerThirds(e)) return notLowerThirdOperator;
+    return importPicture(file);
   });
   // The MIDI controller's settings: which device, and what its notes and controllers do.
   const midiNow = () => midiSettingsNow(settings.get('midi'));

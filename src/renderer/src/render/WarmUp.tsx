@@ -29,6 +29,8 @@ import {
   MOTION_PERIOD_MS,
   motionPieces,
 } from '../../../shared/lower-third-styles';
+import { CHOREOGRAPHIES, type ChoreographyId } from '../../../shared/lower-third-choreographies';
+import { ALPHA28_DESIGNS } from '../../../shared/lower-third-designs-28';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import {
   makeStructurePicture,
@@ -901,6 +903,17 @@ export const WARM_BACKGROUNDS: readonly { motion: LowerThirdMotion; part: number
     warmMomentsOf(motion).map((part) => ({ motion, part })),
   );
 
+/**
+ * The flares alpha.28's Pro choreographies draw over their panels (a glint, a block of colour, a frame): one
+ * choreography for each kind, drawn `part` of the way through its in, where its flare shows, so the show's first one
+ * meets a pipeline already made.
+ */
+export const WARM_FLARES: readonly { choreography: ChoreographyId; part: number }[] = [
+  { choreography: 'lt28-glint-plate', part: 0.6 },
+  { choreography: 'lt28-colour-chase', part: 0.3 },
+  { choreography: 'lt28-edge-trace', part: 0.3 },
+];
+
 /** How many lower thirds across, how big each one's words (percent of its own picture's height), and how it came in. */
 const BACKGROUNDS_ACROSS = 5;
 const BACKGROUND_WORDS = 10;
@@ -914,7 +927,13 @@ const BACKGROUND_CAME_IN = 'fade-steady';
  */
 function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
   const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
-  const rows = Math.ceil(WARM_BACKGROUNDS.length / BACKGROUNDS_ACROSS);
+  const rows = Math.ceil((WARM_BACKGROUNDS.length + WARM_FLARES.length) / BACKGROUNDS_ACROSS);
+  const cell = (n: number) => ({
+    position: 'absolute' as const,
+    left: (n % BACKGROUNDS_ACROSS) * size.width,
+    top: Math.floor(n / BACKGROUNDS_ACROSS) * step,
+    ...size,
+  });
   const step = rows > 1 ? (canvas.height - size.height) / (rows - 1) : 0;
   return (
     <div
@@ -929,15 +948,7 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
         // Up long enough to be still, and `part` of the way round its loop at `at`.
         const shownAt = at - MOTION_PERIOD_MS[motion] * (10 + part);
         return (
-          <div
-            key={`${motion}/${String(part)}`}
-            style={{
-              position: 'absolute',
-              left: (n % BACKGROUNDS_ACROSS) * size.width,
-              top: Math.floor(n / BACKGROUNDS_ACROSS) * step,
-              ...size,
-            }}
-          >
+          <div key={`${motion}/${String(part)}`} style={cell(n)}>
             <LowerThirdView
               layer={{
                 id: `${W}-background-${motion}`,
@@ -946,6 +957,32 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
                 where: 'both',
                 animation: BACKGROUND_CAME_IN,
                 shownAt,
+              }}
+              off={null}
+              canvas={size}
+              place="hall"
+              frozenAt={at}
+            />
+          </div>
+        );
+      })}
+      {WARM_FLARES.map(({ choreography, part }, k) => {
+        const design = ALPHA28_DESIGNS.find((d) => d.animation === choreography);
+        return (
+          <div key={choreography} style={cell(WARM_BACKGROUNDS.length + k)}>
+            <LowerThirdView
+              layer={{
+                id: `${W}-flare-${choreography}`,
+                lines: ['Placeholder name', 'Placeholder role'],
+                look: {
+                  ...DEFAULT_LOWER_THIRD_LOOK,
+                  ...design?.look,
+                  size: BACKGROUND_WORDS,
+                  motion: 'none',
+                },
+                where: 'both',
+                animation: choreography,
+                shownAt: at - CHOREOGRAPHIES[choreography].inMs * part,
               }}
               off={null}
               canvas={size}

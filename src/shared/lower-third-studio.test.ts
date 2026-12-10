@@ -12,6 +12,7 @@ import {
   searchAnimations,
 } from './lower-third-animations';
 import { DESIGN_MOTIONS } from './lower-third-design-motions';
+import { CHOREOGRAPHY_IDS } from './lower-third-choreographies';
 import { fontChoice, LOWER_THIRD_FONT_CHOICES, LOWER_THIRD_FONTS } from './lower-third-fonts';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
 import {
@@ -453,7 +454,11 @@ describe('the model: a lower third that hides itself, its out, its style', () =>
 
   it('templates use placeholder words only, each a lower third the library takes, from what is offered', () => {
     expect(LOWER_THIRD_TEMPLATES.length).toBeGreaterThanOrEqual(6);
-    const offeredIds = new Set([...OFFERED_ANIMATIONS.map((a) => a.id), ...Object.keys(DESIGN_MOTIONS)]);
+    const offeredIds = new Set([
+      ...OFFERED_ANIMATIONS.map((a) => a.id),
+      ...Object.keys(DESIGN_MOTIONS),
+      ...CHOREOGRAPHY_IDS,
+    ]);
     for (const t of LOWER_THIRD_TEMPLATES) {
       expect(lowerThirdInputSchema.safeParse(t.input).success, t.name).toBe(true);
       for (const line of t.input.lines.filter((l) => l.trim() !== ''))

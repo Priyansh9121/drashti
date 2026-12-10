@@ -156,8 +156,14 @@ export function StudioPreview({
   const still = pausedOrIdle || finished;
   const animation = animationById(input.animation);
   const frozenAt = still ? animationLength(animation, 'in', unitCount(lines, animation)) + 700 : undefined;
-  const now = still ? { id: 'preview', ...input, lines, shownAt: 0 } : layer && { ...layer, ...input, lines };
-  const going = !still && off ? { ...off, layer: { ...off.layer, ...input, lines } } : null;
+  // Only its id and time from the one playing: a field left out since (a logo removed, alpha.28) is out of it too.
+  const now = still
+    ? { id: 'preview', ...input, lines, shownAt: 0 }
+    : layer && { id: layer.id, ...input, lines, shownAt: layer.shownAt };
+  const going =
+    !still && off
+      ? { ...off, layer: { id: off.layer.id, ...input, lines, shownAt: off.layer.shownAt } }
+      : null;
   return (
     <div
       ref={box}

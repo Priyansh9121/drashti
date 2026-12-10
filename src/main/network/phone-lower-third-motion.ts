@@ -1,11 +1,19 @@
 import type { EngineMessage } from '../../shared/engine/protocol';
 import type { EngineState, LowerThirdLayer } from '../../shared/engine/state';
+import { choreographyOf } from '../../shared/lower-third-choreographies';
 import { NEAREST_ALPHA17_MOTION } from '../../shared/lower-third-styles';
 
 function compatibleLayer(layer: LowerThirdLayer): LowerThirdLayer {
   const original = layer.look.motion;
   const motion = original === undefined ? undefined : NEAREST_ALPHA17_MOTION[original];
-  return motion === undefined ? layer : { ...layer, look: { ...layer.look, motion } };
+  // An alpha.28 choreography: the nearest design move the older page knows (it would play the default slide).
+  const nearest = choreographyOf(layer.animation)?.nearest;
+  if (motion === undefined && nearest === undefined) return layer;
+  return {
+    ...layer,
+    ...(nearest !== undefined && { animation: nearest }),
+    ...(motion !== undefined && { look: { ...layer.look, motion } }),
+  };
 }
 
 function compatibleExit(exit: EngineState['lowerThirdOff']): EngineState['lowerThirdOff'] {

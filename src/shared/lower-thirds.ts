@@ -7,6 +7,7 @@ import {
   type LowerThirdMotion,
   type LowerThirdStyle,
 } from './lower-third-styles';
+import { MEDIA_ID_PATTERN } from './media';
 import { idSchema } from './model-schema';
 
 /*
@@ -61,6 +62,17 @@ export interface LowerThirdLook {
   motion?: LowerThirdMotion;
 }
 
+/**
+ * A logo (alpha.28): a picture from the library, drawn whole in a square at the start of the panel. Kept beside the
+ * look, never in it (db/lower-thirds.ts), so a Drashti before alpha.28 still reads the look.
+ */
+export interface LowerThirdLogo {
+  /** The library's media id of the picture. */
+  media: string;
+  /** How it fills its square: whole (the only way so far). */
+  fit?: 'contain';
+}
+
 export const LOWER_THIRD_SIZE = { min: 2, max: 12 } as const;
 /** How long one that hides itself stays up (seconds, whole). */
 export const LOWER_THIRD_SECONDS = { min: 5, max: 60 } as const;
@@ -93,6 +105,8 @@ export interface LowerThird {
   outAnimation?: string;
   /** It hides itself this many seconds after it went up (Part 8's R, in the studio); left out: until hidden. */
   seconds?: number;
+  /** A logo at the start of its panel (alpha.28); left out: none. */
+  logo?: LowerThirdLogo;
 }
 
 export type LowerThirdInput = Omit<LowerThird, 'id'>;
@@ -129,6 +143,11 @@ export const lowerThirdSecondsSchema = z
   .min(LOWER_THIRD_SECONDS.min)
   .max(LOWER_THIRD_SECONDS.max);
 
+/** A logo: a library picture by its id, nothing else. */
+export const lowerThirdLogoSchema = z
+  .object({ media: z.string().regex(MEDIA_ID_PATTERN), fit: z.literal('contain').optional() })
+  .strict();
+
 const fields = {
   lines: z.array(z.string().max(LOWER_THIRD_LINE_MAX)).min(1).max(LOWER_THIRD_LINES),
   look: lowerThirdLookSchema,
@@ -136,6 +155,7 @@ const fields = {
   animation: z.string().refine(isLowerThirdAnimation, 'an animation from the library'),
   outAnimation: z.string().refine(isLowerThirdAnimation, 'an animation from the library').optional(),
   seconds: lowerThirdSecondsSchema.optional(),
+  logo: lowerThirdLogoSchema.optional(),
 };
 const hasWords = (v: { lines: readonly string[] }) => v.lines.some((l) => l.trim() !== '');
 const NO_WORDS = 'a lower third needs words on one line at least';
