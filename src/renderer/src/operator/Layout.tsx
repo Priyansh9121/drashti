@@ -16,12 +16,15 @@ import { popPlaceRef } from './pop-place';
  */
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** The live column's stored width, or null: "the default", which follows the window's width (P3b). */
+const isWidthOrDefault = (v: unknown): v is number | null => v === null || isNumber(v);
 
 // alpha.28 UI (Direction A): 316 and at least 242, so the playlists keep alpha.28's 292 px of content and its least
 // (218) beside the divider's empty 24 px (pr-6). The live column is sized first: at 1024 the playlists give way, never
 // LIVE (its 380 still fits there, a28-ui-frame.spec.ts).
 const LEFT = { initial: 316, min: 242, max: 520 };
-const RIGHT = { initial: 380, min: 300, max: 620 };
+// P3b (Direction A): the live column's default is 420 in a window 1400 px wide or more, 380 below (liveColumnDefault).
+const RIGHT = { initial: 380, wide: 420, wideFrom: 1400, min: 300, max: 620 };
 const MIDDLE_MIN = 400;
 const PLAYLISTS = { initial: 0.42, min: 0.15, max: 0.8 };
 
@@ -46,10 +49,20 @@ function useWindowWidth(): number {
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), Math.max(min, max));
 
+/**
+ * The live column's default in a window this wide (alpha.28 UI P3b, Direction A): 420 from 1400 px wide, 380 below. It
+ * is stored as null, not as a number (Enter or a double-click on its splitter), so it follows the window as it is
+ * resized; a width the operator chose stays his in every window, shown clamped where it has no room.
+ */
+export const liveColumnDefault = (windowWidth: number): number =>
+  windowWidth >= RIGHT.wideFrom ? RIGHT.wide : RIGHT.initial;
+
 export function Columns({ left, middle, right }: { left: ReactNode; middle: ReactNode; right: ReactNode }) {
   const width = useWindowWidth();
   const [leftWant, setLeft] = usePersistentState('layout.left', LEFT.initial, isNumber);
-  const [rightWant, setRight] = usePersistentState('layout.right', RIGHT.initial, isNumber);
+  const [rightStored, setRight] = usePersistentState<number | null>('layout.right', null, isWidthOrDefault);
+  const rightDefault = liveColumnDefault(width);
+  const rightWant = rightStored ?? rightDefault;
   const room = width - 2 * COLUMN_SPLITTER_SPACE;
   const rightMax = Math.min(RIGHT.max, room - MIDDLE_MIN - LEFT.min);
   const rightWidth = clamp(rightWant, RIGHT.min, rightMax);
@@ -98,7 +111,11 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         onChange={setRight}
         min={RIGHT.min}
         max={Math.max(RIGHT.min, rightMax)}
-        defaultValue={RIGHT.initial}
+        defaultValue={rightDefault}
+        // The default itself, not its width here, so a wider or narrower window brings its own (P3b).
+        onReset={() => {
+          setRight(null);
+        }}
         label="Resize the live column"
         grow={-1}
         variant="column"

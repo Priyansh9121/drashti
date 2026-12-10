@@ -13,6 +13,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Decks: when a deck's video is slow to start on a screen, LIVE says "Starting on the screen …" under it until that screen really shows it.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s, so a 15 s jump in one stands still far less on a slower computer.
 - LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
+- LIVE is 420 px wide in windows 1400 px or wider (380 below) until you resize it.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or the keyboard, so screen readers read only what is seen.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.

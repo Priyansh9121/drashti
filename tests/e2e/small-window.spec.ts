@@ -68,7 +68,8 @@ for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
     { width: 1024, height: 645, resetWidth: 380, liveMax: 380 },
     { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
-    { width: 1440, height: 820, resetWidth: 380, liveMax: 620 },
+    // P3b: the live column's default is 420 from 1400 px wide (Layout.tsx).
+    { width: 1440, height: 820, resetWidth: 420, liveMax: 620 },
   ]) {
     for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
       test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected`, async () => {
