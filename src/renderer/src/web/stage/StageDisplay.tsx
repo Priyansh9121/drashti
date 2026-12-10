@@ -15,6 +15,7 @@ import { useStopFade } from '../../render/StopFade';
 import { PhoneStopped } from '../Stopped';
 import { cx } from '../../ui/cx';
 import { enterFullScreen } from './full-screen';
+import { MoveToSecure } from '../MoveToSecure';
 
 /*
  * The stage display in a browser (a Stage device: a tablet on the stage, a
@@ -138,6 +139,11 @@ export function StageDisplay() {
       )}
       {stop.cover}
       <PhoneStopped />
+      {/* The move period's note (alpha.28), out of the way with the Full screen button: a touch brings both back. */}
+      <MoveToSecure
+        shown={buttonShown}
+        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] max-w-[min(32rem,70vw)]"
+      />
       {feed !== 'online' && state && (
         <p
           role="status"

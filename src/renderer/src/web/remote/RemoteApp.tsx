@@ -49,6 +49,7 @@ import { Notice } from '../../ui/Notice';
 import { api, current } from '../device';
 import { startFeed, useFeed } from '../feed';
 import { ConnectionChip } from '../Connection';
+import { MoveToSecure } from '../MoveToSecure';
 import { networkPreviews } from '../previews';
 import { tap, useTapNotice } from '../taps';
 import { DeviceViewer } from '../viewer/DeviceViewer';
@@ -1110,6 +1111,7 @@ function Layout() {
           />
         )}
       </header>
+      <MoveToSecure className="mx-4 mt-2 shrink-0" />
       {!sideways && notes(false)}
       {layout === 'landscape' ? (
         // Held sideways: the live picture, the notes and what comes next beside the slides, the playlist or the chat.

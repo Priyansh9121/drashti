@@ -209,7 +209,8 @@ function open(): void {
   }
   bye = null;
   if (useFeed.getState().state !== 'online') useFeed.setState({ state: 'connecting', retryAt: null });
-  const ws = new WebSocket(`ws://${location.host}${FEED_PATH}`);
+  // wss:// at the secure address (alpha.28), ws:// at the plain one: the page's own scheme, never a step down.
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${FEED_PATH}`);
   socket = ws;
   ws.onopen = () => {
     const hello = {

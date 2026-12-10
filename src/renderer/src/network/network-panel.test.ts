@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NetworkStatus } from '../../../shared/network';
-import { OnOff } from './NetworkPanel';
+import { OnOff, SECURE_ON } from './NetworkPanel';
 
 /*
  * Security NET-1, option D (alpha.27, OWNER-CONFIRM): the Phones panel says, beside its switch, that phones
@@ -60,5 +60,43 @@ describe('security NET-1 option D: the Phones panel says phones are not encrypte
     const at = markup.indexOf(`id="${describedBy ?? ''}"`);
     expect(at).toBeGreaterThan(-1);
     expect(markup.slice(markup.indexOf('>', at) + 1).slice(0, WORDS.length + 1)).toBe(`${WORDS}<`);
+  });
+});
+
+describe('alpha.28: with the secure address on, the panel says what is secure and what is not', () => {
+  it('says Remote and Stage connect securely, and what still does not', () => {
+    const markup = render({
+      ...LISTENING,
+      secure: {
+        state: 'on',
+        port: 8081,
+        address: 'https://192.0.2.1:8081',
+        trustUrl: 'http://192.0.2.1:8080/secure',
+        authority: 'Drashti phones 0000',
+        fingerprint: '00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00',
+        message: null,
+      },
+    });
+    expect(markup).toContain(SECURE_ON);
+    expect(markup).not.toContain(WORDS);
+    // The secure address is the first one listed.
+    expect(markup.indexOf('https://192.0.2.1:8081')).toBeLessThan(markup.indexOf('http://192.0.2.1:8080'));
+  });
+
+  it('says why when the secure address is not there, and keeps the alpha.27 words', () => {
+    const markup = render({
+      ...LISTENING,
+      secure: {
+        state: 'unavailable',
+        port: 8081,
+        address: null,
+        trustUrl: null,
+        authority: null,
+        fingerprint: null,
+        message: 'No secure storage here.',
+      },
+    });
+    expect(markup).toContain(WORDS);
+    expect(markup).toContain('No secure storage here.');
   });
 });
