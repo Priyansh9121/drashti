@@ -1,4 +1,4 @@
-import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../../shared/screens';
+import { type ReportedDeckClip, REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../../shared/screens';
 import { decodedFrames } from '../render/no-picture';
 
 /**
@@ -14,4 +14,17 @@ export function reportedVideos(videos: Iterable<HTMLVideoElement>): ReportedVide
     out.push({ readyState: v.readyState, paused: v.paused, at, decoded: decodedFrames(v) });
   }
   return out;
+}
+
+/** RED stub. */
+export const DECK_CLIP_SELECTOR = '';
+
+/** RED stub. */
+export function reportedDeckClips(_videos: Iterable<HTMLVideoElement>): ReportedDeckClip[] {
+  return [];
+}
+
+/** RED stub. */
+export function deckClipWaiting(_clips: readonly ReportedDeckClip[]): boolean {
+  return false;
 }

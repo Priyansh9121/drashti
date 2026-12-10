@@ -306,6 +306,21 @@ export interface OutputReport {
    * (main/outputs/heartbeat.ts, checked by videosIn). Null or left out: not known.
    */
   videos?: ReportedVideo[] | null;
+  /**
+   * The deck step clips playing on its page (alpha.28, the owner's "Measure, then show"): LIVE says "Starting on the
+   * screen …" while the step's own clip has no first frame (main/outputs/deck-clip-starting.ts, checked by deckClipsIn).
+   * Null or left out: not known.
+   */
+  deckClips?: ReportedDeckClip[] | null;
+}
+
+/** The most deck clips a report names (alpha.28): the step's, and the slide's going out during a transition. */
+export const REPORTED_DECK_CLIPS_MAX = 2;
+
+/** A deck step's clip on an output's page as it reports (alpha.28): its file, and its element's readyState (0 to 4). */
+export interface ReportedDeckClip {
+  mediaId: string;
+  readyState: number;
 }
 
 /** The most videos a report names (a-heartlog): a page shows a few at once (a background, a deck's, a slide's, the box). */

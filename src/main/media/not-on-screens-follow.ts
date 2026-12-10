@@ -1,5 +1,7 @@
 import type { EngineState } from '../../shared/engine/state';
 import { cannotPlayNotice } from '../../shared/no-picture';
+import type { NotOnScreen } from '../../shared/not-on-screens';
+import type { ReportedDeckClip } from '../../shared/screens';
 import type { CannotPlayTook } from '../engine/one-at-a-time';
 import { type HallWords, offWords } from './cannot-play';
 
@@ -106,6 +108,22 @@ export class LiveLinesFollow {
         atPlay.tell(cannotPlayNotice(p.name, p.where, took));
       }
     });
+  }
+
+  /** RED stub. */
+  deckClipsHeard(
+    _screenId: string,
+    _clips: ReportedDeckClip[] | null,
+    _state: EngineState | null,
+    _now: number,
+    _screenName: string,
+  ): string | null {
+    return null;
+  }
+
+  /** RED stub. */
+  list(nameOf: (screenId: string) => string | undefined): NotOnScreen[] {
+    return this.words.list(nameOf);
   }
 
   /** That screen drew the showing after all (media:plays-here): whether its line went. */

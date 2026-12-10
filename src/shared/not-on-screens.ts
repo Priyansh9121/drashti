@@ -70,3 +70,10 @@ export function playingCannotNow(state: EngineState | null | undefined): Set<str
       .map((p) => `${p.mediaId}@${String(p.clock.startedAt)}`),
   );
 }
+
+/** The clip of a deck's step up now (alpha.28): RED stub. */
+export function deckClipUp(
+  _state: EngineState | null | undefined,
+): { mediaId: string; startedAt: number; endsAt: number } | null {
+  return null;
+}
