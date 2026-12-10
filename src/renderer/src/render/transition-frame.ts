@@ -77,6 +77,11 @@ export interface WipeBand {
    * slide shows whole up to there, through the band one slide long past it (deckWipeShows), not at all beyond.
    */
   at: number;
+  /**
+   * A deck's own Split (alpha.28): the band runs both ways from the middle ('out') or from both edges ('in'), `at` in
+   * half slides, along `direction`'s axis.
+   */
+  split?: 'out' | 'in';
 }
 
 /** A part of a slide while a move runs (its words): its opacity, transform and clip ('' for none). */
@@ -254,6 +259,8 @@ function powerPointFrame(
         add: false,
       };
     }
+    case 'split':
+      return transitionFrame('dissolve', p);
     case 'fade-black':
     case 'dissolve':
       return transitionFrame(transition.deckEffect, p);
@@ -310,6 +317,18 @@ function bandShows(band: WipeBand | undefined, at: number): number {
  */
 export function deckWipeShows(transition: DeckNativeTransition, progress: number, at: number): number {
   return bandShows(deckTransitionFrame(transition, progress).in.band, at);
+}
+
+/**
+ * How much of the incoming slide a deck's own Split shows at `progress` (0 to 1), `across` the slide along its axis
+ * (0: its left or top edge, 1: its right or bottom), as every screen draws it. For the tests and the probe.
+ */
+export function deckSplitShows(
+  _transition: DeckNativeTransition,
+  _progress: number,
+  _across: number,
+): number {
+  return Number.NaN;
 }
 
 /** Where a slide is in its layer's box, in CSS px (as Placed puts it: render/Placed.tsx, shared/scaling.ts). */

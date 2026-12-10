@@ -7,11 +7,13 @@ import {
   deckTransitionFrame,
   dissolveCurve,
   easeInOut,
+  deckSplitShows,
   deckWipeShows,
   type SlideFrame,
   takesTime,
   transitionFrame,
   wordsFrame,
+  wipeSlideClip,
   wipeSlideMask,
   wordsMove,
   zoomAt,
@@ -404,6 +406,176 @@ describe('a deck’s own Wipe, PowerPoint’s soft band (Session 58, C2)', () =>
         );
         expect(f.out, `${direction} at ${String(p)}`).toEqual({ opacity: 1, transform: '' });
       }
+  });
+});
+
+describe('a deck’s own Split, PowerPoint’s soft band from the middle out or the edges in (alpha.28, 11 Dec 2026)', () => {
+  const split = (orient: 'vertical' | 'horizontal', inward = false): DeckNativeTransition => ({
+    kind: 'wipe',
+    deckEffect: 'split',
+    durationMs: 650,
+    orient,
+    ...(inward ? { inward: true as const } : {}),
+  });
+  /** The band: a half cosine half a slide long (the way each edge travels), its middle moving evenly. */
+  const model = (p: number, across: number, inward: boolean) => {
+    if (p >= 1) return 1;
+    const fromMiddle = Math.abs(2 * across - 1);
+    const v = inward ? 1 - fromMiddle : fromMiddle;
+    const z = 2 * p - v;
+    return z <= 0 ? 0 : z >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * z);
+  };
+
+  it('shows the incoming slide through a band half a slide long, a half cosine, moving evenly from the middle out (or the edges in): within 0.002 everywhere', () => {
+    for (const orient of ['vertical', 'horizontal'] as const)
+      for (const inward of [false, true]) {
+        const t = split(orient, inward);
+        for (let i = 0; i <= 26; i++)
+          for (let k = 0; k <= 64; k++) {
+            const p = i / 26;
+            const across = k / 64;
+            expect(
+              Math.abs(deckSplitShows(t, p, across) - model(p, across, inward)),
+              `${orient}${inward ? ' in' : ''} at ${String(p)}, ${String(across)} across`,
+            ).toBeLessThanOrEqual(0.002);
+          }
+        expect(deckSplitShows(t, 0, inward ? 0 : 0.5)).toBe(0);
+        expect(deckSplitShows(t, 1, inward ? 0.5 : 0)).toBe(1);
+      }
+  });
+
+  it('is where PowerPoint’s own movie has it: deck13’s vertical Split out (650 ms), every sample within 0.03', () => {
+    // [ms from its start, way from the middle to the edge (0 to 1), how much of the incoming slide shows]: measured
+    // at 320 x 180 on deck13-timed.mp4 at 66.957 s, the start fitted over every column and frame (rms 0.004, max 0.029;
+    // the 700 ms Split at 90.157 s fits the same band to max 0.035): N/reports/import28/morph-plan.md.
+    const MOVIE: readonly (readonly [number, number, number])[] = [
+      [96, 0.0531, 0.146],
+      [96, 0.3031, 0],
+      [96, 0.5531, 0],
+      [96, 0.8031, 0],
+      [96, 0.9469, 0],
+      [196, 0.0531, 0.581],
+      [196, 0.3031, 0.215],
+      [196, 0.5531, 0.004],
+      [196, 0.8031, 0],
+      [196, 0.9469, 0],
+      [296, 0.0531, 0.948],
+      [296, 0.3031, 0.675],
+      [296, 0.5531, 0.282],
+      [296, 0.8031, 0.026],
+      [296, 0.9469, 0],
+      [396, 0.0531, 1],
+      [396, 0.3031, 0.989],
+      [396, 0.5531, 0.741],
+      [396, 0.8031, 0.369],
+      [396, 0.9469, 0.181],
+      [496, 0.0531, 1],
+      [496, 0.3031, 1],
+      [496, 0.5531, 0.998],
+      [496, 0.8031, 0.813],
+      [496, 0.9469, 0.622],
+      [596, 0.0531, 1],
+      [596, 0.3031, 1],
+      [596, 0.5531, 1],
+      [596, 0.8031, 1],
+      [596, 0.9469, 0.968],
+      [696, 0.0531, 1],
+      [696, 0.3031, 1],
+      [696, 0.5531, 1],
+      [696, 0.8031, 1],
+      [696, 0.9469, 1],
+    ];
+    const t = split('vertical');
+    for (const [ms, fromMiddle, shows] of MOVIE)
+      for (const across of [0.5 - fromMiddle / 2, 0.5 + fromMiddle / 2])
+        expect(
+          Math.abs(deckSplitShows(t, ms / 650, across) - shows),
+          `${String(ms)} ms, ${String(fromMiddle)} from the middle`,
+        ).toBeLessThanOrEqual(0.03);
+  });
+
+  it('is a band on the incoming slide only while it runs, the outgoing slide as it is', () => {
+    for (const orient of ['vertical', 'horizontal'] as const)
+      for (const inward of [false, true])
+        for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+          const f = deckTransitionFrame(split(orient, inward), p);
+          expect(f.in, `${orient} at ${String(p)}`).toEqual(
+            p >= 1
+              ? { opacity: 1, transform: '' }
+              : {
+                  opacity: 1,
+                  transform: '',
+                  band: {
+                    direction: orient === 'vertical' ? 'right' : 'down',
+                    at: 2 * p - 1,
+                    split: inward ? 'in' : 'out',
+                  },
+                },
+          );
+          expect(f.out).toEqual({ opacity: 1, transform: '' });
+          expect(f.add).toBe(false);
+        }
+  });
+
+  it('draws as a mask on the slide’s box: what shows at each point is the band, wherever the slide is placed', () => {
+    const alphaAtPx = (gradient: string, d: number): number => {
+      const stops = [...gradient.matchAll(/rgba\(0, 0, 0, ([\d.]+)\) (-?[\d.]+)px/gu)].map((m) => ({
+        a: Number(m[1]),
+        at: Number(m[2]),
+      }));
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) throw new Error(`no stops: ${gradient}`);
+      if (d <= first.at) return first.a;
+      if (d >= last.at) return last.a;
+      for (let i = 1; i < stops.length; i++) {
+        const a = stops[i - 1];
+        const b = stops[i];
+        if (a && b && d <= b.at)
+          return b.at === a.at ? b.a : a.a + ((b.a - a.a) * (d - a.at)) / (b.at - a.at);
+      }
+      return last.a;
+    };
+    const PLACES = [
+      { canvas: { width: 1920, height: 1080 }, slide: { x: 0, y: 0, width: 1920, height: 1080 } },
+      { canvas: { width: 1920, height: 1080 }, slide: { x: 240, y: 0, width: 1440, height: 1080 } },
+      { canvas: { width: 1440, height: 1080 }, slide: { x: 0, y: 135, width: 1440, height: 810 } },
+    ] as const;
+    for (const { canvas, slide } of PLACES)
+      for (const orient of ['vertical', 'horizontal'] as const)
+        for (const inward of [false, true]) {
+          const t = split(orient, inward);
+          const across = orient === 'vertical';
+          for (let i = 1; i < 20; i++) {
+            const p = i / 20 + 0.0123;
+            const band = deckTransitionFrame(t, p).in.band;
+            if (!band) throw new Error('no band');
+            const mask = wipeSlideMask(band, slide, canvas);
+            expect(mask).toMatch(across ? /^linear-gradient\(to right, /u : /^linear-gradient\(to bottom, /u);
+            // In order along the gradient (a stop before the one before it would be moved up to it).
+            const positions = [...mask.matchAll(/ (-?[\d.]+)px/gu)].map((m) => Number(m[1]));
+            expect(positions).toEqual([...positions].sort((a, b) => a - b));
+            for (let k = 0; k <= 48; k++) {
+              const d = (across ? slide.x : slide.y) + (k / 48) * (across ? slide.width : slide.height);
+              expect(
+                Math.abs(alphaAtPx(mask, d) - deckSplitShows(t, p, k / 48)),
+                `${orient}${inward ? ' in' : ''} on ${JSON.stringify(slide)} at ${String(p)}, ${String(k / 48)}`,
+              ).toBeLessThanOrEqual(0.002);
+            }
+          }
+        }
+  });
+
+  it('without a graphics chip, clips away only what shows nothing: past both edges of a Split out, nothing of a Split in', () => {
+    const canvas = { width: 1920, height: 1080 };
+    const slide = { x: 0, y: 0, width: 1920, height: 1080 };
+    const out = deckTransitionFrame(split('vertical'), 0.2).in.band;
+    const inward = deckTransitionFrame(split('vertical', true), 0.2).in.band;
+    if (!out || !inward) throw new Error('no band');
+    // At 0.2 the band reaches 0.4 of the way from the middle (384 px of 960) each side: 576 px either side show nothing.
+    expect(wipeSlideClip(out, slide, canvas)).toBe('inset(0px 576px 0px 576px)');
+    expect(wipeSlideClip(inward, slide, canvas)).toBe('');
+    expect(wipeSlideClip(deckTransitionFrame(split('vertical'), 0.6).in.band ?? out, slide, canvas)).toBe('');
   });
 });
 

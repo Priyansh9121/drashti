@@ -63,6 +63,28 @@ describe('a deck’s PowerPoint transition, drawn by Drashti', () => {
     });
   });
 
+  it('Split, from the middle out or from the edges in, either way: exact (deck13’s own movie, 11 Dec 2026)', () => {
+    // ECMA-376 §19.7.57: orient "horz" and dir "out" when not written; "vert" is a vertical line, its edges moving
+    // left and right.
+    expect(read('<p:split orient="vert"/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'vertical' },
+      approximate: false,
+    });
+    expect(read('<p:split orient="vert" dir="in"/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'vertical', inward: true },
+      approximate: false,
+    });
+    expect(read('<p:split/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'horizontal' },
+      approximate: false,
+    });
+    expect(read('<p:split orient="horz" dir="in"/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'horizontal', inward: true },
+      approximate: false,
+    });
+    expect(read('<p:split orient="diagonal"/>')).toMatchObject({ approximate: true });
+  });
+
   it('anything else, or a direction Drashti cannot draw, is the closest it can: a dissolve; a cut is none', () => {
     const dissolve = {
       transition: { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 700 },
