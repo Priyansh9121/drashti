@@ -8,7 +8,7 @@ A made-up example is in [`examples/placeholder-calendar.json`](examples/placehol
 
 ## Loading a calendar
 
-- Drag the file onto the library (the left column), or choose **Timers › Calendar › Load a calendar…**. **Import…** works too.
+- Drag the file onto the library (the left column), or choose **Timers › Calendar › Load a calendar…** **Import…** works too.
 - **Calendar** (in the Timers panel) then lists it with its dates. A file that cannot come in has a notice in the bottom-right corner saying why (since alpha.17; until then the import report said what came in).
 - **Loading a calendar again updates it.** Drashti knows a calendar by its **name** (ignoring case): loading a file with the same name replaces that calendar's days. The same file loaded twice changes nothing.
 - Several calendars can be loaded, one for each year, say. Where two give the same date, the one loaded last is used.

@@ -69,9 +69,9 @@ Simple Mode is this window with only what a small sabha with one projector needs
 **How:**
 
 1. Press **Add files…** above the playlist, or drop files on it.
-2. For a video, press **Add a video…** at the end of the playlist: tick one **From the Library** and press **Add the video**, or press **Import a new video file…**.
+2. For a video, press **Add a video…** at the end of the playlist: tick one **From the Library** and press **Add the video**, or press **Import a new video file…**
 3. Drag a row to move it.
-4. Right-click a row for **Rename…**, **Remove from playlist**, **When it ends** or **Edit slides…**. **Remove from playlist** takes the row out only: a video stays in the Library.
+4. Right-click a row for **Rename…**, **Remove from playlist**, **When it ends** or **Edit slides…** **Remove from playlist** takes the row out only: a video stays in the Library.
 5. Choose **Edit**, then **Undo** (**Cmd+Z**), to take the last change back.
 
 ![Simple Mode after Clear all, with Put it back](../screenshots/simple-mode-put-it-back.png)
@@ -98,7 +98,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 **How:**
 
-1. In Pro Mode, choose **Edit**, then **Simple Mode Features…**.
+1. In Pro Mode, choose **Edit**, then **Simple Mode Features…**
 2. Turn on one or two tools with their switches (three at most).
 3. Press **Done**, then switch to Simple Mode.
 4. Press the tool's button, after **Audio**'s under **LIVE**, to use it.

@@ -2435,7 +2435,7 @@ var DrashtiAccess = (function () {
       'This request was replaced',
       'The same Gmail asked again, or its row was removed. Use the newest email.',
     ],
-    'not-set-up': ['The access list is not set up', 'Open the Sheet, then Drashti › Set up….'],
+    'not-set-up': ['The access list is not set up', 'Open the Sheet, then Drashti › Set up…'],
   };
 
   function page(kind, extra) {

@@ -193,7 +193,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 **How:**
 
 1. Put the caption file beside the video before importing it, such as `Placeholder.en.srt` beside `Placeholder.mp4`.
-2. Or right-click the video and choose **Captions… › Add a Caption File…**.
+2. Or right-click the video and choose **Captions… › Add a Caption File…**
 3. While the video is up, press **CC** beside its time bar and choose a language.
 4. Choose **Off** to take them off again.
 
@@ -210,7 +210,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 1. Read the notice: it names the file and where it could not play.
 2. Put up the next suitable row, or choose another file.
 3. If it names a paired computer, check that computer's screen: it keeps its earlier picture while the video plays on elsewhere.
-4. After the sabha, use **Help › Report a Problem…**. See **Help and when something goes wrong › Report a Problem…** for the optional files and review.
+4. After the sabha, use **Help › Report a Problem…** See **Help and when something goes wrong › Report a Problem…** for the optional files and review.
 
 A video on a slide or in the picture-in-picture box that is paused, waiting for its click or at its end does not come off when a screen cannot play it. The notice names the file and the screen, and a line under the LIVE picture says **Not on the screen “…”**: LIVE shows it, that screen does not. If it is played anyway, Drashti stops it again at once with the notice; put something else up. A screen only too slow to start it says **Not on the screen “…” yet** while it is still loading; the line goes once that screen shows it. While a screen waits for a video's first picture, the line **Starting on the screen “…”…** shows from 2 seconds after it went up until that screen shows it.
 

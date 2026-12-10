@@ -4,7 +4,7 @@
 
 ## The Stream panel
 
-**What it is.** The panel with what the stream shows (**Camera and words**, or **Slides**), its preview and sound bar, **Go live…**, **Record**, **Stream settings** and **Window for Zoom…**.
+**What it is.** The panel with what the stream shows (**Camera and words**, or **Slides**), its preview and sound bar, **Go live…**, **Record**, **Stream settings** and **Window for Zoom…**
 
 **When you would use it.** Before and during a streamed sabha.
 
@@ -26,7 +26,7 @@ When the stream starts following a show already running, the current picture is 
 
 **How:**
 
-1. In the Stream panel, press **Go live…**.
+1. In the Stream panel, press **Go live…**
 2. Read what it says, then press **Go live**.
 3. The header says **ON AIR**. Check the stream on the platform after a few seconds.
 4. If the internet drops, it says **Reconnecting** and tries again by itself.
@@ -86,7 +86,7 @@ When the stream starts following a show already running, the current picture is 
 
 **How:**
 
-1. Once, follow **Scheduling YouTube streams from Drashti: your Google project** (`docs/youtube-setup.md`), then **Set up…** and **Sign in to YouTube…**.
+1. Once, follow **Scheduling YouTube streams from Drashti: your Google project** (`docs/youtube-setup.md`), then **Set up…** and **Sign in to YouTube…**
 2. Press **Schedule a stream…**, give its title, date and time, and **Who can watch**.
 3. Leave **Stream to it from** this profile ticked, so its key goes in.
 4. Go live from the Stream panel as usual. **End the stream…** ends it on YouTube too.

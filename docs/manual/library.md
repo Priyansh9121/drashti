@@ -4,7 +4,7 @@ The library holds everything on this computer that can go on the screens: presen
 
 ## The library
 
-**What it is.** A sheet over the left column with two tabs: **Presentations** (slides, PDFs and decks) and **Media** (pictures, videos, sounds and video inputs). Under its search box are **Import…** and **New…**.
+**What it is.** A sheet over the left column with two tabs: **Presentations** (slides, PDFs and decks) and **Media** (pictures, videos, sounds and video inputs). Under its search box are **Import…** and **New…**
 
 **When you would use it.** To find something for tonight's playlist, or to bring new files in.
 
@@ -41,8 +41,8 @@ The library holds everything on this computer that can go on the screens: presen
 
 **How:**
 
-1. Open the **Library** and press **Import…**.
-2. Choose **Files…**, **A Folder…** or **From a Link…**.
+1. Open the **Library** and press **Import…**
+2. Choose **Files…**, **A Folder…** or **From a Link…**
 3. Choose what to bring in. It comes into the library only, never on the screens by itself.
 4. Or drop files and folders anywhere on the open library.
 
@@ -58,7 +58,7 @@ Folder imports skip file links that point outside the chosen folder and name eac
 
 **How:**
 
-1. Open the **Library** and press **New…**.
+1. Open the **Library** and press **New…**
 2. Give it a **Name**, then paste or type the words.
 3. Leave a blank line wherever a new slide should start.
 4. Press **Make slides**. It comes into **Presentations**.
@@ -73,7 +73,7 @@ Folder imports skip file links that point outside the chosen folder and name eac
 
 **How:**
 
-1. Open the **Library**, press **New…**, then **Read Words from a Page…**.
+1. Open the **Library**, press **New…**, then **Read Words from a Page…**
 2. Choose the page's picture (PNG, JPEG, TIFF, WebP, GIF or BMP), several pictures, or a PDF. Pictures are read at once, in the order of their names.
 3. For a PDF, type the pages to read, **from page** and **to page** (20 at most), and press **Read These Pages**.
 4. Wait for the bar to fill: a few seconds a page. **Stop Reading** stops it and adds nothing.
@@ -111,7 +111,7 @@ It is for preparing slides: read pages before the sabha, not while slides are ch
 2. Click a picture, video or video input to put it up at once.
 3. Right-click a row for its menu: **Rename…**, **Start, end and markers…**, **Picture editor…** and more.
 4. Press **Delete** to remove the chosen rows; **Undo** brings them back.
-5. To join videos into one, in Pro Mode, Cmd-click (Ctrl-click on Windows) two or more, right-click one and choose **Combine videos…**.
+5. To join videos into one, in Pro Mode, Cmd-click (Ctrl-click on Windows) two or more, right-click one and choose **Combine videos…**
 
 **Combine videos…** shows the chosen videos in the order they will play: move one with its up and down arrows, choose **Save combined video in playlist**, choose a **Transition** (**Dissolve**, **Fade through black** or **Cut**, 0.5 to 3 seconds), then press **Combine**. One new video, playing them one after the other, is added to **Media** and the chosen playlist; the originals stay unchanged. Each transition overlaps the two videos by its length; a video too short for it is joined with a plain cut (a video between two others needs twice its length). It has the first video's picture size: another shape gets black bars, never stretched, and a video with no sound is silent for its length. It waits while a video or a sound plays, the stream is on air or a recording goes on. The window shows its progress, **Stop**, and when it is done, **Show in Media** and **Export…**, which saves a copy to a file (Downloads unless you choose); tick **Also save a copy to a file** to choose that file before it combines.
 
@@ -143,7 +143,7 @@ A presentation's menu in the library also has **Print words…** and **Save word
 **How:**
 
 1. Right-click the video or sound, in **Media**, a playlist or **Audio**.
-2. Choose **Media information…**.
+2. Choose **Media information…**
 3. Press **Copy** to put its words in a message or a problem report.
 4. Press **Esc** to close it.
 
@@ -159,7 +159,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 **How:**
 
-1. In **Media** or a playlist, right-click the video and choose **Edit Video…**.
+1. In **Media** or a playlist, right-click the video and choose **Edit Video…**
 2. Type a time in the original video, such as **0:03.500**, in **Go to time** and press **Jump**, or move the **Trim timeline**. The source preview is private and silent.
 3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
 4. In **Picture**, crop, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
@@ -169,7 +169,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 **Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The source preview stays as it was taken: check picture changes with **Preview saved edits** after Save. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
 
-**Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**.
+**Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
 
 For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Preparation and export** and follow the features below.
 
@@ -185,7 +185,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 **How:**
 
-1. Right-click the picture, then choose **Picture editor…**.
+1. Right-click the picture, then choose **Picture editor…**
 2. Turn, flip or crop it as needed.
 3. Untick **Blurred fill behind** if you want black bars instead.
 4. Press **Save**. **As it was taken** puts it all back.
@@ -200,7 +200,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 **How:**
 
-1. In **Media**, right-click the video or sound and choose **Start, end and markers…**.
+1. In **Media**, right-click the video or sound and choose **Start, end and markers…**
 2. Set its start and end on the timeline, or while it plays.
 3. To add a marker, play to the moment, type a name, then press **Add at the time shown**.
 4. Press **Save**.

@@ -17,7 +17,7 @@ The left column holds the playlists, in folders, and under them the wallpapers. 
 
 ![The operator window: the playlists on the left, one open in the middle](../screenshots/operator-1280x720.png)
 
-In Pro Mode and Simple Mode, dropping files or library rows onto a library folder makes one playlist inside it, named after the folder, and opens it ready to use. Later drops add to that same playlist, leaving out items already in it. Right-click the folder (or press Shift+F10 on it) for **Import files here…** or **Import a folder here…**. Renaming the folder keeps its playlist and gives it the new name. **Undo** takes out only the rows just added; deleting the folder still asks first, and Undo brings it and its playlists back.
+In Pro Mode and Simple Mode, dropping files or library rows onto a library folder makes one playlist inside it, named after the folder, and opens it ready to use. Later drops add to that same playlist, leaving out items already in it. Right-click the folder (or press Shift+F10 on it) for **Import files here…** or **Import a folder here…** Renaming the folder keeps its playlist and gives it the new name. **Undo** takes out only the rows just added; deleting the folder still asks first, and Undo brings it and its playlists back.
 
 Files dropped onto the window or the Library sheet go into the playlist already open. With no playlist open, they use the selected folder; with neither, Drashti asks where to create a playlist or folder. Drop directly onto another playlist or folder to choose it instead.
 
@@ -64,18 +64,18 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 
 1. To add: choose a row in the **Library** and press **Add to playlist**, or drag it onto the playlist.
 2. To bring in new files: press **Add files…** above the playlist (where the middle is narrow, its icon alone: a page with a plus), or drop files on it.
-3. To add a video: press **Add a video…** at the end of the playlist. Tick videos **From the Library** and press **Add the video**, or press **Import a new video file…**.
+3. To add a video: press **Add a video…** at the end of the playlist. Tick videos **From the Library** and press **Add the video**, or press **Import a new video file…**
 4. To move a row: drag it, or choose it and press **Alt+↑** or **Alt+↓** (**⌥↑** or **⌥↓** on a Mac).
 5. To take a row out: right-click it, then **Remove from playlist**. In Pro Mode a video's row says **Remove from playlist and Library**: the video leaves the Library too, unless something else uses it.
 6. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
 
-**Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**.
+**Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**
 
 ![Add a video…: a video from the Library ticked, beside Import a new video file…](../screenshots/add-video-dialog.png)
 
 A video taken out of the Library this way is only Drashti’s own copy: your file stays where it is, and one **Undo** brings back the row and the video. A video used anywhere else stays in the Library, and the Undo bar says where.
 
-To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…**. Its local files come through the usual import into a new playlist named after the file, in its file order. A file can name at most 2,000 entries and be at most 1 MB. Anything not taken is listed; web addresses are never fetched. Files that need a playable copy wait for the show to be idle, as with any import. Choose the open playlist’s **⋯ › Export as M3U…** to save a UTF-8 `.m3u8` with the library files’ full paths, row labels and playing lengths; presentations are named in comments. The files stay in Drashti’s library, so the exported list works where those files can be reached.
+To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…** Its local files come through the usual import into a new playlist named after the file, in its file order. A file can name at most 2,000 entries and be at most 1 MB. Anything not taken is listed; web addresses are never fetched. Files that need a playable copy wait for the show to be idle, as with any import. Choose the open playlist’s **⋯ › Export as M3U…** to save a UTF-8 `.m3u8` with the library files’ full paths, row labels and playing lengths; presentations are named in comments. The files stay in Drashti’s library, so the exported list works where those files can be reached.
 
 **A running order for the team.** Before a sabha, the sanchalak, the anchor and the sound desk can have the playlist’s running order. In Pro Mode, choose the open playlist’s **⋯ › Copy running order**, then paste it into the team’s group chat. It is plain lines: the playlist’s name, each header as a section line, every other row numbered with its name and its length where it has one, a slot as what it asks for, and the videos’ and sounds’ time in all. **⋯ › Print running order…** prints it on one A4 list, each header as a section’s title, every row with what it is and its length, and the date; **⋯ › Save running order as PDF…** saves the same page where you choose. Like the manual’s printing, both wait until nothing is up, on air or recording: until then, choosing either says so and prints nothing.
 
@@ -134,13 +134,13 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 
 **How:**
 
-1. Right-click the video's row and choose **Trim (start, end and markers)…**.
+1. Right-click the video's row and choose **Trim (start, end and markers)…**
 2. Set **Start** and **End** on its timeline.
 3. Press **Save trimmed video**. The row says **Preparing**, and under it why it waits, such as **Waiting: a video is playing**, or how far it is. A still slide, a picture, the Wallpaper or a video that has ended never holds it.
 4. When it is ready, a notice says it is in **Media**. **Show in Media** (Pro Mode) finds it; **Export…** saves a copy of its file where you choose, Downloads to begin with. **Export…** is in the row's **Trim** too.
 5. **Reset to original** puts the whole video back in that row.
 
-An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes an AAC/M4A copy for just that row, with **Undo**, **Stop**, **Reset to original** and **Export…**. See [Trimming audio](audio.md#trimming-audio).
+An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes an AAC/M4A copy for just that row, with **Undo**, **Stop**, **Reset to original** and **Export…** See [Trimming audio](audio.md#trimming-audio).
 
 ![The timeline of a placeholder video, with its start and end](../screenshots/markers-dialog.png)
 
@@ -185,7 +185,7 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 
 1. Drop pictures on **Wallpapers**, or press **Import…** beside its heading.
 2. Click a wallpaper to use it. Click it again to use none (black).
-3. Right-click it for **Edit wallpaper…** (order, **Seconds each**, **Fade**), **Rename…** and **Delete…**.
+3. Right-click it for **Edit wallpaper…** (order, **Seconds each**, **Fade**), **Rename…** and **Delete…**
 4. **F12** (or **Wallpaper** along the bottom) puts it over whatever is up.
 
 After **Delete…**, a line at the foot of the left column says what went, with **Undo**. It goes by itself after 10 seconds, waiting while the mouse is on it or the keyboard is on its **Undo**; **Cmd+Z** (Ctrl+Z on Windows) still brings the change back after it has gone.

@@ -8,7 +8,7 @@ Two made-up examples to try it with are in [`examples/placeholder-granth.json`](
 
 ## Loading a book
 
-- Drag the file onto the library, or in the library's **Books** tab choose **Books…**, then **Load a book…**. **Import…** works too.
+- Drag the file onto the library, or in the library's **Books** tab choose **Books…**, then **Load a book…** **Import…** works too.
 - The library's **Books** tab then has it. A file that cannot come in has a notice in the bottom-right corner saying why (since alpha.17; until then the import report said what came in).
 - **Loading a book again updates it.** Drashti knows a book by its **abbreviation**: the same abbreviation (ignoring case, dots and spaces) means the same book. Items keep their place by section and number, so playlists that name a passage keep working. Items no longer in the file go. The same file loaded twice changes nothing.
 - **Books…** also removes a book (Pro Mode only). A removed book's passages show as missing in playlists until it is loaded again.

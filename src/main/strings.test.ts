@@ -49,8 +49,28 @@ const guideLines = [
 /** Other names the screens' setup has had: only "Set Up Screens" (with "…" where it opens) stands. */
 const SETUP_NAMES = /setup wizard|set up (?:the )?screens|set up drashti/giu;
 
-/** A full stop after a menu name's "…" (not the first of three dots): the "…" ends the sentence by itself. */
-const STOP_AFTER_ELLIPSIS = /…\.(?!\.)/u;
+/**
+ * A full stop after a menu name's "…" (not the first of three dots), also after the bold or code marks that close the
+ * name (`**Check for Updates…**.`): the "…" ends the sentence by itself.
+ */
+const STOP_AFTER_ELLIPSIS = /…[*_`]*\.(?!\.)/u;
+
+/** Every Markdown file under docs/ (the guides, the manual and the rest), line by line: the owner's 10 Dec 2026 call. */
+function docsLines(dir = join(app, 'docs')): { where: string; line: string }[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return docsLines(path);
+    if (!name.endsWith('.md')) return [];
+    return readFileSync(path, 'utf8')
+      .split('\n')
+      .map((line, i) => ({ where: `${relative(app, path)}:${String(i + 1)}`, line }));
+  });
+}
+
+/** The access list's own files (pasted into Apps Script by the owner), whose words people read on its pages. */
+const accessListFiles = readdirSync(join(app, 'access-list'))
+  .filter((name) => /\.(js|html)$/u.test(name))
+  .map((name) => join(app, 'access-list', name));
 
 /**
  * Straight apostrophes that are not words people read, each named with why: the guides' own words, which
@@ -119,13 +139,20 @@ describe('one name for each action, and the words as written', () => {
     expect(STOP_AFTER_ELLIPSIS.test('Drop pictures here, or Import…. The one you choose')).toBe(true);
     expect(STOP_AFTER_ELLIPSIS.test('Restore one with File, Restore Library…')).toBe(false);
     expect(STOP_AFTER_ELLIPSIS.test('Drop pictures here, or Import… The one you choose')).toBe(false);
+    // The owner, 10 Dec 2026: the guides' bold form too, "**X…**." becomes "**X…**".
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Help › Check for Updates…**.')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Load a book…**. **Import…** works too.')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Load a book…** **Import…** works too.')).toBe(false);
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Help › Check for Updates…**')).toBe(false);
     const found = [
-      ...files(src).flatMap((path) =>
+      ...[...files(src), ...accessListFiles].flatMap((path) =>
         codeLines(path)
           .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
-          .map(({ n }) => `${relative(src, path)}:${String(n)}`),
+          .map(({ n }) => `${relative(app, path)}:${String(n)}`),
       ),
-      ...guideLines.filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line)).map(({ where }) => where),
+      ...docsLines()
+        .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
+        .map(({ where }) => where),
     ];
     expect(found).toEqual([]);
   });

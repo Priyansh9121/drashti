@@ -69,7 +69,7 @@
 
 **How:**
 
-1. In **Timers**, press **Countdown to the start…**.
+1. In **Timers**, press **Countdown to the start…**
 2. Set **The sabha’s time**.
 3. Press **Show the countdown**.
 4. **Hide the countdown** takes it off sooner.
@@ -84,7 +84,7 @@
 
 **How:**
 
-1. Right-click a slide's row and choose **New Timer Slide…**.
+1. Right-click a slide's row and choose **New Timer Slide…**
 2. Choose **Timer only** or **Timer with words**.
 3. Press **Add the slide**. **Undo** takes it back.
 4. Put the slide up: only the digits that change move, once a second.

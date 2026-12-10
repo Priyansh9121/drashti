@@ -11,7 +11,7 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 **How:**
 
 1. Press **?** when no field has the keyboard.
-2. Or choose **Help**, then **Keyboard Shortcuts…**.
+2. Or choose **Help**, then **Keyboard Shortcuts…**
 3. Press **Esc** to close it.
 
 ![The keys sheet](../screenshots/keys-sheet.png)
@@ -81,7 +81,7 @@ Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go o
 
 **How:**
 
-1. In Pro Mode, choose **Help**, then **Keyboard Shortcuts…**.
+1. In Pro Mode, choose **Help**, then **Keyboard Shortcuts…**
 2. Turn off **Single-letter keys** at its top.
 3. The list says **Off** beside those three keys. **F12** still puts the wallpaper up.
 

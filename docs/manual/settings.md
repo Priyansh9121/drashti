@@ -34,8 +34,8 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**.
-2. Choose one, then **Make a copy of …**.
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Choose one, then **Make a copy of …**
 3. Give it a name, choose **Dark** or **Light** and the colour.
 4. Press **Save and use it**. It shows under **Your own**.
 
@@ -49,7 +49,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**.
+1. Choose **View**, **Appearance**, then **Appearance…**
 2. Turn **Moving** on or off. It stays as you leave it.
 3. Moving looks pause while the operator window is hidden or minimised. **Moving** off, or **Interface motion** set to **Off**, keeps them still.
 4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
@@ -64,7 +64,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**.
+1. Choose **View**, **Appearance**, then **Appearance…**
 2. Under **Interface motion**, choose **Calm**, **Lively** or **Off**.
 3. The computer's own setting to reduce motion turns it all off too.
 
@@ -78,7 +78,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Opening…**.
+1. Choose **File**, then **Opening…**
 2. Tick **Play the opening as Drashti starts**.
 3. Press **Choose a photo from Media…** and choose a picture you imported.
 4. Press **Play the preview** to see it.
@@ -93,7 +93,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Scheduled Backups…**.
+1. Choose **File**, then **Scheduled Backups…**
 2. Turn on **Back up by itself**, choose the folder (a USB drive is best), the day and the time.
 3. Press **Save**. **Back up now** makes one at once.
 4. **File › Restore Library…** puts a backup back.
@@ -108,7 +108,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Drop Folder…**.
+1. Choose **File**, then **Drop Folder…**
 2. Press **Choose…** and choose the folder. It is on.
 3. In **Media**, **From the drop folder** shows what came from it.
 4. A file still being copied waits until it is whole. **Not taken** lists one whose copy may have stopped or is damaged, and says why.
@@ -123,7 +123,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Events Out…**.
+1. Choose **File**, then **Events Out…**
 2. Type the receiver's address under **Add an address**, then add it.
 3. Press **Copy** beside the secret: it says **Copied**. Paste it into the receiver, then press **Done**. It is shown once.
 4. Tick what that address gets. **Send a test** checks it.
@@ -140,11 +140,11 @@ If the secret was not kept, **New secret** makes another. Copy it into the recei
 
 **How:**
 
-1. Choose **File**, then **Live Captions…**.
+1. Choose **File**, then **Live Captions…**
 2. Turn them on or off there.
 3. When the next speaker uses another language, choose **File**, then **Speaker’s Language**, then that language.
 4. To show the captions in another language (Pro Mode, a trial), choose it under **Captions in** there, or choose **File**, then **Caption Language**. It needs the translation pack, and a reader should check a rehearsal first.
-5. Tell whoever looks after Drashti if they are wrong or lag behind. Misspelt names and terms can be added under **Caption Words…** there, and words to leave out under **Words Left Out…**.
+5. Tell whoever looks after Drashti if they are wrong or lag behind. Misspelt names and terms can be added under **Caption Words…** there, and words to leave out under **Words Left Out…**
 
 ![Live captions off, and the Gujarati trial's warning](../screenshots/captions-off.png)
 

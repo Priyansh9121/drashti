@@ -59,7 +59,7 @@ A lower third keeps clear of a message across the bottom of the hall's screens: 
 
 **How:**
 
-1. Under **LIVE**, press **Video inputs**, then **Add a Video Input…**.
+1. Under **LIVE**, press **Video inputs**, then **Add a Video Input…**
 2. Choose the input by its small live picture, and give it a name, such as "Input 1".
 3. Press **Add to Media**. Nothing goes up yet.
 4. In **Media**, click it to put it up.
@@ -70,8 +70,8 @@ A lower third keeps clear of a message across the bottom of the hall's screens: 
 
 Set up and pair cameras in Pro Mode. The named input can then be chosen like another video input, including in Picture in Picture or a stage layout’s video input box. The small Stage picture can show the selected live input. Input boxes in the separate **Stage preview** window show the input’s name.
 
-1. In **Add a Video Input…**, choose **Phone or tablet camera…**. Give it a name. Under **Fit**, choose **Fit inside, with black around it** or **Fill the screen**.
-2. For first setup, choose **Set up secure connections…**. Enter the HTTPS camera address supplied for this computer, including its port. The phones must reach that address and already trust its certificate chain. Choose **Choose certificate and key, then start** and select the supplied certificate chain and matching private key in the native dialogs.
+1. In **Add a Video Input…**, choose **Phone or tablet camera…** Give it a name. Under **Fit**, choose **Fit inside, with black around it** or **Fill the screen**.
+2. For first setup, choose **Set up secure connections…** Enter the HTTPS camera address supplied for this computer, including its port. The phones must reach that address and already trust its certificate chain. Choose **Choose certificate and key, then start** and select the supplied certificate chain and matching private key in the native dialogs.
 3. Press **Add and pair**, then scan the private code with the phone or tablet. The one-use code expires after two minutes; closing an unused code cancels it.
 4. In the phone’s browser, choose the front or back camera and preferred picture size, then press **Start camera** and allow its camera. Its microphone stays off. Keep that page visible; hiding or closing it stops capture.
 5. Repeat for another named input. In **Media**, choose the input to put it up. **Change…** shows its preview and status, with **Pair or reconnect…** and **Disconnect**.
@@ -110,13 +110,13 @@ While you practise a playlist, **Picture in Picture** opens Picture in Picture�
 
 ## QR code
 
-**What it is.** A large code that phones can scan, made on this computer with no internet: a slide, or a picture to save with **Download…**. It can have a logo in its middle.
+**What it is.** A large code that phones can scan, made on this computer with no internet: a slide, or a picture to save with **Download…** It can have a logo in its middle.
 
 **When you would use it.** To share a link or a few words with everyone in the hall, or to print the code on a poster or a notice.
 
 **How:**
 
-1. Under **LIVE**, press **QR code**, then **QR code…**.
+1. Under **LIVE**, press **QR code**, then **QR code…**
 2. Paste a link or type words under **Link or words** (300 letters at most).
 3. For a logo in the middle, press **Choose a Picture…** and choose it: a PNG or JPEG, such as the mandir's logo from the setup kit. Drashti remembers it. **Logo in the middle** turns it on or off.
 4. Check the code. For a slide with the code alone, untick **Words under the code**.
@@ -149,7 +149,7 @@ While you practise a playlist, **Picture in Picture** opens Picture in Picture�
 
 **How:**
 
-1. Under **LIVE**, press **OSC control**, then **OSC control…**.
+1. Under **LIVE**, press **OSC control**, then **OSC control…**
 2. Set the **UDP port**, and list each sender's address under **Allowed sender addresses**.
 3. Turn on **Enable OSC control**, then **Save OSC settings**.
 4. **OSC on** shows in the header; **Turn OSC off** closes it.

@@ -39,7 +39,7 @@
 
 **How:**
 
-1. Choose **View**, then **Set Up Screens…**.
+1. Choose **View**, then **Set Up Screens…**
 2. For each display, choose **Audience**, **Stage** or **Not used**. "The controls are on this display" marks the one to keep.
 3. Press **Done**, or **More setup…** for the sound and the stream, then **Finish**.
 
@@ -115,7 +115,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 
 **How:**
 
-1. In **Screens**, on an audience group with two to four screens, press **One wide picture…**.
+1. In **Screens**, on an audience group with two to four screens, press **One wide picture…**
 2. Set the **Overlap**, then press **Make one wide picture**.
 3. Line the overlaps up with each screen's **Adjust the picture…**, the grid on both.
 4. **Separate pictures** gives each screen its own picture again.
@@ -144,7 +144,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 
 **How:**
 
-1. On the second computer, choose **File**, then **Use This Computer as a Node…**.
+1. On the second computer, choose **File**, then **Use This Computer as a Node…**
 2. In **Screens** on Main, pair it with the code it shows.
 3. Give its displays their jobs, as for this computer's.
 4. Check it says **Online** on the screens dashboard.
