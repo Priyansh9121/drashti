@@ -158,8 +158,17 @@ jobs:
       # exactly one part (the check below lists the parts with these numbers). Each edge falls inside a spec file, not
       # on its first test, so a test or two more or fewer elsewhere moves at most a short file across it. The same two
       # lines are in app-parts.
+      # alpha.27 (A's gate, a28-cimac's measure): new weights, because every CI Mac job slows from about 2 h into it,
+      # whatever it runs and in every part (operator-fit's tests: median 17 s at the start of a part, 36 s in each of
+      # four jobs that reached them after 2 h; trial6's part 1 from 2 h 29 min: WebKit's pages drew once each ~15.4 s
+      # and the chat specs failed), with display, disk and system sleep off and caffeinate held. Part 1's tests start
+      # ~18 min in, after the unit tests, so with 443:491:518:455 it ran longest and its last specs, the chat's with
+      # WebKit phones, ran past 2 h 15 min. Now chat-group, chat-phone and chat-safety lead part 2, one-at-a-time is
+      # near part 3's start and secelectron in part 4's first 20 min (each failed late before), and the four parts'
+      # tests end together, ~2 h 10 min into their jobs at typical speed, ~10 min before part 1's did. Edges still
+      # fall inside spec files.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '409:583:477:612' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -764,7 +773,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '409:583:477:612' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
