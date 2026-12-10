@@ -1188,3 +1188,127 @@ describe('measuring only (a-heartlog; macp9: an output stopped drawing as its vi
       expect(videosIn(bad)).toBeNull();
   });
 });
+
+/*
+ * The owner's ruling (10 Dec 2026, after CI's Mac in trial7, run 48409565121, Mac part 3): a hall screen whose video
+ * reports healthy (ready, playing, frames decoded) is restarted only after it stays stuck through two checks, about
+ * 6 s, not 3 s; a crashed or unresponsive screen still restarts at once. On CI the app logged "Output 'Extra display 1'
+ * is stuck (painted revision 6 of 7, 3 s after the change): restarting it" while its video was ready state 4, playing
+ * at 5.5 s, first frame, 140 decoded: a 3.3 s pause in its painting on a loaded Mac VM blinked the hall.
+ */
+describe('a page whose videos are healthy gets a second check before it is restarted (the owner, 10 Dec 2026)', () => {
+  /** Its one video, as CI's hall said it: ready state 4, playing, 50 more frames decoded at each report (25 a second). */
+  let decoded = 0;
+  function healthy(): ReportedVideo[] {
+    decoded += 50;
+    return [video(4, false, decoded / 25, decoded)];
+  }
+  /** Time passes a second at a time; before each report its videos are `next()` (healthy by default). */
+  function playing(ms: number, painted: () => number, next: () => ReportedVideo[] | null = healthy) {
+    for (let t = 0; t < ms; t += CHECK_EVERY_MS) {
+      if ((now + CHECK_EVERY_MS) % 2000 === 0) videos = next();
+      run(CHECK_EVERY_MS, { hall: painted });
+    }
+  }
+  /** CI's hall: revision 6 painted, its video playing; then the 7th, just after a report, which it does not paint. */
+  function frozenAtSix(next: () => ReportedVideo[] | null = healthy): number {
+    decoded = 0;
+    rev = 6;
+    beat.changed(rev);
+    playing(21_000, () => rev, next);
+    rev = 7;
+    beat.changed(rev);
+    return now;
+  }
+
+  it('RED (CI’s Mac, trial7): painted revision 6 of 7, its video ready, playing and decoding: not restarted at the report 3 s after the change; restarted at the next, 5 s after it', () => {
+    const changedAt = frozenAtSix();
+    // Reports 1, 3 and 5 s after the change. Today: restarted at the one 3 s after it.
+    playing(4000, () => 6);
+    expect(stuck).toEqual([]);
+    playing(1000, () => 6);
+    expect(stuck).toEqual([
+      { screenId: 'hall', reason: 'painted revision 6 of 7, 5 s after the change', at: changedAt + 5000, inARow: 1 },
+    ]);
+  });
+
+  it('RED: a hall that pauses its painting 3.3 s and then paints the change (CI’s case, caught up) is never restarted', () => {
+    frozenAtSix();
+    playing(4000, () => 6);
+    playing(60_000, () => rev);
+    expect(stuck).toEqual([]);
+  });
+
+  it('RED: found behind with its video healthy, then silent (its page no longer answering): restarted when its next report is 3 s late, 6 s after the change, not at the 6 s silence limit', () => {
+    const changedAt = frozenAtSix();
+    playing(3000, () => 6);
+    expect(stuck).toEqual([]);
+    // No report after the one 3 s after the change.
+    expect(untilStuck(30_000)).toBe(changedAt + 6000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 6 of 7, 3 s after the change']);
+  });
+
+  it('its video not healthy at the report that finds it behind: restarted there, 3 s after the change, as today', () => {
+    const cases: [string, () => ReportedVideo[] | null][] = [
+      ['videos not known', () => null],
+      ['no video', () => []],
+      ['paused', () => [video(4, true, 5.5, 140)]],
+      ['ready state 2 (a frame, no more yet)', () => [video(2, false, 5.5, (decoded += 50))]],
+      ['no first frame', () => [video(1, false, 0, 0)]],
+      ['decoding nothing more since its last report', () => [video(4, false, 5.5, 140)]],
+      ['one of two videos paused', () => [video(4, false, 5.5, (decoded += 50)), video(4, true, 2, 60)]],
+    ];
+    for (const [what, next] of cases) {
+      now = 0;
+      stuck = [];
+      videos = null;
+      make();
+      const changedAt = frozenAtSix(next);
+      while (stuck.length === 0 && now < changedAt + 30_000) playing(CHECK_EVERY_MS, () => 6, next);
+      expect(stuck.map((s) => ({ at: s.at, reason: s.reason })), what).toEqual([
+        { at: changedAt + 3000, reason: 'painted revision 6 of 7, 3 s after the change' },
+      ]);
+    }
+  });
+
+  it('its videos healthy at the first check and not at the second: restarted at the second, as stuck through both', () => {
+    const changedAt = frozenAtSix();
+    playing(4000, () => 6);
+    expect(stuck).toEqual([]);
+    playing(1000, () => 6, () => [video(4, true, 5.5, decoded)]);
+    expect(stuck.map((s) => ({ at: s.at, reason: s.reason }))).toEqual([
+      { at: changedAt + 5000, reason: 'painted revision 6 of 7, 5 s after the change' },
+    ]);
+  });
+
+  it('silent from the start (its page not running): stuck 6 s after its last report, with healthy videos as without', () => {
+    frozenAtSix();
+    const lastReport = now - 1000;
+    expect(untilStuck(30_000)).toBe(lastReport + REPORT_STALE_MS + 1000);
+    expect(stuck[0]?.reason).toMatch(/^no report for 7 s$/u);
+  });
+
+  it('its word that its video had no first frame yet (a-watchdog) still gives 15 s, and no more: a second check is for the 3 s limit only', () => {
+    const changedAt = frozenAtSix();
+    // Its word with revision 7 the show's (as on the gate's Mac), its video healthy all along.
+    beat.starting('hall');
+    while (stuck.length === 0 && now < changedAt + 60_000) playing(CHECK_EVERY_MS, () => 6);
+    expect(stuck.map((s) => ({ at: s.at, reason: s.reason }))).toEqual([
+      { at: changedAt + BEHIND_STARTING_MS, reason: 'painted revision 6 of 7, 15 s after the change' },
+    ]);
+  });
+
+  it('a change painted between the two checks starts afresh: a later change unpainted is judged from its own first check', () => {
+    frozenAtSix();
+    playing(4000, () => 6);
+    playing(2000, () => rev);
+    const frozen = rev;
+    rev = 8;
+    beat.changed(rev);
+    const changedAt = now;
+    playing(4000, () => frozen);
+    expect(stuck).toEqual([]);
+    playing(2000, () => frozen);
+    expect(stuck.map((s) => s.at)).toEqual([changedAt + 5000]);
+  });
+});
