@@ -1,12 +1,14 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { BrowserWindow } from 'electron';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProbeRead } from '../../src/renderer/src/render/motion-probe';
 import { swings } from '../../src/shared/flash';
 import {
+  OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
   OPENING_MS,
   OPENING_SOUND_VOLUME,
@@ -29,10 +31,11 @@ import {
   setUpScreen,
 } from './helpers';
 import { logLines } from './log-lines';
-import { PLACEHOLDER_OPENING_PHOTO } from './opening-photo';
+import { PLACEHOLDER_OPENING_PHOTO, writePlaceholderOpeningPhoto } from './opening-photo';
 import { pEvidenceWanted, pHostLine, pOpeningSoundRead, pWindowsLine } from './p-evidence';
 import { lightOf } from './pixels';
 import { drawPicture, engineState, goLive, halves, makeSlides, plain } from './placeholder-slides';
+import { testFfmpeg } from './stream-helpers';
 import { makeTestTone } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -297,6 +300,127 @@ test('with Interface motion Off, the default photo is still: it comes in and goe
   expect(await player.evaluate((root) => root.getAnimations().length)).toBe(1);
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   await win.keyboard.press('Space');
+  await expect(opening(win)).toHaveCount(0);
+  await app.close();
+});
+
+/**
+ * A test's own default photo with a push-in clip beside it (alpha.28): the placeholder photo, and a short clip of its
+ * size made by the bundled FFmpeg (or bytes no player can read, `broken`). Never Drashti's own photo or clip.
+ */
+function photoWithClip(broken = false): string {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-opening-motion-'));
+  const photo = writePlaceholderOpeningPhoto(join(dir, 'placeholder.png'));
+  const clip = join(dir, 'default-motion.webm');
+  if (broken) writeFileSync(clip, 'not a video at all');
+  else {
+    const ffmpeg = testFfmpeg();
+    if (!ffmpeg) throw new Error('The test clip needs the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).');
+    const { width, height } = PLACEHOLDER_OPENING_PHOTO;
+    execFileSync(ffmpeg, [
+      ...[
+        '-v',
+        'error',
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        `testsrc2=size=${String(width)}x${String(height)}:rate=30:duration=2`,
+      ],
+      ...['-c:v', 'libvpx-vp9', '-b:v', '200k', '-an', clip],
+    ]);
+  }
+  return photo;
+}
+
+/** The opening's way (data-opening-path) once it plays: the push-in, today's zoom, still or the lamp. */
+const pathOf = (win: Page) => win.getByTestId('opening').getAttribute('data-opening-path');
+
+test('the default photo with its push-in clip (alpha.28): the clip plays in the photo’s place for the two seconds, fading in and out as before, nothing else moving', async () => {
+  test.setTimeout(120_000);
+  const photo = photoWithClip();
+  const userData = await startedOnce();
+  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
+  const win = await operatorPage(app);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  const player = win.getByTestId('opening');
+  const clip = player.locator('video[data-opening-clip]');
+  await expect(clip).toHaveAttribute('src', OPENING_DEFAULT_MOTION_URL);
+  await holdOpening(win);
+  await expect.poll(() => pathOf(win)).toBe('motion');
+  expect(await clip.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  // It plays: its own frames move it, so the photo's zoom is gone; only the fades are animated.
+  await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  const changed = await player.evaluate((root) =>
+    root
+      .getAnimations({ subtree: true })
+      .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+      .flatMap((k) => Object.keys(k))
+      .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
+  );
+  expect([...new Set(changed)]).toEqual(['opacity']);
+  expect(await clip.evaluate((v) => v.getAnimations().length)).toBe(1);
+  expect(await player.evaluate((root) => root.getAnimations().length)).toBe(1);
+  expect(await player.locator('img[data-opening-photo]').evaluate((img) => img.getAnimations().length)).toBe(
+    0,
+  );
+  expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
+  expect(await countIn(player, `[data-opening-lamp], ${WORDS_AND_SPARKLES}`)).toBe(0);
+  await win.keyboard.press('Escape');
+  await expect(opening(win)).toHaveCount(0);
+  await expect
+    .poll(() => openingLog(userData))
+    .toContain('Opening: plays (the default photo, with its push-in)');
+  await app.close();
+});
+
+test('the push-in clip with Interface motion Off: today’s still photo, and the clip is never asked for', async () => {
+  test.setTimeout(120_000);
+  const photo = photoWithClip();
+  const userData = await startedOnce(async (win) => {
+    const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
+    expect(off.ok).toBe(true);
+  });
+  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
+  const win = await operatorPage(app);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  const player = win.getByTestId('opening');
+  await expect(player).toHaveAttribute('data-opening-motion', 'still');
+  await expect(player.locator('video')).toHaveCount(0);
+  await holdOpening(win);
+  expect(await pathOf(win)).toBe('still');
+  await expect(player.locator('video')).toHaveCount(0);
+  expect(
+    await player.locator('img[data-opening-photo="0"]').evaluate((img) => img.getAnimations().length),
+  ).toBe(1);
+  await win.keyboard.press('Space');
+  await expect(opening(win)).toHaveCount(0);
+  await app.close();
+});
+
+test('a push-in clip that cannot be read: today’s still photo takes over, with its plain fade', async () => {
+  test.setTimeout(120_000);
+  const photo = photoWithClip(true);
+  const userData = await startedOnce();
+  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
+  const win = await operatorPage(app);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  const player = win.getByTestId('opening');
+  await holdOpening(win);
+  expect(await pathOf(win)).toBe('still');
+  await expect(player.locator('video')).toHaveCount(0);
+  const photoEl = player.locator('img[data-opening-photo="0"]');
+  await expect(photoEl).toHaveAttribute('src', OPENING_DEFAULT_PHOTO_URL);
+  const moves = await photoEl.evaluate((img) =>
+    img
+      .getAnimations()
+      .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+      .flatMap((k) => Object.keys(k))
+      .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
+  );
+  expect([...new Set(moves)]).toEqual(['opacity']);
+  expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
+  await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
   await app.close();
 });

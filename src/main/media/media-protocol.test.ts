@@ -19,7 +19,12 @@ import {
   stillUrl,
   VIDEO_EXTENSIONS,
 } from '../../shared/media';
-import { OPENING_DEFAULT_PHOTO_URL, openingPhotoUrl, openingSoundUrl } from '../../shared/opening';
+import {
+  OPENING_DEFAULT_MOTION_URL,
+  OPENING_DEFAULT_PHOTO_URL,
+  openingPhotoUrl,
+  openingSoundUrl,
+} from '../../shared/opening';
 import type { MediaFileRow, MediaProtocolDeps } from './media-protocol';
 import {
   contentTypeOf,
@@ -298,6 +303,36 @@ describe('drashti-media:// requests', () => {
       });
       expect(refused.status, JSON.stringify(at)).toBe(404);
     }
+  });
+
+  it('serves the default photo’s push-in clip (alpha.28) from beside the photo, as video, in byte ranges', async () => {
+    const place = join(root, 'opening-motion');
+    mkdirSync(place, { recursive: true });
+    const CLIP = Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4, 5, 6]);
+    writeFileSync(join(place, 'default-motion.webm'), CLIP);
+    expect(mediaRequestOf(OPENING_DEFAULT_MOTION_URL)).toEqual({ what: 'opening-motion' });
+    expect(mediaRequestOf('drashti-media://opening-default/motion/x')).toBeNull();
+    // None given, or its file missing: 404.
+    expect((await get(OPENING_DEFAULT_MOTION_URL)).status).toBe(404);
+    const served = {
+      ...deps,
+      openingMotion: () => ({ dir: place, file: join(place, 'default-motion.webm') }),
+    };
+    const whole = await handleMediaRequest(new Request(OPENING_DEFAULT_MOTION_URL), served);
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get('Content-Type')).toBe('video/webm');
+    expect(await bytesOf(whole)).toEqual(CLIP);
+    const slice = await handleMediaRequest(
+      new Request(OPENING_DEFAULT_MOTION_URL, { headers: { Range: 'bytes=2-5' } }),
+      served,
+    );
+    expect(slice.status).toBe(206);
+    expect(await bytesOf(slice)).toEqual(CLIP.slice(2, 6));
+    const outside = await handleMediaRequest(new Request(OPENING_DEFAULT_MOTION_URL), {
+      ...deps,
+      openingMotion: () => ({ dir: place, file: join(root, 'outside', 'secret.txt') }),
+    });
+    expect(outside.status).toBe(404);
   });
 
   it('serves byte ranges, which video seeking needs', async () => {

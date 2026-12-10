@@ -8,6 +8,7 @@ import {
   OPENING_SOUND_VOLUME,
   OPENING_TIMES,
   OPENING_ZOOM,
+  OPENING_DEFAULT_MOTION_URL,
   openingChoiceSchema,
   openingPlanOf,
   openingSoundCurve,
@@ -98,6 +99,22 @@ describe('what plays', () => {
     expect(openingPlanOf(null, null, true)).toEqual({ photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true });
     expect(OPENING_DEFAULT_PHOTO_URL).toMatch(/^drashti-media:\/\/opening-default\//u);
     expect(openingPlanOf(null, sound, false)).toEqual({ photo: null });
+  });
+
+  it('the default photo’s push-in clip (alpha.28) with the default photo alone, when its file is there', () => {
+    expect(openingPlanOf(null, null, true, true)).toEqual({
+      photo: OPENING_DEFAULT_PHOTO_URL,
+      defaultPhoto: true,
+      motion: OPENING_DEFAULT_MOTION_URL,
+    });
+    expect(openingPlanOf(null, null, true, false)).toEqual({
+      photo: OPENING_DEFAULT_PHOTO_URL,
+      defaultPhoto: true,
+    });
+    // Never with the mandir's photo (the clip is made from Drashti's), nor with the lamp.
+    expect(openingPlanOf(photo, sound, true, true)).toEqual({ photo, sound });
+    expect(openingPlanOf(null, null, false, true)).toEqual({ photo: null });
+    expect(OPENING_DEFAULT_MOTION_URL).toBe('drashti-media://opening-default/motion');
   });
 });
 
