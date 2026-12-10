@@ -39,6 +39,28 @@ describe('a Max lower third on a screen', () => {
     expect(html).toContain('data-lt-flare');
   });
 
+  it('sets a strip light over its band, and an emblem (a diya, a lotus) on top of its band’s start, clear of the words', () => {
+    expect(draw()).toContain('data-lt-light-shape="strip"');
+    const emblem = ALPHA28_DESIGNS.find((d) => d.animation === 'lt28-diya-flame');
+    const html = renderToStaticMarkup(
+      createElement(LowerThirdView, {
+        layer: {
+          id: 'emblem',
+          lines: ['Placeholder name', 'Placeholder role'],
+          look: { ...DEFAULT_LOWER_THIRD_LOOK, ...emblem?.look },
+          where: 'both',
+          animation: emblem?.animation ?? '',
+          shownAt: 0,
+        },
+        off: null,
+        canvas: { width: 1920, height: 1080 },
+        place: 'hall',
+      }),
+    );
+    expect(html).toContain('data-lt-light-shape="emblem"');
+    expect(html).toMatch(/data-lt-light-shape="emblem"[^>]*style="[^"]*bottom:100%/u);
+  });
+
   it('plays its Pro version where a light may not play (a phone, no graphics chip) and in a thumbnail', () => {
     allowed.value = false;
     expect(draw()).not.toContain('<video');
