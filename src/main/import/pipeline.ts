@@ -1230,7 +1230,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           deckShow.show,
           (slide) =>
             slide.deck?.deckAdvanceMs ??
-            (slide.documentPage?.ext === 'pptx'
+            (slide.documentPage?.ext === 'pptx' || slide.documentPage?.ext === 'key'
               ? read[slide.documentPage.page]?.deck?.transition?.advanceMs
               : null),
         );
@@ -1252,6 +1252,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         slides = checked.slides;
         if (source === 'pptx')
           deckShow = { show: await readDeckShowOf(kept.file), slides: checked.slides ?? [] };
+        // A Keynote file's Loop slideshow and self-playing times, as Drashti read them itself (alpha.28, #8).
+        else if (checked.show) deckShow = { show: checked.show, slides: checked.slides ?? [] };
         // A deck a phone sent (Session 54, C review): its links to files outside it are dead ends in the copy that
         // PowerPoint, Keynote and Drashti read, so nothing else of this computer's comes in through it.
         let read = checked.deck;
