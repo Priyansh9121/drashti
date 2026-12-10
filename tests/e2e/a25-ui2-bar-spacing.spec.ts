@@ -295,8 +295,10 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
 // 176 px more, so at 1280 with Help on the bar keeps ~20, more than 1008's 15; under 1280 nothing changed). With
 // nothing up and with every clear lit and both covers on, Help off and on (its ? too: the bar at its widest), the bar
 // is one row, nothing on it cut or scrolling, from Windows' smallest window (1008) up; Picture in Picture's room holds
-// Take off's look too.
-test('Picture in Picture and Lower Thirds show their words at every width: two lines below 1280 px, their icon and one line from 1280; the bar whole from 1008 px', async () => {
+// Take off's look too. alpha.28 (the owner on 10 Dec): at 1024 px and narrower a short name on one line, a word of
+// each name ("Picture", "Thirds"), their names for screen readers whole and their tooltips starting with them; from
+// 1025 to 1279 px the two lines, and from 1280 (1920 too) the names as before.
+test('Picture in Picture and Lower Thirds show their words at every width: a short name on one line at 1024 px and narrower, two lines to 1279 px, their icon and one line from 1280; the bar whole from 1008 px', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
@@ -314,9 +316,14 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
           const room = button.parentElement?.dataset['barRoom'] === 'pip' ? button.parentElement : null;
           return {
             id,
+            name: button.getAttribute('aria-label') ?? '',
             words: words.innerText.replace(/\s+/gu, ' ').trim(),
-            lines: new Set([...words.children].map((line) => Math.round(line.getBoundingClientRect().top)))
-              .size,
+            // The lines drawn (a hidden one, the short name or the two lines, has no box).
+            lines: new Set(
+              [...words.children]
+                .filter((line) => line.getClientRects().length > 0)
+                .map((line) => Math.round(line.getBoundingClientRect().top)),
+            ).size,
             size: getComputedStyle(words).fontSize,
             icon: icon !== null && getComputedStyle(icon).display !== 'none',
             height: box.height,
@@ -361,7 +368,7 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
       });
     const measured = [];
     let rev = 2_000_000;
-    for (const width of [1008, 1024, 1279, 1280, 1439, 1440, 1600] as const) {
+    for (const width of [1008, 1024, 1025, 1279, 1280, 1439, 1440, 1600, 1920] as const) {
       await win.setViewportSize({ width, height: 645 });
       // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
       for (const [what, mask, covers, help] of [
@@ -380,10 +387,19 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
         expect(now.cut, `${at}: no button cut`).toEqual([]);
         expect(now.spare ?? -1, `${at}: room to spare before the ?`).toBeGreaterThanOrEqual(0);
         const narrow = width < 1280;
+        const short = width <= 1024;
         for (const opener of now.openers) {
           const where = `${at}: ${opener.id}`;
-          expect(opener.words, where).toBe(opener.id === 'bar-pip' ? 'Picture in Picture' : 'Lower Thirds');
-          expect(opener.lines, `${where}: its lines`).toBe(narrow ? 2 : 1);
+          const pip = opener.id === 'bar-pip';
+          expect(opener.words, where).toBe(
+            short ? (pip ? 'Picture' : 'Thirds') : pip ? 'Picture in Picture' : 'Lower Thirds',
+          );
+          // Its name, whole at every width, holds the words seen (WCAG 2.5.3).
+          expect(opener.name, `${where}: its name`).toBe(pip ? 'Put Picture in Picture' : 'Lower Thirds');
+          expect(opener.name.split(' '), `${where}: the words seen in its name`).toEqual(
+            expect.arrayContaining(opener.words.split(' ')),
+          );
+          expect(opener.lines, `${where}: its lines`).toBe(short ? 1 : narrow ? 2 : 1);
           expect(opener.size, `${where}: its type`).toBe(narrow ? '12px' : '14px');
           expect(opener.icon, `${where}: its icon`).toBe(!narrow);
           expect(opener.height, `${where}: the bar's 32 px`).toBe(32);
@@ -397,6 +413,24 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
         }
       }
     }
+    // At 1024 × 645 the tooltips still start with the whole names.
+    await win.setViewportSize({ width: 1024, height: 645 });
+    await helpState(win, false);
+    await sendState(app, win, fixture(0, 0), rev++);
+    for (const [id, name] of [
+      ['bar-pip', 'Put Picture in Picture'],
+      ['bar-lower-thirds', 'Lower Thirds'],
+    ] as const) {
+      await win.mouse.move(0, 0);
+      await win.getByTestId(id).hover();
+      // Its tooltip is aria-hidden (describes={false}: its name already says it), so found by its role attribute.
+      const tip = win.locator('[role="tooltip"]').filter({ hasText: name });
+      await expect(tip, `${id}'s tooltip at 1024`).toBeVisible();
+      expect((await tip.innerText()).startsWith(name), `${id}'s tooltip starts with its whole name`).toBe(
+        true,
+      );
+    }
+    await win.mouse.move(0, 0);
     console.log(
       `A27_OPENERS_MEASURED ${JSON.stringify(measured.map(({ width, what, spare, openers }) => ({ width, what, spare, openers: openers.map((o) => [o.id, o.width]) })))}`,
     );

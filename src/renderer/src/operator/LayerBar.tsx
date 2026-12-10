@@ -78,14 +78,22 @@ import { Tooltip } from '../ui/Tooltip';
  * not fit from 1008 px), and its icon and words in one line from 1280 px, as the bar's other buttons take their icons
  * (its icon alone below 1440 px before; from 1440 until a-opener1280, when at 1280 to 1439 px they stood on two lines
  * beside ~190 px of empty bar: one line takes 176 px more, so at 1280 with Help on the bar keeps ~20 px, more than
- * 1008's 15; a25-ui2-bar-spacing.spec.ts).
+ * 1008's 15; a25-ui2-bar-spacing.spec.ts). At 1024 px and narrower (alpha.28, the owner on 10 Dec: one line there,
+ * not two) each shows a short name on one line instead, a word of its name ("Picture", "Thirds": its name still starts
+ * its tooltip and is its name for screen readers, and the word seen is in it, WCAG 2.5.3); one line of the whole name
+ * would take ~120 px the bar has not got there (CI measured 27 px spare at 1024, 11 at 1008, Help on), and each short
+ * name is no wider than its two lines were (Picture in Picture's room is Take off's then, 1 px less), so nothing
+ * grows. From 1025 to 1279 px, the two lines as before.
  * Picture in Picture's room holds the wider of its two looks, so going up or coming off moves nothing (clearroom). The
  * practice show leaves the real box alone: there it only opens the window, as the Tools menu does, where nothing that
  * reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and says why (lower-thirds-store
  * openStudio): the studio's Show and Hide work the hall's screens.
  */
 
-/** The openers' words: two lines in small type below 1280 px (each line its own, OpenerLook), one line from 1280 px. */
+/**
+ * The openers' words: two lines in small type below 1280 px (each line its own, OpenerLook), one line from 1280 px; at
+ * 1024 px and narrower a short name, one line in the same small type (SHORT_SHOWS).
+ */
 const OPENER_WORDS = 'text-center max-[1280px]:text-xs max-[1280px]:leading-3.5';
 /**
  * An opener's one shape: the bar's 32 px tall, its words on two lines below 1280 px, 4 px inside its edge there (the
@@ -338,20 +346,32 @@ function CoverButton({
 export const OFF_KEY = 'absolute inset-y-0 right-2 my-auto h-fit min-[1280px]:right-2.5';
 
 /**
- * An opener's insides: its words, each of `lines` a line of its own below 1280 px (read and copied as one line, a
- * space between them); its icon before them from 1280 px, the words in one line.
+ * The 1024 layout's short name (alpha.28): shown at 1024 px and narrower (below 1025: Tailwind's max-[…] is "narrower
+ * than", and the 1024 window itself is the one meant), the lines hidden there. Above 1024 the name is as before.
  */
-function OpenerLook({ icon, lines }: { icon: Icon; lines: readonly string[] }) {
+const SHORT_SHOWS = 'hidden max-[1025px]:inline';
+const SHORT_HIDES = 'max-[1025px]:hidden';
+
+/**
+ * An opener's insides: its words, each of `lines` a line of its own below 1280 px (read and copied as one line, a
+ * space between them); its icon before them from 1280 px, the words in one line. With a `short` name, that alone at
+ * 1024 px and narrower, one line (alpha.28).
+ */
+function OpenerLook({ icon, lines, short }: { icon: Icon; lines: readonly string[]; short?: string }) {
   const IconShape = icon;
   return (
     <>
       <IconShape size={15} aria-hidden="true" className="shrink-0 max-[1280px]:hidden" />
       <span className={OPENER_WORDS}>
         {lines.map((line, i) => (
-          <span key={line} className="max-[1280px]:block">
+          <span
+            key={line}
+            className={short === undefined ? 'max-[1280px]:block' : cx('max-[1280px]:block', SHORT_HIDES)}
+          >
             {i === 0 ? line : ` ${line}`}
           </span>
         ))}
+        {short !== undefined && <span className={SHORT_SHOWS}>{short}</span>}
       </span>
     </>
   );
@@ -361,6 +381,12 @@ function OpenerLook({ icon, lines }: { icon: Icon; lines: readonly string[] }) {
 const PIP_LINES = ['Picture in', 'Picture'] as const;
 const TAKE_OFF_LINES = ['Take off'] as const;
 const LOWER_THIRDS_LINES = ['Lower', 'Thirds'] as const;
+/**
+ * Their short names at 1024 px and narrower (alpha.28, the owner on 10 Dec): a word of each name, so the word seen is
+ * in the name a screen reader or voice control has (WCAG 2.5.3). Take off is one line already.
+ */
+export const PIP_SHORT = 'Picture';
+export const LOWER_THIRDS_SHORT = 'Thirds';
 /**
  * Take off's room for its dot, beside its words at every width: 14 px from 1280 px, 12 px below it (its words in
  * small type there; a width's rule, as the opener's own px-1 there is one and would win over a plain pr).
@@ -400,7 +426,7 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
     >
       <span className={ROOM} data-bar-room="pip">
         <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1')}>
-          <OpenerLook icon={PictureInPicture2} lines={PIP_LINES} />
+          <OpenerLook icon={PictureInPicture2} lines={PIP_LINES} short={PIP_SHORT} />
         </span>
         <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1', DOT_ROOM)}>
           <OpenerLook icon={PictureInPicture2} lines={TAKE_OFF_LINES} />
@@ -418,7 +444,11 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
           }}
           className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM, LIT_EVEN) : COVER_OFF)}
         >
-          <OpenerLook icon={PictureInPicture2} lines={takeOff ? TAKE_OFF_LINES : PIP_LINES} />
+          <OpenerLook
+            icon={PictureInPicture2}
+            lines={takeOff ? TAKE_OFF_LINES : PIP_LINES}
+            short={takeOff ? undefined : PIP_SHORT}
+          />
           {takeOff && (
             <span
               aria-hidden="true"
@@ -442,7 +472,7 @@ function LowerThirdsOpener() {
         onClick={() => void openStudio(null)}
         className={cx(OPENER, COVER_OFF)}
       >
-        <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} />
+        <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
       </button>
     </Tooltip>
   );

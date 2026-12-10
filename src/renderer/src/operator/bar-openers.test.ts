@@ -31,7 +31,12 @@ const inside = (markup: string, testId: string): string => {
 const textOf = (markup: string): string => markup.replace(/<[^>]*>/gu, '');
 /** Each line its words take below 1280 px (OpenerLook: a span shown as a block there), as written. */
 const linesOf = (markup: string): string[] =>
-  [...markup.matchAll(/<span class="max-\[1280px\]:block">([^<]*)<\/span>/gu)].map((m) => m[1] ?? '');
+  [...markup.matchAll(/<span class="max-\[1280px\]:block(?: max-\[1025px\]:hidden)?">([^<]*)<\/span>/gu)].map(
+    (m) => m[1] ?? '',
+  );
+/** Its short name at 1024 px and narrower (alpha.28; OpenerLook's `short`), if it has one. */
+const shortOf = (markup: string): string | undefined =>
+  /<span class="hidden max-\[1025px\]:inline">([^<]*)<\/span>/u.exec(markup)?.[1];
 
 describe('Picture in Picture and Lower Thirds in the bar along the bottom', () => {
   it('Pro Mode has both, after the clears and before the covers; Simple Mode has neither', () => {
@@ -69,14 +74,15 @@ describe('Picture in Picture and Lower Thirds in the bar along the bottom', () =
     expect(opening(off, 'bar-pip')).toContain('aria-label="Take off Picture in Picture"');
     // Its words keep the name's start, so a voice command naming what is seen still finds it (WCAG 2.5.3).
     expect(textOf(inside(off, 'bar-pip'))).toBe('Take off');
-    expect(textOf(inside(pip(false), 'bar-pip'))).toBe('Picture in Picture');
+    expect(linesOf(inside(pip(false), 'bar-pip')).join('')).toBe('Picture in Picture');
   });
 
   it('its room holds both looks unseen, so going up or coming off moves nothing beside it', () => {
     for (const takeOff of [false, true]) {
       const markup = pip(takeOff);
       const room = /<span[^>]*data-bar-room="pip"[^>]*>([\s\S]*?)<button/u.exec(markup)?.[1] ?? '';
-      expect(textOf(room)).toBe('Picture in PictureTake off');
+      // Picture in Picture's look with its short name (alpha.28), then Take off's.
+      expect(textOf(room)).toBe('Picture in PicturePictureTake off');
       expect(room.match(/aria-hidden="true" class="[^"]*invisible/gu)).toHaveLength(2);
       // Take off's held look keeps room for its dot, as the lit button does, at every width (its words beside it):
       // below 1280 px by a width's rule too, as the opener's own px-1 there would win over a plain pr.
@@ -103,13 +109,39 @@ describe('Picture in Picture and Lower Thirds in the bar along the bottom', () =
       // Its words in sight at every width: small type, a line each, below 1280 px; read and copied as one line.
       expect(own, id).toMatch(/<span class="[^"]*max-\[1280px\]:text-xs[^"]*max-\[1280px\]:leading-3\.5/u);
       expect(linesOf(own), id).toEqual(lines);
-      expect(textOf(own), id).toBe(lines.join(''));
+      expect(textOf(own), id).toBe(`${lines.join('')}${shortOf(own) ?? ''}`);
       // Its icon from 1280 px only.
       expect(own, id).toMatch(/<svg[^>]*class="[^"]*max-\[1280px\]:hidden/u);
       // Nothing of it switches at 1440 px any more: at 1280 the bar has the room (a25-ui2-bar-spacing.spec.ts).
       expect(`${tag}${own}`, id).not.toContain('1440');
     }
     expect(linesOf(inside(pip(true), 'bar-pip'))).toEqual(['Take off']);
+  });
+
+  it('at 1024 px and narrower each shows a short name on one line, a word of its name (alpha.28, the owner on 10 Dec)', () => {
+    const markup = bar();
+    for (const [id, short, name] of [
+      ['bar-pip', 'Picture', 'Put Picture in Picture'],
+      ['bar-lower-thirds', 'Thirds', 'Lower Thirds'],
+    ] as const) {
+      const own = inside(markup, id);
+      // The short name, shown only at 1024 px and narrower (below 1025: Tailwind's max-[…] is "narrower than").
+      expect(shortOf(own), id).toBe(short);
+      // The lines hidden there, shown from 1025 to 1279 px as before.
+      for (const line of own.matchAll(/<span class="(max-\[1280px\]:block[^"]*)">/gu))
+        expect(line[1]?.split(' '), id).toContain('max-[1025px]:hidden');
+      // Its name for screen readers and voice control is the whole name, as before, and holds the word seen
+      // (WCAG 2.5.3).
+      expect(opening(markup, id)).toContain(`aria-label="${name}"`);
+      expect(name.split(' '), id).toContain(short);
+    }
+    // Take off is one line already: no short name, its line shown at every width below 1280 px.
+    const off = inside(pip(true), 'bar-pip');
+    expect(shortOf(off)).toBeUndefined();
+    expect(off).not.toContain('max-[1025px]');
+    // Picture in Picture's room still holds its look with the short name and Take off's, unseen.
+    const room = /<span[^>]*data-bar-room="pip"[^>]*>([\s\S]*?)<button/u.exec(pip(false))?.[1] ?? '';
+    expect(shortOf(room)).toBe('Picture');
   });
 
   it("the bar keeps 6 px at each end (px-1.5, alpha.27: room for the openers' words from 1008 px, Help on)", () => {

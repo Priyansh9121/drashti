@@ -66,6 +66,14 @@ const AT_REST = [
   'Black-out B',
 ];
 
+/**
+ * The bar's words at this width: at 1024 px and narrower Picture in Picture and Lower Thirds show a short name on one
+ * line, a word of each name (alpha.28, the owner on 10 Dec: "Picture", "Thirds").
+ */
+const SHORT: Readonly<Record<string, string>> = { 'Picture in Picture': 'Picture', 'Lower Thirds': 'Thirds' };
+const atWidth = (words: readonly string[], width: number): string[] =>
+  width > 1024 ? [...words] : words.map((w) => SHORT[w] ?? w);
+
 /** The bar's widths the clears are held to: Windows' smallest operator window, CI's, and 1280 × 720. */
 const SIZES = [
   [1008, 645],
@@ -307,7 +315,7 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   // Nothing up, each clear's word whole in one row from 1008 px too (alpha.27: its icon and its word).
   for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
-    await expect.poll(() => barWords(bar)).toEqual(AT_REST);
+    await expect.poll(() => barWords(bar)).toEqual(atWidth(AT_REST, width));
     const tall = await oneRow(win, `${width} × ${height}`);
     // Smaller than before (Session 54's bar was 57 px tall with its buttons' keys under their words).
     expect(tall, `${width} × ${height}: the bar's height`).toBeLessThanOrEqual(44);
@@ -421,7 +429,9 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   const lit = BAR;
   for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
-    await expect.poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` }).toEqual(lit);
+    await expect
+      .poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` })
+      .toEqual(atWidth(lit, width));
     await oneRow(win, `${width} × ${height}, every layer up`);
   }
   await stayPut(win, bar, atRest, 'every layer up');

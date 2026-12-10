@@ -101,6 +101,15 @@ const windowClearWords = (win: Page) =>
     .locator('[data-testid="layer-bar"] button:not([data-testid^="what-is-this"])')
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).innerText.replace(/\s+/gu, ' ').trim()));
 
+/**
+ * Picture in Picture's and Lower Thirds' words as the window's width shows them: at 1024 px and narrower (CI's window)
+ * a short name on one line, a word of each name (alpha.28, the owner on 10 Dec); wider, the whole names.
+ */
+const openerWords = async (win: Page): Promise<string[]> =>
+  (await win.evaluate(() => innerWidth <= 1024))
+    ? ['Picture', 'Thirds']
+    : ['Picture in Picture', 'Lower Thirds'];
+
 /** How late the phone hears Drashti in the clears' test: a phone on a busy Wi-Fi (x58). */
 const FEED_LATE_MS = 400;
 
@@ -158,8 +167,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Audio',
           'Messages',
           // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1280 px.
-          'Picture in Picture',
-          'Lower Thirds',
+          ...(await openerWords(win)),
           'Wallpaper F12',
           'Black-out B',
         ]);
@@ -203,8 +211,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Background F3',
           'Audio',
           'Messages F6',
-          'Picture in Picture',
-          'Lower Thirds',
+          ...(await openerWords(win)),
           'Wallpaper F12',
           'Black-out B',
         ]);
