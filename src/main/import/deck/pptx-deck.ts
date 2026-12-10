@@ -60,12 +60,20 @@ export interface PptxMedia {
   part: string | null;
   /** A linked file outside the deck: the path or file URL the deck names, or null. */
   link: string | null;
+  /**
+   * A file Drashti made of the deck's own parts, used as it is (alpha.28, #8: a Keynote soundtrack's songs joined into
+   * one, ./key-soundtrack.ts); left out for every other.
+   */
+  file?: string;
   /** Where it sits, as fractions of the slide's width and height. */
   box: { x: number; y: number; w: number; h: number };
   /** The picture shown before it plays (a part of the deck), or null. */
   poster: string | null;
-  /** PowerPoint's trims: ms cut from its start, and ms cut from its END (p14:trim's `end`). */
-  trim: { startMs: number; endMs: number } | null;
+  /**
+   * PowerPoint's trims: ms cut from its start, and ms cut from its END (p14:trim's `end`). A Keynote movie says where it
+   * ends instead (alpha.28, #8): `endAtMs`, ms into the file.
+   */
+  trim: { startMs: number; endMs: number; endAtMs?: number } | null;
   fadeInMs: number;
   fadeOutMs: number;
   /** 0 to 1. */

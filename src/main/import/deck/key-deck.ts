@@ -64,6 +64,11 @@ export interface KeyDeck extends PptxDeck {
   soundtrack: { parts: string[]; loop: boolean; volume: number } | null;
 }
 
+/** A deck read from a Keynote file (it has its show and soundtrack), not a .pptx. */
+export function isKeyDeck(deck: PptxDeck): deck is KeyDeck {
+  return 'show' in deck && 'soundtrack' in deck;
+}
+
 /** A zip part's name for one of the document's files (Data/…), or null when its name could leave the folder. */
 function dataPart(name: string | undefined): string | null {
   if (!name || name.length > 255 || /[/\\\0]/u.test(name) || name === '.' || name === '..') return null;

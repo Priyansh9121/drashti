@@ -131,6 +131,56 @@ describe('a .key on a Mac, read by Drashti itself beside Quick Look’s pictures
     expect(doc?.loop).toBe(true);
   });
 
+  it('brings each slide in by Keynote’s own transition, the closest Drashti draws, and says so', async () => {
+    const { item, doc } = await importKey(
+      {
+        slides: [
+          {},
+          { transition: { effect: 'apple:dissolve', duration: 1 } },
+          { skipped: true, transition: { effect: 'apple:wipe', duration: 1 } },
+          { transition: { effect: 'apple:push', duration: 0.8, direction: 11, automatic: true, delay: 3 } },
+        ],
+      },
+      3,
+    );
+    const slides = doc?.groups.flatMap((g) => g.slides) ?? [];
+    expect(slides.map((s) => s.slide.deck?.transition ?? null)).toEqual([
+      null,
+      {
+        name: 'dissolve',
+        durationMs: 1000,
+        nativeTransition: { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 1000 },
+      },
+      {
+        name: 'push',
+        durationMs: 800,
+        nativeTransition: { kind: 'slide', deckEffect: 'push', durationMs: 800, direction: 'right' },
+      },
+    ]);
+    expect(slides.map((s) => s.autoAdvanceMs)).toEqual([null, null, 3000]);
+    expect(item?.issues.filter((i) => i.code === 'key-transitions').map((i) => i.message)).toEqual([
+      '2 slides come in by the closest transitions Drashti draws to Keynote’s own.',
+    ]);
+  });
+
+  it('plays the first song of a soundtrack whose songs could not be joined, and says so', async () => {
+    const { item, doc } = await importKey(
+      {
+        soundtrack: { files: ['Placeholder one-9010.m4a', 'Placeholder two-9011.m4a'], mode: 1 },
+        slides: [{}, {}],
+        data: { 'Placeholder one-9010.m4a': sound, 'Placeholder two-9011.m4a': sound },
+      },
+      2,
+    );
+    const first = doc?.groups.flatMap((g) => g.slides)[0];
+    expect(first?.cues).toEqual([
+      expect.objectContaining({ kind: 'audio', label: 'Placeholder one', loop: true, acrossSlides: 999 }),
+    ]);
+    expect(item?.issues.filter((i) => i.code === 'key-soundtrack-first-song').map((i) => i.message)).toEqual([
+      'The soundtrack’s 2 songs could not be joined into one, so only its first plays across the slides. Add the others to the first slide’s sounds in the editor.',
+    ]);
+  });
+
   it('plays a soundtrack set to Play Once across the deck once, and none that is Off', async () => {
     const once = await importKey(
       {
