@@ -31,8 +31,10 @@ from mathutils import Vector
 
 THEMES = {
     "light": {
-        "bowl": "#6e4b2c",
-        "rim": "#8a6232",
+        # The bowl in throne gold (P13c; the owner, 10 Dec 2026: "Yes, gold bowl (Recommended)"): measured from the
+        # throne in his opening photo, its mid and its highlight. 4.1:1 on the paper; the flame stays saffron.
+        "bowl": "#927654",
+        "rim": "#b39565",
         "oil": "#3a2614",
         "wick": "#2a1d12",
         "flame": "#e07b1c",
@@ -42,8 +44,9 @@ THEMES = {
         "paper": "#fbfaf7",
     },
     "dark": {
-        "bowl": "#b48a58",
-        "rim": "#d2a56c",
+        # The throne's highlight, and its rim lighter by the same step the throne takes from mid to highlight.
+        "bowl": "#b39565",
+        "rim": "#dbbc79",
         "oil": "#5a3d1f",
         "wick": "#3b2a1a",
         "flame": "#f0a04b",
