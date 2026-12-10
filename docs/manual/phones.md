@@ -12,7 +12,7 @@
 
 1. Press **Phones** in the top bar.
 2. A phone not yet on the mandir's Wi-Fi scans the QR code under **1. Join the Wi-Fi**. With none set up, the panel says so: join the Wi-Fi in the phone's settings instead.
-3. Turn on **Let paired phones and tablets connect**. A note under it says phones connect without encryption: pair them only on a Wi-Fi that visitors do not join.
+3. Turn on **Let paired phones and tablets connect**. A note under it says which phones connect securely: Remote and Stage phones paired at the secure address. Chat QR phones, and phones paired before alpha.28, connect without encryption: keep them on a Wi-Fi that visitors do not join.
 4. Check each device in the list says **Connected**.
 5. Press **Remove** beside a phone that is lost: it is cut off at once.
 
@@ -28,10 +28,28 @@
 
 1. In **Phones**, type a **Name (optional)**, such as "Placeholder tablet".
 2. Press **Pair a Remote device** or **Pair a Stage device**.
-3. Scan the QR code with the phone's camera, and open the page it offers.
-4. Use Safari 16.4 or later on an iPhone or iPad, or Chrome on Android.
+3. The first time on this phone or tablet, scan the QR code under **First time on this phone?** and follow its steps to trust Drashti's certificate (see **The secure address** below).
+4. Scan the pairing QR code with the phone's camera, and open the page it offers: Drashti's secure address, starting `https://`.
+5. Use Safari 16.4 or later on an iPhone or iPad, or Chrome on Android.
 
 ![The pairing page on a phone, for the code Drashti shows](../screenshots/phone-pair.png)
+
+## The secure address
+
+**What it is.** Since alpha.28, Remote and Stage phones pair at Drashti's secure address: `https://`, on the port after Drashti's own (8741 when Drashti uses 8740). What they send and receive is encrypted, so someone on the same Wi-Fi cannot read it or copy a phone's access. Drashti makes its own certificate for this computer's addresses. Each phone trusts it once, in its own settings. The certificate works only for addresses on a local network, never for websites.
+
+**When you would use it.** The first time each phone or tablet is paired as a Remote or a Stage display, and when Drashti asks a phone to move.
+
+**How:**
+
+1. Press **Pair a Remote device** or **Pair a Stage device**. The first time, Drashti makes its certificate (a Mac may ask for its password, to keep the certificate's key in the keychain).
+2. On the phone, scan the QR code under **First time on this phone?**. It opens a page of steps on Drashti's plain address.
+3. On an iPhone or iPad: tap **Get Drashti's certificate**, then **Allow**. In **Settings**, tap **Profile Downloaded**, then **Install**. Then turn it on in **Settings › General › About › Certificate Trust Settings**.
+4. On Android: tap **Get Drashti's certificate**. In **Settings**, search for **CA certificate**, tap **Install anyway** and choose **drashti-phones.crt**.
+5. Check the certificate's SHA-256 fingerprint in the phone's settings starts with the code Drashti shows under **First time on this phone?**. If it does not, remove it from the phone and do not pair.
+6. Scan the pairing QR code.
+
+When this computer's address changes, Drashti makes a new certificate for it the next time a phone is paired; phones that trust Drashti need nothing new. Phones paired before alpha.28 keep working at the plain address and say **Move this phone to the secure address**: pair each again when it suits you. The Chat QR stays on the plain address. Without the computer's secure storage for passwords, there is no secure address: Phones says so, and Remote and Stage pair on the plain address as before.
 
 ## The phone remote
 
@@ -120,7 +138,7 @@
 **How:**
 
 1. When the Mac asks to accept incoming connections, press **Allow**. On Windows, tick **Private networks** only, then **Allow**.
-2. Use the mandir's own Wi-Fi, never a guest one. Phones reach Drashti without encryption, so pair them only on a private Wi-Fi that visitors do not join.
+2. Use the mandir's own Wi-Fi, never a guest one. Remote and Stage phones paired at the secure address are encrypted; Chat QR phones and phones paired before alpha.28 are not, so keep them on a private Wi-Fi that visitors do not join. The firewall question covers both of Drashti's ports.
 3. Ask for this computer's address to be reserved in the router, so phones always find it.
 
 ![The Phones panel with its address](../screenshots/phones-panel.png)

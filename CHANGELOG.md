@@ -5,6 +5,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## 1.0.0-alpha.28 (11 Dec 2026)
 
 - Not yet tried on real show hardware; please test before a live event.
+- Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
 - Picture in Picture: a box in a corner moves clear of messages, up as one crosses the bottom and back as it goes, and down clear of those along the top over a lower third. A box you dragged stays put.
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - End stream waits up to 30 s for the last seconds to reach each place, saying "Finishing the recording…" with Stop waiting; before, a slow place could lose the end of the sabha.
@@ -17,7 +18,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Words: a sentence ending on a menu's name ends with its "…", no extra full stop, in the window, the manual and the guides. The access list's page for a list not yet set up changes too, with its next paste made for another reason (access-setup.md, section 11).
 - Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
 - Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden; with one display, a show screen covering Drashti's window at start can leave the opening silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.
-- Known issue: Remote and Stage phones use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
+- Known issue: Chat QR phones, and phones not yet moved to the secure address, use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
 - The alpha.25 backup (drashti.sqlite.v94.bak, unchanged) may still hold a stream key once saved in an address.
 
 ## 1.0.0-alpha.27 (10 Dec 2026)
