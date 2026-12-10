@@ -28,7 +28,7 @@
 
 1. In **Phones**, type a **Name (optional)**, such as "Placeholder tablet".
 2. Press **Pair a Remote device** or **Pair a Stage device**.
-3. The first time on this phone or tablet, scan the QR code under **First time on this phone?** and follow its steps to trust Drashti's certificate (see **The secure address** below).
+3. The first time on this phone or tablet, open **First time on this phone?** under the pairing QR code, scan its QR code and follow its steps to trust Drashti's certificate (see **The secure address** below).
 4. Scan the pairing QR code with the phone's camera, and open the page it offers: Drashti's secure address, starting `https://`.
 5. Use Safari 16.4 or later on an iPhone or iPad, or Chrome on Android.
 
@@ -43,10 +43,10 @@
 **How:**
 
 1. Press **Pair a Remote device** or **Pair a Stage device**. The first time, Drashti makes its certificate (a Mac may ask for its password, to keep the certificate's key in the keychain).
-2. On the phone, scan the QR code under **First time on this phone?**. It opens a page of steps on Drashti's plain address.
+2. In Drashti, open **First time on this phone?** under the pairing QR code, and scan its QR code with the phone. It opens a page of steps on Drashti's plain address.
 3. On an iPhone or iPad: tap **Get Drashti's certificate**, then **Allow**. In **Settings**, tap **Profile Downloaded**, then **Install**. Then turn it on in **Settings › General › About › Certificate Trust Settings**.
 4. On Android: tap **Get Drashti's certificate**. In **Settings**, search for **CA certificate**, tap **Install anyway** and choose **drashti-phones.crt**.
-5. Check the certificate's SHA-256 fingerprint in the phone's settings starts with the code Drashti shows under **First time on this phone?**. If it does not, remove it from the phone and do not pair.
+5. Check the certificate's SHA-256 fingerprint in the phone's settings starts with the code Drashti shows in **First time on this phone?**. If it does not, remove it from the phone and do not pair.
 6. Scan the pairing QR code.
 
 When this computer's address changes, Drashti makes a new certificate for it the next time a phone is paired; phones that trust Drashti need nothing new. Phones paired before alpha.28 keep working at the plain address and say **Move this phone to the secure address**: pair each again when it suits you. The Chat QR stays on the plain address. Without the computer's secure storage for passwords, there is no secure address: Phones says so, and Remote and Stage pair on the plain address as before.

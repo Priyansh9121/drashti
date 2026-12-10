@@ -41,8 +41,13 @@ test('a Remote pairs at the secure address: its page and feed over HTTPS and WSS
   await expect(panel.getByTestId('network-not-encrypted')).toContainText(
     'Remote and Stage phones paired now',
   );
+  // One line under the pairing QR; opened, the trust guide's QR and the fingerprint.
   const firstTime = panel.getByTestId('pairing-first-time');
   await expect(firstTime).toBeVisible();
+  await expect(firstTime.getByTestId('trust-qr-code')).toBeHidden();
+  await firstTime.getByText('First time on this phone?').click();
+  await expect(firstTime.getByTestId('trust-qr-code')).toBeVisible();
+  await expect(panel.getByTestId('qr-code')).toHaveCount(1);
   await expect(firstTime.getByTestId('secure-fingerprint')).toHaveText(/^([0-9A-F]{2} ){15}[0-9A-F]{2}$/u);
   await expectNoSeriousA11yIssues(win, 'the Phones panel with the first time’s guide');
   const code = (await panel.getByTestId('pairing-code').innerText()).replace(/\s/gu, '');

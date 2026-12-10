@@ -147,31 +147,31 @@ export function OnOff({ status }: { status: NetworkStatus }) {
 }
 
 /**
- * alpha.28: the trust guide's QR, once on each phone, before the pairing QR (which opens the secure address), with the
- * code to compare in the phone's settings. The guide is on the plain address and never holds a pairing code.
+ * alpha.28: under a secure pairing QR, closed to one line (a phone needs it once). Open, the trust guide's QR, before
+ * the pairing QR, and the code to compare in the phone's settings. The guide is on the plain address and never holds
+ * a pairing code. Its QR has its own test id, so the pairing QR stays the offer's one "qr-code".
  */
 function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: string }) {
   return (
-    <div
-      className="flex flex-wrap items-center gap-4 border-t border-line pt-3"
-      data-testid="pairing-first-time"
-    >
-      <QrCode text={trustUrl} label="QR code for Drashti’s trust guide" />
-      <div className="min-w-0 space-y-1 text-sm">
-        <p className="font-medium text-fg">First time on this phone?</p>
-        <p className="text-muted">
-          Scan this first: it shows how to get Drashti’s certificate and trust it. Then scan the pairing QR
-          code.
-        </p>
-        <p className="text-muted">
-          In the phone’s settings, “{secure.authority ?? 'Drashti phones'}” must have a SHA-256 fingerprint
-          starting:
-        </p>
-        <p className="font-mono text-sm break-all text-fg select-all" data-testid="secure-fingerprint">
-          {secure.fingerprint}
-        </p>
+    <details className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
+      <summary className="cursor-pointer font-medium text-fg">First time on this phone?</summary>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <QrCode text={trustUrl} label="QR code for Drashti’s trust guide" testId="trust-qr-code" />
+        <div className="min-w-0 space-y-1">
+          <p className="text-muted">
+            Scan this first: it shows how to get Drashti’s certificate and trust it. Then scan the pairing QR
+            code.
+          </p>
+          <p className="text-muted">
+            In the phone’s settings, “{secure.authority ?? 'Drashti phones'}” must have a SHA-256 fingerprint
+            starting:
+          </p>
+          <p className="font-mono break-all text-fg select-all" data-testid="secure-fingerprint">
+            {secure.fingerprint}
+          </p>
+        </div>
       </div>
-    </div>
+    </details>
   );
 }
 
