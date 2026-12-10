@@ -1,3 +1,4 @@
+import { type Choreography, choreographyOf, isChoreography } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, type DesignMotionId, isDesignMotion } from './lower-third-design-motions';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
 
@@ -47,6 +48,10 @@ export interface AnimationFrame {
   /** A template's background and accent move independently of its words. */
   panel?: Pose;
   accent?: Pose;
+  /** A choreography's flare (alpha.28, lower-third-choreographies.ts): light or colour crossing its panel. */
+  flare?: Pose;
+  /** A choreography's lines' own blocks of colour, when they move apart from their words. */
+  line?(i: number): Pose;
 }
 
 /** An entry in the library. */
@@ -65,6 +70,8 @@ export interface LowerThirdAnimation {
   timing: Timing;
   /** A template's independent accent move. Its band timing moves the panel behind the words. */
   composition?: { accentMs: number; accent(p: number): Pose };
+  /** An alpha.28 choreography: its own in, its own out and its idle, frame by frame (lower-third-choreographies.ts). */
+  choreography?: Choreography;
 }
 
 interface Timing {
@@ -557,6 +564,23 @@ export const LOWER_THIRD_ANIMATIONS: readonly LowerThirdAnimation[] = build();
 const BY_ID = new Map(LOWER_THIRD_ANIMATIONS.map((a) => [a.id, a]));
 // Template choreography is kept by id with a saved lower third and offered through Templates.
 const DESIGNS_BY_ID = new Map<DesignMotionId, LowerThirdAnimation>();
+// alpha.28's choreographies, kept by id the same way and offered through Templates.
+const CHOREOGRAPHED = new Map<string, LowerThirdAnimation>();
+
+/** A choreography as an entry of the library: a design (its parts laid out apart) that draws its own frames. */
+function choreographed(id: string, c: Choreography): LowerThirdAnimation {
+  return {
+    id,
+    name: c.name,
+    unit: c.unit,
+    speed: 'steady',
+    keywords: [c.tier, 'name', 'role'],
+    timing: { box: c.inMs },
+    composition: { accentMs: c.inMs, accent: (p) => c.in(p, 1).accent ?? REST },
+    choreography: c,
+    pose: (p, unit) => c.in(p, (unit ?? 0) + 1).unit(unit ?? 0),
+  };
+}
 
 /** The animation a new lower third starts with. */
 export const DEFAULT_ANIMATION = 'slide-left-steady';
@@ -573,6 +597,14 @@ const FALLBACK = ((): LowerThirdAnimation => {
 export function animationById(id: string): LowerThirdAnimation {
   const standard = BY_ID.get(id);
   if (standard) return standard;
+  const choreography = choreographyOf(id);
+  if (choreography) {
+    const made = CHOREOGRAPHED.get(id);
+    if (made) return made;
+    const motion = choreographed(id, choreography);
+    CHOREOGRAPHED.set(id, motion);
+    return motion;
+  }
   if (!isDesignMotion(id)) return FALLBACK;
   const ready = DESIGNS_BY_ID.get(id);
   if (ready) return ready;
@@ -582,10 +614,12 @@ export function animationById(id: string): LowerThirdAnimation {
 }
 
 export const isAnimation = (id: string): boolean => BY_ID.has(id);
-export const isLowerThirdAnimation = (id: string): boolean => isAnimation(id) || isDesignMotion(id);
+export const isLowerThirdAnimation = (id: string): boolean =>
+  isAnimation(id) || isDesignMotion(id) || isChoreography(id);
 
 /** How long a phase takes (ms), for a lower third with so many units of its kind (lines, words or letters). */
 export function animationLength(a: LowerThirdAnimation, phase: 'in' | 'out', units: number): number {
+  if (a.choreography) return phase === 'in' ? a.choreography.inMs : a.choreography.outMs;
   const t = a.timing;
   const inMs =
     a.unit === 'box'
@@ -604,6 +638,9 @@ export function animationFrame(
   t: number,
   units: number,
 ): AnimationFrame {
+  // A choreography goes out its own way, not its in played backwards.
+  const c = a.choreography;
+  if (c) return c[phase](clamp01(t / (phase === 'in' ? c.inMs : c.outMs)), units);
   const inLength = animationLength(a, 'in', units);
   const at =
     phase === 'in'
@@ -626,6 +663,19 @@ export function animationFrame(
     }),
     unit: (i) => a.pose(clamp01((at - start - i * (timing.stagger ?? 0)) / (timing.each ?? 1)), i),
   };
+}
+
+/**
+ * A choreography's frame while it is up, `since` ms after its in ended: where its in ended, or its idle that far
+ * round. Null for every other animation (it rests).
+ */
+export function heldFrame(a: LowerThirdAnimation, since: number, units: number): AnimationFrame | null {
+  const c = a.choreography;
+  if (!c) return null;
+  if (!c.idle) return c.in(1, units);
+  const period = c.idle.periodMs;
+  const into = Math.max(0, since) % period;
+  return c.idle.at(into / period, units);
 }
 
 /** Words for searching, lower case, without marks. */

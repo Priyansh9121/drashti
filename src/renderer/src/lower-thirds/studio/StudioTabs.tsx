@@ -320,7 +320,10 @@ export function AnimationTab() {
   const toBox = () => {
     box.current?.querySelector('input')?.focus();
   };
-  const asCameIn = 'As it came in, backwards';
+  // An alpha.28 choreography goes out its own way; every other animation as it came in, backwards.
+  const asCameIn = animationById(draft.animation).choreography
+    ? 'Its own way out'
+    : 'As it came in, backwards';
   return (
     <div className="space-y-3">
       <div ref={box}>

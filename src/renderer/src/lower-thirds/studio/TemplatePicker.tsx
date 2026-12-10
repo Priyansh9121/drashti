@@ -1,9 +1,11 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
+import { TIER_NAMES } from '../../../../shared/lower-third-choreographies';
 import {
   BEST_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES,
   type LowerThirdTemplate,
+  templatesOfTier,
 } from '../../../../shared/lower-third-templates';
 import { Button, IconButton } from '../../ui/Button';
 import { cx } from '../../ui/cx';
@@ -18,10 +20,14 @@ import { StudioPreview } from './StudioPreview';
 const COLLECTIONS = {
   best: 'Best 20',
   all: 'All templates',
+  // alpha.28's tiers (the owner, 10 Dec 2026): Standard for any computer, Pro richer, Max the most animated.
+  standard: 'Standard',
+  pro: 'Pro',
+  max: 'Max',
   favourites: 'Favourites',
   recent: 'Recently used',
 } as const;
-const COLLECTION_KEYS = ['best', 'all', 'favourites', 'recent'] as const;
+const COLLECTION_KEYS = ['best', 'all', 'standard', 'pro', 'max', 'favourites', 'recent'] as const;
 type Collection = (typeof COLLECTION_KEYS)[number];
 
 /*
@@ -53,6 +59,10 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
       return BEST_LOWER_THIRD_TEMPLATES;
     case 'all':
       return LOWER_THIRD_TEMPLATES;
+    case 'standard':
+    case 'pro':
+    case 'max':
+      return templatesOfTier(collection);
     case 'favourites':
       return LOWER_THIRD_TEMPLATES.filter((t) => favourites.includes(t.id));
     case 'recent':
@@ -80,8 +90,9 @@ const TemplateTile = memo(function TemplateTile({
   onChoose: (template: LowerThirdTemplate) => void;
   onFavourite: (id: string) => void;
 }) {
-  const { id, name, direction, kind, feel, speed } = template;
+  const { id, name, direction, kind, feel, speed, tier } = template;
   const description = [
+    ...(tier === 'standard' ? [] : [TIER_NAMES[tier]]),
     TAGS.kind[kind],
     DIRECTIONS[direction],
     TAGS.feel[feel] + ' feel',
@@ -115,6 +126,7 @@ const TemplateTile = memo(function TemplateTile({
         data-direction={direction}
         data-kind={kind}
         data-feel={feel}
+        data-tier={tier}
         data-speed={speed}
         aria-description={description}
         onFocus={(event) => {

@@ -8,8 +8,10 @@ import {
   animationFrame,
   animationLength,
   cutIntoUnits as cut,
+  heldFrame,
   REST,
 } from '../../../shared/lower-third-animations';
+import { flareCss } from '../../../shared/lower-third-choreographies';
 import {
   type Css,
   DEFAULT_ACCENT,
@@ -105,6 +107,7 @@ interface PaintTargets {
   units: PaintPart[];
   accent: HTMLElement | null;
   panel: HTMLElement | null;
+  flare: HTMLElement | null;
   lines: PaintPart[];
   pieces: PaintPart[];
   piecesPerPanel: number;
@@ -131,6 +134,7 @@ function readPaintTargets(
     units: indexedParts(band, 'data-lt-unit'),
     accent: designed ? band.querySelector<HTMLElement>('[data-lt-accent]') : null,
     panel: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel]') : null,
+    flare: designed ? band.querySelector<HTMLElement>('[data-lt-flare]') : null,
     lines: designed ? indexedParts(band, 'data-lt-design-line') : [],
     pieces,
     piecesPerPanel: pieces.filter(({ element }) => element.dataset['ltPanel'] === '0').length,
@@ -156,10 +160,20 @@ function paintMotion(
   }
 }
 
-function paintDesign({ accent, panel, lines }: PaintTargets, frame?: AnimationFrame): void {
+function paintDesign({ accent, panel, flare, lines }: PaintTargets, frame?: AnimationFrame): void {
   if (accent) paintLowerThirdPose(accent.style, frame?.accent ?? REST);
   if (panel) paintLowerThirdPose(panel.style, frame?.panel ?? REST);
-  for (const { element, index } of lines) paintLowerThirdPose(element.style, frame?.unit(index) ?? REST);
+  if (flare) paintLowerThirdPose(flare.style, frame?.flare ?? REST);
+  // A choreography's lines' blocks may move apart from their words (alpha.28); a design's move with them.
+  for (const { element, index } of lines)
+    paintLowerThirdPose(element.style, (frame?.line ?? frame?.unit)?.(index) ?? REST);
+}
+
+/** Paint a whole frame: the band, a design's parts and the words. */
+function paintFrame(targets: PaintTargets, animation: LowerThirdAnimation, frame: AnimationFrame): void {
+  paintLowerThirdPose(targets.band.style, frame.box);
+  if (animation.composition) paintDesign(targets, frame);
+  for (const { element, index } of targets.units) paintLowerThirdPose(element.style, frame.unit(index));
 }
 
 /** Paint the band, words and background for the current engine frame. */
@@ -174,20 +188,36 @@ function paintBand(
   const at = moving ? String(Math.round(Math.min(t, length))) : '';
   if (root.dataset['ltAt'] !== at) root.dataset['ltAt'] = at;
   if (phase !== 'gone') paintMotion(targets, motion, now - shownAt);
+  // Still, a choreography rests where its in ended, or moves gently (its idle, alpha.28).
+  const held =
+    !moving && phase !== 'gone'
+      ? heldFrame(animation, now - shownAt - animationLength(animation, 'in', units), units)
+      : null;
+  if (held) {
+    paintFrame(targets, animation, held);
+    return;
+  }
   if (!moving) {
     paintLowerThirdPose(band.style, REST);
     for (const { element } of unitElements) paintLowerThirdPose(element.style, REST);
     if (animation.composition) paintDesign(targets);
     return;
   }
-  const frame = animationFrame(animation, phase, t, units);
-  paintLowerThirdPose(band.style, frame.box);
-  if (animation.composition) paintDesign(targets, frame);
-  for (const { element, index } of unitElements) paintLowerThirdPose(element.style, frame.unit(index));
+  paintFrame(targets, animation, animationFrame(animation, phase, t, units));
 }
 
-/** A shape of colour (the band's, or a line's), with the moving background's pieces inside it. */
-function Shape({ css, pieces, index }: { css: Css; pieces: Css[]; index: number }) {
+/** A shape of colour (the band's, or a line's), with the moving background's pieces inside it (and a flare). */
+function Shape({
+  css,
+  pieces,
+  index,
+  children,
+}: {
+  css: Css;
+  pieces: Css[];
+  index: number;
+  children?: ReactNode;
+}) {
   return (
     <div
       aria-hidden="true"
@@ -202,6 +232,7 @@ function Shape({ css, pieces, index }: { css: Css; pieces: Css[]; index: number 
           style={{ ...(piece as CSSProperties), pointerEvents: 'none' }}
         />
       ))}
+      {children}
     </div>
   );
 }
@@ -292,7 +323,9 @@ export function LowerThirdView({
     // Warm-up and clock jumps paint their fixed frame in the layout effect below.
     if (held) return;
     const moving = phase === 'in' || phase === 'out';
-    if (!moving && (phase === 'gone' || motion === 'none')) return;
+    // Still: frame by frame only for a moving background or a choreography's idle (alpha.28).
+    const idle = phase === 'still' && animation.choreography?.idle !== undefined;
+    if (!moving && !idle && (phase === 'gone' || motion === 'none')) return;
     const drawing = { phase, animation, units, length, motion, shownAt };
     let frame = 0;
     const tick = () => {
@@ -304,8 +337,8 @@ export function LowerThirdView({
       }
       const targets = targetsRef.current;
       if (!targets) return;
-      // Still, with a moving background: only its pieces move.
-      if (moving) paintBand(targets, drawing, t, at);
+      // Still, with a moving background: only its pieces move (and a choreography's idle, its parts).
+      if (moving || idle) paintBand(targets, drawing, t, at);
       else paintMotion(targets, motion, at - shownAt);
       frame = requestAnimationFrame(tick);
     };
@@ -332,6 +365,8 @@ export function LowerThirdView({
   const style = styleDrawing(look, size);
   const accent = style.accent ?? (designed ? designRule(look, style, size) : null);
   const motionPiecesCss = motionPieces(motion, look);
+  // A choreography's flare, inside its panel (alpha.28): light or colour crossing it, or a frame round it.
+  const flareKind = animationById(shown.animation).choreography?.flare;
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
@@ -375,7 +410,9 @@ export function LowerThirdView({
         {style.fill !== 'lines' &&
           (designed ? (
             <div data-lt-design-panel="" style={{ position: 'absolute', inset: 0 }}>
-              <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
+              <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0}>
+                {flareKind && <div aria-hidden="true" data-lt-flare="" style={flareCss(flareKind, look)} />}
+              </Shape>
             </div>
           ) : (
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />

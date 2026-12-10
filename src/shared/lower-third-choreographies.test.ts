@@ -131,7 +131,7 @@ describe('alpha.28 choreographies', () => {
             expect(p.filter, id).toBeUndefined();
             expect(p.opacity >= 0 && p.opacity <= 1, id).toBe(true);
             expect(p.transform, id).not.toMatch(/NaN|Infinity/u);
-            expect(p.clip === '' || /^inset\(/u.test(p.clip), id).toBe(true);
+            expect(p.clip === '' || p.clip.startsWith('inset('), id).toBe(true);
           }
         }
     }
@@ -173,7 +173,10 @@ describe('alpha.28 choreographies', () => {
     for (const id of CHOREOGRAPHY_IDS) {
       const a = animationById(id);
       const { pieces, units } = cutIntoUnits(lines, a);
-      expect(pieces.map((l) => l.map((p) => p.text).join('')), id).toEqual(lines);
+      expect(
+        pieces.map((l) => l.map((p) => p.text).join('')),
+        id,
+      ).toEqual(lines);
       expect(units, id).toBe(a.unit === 'word' ? 6 : 2);
     }
   });

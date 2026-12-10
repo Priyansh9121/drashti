@@ -61,8 +61,9 @@ describe('alpha.28 templates', () => {
 
   it('a flare (light or colour crossing) only on a style with one band of colour to cross', () => {
     for (const d of ALPHA28_DESIGNS) {
-      if (!isChoreography(d.animation) || !CHOREOGRAPHIES[d.animation].flare) continue;
-      expect(styleDrawing({ ...templateOf(d.id)!.input.look }, 40).fill, d.id).toBe('band');
+      const look = templateOf(d.id)?.input.look;
+      if (!look || !isChoreography(d.animation) || !CHOREOGRAPHIES[d.animation].flare) continue;
+      expect(styleDrawing(look, 40).fill, d.id).toBe('band');
     }
   });
 
