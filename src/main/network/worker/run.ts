@@ -110,6 +110,11 @@ export function runNetworkWorker(
       case 'access':
         server.setLetIn(message.letIn);
         return;
+      case 'secure':
+        void server.setSecure(message.secure).then((result) => {
+          send({ type: 'secure-started', result });
+        });
+        return;
     }
   };
 }

@@ -37,6 +37,8 @@ import {
   type NetworkResult,
   type NetworkStatus,
   PAIRING_CODE_TTL_MS,
+  type SecureAddressView,
+  securePortFor,
 } from '../../shared/network';
 import {
   type DeviceAnswer,
@@ -73,7 +75,9 @@ import { localInterfaceAddresses } from './addresses';
 import { RateLimiter } from './limits';
 import type { NetworkWorker } from './network-worker';
 import type { PreviewSource } from './previews';
-import type { ServerOptions } from './server';
+import type { SecureListen, SecureStartResult, ServerOptions } from './server';
+import { type PhoneTlsFiles, type PhoneTlsPrepared, shortFingerprint } from './phone-tls';
+import { authorityName, TRUST_PAGE } from './trust-page';
 import { hashToken, newPairingCode, newToken } from './tokens';
 import type { FromNetworkWorker } from './worker/protocol';
 import { COULD_NOT } from './messages';
@@ -158,6 +162,12 @@ export interface NetworkDeps {
   spawn(): NetworkWorker;
   /** How the server is set up for this port (where the pages are, FFmpeg, the address to listen on). */
   serverOptions(port: number): ServerOptions;
+  /**
+   * The secure address's certificate (alpha.28, phone-tls.ts): `kept` never asks the system's secure storage (the
+   * network starts with it); `prepare` may (only when the operator pairs a Remote or Stage device). Left out: no secure
+   * address (a test of something else).
+   */
+  phoneTls?: { kept(): PhoneTlsFiles | null; prepare(): PhoneTlsPrepared };
   /** This computer's name on the local network as shown (name.local), or null. */
   localName(): string | null;
   /**
@@ -501,6 +511,11 @@ export class NetworkService implements EngineTransport {
   private serverState: NetworkStatus['state'] = 'off';
   private message: string | null = null;
   private boundPort: number | null = null;
+  /** The secure address (alpha.28): its state, why not (in words), its port while on, and its certificate. */
+  private secureState: SecureAddressView['state'] = 'waiting';
+  private secureMessage: string | null = null;
+  private secureBound: number | null = null;
+  private secureFiles: PhoneTlsFiles | null = null;
   private connected = new Set<string>();
   private readonly lastSeen = new Map<string, string>();
   private seenSaves = 0;
@@ -596,13 +611,17 @@ export class NetworkService implements EngineTransport {
       lastSeenAt: this.lastSeen.get(d.id) ?? d.lastSeenAt,
       connected: this.connected.has(d.id),
     }));
+    const secure = this.secureView(port);
+    // A Remote or Stage device pairs at the secure address while it is on (alpha.28): the code never goes over plain
+    // HTTP. The Chat QR (the hall's phones, which cannot trust a certificate) stays on the plain address.
+    const pairAt = secure?.address ?? addresses[0] ?? `http://localhost:${port}`;
     const pairing =
       this.pairing && this.pairing.expiresAt > this.deps.now()
         ? {
             code: this.pairing.code,
             kind: this.pairing.kind,
             name: this.pairing.name,
-            url: `${addresses[0] ?? `http://localhost:${port}`}/pair#c=${this.pairing.code}`,
+            url: `${pairAt}/pair#c=${this.pairing.code}`,
             expiresAt: this.pairing.expiresAt,
           }
         : null;
@@ -627,7 +646,93 @@ export class NetworkService implements EngineTransport {
       pairing,
       ...(this.deps.files ? { addFiles: this.deps.files.view() } : {}),
       ...(this.deps.chat ? { chatInvite } : {}),
+      ...(secure ? { secure } : {}),
     };
+  }
+
+  /** The secure address as the Phones panel shows it (alpha.28), or null where Drashti offers none. */
+  private secureView(port: number): SecureAddressView | null {
+    if (!this.deps.phoneTls) return null;
+    const securePort = this.secureBound ?? securePortFor(port);
+    const first = (this.deps.interfaceAddresses?.() ?? localInterfaceAddresses()).find(
+      (a) => !a.includes(':'),
+    );
+    const on = this.serverState === 'listening' && this.secureState === 'on' && this.secureFiles !== null;
+    const files = on ? this.secureFiles : null;
+    return {
+      state:
+        this.serverState === 'listening' || this.secureState === 'unavailable' ? this.secureState : 'waiting',
+      port: securePort,
+      address: on ? `https://${first ?? 'localhost'}:${securePort}` : null,
+      trustUrl: on ? `http://${first ?? 'localhost'}:${port}${TRUST_PAGE}` : null,
+      authority: files ? authorityName(files.authority) : null,
+      fingerprint: files ? shortFingerprint(files.fingerprint) : null,
+      message: this.secureMessage,
+    };
+  }
+
+  /** The worker stopped: so did the secure address (a storage that is not there stays said). */
+  private secureClosed(): void {
+    this.secureBound = null;
+    if (this.secureState !== 'unavailable') {
+      this.secureState = 'waiting';
+      this.secureMessage = null;
+    }
+  }
+
+  /** What the network worker listens with at the secure address. */
+  private secureListen(files: PhoneTlsFiles): SecureListen {
+    return {
+      port: securePortFor(this.port),
+      cert: files.cert,
+      key: files.key,
+      authority: files.authority,
+      fingerprint: files.fingerprint,
+    };
+  }
+
+  /** What came of the worker's secure listener (alpha.28). */
+  private secureStarted(result: SecureStartResult | null | undefined): void {
+    if (!result) return;
+    if (result.ok) {
+      this.secureState = 'on';
+      this.secureBound = result.port;
+      this.secureMessage = null;
+      this.deps.log('info', `Network: secure address on port ${result.port}`);
+    } else {
+      this.secureState = 'failed';
+      this.secureBound = null;
+      this.secureMessage = result.message;
+      this.deps.log('warn', `Network: secure address not open (${result.message})`);
+    }
+  }
+
+  /**
+   * Before a Remote or Stage pairing (alpha.28): a certificate for this computer's addresses now, made or renewed from
+   * Drashti's authority when it is not, which asks the system's secure storage (an explicit act of the operator's,
+   * never at start). Told to the worker when it is new, or the secure address is not open yet.
+   */
+  private readySecure(): void {
+    const tls = this.deps.phoneTls;
+    const worker = this.worker;
+    if (!tls || !worker || this.serverState !== 'listening') return;
+    const prepared = tls.prepare();
+    if (!prepared.ok) {
+      this.secureState = 'unavailable';
+      this.secureMessage = prepared.message;
+      this.deps.log('warn', 'Network: no secure address (no certificate)');
+      return;
+    }
+    if (prepared.made === 'new-authority')
+      this.deps.log('info', 'Network: a new authority for the secure address (phones trust it once)');
+    else if (prepared.made === 'renewed')
+      this.deps.log('info', 'Network: secure address certificate renewed');
+    const fresh = prepared.made !== 'kept' || this.secureFiles === null || this.secureState !== 'on';
+    this.secureFiles = prepared.files;
+    if (!fresh) return;
+    if (this.secureState !== 'on') this.secureState = 'starting';
+    this.secureMessage = null;
+    worker.send({ type: 'secure', secure: this.secureListen(prepared.files) });
   }
 
   private changed(): void {
@@ -708,6 +813,7 @@ export class NetworkService implements EngineTransport {
       if (this.worker !== worker) return;
       this.worker = null;
       this.boundPort = null;
+      this.secureClosed();
       this.connected = new Set();
       this.serverState = this.on ? 'failed' : 'off';
       if (this.on) {
@@ -725,7 +831,16 @@ export class NetworkService implements EngineTransport {
     this.pushUploads();
     worker.send({ type: 'access', letIn: this.letIn() });
     worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
-    worker.send({ type: 'start', options: this.deps.serverOptions(this.port) });
+    const options = this.deps.serverOptions(this.port);
+    // The secure address with the certificate kept (alpha.28): never the system's secure storage at start.
+    const kept = this.deps.phoneTls?.kept() ?? null;
+    this.secureFiles = kept;
+    this.secureBound = null;
+    if (this.secureState !== 'unavailable') {
+      this.secureState = kept ? 'starting' : 'waiting';
+      this.secureMessage = null;
+    }
+    worker.send({ type: 'start', options: kept ? { ...options, secure: this.secureListen(kept) } : options });
     this.seenWriter ??= setInterval(() => {
       this.saveSeen();
     }, SEEN_WRITE_MS);
@@ -755,6 +870,7 @@ export class NetworkService implements EngineTransport {
     this.serverState = 'off';
     this.message = null;
     this.boundPort = null;
+    this.secureClosed();
     this.connected = new Set();
     this.changed();
     return this.stopping;
@@ -767,6 +883,7 @@ export class NetworkService implements EngineTransport {
           this.serverState = 'listening';
           this.boundPort = m.result.port;
           this.message = null;
+          this.secureStarted(m.result.secure);
           // Again, in case either changed while it started.
           this.pushDevices();
           this.pushUploads();
@@ -810,6 +927,10 @@ export class NetworkService implements EngineTransport {
         return;
       case 'resync':
         worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
+        return;
+      case 'secure-started':
+        this.secureStarted(m.result);
+        this.changed();
         return;
       case 'busy':
         this.deps.notice?.(PAIRED_SEATS_NOTICE);
@@ -1002,6 +1123,7 @@ export class NetworkService implements EngineTransport {
       this.changed();
     }, PAIRING_CODE_TTL_MS + 50);
     this.deps.log('info', `Network: offering to pair a ${DEVICE_KIND_LABEL[kind.data]} device`);
+    this.readySecure();
     this.changed();
     return { ok: true, status: this.status() };
   }

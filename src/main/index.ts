@@ -591,6 +591,7 @@ import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-wo
 import { startPerfDevices } from './network/perf-devices';
 import { localName } from './network/local-name';
 import { localInterfaceAddresses } from './network/addresses';
+import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
 import { sharedSoundFile } from './network/shared-sound';
 import { devServerUrl, rendererDir } from './windows/renderer';
@@ -8136,6 +8137,12 @@ function start(): void {
     }),
     localName: () => networkShown?.localName ?? localName(),
     ...(networkShown ? { interfaceAddresses: () => networkShown.addresses } : {}),
+    // The secure address for Remote and Stage phones (alpha.28): its certificate for this computer's own addresses
+    // and name (never the shown placeholders), its authority's key with the system's secure storage.
+    phoneTls: ((store) => ({
+      kept: () => store.kept(),
+      prepare: () => store.prepare(phoneNames(localInterfaceAddresses(), localName())),
+    }))(new PhoneTlsStore(app.getPath('userData'), safeStorage, noSafeStorage)),
     engine: {
       dispatch: (command) => engine.dispatch(command),
       snapshot: () => withoutCaptions(engine.snapshot()),

@@ -109,6 +109,8 @@ function setup(
     notices?: string[];
     /** The playlists a phone reads and puts up from in Pro Mode (NET-8 reads by them, where it is in). */
     phoneLists?: NetworkDeps['phoneLists'];
+    /** The secure address's certificate (alpha.28), as a test stands it in. */
+    phoneTls?: NetworkDeps['phoneTls'];
   } = {},
 ) {
   const db = openDatabase(':memory:');
@@ -237,6 +239,7 @@ function setup(
     // Simple Mode as a phone's request is weighed (Session 55, the owner's answer of 30 Oct 2026).
     simple: () => (options.locked === true ? ONE : null),
     ...(options.phoneLists ? { phoneLists: options.phoneLists } : {}),
+    ...(options.phoneTls ? { phoneTls: options.phoneTls } : {}),
     changed: (s) => statuses.push(s),
     notice: (text) => options.notices?.push(text),
     log: (_level, line) => {
@@ -1741,5 +1744,98 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     tick(60_001);
     fromWorker({ type: 'gave-up', id: 71 });
     expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
+  });
+});
+
+describe('the secure address for Remote and Stage phones (alpha.28)', () => {
+  const files = {
+    cert: 'placeholder server certificate',
+    key: 'placeholder server key',
+    authority: 'placeholder authority',
+    fingerprint: 'ab'.repeat(32),
+    expiresAt: 2_000_000_000_000,
+  };
+  const shown = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+
+  it('starts with the kept certificate (never preparing one at start), and pairs Remote and Stage at the https address', () => {
+    const prepare = vi.fn(() => ({ ok: true as const, files, made: 'kept' as const }));
+    const { service, sent, fromWorker } = setup({ shown, phoneTls: { kept: () => files, prepare } });
+    service.setOn(true);
+    const start = sent.find((m) => m.type === 'start');
+    expect(start?.type === 'start' && start.options.secure).toEqual({
+      port: 8741,
+      cert: files.cert,
+      key: files.key,
+      authority: files.authority,
+      fingerprint: files.fingerprint,
+    });
+    expect(prepare).not.toHaveBeenCalled();
+    fromWorker({ type: 'started', result: { ok: true, port: 8740, secure: { ok: true, port: 8741 } } });
+    expect(service.status().secure).toMatchObject({
+      state: 'on',
+      port: 8741,
+      address: 'https://192.168.1.20:8741',
+      trustUrl: 'http://192.168.1.20:8740/secure',
+      fingerprint: 'AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB',
+    });
+    const offered = service.startPairing('stage', 'Placeholder tablet');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=\d{6}$/u);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    // The Chat QR's phones stay on the plain address (the hall's phones cannot trust a certificate).
+    expect(service.status().addresses).toEqual(['http://192.168.1.20:8740']);
+  });
+
+  it('makes the certificate at the first Remote pairing and tells the worker; the QR is https once it listens', () => {
+    const kept = vi.fn((): typeof files | null => null);
+    const prepare = vi.fn(() => ({ ok: true as const, files, made: 'new-authority' as const }));
+    const { service, sent, fromWorker } = setup({ shown, phoneTls: { kept, prepare } });
+    service.setOn(true);
+    const start = sent.find((m) => m.type === 'start');
+    expect(start?.type === 'start' && start.options.secure).toBeUndefined();
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    expect(service.status().secure).toMatchObject({ state: 'waiting', address: null, trustUrl: null });
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(sent.at(-1)).toEqual({
+      type: 'secure',
+      secure: {
+        port: 8741,
+        cert: files.cert,
+        key: files.key,
+        authority: files.authority,
+        fingerprint: files.fingerprint,
+      },
+    });
+    // Until the worker says it listens, the code is not offered at an address that is not open.
+    expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+    fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
+    expect(service.status().pairing?.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
+  });
+
+  it('with no secure storage, or the port taken, pairs on the plain address and says why', () => {
+    const { service, fromWorker } = setup({
+      shown,
+      phoneTls: { kept: () => null, prepare: () => ({ ok: false, message: 'No secure storage here.' }) },
+    });
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+    expect(offered.status.secure).toMatchObject({ state: 'unavailable', message: 'No secure storage here.' });
+    const taken = setup({
+      shown,
+      phoneTls: { kept: () => files, prepare: () => ({ ok: true, files, made: 'kept' }) },
+    });
+    taken.service.setOn(true);
+    taken.fromWorker({
+      type: 'started',
+      result: { ok: true, port: 8740, secure: { ok: false, message: 'Port 8741 is in use.' } },
+    });
+    expect(taken.service.status().secure).toMatchObject({ state: 'failed', message: 'Port 8741 is in use.' });
+    const plain = taken.service.startPairing('stage', '');
+    if (!plain.ok || !plain.status.pairing) throw new Error('no code');
+    expect(plain.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
   });
 });

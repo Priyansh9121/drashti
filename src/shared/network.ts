@@ -91,7 +91,33 @@ export interface NetworkStatus {
   addFiles?: AddFilesView;
   /** The pairing dialog's "Chat" QR while it is shown (alpha.23, shared/chat.ts), or null. */
   chatInvite?: ChatInvite | null;
+  /** The secure address for Remote and Stage phones (alpha.28); left out where Drashti has none to offer. */
+  secure?: SecureAddressView;
 }
+
+/**
+ * The secure address (alpha.28, src/main/network/phone-tls.ts): HTTPS and WSS on the port after Drashti's own, with a
+ * certificate from Drashti's own authority, which each phone trusts once.
+ *  - waiting: no certificate yet (made when a Remote or Stage device is first paired);
+ *  - starting: opening; on: listening; failed: it could not listen (the port taken);
+ *  - unavailable: no secure storage for the authority's key here, so Remote and Stage pair on the plain address.
+ */
+export interface SecureAddressView {
+  state: 'waiting' | 'starting' | 'on' | 'failed' | 'unavailable';
+  port: number;
+  /** https://address:port while on, else null. */
+  address: string | null;
+  /** The trust guide on the plain address (http://address:port/secure) while on, else null. */
+  trustUrl: string | null;
+  /** The authority's name as a phone lists it ("Drashti phones 9C74"), while on. */
+  authority: string | null;
+  /** The first half of its SHA-256 fingerprint, as a phone shows it ("3F 9A …"), while on. */
+  fingerprint: string | null;
+  message: string | null;
+}
+
+/** The secure address's port: the one after Drashti's (the one before, at the last port there is). */
+export const securePortFor = (port: number): number => (port < MAX_NETWORK_PORT ? port + 1 : port - 1);
 
 export type NetworkResult = { ok: true; status: NetworkStatus } | { ok: false; message: string };
 
