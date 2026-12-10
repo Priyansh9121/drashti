@@ -30,6 +30,12 @@ import { watchStart } from './no-picture';
 /** How long a video that holds still, drawn over the picture before, is waited on before it is taken as ready. */
 export const PRESENT_WAIT_MS = 300;
 
+/**
+ * The most a video that holds still, drawn over the picture before, is waited on with no frame of its load presented:
+ * from when it began to hold still, so one that never paints keeps the picture before a short while only.
+ */
+export const PRESENT_CAP_MS = 2_000;
+
 /** HTMLMediaElement.HAVE_CURRENT_DATA: it has a frame at the place it is. */
 const HAVE_CURRENT_DATA = 2;
 
