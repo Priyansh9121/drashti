@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { copyFile, open, readFile, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
@@ -92,15 +91,11 @@ function windowsHasPowerPoint(): Promise<boolean> {
   });
 }
 
-/** Keynote and PowerPoint where they are usually installed. */
+/**
+ * PowerPoint on Windows, where its automation is registered. A Mac is never asked (alpha.28, the owner: "Never open
+ * them"): its decks come in by Drashti's own reading and Quick Look, whatever apps it has.
+ */
 export async function findConverters(platform: NodeJS.Platform = process.platform): Promise<Converters> {
-  if (platform === 'darwin')
-    return {
-      keynote: exists('/Applications/Keynote.app') || exists(join(homedir(), 'Applications', 'Keynote.app')),
-      powerpoint:
-        exists('/Applications/Microsoft PowerPoint.app') ||
-        exists(join(homedir(), 'Applications', 'Microsoft PowerPoint.app')),
-    };
   if (platform === 'win32') return { keynote: false, powerpoint: await windowsHasPowerPoint() };
   return { keynote: false, powerpoint: false };
 }

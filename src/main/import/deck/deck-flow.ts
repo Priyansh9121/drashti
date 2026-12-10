@@ -4,7 +4,7 @@ import type { ImportIssue } from '../../../shared/import';
 import type { DrawPdf, PictureSource, PicturesResult } from '../../../shared/pictures';
 import type { Converter } from '../deck-converters';
 import type { ParsedPresentation } from '../model';
-import { keynotePagesShifted, type PptxDeck, type PptxSlide } from '../pictures';
+import type { PptxDeck, PptxSlide } from '../pictures';
 import { type BakeOptions, bakeDeck, type BakeResult } from './bake';
 import {
   addNativeDeckMedia,
@@ -46,7 +46,7 @@ export function pagesOfShown(
   const shown = slides.flatMap((s, i) => (s.hidden ? [] : [i]));
   // The k-th shown slide, the deck's i-th: the PDF's k-th page, or its i-th when it has every slide.
   const byShown = drawn.total === shown.length;
-  if ((!byShown && drawn.total !== slides.length) || keynotePagesShifted(slides, drawn)) return null;
+  if (!byShown && drawn.total !== slides.length) return null;
   const pageOf = (k: number, i: number) => (byShown ? k : i);
   const files = new Map(drawn.pages.map((p) => [p.index, p.file]));
   const out = new Map<number, string>();

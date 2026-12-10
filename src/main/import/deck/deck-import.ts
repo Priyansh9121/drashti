@@ -14,7 +14,7 @@ import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
 import { fileNameOf, isNetworkPath, mayLookAt, pathFromReference, shareOf } from '../media-resolver';
 import { realPlaceAsync } from '../../media/contained';
-import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
+import type { BakedDeck, BakeFailure } from './bake';
 import { MAX_OFFSET_MS } from './cut';
 import { type Baker, movieChoice } from './plan';
 import { type PptxMedia, stepOfGroup } from './pptx-deck';
@@ -155,25 +155,6 @@ class MediaRefs {
   }
 }
 
-/** Keynote's own word on a slide's media (its loop, its volume), matched by kind and the nearest place. */
-function keynoteFor(media: PptxMedia, slide: number, told: readonly KeynoteMedia[]): KeynoteMedia | null {
-  const centre = (b: { x: number; y: number; w: number; h: number }) =>
-    [b.x + b.w / 2, b.y + b.h / 2] as const;
-  const [x, y] = centre(media.box);
-  let best: KeynoteMedia | null = null;
-  let bestD = Infinity;
-  for (const k of told) {
-    if (k.slide !== slide || k.kind !== media.kind) continue;
-    const [kx, ky] = k.box ? centre(k.box) : [x, y];
-    const d = Math.hypot(kx - x, ky - y);
-    if (d < bestD) {
-      best = k;
-      bestD = d;
-    }
-  }
-  return best;
-}
-
 /** Every video and sound of the deck's shown slides, taken out of it (or found where it links to). */
 /**
  * Where a deck's linked video or sound is taken from (Session 54, C review): the file it names only when that
@@ -284,7 +265,6 @@ function sourceMedia(
   sourcePath: string,
   start: DeckMedia['start'],
   step: (group: number) => number,
-  keynote: KeynoteMedia | null = null,
 ): DeckMedia {
   const clip = clipOf(m, taken.durationMs);
   const mediaId = refs.ref(
@@ -300,8 +280,8 @@ function sourceMedia(
     box: m.box,
     ...(poster ? { posterId: refs.ref(poster, 'image', `${sourcePath}#${m.poster ?? ''}`) } : {}),
     ...(clip ? { clip } : {}),
-    loop: keynote?.loop ?? m.loop,
-    volume: keynote?.volume ?? m.volume,
+    loop: m.loop,
+    volume: m.volume,
     ...(m.muted ? { muted: true } : {}),
     ...(m.fadeInMs > 0 ? { fadeInMs: m.fadeInMs } : {}),
     ...(m.fadeOutMs > 0 ? { fadeOutMs: m.fadeOutMs } : {}),
@@ -517,11 +497,6 @@ export async function bakedPresentation(
     for (const m of d?.media ?? []) {
       const taken = media.get(m.part ?? m.link ?? '');
       if (!taken) continue;
-      // Keynote's word on a slide's own movie or sound; a sound across slides is its soundtrack, no slide's (its copy's).
-      const told =
-        baked.baker === 'keynote' && m.acrossSlides === null
-          ? keynoteFor(m, planned.index + 1, baked.keynoteMedia)
-          : null;
       // A sound set to play across slides (Session 54): the deck's own, with its slide or at its click, playing on
       // across its slides from the audio layer; one only a click on it starts stays on its slide.
       const isAcross = m.kind === 'audio' && m.acrossSlides !== null;
@@ -538,15 +513,8 @@ export async function bakedPresentation(
         const stepFrom = cut?.steps[step]?.fromMs ?? groupAt;
         start = { step, offsetMs: Math.max(0, Math.round(groupAt - stepFrom + m.start.offsetMs)) };
       }
-      const entry = sourceMedia(
-        m,
-        taken,
-        refs,
-        posters,
-        sourcePath,
-        start,
-        (group) => stepOfGroup(d?.groups ?? [], group),
-        told,
+      const entry = sourceMedia(m, taken, refs, posters, sourcePath, start, (group) =>
+        stepOfGroup(d?.groups ?? [], group),
       );
       if (entry.clip) trimmed++;
       deckMedia.push(entry);

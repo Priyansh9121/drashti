@@ -1,13 +1,12 @@
-import { stat } from 'node:fs/promises';
-import { SYSTEM_HELPERS } from '../../system/helper-paths';
-import { run, sleep } from '../deck-converters';
+import { sleep } from '../deck-converters';
 
 /*
  * A deck's movie that makes no progress for a minute is given up on (Session 54, C review): its app is asking a
  * question nobody sees, or is stuck. Progress is the movie growing, or the app at work: its processor time going up
  * by half a second or more (an app making a movie uses seconds of it each minute; one waiting on a question next to
- * none). Keynote's movie is watched so (its export answers only once the movie is made); PowerPoint for Mac's by its
- * file alone (`settledMovie`, in ./bake.ts), and Windows' in its own script (POWERPOINT_WINDOWS_BAKE_SCRIPT).
+ * none). Windows' is watched in its own script (POWERPOINT_WINDOWS_BAKE_SCRIPT), given `NO_PROGRESS_MS`. Keynote's
+ * movie was watched by `noProgress`; since alpha.28 a Mac makes no deck's movie (the owner: "Never open them"), so only
+ * `NO_PROGRESS_MS` is still used.
  */
 
 /** No progress for this long: given up on. */
@@ -63,25 +62,4 @@ export function cpuTimeMs(text: string): number | null {
     any = true;
   }
   return any ? Math.round(total) : null;
-}
-
-/** How a movie being made by an app on a Mac is getting on: the app's processor time and the movie's size. */
-export async function macProgress(pids: number[], movie: string): Promise<Progress> {
-  const cpu =
-    pids.length === 0
-      ? null
-      : cpuTimeMs(
-          (
-            await run(SYSTEM_HELPERS.ps, ['-o', 'time=', '-p', pids.join(',')], 5000, undefined, {
-              ...process.env,
-              LC_ALL: 'C',
-              LANG: 'C',
-            })
-          ).stdout,
-        );
-  const bytes = await stat(movie).then(
-    (s) => s.size,
-    () => null,
-  );
-  return { cpuMs: cpu, bytes };
 }
