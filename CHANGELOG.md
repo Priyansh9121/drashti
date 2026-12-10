@@ -10,6 +10,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - End stream waits up to 30 s for the last seconds to reach each place, saying "Finishing the recording…" with Stop waiting; before, a slow place could lose the end of the sabha.
 - Hall screens: a cut to a video held still keeps the picture before until the new one is on screen (2 s at most), so no black between. A screen whose drawing pauses on a slow computer while its video plays is restarted only if still behind at a second check, about 5 s on; a crashed or silent one restarts at once, as before.
+- Decks: when a deck's video is slow to start on a screen, LIVE says "Starting on the screen …" under it until that screen really shows it.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s, so a 15 s jump in one stands still far less on a slower computer.
 - LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.

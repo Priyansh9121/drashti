@@ -42,7 +42,10 @@ function deckLayer(step: number, over: Partial<SlideLayer> = {}): SlideLayer {
 const showing = (layer: SlideLayer | null): EngineState =>
   ({ layers: { slide: layer } }) as unknown as EngineState;
 
-const NAMES: Record<string, string> = { 'screen-hall': 'Placeholder Hall', 'screen-side': 'Placeholder Side' };
+const NAMES: Record<string, string> = {
+  'screen-hall': 'Placeholder Hall',
+  'screen-side': 'Placeholder Side',
+};
 const nameOf = (id: string): string | undefined => NAMES[id];
 
 const clip = (mediaId: string, readyState: number): ReportedDeckClip => ({ mediaId, readyState });
@@ -87,7 +90,12 @@ describe('the deck clip up now (shared/not-on-screens.ts deckClipUp)', () => {
   });
 
   it('LIVE keeps a line for the deck clip up now, and drops one for a clip no longer up (notOnScreensNow)', () => {
-    const line = { mediaId: 'deck-clip-1', startedAt: STEP_AT, lines: [], starting: 'Starting on the screen “Placeholder Hall”…' };
+    const line = {
+      mediaId: 'deck-clip-1',
+      startedAt: STEP_AT,
+      lines: [],
+      starting: 'Starting on the screen “Placeholder Hall”…',
+    };
     expect(notOnScreensNow([line], showing(deckLayer(1)))).toEqual([line]);
     expect(notOnScreensNow([line], showing(deckLayer(0)))).toEqual([]);
     expect(notOnScreensNow([line], showing(deckLayer(1, { stepAt: STEP_AT + 4000 })))).toEqual([]);
@@ -148,7 +156,12 @@ describe('LIVE says “Starting on the screen …” only while that screen’s 
     expect(m.report('screen-hall', [clip('deck-clip-1', 1)], 2100)).toBe(true);
     expect(m.lines()).toEqual(['Starting on the screen “Placeholder Hall”…']);
     expect(m.starting.list(nameOf)).toEqual([
-      { mediaId: 'deck-clip-1', startedAt: STEP_AT, lines: [], starting: 'Starting on the screen “Placeholder Hall”…' },
+      {
+        mediaId: 'deck-clip-1',
+        startedAt: STEP_AT,
+        lines: [],
+        starting: 'Starting on the screen “Placeholder Hall”…',
+      },
     ]);
     // Still loading at the next report: nothing new to tell.
     expect(m.report('screen-hall', [clip('deck-clip-1', 1)], 2600)).toBe(false);
@@ -182,17 +195,17 @@ describe('LIVE says “Starting on the screen …” only while that screen’s 
     m.report('screen-hall', [clip('deck-clip-1', 1)], 2100);
     m.report('screen-side', [clip('deck-clip-1', 0)], 2200);
     expect(m.lines()).toEqual(['Starting on the screens “Placeholder Hall” and “Placeholder Side”…']);
-    m.report('screen-hall', [clip('deck-clip-1', 3)], 4100);
+    m.report('screen-hall', [clip('deck-clip-1', 3)], 2700);
     expect(m.lines()).toEqual(['Starting on the screen “Placeholder Side”…']);
   });
 
   it('not measured is not named: a report with no clip of the step (none, or not known) takes its line away, with no “drew” said', () => {
     const m = measure();
     m.report('screen-hall', [clip('deck-clip-1', 1)], 2100);
-    expect(m.report('screen-hall', [], 4100)).toBe(true);
+    expect(m.report('screen-hall', [], 2300)).toBe(true);
     expect(m.lines()).toEqual([]);
-    m.report('screen-hall', [clip('deck-clip-1', 1)], 6100);
-    expect(m.report('screen-hall', null, 8100)).toBe(true);
+    m.report('screen-hall', [clip('deck-clip-1', 1)], 2500);
+    expect(m.report('screen-hall', null, 2700)).toBe(true);
     expect(m.lines()).toEqual([]);
     expect(m.logs.filter((l) => l.includes('drew'))).toEqual([]);
   });
@@ -222,7 +235,12 @@ describe('LIVE says “Starting on the screen …” only while that screen’s 
     expect(m.starting.screenGone('screen-hall')).toBe(false);
     expect(m.starting.naming()).toBe(true);
     expect(m.starting.list((id) => (id === 'screen-side' ? 'Placeholder Side Renamed' : undefined))).toEqual([
-      { mediaId: 'deck-clip-1', startedAt: STEP_AT, lines: [], starting: 'Starting on the screen “Placeholder Side Renamed”…' },
+      {
+        mediaId: 'deck-clip-1',
+        startedAt: STEP_AT,
+        lines: [],
+        starting: 'Starting on the screen “Placeholder Side Renamed”…',
+      },
     ]);
     m.starting.screenGone('screen-side');
     expect(m.starting.naming()).toBe(false);
@@ -242,19 +260,24 @@ describe('Main’s LIVE lines follow the deck clip too (media/not-on-screens-fol
   it('a report naming a screen tells the window, with the log line; the list carries it after the hall’s own lines', () => {
     const { live, sent } = follow();
     const state = showing(deckLayer(1));
-    expect(live.deckClipsHeard('screen-hall', [clip('deck-clip-1', 1)], state, STEP_AT + 2100, 'Placeholder Hall')).toBe(
+    expect(
+      live.deckClipsHeard('screen-hall', [clip('deck-clip-1', 1)], state, STEP_AT + 2100, 'Placeholder Hall'),
+    ).toBe(
       'A deck’s clip had no first frame on the screen “Placeholder Hall” 2.1 s after its step went up (ready state 1): deck-clip-1',
     );
     expect(sent()).toBe(1);
     expect(live.list(nameOf).map((e) => e.starting)).toEqual(['Starting on the screen “Placeholder Hall”…']);
-    expect(live.deckClipsHeard('screen-hall', [clip('deck-clip-1', 1)], state, STEP_AT + 2600, 'Placeholder Hall')).toBeNull();
+    expect(
+      live.deckClipsHeard('screen-hall', [clip('deck-clip-1', 1)], state, STEP_AT + 2600, 'Placeholder Hall'),
+    ).toBeNull();
     expect(sent()).toBe(1);
   });
 
   it('its page loading again, its window closing, the show moving on: the line goes and the window is told; the screens changing tells it again while named', () => {
     const { live, sent } = follow();
     const state = showing(deckLayer(1));
-    const name = () => live.deckClipsHeard('screen-hall', [clip('deck-clip-1', 1)], state, STEP_AT + 2100, 'Placeholder Hall');
+    const name = () =>
+      live.deckClipsHeard('screen-hall', [clip('deck-clip-1', 1)], state, STEP_AT + 2100, 'Placeholder Hall');
     name();
     live.screensChanged();
     expect(sent()).toBe(2);

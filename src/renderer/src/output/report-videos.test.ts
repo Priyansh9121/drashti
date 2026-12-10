@@ -67,7 +67,12 @@ describe('an output page’s deck clips in its report (alpha.28, the owner’s �
 
   it('a clip with no first frame yet is waited on (the page then reports again as its first frame comes)', () => {
     expect(deckClipWaiting([{ mediaId: 'a', readyState: 1 }])).toBe(true);
-    expect(deckClipWaiting([{ mediaId: 'a', readyState: 2 }, { mediaId: 'b', readyState: 4 }])).toBe(false);
+    expect(
+      deckClipWaiting([
+        { mediaId: 'a', readyState: 2 },
+        { mediaId: 'b', readyState: 4 },
+      ]),
+    ).toBe(false);
     expect(deckClipWaiting([])).toBe(false);
   });
 });

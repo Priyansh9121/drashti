@@ -3,6 +3,7 @@ import { cannotPlayNotice } from '../../shared/no-picture';
 import type { NotOnScreen } from '../../shared/not-on-screens';
 import type { ReportedDeckClip } from '../../shared/screens';
 import type { CannotPlayTook } from '../engine/one-at-a-time';
+import { DeckClipStarting } from '../outputs/deck-clip-starting';
 import { type HallWords, offWords } from './cannot-play';
 
 /** What the take-off at Play needs from Main (the owner's QA23-HALLDROP-1 (b)). */
@@ -26,12 +27,15 @@ export interface TakeOffAtPlay {
  * (alpha.23, a22-halldrop; the re-review's MUST-5 asked for it in one tested place): a GPU process stopping, a screen's
  * page loading again or its window closing, the screens changing (a name, one gone), the show changing (a showing gone),
  * and a screen drawing a showing after all (media:plays-here). Each tells the operator window the lines again
- * (`send`) only when they changed. What the screens show is never changed here.
+ * (`send`) only when they changed. What the screens show is never changed here. A deck's step clip that a screen has
+ * no first frame of yet, by its reports (alpha.28, outputs/deck-clip-starting.ts), follows the same events.
  */
 export class LiveLinesFollow {
   private atPlay: TakeOffAtPlay | null = null;
   /** A take-off at Play waiting for its moment (one at a time). */
   private atPlayWaiting = false;
+  /** The screens with no first frame of the deck's step clip up now (alpha.28, the owner's "Measure, then show"). */
+  private readonly deckClips = new DeckClipStarting();
 
   constructor(
     private readonly words: HallWords,
@@ -75,22 +79,24 @@ export class LiveLinesFollow {
 
   /** That screen's page starts loading again: it draws its videos afresh, so it is no longer named. */
   pageLoading(screenId: string): void {
-    if (this.words.screenGone(screenId)) this.send();
+    this.screenGone(screenId);
   }
 
   /** That screen's window closed (taken off its display, or the screen removed): no longer named. */
   windowClosed(screenId: string): void {
-    if (this.words.screenGone(screenId)) this.send();
+    this.screenGone(screenId);
   }
 
   /** The screens changed (a name, one gone): the lines name them as they are now, when any are named. */
   screensChanged(): void {
-    if (this.words.naming()) this.send();
+    if (this.words.naming() || this.deckClips.naming()) this.send();
   }
 
   /** The show changed: a showing no longer up is forgotten; one the hall could not play, now playing, is taken off. */
   showChanged(state: EngineState): void {
-    if (this.words.prune(state)) this.send();
+    const pruned = this.words.prune(state);
+    const deckClip = this.deckClips.showChanged(state);
+    if (pruned || deckClip) this.send();
     const atPlay = this.atPlay;
     if (!atPlay || this.atPlayWaiting) return;
     const nameOf = (screenId: string) => atPlay.nameOf(screenId);
@@ -110,20 +116,32 @@ export class LiveLinesFollow {
     });
   }
 
-  /** RED stub. */
+  /**
+   * A screen's report named its deck clips (null: not known), at `now` (the engine's clock): LIVE says it is starting
+   * there while it has no first frame of the step's clip, from 2 s after the step went up. A line for Main's log, or null.
+   */
   deckClipsHeard(
-    _screenId: string,
-    _clips: ReportedDeckClip[] | null,
-    _state: EngineState | null,
-    _now: number,
-    _screenName: string,
+    screenId: string,
+    clips: ReportedDeckClip[] | null,
+    state: EngineState | null,
+    now: number,
+    screenName: string,
   ): string | null {
-    return null;
+    const { changed, log } = this.deckClips.heard(screenId, clips, state, now, screenName);
+    if (changed) this.send();
+    return log;
   }
 
-  /** RED stub. */
+  /** LIVE's lines: the showings the screens do not show, then the deck clip a screen has no first frame of yet. */
   list(nameOf: (screenId: string) => string | undefined): NotOnScreen[] {
-    return this.words.list(nameOf);
+    return [...this.words.list(nameOf), ...this.deckClips.list(nameOf)];
+  }
+
+  /** That screen is no longer named on anything (its page loads again, or its window closed). */
+  private screenGone(screenId: string): void {
+    const words = this.words.screenGone(screenId);
+    const deckClip = this.deckClips.screenGone(screenId);
+    if (words || deckClip) this.send();
   }
 
   /** That screen drew the showing after all (media:plays-here): whether its line went. */

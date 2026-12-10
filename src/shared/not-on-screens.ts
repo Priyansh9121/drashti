@@ -1,3 +1,4 @@
+import { stepTiming } from './deck-show';
 import { playingNow } from './engine/playing';
 import type { EngineState } from './engine/state';
 
@@ -45,6 +46,9 @@ export function notOnScreensNow(
 ): NotOnScreen[] {
   if (list.length === 0) return [];
   const up = upNow(state);
+  // The deck's step clip up now too (alpha.28): LIVE says while a screen has no first frame of it.
+  const clip = deckClipUp(state);
+  if (clip) up.add(`${clip.mediaId}@${String(clip.startedAt)}`);
   return list.filter((e) => up.has(`${e.mediaId}@${String(e.startedAt)}`));
 }
 
@@ -71,9 +75,18 @@ export function playingCannotNow(state: EngineState | null | undefined): Set<str
   );
 }
 
-/** The clip of a deck's step up now (alpha.28): RED stub. */
+/**
+ * The clip of the deck's step up now as it plays (alpha.28, the owner's "Measure, then show"): its file, when its step
+ * went up, and when the clip ends. Null when none plays: no deck, an editable one (its shapes move, no clip), one still
+ * being made, or a step shown still (come back to). Its screens say how ready it is in their reports
+ * (main/outputs/deck-clip-starting.ts); a slide's own videos say so themselves (render/no-picture.ts).
+ */
 export function deckClipUp(
-  _state: EngineState | null | undefined,
+  state: EngineState | null | undefined,
 ): { mediaId: string; startedAt: number; endsAt: number } | null {
-  return null;
+  const layer = state?.layers.slide;
+  if (!layer || layer.slide.deck?.preparing === true) return null;
+  const timing = stepTiming(layer);
+  if (!timing || timing.still) return null;
+  return { mediaId: timing.step.clipId, startedAt: timing.shownAt, endsAt: timing.endsAt };
 }

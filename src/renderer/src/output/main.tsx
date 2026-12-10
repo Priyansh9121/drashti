@@ -35,7 +35,7 @@ import { CanvasClip, OwnLayers } from '../render/canvas-clip';
 import { BlendRamps } from './BlendRamps';
 import { GeometryGrid } from './GeometryGrid';
 import { PictureFrame } from './PictureFrame';
-import { reportedVideos } from './report-videos';
+import { DECK_CLIP_SELECTOR, deckClipWaiting, reportedDeckClips, reportedVideos } from './report-videos';
 
 function IdentifyOverlay() {
   const identify = useOutput((s) => s.identify);
@@ -129,6 +129,16 @@ setSlowVideoTeller((slow) => {
   slowVideoNow = slow;
   reportNow();
 });
+/** A deck clip this page last reported had no first frame yet (alpha.28): it reports again as soon as one comes. */
+let deckClipWaitingNow = false;
+// So LIVE's "Starting on the screen …" goes as soon as this screen has the deck clip's first frame, not at the next
+// report (the owner's "Measure, then show"). A media element's events do not bubble: heard on their way down.
+const deckClipReady = (e: Event) => {
+  if (deckClipWaitingNow && e.target instanceof HTMLVideoElement && e.target.matches(DECK_CLIP_SELECTOR))
+    reportNow();
+};
+document.addEventListener('loadeddata', deckClipReady, true);
+document.addEventListener('canplay', deckClipReady, true);
 const late: number[] = [];
 
 /**
@@ -154,6 +164,9 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
           ),
         ),
       ].filter((n) => n !== '');
+      // The deck clips on it and how ready each is (alpha.28): LIVE says it is starting here while one has no frame.
+      const deckClips = reportedDeckClips(document.querySelectorAll<HTMLVideoElement>(DECK_CLIP_SELECTOR));
+      deckClipWaitingNow = deckClipWaiting(deckClips);
       // Its first painted frame: the start's last phase line (Sessions 31–36, PERF-1).
       void window.drashti.output
         .report({
@@ -166,6 +179,7 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
           slowVideo: slowVideoNow,
           // Measuring only (a-heartlog): Main logs them once for a page found behind its show.
           videos: reportedVideos(document.querySelectorAll('video')),
+          deckClips,
         })
         .catch(() => undefined);
     };

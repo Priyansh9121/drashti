@@ -415,6 +415,7 @@ import {
   videosIn,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
+import { deckClipsIn } from './outputs/deck-clip-starting';
 import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens-summary';
 import { keepsRestartingLine, keptLine, restartsWords } from './outputs/heartbeat-words';
 import {
@@ -8772,6 +8773,7 @@ function start(): void {
       firstPaint?: { rev?: unknown; wallAt?: unknown } | null;
       warmUp?: unknown;
       videos?: unknown;
+      deckClips?: unknown;
     } | null;
     // How its page's warm-up ended and how long it took, once per page (Session 58, WU-2).
     const warmUpEnd = warmUpEndOf(r?.warmUp);
@@ -8805,6 +8807,16 @@ function start(): void {
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
       heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
+      // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
+      // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
+      const deckClipLog = liveLines.deckClipsHeard(
+        screenId,
+        deckClipsIn(r.deckClips),
+        engine.current,
+        Date.now(),
+        screenWords().get(screenId) ?? screenId,
+      );
+      if (deckClipLog !== null) log.info(deckClipLog);
       // A large background losing frames there (s60-video4k3): checked by the manager, told on only as it changes.
       manager.reportSlowVideo(screenId, (raw as { slowVideo?: unknown } | null)?.slowVideo);
       // Reporting from a page loaded since it was given up on: it draws again.
@@ -9763,7 +9775,7 @@ function start(): void {
   // read as the operator window opens, and told again as one goes off. Two of one name told apart, "… (2)", as its
   // Stopped notice and Screens say it (S1-1, the review's S1).
   const nameOfScreen = (screenId: string) => screenWords().get(screenId);
-  const notOnList = () => hallWords.list(nameOfScreen);
+  const notOnList = () => liveLines.list(nameOfScreen);
   hallWordsChanged = () => {
     sendToOperator(IPC.media.notOnScreensChanged, notOnList());
   };
