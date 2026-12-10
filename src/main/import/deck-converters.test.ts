@@ -3,7 +3,13 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { type ConvertLimits, CONVERT_LIMITS, convertToPdf, findConverters } from './deck-converters';
+import {
+  type ConvertLimits,
+  CONVERT_LIMITS,
+  convertToPdf,
+  findConverters,
+  ownReadingOnly,
+} from './deck-converters';
 import { readPptx } from './pictures';
 import { makeTestPptx, type TestPptxSlide } from './testing/make-pptx';
 import { makeZip } from './testing/zip-writer';
@@ -359,5 +365,17 @@ describe('another app’s reasons', () => {
     expect(
       reasons.filter(({ reason }) => /PowerPoint|Keynote|\$\{name\}|appName|by hand/u.test(reason)),
     ).toEqual([]);
+  });
+});
+
+describe('which decks never open PowerPoint or Keynote at import (alpha.28)', () => {
+  it('is a .pptx on a Mac: Drashti draws and plays it itself', () => {
+    expect(ownReadingOnly('pptx', 'darwin')).toBe(true);
+  });
+  it('is not a .pptx on Windows, nor a .ppt or a Keynote file on a Mac (yet)', () => {
+    expect(ownReadingOnly('pptx', 'win32')).toBe(false);
+    expect(ownReadingOnly('ppt', 'darwin')).toBe(false);
+    expect(ownReadingOnly('key', 'darwin')).toBe(false);
+    expect(ownReadingOnly('pdf', 'darwin')).toBe(false);
   });
 });

@@ -61,6 +61,14 @@ export function convertersFor(
 }
 
 /** What to do when nothing here can save the file as PDF, said plainly. */
+/**
+ * alpha.28 (the owner, 10 Dec 2026: "any time ppt or pdf opens, no other apps should open"): whether a deck of this
+ * kind is drawn and played by Drashti's own reading only, with no PowerPoint or Keynote opened at import.
+ */
+export function ownReadingOnly(_source: PictureSource, _platform: NodeJS.Platform): boolean {
+  return false;
+}
+
 export function noConverterMessage(source: PictureSource): string {
   return source === 'key'
     ? 'This computer has no Keynote to turn this Keynote file into pictures. On a Mac, open it in Keynote and choose File > Export To > PDF…, then import the PDF.'
