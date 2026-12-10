@@ -362,7 +362,7 @@ describe('root-owned navigation and foundation rendering', () => {
         }),
       );
     const line =
-      /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool from the icons on the left\.<\/p>/u;
+      /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool above\.<\/p>/u;
     // Pro Mode starts with no tool open: the line, in the drawer.
     const closed = draw();
     expect(closed).toMatch(line);

@@ -95,10 +95,12 @@ test('the Chat section under LIVE: folded after Messages, then Send as the opera
 
   // Under LIVE, after Messages and before Timers, folded at the start.
   await expect(toggle(win)).toHaveAttribute('aria-expanded', 'false');
+  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it).
   const tops = await win.evaluate(() =>
-    ['tool-rail-messages', 'tool-rail-chat', 'tool-rail-timers'].map(
-      (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null,
-    ),
+    ['tool-rail-messages', 'tool-rail-chat', 'tool-rail-timers'].map((id) => {
+      const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return box ? Math.round(box.top) * 10_000 + Math.round(box.left) : null;
+    }),
   );
   expect(tops).not.toContain(null);
   expect((tops[0] ?? 0) < (tops[1] ?? 0) && (tops[1] ?? 0) < (tops[2] ?? 0), 'Messages, Chat, Timers').toBe(

@@ -123,9 +123,13 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   // the MIDI controller: folded at the start, then opened, its line and its button, which opens its window.
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
   await expect(win.getByTestId('more-tools')).toHaveCount(0);
+  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it).
   const order = await win.evaluate(
     (ids) =>
-      ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null),
+      ids.map((id) => {
+        const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        return box ? Math.round(box.top) * 10_000 + Math.round(box.left) : null;
+      }),
     ['tool-rail-lower-thirds', ...TOOLS.map((t) => `tool-rail-${t.section}`), 'tool-rail-midi'],
   );
   expect(order, 'every section there').not.toContain(null);

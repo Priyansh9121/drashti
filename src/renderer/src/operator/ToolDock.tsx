@@ -28,10 +28,8 @@ export interface ToolModalBoundary {
 }
 
 /**
- * The empty drawer's line, level with the rail's first row (alpha.27, ui-live11's audit: 2 to 4 px off it): the rail's
- * first tool is 32 px tall under its 4 px top (py-1), so the line is 32 px under 4 px; while the rail's steps show
- * (only then is its up step there) its first row is that step's 28 px strip at the top, so the line is 28 px at the top.
- * A least height, never a fixed one: in larger text the words still wrap below.
+ * The empty drawer's line, under the labelled tools since alpha.28's UI (Direction A; it was level with the icon rail's
+ * first row). A least height, never a fixed one: in larger text the words still wrap below.
  */
 export const EMPTY_LINE =
   'mt-1 flex min-h-8 items-center px-3 text-xs text-muted group-has-[[data-testid=tool-steps-up]]/dock:mt-0 group-has-[[data-testid=tool-steps-up]]/dock:min-h-7';
@@ -217,12 +215,23 @@ export function ToolDock({
           else controller.request(id, 'rail');
         }}
       />
-      <div className={`flex min-w-0 gap-1 ${standing ? 'min-h-0 flex-1' : ''}`}>
+      {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools above, the open one's panel under them, scrolling as one
+          box while LIVE stands: the grid of named tools is too tall to stay fixed above a panel that scrolls alone (it
+          left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). */}
+      <div
+        data-testid="tool-drawer-scroll"
+        data-live-whole-box=""
+        // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
+        role={drawerName === null ? undefined : 'group'}
+        aria-label={drawerName ?? undefined}
+        tabIndex={drawerName === null ? undefined : 0}
+        className={`flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
+      >
         <ToolRail
           eligible={eligible}
           selected={selected}
           roving={state.roving[state.mode]}
-          standing={standing}
+          standing={false}
           bodyId={bodyId}
           onFocusTool={controller.focus}
           onSelect={(id) => {
@@ -234,15 +243,9 @@ export function ToolDock({
             else triggers.current.delete(id);
           }}
         />
-        {/* The box Chat's messages scroll in while LIVE stands (live-stand.ts, wholeNeeds: what stands around it counts). */}
         <div
-          data-testid="tool-drawer-scroll"
-          data-live-whole-box=""
-          role={drawerName === null ? undefined : 'group'}
-          aria-label={drawerName ?? undefined}
-          tabIndex={drawerName === null ? undefined : 0}
-          // Its focus ring inside its own edge, as the empty panels' boxes: the column round it would cut one drawn out.
-          className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
+          data-testid="tool-drawer"
+          className="min-w-0 flex-1"
         >
           {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
             eligible.includes(id) ? (
@@ -266,7 +269,7 @@ export function ToolDock({
               rail's 4 px top, or its up step's 28 px when the steps show. */}
           {selected === null && (
             <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
-              Choose a tool from the icons on the left.
+              Choose a tool above.
             </p>
           )}
         </div>

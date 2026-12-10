@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { IconButton } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
+import { Tooltip } from '../ui/Tooltip';
 import { ChevronDown, ChevronUp } from '../ui/icons';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
@@ -211,35 +212,45 @@ export function ToolRail({
         // a drag on a trackpad and the arrow keys (reveal) still scroll it, and so do its two steps while it overflows with
         // room for them.
         // In its column it fills the dock's height as it did beside the drawer (its edge runs the whole way down).
-        className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]' : 'grow'}`}
+        className="grid shrink-0 grid-cols-2 gap-1 px-3 py-1 min-[1360px]:grid-cols-1"
         onKeyDown={keys}
       >
         {eligible.map((id) => {
           const tool = TOOL_BY_ID[id];
           const open = selected === id;
+          // Its tip says what pressing it does, as the icon rail's did; hidden from the accessibility tree (its name is
+          // the tool's name, its state aria-expanded).
           return (
-            <IconButton
+            <Tooltip
               key={id}
-              icon={tool.icon}
-              label={`${open ? 'Close' : 'Open'} ${tool.name} tool`}
-              aria-label={tool.name}
-              size="md"
-              variant={open ? 'secondary' : 'ghost'}
-              data-testid={`tool-rail-${id}`}
-              aria-expanded={open}
-              aria-controls={open ? bodyId(id) : undefined}
-              tabIndex={roving === id ? 0 : -1}
-              ref={(node) => {
-                if (node) triggers.current.set(id, node);
-                else triggers.current.delete(id);
-                registerTrigger(id, node);
-              }}
-              onFocus={(event) => {
-                onFocusTool(id);
-                reveal(event.currentTarget);
-              }}
-              onClick={() => onSelect(id)}
-            />
+              content={`${open ? 'Close' : 'Open'} ${tool.name} tool`}
+              side="top"
+              describes={false}
+            >
+              <Button
+                icon={tool.icon}
+                aria-label={tool.name}
+                size="sm"
+                variant={open ? 'secondary' : 'ghost'}
+                className="w-full min-w-0 justify-start"
+                data-testid={`tool-rail-${id}`}
+                aria-expanded={open}
+                aria-controls={open ? bodyId(id) : undefined}
+                tabIndex={roving === id ? 0 : -1}
+                ref={(node) => {
+                  if (node) triggers.current.set(id, node);
+                  else triggers.current.delete(id);
+                  registerTrigger(id, node);
+                }}
+                onFocus={(event) => {
+                  onFocusTool(id);
+                  reveal(event.currentTarget);
+                }}
+                onClick={() => onSelect(id)}
+              >
+                <span className="min-w-0 truncate">{tool.name}</span>
+              </Button>
+            </Tooltip>
           );
         })}
       </div>
