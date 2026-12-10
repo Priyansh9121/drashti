@@ -1289,10 +1289,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           {
             ffmpeg: ctx.ffmpeg ?? '',
             onAir,
-            // alpha.28: a still .pptx on a Mac is drawn by Drashti's own reading, PowerPoint and Keynote never opened.
+            // alpha.28: a still .pptx is drawn by Drashti's own reading, PowerPoint and Keynote never opened for it; on
+            // Windows PowerPoint (with no window) draws only the slides own reading cannot.
             noPictureConverter: async () =>
               ctx.converters !== 'stand-in' &&
-              (ownReadingOnly(source, process.platform) || (await pictureApps()).length === 0),
+              (source === 'pptx' ||
+                ownReadingOnly(source, process.platform) ||
+                (await pictureApps()).length === 0),
             signal: ctx.signal,
             slideCount: slides?.length,
             log: ctx.log && ((line) => ctx.log?.(line.startsWith('Deck: ') ? line : `Deck: ${line}`)),
