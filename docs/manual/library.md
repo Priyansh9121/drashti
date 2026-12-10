@@ -265,7 +265,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **×** removes it. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
 3. Choose **Preparation and export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
 4. Choose MP4, or WebM to keep transparency. Tick **Also add the clip to Media** if wanted.
-5. Press **Export clip…** and choose a new file with Save as…. The original is never replaced, even when you choose its name.
+5. Press **Export clip…** and choose a new file with Save as… The original is never replaced, even when you choose its name.
 6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; it keeps the accepted request across a restart too.
 7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check the source, chosen folder and free space, then export again.
 

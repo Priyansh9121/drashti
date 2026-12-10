@@ -75,7 +75,8 @@ describe('"What is this?" on the operator panels', () => {
 
   it('two or three plain sentences each, following exactly one passage of a shipped guide', () => {
     for (const [id, help] of Object.entries(PANEL_HELP)) {
-      const sentences = help.text.split(/(?<=[.:;])\s+(?=[A-Z“])/u).filter((s) => /[.]$/u.test(s.trim()));
+      // A sentence ends in a full stop, or on a menu name's "…" with none after it (the owner, 10 Dec 2026).
+      const sentences = help.text.split(/(?<=[.:;])\s+(?=[A-Z“])/u).filter((s) => /[.…]$/u.test(s.trim()));
       expect(sentences.length, `${id}: ${help.text}`).toBeGreaterThanOrEqual(2);
       expect(sentences.length, `${id}: ${help.text}`).toBeLessThanOrEqual(3);
       const found = passagesHolding(passages[help.doc] ?? [], help.guide);

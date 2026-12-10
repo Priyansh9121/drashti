@@ -252,7 +252,7 @@ describe('the QR code… window’s logo and Download… (Q60-28)', () => {
     const none = await t.service.slidePicture(LINK, true);
     expect(none).toEqual({
       ok: false,
-      message: 'The logo’s picture is not there now: choose it again with Choose a Picture….',
+      message: 'The logo’s picture is not there now: choose it again with Choose a Picture…',
     });
     expect(await t.service.download(LINK, { logo: true })).toEqual(none);
     await t.service.keepLogo('Placeholder logo.png', placeholderLogoPng());

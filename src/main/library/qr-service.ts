@@ -207,7 +207,7 @@ export class QrService {
     const logo = await this.logoBytes();
     return logo
       ? { logo }
-      : { message: 'The logo’s picture is not there now: choose it again with Choose a Picture….' };
+      : { message: 'The logo’s picture is not there now: choose it again with Choose a Picture…' };
   }
 
   /**

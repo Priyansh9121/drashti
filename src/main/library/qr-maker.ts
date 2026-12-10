@@ -28,7 +28,7 @@ export const QR_TOO_LONG = 'Those words cannot be made into a QR code: use fewer
 
 /** The logo's kept copy cannot be read. */
 export const QR_LOGO_UNREADABLE =
-  'The logo’s picture could not be read: choose it again with Choose a Picture….';
+  'The logo’s picture could not be read: choose it again with Choose a Picture…';
 
 /** The code was made, and a QR reader could not read it back: nothing is given. */
 export const QR_NOT_READ =

@@ -205,7 +205,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           <HardDrive size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
           It runs in the background at a gentle speed and waits while the stream is on air or recording. If
           the drive is not connected at the time, that backup is skipped and the status bar says so. A time
-          while Drashti is closed is not made up later. Restore one with File, Restore Library….
+          while Drashti is closed is not made up later. Restore one with File, Restore Library…
         </p>
         <Status view={view} now={now} />
         {problem && (

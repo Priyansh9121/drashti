@@ -120,7 +120,7 @@ function PacksForm({ status }: { status: ModelPacksStatus }) {
         {status.packs.length === 0 ? (
           <p className="text-sm text-muted" data-testid="model-packs-none">
             No pack is installed on this computer. Live captions keep the model chosen in File › Live
-            Captions….
+            Captions…
           </p>
         ) : (
           <ul className="space-y-3" aria-label="Installed packs" data-testid="model-packs-list">

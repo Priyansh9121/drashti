@@ -407,7 +407,7 @@ export function PresentationList({ platform }: { platform: string }) {
           </EmptyState>
         ) : presentations.length === 0 ? (
           <EmptyState icon={Upload} title="The library is empty" compact lamp className="flex-1">
-            Drag lyrics, presentations or media here, or use Import….
+            Drag lyrics, presentations or media here, or use Import…
           </EmptyState>
         ) : (
           <ul

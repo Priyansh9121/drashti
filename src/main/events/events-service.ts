@@ -526,7 +526,7 @@ export class EventsOut {
         this.sync();
         this.deps.log('warn', `Events out: ${host} answered 410 (gone); sending to it stopped`);
         this.deps.notice(
-          `Events out: ${host} said it is gone, so Drashti stopped sending to it. Turn it on again in File › Events Out….`,
+          `Events out: ${host} said it is gone, so Drashti stopped sending to it. Turn it on again in File › Events Out…`,
         );
         this.changed();
         return;

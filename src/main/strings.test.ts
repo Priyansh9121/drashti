@@ -10,7 +10,8 @@ import { MIDI_ACTION_NAMES } from '../shared/midi';
  * One name for each action, and the words as they are written (Sessions 31–36, DOC-2): the screens'
  * setup is "Set Up Screens…" everywhere (the menu, its buttons, its own title, the guides); a slide or
  * message that is up is "On the screens", never "On screens"; apostrophes are typographic (’), never
- * &apos; and never a straight one in words people read. Comments and log lines are not words people read.
+ * &apos; and never a straight one in words people read; a sentence that ends on a menu name's "…" has no
+ * full stop after it (alpha.28). Comments and log lines are not words people read.
  */
 
 const app = join(__dirname, '..', '..');
@@ -47,6 +48,9 @@ const guideLines = [
 
 /** Other names the screens' setup has had: only "Set Up Screens" (with "…" where it opens) stands. */
 const SETUP_NAMES = /setup wizard|set up (?:the )?screens|set up drashti/giu;
+
+/** A full stop after a menu name's "…" (not the first of three dots): the "…" ends the sentence by itself. */
+const STOP_AFTER_ELLIPSIS = /…\.(?!\.)/u;
 
 /**
  * Straight apostrophes that are not words people read, each named with why: the guides' own words, which
@@ -106,6 +110,23 @@ describe('one name for each action, and the words as written', () => {
         return words.some((w) => /\p{L}'\p{L}/u.test(w)) ? [`${where} a straight apostrophe`] : [];
       });
     });
+    expect(found).toEqual([]);
+  });
+
+  it('a sentence that ends on a menu name’s “…” has no full stop after it (Restore Library…, never Restore Library….)', () => {
+    // The owner, 10 Dec 2026 (alpha.28): "Choose File › Restore Library…", the "…" ends the sentence.
+    expect(STOP_AFTER_ELLIPSIS.test('Restore one with File, Restore Library….')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('Drop pictures here, or Import…. The one you choose')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('Restore one with File, Restore Library…')).toBe(false);
+    expect(STOP_AFTER_ELLIPSIS.test('Drop pictures here, or Import… The one you choose')).toBe(false);
+    const found = [
+      ...files(src).flatMap((path) =>
+        codeLines(path)
+          .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
+          .map(({ n }) => `${relative(src, path)}:${String(n)}`),
+      ),
+      ...guideLines.filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line)).map(({ where }) => where),
+    ];
     expect(found).toEqual([]);
   });
 

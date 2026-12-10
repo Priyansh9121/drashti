@@ -192,7 +192,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'QR code',
     doc: 'operator',
-    text: 'A slide with a large code that phones can scan, made on this computer with no internet, or the code saved as a picture. Press QR code…, paste a link or type words, check the code, then press Make the slide or Download….',
+    text: 'A slide with a large code that phones can scan, made on this computer with no internet, or the code saved as a picture. Press QR code…, paste a link or type words, check the code, then press Make the slide or Download…',
     guide: '**A QR-code slide.**',
   },
   midi: {

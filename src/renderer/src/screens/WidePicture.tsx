@@ -66,7 +66,7 @@ export function WidePicture({ group, onClose }: { group: ScreenGroupConfig; onCl
           The {group.screens.length} screens of this group, in its order from left to right, show one picture
           together, each overlapping the next. Over each overlap the picture fades out on one screen as it
           fades in on the other, so the wall shows it once, evenly lit. Line them up with each screen’s Adjust
-          the picture….
+          the picture…
         </p>
         <label className="flex items-center gap-2 text-sm">
           Overlap
