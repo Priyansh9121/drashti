@@ -310,4 +310,22 @@ export const ALPHA28_DESIGNS: readonly Alpha28Design[] = [
       font: 'Mukta',
     },
   },
+  // ---- Max ----
+  {
+    id: 'golden-streak',
+    name: 'Golden streak',
+    tier: 'max',
+    feel: 'elegant',
+    direction: 'left',
+    kind: 'wipe',
+    animation: 'lt28-golden-streak',
+    look: {
+      style: 'box',
+      band: '#0b0f1a',
+      bandOpacity: 0.94,
+      accent: '#f5c56b',
+      text: '#ffffff',
+      font: 'Montserrat',
+    },
+  },
 ];

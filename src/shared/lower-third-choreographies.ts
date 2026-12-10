@@ -1,4 +1,5 @@
 import type { AnimationFrame, Pose } from './lower-third-animations';
+import { MAX_LIGHTS, type MaxLightId } from './lower-third-max';
 import type { DesignMotionId } from './lower-third-design-motions';
 import { accentOf, type Css, hexAlpha } from './lower-third-motion-kit';
 import type { LowerThirdLook } from './lower-thirds';
@@ -42,6 +43,11 @@ export interface Choreography {
   inMs: number;
   outMs: number;
   flare?: FlareKind;
+  /**
+   * Max only: its light, rendered in Blender (lower-third-max.ts), laid over the panel where a light may play. Without
+   * it (a phone, no graphics chip, a clip not ready in time) its flare plays instead: its Pro version.
+   */
+  light?: MaxLightId;
   /** The design move before alpha.28 closest to it: what a phone page with older code plays. */
   nearest: DesignMotionId;
   /** Its frame `p` of the way in, or out (0 to 1, by time; the easing is its own), for so many units. */
@@ -789,6 +795,54 @@ const AARTI_SWEEP: Choreography = {
   idle: { periodMs: 9000, at: (turn) => idleFrame({ flare: glint(win(turn, 0.72, 0.92), false, 0.6) }) },
 };
 
+// ---- the Max tier: a choreography timed to its Blender light; without the light, its flare plays (its Pro version) --
+
+const STREAK = MAX_LIGHTS['golden-streak'];
+
+const GOLDEN_STREAK: Choreography = {
+  name: 'Shoot a streak of light along the top, open the panel behind it, raise the words',
+  tier: 'max',
+  unit: 'line',
+  inMs: STREAK.inMs,
+  outMs: STREAK.outMs,
+  flare: 'glint',
+  light: 'golden-streak',
+  nearest: 'design-draw-rise',
+  // The panel opens just behind the light's head, wherever the clip has it.
+  in: (p) => {
+    const h = STREAK.headIn(p);
+    return frame({
+      panel: pose(h > 0 ? 1 : 0, { clip: [0, 100 * (1 - h), 0, 0] }),
+      flare: glint(win(p, 0.05, 0.75)),
+      accent: (() => {
+        const w = win(p, 0.55, 0.9);
+        return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        const w = i === 0 ? win(p, 0.3, 0.8) : lineWindow(p, i - 1, 0.42, 0.08, 0.45);
+        return pose(clamp01(w / 0.3), { transform: [move(0, 145 * (1 - out3(w)))] });
+      },
+    });
+  },
+  // The light sweeps back and the panel closes behind it, the words already gone.
+  out: (p) => {
+    const h = STREAK.headOut(p);
+    return frame({
+      panel: pose(h > 0 ? 1 : 0, { clip: [0, 100 * (1 - h), 0, 0] }),
+      flare: glint(win(p, 0, 0.85), true),
+      accent: pose(1 - win(p, 0, 0.3)),
+      unit: () => {
+        const w = win(p, 0, 0.4);
+        return pose(1 - w, { transform: [move(0, -30 * in3(w))] });
+      },
+    });
+  },
+  idle: {
+    periodMs: STREAK.loopMs,
+    at: (turn) => idleFrame({ flare: glint(win(turn, 0.15, 0.65), false, 0.6) }),
+  },
+};
+
 // ---- the registry ------------------------------------------------------------------------------------------------
 
 /**
@@ -812,6 +866,7 @@ export const CHOREOGRAPHIES = {
   'lt28-edge-trace': EDGE_TRACE,
   'lt28-ticker-flip': TICKER_FLIP,
   'lt28-aarti-sweep': AARTI_SWEEP,
+  'lt28-golden-streak': GOLDEN_STREAK,
 } as const satisfies Record<string, Choreography>;
 
 export type ChoreographyId = keyof typeof CHOREOGRAPHIES;

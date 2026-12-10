@@ -12,6 +12,8 @@ import {
   REST,
 } from '../../../shared/lower-third-animations';
 import { flareCss } from '../../../shared/lower-third-choreographies';
+import { maxLightAllowed } from './max-light-allowed';
+import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max-light';
 import {
   type Css,
   DEFAULT_ACCENT,
@@ -108,6 +110,8 @@ interface PaintTargets {
   accent: HTMLElement | null;
   panel: HTMLElement | null;
   flare: HTMLElement | null;
+  /** A Max template's light clips (alpha.28): in, out and loop. */
+  light: HTMLVideoElement[];
   lines: PaintPart[];
   pieces: PaintPart[];
   piecesPerPanel: number;
@@ -135,6 +139,7 @@ function readPaintTargets(
     accent: designed ? band.querySelector<HTMLElement>('[data-lt-accent]') : null,
     panel: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel]') : null,
     flare: designed ? band.querySelector<HTMLElement>('[data-lt-flare]') : null,
+    light: designed ? Array.from(band.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]')) : [],
     lines: designed ? indexedParts(band, 'data-lt-design-line') : [],
     pieces,
     piecesPerPanel: pieces.filter(({ element }) => element.dataset['ltPanel'] === '0').length,
@@ -176,8 +181,27 @@ function paintFrame(targets: PaintTargets, animation: LowerThirdAnimation, frame
   for (const { element, index } of targets.units) paintLowerThirdPose(element.style, frame.unit(index));
 }
 
-/** Paint the band, words and background for the current engine frame. */
-function paintBand(
+/**
+ * Paint the band, words and background for the current engine frame, and a Max template's light (alpha.28): its clip
+ * for this part where one is ready, its flare (its Pro version) where none is. Held: the clip stands at its frame.
+ */
+function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: number, held = false): void {
+  paintBandParts(targets, drawing, t, now);
+  if (targets.light.length === 0) return;
+  const { phase, animation, units, shownAt } = drawing;
+  const light = animation.choreography?.light;
+  const clip = !light ? null : phase === 'in' || phase === 'out' ? phase : phase === 'still' ? 'loop' : null;
+  const ms = clip === 'loop' ? now - shownAt - animationLength(animation, 'in', units) : t;
+  const showing = light ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held) : false;
+  if (!light)
+    for (const video of targets.light) {
+      video.style.opacity = '0';
+      if (!video.paused) video.pause();
+    }
+  if (showing && targets.flare) targets.flare.style.opacity = '0';
+}
+
+function paintBandParts(
   targets: PaintTargets,
   { phase, animation, units, length, motion, shownAt }: Drawing,
   t: number,
@@ -236,6 +260,28 @@ function Shape({
     </div>
   );
 }
+
+/**
+ * A Max light's strip (1920 x 360) over its band: the band's width, and 2.4 times its height, centred on it, so its
+ * light may glow above and below it (tools/lt-blender/lt_common.py).
+ */
+const LIGHT_BOX: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  top: '50%',
+  height: '240%',
+  transform: 'translateY(-50%)',
+  pointerEvents: 'none',
+};
+const LIGHT_VIDEO: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'fill',
+  opacity: 0,
+};
 
 function designRule(look: LowerThirdLook, style: StyleDrawing, size: number): Css {
   const right = look.align === 'right';
@@ -356,7 +402,7 @@ export function LowerThirdView({
     if (!targets) return;
     // A design keeps its layout when it leaves with a different animation.
     if (designed && !composing) paintDesign(targets);
-    paintBand(targets, { phase, animation, units, length, motion, shownAt }, now - start, now);
+    paintBand(targets, { phase, animation, units, length, motion, shownAt }, now - start, now, held);
   });
   if (!shown || phase === 'gone') return null;
   const look = shown.look;
@@ -367,6 +413,9 @@ export function LowerThirdView({
   const motionPiecesCss = motionPieces(motion, look);
   // A choreography's flare, inside its panel (alpha.28): light or colour crossing it, or a frame round it.
   const flareKind = animationById(shown.animation).choreography?.flare;
+  // A Max template's light, over the panel (alpha.28): never in a thumbnail, nor where a light may not play.
+  const lightOf = animationById(shown.animation).choreography?.light;
+  const light = designed && frozenAt === undefined && lightOf && maxLightAllowed() ? lightOf : null;
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
@@ -417,6 +466,22 @@ export function LowerThirdView({
           ) : (
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
           ))}
+        {light && (
+          <div aria-hidden="true" data-lt-light={light} style={LIGHT_BOX}>
+            {LIGHT_CLIPS.map((clip) => (
+              <video
+                key={clip}
+                data-lt-light-clip={clip}
+                src={MAX_LIGHT_CLIPS[light][clip]}
+                muted
+                playsInline
+                preload="auto"
+                loop={clip === 'loop'}
+                style={LIGHT_VIDEO}
+              />
+            ))}
+          </div>
+        )}
         {accent && <div aria-hidden="true" data-lt-accent="" style={accent} />}
         {pieces.map((line, i) => {
           const text = line.map((p) => p.text).join('');
