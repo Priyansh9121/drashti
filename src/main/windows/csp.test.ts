@@ -148,12 +148,29 @@ describe('page security policies', () => {
   // over a plain backdrop, so the page fetches nothing and shows no media.
   // alpha.22: the library's pictures as images only (the hall's wallpaper behind its preview), never a video or a
   // sound: Live behind it is a still the main process sends (main/lower-thirds/studio-live.ts).
-  it('lower-thirds.html (the Lower Thirds studio): app scripts only, no fetching, the library only as pictures, no media', () => {
-    const policy = policyOf(readFileSync(join(RENDERER, 'lower-thirds.html'), 'utf8'));
+  // alpha.28 (the lead, 10 Dec 2026): media from the app's own files only ('self'), so its preview plays a Max
+  // template's Blender light as the screens do; no blob:, data:, drashti-media: or remote media, nothing else loosened.
+  it('lower-thirds.html (the Lower Thirds studio): app scripts only, no fetching, the library only as pictures, only its own media', () => {
+    const html = readFileSync(join(RENDERER, 'lower-thirds.html'), 'utf8');
+    const policy = policyOf(html);
+    expect([...policy.keys()]).toEqual([
+      'default-src',
+      'script-src',
+      'style-src',
+      'img-src',
+      'font-src',
+      'media-src',
+      'connect-src',
+      'object-src',
+      'base-uri',
+      'form-action',
+    ]);
     expect(policy.get('default-src')).toEqual(["'self'"]);
     expect(policy.get('script-src')).toEqual(["'self'"]);
+    expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(policy.get('font-src')).toEqual(["'self'", 'data:']);
     expect(policy.get('connect-src')).toEqual(["'self'"]);
-    expect(policy.get('media-src')).toEqual(["'none'"]);
+    expect(policy.get('media-src')).toEqual(["'self'"]);
     expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'drashti-media:']);
     expect(policy.get('object-src')).toEqual(["'none'"]);
     expect(policy.get('base-uri')).toEqual(["'none'"]);
