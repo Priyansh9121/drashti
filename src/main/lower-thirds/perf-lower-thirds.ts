@@ -142,10 +142,9 @@ async function everyRow(): Promise<Played[]> {
     // alpha.17's designs (each a design's move: the studio's own ten templates are measured row by row above).
     ...LOWER_THIRD_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds')),
     ...more.MORE_LOWER_THIRD_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
-    // alpha.28's Standard and Pro templates (their choreographies' own in, idle and out).
-    ...alpha28.ALPHA28_DESIGNS.filter((d) => d.tier !== 'max').flatMap((d) =>
-      template(d.id, 'lower-thirds-more'),
-    ),
+    // alpha.28's templates (their choreographies' own in, idle and out). A Max one plays its Blender light where the
+    // computer has a graphics chip, and its Pro version where it has none (render/max-light-allowed.ts).
+    ...alpha28.ALPHA28_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
   ];
 }
 

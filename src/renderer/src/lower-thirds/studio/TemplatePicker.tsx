@@ -10,7 +10,8 @@ import {
 import { Button, IconButton } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Dialog } from '../../ui/Dialog';
-import { LayoutTemplate, Star } from '../../ui/icons';
+import { LayoutTemplate, Play, Star } from '../../ui/icons';
+import { motionOff } from '../../ui/motion';
 import { usePersistentState } from '../../ui/persist';
 import { FindBox } from './FindBox';
 import { makeNew } from './studio-store';
@@ -73,10 +74,15 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
   }
 }
 
-const TemplateTile = memo(function TemplateTile({
+/**
+ * A template in the gallery. Hovered or focused, it plays once; under Reduce motion (the lead, 10 Dec 2026) it stays
+ * on its settled frame, and its small Play preview button plays it on demand.
+ */
+export const TemplateTile = memo(function TemplateTile({
   template,
   active,
   favourite,
+  reduce,
   onPlay,
   onStop,
   onChoose,
@@ -85,6 +91,8 @@ const TemplateTile = memo(function TemplateTile({
   template: LowerThirdTemplate;
   active: boolean;
   favourite: boolean;
+  /** Reduce motion (the system's, or Motion: Off): a hover shows its settled frame. */
+  reduce: boolean;
   onPlay: (id: string) => void;
   onStop: (id: string) => void;
   onChoose: (template: LowerThirdTemplate) => void;
@@ -106,7 +114,7 @@ const TemplateTile = memo(function TemplateTile({
     <li
       className="flex min-w-0 flex-col rounded-lg border border-field bg-panel-2 hover:border-accent"
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'touch') onPlay(id);
+        if (event.pointerType !== 'touch' && !reduce) onPlay(id);
       }}
       onPointerLeave={() => {
         onStop(id);
@@ -130,7 +138,7 @@ const TemplateTile = memo(function TemplateTile({
         data-speed={speed}
         aria-description={description}
         onFocus={(event) => {
-          if (event.currentTarget.matches(':focus-visible')) onPlay(id);
+          if (!reduce && event.currentTarget.matches(':focus-visible')) onPlay(id);
         }}
         onClick={() => {
           onChoose(template);
@@ -158,6 +166,19 @@ const TemplateTile = memo(function TemplateTile({
         >
           {name}
         </label>
+        {reduce && (
+          <IconButton
+            icon={Play}
+            label={'Play preview of ' + name}
+            variant="secondary"
+            size="sm"
+            tooltipSide="bottom"
+            className="shrink-0"
+            onClick={() => {
+              onPlay(id);
+            }}
+          />
+        )}
         <IconButton
           icon={Star}
           label={'Favourite ' + name}
@@ -191,6 +212,7 @@ function Gallery({
   const [collection, setCollection] = useState<Collection>('best');
   const [query, setQuery] = useState('');
   const [playing, setPlaying] = useState<string | null>(null);
+  const reduce = motionOff();
   const favouritesButton = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const finding = useRef<HTMLDivElement>(null);
@@ -308,6 +330,7 @@ function Gallery({
                 template={template}
                 active={playing === template.id}
                 favourite={favourites.includes(template.id)}
+                reduce={reduce}
                 onPlay={setPlaying}
                 onStop={stop}
                 onChoose={onChoose}

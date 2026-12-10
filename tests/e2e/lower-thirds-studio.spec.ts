@@ -436,6 +436,44 @@ test('a template pressed and let go on is chosen, its picker closing, even when 
   await app.close();
 });
 
+test('under Reduce motion a hovered template stays on its settled frame, and its Play preview button plays it (the lead, 10 Dec 2026)', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  await sizeStudio(app, studio, CI_WINDOW);
+  await studio.emulateMedia({ reducedMotion: 'reduce' });
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  await studio.getByTestId('studio-templates').click();
+  const tile = picker.getByRole('button', { name: 'News band', exact: true });
+  const preview = tile.locator('[data-template-preview]');
+  // Marked if it starts coming in before Play preview is pressed.
+  await tile.evaluate((el) => {
+    const button = el as HTMLElement;
+    const observer = new MutationObserver(() => {
+      if (button.dataset['played'] === undefined && button.querySelector('[data-lt-phase="in"]'))
+        button.dataset['playedOnHover'] = '';
+    });
+    observer.observe(button, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-lt-phase'],
+    });
+  });
+  await tile.hover();
+  await expect(tile.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still');
+  const play = picker.getByRole('button', { name: 'Play preview of News band' });
+  await play.hover();
+  await expect(preview).not.toHaveAttribute('data-preview-playing', 'true');
+  await tile.evaluate((el) => {
+    (el as HTMLElement).dataset['played'] = '';
+  });
+  await play.click();
+  await expect(preview).toHaveAttribute('data-preview-playing', 'true');
+  await expect(tile.locator('[data-lt-phase="in"]')).toHaveCount(1);
+  await expect(tile).not.toHaveAttribute('data-played-on-hover');
+  await app.close();
+});
+
 test('one search box where an animation is chosen: it finds the ways in and out together by plain words, its quick words put their word in the box, Esc empties it, nothing found has a way back, the keyboard goes from the box into the lists; Templates has the same one box, its filters folded into words; all at CI’s 1024 × 645', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
