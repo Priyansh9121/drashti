@@ -17,26 +17,27 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## 1.0.0-alpha.27 (10 Dec 2026)
 
 - Not yet tried on real show hardware; please test before a live event.
-- Playlists: View shows a list, grid or cards; Add a video… adds from the Library or imports; drops go to the open playlist or folder (a new one takes the next).
-- Pro Mode: ⋯ › Crossfade… blends a video into the next; Cmd/Ctrl+Enter starts the ready manual video cue; deleting a video's row drops it from the Library if unused, with Undo (your file stays).
+- Playlists: View shows a list, grid or cards; Add a video… takes from the Library or imports; drops go to the open playlist or folder.
+- Pro Mode: ⋯ › Crossfade… blends a video into the next; Cmd/Ctrl+Enter starts the ready manual cue; a deleted video row leaves the Library if unused, with Undo (your file stays).
 - Audio rows trim into an M4A copy, with Undo, Reset and Export.
-- LIVE: Back and Next centred under the picture, next-up between them; time bars in one row; zoom buttons on Oops's line; icons under it open one tool at a time.
-- Along the bottom, every button shows its name at every width. Put it back and the Undo line go after 10 s, held while pointed at.
-- Back and Forward 15 s wait for the last jump to end; then a video ahead waits or eases, never in slow motion, and one of 1080p or less behind catches up faster (4K by changing speed). A looping 4K video no longer stands still each time it starts again.
-- Picture in Picture is one panel under LIVE: pick what to show small, press Show on the screens, then move, resize, swap or take off the box. Its button is in the top bar (Ready? moved to Tools) and along the bottom; while practising, it and Lower Thirds leave the screens alone.
-- Practice and Simple Mode ask before closing a Lower Thirds studio with unsaved changes, and say why it closed. Messages and Timers have their own windows; closing them clears nothing.
-- Chat: delete a message for everyone (the operator any, a person their own); every message, deleted or cleared, stays in a daily text log on this computer (Chat logs).
-- Sabha flow (Pro Mode): edit, add and remove list items with Undo, kept over a restart, shown on phones; the PDF stays.
-- Stage layouts have their own background (colour, picture or video) and timers.
-- Phones and tablets pair as cameras (Pro Mode, over HTTPS) and join the hall's Wi-Fi by QR code; a Sony FS700 joins by wireless link and USB capture.
+- LIVE: Back and Next centred under the picture, next-up between them; time bars in one row; icons below open one tool at a time.
+- Along the bottom, every button shows its name, and its icon from 1280 px. Put it back and Undo go after 10 s, held while pointed at.
+- Back and Forward 15 s wait for the last jump; a video ahead then waits or eases, never in slow motion, and one behind catches up faster. A looping 4K video no longer stops at each start.
+- Picture in Picture: one panel under LIVE; pick what to show small, press Show, then move, resize, swap or take it off. Its button is in the top bar (Ready? moved to Tools) and along the bottom; Practice keeps it and Lower Thirds off the screens.
+- Hall screens: a lower third moves up clear of messages, a corner timer above it; messages dropped at one height stack. A slow background shows the Wallpaper, not black; a deck's first clip starts in step.
+- Practice and Simple Mode ask before closing a Lower Thirds studio with unsaved changes. Messages and Timers have their own windows; closing them clears nothing.
+- Chat: delete a message for everyone (the operator any, a person their own); every message, even deleted, stays in a daily log on this computer.
+- Sabha flow (Pro Mode): edit, add and remove items with Undo, kept over a restart, shown on phones.
+- Stage layouts have their own background and timers.
+- Phones and tablets pair as cameras (Pro Mode, HTTPS) and join the hall's Wi-Fi by QR code; a Sony FS700 joins by wireless link and USB capture.
 - Appearances: rounded panels, a pure White, a slow light on moving ones. The Library starts hidden; dividers are wider.
-- The operator window is far lighter with long lists, big libraries and imports, and first drawings no longer stutter; silent videos (most motion backgrounds) use far less of the computer.
-- A stream that fails to start is retried; its sound stays in step on a busy computer; End stream lets the places get its last seconds first.
-- UI fixes: buttons and empty pages line up; Stream's and Phones' ? are in their panels.
-- Removed: phone announcements and the ticker (F7 does nothing; their phones and printed posters stop working, Remote and Stage stay paired), Show a Window, Show a Stream Link, A window in Picture in Picture; a Mac no longer asks for Screen Recording.
+- The operator window is far lighter with big lists, libraries and imports, and no longer stutters at first; silent videos (most motion backgrounds) use far less of the computer.
+- A failed stream start is retried; its sound stays in step on a busy computer; End stream sends its last seconds first.
+- UI fixes: buttons and empty pages line up; Stream's and Phones' ? are in their panels; lists stay still under a drag; Set Up Screens keeps Back and Next in place; Go live… stays in view in a small window; screen readers reach Chat's Delete and Stage's Full screen.
+- Removed: phone announcements and the ticker (F7 does nothing; their phones and posters stop working, Remote and Stage stay paired), Show a Window, Show a Stream Link, A window in Picture in Picture; a Mac no longer asks for Screen Recording.
 - Safer: restores, folder imports, pairing, stream addresses and imported paths are checked more strictly.
-- Known issue: on a slower computer a video can stand still about a second after a 15-second jump, then play a little fast until back in step. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is still unsettled.
-- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run on briefly once hidden; with one display, if a show screen covers Drashti's window at start, the opening's sound can stay silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer, two screens showing the same 4K video can be a moment apart after a jump, until the slower one catches up.
+- Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
+- Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden; with one display, a show screen covering Drashti's window at start can leave the opening silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.
 - Known issue: Remote and Stage phones use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
 - The alpha.25 backup (drashti.sqlite.v94.bak, unchanged) may still hold a stream key once saved in an address.
 
