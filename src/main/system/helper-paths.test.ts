@@ -268,6 +268,7 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     // The system's helpers (macOS's, Linux's and Windows', with or without .exe).
     const helpers = [
       ['pgrep', 'lsappinfo', 'osascript', 'open', 'ps', 'scutil', 'codesign', 'ioreg', 'sw_vers', 'defaults'],
+      ['qlmanage', 'nice'],
       ['security', 'launchctl', 'kill', 'pkill', 'killall', 'lsof', 'sysctl', 'diskutil', 'hdiutil', 'ditto'],
       [
         'xdg-open',
