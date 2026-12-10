@@ -31,8 +31,7 @@ export interface ToolModalBoundary {
  * The empty drawer's line, under the labelled tools since alpha.28's UI (Direction A; it was level with the icon rail's
  * first row). A least height, never a fixed one: in larger text the words still wrap below.
  */
-export const EMPTY_LINE =
-  'mt-1 flex min-h-8 items-center px-3 text-xs text-muted group-has-[[data-testid=tool-steps-up]]/dock:mt-0 group-has-[[data-testid=tool-steps-up]]/dock:min-h-7';
+export const EMPTY_LINE = 'mt-1 flex min-h-8 items-center px-3 text-xs text-muted';
 
 /**
  * The tool drawer's name as a Tab stop of its own, while LIVE stands (it is the box that scrolls then): the open
@@ -231,7 +230,6 @@ export function ToolDock({
           eligible={eligible}
           selected={selected}
           roving={state.roving[state.mode]}
-          standing={false}
           bodyId={bodyId}
           onFocusTool={controller.focus}
           onSelect={(id) => {
@@ -243,10 +241,7 @@ export function ToolDock({
             else triggers.current.delete(id);
           }}
         />
-        <div
-          data-testid="tool-drawer"
-          className="min-w-0 flex-1"
-        >
+        <div data-testid="tool-drawer" className="min-w-0 flex-1">
           {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
             eligible.includes(id) ? (
               <ToolSlot
@@ -265,8 +260,7 @@ export function ToolDock({
           )}
           {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review of 8
               Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes it.
-              Level with the rail's first row (ui-live11's audit: 2 to 4 px off it): its first tool's 32 px below the
-              rail's 4 px top, or its up step's 28 px when the steps show. */}
+              Just under the tools (alpha.28, a27-drawer-line). */}
           {selected === null && (
             <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
               Choose a tool above.

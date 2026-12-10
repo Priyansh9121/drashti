@@ -361,24 +361,14 @@ describe('root-owned navigation and foundation rendering', () => {
           renderTool: (id) => createElement('p', {}, TOOL_BY_ID[id].name),
         }),
       );
-    const line =
-      /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool above\.<\/p>/u;
+    const line = /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool above\.<\/p>/u;
     // Pro Mode starts with no tool open: the line, in the drawer.
     const closed = draw();
     expect(closed).toMatch(line);
-    // Level with the rail's first row (alpha.27, ui-live11): its first tool's, or its up step's while the steps show;
-    // a27-drawer-line.spec.ts measures it.
+    // Just under the tools (alpha.28, ui29 P4); a27-drawer-line.spec.ts measures it.
     expect(closed).toContain(`class="${EMPTY_LINE}" data-testid="tool-drawer-empty"`);
     expect(closed).toMatch(/data-testid="tool-dock" class="group\/dock /u);
-    expect(EMPTY_LINE.split(' ')).toEqual(
-      expect.arrayContaining([
-        'mt-1',
-        'min-h-8',
-        'items-center',
-        'group-has-[[data-testid=tool-steps-up]]/dock:mt-0',
-        'group-has-[[data-testid=tool-steps-up]]/dock:min-h-7',
-      ]),
-    );
+    expect(EMPTY_LINE.split(' ')).toEqual(expect.arrayContaining(['mt-1', 'min-h-8', 'items-center']));
     expect(closed.indexOf('tool-drawer-empty')).toBeGreaterThan(
       closed.indexOf('data-testid="tool-drawer-scroll"'),
     );
