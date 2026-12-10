@@ -221,6 +221,16 @@ export interface HeardOptions {
    * their order when it holds every one of them or none; when it holds some, which ones can't be told, and that is said.
    */
   lost?: readonly { at: number; durationMs: number; bands: readonly number[] }[];
+  /**
+   * The engine moment the stream was asked to go live (ms): its recording can't begin before it. Given, a recording
+   * that holds fewer crossfades than asked may be cut short (S5 on CI's Windows under the full suite, trial6 244 and
+   * trial7 255: x264 11-13 s behind when the stream ended, so its last seconds and round 3's fade were never encoded).
+   * Its latest fades whose window ends past the recording's end are then passed over (`pastEnd`); the rest are read in
+   * order as before. Never a fade whose window lies inside the recording, and never when the fades read that way would
+   * begin the recording before going live or disagree on when it began (a fade missing earlier, its stretch taken by a
+   * later one): then the count is said, with why.
+   */
+  liveAskedAt?: number;
 }
 
 /** A window is read only at this share of the level its sound's gain gives, or more: none of it silent to speak of. */
@@ -232,11 +242,72 @@ const RUN_WINDOWS = 10;
 /** Runs this close (s) are one crossfade's: a sound silent for a moment in its fade splits it in two. */
 const JOIN_S = 1.5;
 
-/** Each fade's two sounds where they were heard, against their clocks; or why the recording can't say. */
+/** A recording begins no earlier than this before the stream was asked to go live (ms): its sound's own latency. */
+const BEFORE_LIVE_MS = 1000;
+/** The fades read from one recording agree on when it began within this (ms): one recording, one clock. */
+const ONE_CLOCK_MS = 1000;
+
+/**
+ * Each fade's two sounds where they were heard, against their clocks; or why the recording can't say. With
+ * `liveAskedAt`, the fades past the end of a recording cut short are passed over, said in `pastEnd`.
+ */
 export function heardFades(
   readings: readonly Reading[],
   fades: readonly FadeInput[],
   options: HeardOptions = {},
+): { fades: HeardFade[]; pastEnd: { at: number; durationMs: number }[] } | { error: string } {
+  const read = heardAll(readings, fades, options);
+  if (!('error' in read)) return { ...read, pastEnd: [] };
+  const live = options.liveAskedAt;
+  if (live === undefined || !read.error.startsWith('the recording shows ')) return read;
+  // A recording cut short holds the fades up to its end: pass over the latest, one moment at a time, until the rest
+  // are each heard once, in order.
+  const moments = [
+    ...new Set([...fades, ...(options.unasked ?? []), ...(options.lost ?? [])].map((f) => f.at)),
+  ].sort((a, b) => b - a);
+  for (const cut of moments) {
+    const kept = fades.filter((f) => f.at < cut);
+    if (kept.length === 0) break;
+    const before = <T extends { at: number }>(list: readonly T[] | undefined) =>
+      list?.filter((f) => f.at < cut);
+    const rest = heardAll(readings, kept, {
+      ...options,
+      unasked: before(options.unasked),
+      lost: before(options.lost),
+    });
+    if ('error' in rest) continue;
+    const passed = [...fades, ...(options.unasked ?? []), ...(options.lost ?? [])].filter((f) => f.at >= cut);
+    const without = `${read.error}: read without the last ${passed.length === 1 ? 'fade' : `${String(passed.length)} fades`}`;
+    const s = (ms: number) => (ms / 1000).toFixed(1);
+    const begins = rest.fades.map((f) => f.anchor.firstSampleAt);
+    const first = Math.min(...begins),
+      last = Math.max(...begins);
+    if (first < live - BEFORE_LIVE_MS)
+      return {
+        error: `${without}, the recording would begin ${s(live - first)} s before the stream was asked to go live`,
+      };
+    if (last - first > ONE_CLOCK_MS)
+      return { error: `${without}, its fades disagree by ${s(last - first)} s on when the recording began` };
+    // Its end on the engine's clock, from the latest beginning they read (the later the end, the more fades fit).
+    const end = last + ((readings.at(-1)?.t ?? 0) + NEXT_S) * 1000;
+    const inside = passed.find((f) => f.at + f.durationMs <= end);
+    if (inside)
+      return {
+        error: `${read.error}: the fade at ${s(inside.at - live)} s after the stream was asked to go live lies inside the recording, which ends at ${s(end - live)} s`,
+      };
+    return {
+      fades: rest.fades,
+      pastEnd: fades.filter((f) => f.at >= cut).map((f) => ({ at: f.at, durationMs: f.durationMs })),
+    };
+  }
+  return read;
+}
+
+/** Every fade asked, each heard once in its order (with those passed over); or why the recording can't say. */
+function heardAll(
+  readings: readonly Reading[],
+  fades: readonly FadeInput[],
+  options: HeardOptions,
 ): { fades: HeardFade[] } | { error: string } {
   const readable = options.readable ?? 0.05,
     minGain = options.minGain ?? 0.1,
