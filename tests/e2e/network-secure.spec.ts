@@ -27,11 +27,15 @@ test('a Remote pairs at the secure address: its page and feed over HTTPS and WSS
 
   await panel.getByTestId('pair-name').fill('Placeholder phone');
   await panel.getByTestId('pair-remote').click();
-  await expect
-    .poll(async () => (await status()).secure?.state, { message: 'the secure address opens' })
-    .toBe('on');
-  const now = await status();
   const securePort = port + 1;
+  // The code waits the moment the secure address takes to open, then shows at it.
+  await expect
+    .poll(async () => (await status()).pairing?.url ?? '', {
+      message: 'the code shows at the secure address',
+    })
+    .toMatch(new RegExp(`^https://[^/]+:${securePort}/pair#c=\\d{6}$`, 'u'));
+  const now = await status();
+  expect(now.secure?.state).toBe('on');
   expect(now.secure?.port).toBe(securePort);
   expect(now.pairing?.url).toMatch(new RegExp(`^https://[^/]+:${securePort}/pair#c=\\d{6}$`, 'u'));
   // The panel: the secure address first, the words of what is secure, and the first time's guide with its fingerprint.

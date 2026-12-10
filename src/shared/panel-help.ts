@@ -151,7 +151,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'Phones and tablets',
     doc: 'operator',
-    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected; they connect without encryption, so pair them only on a Wi-Fi that visitors do not join. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
+    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected. Remote and Stage phones pair at Drashti’s secure address once each trusts its certificate (First time on this phone?, under the pairing QR code); the others connect without encryption, so keep them on a Wi-Fi that visitors do not join. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
     guide: '**Phones** (if a phone remote or a stage tablet is used)',
   },
   statusbar: {

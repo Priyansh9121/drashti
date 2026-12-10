@@ -67,6 +67,16 @@ export function OnOff({ status }: { status: NetworkStatus }) {
   const [port, setPort] = useState(String(status.port));
   const notEncryptedId = useId();
   const listening = status.state === 'listening';
+  // alpha.28: while a Remote or Stage pairing will be secure (its address opens at the first one), the secure lines
+  // are there from the moment Phones listens: nothing above a new pairing code grows as the address opens (the
+  // browser's scroll anchoring would then move the code from where Phones brought it).
+  const secureState = status.secure?.state;
+  const secureLines =
+    listening && (secureState === 'waiting' || secureState === 'starting' || secureState === 'on');
+  const firstHost = /^https?:\/\/([^/:]+)/u.exec(status.addresses[0] ?? '')?.[1];
+  const secureAddress =
+    status.secure?.address ??
+    (secureLines && status.secure && firstHost ? `https://${firstHost}:${String(status.secure.port)}` : null);
   return (
     <section className="space-y-3">
       <Toggle
@@ -85,7 +95,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
             <p className="text-fg">On. On a phone connected to this computer’s Wi-Fi, open:</p>
             <ul className="space-y-0.5" data-testid="network-addresses">
               {[
-                ...(status.secure?.address ? [status.secure.address] : []),
+                ...(secureAddress ? [secureAddress] : []),
                 ...status.addresses,
                 ...(status.localName ? [status.localName] : []),
               ].map((a) => (
@@ -109,9 +119,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
       {/* Security NET-1 (alpha.27, option D; the words are the owner's to confirm): always there, on or
           off, and said with the switch. Not a live region: the state line above is the one that changes. */}
       <Notice tone="info" role="none" data-testid="network-not-encrypted">
-        <span id={notEncryptedId}>
-          {listening && status.secure?.state === 'on' ? SECURE_ON : NOT_ENCRYPTED}
-        </span>
+        <span id={notEncryptedId}>{secureLines ? SECURE_ON : NOT_ENCRYPTED}</span>
       </Notice>
       {listening && (status.secure?.state === 'unavailable' || status.secure?.state === 'failed') && (
         <Notice tone="warning" data-testid="network-secure-problem">

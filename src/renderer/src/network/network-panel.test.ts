@@ -83,6 +83,28 @@ describe('alpha.28: with the secure address on, the panel says what is secure an
     expect(markup.indexOf('https://192.0.2.1:8081')).toBeLessThan(markup.indexOf('http://192.0.2.1:8080'));
   });
 
+  it('before the first Remote or Stage pairing opens the secure address, already shows its lines (nothing grows then)', () => {
+    for (const state of ['waiting', 'starting'] as const) {
+      const markup = render({
+        ...LISTENING,
+        secure: {
+          state,
+          port: 8081,
+          address: null,
+          trustUrl: null,
+          authority: null,
+          fingerprint: null,
+          message: null,
+        },
+      });
+      expect(markup, state).toContain(SECURE_ON);
+      expect(markup.indexOf('https://192.0.2.1:8081'), state).toBeGreaterThan(-1);
+      expect(markup.indexOf('https://192.0.2.1:8081'), state).toBeLessThan(
+        markup.indexOf('http://192.0.2.1:8080'),
+      );
+    }
+  });
+
   it('says why when the secure address is not there, and keeps the alpha.27 words', () => {
     const markup = render({
       ...LISTENING,
