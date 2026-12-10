@@ -3,6 +3,7 @@ import { type OpeningPlan, OPENING_TIMES, OPENING_ZOOM } from '../../../shared/o
 import { cx } from '../ui/cx';
 import { LitLamp } from '../ui/Mark';
 import type { OpeningFrame } from './opening-figures';
+import { type OpeningClip, type OpeningPath, openingPath, wantsMotion } from './opening-path';
 import { photoWait } from './opening-order';
 import { openingSound, type OpeningSoundPlayer } from './opening-sound';
 
@@ -17,6 +18,12 @@ import { openingSound, type OpeningSoundPlayer } from './opening-sound';
  * The photo and sound prepare together after the hall screens' hold. They can prepare while the operator window
  * starts underneath (OpeningAtStart.tsx). Once visible, the compositor runs the opacity and transform tracks on one
  * frame. Changing the motion setting cancels the zoom without moving the end of the fade.
+ *
+ * With Drashti's default photo, its push-in (alpha.28, the owner's pick of 10 Dec 2026): a two-second clip made from
+ * the photo (a 2.5D push-in, its first frame the photo exactly) plays in the photo's place, fading in and out as the
+ * photo does, its own frames moving it. Asked for only with motion on as it prepares (opening-path.ts): still, it is
+ * never asked for. It must be ready to play when the photo is, or it is today's still photo instead. Changing the
+ * motion setting stops it on its first frame, the whole photo, as the zoom is cancelled.
  */
 
 /** The longest an unreadable photo can hold up the opening, once nothing else holds it (opening-order.ts). */
@@ -31,7 +38,7 @@ const token = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease';
 
 /** Every part's Web Animation (the caller gives them all one start time, in the same task); the last ends it. */
-function animate(root: HTMLElement, still: boolean) {
+function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
   const out: Animation[] = [];
   let zoom: Animation | undefined;
   // Each held at its first frame until it starts and at its last after.
@@ -42,12 +49,16 @@ function animate(root: HTMLElement, still: boolean) {
   };
   const t = OPENING_TIMES;
   const photo = root.querySelector<HTMLElement>('[data-opening-photo]');
+  const clip = path === 'motion' ? root.querySelector<HTMLVideoElement>('[data-opening-clip]') : null;
   const lamp = root.querySelector<HTMLElement>('[data-opening-lamp]');
-  if (photo) {
+  if (clip) {
+    // The push-in: the clip in from the dark, its own frames moving it (the photo stays hidden beneath it).
+    run(clip, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
+  } else if (photo) {
     // In from the dark: a plain fade when still.
     run(photo, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
     // Zooming gently the whole two seconds, from a little closer to the whole photo (the owner, 5 Nov 2026).
-    if (!still) {
+    if (path === 'zoom') {
       photo.style.transformOrigin = ORIGIN;
       zoom = run(
         photo,
@@ -67,7 +78,13 @@ function animate(root: HTMLElement, still: boolean) {
     t.fadeOut.length,
     token('--ease-in-out'),
   );
-  return { out, fade, zoom };
+  // Played from its first frame with the fades; should the window refuse to play it, it stays on that frame, the photo.
+  if (clip)
+    void clip.play().catch(() => {
+      clip.pause();
+      clip.currentTime = 0;
+    });
+  return { out, fade, zoom, clip };
 }
 
 export function OpeningPlayer({
@@ -102,22 +119,45 @@ export function OpeningPlayer({
   const framed = useRef(onFrame);
   const motion = useRef(still);
   const zoom = useRef<Animation | undefined>(undefined);
-  useLayoutEffect(() => {
-    done.current = onDone;
-    framed.current = onFrame;
-    motion.current = still;
-    if (still) {
-      zoom.current?.cancel();
-      ref.current?.querySelector('[data-opening-lamp]')?.removeAttribute('data-lighting');
-    }
-  });
-  const { photo, sound: soundUrl } = plan;
+  const playingClip = useRef<HTMLVideoElement | null>(null);
+  const way = useRef<OpeningPath>('lamp');
+  const { photo, sound: soundUrl, motion: motionUrl } = plan;
+  // The push-in clip is asked for, or not, once, as its photo starts to prepare: never with motion off then.
+  const [asked, setAsked] = useState<{ photo: string | null; clip: boolean } | null>(null);
+  if (prepare && asked?.photo !== photo) setAsked({ photo, clip: wantsMotion(plan, still) });
+  const clipUrl = prepare && asked?.photo === photo && asked.clip ? motionUrl : undefined;
+  const [clipDone, setClipDone] = useState<{ url: string; ok: boolean } | null>(null);
+  const clip: OpeningClip =
+    clipUrl === undefined
+      ? 'off'
+      : clipDone?.url === clipUrl
+        ? clipDone.ok
+          ? 'ready'
+          : 'failed'
+        : 'loading';
   /** The pack's sound (main sends one with the mandir's photo only, never with Drashti's default photo). */
   const sound = useRef<OpeningSoundPlayer | null>(null);
   const [prepared, setPrepared] = useState<{ photo: string | null; decoded: boolean } | null>(null);
   const selected = prepared?.photo === photo ? prepared : null;
-  const ready = prepare && selected !== null;
+  const ready = prepare && selected !== null && clip !== 'loading';
   const showPhoto = prepare && photo !== null && selected?.decoded !== false;
+  const path: OpeningPath = showPhoto ? openingPath(plan, still, clip) : 'lamp';
+  useLayoutEffect(() => {
+    done.current = onDone;
+    framed.current = onFrame;
+    motion.current = still;
+    way.current = path;
+    if (still) {
+      zoom.current?.cancel();
+      ref.current?.querySelector('[data-opening-lamp]')?.removeAttribute('data-lighting');
+      // The push-in stops on its first frame, the whole photo, as the zoom is cancelled.
+      const playing = playingClip.current;
+      if (playing) {
+        playing.pause();
+        playing.currentTime = 0;
+      }
+    }
+  });
 
   // Keep the first result, including a fallback if the photo cannot be decoded in time.
   useLayoutEffect(() => {
@@ -141,23 +181,44 @@ export function OpeningPlayer({
       if (sound.current === made) sound.current = null;
     };
   }, [photo, prepare, soundUrl]);
-  // Not ready, it waits READY_WAIT at most, counted once nothing else holds it: then the lamp lights in its place.
+  // The push-in clip, once asked for: ready once it can play through, or failed if it cannot load or decode.
+  useLayoutEffect(() => {
+    const video = clipUrl ? ref.current?.querySelector<HTMLVideoElement>('[data-opening-clip]') : null;
+    if (!clipUrl || !video) return;
+    let cancelled = false;
+    const settle = (ok: boolean) => () => {
+      if (!cancelled) setClipDone((was) => (was?.url === clipUrl ? was : { url: clipUrl, ok }));
+    };
+    const onReady = settle(true);
+    const onFail = settle(false);
+    video.addEventListener('canplaythrough', onReady);
+    video.addEventListener('error', onFail);
+    return () => {
+      cancelled = true;
+      video.removeEventListener('canplaythrough', onReady);
+      video.removeEventListener('error', onFail);
+    };
+  }, [clipUrl]);
+  // Not ready, it waits READY_WAIT at most, counted once nothing else holds it: then the lamp lights in its place (a
+  // clip not ready by then: today's still photo).
   useEffect(() => {
     const wait = photoWait(held, READY_WAIT);
     if (!prepare || ready || wait === null) return;
     const timer = setTimeout(() => {
       setPrepared((was) => (was?.photo === photo ? was : { photo, decoded: false }));
+      if (clipUrl) setClipDone((was) => (was?.url === clipUrl ? was : { url: clipUrl, ok: false }));
     }, wait);
     return () => {
       clearTimeout(timer);
     };
-  }, [held, photo, prepare, ready]);
+  }, [clipUrl, held, photo, prepare, ready]);
 
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root || !ready || held) return;
-    const playing = animate(root, motion.current);
+    const playing = animate(root, way.current, motion.current);
     zoom.current = playing.zoom;
+    playingClip.current = playing.clip;
     let cancelled = false;
     // Its figures: at every frame from here, how far into its two seconds it is, until its end (a few seconds of
     // frames at most: a test that pauses it keeps it from its end).
@@ -192,7 +253,9 @@ export function OpeningPlayer({
       cancelled = true;
       cancelAnimationFrame(frame);
       for (const animation of playing.out) animation.cancel();
+      playing.clip?.pause();
       zoom.current = undefined;
+      playingClip.current = null;
     };
   }, [held, photo, ready, showPhoto]);
   return (
@@ -200,6 +263,7 @@ export function OpeningPlayer({
       ref={ref}
       data-testid={testId}
       data-opening-motion={still ? 'still' : 'full'}
+      data-opening-path={ready ? path : undefined}
       data-opening-held={held ? 'true' : 'false'}
       data-photos={showPhoto ? 1 : 0}
       aria-hidden="true"
@@ -210,30 +274,47 @@ export function OpeningPlayer({
       )}
       style={{ visibility: !held && !ready && !coverWhilePreparing ? 'hidden' : undefined }}
     >
-      {prepare &&
-        (showPhoto ? (
-          <img
-            data-opening-photo={0}
-            src={photo}
-            alt=""
-            draggable={false}
-            decoding="async"
-            // The whole photo, never cut to the window's shape (the black around it).
-            className={cx(
-              'absolute inset-0 size-full object-contain',
-              coverWhilePreparing && 'will-change-[opacity,transform]',
-            )}
-            style={{ opacity: 0 }}
-          />
-        ) : (
-          <div
-            data-opening-lamp=""
-            className="absolute inset-0 flex items-center justify-center"
-            style={{ visibility: held || !ready ? 'hidden' : undefined }}
-          >
-            <LitLamp size={110} />
-          </div>
-        ))}
+      {prepare && showPhoto && (
+        <img
+          data-opening-photo={0}
+          src={photo}
+          alt=""
+          draggable={false}
+          decoding="async"
+          // The whole photo, never cut to the window's shape (the black around it).
+          className={cx(
+            'absolute inset-0 size-full object-contain',
+            coverWhilePreparing && 'will-change-[opacity,transform]',
+          )}
+          style={{ opacity: 0 }}
+        />
+      )}
+      {prepare && showPhoto && clipUrl !== undefined && clip !== 'failed' && (
+        // The push-in clip over the photo (alpha.28): the photo's own box (both are 3:2, shown whole), silent.
+        <video
+          key={clipUrl}
+          data-opening-clip=""
+          src={clipUrl}
+          muted
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          className={cx(
+            'absolute inset-0 size-full object-contain',
+            coverWhilePreparing && 'will-change-[opacity]',
+          )}
+          style={{ opacity: 0 }}
+        />
+      )}
+      {prepare && !showPhoto && (
+        <div
+          data-opening-lamp=""
+          className="absolute inset-0 flex items-center justify-center"
+          style={{ visibility: held || !ready ? 'hidden' : undefined }}
+        >
+          <LitLamp size={110} />
+        </div>
+      )}
     </div>
   );
 }

@@ -68,6 +68,8 @@ export interface MediaProtocolDeps {
   guidePicture?: (name: string) => { dir: string; file: string } | null;
   /** Drashti's default opening photo (opening/opening-photo.ts): its file, inside `dir`, or null for none. */
   openingPhoto?: () => { dir: string; file: string } | null;
+  /** The default photo's push-in clip (alpha.28, opening/opening-photo.ts): its file, inside `dir`, or null. */
+  openingMotion?: () => { dir: string; file: string } | null;
   /**
    * The opening's sound with this sha256 (alpha.16): its copy, relative to the media folder, while the opening keeps
    * it; null for any other.
@@ -198,6 +200,8 @@ export type MediaRequest =
   | { what: 'guide'; name: string }
   /** Drashti's default opening photo (the owner's decision of 5 Nov 2026). */
   | { what: 'opening-default' }
+  /** The default photo's push-in clip (alpha.28), beside the photo. */
+  | { what: 'opening-motion' }
   /** The opening pack's sound, as Drashti keeps it (alpha.16): by its sha256. */
   | { what: 'opening-sound'; sha256: string };
 
@@ -233,7 +237,12 @@ export function mediaRequestOf(url: string): MediaRequest | null {
     const name = parsed.pathname.slice(1);
     return /^[a-z0-9-]{1,80}\.png$/u.test(name) ? { what, name } : null;
   }
-  if (what === 'opening-default') return parsed.pathname === '/photo' ? { what } : null;
+  if (what === 'opening-default')
+    return parsed.pathname === '/photo'
+      ? { what }
+      : parsed.pathname === '/motion'
+        ? { what: 'opening-motion' }
+        : null;
   if (what === 'opening-sound') {
     const sha256 = parsed.pathname.slice(1);
     return SHA256.test(sha256) ? { what, sha256 } : null;
@@ -319,8 +328,8 @@ async function fileFor(
     const found = deps.guidePicture?.(asked.name) ?? null;
     return found ? fileInside(found.dir, found.file) : null;
   }
-  if (asked.what === 'opening-default') {
-    const found = deps.openingPhoto?.() ?? null;
+  if (asked.what === 'opening-default' || asked.what === 'opening-motion') {
+    const found = (asked.what === 'opening-default' ? deps.openingPhoto : deps.openingMotion)?.() ?? null;
     return found ? fileInside(found.dir, found.file) : null;
   }
   if (asked.what === 'opening-sound') {

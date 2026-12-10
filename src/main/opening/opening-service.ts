@@ -53,6 +53,8 @@ export interface OpeningServiceDeps {
   hasCopy(sha256: string): boolean;
   /** Whether Drashti's default photo is there (opening-photo.ts). */
   defaultPhoto(): boolean;
+  /** Whether the default photo's push-in clip is there, beside it (alpha.28, opening-photo.ts). */
+  defaultMotion(): boolean;
   /** The media folder: the opening's copies are kept in its opening/. */
   mediaDir: string;
   /** The first start's welcome, or Simple Mode's first steps, show now. */
@@ -119,11 +121,16 @@ export class OpeningService {
           ? openingPhotoUrl(kept.photo)
           : mediaUrl(kept.photo);
     const sound = photo !== null && this.soundThere(kept.sound) ? openingSoundUrl(kept.sound.sha256) : null;
-    const plan = openingPlanOf(photo, sound, photo === null && this.deps.defaultPhoto());
+    const plan = openingPlanOf(
+      photo,
+      sound,
+      photo === null && this.deps.defaultPhoto(),
+      this.deps.defaultMotion(),
+    );
     const gone = kept.photo !== null && picture === null ? '; its photo is no longer in Media' : '';
     this.deps.log(
       plan.defaultPhoto
-        ? `Opening: plays (the default photo${gone})`
+        ? `Opening: plays (the default photo${plan.motion ? ', with its push-in' : ''}${gone})`
         : plan.photo === null
           ? `Opening: plays (the lamp${gone}; the default photo’s file is missing)`
           : `Opening: plays (its photo${
@@ -164,6 +171,7 @@ export class OpeningService {
         ? { name: kept.sound.name, url: openingSoundUrl(kept.sound.sha256) }
         : null,
       defaultPhoto: this.deps.defaultPhoto(),
+      ...(this.deps.defaultMotion() ? { defaultMotion: true } : {}),
     };
   }
 

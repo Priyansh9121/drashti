@@ -256,7 +256,7 @@ import {
   openingCopyPath,
   openingSoundBytes,
 } from './media/media-protocol';
-import { openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
+import { openingMotionPlace, openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
 import { OpeningService } from './opening/opening-service';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
@@ -2982,6 +2982,8 @@ function start(): void {
     test: sw('DRASHTI_TEST_OPENING_PHOTO'),
     testing: anyTestSwitch(),
   });
+  /** The default photo's push-in clip, beside it (alpha.28). */
+  const openingMotion = openingMotionPlace(openingPhoto);
   /** The opening pack's sound the opening keeps (alpha.16), by its sha256: set once the opening's service is made. */
   let openingSoundFile: (sha256: string) => string | null = () => null;
   const serveMedia = async (request: Request) => {
@@ -3005,6 +3007,7 @@ function start(): void {
       },
       // Drashti's default opening photo (only it, from its own folder).
       openingPhoto: () => openingPhoto,
+      openingMotion: () => openingMotion,
       // The opening pack's sound, as Drashti keeps its copy in the media folder (only the one the opening keeps).
       openingSound: (sha256) => openingSoundFile(sha256),
       warn: (message) => {
@@ -10406,6 +10409,8 @@ function start(): void {
     hasCopy: (sha256) => existsSync(join(mediaDir, openingCopyPath(sha256))),
     // With nothing chosen, Drashti's default photo; its file missing, the lamp, as before (and the log says so).
     defaultPhoto: () => openingPhotoThere(openingPhoto),
+    // Its push-in clip beside it (alpha.28): played in its place with motion on, if the window can play it.
+    defaultMotion: () => openingPhotoThere(openingMotion),
     mediaDir,
     welcome: () => welcomeNow() || simpleStepsNow(),
     importPhotos: async (paths) => {
