@@ -287,12 +287,13 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     expect(markup()).not.toContain('show-oops');
     expect(markup(false)).not.toContain('show-oops');
     const preview = here('LivePreview.tsx');
-    // In the LIVE word's line, after the word and Black-out, before the ?.
+    // In the LIVE word's line, at its end: after the word, Black-out and the ?, so the ? coming with Help (and Black-out)
+    // never moves it (help-switch: nothing moves as Help turns on or off).
     const line = preview.slice(
       preview.indexOf('id="live-preview-title"'),
       preview.indexOf('data-testid="live-preview"'),
     );
-    expect(line).toMatch(/\{blackout && <Badge[^}]*\}\s*\{oops\}\s*\{help\.button\}/u);
+    expect(line).toMatch(/\{blackout && <Badge[^}]*\}\s*\{help\.button\}\s*\{oops\}\s*<\/div>/u);
     for (const file of ['App.tsx', '../practice/PracticeShow.tsx'])
       expect(here(file), file).toMatch(
         /<LivePreview oops=\{<Oops platform=\{platform\} run=\{run\} \/>\} \/>/u,

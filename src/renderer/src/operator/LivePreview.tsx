@@ -204,10 +204,11 @@ export function LivePreview({
           {/* The Stream panel's primary kept in the GPU's cache, unseen (Session 60, X21: operator/PanelWarmUp.tsx). */}
           {!chipless && <PanelKindKeeper />}
         </h2>
+        {/* Oops at the line's end (alpha.28 UI P5): the ? that comes with Help, and Black-out, never move it. */}
         {/* LIVE is said once, by the top bar's badge (alpha.24, uitop): here its red frame says it; Black-out in words. */}
         {blackout && <Badge tone="live">Black-out</Badge>}
-        {oops}
         {help.button}
+        {oops}
       </div>
       {/* LIVE's own rows (Repeat Slides, a timer alone, the audience's timer) and lines are under the show controls
           since alpha.24 (lead 2's liverows: LiveLines below), as the cued video's card and the live zoom's buttons are
