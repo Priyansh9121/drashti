@@ -12,6 +12,7 @@ import {
   REST,
 } from '../../../shared/lower-third-animations';
 import { flareCss } from '../../../shared/lower-third-choreographies';
+import { MAX_LIGHTS } from '../../../shared/lower-third-max';
 import { maxLightAllowed } from './max-light-allowed';
 import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max-light';
 import {
@@ -274,6 +275,19 @@ const LIGHT_BOX: CSSProperties = {
   transform: 'translateY(-50%)',
   pointerEvents: 'none',
 };
+/**
+ * A Max emblem (480 x 480: a diya, a lotus) on top of its band's start, a little past it, its square 1.2 times the
+ * band's height: clear of the words, and on the screen however near its edge the band starts.
+ */
+const LIGHT_EMBLEM: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  bottom: '100%',
+  height: '120%',
+  aspectRatio: '1 / 1',
+  transform: 'translateX(-12%)',
+  pointerEvents: 'none',
+};
 const LIGHT_VIDEO: CSSProperties = {
   position: 'absolute',
   inset: 0,
@@ -467,7 +481,12 @@ export function LowerThirdView({
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
           ))}
         {light && (
-          <div aria-hidden="true" data-lt-light={light} style={LIGHT_BOX}>
+          <div
+            aria-hidden="true"
+            data-lt-light={light}
+            data-lt-light-shape={MAX_LIGHTS[light].shape}
+            style={MAX_LIGHTS[light].shape === 'emblem' ? LIGHT_EMBLEM : LIGHT_BOX}
+          >
             {LIGHT_CLIPS.map((clip) => (
               <video
                 key={clip}

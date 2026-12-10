@@ -1,3 +1,18 @@
+import diyaFlameIn from './max/diya-flame/in.webm?url';
+import diyaFlameLoop from './max/diya-flame/loop.webm?url';
+import diyaFlameOut from './max/diya-flame/out.webm?url';
+import goldenLotusIn from './max/golden-lotus/in.webm?url';
+import goldenLotusLoop from './max/golden-lotus/loop.webm?url';
+import goldenLotusOut from './max/golden-lotus/out.webm?url';
+import glassRibbonIn from './max/glass-ribbon/in.webm?url';
+import glassRibbonLoop from './max/glass-ribbon/loop.webm?url';
+import glassRibbonOut from './max/glass-ribbon/out.webm?url';
+import emberGatherIn from './max/ember-gather/in.webm?url';
+import emberGatherLoop from './max/ember-gather/loop.webm?url';
+import emberGatherOut from './max/ember-gather/out.webm?url';
+import lightRaysIn from './max/light-rays/in.webm?url';
+import lightRaysLoop from './max/light-rays/loop.webm?url';
+import lightRaysOut from './max/light-rays/out.webm?url';
 import goldenStreakIn from './max/golden-streak/in.webm?url';
 import goldenStreakLoop from './max/golden-streak/loop.webm?url';
 import goldenStreakOut from './max/golden-streak/out.webm?url';
@@ -13,6 +28,11 @@ export const LIGHT_CLIPS: readonly LightClip[] = ['in', 'out', 'loop'];
 
 export const MAX_LIGHT_CLIPS: Record<MaxLightId, Record<LightClip, string>> = {
   'golden-streak': { in: goldenStreakIn, out: goldenStreakOut, loop: goldenStreakLoop },
+  'glass-ribbon': { in: glassRibbonIn, out: glassRibbonOut, loop: glassRibbonLoop },
+  'ember-gather': { in: emberGatherIn, out: emberGatherOut, loop: emberGatherLoop },
+  'light-rays': { in: lightRaysIn, out: lightRaysOut, loop: lightRaysLoop },
+  'diya-flame': { in: diyaFlameIn, out: diyaFlameOut, loop: diyaFlameLoop },
+  'golden-lotus': { in: goldenLotusIn, out: goldenLotusOut, loop: goldenLotusLoop },
 };
 
 /** A clip not ready this long into its part plays its Pro version for the rest of it (the owner, 10 Dec 2026). */

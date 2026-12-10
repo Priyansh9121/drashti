@@ -797,51 +797,95 @@ const AARTI_SWEEP: Choreography = {
 
 // ---- the Max tier: a choreography timed to its Blender light; without the light, its flare plays (its Pro version) --
 
-const STREAK = MAX_LIGHTS['golden-streak'];
+/** The first moment (p, to a hundredth) at which `ok` holds, or 1. */
+const firstP = (ok: (p: number) => boolean) => Array.from({ length: 101 }, (_, i) => i / 100).find(ok) ?? 1;
 
-const GOLDEN_STREAK: Choreography = {
-  name: 'Shoot a streak of light along the top, open the panel behind it, raise the words',
-  tier: 'max',
-  unit: 'line',
-  inMs: STREAK.inMs,
-  outMs: STREAK.outMs,
-  flare: 'glint',
-  light: 'golden-streak',
-  nearest: 'design-draw-rise',
-  // The panel opens just behind the light's head, wherever the clip has it.
-  in: (p) => {
-    const h = STREAK.headIn(p);
-    return frame({
-      panel: pose(h > 0 ? 1 : 0, { clip: [0, 100 * (1 - h), 0, 0] }),
-      flare: glint(win(p, 0.05, 0.75)),
-      accent: (() => {
-        const w = win(p, 0.55, 0.9);
-        return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
-      })(),
-      unit: (i) => {
-        const w = i === 0 ? win(p, 0.3, 0.8) : lineWindow(p, i - 1, 0.42, 0.08, 0.45);
-        return pose(clamp01(w / 0.3), { transform: [move(0, 145 * (1 - out3(w)))] });
-      },
-    });
-  },
-  // The light sweeps back and the panel closes behind it, the words already gone.
-  out: (p) => {
-    const h = STREAK.headOut(p);
-    return frame({
-      panel: pose(h > 0 ? 1 : 0, { clip: [0, 100 * (1 - h), 0, 0] }),
-      flare: glint(win(p, 0, 0.85), true),
-      accent: pose(1 - win(p, 0, 0.3)),
-      unit: () => {
-        const w = win(p, 0, 0.4);
-        return pose(1 - w, { transform: [move(0, -30 * in3(w))] });
-      },
-    });
-  },
-  idle: {
-    periodMs: STREAK.loopMs,
-    at: (turn) => idleFrame({ flare: glint(win(turn, 0.15, 0.65), false, 0.6) }),
-  },
-};
+/**
+ * A Max choreography over a strip light: its panel opens just behind the light's head, wherever the clip has it, and
+ * closes behind it going back; the words rise once the light is a third of the way across. Without the light (its Pro
+ * version) a glint crosses as the light would.
+ */
+function lightSweep(light: MaxLightId, name: string, nearest: DesignMotionId): Choreography {
+  const timing = MAX_LIGHTS[light];
+  const enters = firstP((p) => timing.headIn(p) > 0);
+  const third = firstP((p) => timing.headIn(p) >= 0.33);
+  const across = firstP((p) => timing.headIn(p) >= 1);
+  const leaves = firstP((p) => timing.headOut(p) <= 0);
+  return {
+    name,
+    tier: 'max',
+    unit: 'line',
+    inMs: timing.inMs,
+    outMs: timing.outMs,
+    flare: 'glint',
+    light,
+    nearest,
+    in: (p) => {
+      const h = timing.headIn(p);
+      return frame({
+        panel: pose(h > 0 ? 1 : 0, { clip: [0, 100 * (1 - h), 0, 0] }),
+        flare: glint(win(p, enters, across)),
+        accent: (() => {
+          const w = win(p, Math.max(third, across - 0.15), Math.min(1, across + 0.15));
+          return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
+        })(),
+        unit: (i) => {
+          const w =
+            i === 0 ? win(p, third, Math.min(1, third + 0.45)) : lineWindow(p, i - 1, third + 0.1, 0.08, 0.4);
+          return pose(clamp01(w / 0.3), { transform: [move(0, 145 * (1 - out3(w)))] });
+        },
+      });
+    },
+    // The light sweeps back and the panel closes behind it, the words already gone.
+    out: (p) => {
+      const h = timing.headOut(p);
+      return frame({
+        panel: pose(h > 0 ? 1 : 0, { clip: [0, 100 * (1 - h), 0, 0] }),
+        flare: glint(win(p, 0, leaves), true),
+        accent: pose(1 - win(p, 0, 0.3)),
+        unit: () => {
+          const w = win(p, 0, 0.4);
+          return pose(1 - w, { transform: [move(0, -30 * in3(w))] });
+        },
+      });
+    },
+    idle: {
+      periodMs: timing.loopMs,
+      at: (turn) => idleFrame({ flare: glint(win(turn, 0.15, 0.65), false, 0.6) }),
+    },
+  };
+}
+
+const GOLDEN_STREAK = lightSweep(
+  'golden-streak',
+  'Shoot a streak of light along the top, open the panel behind it, raise the words',
+  'design-draw-rise',
+);
+const GLASS_RIBBON = lightSweep(
+  'glass-ribbon',
+  'Unfurl the band behind a twisting glossy edge, raise the words, a highlight gliding while up',
+  'design-draw-rise',
+);
+const EMBER_GATHER = lightSweep(
+  'ember-gather',
+  'Swirl embers in to gather along the lower edge, open the panel as they land, raise the words',
+  'design-reveal-up',
+);
+const DIYA_FLAME = lightSweep(
+  'diya-flame',
+  'Kindle the diya’s flame on the band’s start, extend the panel from it, raise the words',
+  'design-reveal-up',
+);
+const GOLDEN_LOTUS = lightSweep(
+  'golden-lotus',
+  'Open a gold lotus on the band’s start, extend the panel from it, raise the words',
+  'design-reveal-up',
+);
+const LIGHT_RAYS = lightSweep(
+  'light-rays',
+  'Sweep soft rays of light across, lighting the panel open behind them, raise the words',
+  'design-slide-left',
+);
 
 // ---- the registry ------------------------------------------------------------------------------------------------
 
@@ -867,6 +911,11 @@ export const CHOREOGRAPHIES = {
   'lt28-ticker-flip': TICKER_FLIP,
   'lt28-aarti-sweep': AARTI_SWEEP,
   'lt28-golden-streak': GOLDEN_STREAK,
+  'lt28-glass-ribbon': GLASS_RIBBON,
+  'lt28-ember-gather': EMBER_GATHER,
+  'lt28-light-rays': LIGHT_RAYS,
+  'lt28-diya-flame': DIYA_FLAME,
+  'lt28-golden-lotus': GOLDEN_LOTUS,
 } as const satisfies Record<string, Choreography>;
 
 export type ChoreographyId = keyof typeof CHOREOGRAPHIES;

@@ -49,6 +49,33 @@ def sine(x):
     return 0.5 - 0.5 * math.cos(math.pi * x)
 
 
+EASES = {"out3": out3, "in3": in3, "sine": sine}
+# A light's head starts and ends this far past the strip's edges, out of sight with its glow.
+PAST = 1.5
+
+
+def sweep_x(p, a, b, ease, back=False):
+    """Where a light's head is at p: across the strip during a..b of the time (src/shared/lower-third-max.ts)."""
+    w = EASES[ease](win(p, a, b))
+    span = 2 * (HALF_W + PAST)
+    return HALF_W + PAST - span * w if back else -HALF_W - PAST + span * w
+
+
+def across(x):
+    """How far across the band (0 to 1) x is, as timing.json keeps it."""
+    return round(clamp01((x + HALF_W) / (2 * HALF_W)), 4)
+
+
+def frames_of(ms, fps):
+    return round(ms * fps / 1000)
+
+
+def clear_keys(objs):
+    for obj in objs:
+        obj.animation_data_clear()
+        obj.data.materials[0].node_tree.animation_data_clear()
+
+
 def stage(fps):
     """A new, empty scene: black world, Eevee, Standard colour (no tone curve), 8-bit PNG frames."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -87,7 +114,7 @@ def _engines():
     return {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
 
 
-def glow_material(name, colour, shape):
+def glow_material(name, colour, shape, additive=False):
     """An emissive material whose brightness falls off from its middle.
 
     shape 'round': a soft disc (brightest at the centre, none at the edge); 'bar': along x from none at its left end
@@ -127,13 +154,27 @@ def glow_material(name, colour, shape):
     emission = nt.nodes.new("ShaderNodeEmission")
     emission.name = "emission"
     emission.inputs["Color"].default_value = (*colour, 1)
-    shader_mix = nt.nodes.new("ShaderNodeMixShader")
     transparent = nt.nodes.new("ShaderNodeBsdfTransparent")
-    nt.links.new(falloff, shader_mix.inputs["Fac"])
-    nt.links.new(transparent.outputs[0], shader_mix.inputs[1])
-    nt.links.new(emission.outputs[0], shader_mix.inputs[2])
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    nt.links.new(shader_mix.outputs[0], out.inputs["Surface"])
+    if additive:
+        # Light added to what is behind it, never covering it: its colour times the falloff, on a clear plane.
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.data_type = "RGBA"
+        tint.blend_type = "MULTIPLY"
+        tint.inputs["Factor"].default_value = 1
+        nt.links.new(falloff, tint.inputs["A_Color"] if "A_Color" in tint.inputs else tint.inputs[6])
+        (tint.inputs["B_Color"] if "B_Color" in tint.inputs else tint.inputs[7]).default_value = (*colour, 1)
+        nt.links.new(tint.outputs["Result_Color"] if "Result_Color" in tint.outputs else tint.outputs[2], emission.inputs["Color"])
+        add = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(transparent.outputs[0], add.inputs[0])
+        nt.links.new(emission.outputs[0], add.inputs[1])
+        nt.links.new(add.outputs[0], out.inputs["Surface"])
+    else:
+        shader_mix = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(falloff, shader_mix.inputs["Fac"])
+        nt.links.new(transparent.outputs[0], shader_mix.inputs[1])
+        nt.links.new(emission.outputs[0], shader_mix.inputs[2])
+        nt.links.new(shader_mix.outputs[0], out.inputs["Surface"])
     if hasattr(m, "surface_render_method"):
         m.surface_render_method = "BLENDED"
     elif hasattr(m, "blend_method"):
@@ -153,13 +194,15 @@ def plane(name, material, z):
     return obj
 
 
-def key(obj, frame, x, y, sx, sy, strength):
+def key(obj, frame, x, y, sx, sy, strength, rot=0.0):
     """Place, size and brightness of one plane at one frame (constant between keys: every frame is keyed)."""
     obj.location.x, obj.location.y = x, y
     # A negative width mirrors the plane (a trail brightest at its left end).
     obj.scale = (sx if abs(sx) > 1e-4 else 1e-4, max(sy, 1e-4), 1)
+    obj.rotation_euler.z = rot
     obj.keyframe_insert("location", frame=frame)
     obj.keyframe_insert("scale", frame=frame)
+    obj.keyframe_insert("rotation_euler", frame=frame)
     node = obj.data.materials[0].node_tree.nodes["emission"]
     node.inputs["Strength"].default_value = max(strength, 0)
     node.inputs["Strength"].keyframe_insert("default_value", frame=frame)
