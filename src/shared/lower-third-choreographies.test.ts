@@ -105,6 +105,34 @@ describe('alpha.28 choreographies', () => {
     }
   });
 
+  it('bring a logo in (alpha.28): hidden at first, at rest once in, gone once out; Pro and Max pop it on its own beat', () => {
+    for (const id of CHOREOGRAPHY_IDS) {
+      const a = animationById(id);
+      const c = CHOREOGRAPHIES[id];
+      for (const u of UNITS) {
+        const first = animationFrame(a, 'in', 0, u);
+        const gone = animationFrame(a, 'out', c.outMs, u);
+        expect(first.logo, `${id} in at 0`).toBeDefined();
+        expect(first.box.opacity === 0 || closed(first.logo ?? REST), `${id} in at 0, ${String(u)}`).toBe(
+          true,
+        );
+        expect(animationFrame(a, 'in', c.inMs, u).logo, `${id} in at end`).toEqual(REST);
+        expect(animationFrame(a, 'out', 0, u).logo, `${id} out at 0`).toEqual(REST);
+        expect(gone.box.opacity === 0 || closed(gone.logo ?? REST), `${id} out at end, ${String(u)}`).toBe(
+          true,
+        );
+      }
+      // Standard: with its panel. Pro and Max: a pop of its own, after the panel has begun to open.
+      const mid = animationFrame(a, 'in', c.inMs * 0.5, 2);
+      if (c.tier === 'standard') expect(mid.logo, id).toEqual(mid.panel ?? REST);
+      else
+        expect(
+          STEPS.some((s) => /scale\(/u.test(animationFrame(a, 'in', s * c.inMs, 2).logo?.transform ?? '')),
+          id,
+        ).toBe(true);
+    }
+  });
+
   it('go out their own way: an out frame is not the in played backwards', () => {
     for (const id of CHOREOGRAPHY_IDS) {
       const a = animationById(id);
