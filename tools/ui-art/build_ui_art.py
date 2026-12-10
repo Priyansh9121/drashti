@@ -7,10 +7,11 @@ The owner, 10 Dec 2026: "we use blender to create the best UI AS WELL." The plac
 Run (Blender 4.5, free, GPL; built-in nodes only, nothing downloaded, no add-ons):
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/ui-art/build_ui_art.py -- \\
-      --out src/renderer/src/assets/art [--sheet SHEET.png] [--blend DIR] [--smoke]
+      --out src/renderer/src/assets/art [--sheet SHEET.png] [--blend DIR] [--smoke] [--only SLOT]
 
 --sheet writes a contact sheet (every picture on the light and the dark background), --blend the scenes' .blend files
-(keep them outside Git), --smoke renders 1x only with few samples, to try the script quickly. The opening photo is the
+(keep them outside Git), --smoke renders 1x only with few samples, to try the script quickly, --only SLOT renders that
+one slot (the others stay as they are). The opening photo is the
 owner's own and is never drawn here (his words, 10 Dec 2026: "The photo should be what i put there, not a diya").
 
 Every surface is an emission shaded by its normal (a soft light from the upper left), so the colours on the screen are
@@ -71,12 +72,15 @@ LIGHT_DIR = Vector((-0.35, -0.55, 0.76)).normalized()
 
 def args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    opts = {"out": None, "sheet": None, "blend": None, "smoke": False}
+    opts = {"out": None, "sheet": None, "blend": None, "smoke": False, "only": None}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == "--smoke":
             opts["smoke"] = True
+        elif a == "--only":
+            opts["only"] = argv[i + 1]
+            i += 1
         elif a in ("--out", "--sheet", "--blend"):
             opts[a[2:]] = os.path.abspath(argv[i + 1])
             i += 1
@@ -276,7 +280,7 @@ BOWL = [
 ]
 
 
-def diya(theme, at=(0.0, 0.0, 0.0), size=1.0, lit=True, detail=True, glow=0.0, flame_radius=0.2):
+def diya(theme, at=(0.0, 0.0, 0.0), size=1.0, lit=True, detail=True, glow=0.0, flame_radius=0.2, stretch=2.6):
     """One lamp: its bowl, rim, oil and wick, and when lit its flame (and a soft glow behind it). Its objects."""
     c = THEMES[theme]
     made = []
@@ -288,9 +292,9 @@ def diya(theme, at=(0.0, 0.0, 0.0), size=1.0, lit=True, detail=True, glow=0.0, f
         made.append(lathe("oil", [(0.0, -0.03), (0.9, -0.03)], shaded("oil", c["oil"], 0.8, 1.05)))
     made.append(lathe("wick", [(0.0, -0.05), (0.035, -0.05), (0.03, 0.1), (0.0, 0.12)], shaded("wick", c["wick"])))
     if lit:
-        flame = teardrop("flame", flame_radius, 2.6, flat("flame", c["flame"]))
+        flame = teardrop("flame", flame_radius, stretch, flat("flame", c["flame"]))
         flame.location = (0.0, 0.0, 0.08 + flame_radius)
-        core = teardrop("core", flame_radius * 0.55, 2.0, flat("core", c["core"]))
+        core = teardrop("core", flame_radius * 0.55, 2.0 * stretch / 2.6, flat("core", c["core"]))
         core.location = (0.0, -flame_radius * 1.2, 0.08 + flame_radius * 0.75)
         made += [flame, core]
         if glow > 0:
@@ -332,7 +336,8 @@ def leaves(theme, at, size, spread=1.15):
 
 def scene_objects(what, theme):
     if what == "emblem":
-        return diya(theme, lit=True, detail=False, flame_radius=0.27)
+        # Bold at 24 px (ui29): the bowl about 20 px across, the flame about half the height.
+        return diya(theme, lit=True, detail=False, flame_radius=0.3, stretch=3.0)
     if what == "welcome":
         return diya(theme, lit=True, glow=0.38)
     if what == "opening":
@@ -354,7 +359,7 @@ def scene_objects(what, theme):
 # ---- the camera: the drawing whole in its box, centred, with a margin ----------------------------------------------
 
 
-def frame(scene, objects, width, height, tilt_deg, margin):
+def frame(scene, objects, width, height, tilt_deg, margin, nudge_px=0.0):
     # Placed and scaled since the last update: their world matrices first.
     bpy.context.view_layer.update()
     tilt = math.radians(tilt_deg)
@@ -375,6 +380,8 @@ def frame(scene, objects, width, height, tilt_deg, margin):
     w, h = max(xs) - min(xs), max(ys) - min(ys)
     aspect = width / height
     span = max(w, h * aspect) / (1 - 2 * margin)
+    # Moved down the box by so many of its pixels (the top bar's emblem sits a little low, beside the words).
+    cy += nudge_px / height * (span / aspect)
     cam_data = bpy.data.cameras.new("camera")
     cam_data.type = "ORTHO"
     cam_data.ortho_scale = span if aspect >= 1 else span / aspect
@@ -435,10 +442,13 @@ def main():
     scales = (1,) if opts["smoke"] else (1, 2)
     written = []
     for name, width, height, themes, what in SLOTS:
+        if opts["only"] and name != opts["only"]:
+            continue
         for theme in themes:
             scene = stage(samples)
             objects = scene_objects(what, theme)
-            frame(scene, objects, width, height, tilt_of(what), margin=0.14 if what == "about" else 0.07)
+            margin = {"about": 0.14, "emblem": 0.083}.get(what, 0.07)
+            frame(scene, objects, width, height, tilt_of(what), margin, nudge_px=1.5 if what == "emblem" else 0.0)
             for scale in scales:
                 path = os.path.join(opts["out"], f"{name}-{theme}@{scale}x.png")
                 render(scene, path, width * scale, height * scale)
@@ -448,7 +458,15 @@ def main():
                 os.makedirs(opts["blend"], exist_ok=True)
                 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(opts["blend"], f"{name}-{theme}.blend"), copy=True)
     if opts["sheet"]:
-        contact_sheet(written, opts["sheet"])
+        # Every slot's files on disk, so a sheet after --only still shows them all.
+        on_disk = []
+        for name, width, height, themes, _what in SLOTS:
+            for theme in themes:
+                for scale in (1, 2):
+                    path = os.path.join(opts["out"], f"{name}-{theme}@{scale}x.png")
+                    if os.path.exists(path):
+                        on_disk.append((name, theme, scale, path, width * scale, height * scale))
+        contact_sheet(on_disk, opts["sheet"])
     print("ui-art: wrote", len(written), "pictures")
 
 
