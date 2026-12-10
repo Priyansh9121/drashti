@@ -182,6 +182,8 @@ jobs:
       # this held (WebKit's pages drew once each ~15.4 s, and every test after took 16 s or more). So the user is also
       # counted active for the job's longest life (caffeinate -u lasts 5 s without -t), and every 10 min a note says
       # what holds the Mac awake and how its display is, to a file the job's last step prints.
+      # alpha.28 (a28-cimac): each note also says the load, memory, swap and heat and the busiest processes, so the
+      # next full run shows whether the slowdown from about 2 h in comes from inside the Mac (a process, memory) or not.
       - name: Keep the Mac awake for the whole job (reports, never fails)
         if: runner.os == 'macOS'
         continue-on-error: true
@@ -199,6 +201,10 @@ jobs:
               ioreg -r -d 1 -c IODisplayWrangler | grep -iE "CurrentPowerState|DevicePowerState" || echo "no IODisplayWrangler"
               system_profiler SPDisplaysDataType | grep -iE "display type|resolution|main display|online|asleep|mirror"
               pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+              echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+              memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+              pmset -g therm | grep -v "^$"
+              ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
             } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
             caffeinate -u -t 1
             sleep 600
@@ -743,6 +749,10 @@ jobs:
             echo "== keep awake at the end, $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
             pmset -g assertions
             pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+            echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+            memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+            pmset -g therm | grep -v "^$"
+            ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
           } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
           cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
@@ -787,6 +797,8 @@ jobs:
       # this held (WebKit's pages drew once each ~15.4 s, and every test after took 16 s or more). So the user is also
       # counted active for the job's longest life (caffeinate -u lasts 5 s without -t), and every 10 min a note says
       # what holds the Mac awake and how its display is, to a file the job's last step prints.
+      # alpha.28 (a28-cimac): each note also says the load, memory, swap and heat and the busiest processes, so the
+      # next full run shows whether the slowdown from about 2 h in comes from inside the Mac (a process, memory) or not.
       - name: Keep the Mac awake for the whole job (reports, never fails)
         if: runner.os == 'macOS'
         continue-on-error: true
@@ -804,6 +816,10 @@ jobs:
               ioreg -r -d 1 -c IODisplayWrangler | grep -iE "CurrentPowerState|DevicePowerState" || echo "no IODisplayWrangler"
               system_profiler SPDisplaysDataType | grep -iE "display type|resolution|main display|online|asleep|mirror"
               pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+              echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+              memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+              pmset -g therm | grep -v "^$"
+              ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
             } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
             caffeinate -u -t 1
             sleep 600
@@ -919,6 +935,10 @@ jobs:
             echo "== keep awake at the end, $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
             pmset -g assertions
             pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+            echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+            memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+            pmset -g therm | grep -v "^$"
+            ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
           } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
           cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
