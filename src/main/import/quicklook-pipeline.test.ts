@@ -12,6 +12,8 @@ import { MediaStore } from './media-store';
 import { runImport } from './pipeline';
 import { compoundFile } from './testing/compound-file';
 import { editablePicture } from './testing/editable-pptx-fixture';
+import { makeTestPptx } from './testing/make-pptx';
+import { addTestPptxShadow } from './testing/pptx-shadow';
 import { makeZip } from './testing/zip-writer';
 
 /*
@@ -57,13 +59,14 @@ const quickLook = vi.fn((_file: string, outDir: string): Promise<PicturesResult>
   return Promise.resolve({ ok: true, width: 1920, height: 1080, pages, total: 2, failed: [] });
 });
 
-async function importDeck(name: string, data: Buffer) {
+async function importDeck(name: string, data: Buffer | ((file: string) => Promise<void>)) {
   const root = mkdtempSync(join(tmpdir(), 'drashti-quicklook-import-'));
   roots.push(root);
   const db = openDatabase(join(root, 'drashti.sqlite'));
   try {
     const deck = join(root, name);
-    writeFileSync(deck, data);
+    if (Buffer.isBuffer(data)) writeFileSync(deck, data);
+    else await data(deck);
     convert.mockRejectedValue(new Error('PowerPoint or Keynote was asked to save a PDF'));
     bake.mockRejectedValue(new Error('PowerPoint or Keynote was asked to make a movie'));
     const run = await runImport({
@@ -105,5 +108,26 @@ describe('a .ppt or .key on a Mac comes in by Quick Look, with no other app open
     expect(convert).not.toHaveBeenCalled();
     expect(quickLook).toHaveBeenCalledTimes(1);
     expect(item).toMatchObject({ outcome: 'imported', format: 'pictures', counts: { slides: 2 } });
+  });
+
+  // The lead (10 Dec ~21:30): what own reading cannot draw is never a reason to open an app, nor to fail the deck.
+  it('brings a .pptx own reading cannot wholly draw in as Quick Look’s pictures, naming the slides', async () => {
+    quickLook.mockClear();
+    const item = await importDeck('Placeholder shadowed deck.pptx', async (file) => {
+      writeFileSync(
+        file,
+        makeTestPptx([
+          { color: '203040', text: 'Placeholder plain words' },
+          { color: '203040', text: 'Placeholder shadowed words' },
+        ]),
+      );
+      await addTestPptxShadow(file);
+    });
+    expect(bake).not.toHaveBeenCalled();
+    expect(convert).not.toHaveBeenCalled();
+    expect(quickLook).toHaveBeenCalledTimes(1);
+    expect(item).toMatchObject({ outcome: 'imported', format: 'pictures', counts: { slides: 2 } });
+    const gap = item?.issues.find((issue) => issue.code === 'deck-own-reading-gap');
+    expect(gap?.message).toMatch(/^Drashti’s own reading could not draw slides? [0-9, and]+ of this deck,/u);
   });
 });

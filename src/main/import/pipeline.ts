@@ -1437,7 +1437,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         // alpha.28 (the owner: "any time ppt or pdf opens, no other apps should open"): on a Mac a .ppt or a .key is
         // drawn by Quick Look, PowerPoint and Keynote never opened.
         const quickLook =
-          !flow.pdf && !flow.drawn && source !== 'pptx' && ownReadingOnly(source, process.platform)
+          !flow.pdf && !flow.drawn && ownReadingOnly(source, process.platform)
             ? ctx.quickLookPictures
             : undefined;
         if (quickLook) {

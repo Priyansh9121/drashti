@@ -872,6 +872,25 @@ export function whyPictures(
 }
 
 /** A deck where nothing moves (Session 56): no movie made, its pictures straight away. */
+/**
+ * alpha.28 (the lead, 10 Dec 2026): the slides of a deck Drashti's own reading could not draw (from 1), so the whole
+ * deck came in as its slides' pictures (on a Mac, by Quick Look), never by opening an app.
+ */
+export function ownReadingGapIssue(slides: readonly number[]): ImportIssue {
+  const list =
+    slides.length === 0
+      ? ''
+      : slides.length === 1
+        ? ` slide ${String(slides[0])}`
+        : ` slides ${slides.slice(0, -1).join(', ')} and ${String(slides.at(-1))}`;
+  return {
+    severity: 'warning',
+    code: 'deck-own-reading-gap',
+    message: `Drashti’s own reading could not draw${list || ' every slide'} of this deck, so it came in as its slides’ pictures, without its animations.`,
+    fix: null,
+  };
+}
+
 export function stillDeckIssue(): ImportIssue {
   return {
     severity: 'info',

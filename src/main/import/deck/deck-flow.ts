@@ -10,6 +10,7 @@ import {
   addNativeDeckMedia,
   bakedPresentation,
   preparingPresentation,
+  ownReadingGapIssue,
   stillDeckIssue,
   whyPictures,
 } from './deck-import';
@@ -177,7 +178,21 @@ export async function runDeck(
     const native = await fromNative();
     if (native) return native;
   }
-  if (!first) return pictures(null, []);
+  // alpha.28: own reading could not draw every slide and no app makes a movie here (a Mac never opens one): the deck
+  // comes in as its slides' pictures, and the report names the slides own reading could not draw.
+  if (!first)
+    return pictures(
+      null,
+      request.source === 'pptx'
+        ? [
+            ownReadingGapIssue(
+              input
+                ? input.indices.filter((i) => input.pages.get(i)?.needsStill !== false).map((i) => i + 1)
+                : [],
+            ),
+          ]
+        : [],
+    );
   // Nothing on it moves (Session 56): no movie is made; it comes in as its pictures straight away.
   if (read && movieChoice(read.slides).moving.size === 0) return pictures(null, [stillDeckIssue()]);
   // Never while the stream is on air or recording (Session 50's rule for converting).

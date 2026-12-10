@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, delimiter, join } from 'node:path';
 import { makeDeckMedia } from '../../src/main/import/testing/make-deck';
 import {
   placeholderDeck,
@@ -56,6 +56,24 @@ const realApp = process.env['DRASHTI_IMPORT_TIMING_APP'] === 'keynote' ? 'keynot
 const running = (name: string) =>
   spawnSync('pgrep', ['-x', '-U', String(process.getuid?.() ?? 0), name]).status === 0;
 
+/** The process numbers of PowerPoint and Keynote running for this user now (a Mac). */
+const officePids = (): string[] =>
+  ['Microsoft PowerPoint', 'Keynote'].flatMap((name) =>
+    spawnSync('pgrep', ['-x', '-U', String(process.getuid?.() ?? 0), name], { encoding: 'utf8' })
+      .stdout.split('\n')
+      .filter((pid) => pid !== '')
+      .map((pid) => `${name} ${pid}`),
+  );
+
+/*
+ * alpha.28 (the lead, 10 Dec ~21:30): the owner's own files, imported in the running built app on a Mac as he imports
+ * them (no stand-in, no switch: a .pptx by own reading, a .ppt or a .key by Quick Look), each checked to start neither
+ * PowerPoint nor Keynote, and timed like the rows above. Never in Git or CI: the paths come from this computer only,
+ *   DRASHTI_IMPORT_TIMING=1 DRASHTI_IMPORT_TIMING_FILES="/path/a.key:/path/b.pptx" node_modules/.bin/playwright test \
+ *     tests/e2e/import-timing.spec.ts -g "own file"
+ */
+const OWN_FILES = (process.env['DRASHTI_IMPORT_TIMING_FILES'] ?? '').split(delimiter).filter((f) => f !== '');
+
 // This computer's own apps only when neither is open: the check never works beside anyone's documents.
 test.beforeAll(() => {
   if (real && (running('Microsoft PowerPoint') || running('Keynote')))
@@ -93,8 +111,8 @@ interface Row {
   totalMs: number;
   /** From its start until its slides were first in the library (Session 56: a deck's pictures, before its clips). */
   shownMs?: number;
-  /** Edit slides, from asking to the first slide's own words being there to edit. */
-  editMs: number;
+  /** Edit slides, from asking to the first slide's own words being there to edit (not timed for an own file). */
+  editMs?: number;
 }
 const rows: Row[] = [];
 
@@ -188,6 +206,43 @@ test.afterAll(() => {
     : 'the stand-in';
   console.log(`Import timing on ${process.platform} with ${how} (seconds):\n${table(rows)}`);
 });
+
+for (const file of OWN_FILES) {
+  const fileName = basename(file);
+  test(`timing: own file ${fileName}`, async () => {
+    test.setTimeout(40 * 60_000);
+    const before = officePids();
+    const { app, userData } = await launchApp({});
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const from = Date.now();
+      const item = await win.evaluate(async (path) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const result = await d.library.importPaths([path]);
+        if (!result.ok) return { id: '', said: result.message };
+        const report = await d.library.getImportReport(result.run.id);
+        const it = report?.items.find((i) => i.sourcePath === path);
+        return {
+          id: it?.target?.id ?? '',
+          said: JSON.stringify({ outcome: it?.outcome, message: it?.message }),
+        };
+      }, file);
+      const importMs = Date.now() - from;
+      expect(
+        officePids().filter((pid) => !before.includes(pid)),
+        'PowerPoint or Keynote started',
+      ).toEqual([]);
+      expect(item.id, `${fileName} came in: ${item.said}`).not.toBe('');
+      const steps = stepsOf(userData, fileName);
+      const row: Row = { ...steps, importMs };
+      rows.push(row);
+      console.log(JSON.stringify(row));
+    } finally {
+      await app.close();
+    }
+  });
+}
 
 for (const p of PLACEHOLDERS.filter((x) => !real || x.kind === 'deck')) {
   test(`timing: ${p.name}`, async () => {
