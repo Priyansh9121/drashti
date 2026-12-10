@@ -16,7 +16,7 @@ Everything here is **local only**: requests are refused from addresses outside t
 
 ## Basics
 
-- **Address:** `http://<computer>:8740` (the port is set in the Phones panel). Since alpha.28 the same API is also at `https://<computer>:8741` (the port after it), with a certificate from Drashti's own authority (`/secure` on the plain address has it, at `/secure/drashti-phones.crt`); its feed is `wss://`, and a browser page there sends `Origin: https://…`. Examples below use
+- **Address:** `http://<computer>:8740` (the port is set in the Phones panel). Since alpha.28 the same API is also at `https://<computer>:8741` (the port after it), with a certificate from Drashti's own authority (`/secure` on the plain address has it, at `/secure/drashti-phones.crt`); its feed is `wss://`, and a browser page there sends `Origin: https://<computer>:8741`. Examples below use
 
   ```sh
   DRASHTI=http://192.168.1.20:8740
