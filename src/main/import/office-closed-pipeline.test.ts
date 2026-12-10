@@ -27,11 +27,19 @@ vi.mock('./deck-converters', async (original) => {
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: true, powerpoint: true }),
+    // The apps a Mac asked before alpha.28 (PowerPoint for its own files, then Keynote), for that route's code still in
+    // the tree: a Mac no longer asks either (mac-never-opens-apps.test.ts).
     convertersFor: (
       source: Parameters<typeof Converters.convertersFor>[0],
       _p: NodeJS.Platform,
       has: Converters.Converters,
-    ) => actual.convertersFor(source, 'darwin', has),
+    ) =>
+      source === 'pdf'
+        ? []
+        : [
+            ...(source !== 'key' && has.powerpoint ? (['powerpoint'] as const) : []),
+            ...(has.keynote ? (['keynote'] as const) : []),
+          ],
     ownReadingOnly: () => false,
     convertToPdf: convert,
   };

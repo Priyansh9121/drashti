@@ -28,8 +28,15 @@ vi.mock('./deck-converters', async (original) => {
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: true, powerpoint: false }),
+    // The apps a Mac asked before alpha.28 (PowerPoint for its own files, then Keynote), for that route's code still in
+    // the tree: a Mac no longer asks either (mac-never-opens-apps.test.ts).
     convertersFor: (...[source, _platform, has]: Parameters<typeof Converters.convertersFor>) =>
-      actual.convertersFor(source, 'darwin', has),
+      source === 'pdf'
+        ? []
+        : [
+            ...(source !== 'key' && has.powerpoint ? (['powerpoint'] as const) : []),
+            ...(has.keynote ? (['keynote'] as const) : []),
+          ],
     // Keynote's own path, as it is where Quick Look does not draw the file (alpha.28: a Mac's imports use Quick Look,
     // quicklook-pipeline.test.ts): the same on every runner.
     ownReadingOnly: () => false,

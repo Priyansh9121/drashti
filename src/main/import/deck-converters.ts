@@ -49,21 +49,15 @@ export interface Converters {
 }
 
 /**
- * The apps to try, in turn. PowerPoint first for its own files (it draws them
- * exactly as the operator made them), then Keynote on a Mac; a Keynote file
- * needs Keynote.
+ * The apps to try: PowerPoint on Windows for its own files, by COM with no window. A Mac never asks PowerPoint or
+ * Keynote (alpha.28, the owner: "Never open them"): its decks come in by Drashti's own reading and macOS's Quick Look.
  */
 export function convertersFor(
   source: PictureSource,
   platform: NodeJS.Platform,
   has: Converters,
 ): Converter[] {
-  if (source === 'pdf') return [];
-  const out: Converter[] = [];
-  if (source !== 'key' && (platform === 'darwin' || platform === 'win32') && has.powerpoint)
-    out.push('powerpoint');
-  if (platform === 'darwin' && has.keynote) out.push('keynote');
-  return out;
+  return source !== 'pdf' && source !== 'key' && platform === 'win32' && has.powerpoint ? ['powerpoint'] : [];
 }
 
 /** What to do when nothing here can save the file as PDF, said plainly. */
