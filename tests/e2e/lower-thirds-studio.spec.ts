@@ -474,6 +474,33 @@ test('under Reduce motion a hovered template stays on its settled frame, and its
   await app.close();
 });
 
+test('the studio previews a Max template with its Blender light, from the app’s own files only (alpha.28: media-src self)', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  const blocked: string[] = [];
+  studio.on('console', (message) => {
+    if (/Content Security Policy/iu.test(message.text())) blocked.push(message.text());
+  });
+  await studio.getByTestId('studio-templates').click();
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  await picker.getByRole('searchbox', { name: 'Find a template' }).fill('Golden streak');
+  const tile = picker.getByRole('button', { name: 'Golden streak', exact: true });
+  await tile.hover();
+  await expect(tile.locator('[data-template-preview]')).toHaveAttribute('data-preview-playing', 'true');
+  const clips = tile.locator('video[data-lt-light-clip]');
+  // A computer without a graphics chip plays its Pro version: no clips, nothing to load.
+  if ((await clips.count()) > 0) {
+    await expect(clips).toHaveCount(3);
+    await expect
+      .poll(() =>
+        clips.evaluateAll((videos) => Math.max(...videos.map((v) => (v as HTMLVideoElement).readyState))),
+      )
+      .toBeGreaterThanOrEqual(2);
+  }
+  expect(blocked).toEqual([]);
+  await app.close();
+});
+
 test('one search box where an animation is chosen: it finds the ways in and out together by plain words, its quick words put their word in the box, Esc empties it, nothing found has a way back, the keyboard goes from the box into the lists; Templates has the same one box, its filters folded into words; all at CI’s 1024 × 645', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
