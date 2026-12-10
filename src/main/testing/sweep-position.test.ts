@@ -337,6 +337,111 @@ describe('the position sweep read back from a recording', () => {
     );
   });
 
+  it('passes over a fade past the end of a recording cut short, never one that lies inside it (S5, trial6 244, trial7 255)', () => {
+    // CI's Windows under the full suite: x264 at 13-16 fps, the encoder 11-13 s behind when the stream ended and stopped
+    // 9.4 s later, so the recording lost its last seconds and round 3's fade (recording 43.7 s, fade 3 at 44.1-46.1 s).
+    // Here three rounds as S5's, 17.5 s then 9.5 s apart, each a reset of the outgoing sound 4 s before its fade; the
+    // stream asked to go live at 2 s on the engine's clock, and its recording begins at 3.217 s.
+    const fadesAt = [10_000, 27_500, 37_000];
+    const resetsAt = fadesAt.map((at) => at - 4000);
+    const round = (at: number) => fadesAt.reduce((k, _, i) => (at >= (resetsAt[i] ?? 0) ? i : k), -1);
+    const into = (at: number, k: number) => Math.min(1, Math.max(0, (at - (fadesAt[k] ?? 0)) / DURATION));
+    const outgoing = (at: number) => {
+      const k = round(at);
+      return k < 0 ? (at - 1000) / 1000 : (at - (resetsAt[k] ?? 0)) / 1000;
+    };
+    const voices: Voice[] = [
+      {
+        tone: 440,
+        sweep: A,
+        position: (at) => (round(at) < 0 || into(at, round(at)) < 1 ? outgoing(at) : null),
+        gain: (at) => (round(at) < 0 ? 1 : 1 - into(at, round(at))),
+      },
+      {
+        tone: 880,
+        sweep: B,
+        position: (at) => {
+          const k = round(at);
+          return k < 0 || at < (fadesAt[k] ?? 0) ? null : (at - (fadesAt[k] ?? 0)) / 1000;
+        },
+        gain: (at) => (round(at) < 0 ? 0 : into(at, round(at))),
+      },
+    ];
+    const inputs: FadeInput[] = fadesAt.map((at, k) => ({
+      askedAt: at - 150,
+      at,
+      durationMs: DURATION,
+      settledMs: null,
+      steadyFrom: resetsAt[k] ?? 0,
+      sounds: [
+        { role: 'out', key: 'out', band: 0, sweep: A, offset: (heard, t) => (heard - outgoing(t)) * 1000 },
+        { role: 'in', key: 'in', band: 1, sweep: B, offset: (heard, t) => (heard - (t - at) / 1000) * 1000 },
+      ],
+    }));
+    const liveAskedAt = 2000;
+    const readAt = (seconds: number, silent: number[] = []) => {
+      const samples = record(seconds, 3217, voices);
+      // A fade lost from a recording that holds its moment: nothing of it heard.
+      for (const k of silent)
+        samples.fill(
+          0,
+          Math.round((((fadesAt[k] ?? 0) - 300 - 3217) / 1000) * RATE),
+          Math.round((((fadesAt[k] ?? 0) + DURATION + 300 - 3217) / 1000) * RATE),
+        );
+      return readSweeps(samples, RATE, BANDS);
+    };
+    // Cut short: the recording ends at 36.2 s, before fade 3's moment.
+    const short = readAt(33);
+    // Not told when the stream was asked to go live: the count still says so.
+    const counted = heardFades(short, inputs);
+    expect('error' in counted ? counted.error : '').toBe(
+      'the recording shows 2 crossfades of sounds 0+1, for 3 fades asked',
+    );
+    // Told: fade 3 passed over as past its end, fades 1 and 2 read as before.
+    const result = heardFades(short, inputs, { liveAskedAt });
+    expect('error' in result ? result.error : '').toBe('');
+    expect('fades' in result ? result.pastEnd : null).toEqual([{ at: 37_000, durationMs: DURATION }]);
+    const read = 'fades' in result ? result.fades : [];
+    expect(read.map((f) => f.at)).toEqual([10_000, 27_500]);
+    for (const f of read) {
+      expect(Math.abs(f.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
+      for (const role of ['out', 'in'] as const) {
+        const s = sound(f, role);
+        expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
+        for (const r of s.readings)
+          expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+      }
+    }
+    // The recording holds every fade: none past its end.
+    const whole = heardFades(readAt(37), inputs, { liveAskedAt });
+    expect('error' in whole ? whole.error : '').toBe('');
+    expect('fades' in whole ? [whole.fades.length, whole.pastEnd.length] : null).toEqual([3, 0]);
+    // Fade 3 lies inside the recording (it ends 1.2 s before the recording does) and is missing: still a failure.
+    expect(heardFades(readAt(37, [2]), inputs, { liveAskedAt })).toEqual({
+      error:
+        'the recording shows 2 crossfades of sounds 0+1, for 3 fades asked: the fade at 35.0 s after the stream was asked to go live lies inside the recording, which ends at 38.2 s',
+    });
+    // Fade 1 or fade 2 missing from a recording that holds fade 3: matching the rest in order would begin the recording
+    // 16.3 s or 8.3 s before the stream was asked to go live.
+    const before = (missing: number) => heardFades(readAt(37, [missing]), inputs, { liveAskedAt });
+    for (const [missing, seconds] of [
+      [0, '16.3'],
+      [1, '8.3'],
+    ] as const)
+      expect(before(missing)).toEqual({
+        error: `the recording shows 2 crossfades of sounds 0+1, for 3 fades asked: read without the last fade, the recording would begin ${seconds} s before the stream was asked to go live`,
+      });
+    // And if the stream had been asked long before (a slow start), the two fades read that way disagree on when the
+    // recording began, by the 8 s or 9.5 s their rounds' spacing differs.
+    for (const [missing, seconds] of [
+      [0, '8.0'],
+      [1, '9.5'],
+    ] as const)
+      expect(heardFades(readAt(37, [missing]), inputs, { liveAskedAt: -60_000 })).toEqual({
+        error: `the recording shows 2 crossfades of sounds 0+1, for 3 fades asked: read without the last fade, its fades disagree by ${seconds} s on when the recording began`,
+      });
+  });
+
   it('counts a crossfade only where both sounds are heard window after window, never a few clicks (QFP-6)', () => {
     // CI's Windows (a22-fadeprep-1125-105151-7516): a sound's start or stop is a click that lifts both bands over their
     // floor for 1-4 windows; three such clicks within 3 s were taken for a crossfade (8 counted for 3 fades).
