@@ -1481,6 +1481,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             return;
           }
           failures.push({ converter: app, message: converted.message, reason: converted.reason });
+          // alpha.28: macOS keeps Drashti out of PowerPoint's folder: no other app is opened after it.
+          if (converted.officeClosed) break;
         }
         const first = failures[0];
         if (!converter) {

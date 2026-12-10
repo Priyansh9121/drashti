@@ -10,7 +10,13 @@ import { readZipEntries } from './zip';
 import { cutText } from '../../shared/text';
 import { realPlaceAsync } from '../media/contained';
 import { letGo } from '../system/let-go';
-import { dropOfficeCopy, OFFICE_DRASHTI, type OfficeCopies, officeCopyFolder } from './deck/leftovers';
+import {
+  closedToDrashti,
+  dropOfficeCopy,
+  OFFICE_DRASHTI,
+  type OfficeCopies,
+  officeCopyFolder,
+} from './deck/leftovers';
 import type { StepTimes } from './step-times';
 import { SYSTEM_HELPERS, windowsRoot } from '../system/helper-paths';
 
@@ -343,6 +349,11 @@ export type Converted =
       cancelled?: boolean;
       /** macOS was told not to let Drashti control the app. */
       notAllowed?: boolean;
+      /**
+       * macOS keeps Drashti out of PowerPoint's own folder, so PowerPoint for Mac cannot be handed the file (alpha.28):
+       * no other app is tried after it.
+       */
+      officeClosed?: boolean;
     };
 
 export interface ConvertOptions {
@@ -489,6 +500,14 @@ function tellApp(app: MacApp, body: string[], args: string[], seconds: number, s
   );
 }
 
+/**
+ * alpha.28 (10 Dec 2026): macOS 27 keeps other apps out of Office's own folder ("App Data" protection), where Drashti
+ * hands PowerPoint for Mac its copy. Said plainly, and no other app is tried after it (the owner: "any time ppt or pdf
+ * opens, no other apps should open").
+ */
+export const OFFICE_CLOSED_MESSAGE =
+  'macOS does not let Drashti hand files to PowerPoint (it keeps other apps out of PowerPoint’s own folder), so PowerPoint was not started and no other app was tried. Open it in PowerPoint and choose File > Save As, PDF, then import the PDF.';
+
 function notAllowedMessage(converter: Converter): string {
   const name = converter === 'keynote' ? 'Keynote' : 'Microsoft PowerPoint';
   return `Drashti is not allowed to use ${appName(converter)}. In System Settings, Privacy & Security, Automation, allow Drashti to control ${name}, then import the file again.`;
@@ -619,7 +638,11 @@ export async function withMacSession<T>(
   const stem = `${cutText(basename(label, extname(label)), 60)} (Drashti copy ${String(1000 + Math.floor(Math.random() * 9000))})`;
   let copies = 0;
 
-  const fail = (reason: string, message: string, extra: { notAllowed?: boolean } = {}): ConvertFailed => {
+  const fail = (
+    reason: string,
+    message: string,
+    extra: { notAllowed?: boolean; officeClosed?: boolean } = {},
+  ): ConvertFailed => {
     log(`failed: ${reason}`);
     return { ok: false, reason, message, ...extra };
   };
@@ -664,6 +687,25 @@ export async function withMacSession<T>(
       log(`${name} stopped answering while saving an editable copy. Drashti kept the PDF.${action}`);
     }
   };
+  /** macOS keeps Drashti out of PowerPoint's own folder (alpha.28): said plainly, nothing else tried. */
+  const officeClosed = () =>
+    fail('macOS keeps Drashti out of its folder', OFFICE_CLOSED_MESSAGE, { officeClosed: true });
+  /**
+   * A new folder for one copy (in Office's own folder for PowerPoint), kept in Drashti's record; null when macOS keeps
+   * Drashti out of PowerPoint's folder.
+   */
+  const copyFolder = async (): Promise<string | null> => {
+    try {
+      const inside = await officeCopyFolder(record, folder);
+      insides.push(inside);
+      return inside;
+    } catch (error) {
+      if (app.converter === 'powerpoint' && closedToDrashti(error)) return null;
+      throw error;
+    }
+  };
+  /** PowerPoint's first copy's folder, made before PowerPoint is started (alpha.28). */
+  let firstFolder: string | null | undefined;
   const tell = (body: string[], args: string[], seconds: number, own?: AbortSignal) =>
     tellApp(app, body, args, seconds, own && signal ? AbortSignal.any([signal, own]) : (own ?? signal));
 
@@ -671,8 +713,9 @@ export async function withMacSession<T>(
     file: string,
   ): Promise<{ ok: true; document: MacDocument } | { ok: false; failed: ConvertFailed }> => {
     // ---- open a copy of the file, made for the purpose -----------------------------------
-    const inside = await officeCopyFolder(record, folder);
-    insides.push(inside);
+    const inside = firstFolder ?? (await copyFolder());
+    firstFolder = undefined;
+    if (inside === null) return { ok: false, failed: officeClosed() };
     const copyName = copies === 0 ? stem : `${stem} ${String(copies + 1)}`;
     copies++;
     const copy = join(inside, `${copyName}${copyExt(file)}`);
@@ -854,6 +897,12 @@ export async function withMacSession<T>(
   };
   let watching: ReturnType<typeof setInterval> | undefined;
 
+  // alpha.28: PowerPoint for Mac reads its copy from Office's own folder. That folder is made first: where macOS keeps
+  // Drashti out of it (macOS 27's "App Data" protection), PowerPoint is not started at all.
+  if (app.converter === 'powerpoint') {
+    firstFolder = await copyFolder();
+    if (firstFolder === null) return officeClosed();
+  }
   try {
     // ---- start the app, hidden, without reopening anything --------------------------------
     const startFrom = performance.now();

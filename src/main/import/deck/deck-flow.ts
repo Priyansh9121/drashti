@@ -304,8 +304,9 @@ export async function runDeck(
       };
     }
     last = result;
-    // Only an app that could not do it at all gives way to the next.
-    if (result.why.kind !== 'app') break;
+    // Only an app that could not do it at all gives way to the next; none does once macOS has kept Drashti out of
+    // PowerPoint's folder (alpha.28: no other app opens).
+    if (result.why.kind !== 'app' || result.why.officeClosed) break;
     tried.push({ baker, reason: result.why.reason });
   }
   if (last?.why.kind === 'app' && !options.kept) {

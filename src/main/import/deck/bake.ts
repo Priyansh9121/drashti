@@ -100,7 +100,8 @@ export type BakeFailure =
   /** Too little free space on the disk: `neededBytes` more than the 2 GB always kept free (C review). */
   | { kind: 'disk'; neededBytes: number }
   | { kind: 'cancelled' }
-  | { kind: 'app'; reason: string; message: string; notAllowed?: boolean }
+  /** `officeClosed`: macOS keeps Drashti out of PowerPoint's own folder, and no other app is tried (alpha.28). */
+  | { kind: 'app'; reason: string; message: string; notAllowed?: boolean; officeClosed?: boolean }
   | { kind: 'off-plan'; cuts: CutPlan }
   /** Its movie could not be cut into its steps: why in plain words, where there are some (never a tool's own). */
   | { kind: 'cut'; detail?: string }
@@ -948,6 +949,7 @@ export async function bakeDeck(
                   reason: f.reason,
                   message: f.message,
                   ...(f.notAllowed ? { notAllowed: true } : {}),
+                  ...(f.officeClosed ? { officeClosed: true } : {}),
                 };
     return { ok: false, why, pdf: made.pdf, deck: made.deck, deckFile: made.deckFile, baker };
   }
