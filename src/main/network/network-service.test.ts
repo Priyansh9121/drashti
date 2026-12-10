@@ -7,7 +7,13 @@ import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/st
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import { SIMPLE_MODE_REFUSAL, simpleModeRefuses } from '../../shared/mode';
-import { DEVICE_KINDS, type NetworkStatus, PAIRING_CODE_TTL_MS } from '../../shared/network';
+import {
+  DEVICE_KINDS,
+  type NetworkStatus,
+  PAIRING_CODE_TTL_MS,
+  SECURE_COULD_NOT,
+  SECURE_WAIT_MS,
+} from '../../shared/network';
 import { DEVICE_OPS, type DeviceOp, type DeviceRequest, REMOTE_COMMANDS } from '../../shared/network-api';
 import { messageItemId } from '../../shared/messages';
 import { PHONE_REFUSAL, type PhoneWords } from '../../shared/phone-rule';
@@ -1786,7 +1792,7 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
     expect(service.status().addresses).toEqual(['http://192.168.1.20:8740']);
   });
 
-  it('makes the certificate at the first Remote pairing and tells the worker; the QR is https once it listens', () => {
+  it('makes the certificate at the first Remote pairing and tells the worker; the code shows once it listens, at https', async () => {
     const kept = vi.fn((): typeof files | null => null);
     const prepare = vi.fn(() => ({ ok: true as const, files, made: 'new-authority' as const }));
     const { service, sent, fromWorker } = setup({ shown, phoneTls: { kept, prepare } });
@@ -1795,8 +1801,7 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
     expect(start?.type === 'start' && start.options.secure).toBeUndefined();
     fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
     expect(service.status().secure).toMatchObject({ state: 'waiting', address: null, trustUrl: null });
-    const offered = service.startPairing('remote', 'Placeholder phone');
-    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    const answer = service.startPairingReady('remote', 'Placeholder phone');
     expect(sent.at(-1)).toEqual({
       type: 'secure',
       secure: {
@@ -1807,13 +1812,42 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
         fingerprint: files.fingerprint,
       },
     });
-    // Until the worker says it listens, the code is not offered at an address that is not open.
-    expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+    // Until the worker says it listens, the code waits: never offered at an address that is not open, nor shown at the
+    // plain one and then moved (the panel grows its secure lines as it opens).
+    expect(service.status()).toMatchObject({ pairing: null, secure: { state: 'starting' } });
     fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
-    expect(service.status().pairing?.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
+    const offered = await answer;
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
+    expect(service.status().pairing?.url).toBe(offered.status.pairing.url);
+    // The next pairing does not wait: the secure address is open.
+    const next = await service.startPairingReady('stage', 'Placeholder tablet');
+    expect(next.ok && next.status.pairing?.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
   });
 
-  it('with no secure storage, or the port taken, pairs on the plain address and says why', () => {
+  it('a worker that never answers: after a few seconds the code shows on the plain address, and Phones says why', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, fromWorker } = setup({
+        shown,
+        phoneTls: { kept: () => null, prepare: () => ({ ok: true, files, made: 'new-authority' }) },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      const answer = service.startPairingReady('remote', 'Placeholder phone');
+      vi.advanceTimersByTime(SECURE_WAIT_MS - 1);
+      expect(service.status().pairing).toBeNull();
+      vi.advanceTimersByTime(1);
+      const offered = await answer;
+      if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+      expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+      expect(offered.status.secure).toMatchObject({ state: 'failed', message: SECURE_COULD_NOT });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with no secure storage, or the port taken, pairs on the plain address and says why', async () => {
     const { service, fromWorker } = setup({
       shown,
       phoneTls: { kept: () => null, prepare: () => ({ ok: false, message: 'No secure storage here.' }) },
@@ -1834,8 +1868,13 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
       result: { ok: true, port: 8740, secure: { ok: false, message: 'Port 8741 is in use.' } },
     });
     expect(taken.service.status().secure).toMatchObject({ state: 'failed', message: 'Port 8741 is in use.' });
-    const plain = taken.service.startPairing('stage', '');
+    // A pairing tries the secure address again; still taken, the code shows on the plain address.
+    const answer = taken.service.startPairingReady('stage', '');
+    expect(taken.sent.at(-1)?.type).toBe('secure');
+    taken.fromWorker({ type: 'secure-started', result: { ok: false, message: 'Port 8741 is in use.' } });
+    const plain = await answer;
     if (!plain.ok || !plain.status.pairing) throw new Error('no code');
     expect(plain.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+    expect(plain.status.secure).toMatchObject({ state: 'failed', message: 'Port 8741 is in use.' });
   });
 });

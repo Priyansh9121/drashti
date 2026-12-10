@@ -21,6 +21,7 @@ import {
   type FromDevice,
   type NetworkChange,
   PHONE_LOWER_THIRD_MOTIONS,
+  SECURE_COULD_NOT,
   type ToDevice,
 } from '../../shared/network';
 import {
@@ -376,9 +377,6 @@ function matchRoute(method: string, parts: readonly string[]): RouteMatch {
   }
   return { found: false, method: otherMethod };
 }
-
-const SECURE_COULD_NOT =
-  'Drashti could not open its secure address for phones. The plain address still works.';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',

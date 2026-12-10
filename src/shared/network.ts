@@ -119,6 +119,13 @@ export interface SecureAddressView {
 /** The secure address's port: the one after Drashti's (the one before, at the last port there is). */
 export const securePortFor = (port: number): number => (port < MAX_NETWORK_PORT ? port + 1 : port - 1);
 
+/** The secure address did not open (or did not answer): what Phones says. */
+export const SECURE_COULD_NOT =
+  'Drashti could not open its secure address for phones. The plain address still works.';
+
+/** How long a Remote or Stage pairing waits for the secure address to open before it pairs on the plain one. */
+export const SECURE_WAIT_MS = 5000;
+
 export type NetworkResult = { ok: true; status: NetworkStatus } | { ok: false; message: string };
 
 // ---- the WebSocket feed ---------------------------------------------------------------

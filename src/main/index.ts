@@ -8934,7 +8934,7 @@ function start(): void {
   handle(IPC.network.setOn, (e, on) => (fromOperator(e) ? net.setOn(on) : notNetworkOperator));
   handle(IPC.network.setPort, (e, port) => (fromOperator(e) ? net.setPort(port) : notNetworkOperator));
   handle(IPC.network.startPairing, (e, kind, name) =>
-    fromOperator(e) ? net.startPairing(kind, name) : notNetworkOperator,
+    fromOperator(e) ? net.startPairingReady(kind, name) : notNetworkOperator,
   );
   handle(IPC.network.cancelPairing, (e) => (fromOperator(e) ? net.cancelPairing() : notNetworkOperator));
   handle(IPC.network.renameDevice, (e, id, name) =>

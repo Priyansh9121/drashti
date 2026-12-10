@@ -37,6 +37,8 @@ import {
   type NetworkResult,
   type NetworkStatus,
   PAIRING_CODE_TTL_MS,
+  SECURE_COULD_NOT,
+  SECURE_WAIT_MS,
   type SecureAddressView,
   securePortFor,
 } from '../../shared/network';
@@ -516,6 +518,9 @@ export class NetworkService implements EngineTransport {
   private secureMessage: string | null = null;
   private secureBound: number | null = null;
   private secureFiles: PhoneTlsFiles | null = null;
+  /** Pairings waiting for the secure address to open (startPairingReady), and the timer that ends their wait. */
+  private secureWaiters: (() => void)[] = [];
+  private secureWaitTimer: ReturnType<typeof setTimeout> | null = null;
   private connected = new Set<string>();
   private readonly lastSeen = new Map<string, string>();
   private seenSaves = 0;
@@ -615,8 +620,11 @@ export class NetworkService implements EngineTransport {
     // A Remote or Stage device pairs at the secure address while it is on (alpha.28): the code never goes over plain
     // HTTP. The Chat QR (the hall's phones, which cannot trust a certificate) stays on the plain address.
     const pairAt = secure?.address ?? addresses[0] ?? `http://localhost:${port}`;
+    // While the secure address opens (the first such pairing, for a moment), the code waits: it then shows once, at
+    // that address, with the panel's secure lines already there, so nothing moves under it.
+    const opening = this.serverState === 'listening' && this.secureState === 'starting';
     const pairing =
-      this.pairing && this.pairing.expiresAt > this.deps.now()
+      this.pairing && this.pairing.expiresAt > this.deps.now() && !opening
         ? {
             code: this.pairing.code,
             kind: this.pairing.kind,
@@ -678,6 +686,16 @@ export class NetworkService implements EngineTransport {
       this.secureState = 'waiting';
       this.secureMessage = null;
     }
+    this.secureAnswered();
+  }
+
+  /** The secure address answered, closed, or did not answer in time: the pairings waiting on it go on. */
+  private secureAnswered(): void {
+    if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
+    this.secureWaitTimer = null;
+    const waiting = this.secureWaiters;
+    this.secureWaiters = [];
+    for (const go of waiting) go();
   }
 
   /** What the network worker listens with at the secure address. */
@@ -693,7 +711,15 @@ export class NetworkService implements EngineTransport {
 
   /** What came of the worker's secure listener (alpha.28). */
   private secureStarted(result: SecureStartResult | null | undefined): void {
-    if (!result) return;
+    if (!result) {
+      // Listening with no word of the secure address it was given: not open, said so; the code is not held back.
+      if (this.serverState === 'listening' && this.secureState === 'starting') {
+        this.secureState = 'failed';
+        this.secureMessage = SECURE_COULD_NOT;
+      }
+      this.secureAnswered();
+      return;
+    }
     if (result.ok) {
       this.secureState = 'on';
       this.secureBound = result.port;
@@ -705,6 +731,7 @@ export class NetworkService implements EngineTransport {
       this.secureMessage = result.message;
       this.deps.log('warn', `Network: secure address not open (${result.message})`);
     }
+    this.secureAnswered();
   }
 
   /**
@@ -730,9 +757,21 @@ export class NetworkService implements EngineTransport {
     const fresh = prepared.made !== 'kept' || this.secureFiles === null || this.secureState !== 'on';
     this.secureFiles = prepared.files;
     if (!fresh) return;
-    if (this.secureState !== 'on') this.secureState = 'starting';
     this.secureMessage = null;
     worker.send({ type: 'secure', secure: this.secureListen(prepared.files) });
+    if (this.secureState === 'on') return;
+    this.secureState = 'starting';
+    // A worker that never answers: the code shows on the plain address after a few seconds, and Phones says why.
+    if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
+    this.secureWaitTimer = setTimeout(() => {
+      this.secureWaitTimer = null;
+      if (this.secureState !== 'starting') return;
+      this.secureState = 'failed';
+      this.secureMessage = SECURE_COULD_NOT;
+      this.deps.log('warn', 'Network: the secure address did not answer');
+      this.secureAnswered();
+      this.changed();
+    }, SECURE_WAIT_MS);
   }
 
   private changed(): void {
@@ -1125,6 +1164,18 @@ export class NetworkService implements EngineTransport {
     this.deps.log('info', `Network: offering to pair a ${DEVICE_KIND_LABEL[kind.data]} device`);
     this.readySecure();
     this.changed();
+    return { ok: true, status: this.status() };
+  }
+
+  /**
+   * startPairing for the operator's window (alpha.28): when the secure address is still opening (the first Remote or
+   * Stage pairing, once), the answer waits for it (milliseconds; SECURE_WAIT_MS at most), so it holds the code at
+   * the address the phone is given.
+   */
+  async startPairingReady(rawKind: unknown, rawName: unknown): Promise<NetworkResult> {
+    const offered = this.startPairing(rawKind, rawName);
+    if (!offered.ok || this.secureState !== 'starting') return offered;
+    await new Promise<void>((go) => this.secureWaiters.push(go));
     return { ok: true, status: this.status() };
   }
 
