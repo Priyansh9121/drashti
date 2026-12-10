@@ -440,6 +440,355 @@ const DIYA_CALM: Choreography = {
     }),
 };
 
+// ---- the Pro tier: richer (masks, layers, kinetic words), a flare, and an idle while up ----------------------------
+
+const inExpo = (x: number) => (x <= 0 ? 0 : 2 ** (10 * x - 10));
+/** Smoothly from 0 to 1 and back over one turn of an idle. */
+const swell = (turn: number) => 0.5 - 0.5 * Math.cos(2 * Math.PI * turn);
+const skew = (deg: number) => (tiny(deg) ? '' : `skewX(${n(deg, 2)}deg)`);
+const tilt = (deg: number) => (tiny(deg) ? '' : `perspective(600px) rotateX(${n(deg, 2)}deg)`);
+/** Hidden, waiting: a flare at rest. */
+const HIDDEN = pose(0);
+
+/**
+ * A glint crossing its panel `w` of the way (0 to 1), left to right or back: shown only while it crosses. From its rest
+ * just past the left edge (lower-third-choreographies' flareCss) to just past the right is 380% of its own width.
+ */
+const glint = (w: number, back = false, strength = 1) =>
+  w <= 0 || w >= 1 ? HIDDEN : pose(strength, { transform: [move(380 * (back ? 1 - sine(w) : sine(w)), 0)] });
+
+/** A block of the second colour `x`% of its width across from its rest just left of the panel (100: covering it). */
+const block = (x: number, extra = '') =>
+  x <= 0 || x >= 200 ? HIDDEN : pose(1, { transform: [move(x, 0), extra] });
+
+/** A frame of a Pro choreography at rest but for its idle's own parts. */
+const idleFrame = (parts: { panel?: Pose; accent?: Pose; flare?: Pose; line?: (i: number) => Pose }) =>
+  frame({ ...parts, unit: () => REST });
+
+const GLINT_PLATE: Choreography = {
+  name: 'Settle the plate, cross it with one glint of light, raise the words in step',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 950,
+  outMs: 600,
+  flare: 'glint',
+  nearest: 'design-centre-pop',
+  in: (p) =>
+    frame({
+      panel: (() => {
+        const w = win(p, 0, 0.4);
+        return pose(clamp01(w / 0.6), { transform: [scale(0.96 + 0.04 * out3(w))], origin: 'center' });
+      })(),
+      flare: glint(win(p, 0.35, 0.85)),
+      accent: (() => {
+        const w = win(p, 0.3, 0.7);
+        return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        const w = i === 0 ? win(p, 0.3, 0.75) : lineWindow(p, i - 1, 0.4, 0.08, 0.45);
+        return pose(clamp01(w / 0.4), { transform: [move(0, 60 * (1 - out3(w)))] });
+      },
+    }),
+  out: (p) =>
+    frame({
+      flare: glint(win(p, 0, 0.5), true),
+      panel: (() => {
+        const w = win(p, 0.3, 1);
+        return pose(1 - w, { transform: [scale(1 - 0.04 * in3(w)), move(0, 4 * in3(w))], origin: 'center' });
+      })(),
+      accent: pose(1 - win(p, 0.2, 0.7)),
+      unit: () => pose(1 - win(p, 0.1, 0.55)),
+    }),
+  idle: { periodMs: 8000, at: (turn) => idleFrame({ flare: glint(win(turn, 0.7, 0.88)) }) },
+};
+
+const SLANT_WHIP: Choreography = {
+  name: 'Shoot a slash of colour across, whip the panel in behind it, straighten the name',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 700,
+  outMs: 420,
+  flare: 'block',
+  nearest: 'design-slide-left',
+  in: (p) =>
+    frame({
+      flare: block(200 * out3(win(p, 0, 0.45)), skew(-20)),
+      panel: (() => {
+        const w = win(p, 0.15, 0.6);
+        return pose(clamp01(w / 0.3), {
+          transform: [move(-30 * (1 - outBack(w)), 0), skew(-12 * (1 - out3(w)))],
+          origin: 'left center',
+        });
+      })(),
+      accent: (() => {
+        const w = win(p, 0.45, 0.75);
+        return pose(on(w), { transform: [scale(outExpo(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        if (i === 0) {
+          const w = win(p, 0.3, 0.75);
+          return pose(clamp01(w / 0.3), {
+            transform: [move(-25 * (1 - out3(w)), 0), skew(-14 * (1 - out3(w)))],
+            origin: 'left center',
+          });
+        }
+        const w = lineWindow(p, i - 1, 0.42, 0.06, 0.45);
+        return pose(clamp01(w / 0.3), { transform: [move(-20 * (1 - out3(w)), 0)] });
+      },
+    }),
+  // The whole of it whips off to the right, accelerating.
+  out: (p) =>
+    frame({
+      box: pose(1 - win(p, 0.6, 1), {
+        transform: [move(110 * inExpo(p), 0), skew(-10 * in3(p))],
+        origin: 'left center',
+      }),
+      unit: () => REST,
+      flare: HIDDEN,
+    }),
+};
+
+const COLOUR_CHASE: Choreography = {
+  name: 'Wipe a block of colour in, let it run off and uncover the band and words',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 900,
+  outMs: 560,
+  flare: 'block',
+  nearest: 'design-draw-rise',
+  in: (p) => {
+    const a = win(p, 0, 0.45);
+    const b = win(p, 0.45, 0.85);
+    return frame({
+      // The band opens behind the block, which covers what is open, then runs off to the right.
+      panel: pose(on(a), { clip: [0, 100 * (1 - outExpo(a)), 0, 0] }),
+      flare: a <= 0 || b >= 1 ? HIDDEN : block(a < 1 ? 100 * outExpo(a) : 100 + 100 * sine(b)),
+      accent: (() => {
+        const w = win(p, 0.7, 0.95);
+        return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        const w = i === 0 ? win(p, 0.55, 0.9) : lineWindow(p, i - 1, 0.62, 0.06, 0.38);
+        return pose(clamp01(w / 0.35), { transform: [move(-30 * (1 - out3(w)), 0)] });
+      },
+    });
+  },
+  out: (p) => {
+    const a = win(p, 0, 0.5);
+    const b = win(p, 0.5, 1);
+    return frame({
+      // The block comes back over the band, then carries it away to the right.
+      flare: a <= 0 || b >= 1 ? HIDDEN : block(b > 0 ? 100 + 100 * in3(b) : 100 * out3(a)),
+      panel: pose(1, { clip: [0, 0, 0, 100 * in3(b)] }),
+      accent: pose(1 - win(p, 0, 0.4)),
+      unit: () => pose(1 - win(p, 0, 0.3)),
+    });
+  },
+};
+
+const WORD_PUNCH: Choreography = {
+  name: 'Grow the slab, punch each word in, a slow light along it while up',
+  tier: 'pro',
+  unit: 'word',
+  inMs: 1000,
+  outMs: 600,
+  flare: 'glint',
+  nearest: 'design-centre-pop',
+  in: (p, units) => {
+    const step = Math.min(0.06, 0.4 / Math.max(1, units - 1));
+    const w = win(p, 0, 0.35);
+    return frame({
+      panel: pose(on(w), { clip: [0, 100 * (1 - outExpo(w)), 0, 0] }),
+      // The words' line masks stand still, there from the moment the slab starts.
+      line: () => pose(on(w)),
+      flare: HIDDEN,
+      accent: (() => {
+        const w = win(p, 0.75, 1);
+        return pose(on(w), { transform: [scale(outBack(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        const w = win(p, 0.2 + i * step, 0.55 + i * step);
+        return pose(clamp01(w / 0.3), { transform: [scale(1.25 - 0.25 * out3(w))], origin: 'center' });
+      },
+    });
+  },
+  out: (p, units) => {
+    const step = Math.min(0.05, 0.35 / Math.max(1, units - 1));
+    return frame({
+      panel: pose(1, { clip: [0, 100 * in3(win(p, 0.5, 1)), 0, 0] }),
+      line: () => pose(off(win(p, 0.5, 1))),
+      flare: HIDDEN,
+      accent: pose(1 - win(p, 0.3, 0.6)),
+      // The words drop out last first.
+      unit: (i) => {
+        const a = (units - 1 - i) * step;
+        const w = win(p, a, a + 0.3);
+        return pose(1 - w, { transform: [move(0, 120 * in3(w))] });
+      },
+    });
+  },
+  idle: {
+    periodMs: 6000,
+    at: (turn) => frame({ line: () => REST, flare: glint(win(turn, 0.75, 0.92)), unit: () => REST }),
+  },
+};
+
+const LAYER_STACK: Choreography = {
+  name: 'Slide the layers in one behind the other, then the words from behind',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 1000,
+  outMs: 560,
+  flare: 'block',
+  nearest: 'design-slide-left',
+  in: (p) =>
+    frame({
+      // The slab of colour crosses first and fastest, the panel after it, slower: depth.
+      flare: block(200 * out3(win(p, 0, 0.5))),
+      panel: (() => {
+        const w = win(p, 0.1, 0.6);
+        return pose(clamp01(w / 0.5), { transform: [move(-25 * (1 - out3(w)), 0)] });
+      })(),
+      accent: (() => {
+        const w = win(p, 0.45, 0.8);
+        return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        const w = i === 0 ? win(p, 0.5, 0.85) : lineWindow(p, i - 1, 0.6, 0.06, 0.35);
+        return pose(clamp01(w / 0.3), { transform: [move(0, 145 * (1 - out3(w)))] });
+      },
+    }),
+  out: (p) =>
+    frame({
+      flare: HIDDEN,
+      unit: () => {
+        const w = win(p, 0, 0.35);
+        return pose(1 - w, { transform: [move(0, -40 * in3(w))] });
+      },
+      accent: pose(1 - win(p, 0, 0.4)),
+      panel: (() => {
+        const w = win(p, 0.25, 0.85);
+        return pose(1 - w, { transform: [move(25 * in3(w), 0)] });
+      })(),
+    }),
+  idle: { periodMs: 8000, at: (turn) => idleFrame({ flare: HIDDEN, accent: pose(1 - 0.3 * swell(turn)) }) },
+};
+
+const EDGE_TRACE: Choreography = {
+  name: 'Draw a frame from the corner, fill the panel, raise the words',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 1100,
+  outMs: 650,
+  flare: 'frame',
+  nearest: 'design-reveal-up',
+  in: (p) =>
+    frame({
+      flare: (() => {
+        const w = win(p, 0, 0.5);
+        const cut = 100 * (1 - out3(w));
+        return pose(on(w), { clip: [0, cut, cut, 0] });
+      })(),
+      panel: pose(out3(win(p, 0.4, 0.75))),
+      accent: (() => {
+        const w = win(p, 0.6, 0.85);
+        return pose(on(w), { transform: [scale(out3(w), 1)], origin: 'left center' });
+      })(),
+      unit: (i) => {
+        const w = i === 0 ? win(p, 0.5, 0.85) : lineWindow(p, i - 1, 0.6, 0.06, 0.35);
+        return pose(clamp01(w / 0.35), { transform: [move(0, 60 * (1 - out3(w)))] });
+      },
+    }),
+  out: (p) =>
+    frame({
+      unit: () => pose(1 - win(p, 0, 0.35)),
+      accent: pose(1 - win(p, 0, 0.4)),
+      panel: pose(1 - win(p, 0.2, 0.6)),
+      // The frame draws back into the far corner.
+      flare: (() => {
+        const cut = 100 * in3(win(p, 0.4, 1));
+        return pose(1, { clip: [cut, 0, 0, cut] });
+      })(),
+    }),
+  idle: { periodMs: 6000, at: (turn) => idleFrame({ flare: pose(1 - 0.45 * swell(turn)) }) },
+};
+
+const TICKER_FLIP: Choreography = {
+  name: 'Wipe the name bar in, flip the role down into place, pop the tab',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 900,
+  outMs: 540,
+  nearest: 'design-draw-drop',
+  in: (p) =>
+    frame({
+      panel: (() => {
+        const w = win(p, 0, 0.45);
+        return pose(on(w), { clip: [0, 100 * (1 - outExpo(w)), 0, 0] });
+      })(),
+      accent: (() => {
+        const w = win(p, 0.35, 0.6);
+        return pose(on(w), { transform: [scale(outBack(w))], origin: 'center' });
+      })(),
+      unit: (i) => {
+        if (i === 0) {
+          const w = win(p, 0.25, 0.65);
+          return pose(clamp01(w / 0.35), { transform: [move(-30 * (1 - out3(w)), 0)] });
+        }
+        const w = lineWindow(p, i - 1, 0.5, 0.08, 0.45);
+        return pose(clamp01(w / 0.25), { transform: [tilt(-90 * (1 - out3(w)))], origin: 'center top' });
+      },
+    }),
+  out: (p) =>
+    frame({
+      unit: (i) => {
+        if (i === 0) return pose(1 - win(p, 0.1, 0.5));
+        const w = win(p, 0, 0.45);
+        return pose(1 - clamp01((w - 0.5) / 0.5), { transform: [tilt(-90 * in3(w))], origin: 'center top' });
+      },
+      panel: pose(1, { clip: [0, 0, 0, 100 * in3(win(p, 0.3, 0.85))] }),
+      accent: (() => {
+        const w = win(p, 0.6, 1);
+        return pose(off(w), { transform: [scale(1 - in3(w))], origin: 'center' });
+      })(),
+    }),
+  idle: { periodMs: 5000, at: (turn) => idleFrame({ accent: pose(1 - 0.4 * swell(turn)) }) },
+};
+
+const AARTI_SWEEP: Choreography = {
+  name: 'Fade the ribbon in, pass a soft golden light across it, raise the words',
+  tier: 'pro',
+  unit: 'line',
+  inMs: 1300,
+  outMs: 850,
+  flare: 'glint',
+  nearest: 'design-reveal-up',
+  in: (p) =>
+    frame({
+      panel: pose(sine(win(p, 0, 0.4))),
+      flare: glint(win(p, 0.25, 0.8), false, 0.8),
+      accent: (() => {
+        const w = win(p, 0.35, 0.7);
+        return pose(on(w), { transform: [scale(sine(w), 1)], origin: 'center' });
+      })(),
+      unit: (i) => {
+        const w = i === 0 ? win(p, 0.45, 0.85) : lineWindow(p, i - 1, 0.58, 0.07, 0.4);
+        return pose(sine(w), { transform: [move(0, 30 * (1 - sine(w)))] });
+      },
+    }),
+  out: (p) =>
+    frame({
+      flare: glint(win(p, 0, 0.5), true, 0.8),
+      unit: () => pose(1 - sine(win(p, 0, 0.4))),
+      panel: (() => {
+        const w = win(p, 0.3, 1);
+        return pose(1 - sine(w), { transform: [move(0, 8 * sine(w))] });
+      })(),
+      accent: pose(1 - win(p, 0.2, 0.6)),
+    }),
+  idle: { periodMs: 9000, at: (turn) => idleFrame({ flare: glint(win(turn, 0.72, 0.92), false, 0.6) }) },
+};
+
 // ---- the registry ------------------------------------------------------------------------------------------------
 
 /**
@@ -455,6 +804,14 @@ export const CHOREOGRAPHIES = {
   'lt28-soft-card': SOFT_CARD,
   'lt28-name-lands': NAME_LANDS,
   'lt28-diya-calm': DIYA_CALM,
+  'lt28-glint-plate': GLINT_PLATE,
+  'lt28-slant-whip': SLANT_WHIP,
+  'lt28-colour-chase': COLOUR_CHASE,
+  'lt28-word-punch': WORD_PUNCH,
+  'lt28-layer-stack': LAYER_STACK,
+  'lt28-edge-trace': EDGE_TRACE,
+  'lt28-ticker-flip': TICKER_FLIP,
+  'lt28-aarti-sweep': AARTI_SWEEP,
 } as const satisfies Record<string, Choreography>;
 
 export type ChoreographyId = keyof typeof CHOREOGRAPHIES;

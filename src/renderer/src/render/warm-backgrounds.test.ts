@@ -67,12 +67,12 @@ describe('the warm-up’s moving backgrounds', () => {
 
   it('draws each kind of alpha.28 flare (a glint, a block, a frame) once, at a moment of its in where it shows', () => {
     const kinds = new Set(CHOREOGRAPHY_IDS.map((id) => CHOREOGRAPHIES[id].flare).filter(Boolean));
-    expect(new Set(WARM_FLARES.map((f) => CHOREOGRAPHIES[f.animation].flare))).toEqual(kinds);
+    expect(new Set(WARM_FLARES.map((f) => CHOREOGRAPHIES[f.choreography].flare))).toEqual(kinds);
     expect(WARM_FLARES).toHaveLength(kinds.size);
-    for (const { animation, part } of WARM_FLARES) {
-      const c = CHOREOGRAPHIES[animation];
-      const frame = animationFrame(animationById(animation), 'in', c.inMs * part, 2);
-      expect(frame.flare?.opacity ?? 0, animation).toBeGreaterThan(0.5);
+    for (const { choreography, part } of WARM_FLARES) {
+      const c = CHOREOGRAPHIES[choreography];
+      const frame = animationFrame(animationById(choreography), 'in', c.inMs * part, 2);
+      expect(frame.flare?.opacity ?? 0, choreography).toBeGreaterThan(0.5);
     }
   });
 });
