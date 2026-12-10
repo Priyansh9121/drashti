@@ -63,7 +63,8 @@ export function Splitter({
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus();
+    // Focused so its arrow keys work after the drag, but with no ring: only a keyboard focus shows one (ui29 R4).
+    e.currentTarget.focus({ focusVisible: false });
     drag.current = { from: at(e), start: value };
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
