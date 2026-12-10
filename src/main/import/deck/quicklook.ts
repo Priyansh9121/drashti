@@ -54,10 +54,16 @@ const BESIDE = new Set(['Preview.html', 'PreviewProperties.plist']);
 /** A file's name in its own folder: no path, no scheme. */
 const OWN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
-/** Every file a page names: in src and href, and in its styles' url(). */
+/**
+ * The page with no link's address (a slide's words may link to the web: wehi34, 10 Dec 2026). A link is never loaded in
+ * the window that draws it (no script, no network, no navigation), and keeps none there all the same.
+ */
+const withoutLinks = (html: string) => html.replace(/<(a|area)\b[^>]*>/giu, '<$1>');
+
+/** Every file a page loads: in src and href (a link's left out), and in its styles' url(). */
 function named(html: string): string[] {
   const out: string[] = [];
-  for (const m of html.matchAll(/\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/giu))
+  for (const m of withoutLinks(html).matchAll(/\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/giu))
     out.push(m[1] ?? m[2] ?? m[3] ?? '');
   for (const m of html.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/giu))
     out.push((m[1] ?? m[2] ?? m[3] ?? '').trim());
@@ -147,8 +153,9 @@ const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 
  * the picture drawn of it (`drawn`: PDF → PNG, in the same folder).
  */
 export function quickLookPage(html: string, drawn: ReadonlyMap<string, string>): string {
-  let page = html.replace(/<head(\s[^>]*)?>/iu, (head) => `${head}${POLICY}`);
-  if (page === html) page = `${POLICY}${html}`;
+  const unlinked = withoutLinks(html);
+  let page = unlinked.replace(/<head(\s[^>]*)?>/iu, (head) => `${head}${POLICY}`);
+  if (page === unlinked) page = `${POLICY}${unlinked}`;
   return page.replace(/\bsrc\s*=\s*"([^"]*)"/giu, (whole, name: string) => {
     const png = drawn.get(name);
     return png === undefined ? whole : `src="${png}"`;

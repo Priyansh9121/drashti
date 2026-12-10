@@ -132,6 +132,27 @@ describe('Quick Look’s preview of a deck', () => {
       expect(await outside(page, { 'Attachment4.js': 'x' })).toMatchObject({ ok: false, why: 'unsafe' });
   });
 
+  // The built app's check (wehi34, 10 Dec): a slide's words link to a web page. A link is never loaded (no script, no
+  // network, no navigation), so the deck is read; the page Drashti draws keeps no link's address all the same.
+  it('reads a deck whose words link to the web, and draws its page with no link’s address', async () => {
+    const linked = PAGE.replace(
+      '<img src="Attachment1.png">',
+      '<img src="Attachment1.png"><p><a href="https://example.invalid/journal" class="x">Placeholder journal</a> <A HREF=\'mailto:x@example.invalid\'>mail</A></p>',
+    );
+    const qlmanage = standIn((args) => {
+      writePreview(args.at(-2) ?? '', 'd.pptx', { ...GOOD, 'Preview.html': linked });
+      return {};
+    });
+    expect(await quickLookPreview('/p/d.pptx', folder(), { run: qlmanage.run })).toMatchObject({
+      ok: true,
+      slides: 2,
+    });
+    const page = quickLookPage(linked, new Map());
+    expect(page).not.toMatch(/example\.invalid/u);
+    expect(page).toContain('Placeholder journal');
+    expect(page).toContain('href="Attachment3.css"');
+  });
+
   // Windows makes no link without an administrator's rights; Quick Look is a Mac's.
   it.skipIf(process.platform === 'win32')('reads no link, even to a file of its own kinds', async () => {
     const qlmanage = standIn((args) => {
