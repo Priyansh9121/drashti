@@ -43,8 +43,8 @@ describe('a lower third’s logo on a screen', () => {
         /data-lt-logo="[^"]*"[^>]*><img [^>]*src="drashti-media:\/\/media\/placeholder-logo"/u,
       );
       expect(html, animation).not.toContain('background-image');
-      // Its slot comes before the first line's words, and the words sit beside it.
-      expect(html.indexOf('data-lt-logo'), animation).toBeLessThan(html.indexOf('Placeholder name'));
+      // Its slot comes before the first line, and the words sit beside it.
+      expect(html.indexOf('data-lt-logo'), animation).toBeLessThan(html.indexOf('data-lt-line='));
       expect(html, animation).toMatch(/data-lt-band="[^"]*" style="[^"]*display:flex/u);
     }
   });

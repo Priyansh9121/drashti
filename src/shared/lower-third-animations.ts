@@ -52,6 +52,8 @@ export interface AnimationFrame {
   flare?: Pose;
   /** A choreography's lines' own blocks of colour, when they move apart from their words. */
   line?(i: number): Pose;
+  /** A lower third's logo (alpha.28): left out, it moves with its panel. */
+  logo?: Pose;
 }
 
 /** An entry in the library. */

@@ -15,6 +15,8 @@ import {
   LOWER_THIRD_WHERE,
   WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
+import { mediaUrl } from '../../../../shared/media';
+import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../../ui/Field';
 import { Choices } from './Choices';
@@ -196,6 +198,75 @@ export function StyleTab() {
           }}
         />
       </Field>
+      <LogoField />
+    </div>
+  );
+}
+
+/**
+ * A logo at the start of the panel (alpha.28): Choose… opens the system's dialog for a picture, which is added to the
+ * library (the user's own picture, in its media folder); Remove takes it off this lower third (the picture stays).
+ */
+function LogoField() {
+  const logo = useStudio((s) => s.draft.logo);
+  const [message, setMessage] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const choose = async () => {
+    setChoosing(true);
+    try {
+      const picked = await window.drashti.lowerThirds.pickLogo();
+      if (!picked.ok) setMessage(picked.message);
+      else if (picked.mediaId !== null) {
+        setMessage(null);
+        change({ logo: { media: picked.mediaId } });
+      }
+    } finally {
+      setChoosing(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1" data-testid="lower-third-logo">
+      <span className="text-xs font-medium text-muted" id="lower-third-logo-label">
+        Logo
+      </span>
+      <div role="group" aria-labelledby="lower-third-logo-label" className="flex items-center gap-2">
+        {logo && (
+          <img
+            src={mediaUrl(logo.media)}
+            alt="The logo chosen"
+            draggable={false}
+            data-testid="lower-third-logo-picture"
+            className="h-9 w-9 rounded-sm border border-field bg-panel-2 object-contain"
+          />
+        )}
+        <Button
+          size="sm"
+          disabled={choosing}
+          data-testid="lower-third-logo-choose"
+          onClick={() => {
+            void choose();
+          }}
+        >
+          Choose…
+        </Button>
+        {logo && (
+          <Button
+            size="sm"
+            data-testid="lower-third-logo-remove"
+            onClick={() => {
+              setMessage(null);
+              leaveOut('logo');
+            }}
+          >
+            Remove
+          </Button>
+        )}
+      </div>
+      {message !== null && (
+        <p role="alert" className="text-xs text-muted">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

@@ -1370,6 +1370,11 @@ export interface DrashtiBridge {
     watchLive(on: boolean): Promise<null>;
     /** Live's still, about once a second while it is watched (null: nothing on this computer to take it from). */
     onLive(listener: (live: StudioLiveMessage) => void): () => void;
+    /**
+     * A logo (alpha.28): a picture chosen in the system's open dialog, added to the library. Its media id; null when
+     * none was chosen.
+     */
+    pickLogo(): Promise<SlidePictureResult>;
   };
   /** OSC: explicitly allowed local UDP senders, independent of Phones. */
   osc: {

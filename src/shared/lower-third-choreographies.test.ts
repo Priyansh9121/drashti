@@ -127,7 +127,9 @@ describe('alpha.28 choreographies', () => {
       if (c.tier === 'standard') expect(mid.logo, id).toEqual(mid.panel ?? REST);
       else
         expect(
-          STEPS.some((s) => /scale\(/u.test(animationFrame(a, 'in', s * c.inMs, 2).logo?.transform ?? '')),
+          STEPS.some((s) =>
+            (animationFrame(a, 'in', s * c.inMs, 2).logo?.transform ?? '').includes('scale('),
+          ),
           id,
         ).toBe(true);
     }

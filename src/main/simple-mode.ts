@@ -143,6 +143,8 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.lowerThirds.save,
   IPC.lowerThirds.remove,
   IPC.lowerThirds.restore,
+  // A logo (alpha.28): the studio's, Pro Mode's.
+  IPC.lowerThirds.pickLogo,
   // The Lower Thirds studio (Session 55, Part 16): Pro Mode's; it closes in Simple Mode. (The slide editor's window,
   // Part 17a, is Simple Mode's too since Session 56, bounded below.)
   IPC.lowerThirds.studio,

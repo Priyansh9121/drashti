@@ -50,6 +50,9 @@ export function mediaInState(state: EngineState): { now: string[]; next: string[
   // The stage's own background travels to its nodes too, and stays served while already up if deleted.
   const stageBackground = state.stage?.off ? undefined : state.stage?.layout?.backgroundMedia;
   if (stageBackground) now.add(stageBackground.mediaId);
+  // A lower third's logo (alpha.28), and the one just taken off while its out plays.
+  const logo = state.layers.lowerThird?.logo ?? state.lowerThirdOff?.layer.logo;
+  if (logo) now.add(logo.media);
   const next = new Set<string>();
   const n = state.next;
   if (n?.kind === 'slide') {

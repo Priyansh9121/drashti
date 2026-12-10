@@ -893,7 +893,7 @@ const LIGHT_RAYS = lightSweep(
  * Every choreography, by the id a lower third keeps. Never delete one: a lower third saved with it could no longer go
  * up as it was made (a template the Performance run finds not smooth is left out of lower-third-designs-28.ts instead).
  */
-export const CHOREOGRAPHIES = {
+const BARE = {
   'lt28-hairline': HAIRLINE,
   'lt28-kicker-tab': KICKER_TAB,
   'lt28-letterbox': LETTERBOX,
@@ -917,6 +917,36 @@ export const CHOREOGRAPHIES = {
   'lt28-diya-flame': DIYA_FLAME,
   'lt28-golden-lotus': GOLDEN_LOTUS,
 } as const satisfies Record<string, Choreography>;
+
+/**
+ * A lower third's logo (alpha.28), in each one's own frames: Standard's moves with its panel; Pro and Max pop it in on
+ * a beat of its own once the panel has begun to open (past its size and back), and let it go first on the way out.
+ */
+function withLogo(c: Choreography): Choreography {
+  const pops = c.tier !== 'standard';
+  return {
+    ...c,
+    in: (p, units) => {
+      const f = c.in(p, units);
+      if (f.logo) return f;
+      const w = win(p, 0.3, 0.65);
+      return { ...f, logo: pops ? pose(on(w), { transform: [scale(outBack(w))] }) : (f.panel ?? REST) };
+    },
+    out: (p, units) => {
+      const f = c.out(p, units);
+      if (f.logo) return f;
+      const w = win(p, 0, 0.45);
+      return {
+        ...f,
+        logo: pops ? pose(1 - w, { transform: [scale(1 - 0.35 * in3(w))] }) : (f.panel ?? REST),
+      };
+    },
+  };
+}
+
+export const CHOREOGRAPHIES = Object.fromEntries(
+  Object.entries(BARE).map(([id, c]) => [id, withLogo(c)]),
+) as Record<keyof typeof BARE, Choreography>;
 
 export type ChoreographyId = keyof typeof CHOREOGRAPHIES;
 export const CHOREOGRAPHY_IDS = Object.keys(CHOREOGRAPHIES) as readonly ChoreographyId[];

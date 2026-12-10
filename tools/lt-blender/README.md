@@ -27,6 +27,12 @@ Use Blender 4.5 (free, GPL), from `app/`. On the shared Mac, wrap long runs in `
 node tools/lt-blender/encode.mjs ../frames/golden-streak src/renderer/src/render/max/golden-streak
 ```
 
+Then format the copied `timing.json` (Python writes one number a line; the lint's Prettier check wants them wrapped):
+
+```bash
+node_modules/.bin/prettier --write src/renderer/src/render/max/golden-streak/timing.json
+```
+
 - `--smoke` renders at a tenth of the size with one sample. Use it to try a script quickly, and never ship it.
 - `--blend FILE` saves the scene for hand-tweaking in Blender. Keep it outside Git. Fold any tweak back into the
   script before it ships.
