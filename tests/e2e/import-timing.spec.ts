@@ -113,6 +113,11 @@ interface Row {
   shownMs?: number;
   /** Edit slides, from asking to the first slide's own words being there to edit (not timed for an own file). */
   editMs?: number;
+  /**
+   * alpha.28 (#9): an own file's slides as they came in: Drashti's own drawing (each with its motion and its effects in
+   * all), and pictures.
+   */
+  drawn?: { own: number; effects: number; pictures: number };
 }
 const rows: Row[] = [];
 
@@ -223,9 +228,17 @@ for (const file of OWN_FILES) {
         if (!result.ok) return { id: '', said: result.message };
         const report = await d.library.getImportReport(result.run.id);
         const it = report?.items.find((i) => i.sourcePath === path);
+        const doc = it?.target ? await d.library.getPresentation(it.target.id) : null;
+        const slides = (doc?.groups ?? []).flatMap((g) => g.slides.map((s) => s.slide));
+        const own = slides.filter((s) => s.deck?.motion && s.deck.steps.length === 0);
         return {
           id: it?.target?.id ?? '',
           said: JSON.stringify({ outcome: it?.outcome, message: it?.message }),
+          drawn: {
+            own: own.length,
+            effects: own.reduce((sum, s) => sum + (s.deck?.motion?.effects.length ?? 0), 0),
+            pictures: slides.length - own.length,
+          },
         };
       }, file);
       const importMs = Date.now() - from;
@@ -235,7 +248,7 @@ for (const file of OWN_FILES) {
       ).toEqual([]);
       expect(item.id, `${fileName} came in: ${item.said}`).not.toBe('');
       const steps = stepsOf(userData, fileName);
-      const row: Row = { ...steps, importMs };
+      const row: Row = { ...steps, importMs, drawn: item.drawn };
       rows.push(row);
       console.log(JSON.stringify(row));
     } finally {

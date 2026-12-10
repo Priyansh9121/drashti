@@ -1,11 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SlideElement } from '../../../shared/model';
+import type { PicturesResult } from '../../../shared/pictures';
 import { MEDIA_REF, type ParsedPresentation } from '../model';
 import { type PptxDeck, readPptxDeck } from '../pictures';
 import { writeMixedDeck } from '../testing/mixed-deck-fixture';
+import { runDeck } from './deck-flow';
 import { mixedPresentation, slideRoutes } from './mixed-deck';
 import { type NativePptx, prepareNativePptx } from './native-deck-import';
 
@@ -16,6 +18,7 @@ import { type NativePptx, prepareNativePptx } from './native-deck-import';
  */
 
 let root = '';
+let deckFile = '';
 let read: PptxDeck;
 let input: NativePptx;
 const FILE = 'Placeholder mixed.pptx';
@@ -24,6 +27,7 @@ const SOURCE = '/placeholder/Placeholder mixed.pptx';
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'drashti-placeholder-mixed-'));
   const file = join(root, FILE);
+  deckFile = file;
   await writeMixedDeck(file, root);
   read = await readPptxDeck(file);
   const prepared = await prepareNativePptx(read, file, root);
@@ -92,5 +96,23 @@ describe('a .pptx no app makes the movie of, slide by slide', () => {
     expect(mixed).toMatchObject({ indices: [0], pictured: [], left: [2, 4] });
     expect(slidesOf(mixed?.parsed)).toHaveLength(1);
     expect(mixed?.parsed.media).toEqual([]);
+  });
+
+  // a28-import-win (11 Dec): the pictures are asked for by the slides needed, so Windows' PowerPoint draws only those.
+  it('asks for the pictures of only the slides own reading cannot draw whole, by their places in the deck', async () => {
+    const slidePictures = vi.fn((_need: readonly number[]): Promise<PicturesResult> =>
+      Promise.resolve({ ok: false, message: 'Placeholder: nothing drawn here' }),
+    );
+    const flow = await runDeck(
+      { source: 'pptx', file: deckFile, fileName: FILE, sourcePath: SOURCE, read, work: root, bakers: [] },
+      {
+        ffmpeg: '',
+        onAir: () => Promise.resolve(false),
+        noPictureConverter: () => Promise.resolve(true),
+        slidePictures,
+      },
+    );
+    expect(slidePictures.mock.calls).toEqual([[[1, 3]]]);
+    expect(flow).toMatchObject({ kind: 'baked', sourceIndices: [0] });
   });
 });

@@ -1273,6 +1273,14 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             ctx.converters === false || ctx.converters === 'stand-in'
               ? Promise.resolve([])
               : findConverters().then((found) => onlyAsked(convertersFor(source, process.platform, found))));
+        // alpha.28 (the owner: "any time ppt or pdf opens, no other apps should open"): on a Mac a deck's slides are
+        // drawn by Quick Look, asked once: a .pptx's per slide where own reading cannot draw (#9), or the whole deck.
+        const lookWith = ownReadingOnly(source, process.platform) ? ctx.quickLookPictures : undefined;
+        let quickLookRun: Promise<PicturesResult> | null = null;
+        const quickLookOnce = lookWith
+          ? () =>
+              (quickLookRun ??= steps.time('quicklook', () => lookWith(deckPath, join(work, 'quicklook'))))
+          : undefined;
         // With its animations where PowerPoint or Keynote can make its movie (Session 54, C2).
         t = performance.now();
         const flow = await runDeck(
@@ -1307,6 +1315,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             standInHold: ctx.standInHold ?? null,
             // The slides that come in as their pictures (Session 56): the PDF the app saved, drawn by the main process.
             drawPdf: ctx.drawPdf,
+            ...(source === 'pptx' && quickLookOnce ? { slidePictures: quickLookOnce } : {}),
             // The slides as their pictures at once (Session 56), the ones that move marked as preparing; never in place
             // of pictures asked for again with their animations, which stay untouched until those are made.
             ...(decided.animate
@@ -1404,12 +1413,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         }
         // alpha.28 (the owner: "any time ppt or pdf opens, no other apps should open"): on a Mac a .ppt or a .key is
         // drawn by Quick Look, PowerPoint and Keynote never opened.
-        const quickLook =
-          !flow.pdf && !flow.drawn && ownReadingOnly(source, process.platform)
-            ? ctx.quickLookPictures
-            : undefined;
+        const quickLook = !flow.pdf && !flow.drawn ? quickLookOnce : undefined;
         if (quickLook) {
-          const looked = await steps.time('quicklook', () => quickLook(deckPath, join(work, 'quicklook')));
+          const looked = await quickLook();
           if (!looked.ok) {
             fail('pictures-not-drawn', looked.message);
             return;

@@ -28,7 +28,7 @@ export interface NativePptx {
   still: boolean;
 }
 
-function editableMediaIndex(ref: string): number {
+export function editableMediaIndex(ref: string): number {
   return ref.startsWith(MEDIA_REF) ? Number(ref.slice(MEDIA_REF.length)) : -1;
 }
 
@@ -132,7 +132,7 @@ export async function prepareNativePptx(
   };
 }
 
-function nativeSlide(
+export function nativeSlide(
   parsed: ParsedPresentation,
   candidate: NativePage,
   input: NativePptx,
@@ -160,7 +160,7 @@ function nativeSlide(
   };
 }
 
-function approximation(index: number): ImportIssue {
+export function approximation(index: number): ImportIssue {
   return {
     severity: 'warning',
     code: 'deck-motion-approximated',

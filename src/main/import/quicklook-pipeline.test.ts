@@ -111,14 +111,15 @@ describe('a .ppt or .key on a Mac comes in by Quick Look, with no other app open
   });
 
   // The lead (10 Dec ~21:30): what own reading cannot draw is never a reason to open an app, nor to fail the deck.
-  it('brings a .pptx own reading cannot wholly draw in as Quick Look’s pictures, naming the slides', async () => {
+  // alpha.28 (#9): only the slide own reading cannot draw comes in as Quick Look's picture, the others as its own.
+  it('brings a .pptx own reading cannot wholly draw in slide by slide, naming the slide that is a picture', async () => {
     quickLook.mockClear();
     const item = await importDeck('Placeholder shadowed deck.pptx', async (file) => {
       writeFileSync(
         file,
         makeTestPptx([
-          { color: '203040', text: 'Placeholder plain words' },
           { color: '203040', text: 'Placeholder shadowed words' },
+          { color: '203040', text: 'Placeholder plain words' },
         ]),
       );
       await addTestPptxShadow(file);
@@ -128,8 +129,31 @@ describe('a .ppt or .key on a Mac comes in by Quick Look, with no other app open
     expect(quickLook).toHaveBeenCalledTimes(1);
     expect(item).toMatchObject({ outcome: 'imported', format: 'pictures', counts: { slides: 2 } });
     const gap = item?.issues.find((issue) => issue.code === 'deck-own-reading-gap');
-    expect(gap?.message).toMatch(
-      /^Drashti’s own reading could not draw slides? [0-9, and]+ of this deck, .* Check its pictures look right\.$/u,
+    expect(gap?.message).toBe(
+      'Drashti’s own reading could not draw slide 1 of this deck, so it came in as its picture, without its animations. Check that picture looks right.',
+    );
+  });
+
+  it('brings a .pptx own reading draws no slide of whole in as Quick Look’s pictures, naming the slides', async () => {
+    quickLook.mockClear();
+    const item = await importDeck('Placeholder shadowed deck.pptx', async (file) => {
+      writeFileSync(
+        file,
+        makeTestPptx([
+          { color: '203040', text: 'Placeholder shadowed words' },
+          { color: '203040', text: 'Placeholder shadowed words too' },
+        ]),
+      );
+      await addTestPptxShadow(file, 1);
+      await addTestPptxShadow(file, 2);
+    });
+    expect(bake).not.toHaveBeenCalled();
+    expect(convert).not.toHaveBeenCalled();
+    expect(quickLook).toHaveBeenCalledTimes(1);
+    expect(item).toMatchObject({ outcome: 'imported', format: 'pictures', counts: { slides: 2 } });
+    const gap = item?.issues.find((issue) => issue.code === 'deck-own-reading-gap');
+    expect(gap?.message).toBe(
+      'Drashti’s own reading could not draw slides 1 and 2 of this deck, so it came in as its slides’ pictures, without its animations. Check its pictures look right.',
     );
   });
 });

@@ -876,19 +876,41 @@ export function whyPictures(
  * alpha.28 (the lead, 10 Dec 2026): the slides of a deck Drashti's own reading could not draw (from 1), so the whole
  * deck came in as its slides' pictures (on a Mac, by Quick Look), never by opening an app.
  */
-export function ownReadingGapIssue(slides: readonly number[]): ImportIssue {
-  const list =
-    slides.length === 0
-      ? ''
-      : slides.length === 1
-        ? ` slide ${String(slides[0])}`
-        : ` slides ${slides.slice(0, -1).join(', ')} and ${String(slides.at(-1))}`;
+export function ownReadingGapIssue(slides: readonly number[], onlyThose = false): ImportIssue {
+  const list = slideList(slides);
+  const one = slides.length === 1;
   return {
     severity: 'warning',
     code: 'deck-own-reading-gap',
-    message: `Drashti’s own reading could not draw${list || ' every slide'} of this deck, so it came in as its slides’ pictures, without its animations. Check its pictures look right.`,
+    // alpha.28 (#9): only those slides came in as their pictures, the others as Drashti's own drawing.
+    message: onlyThose
+      ? `Drashti’s own reading could not draw${list} of this deck, so ${one ? 'it' : 'they'} came in as ${one ? 'its picture' : 'their pictures'}, without ${one ? 'its' : 'their'} animations. Check ${one ? 'that picture looks' : 'those pictures look'} right.`
+      : `Drashti’s own reading could not draw${list || ' every slide'} of this deck, so it came in as its slides’ pictures, without its animations. Check its pictures look right.`,
     fix: null,
   };
+}
+
+/**
+ * alpha.28 (#9, the lead, 10 Dec 2026: if Quick Look cannot draw a file, import what own reading can draw and say
+ * plainly which slides it could not): the slides of a deck (from 1) left out, with no picture to stand in for them.
+ */
+export function slidesLeftOutIssue(slides: readonly number[]): ImportIssue {
+  const one = slides.length === 1;
+  return {
+    severity: 'warning',
+    code: 'deck-slides-left-out',
+    message: `Drashti could not draw${slideList(slides)} of this deck, so ${one ? 'it was' : 'they were'} left out. To bring ${one ? 'it' : 'them'} in, save the deck as PDF in PowerPoint or Keynote and import the PDF.`,
+    fix: null,
+  };
+}
+
+/** " slide 4" or " slides 2, 3 and 4" (empty for none). */
+function slideList(slides: readonly number[]): string {
+  return slides.length === 0
+    ? ''
+    : slides.length === 1
+      ? ` slide ${String(slides[0])}`
+      : ` slides ${slides.slice(0, -1).join(', ')} and ${String(slides.at(-1))}`;
 }
 
 export function stillDeckIssue(): ImportIssue {
