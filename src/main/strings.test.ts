@@ -55,15 +55,19 @@ const SETUP_NAMES = /setup wizard|set up (?:the )?screens|set up drashti/giu;
  */
 const STOP_AFTER_ELLIPSIS = /…[*_`]*\.(?!\.)/u;
 
+/** A Markdown file's lines, each with where it is (its path from the app's folder, and its line number). */
+function markdownLines(path: string): { where: string; line: string }[] {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .map((line, i) => ({ where: `${relative(app, path)}:${String(i + 1)}`, line }));
+}
+
 /** Every Markdown file under docs/ (the guides, the manual and the rest), line by line: the owner's 10 Dec 2026 call. */
 function docsLines(dir = join(app, 'docs')): { where: string; line: string }[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return docsLines(path);
-    if (!name.endsWith('.md')) return [];
-    return readFileSync(path, 'utf8')
-      .split('\n')
-      .map((line, i) => ({ where: `${relative(app, path)}:${String(i + 1)}`, line }));
+    return name.endsWith('.md') ? markdownLines(path) : [];
   });
 }
 
@@ -150,7 +154,8 @@ describe('one name for each action, and the words as written', () => {
           .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
           .map(({ n }) => `${relative(app, path)}:${String(n)}`),
       ),
-      ...docsLines()
+      // The README too, the project's own page (the lead's call, 10 Dec 2026: every document matches the app).
+      ...[...docsLines(), ...markdownLines(join(app, 'README.md'))]
         .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
         .map(({ where }) => where),
     ];
