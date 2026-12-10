@@ -483,6 +483,9 @@ interface PairingMade {
 const portSchema = z.number().int().min(MIN_NETWORK_PORT).max(MAX_NETWORK_PORT);
 /** A device's name as the operator gives it: cleaned as Rename… cleans a name (C15, FT-1). */
 const nameSchema = cleanNameSchema(DEVICE_NAME_MAX);
+/** After the secure address answers, how long a waiting code holds back so Phones' new lines show first (alpha.28). */
+export const OFFER_SETTLE_MS = 150;
+
 const kindSchema = z.enum(DEVICE_KINDS);
 const showSchema = z
   .object({
@@ -521,6 +524,8 @@ export class NetworkService implements EngineTransport {
   /** Pairings waiting for the secure address to open (startPairingReady), and the timer that ends their wait. */
   private secureWaiters: (() => void)[] = [];
   private secureWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The secure address has answered; the code waits OFFER_SETTLE_MS more, so Phones' new lines show first. */
+  private offerHeld = false;
   private connected = new Set<string>();
   private readonly lastSeen = new Map<string, string>();
   private seenSaves = 0;
@@ -622,7 +627,7 @@ export class NetworkService implements EngineTransport {
     const pairAt = secure?.address ?? addresses[0] ?? `http://localhost:${port}`;
     // While the secure address opens (the first such pairing, for a moment), the code waits: it then shows once, at
     // that address, with the panel's secure lines already there, so nothing moves under it.
-    const opening = this.serverState === 'listening' && this.secureState === 'starting';
+    const opening = this.serverState === 'listening' && (this.secureState === 'starting' || this.offerHeld);
     const pairing =
       this.pairing && this.pairing.expiresAt > this.deps.now() && !opening
         ? {
@@ -693,6 +698,7 @@ export class NetworkService implements EngineTransport {
   private secureAnswered(): void {
     if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
     this.secureWaitTimer = null;
+    this.offerHeld = false;
     const waiting = this.secureWaiters;
     this.secureWaiters = [];
     for (const go of waiting) go();
@@ -731,7 +737,27 @@ export class NetworkService implements EngineTransport {
       this.secureMessage = result.message;
       this.deps.log('warn', `Network: secure address not open (${result.message})`);
     }
-    this.secureAnswered();
+    this.settleOffer();
+  }
+
+  /**
+   * The secure address answered (or did not, in time) while a code waited: Phones shows its new lines first (the
+   * https address, the notice) and the code a moment later, in a frame of its own, so the code comes into a panel
+   * that no longer moves, as at every later pairing. Shown together, the browser's scroll anchoring could move the
+   * code from where Phones had brought it.
+   */
+  private settleOffer(): void {
+    if (this.secureWaiters.length === 0 && this.pairing === null) {
+      this.secureAnswered();
+      return;
+    }
+    this.offerHeld = true;
+    if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
+    this.secureWaitTimer = setTimeout(() => {
+      this.secureWaitTimer = null;
+      this.secureAnswered();
+      this.changed();
+    }, OFFER_SETTLE_MS);
   }
 
   /**
@@ -769,7 +795,7 @@ export class NetworkService implements EngineTransport {
       this.secureState = 'failed';
       this.secureMessage = SECURE_COULD_NOT;
       this.deps.log('warn', 'Network: the secure address did not answer');
-      this.secureAnswered();
+      this.settleOffer();
       this.changed();
     }, SECURE_WAIT_MS);
   }

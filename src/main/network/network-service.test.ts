@@ -25,7 +25,7 @@ import { simpleModeRefusesWhole } from '../simple-mode';
 import type { OscAction } from '../osc/mapping';
 import type { SimplePhoneScope } from '../simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
-import { NetworkService, OP_CHANNEL, type NetworkDeps } from './network-service';
+import { NetworkService, OFFER_SETTLE_MS, OP_CHANNEL, type NetworkDeps } from './network-service';
 import { hashToken } from './tokens';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
@@ -1816,6 +1816,11 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
     // plain one and then moved (the panel grows its secure lines as it opens).
     expect(service.status()).toMatchObject({ pairing: null, secure: { state: 'starting' } });
     fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
+    // Phones' new lines first (the https address), the code a moment later in a frame of its own.
+    expect(service.status()).toMatchObject({
+      pairing: null,
+      secure: { state: 'on', address: 'https://192.168.1.20:8741' },
+    });
     const offered = await answer;
     if (!offered.ok || !offered.status.pairing) throw new Error('no code');
     expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
@@ -1838,6 +1843,8 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
       vi.advanceTimersByTime(SECURE_WAIT_MS - 1);
       expect(service.status().pairing).toBeNull();
       vi.advanceTimersByTime(1);
+      expect(service.status()).toMatchObject({ pairing: null, secure: { state: 'failed' } });
+      vi.advanceTimersByTime(OFFER_SETTLE_MS);
       const offered = await answer;
       if (!offered.ok || !offered.status.pairing) throw new Error('no code');
       expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
