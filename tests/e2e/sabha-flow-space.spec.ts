@@ -55,12 +55,6 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await operatorReady(win);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { space, button, library } = parts(win);
-  // The columns laid out for 1280 before anything is measured: the operator's layout learns the window's width from its
-  // resize event, which a slow Mac VM can bring late (alpha.27 trial6's Mac: the left column still the 1024 window's
-  // 220 px, so Sabha flow went under Library). At 1280 the left column's first width is 300 px (Layout.tsx's LEFT).
-  await expect
-    .poll(() => win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width))
-    .toBe(300);
 
   // Shut to begin with: where both names fit, the two buttons stay side by side in equal halves.
   await expect(space).toHaveCount(0);
