@@ -142,11 +142,12 @@ describe('a .key on a Mac, read by Drashti itself beside Quick Look’s pictures
   it('brings each slide in by Keynote’s own transition, the closest Drashti draws, and says so', async () => {
     const { item, doc } = await importKey(
       {
+        // Keynote keeps a transition on the slide it leaves: a skipped slide's never plays.
         slides: [
-          {},
           { transition: { effect: 'apple:dissolve', duration: 1 } },
+          { transition: { effect: 'apple:push', duration: 0.8, direction: 11 } },
           { skipped: true, transition: { effect: 'apple:wipe', duration: 1 } },
-          { transition: { effect: 'apple:push', duration: 0.8, direction: 11, automatic: true, delay: 3 } },
+          { transition: { effect: 'apple:dissolve', duration: 1, automatic: true, delay: 3 } },
         ],
       },
       3,
@@ -193,10 +194,9 @@ describe('a .key on a Mac, read by Drashti itself beside Quick Look’s pictures
     const { item, doc } = await importKey(
       {
         slides: [
-          {},
+          { transition: { effect: 'apple:dissolve', duration: 1 } },
           {
             shapes: 2,
-            transition: { effect: 'apple:dissolve', duration: 1 },
             builds: [
               { shape: 0, type: 'BuildIn', effect: 'apple:dissolve', duration: 1 },
               { shape: 1, type: 'BuildIn', effect: 'apple:appear', duration: 0.5 },

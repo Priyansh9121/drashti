@@ -7,10 +7,15 @@ import type { NativePptxTransition } from './pptx-native-transition';
  * (shared/deck-transition.ts). Keynote names its effects `apple:dissolve`, `apple:push`, `apple:move in` … (its
  * KNAnimation framework's own identifiers) or `com.apple.iWork.Keynote.BLTFadeThruColor` and the like, and keeps a
  * direction as a number: 11 left to right, 12 right to left, 13 top to bottom, 14 bottom to top (its rotations are
- * 31 and 32, as KNArchives.proto's BuildAttributesRotationDirection says). None is measured against Keynote's own
+ * 31 and 32, as KNArchives.proto's BuildAttributesRotationDirection says). Keynote 16 names Move In `apple:slide` and
+ * leaves a default direction out: right to left for a moving transition, left to right ("From Left") for a Wipe (the
+ * owner's deck, 11 Dec). None is measured against Keynote's own
  * frames yet, so every one is marked approximate: the report says the slides' transitions are the closest Drashti
  * draws.
  */
+
+/** Keynote's names that are another's in its own menu. */
+const SAME_AS: Readonly<Record<string, string>> = { slide: 'move in' };
 
 const DIRECTION: Readonly<Record<number, DeckNativeTransition['direction']>> = {
   11: 'right',
@@ -34,11 +39,12 @@ export function keynoteTransition(
   direction: number | undefined,
   durationMs: number,
 ): { name: string; native?: NativePptxTransition } | null {
-  const name = keynoteEffectName(effect);
+  const own = keynoteEffectName(effect);
+  const name = SAME_AS[own] ?? own;
   if (name === '' || name === 'none') return null;
   if (!Number.isSafeInteger(durationMs) || durationMs <= 0) return { name };
-  // Keynote's own default for a moving transition is right to left.
-  const dir = DIRECTION[direction ?? 12] ?? 'left';
+  const dir =
+    (direction === undefined ? undefined : DIRECTION[direction]) ?? (name === 'wipe' ? 'right' : 'left');
   const native = (transition: DeckNativeTransition): { name: string; native: NativePptxTransition } => ({
     name,
     native: { transition, approximate: true },
@@ -50,7 +56,6 @@ export function keynoteTransition(
     case 'BLTFadeThruColor':
       return native({ kind: 'fade-black', deckEffect: 'fade-black', durationMs });
     case 'push':
-    case 'slide':
       return native({ kind: 'slide', deckEffect: 'push', durationMs, direction: dir });
     case 'move in':
       return native({ kind: 'slide', deckEffect: 'cover', durationMs, direction: dir });

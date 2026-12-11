@@ -225,7 +225,7 @@ function animation(attributes: Proto, own: number): Proto {
   return protoMessage(attributes, own) ?? attributes;
 }
 
-/** A slide's transition into it, and its "after N s" when it starts by itself. */
+/** A slide's own transition (Keynote keeps it on the slide it leaves), and its "after N s" when it moves on by itself. */
 function transitionOf(slide: Proto, selfPlaying: number | null): PptxTransition | null {
   const attributes = protoMessage(protoMessage(slide, 4) ?? NONE, 2);
   const a = attributes ? animation(attributes, 8) : undefined;
@@ -268,6 +268,40 @@ function chunksOf(doc: Document, slide: Proto): Chunk[] {
             durationMs: ms(protoReal(c, 4)),
           },
         ];
+  });
+}
+
+/** A self-playing show plays each build that waits for a click by itself, its build delay after the one before. */
+function playedBy(chunks: Chunk[], buildDelayMs: number | null): Chunk[] {
+  return buildDelayMs === null
+    ? chunks
+    : chunks.map((c) => (c.automatic ? c : { ...c, automatic: true, delayMs: c.delayMs + buildDelayMs }));
+}
+
+/**
+ * Keynote keeps a transition on the slide it leaves, and Drashti a deck's slide's on the slide it brings in: each shown
+ * slide comes in by the one before it shown (a skipped slide's never plays), the first by the last's only in a Loop
+ * slideshow. Each keeps its own "after N s".
+ */
+function comingIn(slides: PptxSlide[], loop: boolean): void {
+  const leaving = slides.map((s) => s.deck?.transition ?? null);
+  const shown = slides.flatMap((s, i) => (s.hidden ? [] : [i]));
+  slides.forEach((slide, i) => {
+    if (!slide.deck) return;
+    const before = shown.filter((j) => j < i).pop() ?? (loop ? shown[shown.length - 1] : undefined);
+    const way = before === undefined ? null : leaving[before];
+    const advanceMs = leaving[i]?.advanceMs ?? null;
+    const named = way !== null && way !== undefined && way.name !== '';
+    slide.deck.transition =
+      named || advanceMs !== null
+        ? {
+            name: named ? way.name : '',
+            durationMs: named ? way.durationMs : 0,
+            sound: null,
+            advanceMs,
+            ...(named && way.native ? { native: way.native } : {}),
+          }
+        : null;
   });
 }
 
@@ -541,6 +575,7 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
     h: sizeOf ? (protoReal(sizeOf, 2) ?? 1080) : 1080,
   };
   const selfPlaying = protoNumber(show, 9) === 1 ? ms(protoReal(show, 10) ?? 5) : null;
+  const buildDelay = protoNumber(show, 9) === 1 ? ms(protoReal(show, 11) ?? 2) : null;
   const nodes = slideNodes(doc, show);
   const slideBuilds: (KeySlideBuilds | null)[] = [];
   const slides: PptxSlide[] = nodes.map(({ id, node }) => {
@@ -551,7 +586,7 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
       slideBuilds.push(null);
       return { hidden, notes: '', animated: false };
     }
-    const chunks = chunksOf(doc, slide);
+    const chunks = playedBy(chunksOf(doc, slide), buildDelay);
     slideBuilds.push(buildsOf(doc, id, slideId, chunks));
     const { groups, groupOf } = groupsOf(chunks);
     const builds = protoRefs(slide, 2).flatMap((id) => {
@@ -566,6 +601,8 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
       deck: { transition: transitionOf(slide, selfPlaying), groups, media, triggers: 0 },
     };
   });
+  const loop = protoBool(show, 8) === true;
+  comingIn(slides, loop);
   const soundtrack = soundtrackOf(doc, show);
   const first = slides.find((s) => !s.hidden);
   const track = soundtrack?.parts[0];
@@ -573,7 +610,7 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
   return {
     size: { cx: Math.round(size.w * 12_700), cy: Math.round(size.h * 12_700) },
     slides,
-    show: { loop: protoBool(show, 8) === true, timings: true },
+    show: { loop, timings: true },
     soundtrack,
     nodes: nodes.map((n) => n.id),
     builds: slideBuilds,

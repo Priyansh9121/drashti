@@ -46,10 +46,10 @@ describe('a Keynote file’s slides, read by Drashti itself', () => {
     }
   });
 
-  it('reads each transition as Drashti’s closest one, its direction and its own "after N s"', async () => {
+  it('brings each slide in by the transition Keynote keeps on the slide before it, as Drashti’s closest one', async () => {
+    // Keynote keeps a slide's transition on the slide it leaves; each slide keeps its own "after N s".
     const deck = await read({
       slides: [
-        {},
         { transition: { effect: 'apple:dissolve', duration: 1 } },
         { transition: { effect: 'apple:push', duration: 0.8 } },
         { transition: { effect: 'apple:move in', duration: 0.5, direction: 13, automatic: true, delay: 2 } },
@@ -57,6 +57,7 @@ describe('a Keynote file’s slides, read by Drashti itself', () => {
         { transition: { effect: 'apple:wipe', duration: 0.5, direction: 14 } },
         { transition: { effect: 'com.apple.iWork.Keynote.BLTFadeThruColor', duration: 1.5 } },
         { transition: { effect: 'apple:ca-cube', duration: 1 } },
+        {},
       ],
     });
     const t = deck.slides.map((s) => s.deck?.transition ?? null);
@@ -72,12 +73,61 @@ describe('a Keynote file’s slides, read by Drashti itself', () => {
       },
     });
     expect(t.slice(2).map((x) => [x?.name, x?.native?.transition, x?.advanceMs])).toEqual([
-      ['push', { kind: 'slide', deckEffect: 'push', durationMs: 800, direction: 'left' }, null],
-      ['move in', { kind: 'slide', deckEffect: 'cover', durationMs: 500, direction: 'down' }, 2000],
+      ['push', { kind: 'slide', deckEffect: 'push', durationMs: 800, direction: 'left' }, 2000],
+      ['move in', { kind: 'slide', deckEffect: 'cover', durationMs: 500, direction: 'down' }, null],
       ['reveal', { kind: 'slide', deckEffect: 'uncover', durationMs: 500, direction: 'right' }, null],
       ['wipe', { kind: 'wipe', deckEffect: 'wipe', durationMs: 500, direction: 'up' }, null],
       ['BLTFadeThruColor', { kind: 'fade-black', deckEffect: 'fade-black', durationMs: 1500 }, null],
       ['ca-cube', { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 1000 }, null],
+    ]);
+  });
+
+  it('skips a skipped slide’s transition, brings the first slide in by the last’s only in a Loop slideshow', async () => {
+    // As the owner's Keynote 16 saves them (11 Dec): Move In is `apple:slide`, and a default direction is left out,
+    // right to left for a moving transition and left to right ("From Left") for a Wipe.
+    const slides = [
+      { transition: { effect: 'apple:wipe', duration: 1 } },
+      { skipped: true, transition: { effect: 'apple:reveal', duration: 1 } },
+      { transition: { effect: 'apple:push', duration: 1 } },
+      { transition: { effect: 'apple:slide', duration: 1 } },
+    ];
+    const looped = await read({ loop: true, slides });
+    expect(
+      looped.slides.map((s) => [s.deck?.transition?.name, s.deck?.transition?.native?.transition]),
+    ).toEqual([
+      ['move in', { kind: 'slide', deckEffect: 'cover', durationMs: 1000, direction: 'left' }],
+      ['wipe', { kind: 'wipe', deckEffect: 'wipe', durationMs: 1000, direction: 'right' }],
+      ['wipe', { kind: 'wipe', deckEffect: 'wipe', durationMs: 1000, direction: 'right' }],
+      ['push', { kind: 'slide', deckEffect: 'push', durationMs: 1000, direction: 'left' }],
+    ]);
+    const once = await read({ slides });
+    expect(once.slides.map((s) => s.deck?.transition?.name ?? null)).toEqual([null, 'wipe', 'wipe', 'push']);
+  });
+
+  it('plays a self-playing show’s builds by themselves, each click its build delay after the one before', async () => {
+    const built = {
+      shapes: 2,
+      builds: [
+        { shape: 0, type: 'BuildIn', effect: 'apple:dissolve', duration: 1 },
+        { shape: 1, type: 'BuildIn', effect: 'apple:appear', duration: 0.5, automatic: true, delay: 0.25 },
+      ],
+    };
+    const deck = await read({ selfPlaying: 5, buildDelay: 3, slides: [built] });
+    expect(deck.slides[0]?.deck?.groups.map((g) => [g.byClick, g.lengthMs])).toEqual([[false, 4750]]);
+    expect(deck.builds[0]?.chunks.map((c) => [c.step, c.delayMs])).toEqual([
+      [0, 3000],
+      [0, 4250],
+    ]);
+    // Keynote's own build delay when the show leaves it out, and none in a show that waits for clicks.
+    const own = await read({ selfPlaying: 5, slides: [built] });
+    expect(own.builds[0]?.chunks.map((c) => [c.step, c.delayMs])).toEqual([
+      [0, 2000],
+      [0, 3250],
+    ]);
+    const clicked = await read({ slides: [built] });
+    expect(clicked.builds[0]?.chunks.map((c) => [c.step, c.delayMs])).toEqual([
+      [1, 0],
+      [1, 1250],
     ]);
   });
 

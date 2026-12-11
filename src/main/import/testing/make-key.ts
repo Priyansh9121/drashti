@@ -161,6 +161,8 @@ export interface KeySpec {
   loop?: boolean;
   /** A self-playing show, moving on after this many seconds. */
   selfPlaying?: number;
+  /** A self-playing show's build delay, in seconds (Keynote's own is 2). */
+  buildDelay?: number;
   /** Document › Audio › Soundtrack: its files (under Data/), Play Once (0), Loop (1) or Off (2), its volume. */
   soundtrack?: { files: string[]; mode: 0 | 1 | 2; volume?: number };
   /** The slide tree as its root's children rather than its list. */
@@ -410,6 +412,7 @@ export function makeTestKey(spec: KeySpec): Buffer {
         [8, spec.loop],
         [9, spec.selfPlaying === undefined ? undefined : 1],
         [10, spec.selfPlaying === undefined ? undefined : { double: spec.selfPlaying }],
+        [11, spec.buildDelay === undefined ? undefined : { double: spec.buildDelay }],
         [17, track ? ref(trackId) : undefined],
       ]),
     },
