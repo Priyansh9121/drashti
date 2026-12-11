@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
 import { settled } from './a11y';
+import { columnsLaidOutFor } from './window-size';
 
 /*
  * The whole-app fit pass (alpha.21, the owner's "dont like the design here. frontend issue." and "all good fit in 21",
@@ -45,7 +46,9 @@ export function smallestContent(app: ElectronApplication, page: WindowPage): Pro
 
 /**
  * A window at `size` (CSS pixels): its content made that size where the display has room for it, and its page laid
- * out at exactly that size either way, as on CI. Waits until the page has taken the size.
+ * out at exactly that size either way, as on CI. Waits until the page has taken the size and, in the operator window,
+ * until its columns are laid out for it (columnsLaidOutFor: their width comes from the resize event, which a slow Mac
+ * brings late), so what is measured next is the new size's layout, never the old one's.
  */
 export async function sizeWindow(
   app: ElectronApplication,
@@ -71,6 +74,7 @@ export async function sizeWindow(
   });
   await page.setViewportSize(size);
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);
+  await columnsLaidOutFor(page, size.width);
 }
 
 /**
