@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   Fragment,
   type ReactNode,
   type RefObject,
@@ -742,6 +743,16 @@ export function warmScenes(): WarmScene[] {
       during ? <WarmBackgrounds at={at} canvas={canvas} matte={matte} /> : null,
     pages: ['output', 'stream'],
   });
+  // alpha.28's flares, on the same pages, in a scene of their own beside the backgrounds (12 Dec, F25: drawn among
+  // them, each a lower third with no moving background, they were counted as one).
+  list.push({
+    key: WARM_FLARES_SCENE,
+    look: look('calm'),
+    state: () => base,
+    draw: (during, at, canvas, matte) =>
+      during ? <WarmFlares at={at} canvas={canvas} matte={matte} /> : null,
+    pages: ['output', 'stream'],
+  });
   // A deck's own Wipe again half a pixel off the grid (Session 58, review-c2 MEDIUM-2), once: its mask drawn as an
   // anti-aliased rect, a kind of drawing of its own (warm-up-deck.ts OFF_GRID). A 4:3 deck's Cover likewise, between
   // bars, off the grid (C24, X12): its slide moved, shaded, drawn with anti-aliased edges under the bars' clip, as on
@@ -872,6 +883,8 @@ function fourThreeScene(t: WarmScene): WarmScene {
 
 /** The scene that draws every moving background (Session 58, Q58-18). */
 export const WARM_BACKGROUNDS_SCENE = 'lower-third-backgrounds';
+/** The scene that draws each kind of alpha.28 flare (12 Dec, F25: until then among the backgrounds). */
+export const WARM_FLARES_SCENE = 'lower-third-flares';
 
 /** Moments of its loop the warm-up may draw a background at (parts of the way round): the first two always. */
 const WARM_MOMENTS = [0.3, 0.8, ...Array.from({ length: 19 }, (_, i) => (i + 1) / 20)];
@@ -906,7 +919,8 @@ export const WARM_BACKGROUNDS: readonly { motion: LowerThirdMotion; part: number
 /**
  * The flares alpha.28's Pro choreographies draw over their panels (a glint, a block of colour, a frame): one
  * choreography for each kind, drawn `part` of the way through its in, where its flare shows, so the show's first one
- * meets a pipeline already made.
+ * meets a pipeline already made. Each with its design's look but its words in Noto Sans, as every lower third the
+ * warm-up draws: no studio font is asked for as a page starts (Session 55; 12 Dec: they had asked for Montserrat).
  */
 export const WARM_FLARES: readonly { choreography: ChoreographyId; part: number }[] = [
   { choreography: 'lt28-glint-plate', part: 0.6 },
@@ -920,21 +934,23 @@ const BACKGROUND_WORDS = 10;
 const BACKGROUND_CAME_IN = 'fade-steady';
 
 /**
- * Each a small lower third in its own fifth of the canvas, one frame at its moment as a template's thumbnail is, drawn
- * as the show draws it: its band, its words in Noto Sans (no studio font is asked for as a page starts) and its
- * moving background's pieces where they are then; on a key page white, under the key's own filter, as Scene draws one.
- * The rows overlap, each lower third clear of the next, all on the canvas (the GPU draws only what is on it).
+ * Where the warm-up's small lower thirds sit: each in its own fifth of the canvas, the backgrounds first and then the
+ * flares, rows overlapping, each clear of the next, all on the canvas (the GPU draws only what is on it).
  */
-function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
+function warmCells(canvas: Size): (n: number) => CSSProperties {
   const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
   const rows = Math.ceil((WARM_BACKGROUNDS.length + WARM_FLARES.length) / BACKGROUNDS_ACROSS);
-  const cell = (n: number) => ({
-    position: 'absolute' as const,
+  const step = rows > 1 ? (canvas.height - size.height) / (rows - 1) : 0;
+  return (n) => ({
+    position: 'absolute',
     left: (n % BACKGROUNDS_ACROSS) * size.width,
     top: Math.floor(n / BACKGROUNDS_ACROSS) * step,
     ...size,
   });
-  const step = rows > 1 ? (canvas.height - size.height) / (rows - 1) : 0;
+}
+
+/** A warm-up scene's own box, white under the key's own filter on a key page, as Scene draws its picture there. */
+function WarmMatte({ matte, children }: { matte: 'fill' | 'key' | null; children: ReactNode }) {
   return (
     <div
       data-matte={matte ?? undefined}
@@ -944,6 +960,21 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
         ...(matte === 'key' ? { filter: 'brightness(0) invert(1)' } : {}),
       }}
     >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Each a small lower third in its own cell (warmCells), one frame at its moment as a template's thumbnail is, drawn
+ * as the show draws it: its band, its words in Noto Sans (no studio font is asked for as a page starts) and its
+ * moving background's pieces where they are then; on a key page white, under the key's own filter, as Scene draws one.
+ */
+function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
+  const cell = warmCells(canvas);
+  const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
+  return (
+    <WarmMatte matte={matte}>
       {WARM_BACKGROUNDS.map(({ motion, part }, n) => {
         // Up long enough to be still, and `part` of the way round its loop at `at`.
         const shownAt = at - MOTION_PERIOD_MS[motion] * (10 + part);
@@ -966,6 +997,19 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
           </div>
         );
       })}
+    </WarmMatte>
+  );
+}
+
+/**
+ * Each kind of alpha.28 flare (WARM_FLARES), a small lower third in the cells after the backgrounds', `part` of the way
+ * through its in: its design's look, no moving background, its words in Noto Sans as the backgrounds' are.
+ */
+function WarmFlares({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
+  const cell = warmCells(canvas);
+  const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
+  return (
+    <WarmMatte matte={matte}>
       {WARM_FLARES.map(({ choreography, part }, k) => {
         const design = ALPHA28_DESIGNS.find((d) => d.animation === choreography);
         return (
@@ -977,6 +1021,7 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
                 look: {
                   ...DEFAULT_LOWER_THIRD_LOOK,
                   ...design?.look,
+                  font: DEFAULT_LOWER_THIRD_LOOK.font,
                   size: BACKGROUND_WORDS,
                   motion: 'none',
                 },
@@ -992,7 +1037,7 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
           </div>
         );
       })}
-    </div>
+    </WarmMatte>
   );
 }
 

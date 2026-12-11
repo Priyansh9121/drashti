@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   LOWER_THIRD_MOTIONS,
@@ -7,6 +9,7 @@ import {
 } from '../../../shared/lower-third-styles';
 import { animationById, animationFrame } from '../../../shared/lower-third-animations';
 import { CHOREOGRAPHIES, CHOREOGRAPHY_IDS } from '../../../shared/lower-third-choreographies';
+import { LOWER_THIRD_FONT_CHOICES } from '../../../shared/lower-third-fonts';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import { WARM_BACKGROUNDS, WARM_BACKGROUNDS_SCENE, WARM_FLARES, warmScenes } from './WarmUp';
 
@@ -20,6 +23,18 @@ import { WARM_BACKGROUNDS, WARM_BACKGROUNDS_SCENE, WARM_FLARES, warmScenes } fro
 
 const BEFORE = 1_800_000_000_000;
 const ALL = LOWER_THIRD_MOTIONS.filter((m) => m !== 'none');
+/** The scene of alpha.28's flares, a scene of its own (12 Dec: F25, they had been drawn among the backgrounds). */
+const FLARES_SCENE = 'lower-third-flares';
+/** The families only the Lower Thirds studio uses: none is asked for while a page starts (Session 55). */
+const STUDIO = LOWER_THIRD_FONT_CHOICES.filter((c) => c.bundled === 'studio').flatMap((c) => c.families);
+const CANVAS = { width: 1920, height: 1080 };
+/** What a warm-up scene draws part-way on a page, as markup ('' when it draws nothing of its own). */
+const markupOf = (key: string): string => {
+  const node = warmScenes()
+    .find((s) => s.key === key)
+    ?.draw?.(true, BEFORE, CANVAS, null);
+  return node ? renderToStaticMarkup(node as ReactElement) : '';
+};
 
 describe('the warm-up’s moving backgrounds', () => {
   it('one scene draws every moving background in the registry, each at two moments or more, on the hall’s screens and the stream’s page only, nothing of the show under it', () => {
@@ -48,7 +63,43 @@ describe('the warm-up’s moving backgrounds', () => {
     expect(WARM_BACKGROUNDS.length).toBeLessThanOrEqual(3 * ALL.length);
     // Every other scene is every page's, as before.
     for (const s of warmScenes())
-      if (s.key !== WARM_BACKGROUNDS_SCENE) expect(s.pages, s.key).toBeUndefined();
+      if (s.key !== WARM_BACKGROUNDS_SCENE && s.key !== FLARES_SCENE) expect(s.pages, s.key).toBeUndefined();
+  });
+
+  it('the backgrounds’ scene draws the moving backgrounds alone, each a lower third of its own, no flare among them', () => {
+    const drawn = markupOf(WARM_BACKGROUNDS_SCENE);
+    const motions = [...drawn.matchAll(/data-lt-motion="([^"]*)"/gu)].map((m) => m[1]);
+    expect(motions).toEqual(WARM_BACKGROUNDS.map((b) => b.motion));
+    expect(drawn).not.toContain('data-lt-flare');
+  });
+
+  it('the flares draw in a scene of their own, on the hall’s screens and the stream’s page only: each kind once, nothing else', () => {
+    const scenes = warmScenes().filter((s) => s.key === FLARES_SCENE);
+    expect(scenes).toHaveLength(1);
+    const scene = scenes[0];
+    expect(scene?.pages).toEqual(['output', 'stream']);
+    expect(scene?.draw?.(false, BEFORE, CANVAS, null) ?? null).toBeNull();
+    const keyed = scene?.draw?.(true, BEFORE, CANVAS, 'key') as { props?: { matte?: unknown } } | null;
+    expect(keyed?.props?.matte).toBe('key');
+    expect(scene?.state(true, BEFORE).layers.lowerThird).toBeNull();
+    const drawn = markupOf(FLARES_SCENE);
+    expect([...drawn.matchAll(/data-lt-animation="([^"]*)"/gu)].map((m) => m[1])).toEqual(
+      WARM_FLARES.map((f) => f.choreography),
+    );
+    expect([...drawn.matchAll(/data-lt-motion="([^"]*)"/gu)].map((m) => m[1])).toEqual(
+      WARM_FLARES.map(() => 'none'),
+    );
+    expect(drawn.match(/data-lt-flare=/gu) ?? []).toHaveLength(WARM_FLARES.length);
+  });
+
+  it('no warm-up scene asks for a studio font: every lower third it draws has its words in Noto Sans (Session 55)', () => {
+    expect(STUDIO.length).toBeGreaterThan(0);
+    for (const s of warmScenes()) {
+      const drawn = markupOf(s.key);
+      for (const font of [...drawn.matchAll(/data-lt-font="([^"]*)"/gu)].map((m) => m[1]))
+        expect(font, s.key).toBe(DEFAULT_LOWER_THIRD_LOOK.font);
+      for (const family of STUDIO) expect(drawn.includes(family), `${s.key}: ${family}`).toBe(false);
+    }
   });
 
   it('every piece of every background shows at one of its moments, so the warm-up draws each', () => {
