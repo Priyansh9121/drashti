@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
+import { simplePlaylistName } from '../../src/main/simple-playlist';
 import type { ToDevice } from '../../src/shared/network';
 import { settled } from './a11y';
 import { NETWORK_ENV, networkOn, pairToken } from './devices';
@@ -519,6 +520,47 @@ test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA
   expect(cutIn, 'the left column cuts the day’s name with the columns at their least').toContain(
     'both columns at their least',
   );
+  await app.close();
+});
+
+/*
+ * The day's name at its widest (the owner's choice of 11 Dec 2026, "A: trim the header's right padding (Recommended)",
+ * the middle's header row without right padding of its own): September is the one month of four letters ("Sept"; June
+ * and July are "Jun" and "Jul"), so a September date is the widest a day's own playlist is named, about 166 px in the
+ * title's font. Named as the main process names a day (simplePlaylistName), it is whole in the middle's header in Simple
+ * Mode at 1024 × 645 as Simple Mode opens and in every state of the columns, as the day's own name is above.
+ */
+test('Simple Mode at 1024 × 645, the day playlist’s name at its widest (a September date): whole in the middle’s header with the columns in every state', async () => {
+  test.setTimeout(120_000);
+  const widest = simplePlaylistName(new Date(2026, 8, 30));
+  expect(widest).toBe('Sabha, 30 Sept 2026');
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  const { row } = await theDaysPlaylist(win);
+  const id = await row.getAttribute('data-node-id');
+  expect(id).not.toBeNull();
+  // Today's own playlist, named as on 30 September.
+  expect(
+    await win.evaluate(
+      async ({ id, name }) => (await (globalThis as PageGlobals).drashti.playlists.rename(id, name)).ok,
+      { id: id ?? '', name: widest },
+    ),
+  ).toBe(true);
+  await expect(win.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(widest);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  const states: [string, { left: string; right: string } | null][] = [
+    ['as Simple Mode opens', null],
+    ...Object.entries(COLUMNS),
+  ];
+  for (const [state, columns] of states) {
+    if (columns) await setColumns(win, columns);
+    else await laidOut(win);
+    await dayNameStrictly(win, row, widest, `${widest}, ${state}`);
+  }
   await app.close();
 });
 
