@@ -27,6 +27,11 @@ const rgb = (hex: string) =>
 
 /** Compare two native palettes in the same Depth structure and six-pixel band. */
 async function controls(win: Page) {
+  // The startup warm-up draws unseen words inside LIVE. Measure the show controls only once both layers have gone;
+  // finite animations settling does not mean the GPU warm-up has finished. Keep every word, box and font in the check.
+  await expect(
+    win.getByTestId('live-preview').locator('[data-warm-up], [data-testid="panel-warm-up"]'),
+  ).toHaveCount(0);
   await settled(win);
   return win.locator('[data-show-control]:visible').evaluateAll((els) =>
     els.map((el) => {
