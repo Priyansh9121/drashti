@@ -22,6 +22,31 @@ export function layoutFor(matches: (query: string) => boolean): RemoteLayout {
   return matches(LANDSCAPE) ? 'landscape' : matches(WIDE) ? 'wide' : 'phone';
 }
 
+/** What typingIn reads of the element with the focus. */
+export interface Focused {
+  tagName: string;
+  type?: string;
+  readOnly?: boolean;
+  disabled?: boolean;
+  isContentEditable?: boolean;
+}
+
+/** Red (owner, 11 Dec 2026): as before, nothing counts as typing. */
+export function typingIn(focused: Focused | null): boolean {
+  return focused === null && false;
+}
+
+/** Where the remote is laid out, and the window's width then. */
+export interface LaidOut {
+  layout: RemoteLayout;
+  width: number;
+}
+
+/** Red (owner, 11 Dec 2026): as before, the layout always follows the window. */
+export function nextLayout(was: LaidOut, now: LaidOut, typing: boolean): LaidOut {
+  return typing || was !== now ? now : was;
+}
+
 /** The layout now, again as the window changes size or is turned. */
 export function useLayout(): RemoteLayout {
   const read = (): RemoteLayout => layoutFor((query) => matchMedia(query).matches);
