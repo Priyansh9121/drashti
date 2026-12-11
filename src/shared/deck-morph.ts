@@ -26,10 +26,10 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 export function morphCurves(progress: number): { background: number; out: number; in: number } {
   const p = clamp(progress);
   return {
-    background: smoothedProgress(p, 0.03, 0.88),
-    // Written from its end, so the quiet middle is exactly nothing (1 - x left 1e-16 at 21%).
-    out: clamp((0.21 - p) / 0.2),
-    in: smoothedProgress((p - 0.39) / 0.59, 0, 1),
+    // Fitted to run 8's 2 s Morph and deck13's 750 ms one together (11 Dec): within 3% and 1.5% to 5.1%.
+    background: smoothedProgress(p, 0.09, 0.74),
+    out: 1 - smoothedProgress(p / 0.277, 0.43, 0.16),
+    in: smoothedProgress((p - 0.431) / 0.569, 0, 0.94),
   };
 }
 
@@ -222,11 +222,12 @@ export function morphSameContent(from: SlideElement, to: SlideElement): boolean 
 
 /**
  * How the two slides' layers are drawn at `progress` so every pixel is PowerPoint's own (morph-plan.md §4): the
- * unpaired shapes of one slide over the two backgrounds blended. Until the quiet middle (from 21% to 39% of the way no
+ * unpaired shapes of one slide over the two backgrounds blended. Until the quiet middle (from 28% to 43% of the way no
  * unpaired shape shows) the going slide's layer is above, its background fading out over the coming slide's, its
  * unpaired shapes fading out; from there the coming slide's layer is above, its background fading in, its unpaired
- * shapes fading in. The lower layer's shapes are hidden. Paired shapes go above both (morphElement), once drawn: until
- * then a slide where one pairs is approximate on import (native-deck-import.ts).
+ * shapes fading in. The lower layer's shapes are hidden. Paired shapes go above both (render/morph-paint.ts
+ * paintMorphPairs, on morphMove); a slide whose Morph pairs anything but plain shapes is approximate on import
+ * (morphPairsExact).
  */
 export function morphLayers(progress: number): { above: 'out' | 'in'; background: number; shapes: number } {
   const curves = morphCurves(progress);
