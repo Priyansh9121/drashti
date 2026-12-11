@@ -9,6 +9,7 @@ import { bandSweeps } from './band-sweep';
 import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
+import { markOpeningStart, type OpeningStartRoot } from './opening-start';
 
 /** Typed ipcRenderer.invoke over the shared contract. */
 function invoke<C extends InvokeChannel>(channel: C, ...args: InvokeArgs<C>): Promise<InvokeResult<C>> {
@@ -1064,6 +1065,22 @@ const dom = globalThis as unknown as {
     disconnect(): void;
   };
 };
+// The opening's warm first frame (alpha.28, opening-start.ts): the operator window's <html>, the moment it is made.
+if (pageOf(here) === 'index') {
+  // A sandboxed preload's own `process` (its wrapper's), whose argv carries the window's additionalArguments.
+  const argv = typeof process === 'undefined' ? [] : process.argv;
+  const mark = () => {
+    const root = dom.document.documentElement;
+    if (root) markOpeningStart(root as unknown as OpeningStartRoot, argv);
+    return root !== null;
+  };
+  if (!mark()) {
+    const made = new dom.MutationObserver(() => {
+      if (mark()) made.disconnect();
+    });
+    made.observe(dom.document, { childList: true });
+  }
+}
 if (OWN_WINDOWS.includes(pageOf(here))) {
   let now: AppearanceNow | null = null;
   try {

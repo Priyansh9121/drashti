@@ -88,13 +88,8 @@ export class OpeningService {
     return sound !== null && existsSync(join(this.deps.mediaDir, openingSoundPath(sound)));
   }
 
-  /**
-   * As the operator window opens: what it plays, or null. Asked once at a start; `pageAgain` when its page was
-   * loaded again (or its process ended) since, `sinceWindow` how long after the window was made (ms).
-   */
-  atStart(window: { pageAgain: boolean; sinceWindow: number }): OpeningPlan | null {
-    const kept = this.kept();
-    const decided = openingAtStart({
+  private decide(kept: OpeningSetting, window: { pageAgain: boolean; sinceWindow: number }) {
+    return openingAtStart({
       node: false,
       ...this.deps.boot,
       lastVersion: this.lastVersion,
@@ -104,6 +99,23 @@ export class OpeningService {
       asked: this.asked,
       sinceWindow: window.sinceWindow,
     });
+  }
+
+  /**
+   * Whether it will play as the operator window, about to be made, opens (alpha.28: that window then opens on the
+   * lamp-light reveal's warm field, never black). Asks nothing and says nothing: atStart still decides, and the log.
+   */
+  coming(): boolean {
+    return this.decide(this.kept(), { pageAgain: false, sinceWindow: 0 }).play;
+  }
+
+  /**
+   * As the operator window opens: what it plays, or null. Asked once at a start; `pageAgain` when its page was
+   * loaded again (or its process ended) since, `sinceWindow` how long after the window was made (ms).
+   */
+  atStart(window: { pageAgain: boolean; sinceWindow: number }): OpeningPlan | null {
+    const kept = this.kept();
+    const decided = this.decide(kept, window);
     // Only the first ask is said: a page loaded again asks again and is simply told no.
     const first = !this.asked;
     this.asked = true;

@@ -23,7 +23,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Playlists: the chosen name fills its row; Chat's Delete is always there, faint.
 - The Blender lamp with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
 - Each window starts with about half the code; a phone's first visit fetches a quarter as much.
-- Opening: the default photo slowly pushes in (2.5D), still under Reduce motion or Interface motion Off.
+- Opening: no black; a gold glow blooms, photo rising through it (default: push-in). Reduce motion: still.
 - Mac, one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.
 - Words: no full stop after a menu name's "…".
 - Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.

@@ -7,6 +7,8 @@ import type { OpeningFrame } from './opening-figures';
 import { type OpeningClip, type OpeningPath, openingPath, wantsMotion } from './opening-path';
 import { photoWait } from './opening-order';
 import { openingSound, type OpeningSoundPlayer } from './opening-sound';
+import { OPENING_REVEAL } from '../../../shared/opening-light';
+import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-reveal';
 
 /*
  * The opening as it plays (Session 55; alpha.16, the owner's words of 11 Nov 2026: shared/opening.ts): one photo for
@@ -25,6 +27,12 @@ import { openingSound, type OpeningSoundPlayer } from './opening-sound';
  * photo does, its own frames moving it. Asked for only with motion on as it prepares (opening-path.ts): still, it is
  * never asked for. It must be ready to play when the photo is, or it is today's still photo instead. Changing the
  * motion setting stops it on its first frame, the whole photo, as the zoom is cancelled.
+ *
+ * The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026, shared/opening-light.ts; "a fade is not unique, i
+ * dont want black at all"): never black. It stands on the reveal's warm field, with the glow's ember at its centre,
+ * while it holds; then the glow blooms from the centre, the photo (or its push-in, or the lamp) comes up through it as
+ * it recedes, zooming gently, and as the two seconds end the lamp's light washes out over the whole as it goes into
+ * the window. Still: the field and the glow, crossfaded to the photo, nothing moving (opening-reveal.ts).
  */
 
 /** The longest an unreadable photo can hold up the opening, once nothing else holds it (opening-order.ts). */
@@ -52,12 +60,25 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
   const photo = root.querySelector<HTMLElement>('[data-opening-photo]');
   const clip = path === 'motion' ? root.querySelector<HTMLVideoElement>('[data-opening-clip]') : null;
   const lamp = root.querySelector<HTMLElement>('[data-opening-lamp]');
+  const glow = root.querySelector<HTMLElement>('[data-opening-glow]');
+  // The lamp-light: blooms from its ember and recedes as what it shows comes up through it, then washes out over the
+  // whole as it settles; still, a crossfade to the photo (opening-reveal.ts).
+  let lit: Animation | undefined;
+  if (glow) {
+    const g = glowFrames(still, {
+      out: token('--ease-out'),
+      inOut: token('--ease-in-out'),
+      in: token('--ease-in'),
+    });
+    lit = run(glow, g.frames, 0, g.duration);
+  }
+  // What it shows comes up through the glow as it recedes; still, a plain crossfade from the field.
+  const through = still ? { start: 0, length: t.fadeIn } : OPENING_REVEAL.through;
   if (clip) {
-    // The push-in: the clip in from the dark, its own frames moving it (the photo stays hidden beneath it).
-    run(clip, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
+    // The push-in: its own frames moving it (the photo stays hidden beneath it).
+    run(clip, [{ opacity: 0 }, { opacity: 1 }], through.start, through.length, token('--ease-out'));
   } else if (photo) {
-    // In from the dark: a plain fade when still.
-    run(photo, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
+    run(photo, [{ opacity: 0 }, { opacity: 1 }], through.start, through.length, token('--ease-out'));
     // Zooming gently the whole two seconds, from a little closer to the whole photo (the owner, 5 Nov 2026).
     if (path === 'zoom') {
       photo.style.transformOrigin = ORIGIN;
@@ -71,9 +92,9 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
   }
   // The lamp lights (app.css, [data-lighting]) as the opening starts: set on its part just before the animations go.
   if (lamp && !still) lamp.setAttribute('data-lighting', '');
-  // Drashti's Blender lamp, there already (alpha.28, ui29 P13): in from the dark as the photo comes, a plain fade.
+  // Drashti's Blender lamp, there already (alpha.28, ui29 P13): up through the glow as the photo would come.
   if (lamp?.querySelector('[data-art] img'))
-    run(lamp, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
+    run(lamp, [{ opacity: 0 }, { opacity: 1 }], through.start, through.length, token('--ease-out'));
   // The whole goes into the window at its end.
   const fade = run(
     root,
@@ -88,7 +109,7 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
       clip.pause();
       clip.currentTime = 0;
     });
-  return { out, fade, zoom, clip };
+  return { out, fade, zoom, clip, glow: still ? undefined : lit };
 }
 
 export function OpeningPlayer({
@@ -105,13 +126,13 @@ export function OpeningPlayer({
   plan: OpeningPlan;
   /** Reduced motion, or Interface motion Off: still. */
   still: boolean;
-  /** Waiting for the hall's screens to draw: black, nothing started. */
+  /** Waiting for the hall's screens to draw: its warm field and the glow's ember, nothing started. */
   held?: boolean;
   /** Whether the hall screens allow the photo and sound to load. */
   prepare?: boolean;
   /** It played to its end (its fade done). */
   onDone?: () => void;
-  /** Black while its photo prepares (at start, over the window starting underneath), else nothing shown till then. */
+  /** Its warm field while its photo prepares (at start, over the window starting underneath), else nothing shown till then. */
   coverWhilePreparing?: boolean;
   /** Each frame the window draws while it runs, until its end, for its figures (at start: opening-figures.ts). */
   onFrame?: (frame: OpeningFrame) => void;
@@ -123,6 +144,8 @@ export function OpeningPlayer({
   const framed = useRef(onFrame);
   const motion = useRef(still);
   const zoom = useRef<Animation | undefined>(undefined);
+  /** The glow's bloom while it moves (none when still): cancelled, and the glow gone, should motion go off. */
+  const bloom = useRef<Animation | undefined>(undefined);
   const playingClip = useRef<HTMLVideoElement | null>(null);
   const way = useRef<OpeningPath>('lamp');
   const { photo, sound: soundUrl, motion: motionUrl } = plan;
@@ -146,6 +169,10 @@ export function OpeningPlayer({
   const ready = prepare && selected !== null && clip !== 'loading';
   const showPhoto = prepare && photo !== null && selected?.decoded !== false;
   const path: OpeningPath = showPhoto ? openingPath(plan, still, clip) : 'lamp';
+  // The reveal's colours, by the window's appearance (light or dark).
+  const base = document.documentElement.dataset['base'];
+  const light = revealLight(base);
+  const glowSide = OPENING_REVEAL.glowWidth * 100;
   useLayoutEffect(() => {
     done.current = onDone;
     framed.current = onFrame;
@@ -153,6 +180,13 @@ export function OpeningPlayer({
     way.current = path;
     if (still) {
       zoom.current?.cancel();
+      // The glow stops moving and goes, leaving the photo (or the field) still.
+      const glowing = bloom.current;
+      if (glowing) {
+        glowing.cancel();
+        bloom.current = undefined;
+        ref.current?.querySelector<HTMLElement>('[data-opening-glow]')?.style.setProperty('opacity', '0');
+      }
       ref.current?.querySelector('[data-opening-lamp]')?.removeAttribute('data-lighting');
       // The push-in stops on its first frame, the whole photo, as the zoom is cancelled.
       const playing = playingClip.current;
@@ -222,6 +256,7 @@ export function OpeningPlayer({
     if (!root || !ready || held) return;
     const playing = animate(root, way.current, motion.current);
     zoom.current = playing.zoom;
+    bloom.current = playing.glow;
     playingClip.current = playing.clip;
     let cancelled = false;
     // Its figures: at every frame from here, how far into its two seconds it is, until its end (a few seconds of
@@ -259,6 +294,7 @@ export function OpeningPlayer({
       for (const animation of playing.out) animation.cancel();
       playing.clip?.pause();
       zoom.current = undefined;
+      bloom.current = undefined;
       playingClip.current = null;
     };
   }, [held, photo, ready, showPhoto]);
@@ -271,12 +307,12 @@ export function OpeningPlayer({
       data-opening-held={held ? 'true' : 'false'}
       data-photos={showPhoto ? 1 : 0}
       aria-hidden="true"
-      className={cx(
-        'isolate overflow-hidden bg-black',
-        coverWhilePreparing && 'will-change-[opacity]',
-        className,
-      )}
-      style={{ visibility: !held && !ready && !coverWhilePreparing ? 'hidden' : undefined }}
+      className={cx('isolate overflow-hidden', coverWhilePreparing && 'will-change-[opacity]', className)}
+      style={{
+        // The reveal's warm field, never black (shared/opening-light.ts): the window opened on it too, at start.
+        backgroundColor: light.field,
+        visibility: !held && !ready && !coverWhilePreparing ? 'hidden' : undefined,
+      }}
     >
       {prepare && showPhoto && (
         <img
@@ -285,7 +321,7 @@ export function OpeningPlayer({
           alt=""
           draggable={false}
           decoding="async"
-          // The whole photo, never cut to the window's shape (the black around it).
+          // The whole photo, never cut to the window's shape (the warm field around it).
           className={cx(
             'absolute inset-0 size-full object-contain',
             coverWhilePreparing && 'will-change-[opacity,transform]',
@@ -310,6 +346,21 @@ export function OpeningPlayer({
           style={{ opacity: 0 }}
         />
       )}
+      {/* The lamp-light: over what it shows, which comes up through it (its ember while it holds). */}
+      <div
+        data-opening-glow=""
+        className="pointer-events-none absolute will-change-transform"
+        style={{
+          left: `${String(50 - glowSide / 2)}%`,
+          width: `${String(glowSide)}%`,
+          aspectRatio: '1',
+          top: '50%',
+          // Its centre on the window's: half its height, which is a share of the width (margins count from it).
+          marginTop: `${String(-glowSide / 2)}%`,
+          backgroundImage: glowGradient(base),
+          ...glowAtRest(still),
+        }}
+      />
       {prepare && !showPhoto && (
         <div
           data-opening-lamp=""

@@ -254,6 +254,32 @@ describe('as Drashti starts', () => {
     expect(off.opening.atStart(START)).toBeNull();
     expect(off.lines).toEqual(['Opening: not played (turned off in File › Opening…)']);
   });
+
+  it('says before the operator window is made whether it will play there (its warm field, alpha.28), asking and saying nothing', () => {
+    const plays = service();
+    expect(plays.opening.coming()).toBe(true);
+    expect(plays.opening.coming()).toBe(true);
+    expect(plays.lines).toEqual([]);
+    // The window's own ask still decides, and is said once.
+    expect(plays.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
+    expect(plays.lines).toEqual(['Opening: plays (the default photo)']);
+    // Asked: a window made again later opens on its own colour.
+    expect(plays.opening.coming()).toBe(false);
+    for (const not of [
+      service({ boot: { cleanQuit: false, recentStop: true } }),
+      service({ boot: { restored: true } }),
+      service({ boot: { testNotAsking: true } }),
+      service({ boot: { selfTest: true } }),
+      service({ lastVersion: '1.0.0-alpha.15' }),
+      service({ kept: { on: false } }),
+    ]) {
+      expect(not.opening.coming()).toBe(false);
+      expect(not.lines).toEqual([]);
+    }
+    const welcome = service();
+    welcome.setWelcome(true);
+    expect(welcome.opening.coming()).toBe(false);
+  });
 });
 
 describe('File › Opening…', () => {

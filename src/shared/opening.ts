@@ -61,8 +61,11 @@ export const OPENING_TIMES = {
   end: OPENING_MS,
 } as const;
 
-/** The gentle zoom, as before: from this a little closer, settling on the whole photo as the two seconds end. */
-export const OPENING_ZOOM = 1.08;
+/**
+ * The gentle zoom: from this a little closer, settling on the whole photo as the two seconds end (a slow Ken Burns of a
+ * few percent: 1.08 before the lamp-light reveal, gentler beside its bloom).
+ */
+export const OPENING_ZOOM = 1.05;
 
 /** The kinds of sound a pack may hold, by its name's ending. */
 export const OPENING_SOUND_KINDS = ['mp3', 'm4a', 'wav'] as const;

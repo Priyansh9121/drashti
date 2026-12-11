@@ -449,6 +449,7 @@ import { DropFolder } from './import/drop-folder';
 import { DROP_SETTLE_MS } from '../shared/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
 import { OPENING_SOUND_MAX_BYTES } from '../shared/opening';
+import { openingLightFor } from '../shared/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
@@ -10551,9 +10552,19 @@ function start(): void {
   const openingKeys = new OpeningKeys(() => {
     sendToOperator(IPC.opening.key, { at: Date.now() });
   });
+  /** The operator window keeps the reveal's warm field while its opening is to come or plays (alpha.28). */
+  let operatorOnField = false;
+  /** The operator window's own colour again (it opened on the reveal's warm field: alpha.28). */
+  const operatorColourBack = () => {
+    if (!operatorOnField) return;
+    operatorOnField = false;
+    if (operatorWindow && !operatorWindow.isDestroyed())
+      operatorWindow.setBackgroundColor(appearance.background());
+  };
   const openingOver = () => {
     // The start has settled: the stream's page may now draw without a warm-up of its own (Session 60, X21).
     streamPageWarmUp.openingOver();
+    operatorColourBack();
     openingWaits = false;
     openingUnseen = false;
     openingKeys.stop();
@@ -10566,6 +10577,7 @@ function start(): void {
     if (!plan) {
       // No opening at this start: the stream's page may draw without a warm-up of its own (Session 60, X21).
       streamPageWarmUp.openingOver();
+      operatorColourBack();
       return null;
     }
     // Until it ends, the stream's page warms itself up as before (Session 60, X21).
@@ -10878,8 +10890,19 @@ function start(): void {
   for (const window of BrowserWindow.getAllWindows()) watchQuitRefusal(window);
   app.on('browser-window-created', (_event, window) => watchQuitRefusal(window));
 
-  operatorWindow = createOperatorWindow(appearance.background());
+  // Playing the opening, it opens on the lamp-light reveal's warm field, never black (alpha.28, the owner's look of
+  // 11 Dec 2026: shared/opening-light.ts); its own colour again once the opening is over (openingOver).
+  operatorOnField = opening.coming();
+  operatorWindow = createOperatorWindow(
+    appearance.background(),
+    operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
+  );
   appearance.track(operatorWindow);
+  // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.
+  appearance.onChanged(() => {
+    if (operatorOnField && operatorWindow && !operatorWindow.isDestroyed())
+      operatorWindow.setBackgroundColor(openingLightFor(appearance.shown().base).field);
+  });
   // The opening (Session 55): timed from the window's making; a page loaded again (the watchdog's reload, Reload
   // Operator Window) or gone never plays it; and while it plays, the keys are its own (before the page and the menu).
   openingWindowAt = Date.now();
