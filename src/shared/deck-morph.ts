@@ -242,19 +242,44 @@ export const MORPH_SWAP = 0.3;
 export const MORPH_FROM = '~morph-from';
 export const MORPH_TO = '~morph-to';
 
-/** Red (alpha.28): not yet. */
+/**
+ * Each pair's two shapes as copies drawn above both slides while the Morph runs: the going one, then the coming one over
+ * it, each unturned in its own box (the painter moves, turns and scales each onto the shape part-way: morphCopyPlace).
+ */
 export function morphCopies(
-  _pairs: readonly MorphPair[],
-  _from: readonly SlideElement[],
-  _to: readonly SlideElement[],
+  pairs: readonly MorphPair[],
+  from: readonly SlideElement[],
+  to: readonly SlideElement[],
 ): SlideElement[] {
-  return [];
+  const going = new Map(from.map((el) => [el.id, el]));
+  const coming = new Map(to.map((el) => [el.id, el]));
+  return pairs.flatMap((pair) => {
+    const a = going.get(pair.from);
+    const b = coming.get(pair.to);
+    return a && b
+      ? [
+          { ...a, id: `${a.id}${MORPH_FROM}`, rotation: 0 },
+          { ...b, id: `${b.id}${MORPH_TO}`, rotation: 0 },
+        ]
+      : [];
+  });
 }
 
-/** Red (alpha.28): not yet. */
+/**
+ * A copy drawn in its own box (`own`, unturned) moved onto the shape part-way (`at`): CSS's own translate, rotate and
+ * scale, about the box's centre (each applied before the element's own transform, its flips).
+ */
 export function morphCopyPlace(
-  _own: Rect,
-  _at: { frame: Rect; rotation: number },
+  own: Rect,
+  at: { frame: Rect; rotation: number },
 ): { translate: string; rotate: string; scale: string } {
-  return { translate: '', rotate: '', scale: '' };
+  const dx = at.frame.x + at.frame.width / 2 - (own.x + own.width / 2);
+  const dy = at.frame.y + at.frame.height / 2 - (own.y + own.height / 2);
+  const sx = own.width > 0 ? at.frame.width / own.width : 1;
+  const sy = own.height > 0 ? at.frame.height / own.height : 1;
+  return {
+    translate: `${String(dx)}px ${String(dy)}px`,
+    rotate: `${String(at.rotation)}deg`,
+    scale: `${String(sx)} ${String(sy)}`,
+  };
 }

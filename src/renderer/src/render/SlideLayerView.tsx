@@ -2,17 +2,17 @@ import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nativeDeckMotion } from '../../../shared/deck';
-import { morphLayers } from '../../../shared/deck-morph';
+import { morphCopies, morphCurves, morphLayers, morphPairs } from '../../../shared/deck-morph';
 import { type DeckNativeTransition, isDeckNativeTransition } from '../../../shared/deck-transition';
 import type { EngineState, SlideLayer } from '../../../shared/engine/state';
 import { languageView } from '../../../shared/language-view';
 import type { Movement, SlideStyle } from '../../../shared/looks';
-import type { Lang, TransitionKind } from '../../../shared/model';
+import type { Lang, RenderSlide, SlideElement, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_SCALE } from '../../../shared/model';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
-import { paintMorph } from './morph-paint';
+import { paintMorph, paintMorphPairs } from './morph-paint';
 import { Placed } from './Placed';
 import { decodeSlideImage, slideImageDecoded } from './slide-image-decoding';
 import { CanvasClip, OwnLayers } from './canvas-clip';
@@ -206,6 +206,8 @@ export interface Layers {
    */
   shadeIn?: HTMLDivElement | null;
   shadeOut?: HTMLDivElement | null;
+  /** A deck's own Morph's paired shapes' copies, above both slides (alpha.28). */
+  pairs?: HTMLDivElement | null;
 }
 
 /**
@@ -236,6 +238,8 @@ export interface Paint {
    */
   backingIn?: string;
   backingOut?: string;
+  /** A deck's own Morph's paired shapes, each as the going slide and the coming one draw it (alpha.28). */
+  morphPairs?: readonly { from: SlideElement; to: SlideElement }[];
 }
 
 /** Each line, or word, of the two slides' words as a reveal has it at `p` (Session 27, render/reveal.ts). */
@@ -377,7 +381,14 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
   // A deck's own Morph alone (alpha.28): what each part of the two slides shows (render/morph-paint.ts), the going
   // slide above until the quiet middle (Uncover's above throughout); whatever it painted put back after.
   const morph = frame && native?.deckEffect === 'morph' && !native.over ? morphLayers(p) : null;
-  paintMorph(els, morph);
+  // Its paired shapes hidden on both slides, their copies moving above both (until run 8's movie measures their own
+  // curve, on the backgrounds').
+  const pairs = morph ? (how.morphPairs ?? []) : [];
+  paintMorph(els, morph, {
+    in: new Set(pairs.map((pair) => pair.to.id)),
+    out: new Set(pairs.map((pair) => pair.from.id)),
+  });
+  paintMorphPairs(els.pairs ?? null, pairs, morph ? morphCurves(p).background : null);
   if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
   if (els.black) els.black.style.opacity = frame ? String(frame.black) : '0';
   const move = kind === null ? null : how.move;
@@ -652,6 +663,15 @@ function Zoomed({ layer, children }: { layer: SlideLayer; children: ReactNode })
   );
 }
 
+/** A slide of a Morph's paired shapes' copies alone: nothing behind them, and no deck of its own (alpha.28). */
+function copiesSlide(slide: RenderSlide, elements: SlideElement[]): RenderSlide {
+  const copies: RenderSlide = { ...slide, background: null, elements };
+  delete copies.deck;
+  delete copies.backdrop;
+  delete copies.darken;
+  return copies;
+}
+
 /**
  * One slide as a screen draws it: as designed, or (a Look's lower third) its
  * words in a box along the bottom; a slide with no words but a picture or
@@ -862,6 +882,24 @@ export function SlideLayerView({
   // The two slides' words, while a Bold move draws them apart (Session 27).
   const wordsInRef = useRef<HTMLDivElement>(null);
   const wordsOutRef = useRef<HTMLDivElement>(null);
+  // A deck's own Morph's paired shapes (alpha.28): each pair's two shapes, as the going slide (at its step) and the
+  // coming one draw them, and their copies, drawn on a layer above both slides while it runs.
+  const pairsRef = useRef<HTMLDivElement>(null);
+  const morphing = useMemo(() => {
+    if (!on || !off || native?.deckEffect !== 'morph' || native.over) return null;
+    const from = deckSlideAt(off.slide, off.step ?? 0).elements;
+    const to = deckSlideAt(on.slide, on.step ?? 0).elements;
+    const pairs = morphPairs(from, to);
+    if (pairs.length === 0) return null;
+    const going = new Map(from.map((el) => [el.id, el]));
+    const coming = new Map(to.map((el) => [el.id, el]));
+    const shapes = pairs.flatMap((pair) => {
+      const a = going.get(pair.from);
+      const b = coming.get(pair.to);
+      return a && b ? [{ from: a, to: b }] : [];
+    });
+    return { shapes, layer: { ...on, slide: copiesSlide(on.slide, morphCopies(pairs, from, to)) } };
+  }, [on, off, native]);
   useEffect(() => {
     if (start === null) return;
     let frame = 0;
@@ -885,6 +923,7 @@ export function SlideLayerView({
           wordsOut: wordsOutRef.current,
           shadeIn: inShadeRef.current,
           shadeOut: outShadeRef.current,
+          pairs: pairsRef.current,
         },
         {
           kind,
@@ -900,6 +939,7 @@ export function SlideLayerView({
           ...(k === undefined ? {} : { devicePerCanvas: k }),
           ...(backingIn === undefined ? {} : { backingIn }),
           ...(backingOut === undefined ? {} : { backingOut }),
+          ...(morphing ? { morphPairs: morphing.shapes } : {}),
         },
         p,
       );
@@ -923,6 +963,7 @@ export function SlideLayerView({
     ms,
     kind,
     native,
+    morphing,
     backings,
     movement,
     moveNow,
@@ -967,6 +1008,7 @@ export function SlideLayerView({
         wordsOut: wordsOutRef.current,
         shadeIn: inShadeRef.current,
         shadeOut: outShadeRef.current,
+        pairs: pairsRef.current,
       },
       {
         kind: fading ? kind : null,
@@ -982,6 +1024,7 @@ export function SlideLayerView({
         ...(k === undefined ? {} : { devicePerCanvas: k }),
         ...(backingIn === undefined ? {} : { backingIn }),
         ...(backingOut === undefined ? {} : { backingOut }),
+        ...(morphing ? { morphPairs: morphing.shapes } : {}),
       },
       start !== null ? fadeAt({ ms, start }, engineNow()) : 0,
     );
@@ -1113,6 +1156,29 @@ export function SlideLayerView({
           </div>
         );
       })}
+      {/* A deck's own Morph's paired shapes (alpha.28): their copies, above both slides, moved by the painter. */}
+      {fading && morphing && (
+        <div
+          ref={pairsRef}
+          data-morph-pairs=""
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}
+        >
+          <Zoomed layer={morphing.layer}>
+            <DrawnSlide
+              picturesFirst={picturesFirst}
+              layer={morphing.layer}
+              canvas={canvas}
+              scaling={scaling}
+              languages={languages}
+              slides={slides}
+              movement={movement}
+              timers={timers}
+              settled
+            />
+          </Zoomed>
+        </div>
+      )}
       {/* The words, while a Bold move runs: one layer above both slides' pictures, the new words added
           light for light over the old (an unchanged word never dips). Gone when the move is over, and the
           slide is drawn as designed again. */}
