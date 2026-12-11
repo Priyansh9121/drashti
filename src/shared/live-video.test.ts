@@ -12,7 +12,7 @@ const withBackground = (background: BackgroundLayer | null): EngineState => {
   return { ...state, layers: { ...state.layers, background } };
 };
 
-const video = (mediaId: string): BackgroundLayer => ({
+const video = (mediaId: string): Extract<BackgroundLayer, { kind: 'media' }> => ({
   kind: 'media',
   mediaId,
   media: 'video',
@@ -42,6 +42,7 @@ describe('the video on the screens a phone plays from its own file (alpha.28, a2
           name: 'Input 1',
           device: 'Placeholder camera',
           fit: 'fit',
+          startedAt: 1_000,
         }),
       ),
     ).toBeNull();

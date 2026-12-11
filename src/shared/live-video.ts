@@ -12,8 +12,11 @@ import type { EngineState } from './engine/state';
 /** How long a link to the video on the screens works before the phone asks for another (it stops sooner once off). */
 export const LIVE_LINK_MS = 30 * 60 * 1000;
 
+/** What a device is told when it asks for a video that is not the one on the screens (404). */
+export const NOT_LIVE = 'That video is not on the screens now.';
+
 /** The media id of the video on the screens now that a phone or tablet may play from its own file; null for none. */
 export function liveVideoOf(state: EngineState | null | undefined): string | null {
-  void state;
-  return null;
+  const background = state?.layers.background;
+  return background?.kind === 'media' && background.media === 'video' ? background.mediaId : null;
 }

@@ -73,6 +73,7 @@ export const PHONE_OPS_IN_SIMPLE_MODE: Readonly<Record<DeviceOp, InSimpleMode>> 
   preview: 'reads',
   'media.picture': 'reads',
   'media.original': 'reads',
+  'media.live': 'reads',
   keys: 'reads',
   media: 'reads',
   // Its window puts up its playlist's rows, never Media's (not even a file its playlist has: its row does that).

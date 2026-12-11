@@ -10,6 +10,8 @@ import { PhoneStopped } from '../Stopped';
 import { preloadFonts } from '../../render/fonts';
 import { PlacedInParent } from '../../render/Placed';
 import { PreviewPicture, PreviewsContext } from '../../render/previews';
+import { LiveVideoLinks } from '../../render/live-video';
+import { liveVideoLink } from '../live-video';
 import { pipName } from '../../render/pip';
 import { Scene } from '../../render/Scene';
 import { textLang } from '../../render/lang';
@@ -1186,12 +1188,15 @@ export function RemoteApp() {
   const clock = useMemo(() => validClockStyle(given), [given]);
   return (
     <PreviewsContext.Provider value={previews}>
-      <ClockStyleContext.Provider value={clock}>
-        <Layout />
-        <DeviceViewer />
-        <FlowLayer />
-        <PhoneStopped />
-      </ClockStyleContext.Provider>
+      {/* The video on the screens, played here from its own file (alpha.28, a28-phone-4k). */}
+      <LiveVideoLinks.Provider value={liveVideoLink}>
+        <ClockStyleContext.Provider value={clock}>
+          <Layout />
+          <DeviceViewer />
+          <FlowLayer />
+          <PhoneStopped />
+        </ClockStyleContext.Provider>
+      </LiveVideoLinks.Provider>
     </PreviewsContext.Provider>
   );
 }

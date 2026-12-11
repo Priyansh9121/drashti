@@ -5,7 +5,14 @@ import { mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
-import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  importAndGetIds,
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { setUpPlaceholderShow } from './placeholder-show';
 import { testFfmpeg } from './stream-helpers';
 
@@ -152,9 +159,9 @@ test('a 4K video on the screens plays on the phone at 4K from its own file, in s
       await expect(p.locator('[data-testid="remote-live"] img[data-preview="shown"]').first()).toBeVisible({
         timeout: 60_000,
       });
-      await p.waitForTimeout(5000);
+      await letTimePass(p, 5000, 'the video plays a while before its first picture');
       await p.getByTestId('remote-live').screenshot({ path: join(PICTURES, `live-${LABEL}-1.png`) });
-      await p.waitForTimeout(3000);
+      await letTimePass(p, 3000, 'the video moves on between the two pictures');
       await p.getByTestId('remote-live').screenshot({ path: join(PICTURES, `live-${LABEL}-2.png`) });
       await p.screenshot({ path: join(PICTURES, `remote-${LABEL}.png`) });
     }
@@ -175,7 +182,7 @@ test('a 4K video on the screens plays on the phone at 4K from its own file, in s
 
     // In step with the hall: within half a second of where the screens are, a few times over.
     for (let i = 0; i < 3; i++) {
-      await p.waitForTimeout(1000);
+      await letTimePass(p, 1000, 'the hall and the phone play on a second between looks');
       const phoneAt = (await phoneVideo(p, 'remote-live'))?.at ?? -1;
       const hall = await hallAt(win, LENGTH_S);
       const off = Math.min(Math.abs(phoneAt - hall), LENGTH_S - Math.abs(phoneAt - hall));
@@ -348,7 +355,7 @@ test('the Wi-Fi one phone takes for a 4K video on the screens (a measurement; al
     const start = Date.now();
     for (let s = 0; s <= 30; s++) {
       marks.push({ t: (Date.now() - start) / 1000, bytes });
-      await p.waitForTimeout(1000);
+      await letTimePass(p, 1000, 'the bytes are counted once a second');
     }
     const seconds = (marks.at(-1)?.t ?? 1) - (marks[0]?.t ?? 0);
     const got = (marks.at(-1)?.bytes ?? 0) - (marks[0]?.bytes ?? 0);

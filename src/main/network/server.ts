@@ -13,6 +13,7 @@ import { CHAT_API, CHAT_DEVICE_KINDS, CHAT_FEEDS_MAX, type ChatEvent } from '../
 import { EngineMirror } from '../../shared/engine/mirror';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
+import { liveVideoOf, NOT_LIVE } from '../../shared/live-video';
 import { MEDIA_ID_PATTERN } from '../../shared/media';
 import {
   type ByeReason,
@@ -245,6 +246,10 @@ const ROUTES: Route[] = [
   route('GET', '/api/v1/media/:id/picture', 'media.picture'),
   route('GET', '/api/v1/media/:id/original', 'media.original'),
   route('GET', '/api/v1/media/:id/link', 'media.original'),
+  // The video on the screens (alpha.28, a28-phone-4k): a link to it made for this device, and its pieces as it plays,
+  // only while it is up (shared/live-video.ts).
+  route('GET', '/api/v1/media/:id/live-link', 'media.live'),
+  route('GET', '/api/v1/media/:id/live', 'media.live'),
   route('POST', '/api/v1/markers/:id/jump', 'command', (b, p) => ({
     type: 'jumpToMarker',
     layer: b['layer'] === 'audio' ? 'audio' : 'background',
@@ -465,6 +470,8 @@ export class NetworkServer {
   /** A file's pieces, apart from every other request, so sending one never holds up Next. */
   private readonly pieces = new RateLimiter(10, 20);
   private media: MediaServing | null = null;
+  /** The pieces of the video on the screens being sent now, by the video (alpha.28, a28-phone-4k). */
+  private readonly liveOpen = new Map<ServerResponse, string>();
   private heartbeat: NodeJS.Timeout | null = null;
   private lastConnected = '';
   private busyNoted = false;
@@ -765,6 +772,13 @@ export class NetworkServer {
     }
     if (result !== 'applied') return;
     const state = this.mirror.state;
+    // The video on the screens taken off (or another put up): what is still being sent of it stops now.
+    const live = liveVideoOf(state);
+    for (const [res, mediaId] of this.liveOpen)
+      if (mediaId !== live) {
+        res.destroy();
+        this.liveOpen.delete(res);
+      }
     const text = JSON.stringify({ type: 'engine', message } satisfies ToDevice);
     let compatibleText: string | undefined;
     for (const client of this.clients) {
@@ -1112,6 +1126,10 @@ export class NetworkServer {
         await this.fullQuality(req, res, segments, params['id'] ?? '', device);
         return;
       }
+      if (r.op === 'media.live') {
+        await this.liveVideo(req, res, segments, params['id'] ?? '', device);
+        return;
+      }
       // A POST's JSON body, or a GET's query (strings only).
       const body =
         req.method === 'POST'
@@ -1220,10 +1238,17 @@ export class NetworkServer {
    * was made for, while that device is paired and the link is for this file and still works.
    */
   private linked(req: IncomingMessage, segments: readonly string[]): DeviceAuth | null {
-    if (segments.length !== 5 || segments[4] !== 'original' || req.headers.authorization !== undefined)
+    const what = segments[4];
+    if (
+      segments.length !== 5 ||
+      (what !== 'original' && what !== 'live') ||
+      req.headers.authorization !== undefined
+    )
       return null;
     const ticket = apiQuery(req.url ?? '')['link'];
-    const deviceId = ticket && this.media ? this.media.links.check(ticket, segments[3] ?? '') : null;
+    // Each its own links (alpha.28, a28-phone-4k): a link to the video on the screens never opens a file's original.
+    const links = what === 'live' ? this.media?.liveLinks : this.media?.links;
+    const deviceId = ticket && links ? links.check(ticket, segments[3] ?? '') : null;
     return deviceId ? ([...this.devices.values()].find((d) => d.id === deviceId) ?? null) : null;
   }
 
@@ -1270,6 +1295,39 @@ export class NetworkServer {
     const original = await media.original(mediaId);
     if (!original || !(await sendFile(req, res, original, SECURITY_HEADERS)))
       throw new HttpError(404, 'There is no such media item.');
+  }
+
+  /**
+   * The video on the screens, played on a phone or tablet from its own file (alpha.28, a28-phone-4k): a link to it made
+   * for this device, or its pieces as it plays (HTTP Range), each only while it is the video on the screens. A piece
+   * still being sent when it comes off is cut off then (engine()).
+   */
+  private async liveVideo(
+    req: IncomingMessage,
+    res: ServerResponse,
+    segments: readonly string[],
+    mediaId: string,
+    device: DeviceAuth,
+  ): Promise<void> {
+    const media = this.media;
+    if (!media || !MEDIA_ID_PATTERN.test(mediaId)) throw new HttpError(404, 'There is no such media item.');
+    const notLive = () => new HttpError(404, NOT_LIVE);
+    if (liveVideoOf(this.mirror.state) !== mediaId) throw notLive();
+    const file = await media.liveVideo(mediaId);
+    // Asked of the main process meanwhile: still the one up, as it is sent.
+    if (!file || liveVideoOf(this.mirror.state) !== mediaId) throw notLive();
+    if (segments[4] === 'live-link') {
+      const { ticket, until } = media.liveLinks.make(device.id, mediaId);
+      this.json(res, 200, {
+        ok: true,
+        url: `/api/v1/media/${encodeURIComponent(mediaId)}/live?link=${ticket}`,
+        until: new Date(until).toISOString(),
+      });
+      return;
+    }
+    this.liveOpen.set(res, mediaId);
+    res.once('close', () => this.liveOpen.delete(res));
+    if (!(await sendFile(req, res, file, SECURITY_HEADERS))) throw notLive();
   }
 
   private json(res: ServerResponse, status: number, body: unknown): void {
