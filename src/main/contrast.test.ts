@@ -588,6 +588,32 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     expect(lookApart(twin, { ...twin, id: 'twin', name: 'Twin' })).toBe(0);
   });
 
+  it('Haldi a bit more yellow, apart from White’s cream (alpha.28; the owner, 11 Dec: “Haldi a bit more yellow”)', () => {
+    // White keeps his exact cream; Haldi takes turmeric's yellow a little stronger on its surfaces, its middle and
+    // layer bar and its title strips, each at its own luminance (every word, mark and edge reads as before), just
+    // far enough to stand at least LOOKS_APART from White.
+    const haldi = BUILT_IN.find((a) => a.id === 'haldi') ?? WHITE;
+    expect({
+      ink: haldi.colours.ink,
+      panel: haldi.colours.panel,
+      'panel-2': haldi.colours['panel-2'],
+      middle: haldi.zones.middle.panel,
+      bar: haldi.zones.bar.panel,
+      strip: haldi.decoration.strip,
+      'strip-2': haldi.decoration['strip-2'],
+    }).toEqual({
+      ink: '#dfdea0',
+      panel: '#e6e5b6',
+      'panel-2': '#ebedbd',
+      middle: '#f7e1a6',
+      bar: '#fdddbd',
+      strip: '#d2e3a7',
+      'strip-2': '#eedba2',
+    });
+    expect(WHITE.colours.ink).toBe('#e8e0cc');
+    expect(lookApart(WHITE, haldi)).toBeGreaterThanOrEqual(LOOKS_APART);
+  });
+
   it('every built-in appearance is in a family, the families together and in the window’s order', () => {
     const order = BUILT_IN.map(familyOf);
     const seen = order.filter((f, i) => order.indexOf(f) === i);
