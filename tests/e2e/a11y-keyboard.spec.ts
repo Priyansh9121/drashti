@@ -13,7 +13,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow, WELCOME } from './placeholder-show';
-import { EXPECTED_LIVE_TOOLS } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, messagesArrived } from './live-tools';
 
 /*
  * Accessibility by keyboard (Session 15, WCAG 2.2 AA): a whole sabha run by
@@ -396,6 +396,10 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   await win.keyboard.press('Enter');
   // On the side, as Lower Thirds is (alpha.28, P11).
   await expect(win.getByTestId('group-messages-toggle')).toHaveAttribute('aria-expanded', 'true');
+  // Its insides come lazily as it opens (perf2's 84bebbaa5), about 0.4 s after the Enter here. Tab passed its
+  // "Loading the messages…" at once and came back round to it every 58 presses, four times in the 200 (about 0.6 s):
+  // insides later than the fourth, and the walk ran out (a28-fix-a11y340, 12 Dec 2026). It starts once they have come.
+  await messagesArrived(win.getByTestId('messages'));
   await tabTo(win, (f) => f.tag === 'input' && f.region === 'Live' && f.name === 'plate');
   await win.keyboard.type('KB 123');
   await win.keyboard.press('Enter');
