@@ -136,40 +136,46 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
         };
       });
     type Seen = NonNullable<Awaited<ReturnType<typeof measure>>>;
-    /** At `size`, once settled (the same twice, 300 ms apart: LIVE may stand before and after a resize, its give not). */
-    const at = async (size: { width: number; height: number }, where: string): Promise<Seen> => {
+    const block = win.getByTestId('live-still');
+    /**
+     * At `size`, once LIVE has judged it: its block says what its spacing gives there (`data-give`, set with the spacing
+     * itself, LiveColumn.tsx giveSpacing), `give` px or nothing (null). LIVE may stand before and after a resize, so
+     * data-still alone would wait for nothing. Then measured once.
+     */
+    const at = async (
+      size: { width: number; height: number },
+      where: string,
+      give: number | null,
+    ): Promise<Seen> => {
       await sizeOperatorWindow(app, win, size);
       await liveColumnToTop(column);
-      let was = '';
-      await expect
-        .poll(
-          async () => {
-            const now = JSON.stringify(await measure());
-            const same = now === was;
-            was = now;
-            return same;
-          },
-          { intervals: [300], message: `${where}: LIVE's block settles` },
-        )
-        .toBe(true);
+      if (give === null) await expect(block, `${where}: nothing given`).not.toHaveAttribute('data-give');
+      else
+        await expect(block, `${where}: ${String(give)} px given`).toHaveAttribute('data-give', String(give));
       await expect(column, `${where}: LIVE stands, nothing open`).toHaveAttribute('data-still', 'true');
-      const seen = JSON.parse(was) as Seen | null;
+      const seen = await measure();
       if (!seen) throw new Error(`${where}: no LIVE block`);
       return seen;
     };
     /** Stands, the room 140 (exactly what was short given, so no more than a pixel over), the picture its full size. */
-    const gives = async (size: { width: number; height: number }, where: string, tall: Seen) => {
-      const seen = await at(size, where);
+    const gives = async (
+      size: { width: number; height: number },
+      where: string,
+      tall: Seen,
+      give: number,
+    ) => {
+      const seen = await at(size, where, give);
       expect(seen.room, `${where}: the room under LIVE`).toBeGreaterThanOrEqual(140);
       expect(seen.room, `${where}: no more given than was short`).toBeLessThanOrEqual(141);
       expect(seen.picture, `${where}: LIVE's picture its full size`).toEqual(tall.picture);
       const given = tall.block - seen.block;
       expect(given, `${where}: what the block gave, of its empty spacing (px)`).toBeGreaterThan(2);
       expect(given, `${where}: what the block gave (px)`).toBeLessThanOrEqual(25.5);
+      expect(given, `${where}: what it says it gives, all of it from its spacing`).toBe(give);
     };
     /** Stands with nothing given: the block as tall as in a tall window. */
     const untouched = async (size: { width: number; height: number }, where: string, tall: Seen) => {
-      const seen = await at(size, where);
+      const seen = await at(size, where, null);
       expect(seen.room, `${where}: the room under LIVE`).toBeGreaterThanOrEqual(140);
       expect(seen.block, `${where}: nothing given`).toBe(tall.block);
       expect(seen.picture, `${where}: LIVE's picture its full size`).toEqual(tall.picture);
@@ -177,17 +183,18 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
 
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();
-    const wide = await at({ width: 1512, height: 982 }, 'Simple Mode, 1512 × 982');
+    const wide = await at({ width: 1512, height: 982 }, 'Simple Mode, 1512 × 982', null);
     expect(wide.picture.width, 'Simple Mode, 1512 × 982: LIVE 420 wide (P3b), its picture').toBeGreaterThan(
       380,
     );
-    for (const size of [
-      { width: 1400, height: 700 },
-      { width: 1400, height: 710 },
-      { width: 1400, height: 720 },
-      { width: 1512, height: 720 },
-    ])
-      await gives(size, `Simple Mode, ${String(size.width)} × ${String(size.height)}`, wide);
+    // What is short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420).
+    for (const [size, give] of [
+      [{ width: 1400, height: 700 }, 25],
+      [{ width: 1400, height: 710 }, 15],
+      [{ width: 1400, height: 720 }, 5],
+      [{ width: 1512, height: 720 }, 5],
+    ] as const)
+      await gives(size, `Simple Mode, ${String(size.width)} × ${String(size.height)}`, wide, give);
     for (const size of [
       { width: 1400, height: 725 },
       { width: 1400, height: 740 },
@@ -209,8 +216,8 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       if (!made.ok) throw new Error(made.message);
     });
     await expect(win.getByTestId('input-on-audience')).toBeVisible();
-    const pro = await at({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982');
-    await gives({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro);
+    const pro = await at({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982', null);
+    await gives({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 6);
     await untouched({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro);
   } finally {
     await app.close();
