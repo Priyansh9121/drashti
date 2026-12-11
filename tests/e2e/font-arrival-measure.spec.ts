@@ -1,8 +1,8 @@
 import { _electron, expect, type Page, test } from '@playwright/test';
-import { buildSync } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { LOWER_THIRD_FONT_CHOICES } from '../../src/shared/lower-third-fonts';
 
@@ -26,6 +26,27 @@ const FACES = `
 @font-face{font-family:"placeholder arriving face";font-weight:700;src:url(/face/own-2.woff2) format("woff2")}`;
 
 /**
+ * Vite's `?url` imports as Vite gives them: the file's address as a string, the file itself never read or run. The
+ * renderer's own modules have them (lower thirds Max's films, render/max-light.ts, reached from AudienceBox.tsx), and
+ * esbuild alone has no loader for a .webm. A file that is not there fails the bundle, as it fails Vite's.
+ */
+const viteUrlImports: Plugin = {
+  name: 'vite-url-imports',
+  setup(bundler) {
+    bundler.onResolve({ filter: /\?url$/ }, (args) => {
+      const file = resolve(args.resolveDir, args.path.slice(0, -'?url'.length));
+      return existsSync(file)
+        ? { path: file, namespace: 'vite-url' }
+        : { errors: [{ text: `No file for ${args.path} (from ${args.importer})` }] };
+    });
+    bundler.onLoad({ filter: /.*/, namespace: 'vite-url' }, (args) => ({
+      contents: `export default ${JSON.stringify(args.path)};`,
+      loader: 'js',
+    }));
+  },
+};
+
+/**
  * A real Chromium page (in Electron, as Drashti's windows are) running `entry` (bundled from the app's own source),
  * with the font faces `faces` declares, from a private listener; ready once the entry has said so (probeReady).
  */
@@ -36,13 +57,15 @@ async function openProbe(
 ): Promise<{ page: Page; close: () => Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), `drashti-${name}-`));
   const bundle = join(dir, 'probe.js');
-  buildSync({
+  // Asynchronous: esbuild takes plugins only there.
+  await build({
     stdin: { contents: entry, resolveDir: process.cwd(), loader: 'tsx' },
     outfile: bundle,
     bundle: true,
     platform: 'browser',
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [viteUrlImports],
     logLevel: 'silent',
   });
   const bootstrap = join(dir, 'main.cjs');
