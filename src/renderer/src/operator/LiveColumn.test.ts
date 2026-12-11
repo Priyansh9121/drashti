@@ -69,6 +69,18 @@ describe('the empty spacing the LIVE block gives where its room is short by more
       expect(spacingGive(room), `${String(room)} px`).toBe(0);
   });
 
+  it('takes only empty spacing, ignoring content names and counting each empty slot once', () => {
+    const slots = ['picture', 'text', ...Object.keys(GIVE_SLOTS).flatMap((slot) => [slot, slot]), 'button'];
+    for (let requested = 1; requested <= LIVE_SPACING_GIVE_MAX_PX + 4; requested += 1) {
+      const takes = spacingTakes(requested, slots);
+      expect(Object.keys(takes).every((slot) => Object.hasOwn(GIVE_SLOTS, slot))).toBe(true);
+      expect(Object.values(takes).reduce((sum, take) => sum + take, 0)).toBe(
+        Math.min(requested, LIVE_SPACING_GIVE_MAX_PX),
+      );
+    }
+    expect(spacingTakes(28, ['picture', 'text', 'button'])).toEqual({});
+  });
+
   it('takes the least seen first, each slot down to 4 px: the top 12 → 4, the LIVE row 8 → 4, then Next and Back, the row under them, the levels', () => {
     expect(typeof spacingTakes).toBe('function');
     expect(GIVE_SLOTS).toEqual({ top: 8, gap: 4, next: 4, row: 4, 'levels-top': 4, 'levels-bottom': 4 });
