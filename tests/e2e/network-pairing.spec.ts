@@ -188,6 +188,11 @@ test('a new pairing code comes into view whole, at once and the least way, with 
     await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();
     await networkOn(win);
     await panel.getByTestId('pair-name').fill('Placeholder phone');
+    // Phones' arrival over: Remote stands still, so Playwright's click presses it at once, where it is, and never
+    // scrolls the panel on a later try.
+    await panel.evaluate((p) =>
+      Promise.all(p.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined),
+    );
     // Remote just whole at the panel's foot, as an operator scrolls to it to press it (Playwright's own scrolling
     // would put it in the middle, and the code with it). Then nothing scrolls the panel but the panel.
     const remote = panel.getByTestId('pair-remote');
