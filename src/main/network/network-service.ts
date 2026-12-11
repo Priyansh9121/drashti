@@ -496,6 +496,8 @@ export const OFFER_SETTLE_MS = 150;
 export const ADDRESS_LOOK_MS = 2_000;
 /** How long Phones says this computer moved to another network, unless a phone pairs first. */
 export const MOVED_SAID_MS = 10 * 60_000;
+/** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
+export const RESTART_MS = 1_000;
 
 const kindSchema = z.enum(DEVICE_KINDS);
 const showSchema = z
@@ -564,6 +566,17 @@ export class NetworkService implements EngineTransport {
   /** Phones joining by the Chat QR together (review M2). */
   private readonly chatJoins: RateLimiter;
   private stopping: Promise<void> | null = null;
+  /** A worker that stopped by itself starts again a second later (RESTART_MS): that second's timer, a quit calls it off. */
+  private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Drashti's quit has gone ahead (before-quit), or the network closed for it: a worker that stops now is no problem
+   * and is never started again (the owner, 11 Dec 23:53). A quit called off (cancelQuitting) ends the first, never the
+   * second.
+   */
+  private quitGoing = false;
+  private closed = false;
+  /** The worker stopped while the quit went ahead: started again if the quit is called off. */
+  private stoppedInQuit = false;
   private seenWriter: NodeJS.Timeout | null = null;
   private seenNotice: NodeJS.Timeout | null = null;
   /** The computer's own things a phone sets up (Session 54), or null where it cannot. */
@@ -967,13 +980,18 @@ export class NetworkService implements EngineTransport {
       this.secureClosed();
       this.stopWatchingAddresses();
       this.connected = new Set();
-      this.serverState = this.on ? 'failed' : 'off';
-      if (this.on) {
-        this.message = 'Drashti’s network stopped unexpectedly; starting it again.';
-        this.deps.log('warn', 'Network: the worker stopped; starting it again');
-        setTimeout(() => {
-          if (this.on && !this.worker) this.startServer();
-        }, 1000);
+      if (this.quitGoing || this.closed) {
+        // Drashti is quitting: no problem, and never started again (the owner, 11 Dec 23:53).
+        this.serverState = 'off';
+        this.stoppedInQuit = this.on;
+        this.deps.log('info', 'Network: the worker stopped as Drashti quits');
+      } else {
+        this.serverState = this.on ? 'failed' : 'off';
+        if (this.on) {
+          this.message = 'Drashti’s network stopped unexpectedly; starting it again.';
+          this.deps.log('warn', 'Network: the worker stopped; starting it again');
+          this.restartSoon();
+        }
       }
       this.changed();
     });
@@ -997,6 +1015,20 @@ export class NetworkService implements EngineTransport {
       this.saveSeen();
     }, SEEN_WRITE_MS);
     this.changed();
+  }
+
+  /** A worker that stopped by itself starts again RESTART_MS later, unless Drashti is quitting by then. */
+  private restartSoon(): void {
+    this.callOffRestart();
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      if (this.on && !this.worker && !this.quitGoing && !this.closed) this.startServer();
+    }, RESTART_MS);
+  }
+
+  private callOffRestart(): void {
+    if (this.restartTimer) clearTimeout(this.restartTimer);
+    this.restartTimer = null;
   }
 
   /** Tell every device the network is off, stop listening and stop the worker. */
@@ -1976,8 +2008,29 @@ export class NetworkService implements EngineTransport {
     return this.run({ type: 'showMessage', message: filled.message }, who, 'showed a message');
   }
 
+  /**
+   * Drashti's quit goes ahead (before-quit, the owner's 11 Dec 23:53): the worker is stopped by the quit itself
+   * (close, at will-quit). Until then one that stops is no problem and never started again, nor one waiting to be.
+   */
+  quitting(): void {
+    this.quitGoing = true;
+    // One waiting to start again counts as stopped in the quit: started if the quit is called off.
+    if (this.restartTimer) this.stoppedInQuit = true;
+    this.callOffRestart();
+  }
+
+  /** The quit was called off (a window kept open): a worker that stopped meanwhile starts again; one running is left. */
+  cancelQuitting(): void {
+    this.quitGoing = false;
+    if (this.closed || !this.stoppedInQuit) return;
+    this.stoppedInQuit = false;
+    if (this.on && !this.worker) this.startServer();
+  }
+
   /** At quit: let the devices know, and keep when they were last seen. */
   close(): Promise<void> {
+    this.closed = true;
+    this.callOffRestart();
     if (this.seenWriter) clearInterval(this.seenWriter);
     if (this.pairingTimer) clearTimeout(this.pairingTimer);
     if (this.chatInviteTimer) clearTimeout(this.chatInviteTimer);
