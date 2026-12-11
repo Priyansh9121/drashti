@@ -124,12 +124,17 @@ function setup(
   const settings = new Map<string, unknown>();
   const sent: ToNetworkWorker[] = [];
   let toMain: ((m: FromNetworkWorker) => void) | null = null;
+  /** The worker's end as Main hears it ('exit'), and how many workers it started: a test that stops one reads them. */
+  const exits: ((code: number) => void)[] = [];
+  let spawns = 0;
   const worker: NetworkWorker = {
     send: (m) => sent.push(m),
     onMessage: (l) => {
       toMain = l;
     },
-    onExit: () => undefined,
+    onExit: (l) => {
+      exits.push(l);
+    },
     kill: () => undefined,
   };
   const commands: EngineCommand[] = [];
@@ -141,7 +146,10 @@ function setup(
   const service = new NetworkService({
     devices,
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
-    spawn: () => worker,
+    spawn: () => {
+      spawns += 1;
+      return worker;
+    },
     serverOptions: (port) => ({
       port,
       bind: '127.0.0.1',
@@ -265,6 +273,11 @@ function setup(
     state,
     switches,
     fromWorker,
+    /** The worker started last stops by itself (a crash, or a signal: the owner's Ctrl-C was code 2). */
+    workerStops: (code: number) => {
+      exits.at(-1)?.(code);
+    },
+    spawns: () => spawns,
     tick: (ms: number) => {
       now += ms;
     },
@@ -2031,6 +2044,83 @@ describe('this computer moves to another network while Phones listens (the owner
       here.addresses = ['192.168.1.20'];
       vi.advanceTimersByTime(4_000);
       expect(statuses.length).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the network worker as Drashti quits (the owner, 11 Dec 23:53: a false “stopped by the system” at the next start)', () => {
+  /** Phones on and listening, the log read. */
+  const listening = () => {
+    const logs: string[] = [];
+    const s = setup({ logs });
+    s.service.setOn(true);
+    s.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    expect(s.service.status().state).toBe('listening');
+    return { ...s, logs };
+  };
+
+  it('a worker that stops while Drashti runs is said and started again a second later, as before', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, logs, workerStops, spawns } = listening();
+      workerStops(1);
+      expect(logs).toContain('Network: the worker stopped; starting it again');
+      expect(service.status().message).toBe('Drashti’s network stopped unexpectedly; starting it again.');
+      vi.advanceTimersByTime(1_000);
+      expect(spawns()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a worker that stopped just before the quit is never started again as Drashti quits (its second’s wait called off)', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, workerStops, spawns } = listening();
+      workerStops(2);
+      void service.close();
+      vi.advanceTimersByTime(5_000);
+      expect(spawns(), 'no worker started after the quit closed the network').toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('once the quit goes ahead, a worker that stops is no problem: not said as one, never started again', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, logs, statuses, workerStops, spawns } = listening();
+      service.quitting();
+      workerStops(2);
+      vi.advanceTimersByTime(5_000);
+      expect({
+        spawns: spawns(),
+        said: logs.filter((l) => l.includes('starting it again')),
+        message: statuses.at(-1)?.message ?? null,
+      }).toEqual({ spawns: 1, said: [], message: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a quit called off (a window kept open): a worker that stopped meanwhile starts again; one still running is left', () => {
+    vi.useFakeTimers();
+    try {
+      const stopped = listening();
+      stopped.service.quitting();
+      stopped.workerStops(2);
+      stopped.service.cancelQuitting();
+      vi.advanceTimersByTime(1_000);
+      expect(stopped.spawns(), 'the stopped worker started again').toBe(2);
+
+      const running = listening();
+      running.service.quitting();
+      running.service.cancelQuitting();
+      vi.advanceTimersByTime(1_000);
+      expect(running.spawns(), 'the running worker left as it was').toBe(1);
+      expect(running.service.status().state).toBe('listening');
     } finally {
       vi.useRealTimers();
     }

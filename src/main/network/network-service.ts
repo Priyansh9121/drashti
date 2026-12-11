@@ -1976,6 +1976,16 @@ export class NetworkService implements EngineTransport {
     return this.run({ type: 'showMessage', message: filled.message }, who, 'showed a message');
   }
 
+  /** Drashti's quit goes ahead (before-quit): red step, filled in by the fix. */
+  quitting(): void {
+    return;
+  }
+
+  /** The quit was called off: red step, filled in by the fix. */
+  cancelQuitting(): void {
+    return;
+  }
+
   /** At quit: let the devices know, and keep when they were last seen. */
   close(): Promise<void> {
     if (this.seenWriter) clearInterval(this.seenWriter);
