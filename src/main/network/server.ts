@@ -13,7 +13,7 @@ import { CHAT_API, CHAT_DEVICE_KINDS, CHAT_FEEDS_MAX, type ChatEvent } from '../
 import { EngineMirror } from '../../shared/engine/mirror';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { liveVideoOf, NOT_LIVE } from '../../shared/live-video';
+import { LIVE_FULL, LIVE_PLACES, liveVideoOf, NOT_LIVE } from '../../shared/live-video';
 import { MEDIA_ID_PATTERN } from '../../shared/media';
 import {
   type ByeReason,
@@ -470,8 +470,12 @@ export class NetworkServer {
   /** A file's pieces, apart from every other request, so sending one never holds up Next. */
   private readonly pieces = new RateLimiter(10, 20);
   private media: MediaServing | null = null;
-  /** The pieces of the video on the screens being sent now, by the video (alpha.28, a28-phone-4k). */
-  private readonly liveOpen = new Map<ServerResponse, string>();
+  /**
+   * The pieces of the video on the screens being sent now, by the video and the device each is for (alpha.28,
+   * a28-phone-4k): a device with one open plays it, at most LIVE_PLACES of them (the owner's Q2). Each leaves at its
+   * answer's close, however it ends: read to its end, dropped by the device, cut off here, or failed.
+   */
+  private readonly liveOpen = new Map<ServerResponse, { mediaId: string; deviceId: string }>();
   private heartbeat: NodeJS.Timeout | null = null;
   private lastConnected = '';
   private busyNoted = false;
@@ -774,7 +778,7 @@ export class NetworkServer {
     const state = this.mirror.state;
     // The video on the screens taken off (or another put up): what is still being sent of it stops now.
     const live = liveVideoOf(state);
-    for (const [res, mediaId] of this.liveOpen)
+    for (const [res, { mediaId }] of this.liveOpen)
       if (mediaId !== live) {
         res.destroy();
         this.liveOpen.delete(res);
@@ -1299,8 +1303,10 @@ export class NetworkServer {
 
   /**
    * The video on the screens, played on a phone or tablet from its own file (alpha.28, a28-phone-4k): a link to it made
-   * for this device, or its pieces as it plays (HTTP Range), each only while it is the video on the screens. A piece
-   * still being sent when it comes off is cut off then (engine()).
+   * for this device, or its pieces as it plays (HTTP Range), each only while it is the video on the screens (and not
+   * under Black-out or the Wallpaper). A piece still being sent when it comes off is cut off then (engine()). At most
+   * LIVE_PLACES devices play it at once, first come (the owner, 11 Dec, Q2: "Max 3 devices play it"): a device's own
+   * further pieces are its one place; a fourth is refused (503) and its page keeps the still and asks again.
    */
   private async liveVideo(
     req: IncomingMessage,
@@ -1325,7 +1331,10 @@ export class NetworkServer {
       });
       return;
     }
-    this.liveOpen.set(res, mediaId);
+    // Counted and taken with nothing awaited between: two devices asking at once never make a fourth place.
+    const playing = new Set([...this.liveOpen.values()].map((o) => o.deviceId));
+    if (!playing.has(device.id) && playing.size >= LIVE_PLACES) throw new HttpError(503, LIVE_FULL);
+    this.liveOpen.set(res, { mediaId, deviceId: device.id });
     res.once('close', () => this.liveOpen.delete(res));
     if (!(await sendFile(req, res, file, SECURITY_HEADERS))) throw notLive();
   }

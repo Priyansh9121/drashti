@@ -25,8 +25,13 @@ export const LIVE_PLACES = 3;
 export const LIVE_FULL =
   'Three phones or tablets are playing the video now. This one shows its picture until one of them stops.';
 
-/** The media id of the video on the screens now that a phone or tablet may play from its own file; null for none. */
+/**
+ * The media id of the video on the screens now that a phone or tablet may play from its own file; null for none, and
+ * none while Black-out or the Wallpaper hides it (the owner, 11 Dec, Q2: nothing is sent then). The engine takes the
+ * background's video off as either goes on (main/engine/one-at-a-time.ts); this holds even for a state that has both.
+ */
 export function liveVideoOf(state: EngineState | null | undefined): string | null {
-  const background = state?.layers.background;
+  if (!state || state.blackout || state.wallpaper) return null;
+  const background = state.layers.background;
   return background?.kind === 'media' && background.media === 'video' ? background.mediaId : null;
 }
