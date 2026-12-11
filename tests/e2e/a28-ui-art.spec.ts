@@ -32,6 +32,24 @@ async function aboutOpens(app: ElectronApplication, win: Page, mode: string): Pr
   await expect(about).toBeVisible();
   await win.keyboard.press('Escape');
   await expect(about).toHaveCount(0);
+  // On a Mac the app menu's own About Drashti, first in it, opens this same dialog, not Electron's panel (owner,
+  // 11 Dec 2026). Windows has no app menu, so no second About.
+  const appAbout = await app.evaluate(({ Menu }) => {
+    const first = Menu.getApplicationMenu()?.items[0]?.submenu?.items[0];
+    return Menu.getApplicationMenu()?.getMenuItemById('app-about')
+      ? { id: first?.id, label: first?.label, role: first?.role ?? null }
+      : null;
+  });
+  if (process.platform === 'darwin') {
+    expect(appAbout, mode).toEqual({ id: 'app-about', label: 'About Drashti', role: null });
+    await chooseMenuItem(app, 'app-about');
+    await expect(about.getByRole('heading', { name: 'About Drashti' })).toBeVisible();
+    await expect(about.locator('[data-art="about"] img')).toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(about).toHaveCount(0);
+  } else {
+    expect(appAbout, mode).toBeNull();
+  }
 }
 
 test('Help › About Drashti: its Blender picture, name and version, in Pro Mode and in Simple Mode', async () => {
