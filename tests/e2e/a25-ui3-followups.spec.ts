@@ -3,15 +3,16 @@ import type { Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { shortcutText } from '../../src/shared/keymap';
 import type { PageGlobals } from './helpers';
-import { holdStill, openSection } from './helpers';
+import { holdStill, importAndGetIds, openSection } from './helpers';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import { chooseMenuItem, closeLibrary, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
+import { makeTestVideo } from './test-media';
 import { sizeOperatorWindow } from './window-size';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const MOD_ENTER = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
 const SIZES = [
@@ -933,10 +934,23 @@ test('item42: the actual visible cue strip cannot Go or Cancel the hall cue by p
   type ProbeGlobals = typeof globalThis & {
     __ui3CueProbe: { commands: unknown[]; mount: () => Promise<void>; settled: () => Promise<void> };
   };
-  const { app, win, ids } = await setupVideoCue();
+  const { app, win, dir } = await setupVideoCue();
   try {
-    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[0] ?? '' })).ok).toBe(true);
+    // RED (a28-fix-cue-rev): the baseline read before the cued video's sound settles, as under load. A video imported
+    // now is measured 2 s after its import (sound-pass.ts, AFTER_IMPORT_MS): it is cued and ready before then.
+    const late = await makeTestVideo(win, join(dir, 'Placeholder green.webm'), {
+      seconds: 8,
+      hue: 120,
+      tone: 660,
+    });
+    const [cued = ''] = await importAndGetIds(win, [late]);
+    expect((await dispatch(win, { type: 'cueVideo', mediaId: cued })).ok).toBe(true);
     await cueReady(win);
+    const measured = async () =>
+      (await win.evaluate((id) => (globalThis as PageGlobals).drashti.sound.file(id), cued))?.measured;
+    const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+    expect(await measured(), 'the baseline is read before the cued video’s sound settles').toBe(false);
+    await expect.poll(measured, { timeout: 30_000 }).toBe(true);
     // Start real Practice through its supported UI, retaining a real, ready show cue in the main process.
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
@@ -953,7 +967,6 @@ test('item42: the actual visible cue strip cannot Go or Cancel the hall cue by p
     await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
     await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
     await expect(win.getByTestId('practice-banner')).toBeVisible();
-    const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
     expect(before.state.videoCue?.id).toBeTruthy();
     await win.evaluate(script.code);
     await win.evaluate(() => (globalThis as ProbeGlobals).__ui3CueProbe.mount());
