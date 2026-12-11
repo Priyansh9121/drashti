@@ -28,15 +28,25 @@ export async function sizeOperatorWindow(
   await expect
     .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
     .toEqual([size.width, size.height]);
+  await columnsLaidOutFor(win, size.width);
+}
+
+/**
+ * Waits until the operator's columns are laid out for a window `width` px wide (data-window-width, Layout.tsx): they
+ * take the width from the window's resize event, which a slow Mac can bring well after innerWidth has changed. A page
+ * with no columns (every other window) has nothing to wait for. fit-sweep's sizeWindow waits for it too (alpha.28
+ * F23: the integrator's loaded run read sabha-flow-scroll's least window with the left column still 1280's, 664 px off).
+ */
+export async function columnsLaidOutFor(win: Page, width: number): Promise<void> {
   await expect
     .poll(
       () =>
         win.evaluate((width) => {
           const columns = [...document.querySelectorAll('[data-window-width]')];
           return columns.map((el) => Number(el.getAttribute('data-window-width'))).filter((w) => w !== width);
-        }, size.width),
+        }, width),
       {
-        message: `the operator's columns laid out for ${size.width} px (the widths any are still laid out for)`,
+        message: `the operator's columns laid out for ${width} px (the widths any are still laid out for)`,
       },
     )
     .toEqual([]);
