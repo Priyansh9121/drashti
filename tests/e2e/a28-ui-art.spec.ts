@@ -18,6 +18,14 @@ async function aboutOpens(app: ElectronApplication, win: Page, mode: string): Pr
   await expect(picture).toBeVisible();
   expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(await picture.getAttribute('alt')).toBe('');
+  // About arrives (it rises 4 px over 180 ms, ui/transient-motion.css surface-in) as its picture fades in (ui/Art.tsx):
+  // its box is read once nothing in it moves any more, so it is the layout's own 480 × 270, exactly. Read on the way, a
+  // fraction of a pixel of the rise left 270 ± 2^-16 (480 × 270.000015 in the SOLO run of 12 Dec 2026, 86 ms in).
+  await expect
+    .poll(() =>
+      about.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')),
+    )
+    .toBe(true);
   const box = await picture.boundingBox();
   expect([box?.width, box?.height]).toEqual([480, 270]);
   // The drawn lamp is gone once the picture is in.
