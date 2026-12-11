@@ -29,15 +29,16 @@ import { ShastraService } from '../shastra/shastra-service';
  * passage and a presentation of words are not. Generated files and placeholder words only.
  */
 
-// A PowerPoint file is saved as PDF by PowerPoint here (a stand-in: no app runs), as still-pptx-pipeline.test.ts does.
+// PowerPoint stood in for (no app runs), as still-pptx-pipeline.test.ts does: alpha.28 never asks it for a deck Drashti
+// draws itself.
 const convert = vi.hoisted(() => vi.fn<typeof Converters.convertToPdf>());
 vi.mock('../import/deck-converters', async (original) => {
   const actual = await original<typeof Converters>();
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: false, powerpoint: true }),
-    // Every runner plays Windows, where PowerPoint (with no window) saves a phone's still deck as pictures; on a Mac
-    // Drashti's own reading draws it (alpha.28, import/pptx-own-reading-pipeline.test.ts).
+    // Every runner plays Windows, with PowerPoint there: a phone's still deck is drawn by Drashti's own reading there
+    // too (alpha.28; on a Mac, import/pptx-own-reading-pipeline.test.ts).
     convertersFor: (
       source: Parameters<typeof Converters.convertersFor>[0],
       _platform: NodeJS.Platform,
@@ -129,7 +130,7 @@ describe('a PowerPoint or a PDF, as a phone may put it up (QA23-PHONE-1)', () =>
       'Placeholder deck.pptx',
       makeTestPptx([{ color: '204060', text: 'Placeholder words' }]),
     );
-    expect(convert).toHaveBeenCalledTimes(1);
+    expect(convert).not.toHaveBeenCalled();
     expect(isPhoneDeck(deck)).toBe(true);
   });
 

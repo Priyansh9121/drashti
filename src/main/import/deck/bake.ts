@@ -55,18 +55,6 @@ import { writeTimedCopy } from './timed-copy';
  * operator had open is left as it was. Every step has a time limit, as saving a PDF has.
  */
 
-/** What Keynote says of a slide's movie or sound (its PowerPoint copy leaves out the loop). */
-export interface KeynoteMedia {
-  /** The slide, from 1, hidden ones counted. */
-  slide: number;
-  kind: 'video' | 'audio';
-  /** Where it sits, as fractions of the slide. */
-  box: { x: number; y: number; w: number; h: number } | null;
-  /** 0 to 1. */
-  volume: number;
-  loop: boolean;
-}
-
 /** A deck made into its steps. */
 export interface BakedDeck {
   baker: Baker;
@@ -80,7 +68,6 @@ export interface BakedDeck {
   /** How long the app and the cut took, in ms. */
   bakeMs: number;
   movie: { width: number; height: number; fps: number; durationMs: number };
-  keynoteMedia: KeynoteMedia[];
   /**
    * Which slides went through the movie (Session 56), when not every shown slide did: the rest come in as their
    * pictures (`pdf` has every shown slide); null or left out when every one did.
@@ -178,7 +165,6 @@ type Made =
       deck: PptxDeck;
       plan: MoviePlan;
       pdf: string | null;
-      keynoteMedia: KeynoteMedia[];
       /** Which slides went through the movie, when not every shown slide did (its PDF has them all). */
       choice: MovieChoice | null;
     }
@@ -350,7 +336,6 @@ async function powerPointOnWindows(
     deck,
     plan,
     pdf: pictures,
-    keynoteMedia: [],
     choice: leaving ? choice : null,
   };
 }
@@ -403,7 +388,6 @@ async function standIn(
     deck: read,
     plan,
     pdf,
-    keynoteMedia: [],
     choice: leaving ? choice : null,
   };
 }
@@ -575,7 +559,6 @@ export async function bakeDeck(
         files,
         bakeMs: Date.now() - started,
         movie: { width: motion.width, height: motion.height, fps: motion.fps, durationMs: motion.durationMs },
-        keynoteMedia: made.keynoteMedia,
         choice: made.choice,
       },
     };

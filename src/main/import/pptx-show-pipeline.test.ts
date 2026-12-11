@@ -9,6 +9,7 @@ import { ImportRepo } from '../db/imports';
 import { PresentationRepo } from '../db/presentations';
 import type * as Converters from './deck-converters';
 import type * as DeckFlowModule from './deck/deck-flow';
+import type * as NativeDeckModule from './deck/native-deck-import';
 import type { ParsedSlide } from './model';
 import { MediaStore } from './media-store';
 import { runImport } from './pipeline';
@@ -21,9 +22,10 @@ import { makeTestPptx, type TestPptxShow } from './testing/make-pptx';
  * deck set to Loop continuously comes in looping, and a deck that uses its slides' timings ("Using timings, if
  * present", PowerPoint's default when the file says nothing) comes in with each slide's own "after N s" as its Moves
  * on by itself; a deck set not to use timings, or one with none, waits for Next. Each of the three ways a deck is
- * written: drawn by Drashti itself (no picture converter, no movie), as on a computer without PowerPoint and on CI; as
- * its pictures, from PowerPoint's PDF (the converter stood in for); and as its movie (the deck's flow stood in for,
- * giving the slides a movie gives, each with the deck's own "after N s", and the movie's line about them).
+ * written: drawn by Drashti itself (no movie); as its pictures, from PowerPoint's PDF (the converter stood in for; since
+ * alpha.28 only a deck Drashti's own reading cannot draw at all goes so, stood in for too); and as its movie (the deck's
+ * flow stood in for, giving the slides a movie gives, each with the deck's own "after N s", and the movie's line about
+ * them).
  */
 
 /** PowerPoint as the picture converter, stood in for (as ./still-pptx-pipeline.test.ts does); asked only by 'pictures'. */
@@ -33,8 +35,8 @@ vi.mock('./deck-converters', async (original) => {
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: false, powerpoint: true }),
-    // Every runner plays Windows, where PowerPoint (with no window) still saves a still deck's pictures; on a Mac
-    // Drashti's own reading draws it (alpha.28, pptx-own-reading-pipeline.test.ts).
+    // Every runner plays Windows, where PowerPoint (with no window) saves the pictures of a deck Drashti's own reading
+    // cannot draw; on a Mac Quick Look does (alpha.28).
     convertersFor: (
       source: Parameters<typeof Converters.convertersFor>[0],
       _platform: NodeJS.Platform,
@@ -56,8 +58,20 @@ vi.mock('./deck/deck-flow', async (importOriginal) => {
   };
 });
 
+/** Drashti's own reading of the deck; set, none at all (alpha.28: such a deck alone goes to PowerPoint whole). */
+const ownReading = vi.hoisted(() => ({ none: false }));
+vi.mock('./deck/native-deck-import', async (importOriginal) => {
+  const real = await importOriginal<typeof NativeDeckModule>();
+  return {
+    ...real,
+    prepareNativePptx: (...args: Parameters<typeof real.prepareNativePptx>) =>
+      ownReading.none ? Promise.resolve(null) : real.prepareNativePptx(...args),
+  };
+});
+
 afterEach(() => {
   deckFlow.fake = null;
+  ownReading.none = false;
   convert.mockReset();
 });
 
@@ -175,6 +189,7 @@ async function imported(
         cancelled: true,
       };
     });
+    if (way === 'pictures') ownReading.none = true;
     if (way === 'movie') deckFlow.fake = movie;
     if (way === 'shown') deckFlow.fake = shown;
     const written: string[] = [];

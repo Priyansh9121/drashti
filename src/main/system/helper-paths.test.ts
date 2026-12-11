@@ -7,7 +7,6 @@ import { join, relative, win32 } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computerId, type RunFile } from '../access/identity';
 import { deckOnWindows, findConverters } from '../import/deck-converters';
-import { macProgress } from '../import/deck/progress';
 import { killTree, toolEnv, toolFolders } from '../links/youtube-tools';
 import { localName } from '../network/local-name';
 import { ffmpegCpuSeconds } from '../stream/perf-stream';
@@ -210,12 +209,6 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     leftoversAnswer();
     showsWindowNow([4321], 'darwin');
     expect(started(vi.mocked(execFileSync))).toEqual(['/usr/bin/osascript']);
-  });
-
-  it('asks the Mac’s own ps how far a deck’s app has got', async () => {
-    vi.mocked(spawn).mockImplementation(ended);
-    await macProgress([4321], '/placeholder/none.mov');
-    expect(started(vi.mocked(spawn))).toEqual(['/bin/ps']);
   });
 
   it('asks the system’s own ps how much FFmpeg has used, on a Mac and on Linux (the hand-run performance check)', () => {

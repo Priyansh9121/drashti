@@ -67,7 +67,6 @@ describe('a deck decided slide by slide', () => {
       files,
       bakeMs: 12_000,
       movie: { width: 1920, height: 1080, fps: 30, durationMs: plannedLength(plan) },
-      keynoteMedia: [],
     };
     const parsed = await bakedPresentation('Placeholder trial.pptx', deckFile, baked, work, null, dir);
     const slides = parsed.groups[0]?.slides ?? [];

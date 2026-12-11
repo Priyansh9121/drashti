@@ -19,8 +19,8 @@ vi.mock('./deck-converters', async (original) => {
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: false, powerpoint: true }),
-    // Every runner plays Windows, where PowerPoint (with no window) still draws a still deck; on a Mac Drashti's own
-    // reading does (alpha.28, pptx-own-reading-pipeline.test.ts).
+    // Every runner plays Windows, with PowerPoint there (alpha.28: it is asked only for the slides Drashti's own reading
+    // cannot draw, with no window; deck/windows-stills.test.ts). On a Mac see pptx-own-reading-pipeline.test.ts.
     convertersFor: (
       source: Parameters<typeof Converters.convertersFor>[0],
       _platform: NodeJS.Platform,
@@ -32,7 +32,7 @@ vi.mock('./deck-converters', async (original) => {
   };
 });
 
-it('uses the found PowerPoint picture converter for a still deck with movie baking off (Windows)', async () => {
+it('draws a still deck itself on Windows too, PowerPoint there but never asked (alpha.28)', async () => {
   const root = mkdtempSync(join(tmpdir(), 'drashti-still-converter-'));
   const db = openDatabase(join(root, 'drashti.sqlite'));
   try {
@@ -67,18 +67,10 @@ it('uses the found PowerPoint picture converter for a still deck with movie baki
       baker: false,
       drawPdf: draw,
     });
-    expect(convert).toHaveBeenCalledTimes(1);
-    expect(convert).toHaveBeenCalledWith(
-      'powerpoint',
-      expect.any(String),
-      expect.any(String),
-      expect.any(Object),
-    );
-    expect(draw).toHaveBeenCalledTimes(1);
-    expect(new ImportRepo(db).report(run.id)?.items[0]).toMatchObject({
-      outcome: 'imported',
-      format: 'pictures',
-    });
+    // The owner (10 Dec 2026): "any time ppt or pdf opens, no other apps should open". Every slide drawn by Drashti.
+    expect(convert).not.toHaveBeenCalled();
+    expect(draw).not.toHaveBeenCalled();
+    expect(new ImportRepo(db).report(run.id)?.items[0]).toMatchObject({ outcome: 'imported' });
   } finally {
     db.close();
     rmSync(root, { recursive: true, force: true });
