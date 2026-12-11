@@ -2115,6 +2115,15 @@ describe('the network worker as Drashti quits (the owner, 11 Dec 23:53: a false 
       vi.advanceTimersByTime(1_000);
       expect(stopped.spawns(), 'the stopped worker started again').toBe(2);
 
+      // One that stopped just before the quit, its second's wait called off by it, starts again too.
+      const before = listening();
+      before.workerStops(2);
+      before.service.quitting();
+      vi.advanceTimersByTime(5_000);
+      expect(before.spawns(), 'not while the quit goes ahead').toBe(1);
+      before.service.cancelQuitting();
+      expect(before.spawns(), 'the worker that stopped before the quit started again').toBe(2);
+
       const running = listening();
       running.service.quitting();
       running.service.cancelQuitting();

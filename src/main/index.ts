@@ -10873,6 +10873,7 @@ function start(): void {
     partsBack: () => {
       streaming.cancelQuitting();
       studio.cancelQuitting();
+      net.cancelQuitting();
       slideEditor?.cancelQuitting();
     },
     screens: () => {
@@ -11081,6 +11082,9 @@ function start(): void {
     manager.quitting();
     const soundSaved = streaming.quitting();
     studio.quitting();
+    // The network worker is stopped by the quit (its stop at will-quit): one that stops before then is no problem and
+    // never started again (the owner, 11 Dec 23:53).
+    net.quitting();
     // The HEVC question's own page, if it is still asking (it can be held for seconds): it goes now.
     hevcPage?.close();
     slideEditor?.quitting();
