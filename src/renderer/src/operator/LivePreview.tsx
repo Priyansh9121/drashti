@@ -1,5 +1,5 @@
 import { PreparedTranslationStatus } from './PreparedTranslationStatus';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
@@ -67,7 +67,14 @@ function useLowerThirdShort(state: EngineState | null): { shown: number; total: 
  * `bars`: the time bar for what plays under the picture (Session 54), as Simple Mode has it. Pro Mode draws it under
  * Next and Back instead (operator/App.tsx), so they never move when something starts playing (Session 54's review).
  */
-export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
+export function LivePreview({
+  bars = false,
+  oops = null,
+}: {
+  bars?: boolean;
+  /** Oops, beside the LIVE word (alpha.28 UI P5, Direction A): Pro Mode's and the practice show's (operator/NextBack.tsx). */
+  oops?: ReactNode;
+} = {}) {
   // The show, or the practice show while it is on (Session 26g: drawn here, never on a screen).
   const state = useShowState('live');
   const rev = useShowRev('live');
@@ -197,9 +204,11 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
           {/* The Stream panel's primary kept in the GPU's cache, unseen (Session 60, X21: operator/PanelWarmUp.tsx). */}
           {!chipless && <PanelKindKeeper />}
         </h2>
+        {/* Oops at the line's end (alpha.28 UI P5): the ? that comes with Help, and Black-out, never move it. */}
         {/* LIVE is said once, by the top bar's badge (alpha.24, uitop): here its red frame says it; Black-out in words. */}
         {blackout && <Badge tone="live">Black-out</Badge>}
         {help.button}
+        {oops}
       </div>
       {/* LIVE's own rows (Repeat Slides, a timer alone, the audience's timer) and lines are under the show controls
           since alpha.24 (lead 2's liverows: LiveLines below), as the cued video's card and the live zoom's buttons are
@@ -207,7 +216,7 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
       <div
         className={cx(
           // The live border and its red underglow come and go in the same frame as the screens: no fade.
-          // Its full-width frame stays aligned with Back, Oops and Next (Next up in its middle) in every window.
+          // Its full-width frame stays aligned with Back and Next, and Up next's line under them, in every window.
           'relative overflow-hidden rounded-lg border-2 bg-black',
           somethingUp && !blackout ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
         )}

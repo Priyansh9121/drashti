@@ -57,16 +57,18 @@ for (const appearance of ['white', 'black'] as const) {
 }
 
 /*
- * The columns' widths (the lead's ruling, 10 Dec): the live column keeps its full 380 in every window; the playlists
- * have their default 316 (292 px of content beside the divider's empty 24 px) where the window allows it, and give way
- * first at 1024.
+ * The columns' widths (the lead's ruling, 10 Dec): the live column keeps its full default in every window, 380, and 420
+ * from 1400 px wide (P3b); the playlists have their default 316 (292 px of content beside the divider's empty 24 px)
+ * where the window allows it, and give way first at 1024.
  */
 for (const size of [
   { width: 1024, height: 645, left: 242, right: 380 },
   { width: 1280, height: 720, left: 316, right: 380 },
-  { width: 1512, height: 982, left: 316, right: 380 },
+  { width: 1399, height: 900, left: 316, right: 380 },
+  { width: 1400, height: 900, left: 316, right: 420 },
+  { width: 1512, height: 982, left: 316, right: 420 },
 ]) {
-  test(`the live column keeps 380 and the playlists ${String(size.left)} at ${String(size.width)} × ${String(size.height)}`, async () => {
+  test(`the live column keeps ${String(size.right)} and the playlists ${String(size.left)} at ${String(size.width)} × ${String(size.height)}`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);

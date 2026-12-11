@@ -213,7 +213,9 @@ export function ZoomablePreview({
 }
 
 /**
- * On Oops's line, after Oops (Pro Mode, alpha.27, the owner's review of 8 Dec, item 1; Simple Mode, with no Oops,
+ * On Up next's line, after its words (Pro Mode since alpha.28, UI P5: Oops's line, after Oops, in alpha.27; the
+ * level still leaves the line under 18.75rem, so Up next's words keep their room). Before (alpha.27, the owner's review
+ * of 8 Dec, item 1; Simple Mode, with no Oops,
  * keeps them under the time bars, in their kept room, so no bar and no button moves: rc1 review), while a picture is
  * up: − / its level / + / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple Mode zooms the screens and never changes the
  * library, Session 55). Under Next, Back and the time bars until then (alpha.24, lead 2's cuestill: under the LIVE
@@ -253,7 +255,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
         onClick={() => by(1 / 1.25)}
       />
       <span
-        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[18.75rem]/oops:hidden"
+        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[18.75rem]/upnext:hidden"
         data-testid="live-zoom-level"
       >
         {Math.round(shown.zoom * 100)}%

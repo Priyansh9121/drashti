@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
-import { shortcutText } from '../../../shared/keymap';
+import { keyText, shortcutText } from '../../../shared/keymap';
 import { useLibrary } from '../library/library-store';
 import { usePractice, useShowState } from '../practice/practice-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
@@ -22,26 +22,25 @@ import { NextPicture, useNextCaption } from './NextPreview';
  * sits, against Next. Until then the next picture came after Next, which put the pair 32 px left of the middle (its
  * 56 px and a gap, halved). The buttons keep their widths, so their keys, words and padding are as they were. Oops
  * starts at the picture's left edge on the line under them.
+ *
+ * alpha.28 UI P5 (Direction A, the owner's "Design A (Recommended)", 10 Dec, and "B, picture below", 11 Dec): Back and
+ * Next alone, Next 1.8 times as wide (the next thing to do, with its Space key); under them the next picture and its
+ * words ("Nothing next · Choose a row" when nothing follows): in Pro Mode the Up next line, with the live zoom's buttons
+ * and the ? at its end, in the line Oops had; in Simple Mode its words line. Oops beside the LIVE word (Oops, given to
+ * operator/LivePreview.tsx). Neither line is taller than before (nextback-centre.test.ts, a28-ui-live-nextback.spec.ts).
  */
 
-/**
- * Back's and Next's keys, only where both have room for them beside their words (alpha.22, the owner's report on
- * alpha.21, 24 Nov 2026: "UI Front end issue."): from a 20.5rem row, each 128 px button there with the next picture's
- * 56 px and two 8 px gaps. Narrower, Back and Next show their words alone. Hide the key with a width query's `hidden`:
- * the key's own inline-flex comes after a plain `hidden` in the CSS (alpha.21's keys ran past both buttons below about
- * 355 px).
+/*
+ * Back's and Next's keys until alpha.28 (alpha.22, the owner's report on alpha.21, 24 Nov 2026: "UI Front end issue."):
+ * only where both had room beside their words, from a 20.5rem row, each 128 px there with the next picture's 56 px and
+ * two 8 px gaps; hidden with a width query's `hidden` (a plain `hidden` loses to the key's own inline-flex).
  *
  * Their words in the middle (alpha.27, the owner's review of 8 Dec, item 2: "Back/Next UI is not properly centered"):
  * the key keeps its room after the words while it is see-through (Help off, Alt not held), and the button centred its
  * words, chevron and key together, so the words sat about 16 px left of its middle. Where the key shows, its room (a
- * fixed 20 px, whatever the system's arrow) and the 6 px gap before it come back as start padding: 30 px at the start, 4
- * at the end, so the words and chevron are centred and showing the key moves nothing. That is 2 px less than before
- * with its 8 px gaps and the key's 4 px margin: Next needs about 125 px of its 128 (nextback-centre.test.ts).
+ * fixed width, whatever the system's arrow) and the gap before it come back as start padding, so the words and chevron
+ * are centred and showing the key moves nothing (nextback-centre.test.ts).
  */
-const KEY_WHEN_ROOM = 'w-5 @max-[20.5rem]/nextback:hidden';
-/** The key's room given back at the start where it shows; even padding where it doesn't (px-4, 3.5 at the narrowest). */
-const WORDS_CENTRED =
-  '@min-[20.5rem]/nextback:gap-1.5 @min-[20.5rem]/nextback:pl-7.5 @min-[20.5rem]/nextback:pr-1 @max-[19rem]/nextback:px-3.5';
 
 /**
  * Oops's words in its middle the same way (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9
@@ -53,6 +52,58 @@ const WORDS_CENTRED =
 export const OOPS_KEY = 'w-5';
 export const OOPS_CENTRED = 'pl-7 pr-1';
 
+/**
+ * Back and Next since alpha.28 (UI P5, Direction A; the owner's "B, picture below", 11 Dec): Next 1.8 times as wide as
+ * Back, the row less its 8 px gap shared 1 : 1.8 (Back a 2.8th), the next picture on the line under them. Both keys show
+ * at every width of the live column, its least (300) included: Next's Space, the key the operators press, in a fixed 40
+ * px room ("Space" whatever the system's font), and Back's ← in its 20. Each keeps its words and chevron in its middle as
+ * above, with Oops's 4 px gap before the key: the key's room and that gap given back at its start (both widths of the
+ * row, 17.5rem being where Back's gap and padding narrow). Back's chevron leaves a row narrower than 21.25rem, where
+ * Back has less than the 118 px its chevron, word, key, padding and border take; its word and key stay, a thin
+ * scrollbar's gutter (Windows) included.
+ */
+export const BACK_KEY = 'w-5';
+// Written out whole (Tailwind finds only the class names it sees): under 17.5rem Back's gap and padding are less, so its
+// word and key keep their room down to LIVE's least width (P5).
+export const BACK_CENTRED =
+  '@min-[17.5rem]/nextback:gap-1 @min-[17.5rem]/nextback:pl-7 @min-[17.5rem]/nextback:pr-1 @max-[17.5rem]/nextback:gap-0.5 @max-[17.5rem]/nextback:pl-6 @max-[17.5rem]/nextback:pr-0.5';
+export const BACK_CHEVRON = 'shrink-0 @max-[21.25rem]/nextback:hidden';
+export const NEXT_KEY = 'w-10';
+export const NEXT_CENTRED =
+  '@min-[17.5rem]/nextback:gap-1 @min-[17.5rem]/nextback:pl-12 @min-[17.5rem]/nextback:pr-1 @max-[17.5rem]/nextback:gap-1 @max-[17.5rem]/nextback:pl-12 @max-[17.5rem]/nextback:pr-1';
+
+/** Up next's words with nothing to put up (alpha.28 UI P5, Direction A's empty state: what to do, not only what is). */
+export const NOTHING_NEXT = 'Nothing next · Choose a row';
+
+/**
+ * Oops (the owner's idea B): what was on the screens before the last change comes back, one step a press (F9). Beside
+ * the LIVE word since alpha.28 (UI P5, Direction A), 24 px high as the ? there, so that line never grows; its icon and
+ * word in its middle (OOPS_CENTRED). Pro Mode's and the practice show's: Simple Mode has none (its F9 still acts).
+ */
+export function Oops({ platform, run }: { platform: string; run: (action: OperatorAction) => void }) {
+  const state = useShowState();
+  const practising = usePractice((s) => s.on);
+  const canOops = !practising && state?.canOops === true;
+  return (
+    <Button
+      size="xs"
+      instant
+      icon={Undo2}
+      kbd={shortcutText('oops', platform)}
+      kbdClassName={OOPS_KEY}
+      className={OOPS_CENTRED}
+      disabled={!canOops}
+      data-testid="show-oops"
+      title="Put back what was on the screens before the last change"
+      onClick={() => {
+        run('oops');
+      }}
+    >
+      Oops
+    </Button>
+  );
+}
+
 export function NextBack({
   platform,
   run,
@@ -63,16 +114,20 @@ export function NextBack({
 }: {
   platform: string;
   run: (action: OperatorAction) => void;
-  /** Oops's button under Back (Simple Mode has none since Session 55, Part 18: its key, F9, still acts). */
+  /**
+   * Pro Mode's and the practice show's line under Back and Next (alpha.28 UI P5): Up next, with the live zoom's buttons
+   * and the ?; Oops itself is beside the LIVE word (Oops, given to LivePreview). false: Simple Mode's (it has no Oops
+   * since Session 55, Part 18; its key, F9, still acts), its words line with the next picture before the words.
+   */
   oops?: boolean;
   /** Next can start something with nothing live (Simple Mode: its one playlist has a row that plays). */
   canStart?: boolean;
   /** What Next puts up, in words, in a line under them (Simple Mode, as its Next said it since Session 54). */
   caption?: boolean;
   /**
-   * On Oops's line, after Oops (alpha.27, item 1): the live zoom's buttons, at most 24 px high so the line never grows
-   * (operator/LiveZoom.tsx). The line is a width container (`oops`) so they can leave out what has no room. With no
-   * Oops (Simple Mode) they are not drawn here: Simple Mode keeps them under the time bars (simple/SimpleApp.tsx).
+   * At the end of the Up next line (alpha.27, item 1, on Oops's line until alpha.28): the live zoom's buttons, at most 24
+   * px high so the line never grows (operator/LiveZoom.tsx). The line is a width container (`upnext`) so they can leave
+   * out what has no room. Not drawn in Simple Mode: it keeps them under the time bars (simple/SimpleApp.tsx).
    */
   tools?: ReactNode;
 }) {
@@ -88,56 +143,56 @@ export function NextBack({
     : false;
   const next = state?.next ?? null;
   const caption = useNextCaption(next);
-  const canOops = !practising && state?.canOops === true;
   // What is this? (Sessions 31–36): its ? beside them, its words under them (none in Simple Mode).
   const help = useWhatIsThis('nextback');
+  // Next up (Session 55): a small picture of what Next puts up; black when nothing follows. On the line under Back and
+  // Next since alpha.28 (UI P5, the owner's "B, picture below"), 26 px high so that line is no taller than before.
+  const words = next === null ? NOTHING_NEXT : caption;
+  const picture = (
+    <span
+      className="relative block aspect-video h-6.5 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-black"
+      data-testid="next-up"
+      data-kind={next?.kind ?? 'none'}
+      data-a11y-picture
+      role="img"
+      aria-label={`Next up: ${words}`}
+      title={`Next up: ${words}`}
+    >
+      <NextPicture next={next} />
+    </span>
+  );
   return (
     <>
       <div
-        // Their keys only where they fit (alpha.21: in the owner's live column at its least, Next ran into the picture).
-        // Even tracks either side of the next picture, so the pair is centred under LIVE's picture (item 2).
-        className="@container/nextback grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 pt-2"
+        // Back's edge at the picture's left, Next's at its right (item 2); Next 1.8 times Back (P5). A width container,
+        // so Back's chevron can leave a narrow row (BACK_CHEVRON).
+        className="@container/nextback grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 px-3 pt-2"
         role="group"
         aria-label="Next and Back"
       >
         <Button
           size="lg"
           instant
-          icon={ChevronLeft}
           kbd={shortcutText('previous', platform)}
-          kbdClassName={KEY_WHEN_ROOM}
-          // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
-          className={WORDS_CENTRED}
+          kbdClassName={BACK_KEY}
+          className={BACK_CENTRED}
           disabled={!live}
           data-testid="show-back"
           onClick={() => {
             run('previous');
           }}
         >
+          <ChevronLeft size={18} aria-hidden="true" className={BACK_CHEVRON} />
           Back
         </Button>
-        {/* Next up (Session 55): a small picture of what Next puts up; black when nothing follows. In the row's middle,
-            against Next (item 2), so Back and Next sit evenly either side of LIVE's middle. */}
-        <span
-          className="relative block aspect-video w-14 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-black"
-          data-testid="next-up"
-          data-kind={next?.kind ?? 'none'}
-          data-a11y-picture
-          role="img"
-          aria-label={`Next up: ${caption}`}
-          title={`Next up: ${caption}`}
-        >
-          <NextPicture next={next} />
-        </span>
         <Button
           variant="primary"
           size="lg"
           instant
           iconEnd={ChevronRight}
-          kbd={shortcutText('next', platform)}
-          kbdClassName={KEY_WHEN_ROOM}
-          // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
-          className={WORDS_CENTRED}
+          kbd={keyText('Space', platform)}
+          kbdClassName={NEXT_KEY}
+          className={NEXT_CENTRED}
           disabled={!canNext}
           data-testid="show-next"
           onClick={() => {
@@ -147,33 +202,48 @@ export function NextBack({
           Next
         </Button>
       </div>
-      {captionLine && (
-        <p className="px-3 pt-1.5 text-sm break-words text-fg" data-testid="next-caption">
-          {caption}
-        </p>
-      )}
-      {/* Oops under Back, from the picture's left edge, and the ? at the end of its line; the live zoom's buttons between
-          them, at the end (alpha.27, item 1). */}
-      {oops && (
-        <div className="@container/oops flex items-center justify-between gap-2 px-3 pt-1.5">
-          <Button
-            size="sm"
-            instant
-            icon={Undo2}
-            kbd={shortcutText('oops', platform)}
-            kbdClassName={OOPS_KEY}
-            className={OOPS_CENTRED}
-            disabled={!canOops}
-            data-testid="show-oops"
-            title="Put back what was on the screens before the last change"
-            onClick={() => {
-              run('oops');
-            }}
+      {oops ? (
+        // Up next (P5): its picture from the picture's left edge, then its words, in the line Oops had, exactly its 34
+        // px (h-8.5 with its 6 px over), and the live zoom's buttons and the ? at its end (alpha.27, item 1). The seen
+        // words say what the picture's name says: hidden from screen readers, so they are not read twice.
+        <div className="@container/upnext flex h-8.5 items-center gap-2 px-3 pt-1.5" data-testid="up-next">
+          {picture}
+          <p
+            className="min-w-0 flex-1 truncate text-xs text-muted"
+            aria-hidden="true"
+            data-testid="up-next-words"
           >
-            Oops
-          </Button>
-          {tools !== undefined && <div className="ml-auto flex items-center empty:hidden">{tools}</div>}
+            <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
+            <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
+          </p>
+          {tools !== undefined && <div className="flex shrink-0 items-center empty:hidden">{tools}</div>}
           {help.button}
+        </div>
+      ) : (
+        // Simple Mode (P5, the same way): its words line, the next picture before the words. The words as they would lie
+        // at the line's whole width (as before P5), drawn unseen as its ::before (CSS's copy: no second text), set its
+        // height, so the line is exactly as high as before for the same words (Codex's UI review of 11 Dec, P2). The seen
+        // words beside the picture lie over that and keep to its height: a word or two past it is cut, never a taller
+        // line; the picture's name and title say them all. Hidden from screen readers, so they are said once, in the
+        // picture's name, as Pro Mode's Up next does (P3).
+        <div
+          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)]"
+          data-words={captionLine ? words : ''}
+          data-testid="next-line"
+        >
+          <div className="absolute inset-0 flex items-start gap-2 overflow-hidden px-3">
+            {picture}
+            {captionLine && (
+              <p
+                className="min-w-0 flex-1 self-stretch overflow-hidden pt-1.5 break-words"
+                aria-hidden="true"
+                title={words}
+                data-testid="next-caption"
+              >
+                {words}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </>

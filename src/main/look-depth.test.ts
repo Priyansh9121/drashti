@@ -625,12 +625,12 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(block(`${SCOPE} [data-testid='column-right'] [data-testid='live-preview']`)['margin-inline']).toBe(
       'calc(-1 * var(--depth-gap))',
     );
-    // Back, Next and the next picture's row and Oops's line with it, so they line up with the picture's edges as in a
+    // Back, Next and the next picture's row and Up next's line with it (Oops's line until alpha.28 UI P5), so they line up with the picture's edges as in a
     // flat look (lead 2's lookcheck of a24-lookgap: they were 4 px inside them; look-depth.spec measures it): by their
     // own padding (px-3) less the inner viewport's inset, never a margin beyond the column.
     expect(
       block(
-        `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
+        `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up']))`,
       )['padding-inline'],
     ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
     // And every other line of the LIVE block (alpha.27, ui-live11's audit: each 4 px inside the picture's edges): the
@@ -647,7 +647,8 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(lines?.decls['padding-inline']).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
     for (const part of [
       "[data-testid='sound-levels']",
-      "[data-testid='next-caption']",
+      // Simple Mode's words line (next-caption, its words alone, inside it since alpha.28 UI P5).
+      "[data-testid='next-line']",
       "[data-testid='live-lines']",
       "[data-testid='resume-offer']",
       "[data-testid='marker-jumps']",

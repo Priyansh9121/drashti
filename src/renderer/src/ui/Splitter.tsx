@@ -12,6 +12,7 @@ import './splitter-forced-colors.css';
  * `grow` says which way makes that panel bigger. Put back, it asks for the
  * default itself, even where `max` is less (a narrow window): the panel's
  * owner shows it clamped and keeps it, so a wider window brings it back (U02).
+ * With `onReset` the owner keeps "the default" itself instead (the live column's follows the window's width: P3b).
  */
 
 /**
@@ -26,6 +27,7 @@ const BIG_STEP = 64;
 export function Splitter({
   value,
   onChange,
+  onReset,
   min,
   max,
   defaultValue,
@@ -38,6 +40,8 @@ export function Splitter({
 }: {
   value: number;
   onChange: (value: number) => void;
+  /** Enter or a double-click: the default put back by its owner, in place of onChange(defaultValue). */
+  onReset?: () => void;
   min: number;
   max: number;
   defaultValue: number;
@@ -76,6 +80,10 @@ export function Splitter({
     drag.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
+  const reset = () => {
+    if (onReset) onReset();
+    else onChange(Math.round(defaultValue));
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? BIG_STEP : STEP;
     const less = orientation === 'vertical' ? 'ArrowLeft' : 'ArrowUp';
@@ -89,7 +97,8 @@ export function Splitter({
     if (next === null) return;
     e.preventDefault();
     e.stopPropagation();
-    onChange(e.key === 'Enter' ? Math.round(next) : clamp(next));
+    if (e.key === 'Enter') reset();
+    else onChange(clamp(next));
   };
 
   const vertical = orientation === 'vertical';
@@ -106,7 +115,7 @@ export function Splitter({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={() => onChange(Math.round(defaultValue))}
+      onDoubleClick={reset}
       onKeyDown={onKeyDown}
       className={cx(
         'group relative z-10 shrink-0 touch-none',
