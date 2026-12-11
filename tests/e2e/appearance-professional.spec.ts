@@ -243,10 +243,9 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
   expect(native.look, `${appearance.name}: every named/Follow choice uses Depth`).toBe('depth');
   expect(native.ground, `${appearance.name}: native ground`).toBe(rgb(appearance.colours.ink));
   if (appearance.id === 'white')
-    expect(
-      native.ground,
-      'White stays exactly its cream (alpha.28, the owner: “I want white like this colour”)',
-    ).toBe('rgb(232, 224, 204)');
+    expect(native.ground, 'White stays exactly its warm white (alpha.28, the owner: “A, warm white”)').toBe(
+      'rgb(251, 248, 241)',
+    );
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
