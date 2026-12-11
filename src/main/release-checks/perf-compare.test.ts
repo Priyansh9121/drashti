@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { bootstrapDifference, compare, percentile, seeded, verdict } from '../../../scripts/perf-compare.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  bootstrapDifference,
+  compare,
+  percentile,
+  seeded,
+  segmentValues,
+  verdict,
+} from '../../../scripts/perf-compare.mjs';
 import type { RawChange } from '../../../scripts/perf-compare.mjs';
 
 /*
@@ -20,6 +27,54 @@ function changes(n: number, keyToMain: number, mainToFrame: number, seed: number
 }
 
 describe('the Performance comparer', () => {
+  it('ranks each bootstrap draw once for both percentiles, without a wall-clock budget', () => {
+    const iterations = 5;
+    const base = changes(64, 2, 9, 1);
+    const head = changes(64, 7, 9, 2);
+    const sort = vi.spyOn(Array.prototype, 'sort');
+    let rankings: number;
+    try {
+      compare(base, head, { iterations });
+      rankings = sort.mock.calls.length;
+    } finally {
+      sort.mockRestore();
+    }
+    // Four segments: rank the two inputs, each pair of draws, and the two difference distributions.
+    expect(rankings).toBeLessThanOrEqual(4 * (2 + 2 * iterations + 2));
+  });
+
+  it.each([
+    [0, 0],
+    [0, 3],
+    [3, 0],
+    [1, 1],
+    [17, 31],
+    [200, 200],
+  ])('keeps the independent seeded bootstrap result for %s / %s changes', (baseCount, headCount) => {
+    const baseChanges = changes(baseCount, 2, 9, 1);
+    const headChanges = changes(headCount, 7, 9, 2);
+    const options = { iterations: 13, seed: 97 };
+    const base = segmentValues(baseChanges);
+    const head = segmentValues(headChanges);
+    const ms = (v: number) => (Number.isFinite(v) ? `${(Math.round(v * 10) / 10).toFixed(1)} ms` : '-');
+    const expected: string[] = [];
+    for (const [segment, baseValues] of Object.entries(base)) {
+      const headValues = head[segment];
+      if (!headValues) throw new Error(`Missing head segment: ${segment}`);
+      for (const [name, p] of [
+        ['median', 0.5],
+        ['p95', 0.95],
+      ] as const) {
+        const stat = (values: number[]) => percentile(values, p);
+        const d = bootstrapDifference(baseValues, headValues, stat, options);
+        expected.push(
+          `${segment}, ${name}: base ${ms(stat(baseValues))} (n=${baseValues.length}), head ${ms(stat(headValues))} (n=${headValues.length}): ${d.diff >= 0 ? '+' : ''}${ms(d.diff)} [${ms(d.low)}, ${ms(d.high)}]: ${verdict(d)}`,
+        );
+      }
+    }
+    expect(compare(baseChanges, headChanges, options)).toEqual(expected);
+  });
+
   it('says no change for the same changes, and the same each time', () => {
     const runs = changes(200, 2, 9, 1);
     const once = compare(runs, runs);
