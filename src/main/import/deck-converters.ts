@@ -687,19 +687,25 @@ export type PowerShellRunner = (
  * window no other window owns. A copy Drashti opened has none (WithWindow msoFalse), and a question PowerPoint asks
  * about it belongs to its hidden window; so one that shows is the operator's doing: PowerPoint opened from the Start
  * menu, or a file of theirs, which Windows gives the PowerPoint already running.
+ * Then, on a line after "gone:", those that are no PowerPoint now, or not running (alpha.28 security review): that
+ * PowerPoint quit, and Windows may have given its id to another program since, which is never stopped.
  */
 export const POWERPOINT_WINDOWS_SHOWN_SCRIPT = `param([Parameter(Mandatory)][string]$Ids)
 $shown = @()
+$gone = @()
 foreach ($id in ($Ids -split ',')) {
   $p = Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue
-  if ($p -and $p.MainWindowHandle -ne [IntPtr]::Zero) { $shown += [int]$id }
+  if (-not $p -or $p.ProcessName -ne 'POWERPNT') { $gone += [int]$id }
+  elseif ($p.MainWindowHandle -ne [IntPtr]::Zero) { $shown += [int]$id }
 }
 Write-Output ($shown -join ',')
+Write-Output ('gone:' + ($gone -join ','))
 `;
 
 /**
  * Stop the PowerPoint Drashti started that did not finish (it is stuck), but never one that shows a window: that
- * is the operator's now, with whatever they opened in it. Returns those left open; when it cannot be told, every
+ * is the operator's now, with whatever they opened in it. Nor an id that is no PowerPoint now: another program's,
+ * as leftovers.ts never stops one that has only the id. Returns those left open; when it cannot be told, every
  * one is left.
  */
 async function stopStuckPowerPoint(
@@ -713,15 +719,22 @@ async function stopStuckPowerPoint(
   await writeFile(script, POWERPOINT_WINDOWS_SHOWN_SCRIPT);
   const r = await runner(script, ['-Ids', ids.join(',')], 30_000);
   const known = r.code === 0 && !r.timedOut && !r.aborted;
-  const shown = known ? idsIn(r.stdout.trim()) : ids;
+  const [first = '', ...rest] = r.stdout.split(/\r?\n/u);
+  const shown = known ? idsIn(first.trim()) : ids;
+  const goneLine = rest.find((line) => line.startsWith('gone:'));
+  const gone = known && goneLine ? idsIn(goneLine.slice('gone:'.length)) : [];
   for (const id of ids) {
-    if (shown.includes(id)) continue;
+    if (shown.includes(id) || gone.includes(id)) continue;
     try {
       process.kill(id);
     } catch {
       // Already gone.
     }
   }
+  if (gone.length > 0)
+    log?.(
+      `PowerPoint: quit already, so not stopped: its id may be another program’s now (${gone.map(String).join(', ')})`,
+    );
   if (shown.length > 0)
     log?.(
       known
