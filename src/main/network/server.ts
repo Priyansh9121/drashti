@@ -43,6 +43,7 @@ import {
 } from './addresses';
 import { RateLimiter, WrongCodeLimiter } from './limits';
 import { MediaServing, sendFile } from './media-serving';
+import { acceptsGzip, compressible, GzipPages } from './page-gzip';
 import { PreviewMaker, type PreviewSource } from './previews';
 import { hashToken } from './tokens';
 import { isPiece, UPLOAD_ROUTES, uploadAnswer, uploadsAt } from './upload-routes';
@@ -450,6 +451,8 @@ export class NetworkServer {
   private files = new Map<string, WebFile>();
   /** Page responses can finish before their disk handles close, especially on Windows. */
   private readonly pageFiles = new Map<ReadStream, Promise<void>>();
+  /** The pages' text gzipped for phones that take it (alpha.28, perf28 item 3), made again for each start's files. */
+  private gzipPages = new GzipPages();
   private devices = new Map<string, DeviceAuth>();
   private readonly clients = new Set<Client>();
   private readonly mirror = new EngineMirror();
@@ -529,6 +532,7 @@ export class NetworkServer {
   start(options: ServerOptions): Promise<StartResult> {
     this.options = options;
     this.files = listWebFiles(options.webDir);
+    this.gzipPages = new GzipPages();
     this.previews = new PreviewMaker(options.previewDir, options.ffmpeg);
     this.uploads = uploadsAt(options.uploads, this.host);
     if (this.uploadPolicy) this.uploads?.setPolicy(this.uploadPolicy);
@@ -693,7 +697,9 @@ export class NetworkServer {
       : Promise.resolve();
     this.wss = null;
     this.updateConnected();
-    const filesClosed = [...this.pageFiles.values()];
+    const filesClosed = [...this.pageFiles.values(), this.gzipPages.settled()];
+    // A page still being gzipped is no longer sent (sendGzipped): no file is opened after this.
+    this.gzipPages = new GzipPages();
     for (const stream of this.pageFiles.keys()) stream.destroy();
     if (!server) return Promise.all([secureClosed, ...filesClosed]).then(() => undefined);
     this.sockets.closeWaiting();
@@ -1002,6 +1008,48 @@ export class NetworkServer {
         `font-src 'self' data:; connect-src 'self' ${feed}://${host}; object-src 'none'; base-uri 'none'; ` +
         `form-action 'none'; frame-ancestors 'none'`;
     }
+    // Text goes gzipped to a phone that takes it (alpha.28, perf28 item 3), so its answer varies by that. A request for
+    // part of a file is answered whole, as before, and never compressed.
+    const varies = compressible(file.type);
+    if (varies) headers['Vary'] = 'Accept-Encoding';
+    if (varies && req.headers.range === undefined && acceptsGzip(req.headers['accept-encoding'])) {
+      void this.sendGzipped(req, res, file, headers);
+      return;
+    }
+    this.sendPage(req, res, file, headers);
+  }
+
+  /** The file gzipped, made once (page-gzip.ts); as it is when gzip would not make it smaller or could not be made. */
+  private async sendGzipped(
+    req: IncomingMessage,
+    res: ServerResponse,
+    file: WebFile,
+    headers: Record<string, string | number>,
+  ): Promise<void> {
+    const pages = this.gzipPages;
+    const body = await pages.get(file);
+    if (pages !== this.gzipPages) {
+      res.destroy();
+      return;
+    }
+    if (res.destroyed) return;
+    if (!body) {
+      this.sendPage(req, res, file, headers);
+      return;
+    }
+    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': body.length });
+    // A HEAD request's answer carries no body: its headers are the GET answer's.
+    if (req.method === 'HEAD') res.end();
+    else res.end(body);
+  }
+
+  /** The file as it is, read from the disk as it is sent. */
+  private sendPage(
+    req: IncomingMessage,
+    res: ServerResponse,
+    file: WebFile,
+    headers: Record<string, string | number>,
+  ): void {
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();

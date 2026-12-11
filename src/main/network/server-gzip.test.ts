@@ -1,11 +1,13 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { request, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { DeviceAuth } from '../../shared/network-api';
+import { GzipPages } from './page-gzip';
 import { NetworkServer, type ServerHost } from './server';
 import { hashToken } from './tokens';
 
@@ -289,5 +291,35 @@ describe('the pages’ files gzipped for a phone that takes gzip (alpha.28, perf
     } finally {
       ws.terminate();
     }
+  });
+
+  it('waits for every page it began to gzip before its stop completes', async () => {
+    await start();
+    const network = server;
+    assert.ok(network);
+    let finish: (() => void) | undefined;
+    vi.spyOn(GzipPages.prototype, 'settled').mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const listener = Reflect.get(network, 'server') as Server;
+    const closed = new Promise<void>((resolve) => listener.once('close', resolve));
+    let stopped = false;
+    const stopping = network.stop().then(() => {
+      stopped = true;
+    });
+    server = null;
+    try {
+      await closed;
+      // Every microtask runs before setImmediate's callback: a stop that did not wait would have ended by then.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(stopped).toBe(false);
+    } finally {
+      finish?.();
+      await stopping;
+    }
+    expect(stopped).toBe(true);
   });
 });
