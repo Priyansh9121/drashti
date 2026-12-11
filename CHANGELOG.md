@@ -15,6 +15,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or the keyboard, so screen readers read only what is seen.
+- Top bar: from 1280 px wide every button says its words, Simple Mode too.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.
 - Words: a sentence ending on a menu's name ends with its "…", no extra full stop, in the window, the manual and the guides. The access list's page for a list not yet set up changes too, with its next paste made for another reason (access-setup.md, section 11).
 - Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.

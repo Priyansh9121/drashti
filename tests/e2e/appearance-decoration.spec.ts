@@ -164,53 +164,54 @@ for (const id of ['dhaja', 'tiranga']) {
  * 2 × (20 px room + 2 px gap) = 44 px shorter. The group ends where it did, so Screens (after both) stays at 1124, the
  * Stream button (before both) sits 44 px further right, 757 (713 before), and LIVE's line is 44 px longer, 611 (567
  * before). Read on Mac and Windows, Black and White, by run 48208812578; every other number as at 9ed5d00 before.
+ * alpha.28 (Design A, P6) moved three on purpose: the group's buttons with words take Audience and Stage's spacing
+ * (top-bar.ts GROUP_BUTTON), each 10 px narrower, so at 1280 Simple Mode says its words again (125 px for its 32).
+ * Stream is 86 px wide and 53 px further left, 704 (93 − 4 × 10); Screens 90 px wide, 1041, its end 93 px before 1224
+ * (Simple Mode's words after it); LIVE's line 53 px shorter, 558. Read on this Mac, Black and White alike.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
     header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [757, 8, 96, 32]],
-    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 611, 21]],
+    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [704, 8, 86, 32]],
+    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
+    live: ['rgb(245, 245, 247)', [127, 13, 558, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
     heading: ['rgb(200, 200, 207)'],
     // alpha.24 (the owner's QA24-ACCESS-STRIP A, 27 Nov 2026): the access line is said in the status bar, in place of
     // the version, and its strip under the top bar went, so the column is 24 px higher and taller again, 603 px.
     // alpha.25 (UI1): the left column keeps its last 4 px (pr-1) for the splitter's 24 px target, so its first section
-    // is 296 px wide in the column's 300.
-    under: [0, 48, 296, 603],
+    // is 296 px wide in the column's 300. alpha.28 (Design A) moved it on purpose, in Depth as chosen here: P1
+    // (2999e6865) took Depth's 4 px inset away (full-bleed columns, --depth-gap 0), and P3 (814c4c690) made the
+    // playlists 316 wide with their last 24 px empty (pr-6) for the divider's target, so the section is 292 px wide
+    // from the window's edge, right under the top bar, 603 px tall.
+    under: [0, 48, 292, 603],
     headingText: 'Stage screen',
   },
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [757, 8, 96, 32]],
-    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 611, 21]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [704, 8, 86, 32]],
+    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
+    live: ['rgb(17, 18, 22)', [127, 13, 558, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
     // alpha.24: no access line's strip under the top bar (the owner's QA24-ACCESS-STRIP A), as in Black; alpha.25
-    // (UI1): 296 px wide, the column's last 4 px kept for the splitter's target, as in Black.
-    under: [0, 48, 296, 603],
+    // (UI1): 296 px wide, the column's last 4 px kept for the splitter's target, as in Black; alpha.28 (P1, P3): 292 px
+    // from the window's edge, no inset, as in Black.
+    under: [0, 48, 292, 603],
     headingText: 'Stage screen',
   },
 };
 
-/**
- * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth now, so the first
- * section under the header lies in its column's square inner viewport, 4 px in from the panel's every edge
- * (styles/look-depth.css). Everything else in the fingerprint is drawn as recorded: Depth keeps each palette's header,
- * tabs, rows and headings. alpha.27 (U03): the column's last 4 px, kept for the splitter (296 of its 300 as recorded),
- * are that inset's own end in Depth, not 4 px more, so the section is 292 px wide there (288 before).
+/*
+ * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth. Until alpha.28
+ * the first section under the header lay 4 px in from its panel's every edge, so this test moved the recorded box by
+ * that inset (inDepth); alpha.28 P1 took the inset away, so `under` above is where Depth draws it, compared as it is.
+ * Everything else in the fingerprint is drawn as recorded: Depth keeps each palette's header, tabs, rows and headings.
  */
-const inDepth = (box: unknown) => {
-  const [x, y, width, height] = box as [number, number, number, number];
-  const gap = 4;
-  const reserve = 4;
-  return [x + gap, y + gap, width + reserve - 2 * gap, height - 2 * gap];
-};
 
 async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
@@ -290,7 +291,7 @@ test('Black draws exactly as at 9ed5d00: header, chosen tab and row, headings, a
   const now = await fingerprint(win);
   console.info(`Black: ${JSON.stringify(now)}`);
   const black = AT_9ED5D00['black'] as Record<string, unknown>;
-  expect(now).toEqual({ ...black, under: inDepth(black['under']) });
+  expect(now).toEqual(black);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -336,7 +337,7 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
     underline: [rgb(c.accent)],
     row: [await drawnAs(win, 'border border-second/70'), rgb(c['panel-3'])],
     heading: [rgb(c.muted)],
-    under: inDepth(was['under']),
+    under: was['under'],
     headingText: 'Stage screen',
   });
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
