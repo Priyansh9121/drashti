@@ -455,6 +455,7 @@ import { StreamPageWarmUp } from './stream/stream-warm';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
+import { handlePipLayouts } from './pip/pip-layouts-ipc';
 import type { PipLayoutsState } from '../shared/pip-layouts';
 import { randomUUID } from 'node:crypto';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
@@ -10316,44 +10317,27 @@ function start(): void {
     pipLayouts.follow(state);
   });
 
-  // ---- picture in picture's layouts (alpha.28, P10) ------------------------------------------------------------
-  pipLayoutsChanged = (state) => {
-    sendToOperator(IPC.pip.layoutsChanged, state);
-  };
-  const notPipOperator = {
-    ok: false as const,
-    message: 'Only the operator window can change Picture in Picture layouts.',
-  };
-  handle(IPC.pip.layouts, () => pipLayouts.state());
-  // Locked in Simple Mode (simple-mode.ts); choosing one is Simple Mode's too while Picture in Picture is chosen for it.
-  handle(IPC.pip.saveLayout, (e, layout) => {
-    if (!fromOperator(e)) return notPipOperator;
-    const saved = pipLayouts.save(layout);
-    // The box up in this layout shows it as saved, on every screen.
-    const up = engine.current.layers.pip;
-    if (saved.ok && saved.id !== undefined && up?.layout?.id === saved.id)
-      engine.dispatch({ type: 'setPipLayout', layoutId: saved.id });
-    return saved;
+  // ---- picture in picture's layouts (alpha.28, P10; the pip/pipl join: its own window too) ----------------------
+  // The operator window's editor makes and changes them; it and Picture in Picture's window read them, choose one and
+  // ask for the editor (pip/pip-layouts-ipc.ts), each asked of that window's main frame.
+  const pipLayoutsIpc = handlePipLayouts({
+    layouts: pipLayouts,
+    engine,
+    fromOperator,
+    fromPipWindow: (e) =>
+      e.senderFrame === e.sender.mainFrame && (toolWindows?.isPage(e.sender, 'pip') ?? false),
+    toOperator: sendToOperator,
+    toPipWindow: (channel, payload) => {
+      toolWindows?.sendTo('pip', channel, payload);
+    },
+    showOperator: () => {
+      if (!pageAlive(operatorWindow)) return;
+      if (operatorWindow.isMinimized()) operatorWindow.restore();
+      operatorWindow.show();
+      operatorWindow.focus();
+    },
   });
-  // A layout the box up is in stays on the screens (the box carries it) until another is chosen.
-  handle(IPC.pip.removeLayout, (e, layoutId) =>
-    fromOperator(e) ? pipLayouts.remove(String(layoutId)) : notPipOperator,
-  );
-  handle(IPC.pip.chooseLayout, (e, layoutId) => {
-    if (!fromOperator(e)) return notPipOperator;
-    const chosen = pipLayouts.choose(String(layoutId));
-    // The box up goes into it too.
-    if (chosen.ok && engine.current.layers.pip)
-      engine.dispatch({ type: 'setPipLayout', layoutId: chosen.state.chosenId });
-    return chosen;
-  });
-  // Edit layouts… (in the operator window, and the Picture in Picture window when it joins): the operator window opens
-  // the editor, at this layout or the chosen one.
-  handle(IPC.pip.openLayoutEditor, (e, layoutId) => {
-    if (!fromOperator(e)) return null;
-    sendToOperator(IPC.pip.editLayouts, { layoutId: typeof layoutId === 'string' ? layoutId : null });
-    return null;
-  });
+  pipLayoutsChanged = pipLayoutsIpc.changed;
   handle(IPC.zoom.open, (e) => {
     if (fromOperator(e) && mode === 'pro') zoom.open();
     return null;

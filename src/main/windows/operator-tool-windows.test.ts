@@ -249,6 +249,8 @@ describe('the Picture in Picture window', () => {
       { type: 'startTimer' },
       { type: 'toggleBlackout' },
       { type: 'showPipLayout' },
+      // A layout changes through pip.chooseLayout (main remembers it and moves the box up), never a bare command.
+      { type: 'setPipLayout', layoutId: 'side-by-side' },
       { type: ['showPip'] },
     ])
       expect(tools.allows(sender(0), command), JSON.stringify(command)).toBe(false);

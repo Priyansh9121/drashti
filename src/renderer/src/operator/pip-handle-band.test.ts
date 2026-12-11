@@ -5,6 +5,7 @@ import type { PipLayer } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
 import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { builtInPipLayout, type PipLayout } from '../../../shared/pip-layouts';
 import { MESSAGE_BAND } from '../../../shared/safe-areas';
 import { PipDragHandle } from './PipLive';
 
@@ -17,13 +18,14 @@ import { PipDragHandle } from './PipLive';
 const HD = { width: 1920, height: 1080 };
 const BAND = Math.round(HD.height * MESSAGE_BAND);
 
-function handleTop(band: { at: 'top' | 'bottom'; height: number }): string {
+function handleTop(band: { at: 'top' | 'bottom'; height: number }, layout?: PipLayout): string {
   const state = initialEngineState();
   const box: PipLayer = {
     source: { kind: 'media', mediaId: 'boxed', media: 'image' },
     place: DEFAULT_PIP_PLACE,
     swapped: false,
     shownAt: 1,
+    ...(layout ? { layout } : {}),
   };
   const html = renderToStaticMarkup(
     createElement(PipDragHandle, {
@@ -49,5 +51,14 @@ describe('LIVE’s handle for the box, with the standard messages’ band up', (
   it('is handed the band LIVE’s own picture draws', () => {
     expect(LIVE_PREVIEW).toMatch(/<Scene[\s\S]*?onBand=\{setBand\}[\s\S]*?\/>/u);
     expect(LIVE_PREVIEW).toMatch(/<PipDragHandle[^>]*band=\{band\}/u);
+  });
+});
+
+describe('LIVE’s handle for the box in a layout (the pip/pipl join)', () => {
+  it('is not there: a layout places its boxes itself (Edit layouts…), and a drag only sets the classic box’s corner', () => {
+    expect(handleTop({ at: 'bottom', height: 0 }, builtInPipLayout('side-by-side'))).toBe('none');
+    expect(handleTop({ at: 'bottom', height: 0 }, builtInPipLayout('speaker-big'))).toBe('none');
+    // Slides big is the classic box (no layout on the layer): its handle stays.
+    expect(handleTop({ at: 'bottom', height: 0 })).toBe(String(HD.height - 43 - 360));
   });
 });
