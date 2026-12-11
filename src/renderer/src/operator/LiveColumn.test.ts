@@ -39,12 +39,16 @@ describe('what the LIVE block gives so that it stands', () => {
 
 describe('the empty spacing the LIVE block gives where its room is short by more (wide and short windows)', () => {
   // Simple Mode from 1400 px wide (LIVE 420, P3b) and 700 to 723 px tall left 115 to 139 px (the lead, 11 Dec ~16:5x,
-  // option A): the block gives of its empty spacing exactly what is short, 25 px at most, 140 kept.
-  it('gives exactly what is short, at most 25 px: 115 → 25, 125 → 15, 135 → 5, 137 → 3', () => {
+  // option A): the block gives of its empty spacing exactly what is short, 140 kept. At most 28, all of it with the row
+  // under Next and Back (the lead, ~18:2x: Pro Mode with a video input from 1400 wide left 112 to 114 at 700 to 702).
+  it('gives exactly what is short, at most 28 px: 112 → 28, 114 → 26, 115 → 25, 125 → 15, 135 → 5, 137 → 3', () => {
     expect(typeof spacingGive).toBe('function');
-    expect(LIVE_SPACING_GIVE_MAX_PX).toBe(25);
+    expect(LIVE_SPACING_GIVE_MAX_PX).toBe(28);
     expect(LIVE_REST_MIN_PX).toBe(140);
     for (const [room, give] of [
+      [112, 28],
+      [113, 27],
+      [114, 26],
       [115, 25],
       [116, 24],
       [125, 15],
@@ -55,13 +59,13 @@ describe('the empty spacing the LIVE block gives where its room is short by more
       expect(spacingGive(room), `${String(room)} px`).toBe(give);
   });
 
-  it('gives none of it where the 2 px at its top is enough (138, 139), where it stands, or where 25 would not do', () => {
+  it('gives none of it where the 2 px at its top is enough (138, 139), where it stands, or where 28 would not do', () => {
     expect(typeof spacingGive).toBe('function');
     for (const room of [138, 139]) {
       expect(spacingGive(room), `${String(room)} px`).toBe(0);
       expect(givesRoom(room), `${String(room)} px: the 2 px instead`).toBe(true);
     }
-    for (const room of [140, 141, 155, 420, 114, 100, 0, -20])
+    for (const room of [140, 141, 155, 420, 111, 100, 0, -20])
       expect(spacingGive(room), `${String(room)} px`).toBe(0);
   });
 
@@ -78,6 +82,14 @@ describe('the empty spacing the LIVE block gives where its room is short by more
       row: 4,
       'levels-top': 4,
       'levels-bottom': 1,
+    });
+    expect(spacingTakes(28, all)).toEqual({
+      top: 8,
+      gap: 4,
+      next: 4,
+      row: 4,
+      'levels-top': 4,
+      'levels-bottom': 4,
     });
     // Pro Mode with no video input has no row under Next and Back: the levels give in its place.
     const pro = ['top', 'gap', 'next', 'levels-top', 'levels-bottom'];

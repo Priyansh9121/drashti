@@ -38,9 +38,11 @@ export function givesRoom(room: number): boolean {
  * The most the LIVE block gives of its empty spacing where the room under it is short by more than LIVE_GIVE_PX (the
  * lead, 11 Dec 2026, option A, under the owner's "answer for me"): from 1400 px wide LIVE is 420 (P3b), its picture 23
  * px taller, and Simple Mode at 1400 × 700 to 723 left 115 to 139 px, so the whole column scrolled with nothing open,
- * against the owner's "LIVE stands up to 740". Pro Mode with a video input at 700 px left 134.
+ * against the owner's "LIVE stands up to 740". Pro Mode with a video input left 134 at 1280 × 700 and 112 to 114 at
+ * 1400 × 700 to 702: 28 px, all of the block's empty spacing with the row under Next and Back (GIVE_SLOTS), so every
+ * window from 700 up to 740 stands with nothing open (the lead, ~18:2x, raising 25 to 28).
  */
-export const LIVE_SPACING_GIVE_MAX_PX = 25;
+export const LIVE_SPACING_GIVE_MAX_PX = 28;
 
 /**
  * The block's empty spacing that gives, least seen first, and how much each gives at most (px): the section's top over
