@@ -114,14 +114,18 @@ test('a video put up over a picture: the picture stays until the video has been 
         },
         { url: hallUrl, at: centre, ms: 4000 },
       );
+      // Its failure is kept as it is and thrown where it is awaited, below (never reported early as unhandled).
+      void native.catch(() => undefined);
       await dispatch(win, {
         type: 'setBackground',
         background: { kind: 'media', mediaId: clipId, media: 'video', fit: 'fill', loop: true },
       });
-      await expect.poll(() => shown(hall.page, OUT), { timeout: 20_000 }).toBe('VIDEO');
-      // Main's readback done before anything is judged (a failure closes the app under it otherwise, and says that
-      // instead: x54-1121-033831-8468).
+      // Main's readback done before the hall's page is screenshotted (F10, alpha.28): a Playwright screenshot of the hall
+      // while Main reads it back made Main's capturePage fail with UnknownVizError on this Mac, 200 of 200 handovers
+      // (none without the screenshot; N/reports/codex-vizerror.md). Done before anything is judged, too (a failure
+      // closes the app under it otherwise, and says that instead: x54-1121-033831-8468).
       const samples = await native;
+      await expect.poll(() => shown(hall.page, OUT), { timeout: 20_000 }).toBe('VIDEO');
       const seen = await hall.page.evaluate(() => {
         const g = globalThis as { handover?: Handover; handoverStop?: () => void };
         g.handoverStop?.();
