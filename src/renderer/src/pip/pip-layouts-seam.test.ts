@@ -52,6 +52,8 @@ describe('the window’s seam to the PiP layouts (P10)', () => {
       options: [{ id: 'slides-big', name: 'Slides big, speaker small' }],
       chosenId: 'slides-big',
       canEdit: false,
+      // The classic box's shape alone (the preview's, owner look 11 Dec).
+      layouts: [BUILT_IN_PIP_LAYOUTS[0]],
     });
   });
 
