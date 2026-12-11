@@ -19,7 +19,7 @@ import {
   relaunchApp,
 } from './helpers';
 import { helpOn } from './help';
-import { mountLegacyLiveTools } from './live-tools';
+import { messagesArrived, mountLegacyLiveTools } from './live-tools';
 
 /*
  * Motion in the interface (Session 26g, "Rising"): show controls, thumbnails and the live picture
@@ -1197,6 +1197,8 @@ test('a Lively fold at the column’s end: the column scrolls back at once and n
         'true',
       );
     }
+    // Messages' insides come lazily as it opens (MessagesSection.tsx): the column's end is read once they have.
+    await messagesArrived(win.getByTestId('legacy-live-tools').getByTestId('messages'));
     await settled(win);
     const ends = () =>
       win.evaluate(() => {
