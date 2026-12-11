@@ -11,6 +11,7 @@ import { editIwa } from './iwa-write';
 import { type KeyDeck, type KeySlideBuilds, readKeyParts } from './key-deck';
 import { keynoteEffectName } from './key-transition';
 import { copyZipReplacing } from './zip-copy';
+import type { FreeBytes } from './parts-room';
 
 /*
  * A Keynote slide's builds, click by click, as Keynote itself draws them (alpha.28, #8). Quick Look draws every object
@@ -239,6 +240,7 @@ export async function withKeyBuilds(
   look: (file: string, outDir: string) => Promise<PicturesResult>,
   dir: string,
   signal?: AbortSignal,
+  _freeBytes?: FreeBytes,
 ): Promise<ImportIssue[]> {
   const slides = parsed.groups.flatMap((group) => group.slides);
   const plans: Plan[] = [];
