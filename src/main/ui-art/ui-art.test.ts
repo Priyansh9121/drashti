@@ -86,6 +86,40 @@ describe('the operator window’s art (P13)', () => {
     }
   });
 
+  /*
+   * The bowl in throne gold (alpha.28 P13c; the owner, 10 Dec 2026: "Yes, gold bowl (Recommended)"): the gold measured
+   * from the throne in his opening photo, #927654 with its highlight #b39565 in light, and #b39565 in dark. Each surface
+   * is its colour times a shading factor in linear light (tools/ui-art), so its chromaticity there, r and g of r + g + b,
+   * is the colour's own on every pixel, lit side or shade: the median over the lamp's body (not its flame, leaves, oil or
+   * glow) is the gold's.
+   */
+  it('draws the bowl in throne gold, light and dark', () => {
+    const gold = { light: [0.516, 0.325], dark: [0.511, 0.341] } as const;
+    const lin = (c: number) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+    for (const { theme, file } of files) {
+      const { rgba } = decodePng(readFileSync(join(ART, file)));
+      const rs: number[] = [];
+      const gs: number[] = [];
+      for (let i = 0; i < rgba.length; i += 4) {
+        if ((rgba[i + 3] ?? 0) < 250) continue;
+        const [r, g, b] = [rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0];
+        const { h, s, v } = hsv(r, g, b);
+        // The flame, the leaves, and the oil and wick in the dark of the bowl are not its body.
+        if ((h >= 22 && h <= 48 && s > 0.55 && v > 0.8) || (h > 60 && h < 200) || v <= 0.3) continue;
+        const sum = lin(r) + lin(g) + lin(b);
+        rs.push(lin(r) / sum);
+        gs.push(lin(g) / sum);
+      }
+      const [r, g] = gold[theme];
+      expect(Math.abs(median(rs) - r), `${file} r`).toBeLessThan(0.02);
+      expect(Math.abs(median(gs) - g), `${file} g`).toBeLessThan(0.02);
+    }
+  });
+
   it('has no red, and a saffron flame where the lamp is lit (none where it is not)', () => {
     for (const { slot, file } of files) {
       const { rgba } = decodePng(readFileSync(join(ART, file)));
