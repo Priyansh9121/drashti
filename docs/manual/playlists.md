@@ -157,7 +157,7 @@ An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes 
 3. Use **Next**, **Back** and the keys as in a sabha.
 4. Press **Stop practising** when done.
 
-Picture in Picture and Lower Thirds work the hall's screens, so they stay off while you practise. **Picture in Picture** (in the top bar or along the bottom) opens Picture in Picture… instead of its panel, to choose what goes in the box and see its preview, but the buttons that put up, place, swap or take off the box are off, with a line saying to end practice first. **Lower Thirds** opens nothing and says the same. A Lower Thirds studio already open closes as practice begins (asking first when it has changes not saved), and so do the **Messages** and **Timers** windows, which work the hall's screens too: messages stay up and timers keep running, as when you close them yourself.
+Picture in Picture and Lower Thirds work the hall's screens, so they stay off while you practise. **Picture in Picture ↗** (in the top bar) opens the practice preview, to choose what goes in the box and see its preview, but the buttons that put up, place, swap or take off the box are off, with a line saying to end practice first. **Lower Thirds** opens nothing and says the same. A Lower Thirds studio already open closes as practice begins (asking first when it has changes not saved), and so do the Messages and Timers editor windows, which work the hall's screens too: messages stay up and timers keep running, as when you close them yourself.
 
 ![The practice show: placeholder slides on this screen only, with its banner](../screenshots/practice-show.png)
 

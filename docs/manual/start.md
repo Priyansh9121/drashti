@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpapers**. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then a strip of tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool beside the strip, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
+**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpapers**, with even edges. Empty places and the top bar use icons rather than the decorative diya. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then named tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool right under its button, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -77,7 +77,7 @@ The status bar stays in one row. In a narrow window its screens summary shows th
 3. Click the screens' line (for example "3 screens showing") to open the screens dashboard.
 4. Press **Turn on** beside **Audience off** or **Stage off** to bring those screens back.
 
-![The bottom of the window: the show controls, Picture in Picture and Lower Thirds, and the status bar](../screenshots/bottom-strip.png)
+![Earlier view of the bottom of the window: the show controls, Lower Thirds and the status bar; Picture in Picture is now only in the top bar](../screenshots/bottom-strip.png)
 
 ## Using this manual
 

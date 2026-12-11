@@ -272,7 +272,7 @@ With the mouse, **Shift**-click chooses a run of rows and **Ctrl**-click (**⌘*
 
 ### The Sabha flow and Picture in Picture…
 
-The Picture in Picture panel under **LIVE** has no keys of its own: what to show small, the corner and the size are choices of one, moved with the arrows once you reach them with Tab (see **Moving round any window**, above). After a click on one, the arrows and Space stay **Next** and **Back**, so a clicked corner never moves the box. **More choices…** opens Picture in Picture…, whose keys are below.
+The Picture in Picture window opens only from the top bar. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. With Help on, its **?** opens a card: Esc closes that card before closing the window.
 
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 

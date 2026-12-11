@@ -1,10 +1,10 @@
 # Tools
 
-The tools a sabha needs now and then each have a button of their own in the right column, after **Timers**: **Lower Thirds**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
+The tools a sabha needs now and then each have a button in the right column, after **Timers**: **Lower Thirds**, **Video inputs**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's. **Picture in Picture ↗** is only in the top bar and opens its own window.
 
 ## The tool buttons and the Tools menu
 
-**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, or the **Picture in Picture** panel's first part would not, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too (**Picture in Picture…** opens its panel alone, with no window): Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control…, and last, apart, **Ready? Check Before the Sabha…**, the check before the sabha (it was in the top bar until alpha.27).
+**What it is.** A named button for each tool under **LIVE**. Press it and its panel opens right under that button; press it again to close it. Only one panel is open at a time, and none when Drashti starts. The tools scroll below LIVE while its picture and show controls stay in place. **Tools** in the menu bar opens the other tools too; Picture in Picture is only in the top bar. **MIDI Controller…**, **OSC Control…** and **Ready? Check Before the Sabha…** are in the Tools menu.
 
 **When you would use it.** Whenever you need one of these tools.
 
@@ -82,31 +82,29 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 ## Picture in Picture
 
-**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It has one panel under **LIVE**, so you see the hall's picture while you choose, and **Next** and **Back** keep working.
+**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It opens in its own window, only from **Picture in Picture ↗** in the top bar.
 
 **When you would use it.** To show the camera small beside the words, or to keep the slides in view while a video plays.
 
 **How:**
 
-1. Press **Picture in Picture** in the top bar or along the bottom. Its panel opens under **LIVE**.
-2. Under **What to show small**, press **Camera**, **Picture** (a picture or video) or **Slides**. For a camera or a picture or video, choose which one in the list under them.
-3. Press **Show on the screens**. Nothing reaches the hall before that: until then the line under it says **Not on the screens yet** (the first time, what to do, with **Got it** to hide it), and the picture below is a preview.
-4. To move it, press a corner under **Where: press a corner**. To change its size, press **Small**, **Medium** or **Large**. While the box is up, both change it on the screens at once.
-5. To show something else in the box, press it under **What to show small**, then **Put this in instead**.
+1. Press **Picture in Picture ↗** in the top bar. Opened again, the same window comes forward. It remembers the last kind chosen; it never chooses the slides by itself the first time.
+2. Under **What to show small**, choose **Camera**, **Picture or video** or **The slides**, then which camera, picture or video.
+3. Choose a **Layout**: **Slides big, speaker small**, **Side by side**, **Speaker big, slides small**, or one of yours. The preview shows the chosen layout, even before a box is up.
+4. Press **Go live in Picture in Picture**. Nothing reaches the hall before that. The first-time hint explains what to choose and how a corner or size moves it; **Got it** hides it.
+5. For the classic corner box, choose a corner and **Small**, **Medium** or **Large**. While a box is up, its corner, size or layout changes it at once. To replace what it holds, choose another source and press **Put this in instead**.
 
-**While a box is up.** A red-edged row with a red dot heads the panel and names what is in the box and where ("Stage camera · bottom right, Medium"; point at it to read it whole), and the tool's heading says **On**. Its **Swap** changes the box and the main picture over; press it again to change them back. Its **Take off** takes only the box off: the main picture, the background and the sound stay as they are. The line under **LIVE** has **Swap**, **Take off** and **Change…**, which brings back this panel, and while a box is up **Picture in Picture** along the bottom is lit: pressing it takes off the box. You can also drag the box in **LIVE** to put it anywhere on the screen.
+**While a box is up.** **LIVE** in red heads this window. **Swap big and small** changes the two pictures over; press it again to change them back. **Go off** takes only the box off: the main picture, background and sound stay as they are. The top-bar button is lit while the box is up. A classic box can also be dragged in **LIVE**; a layout's two boxes are placed in its editor.
 
-**Out of a message's way.** A box in a bottom corner moves up clear of a message across the bottom of the screens while one is up, and back down as it goes, as a lower third does. With a lower third up, messages run along the top, and a box in a top corner moves down clear of them. A box you dragged stays where you put it.
+**Out of a message's way.** A classic box in a bottom corner moves up clear of a message across the bottom, and returns as it goes. With a lower third up, messages run along the top and a top-corner box moves down clear. A box you dragged stays where you put it.
 
-**More choices.** **More choices…**, at the foot of the panel, opens Picture in Picture… for the border, the rounded corners and how it comes on and goes off. **Tools › Picture in Picture…** in the menu bar opens the panel.
+**Border, motion and your layouts.** **Border and motion…** changes the border, rounded corners and how the box comes on and goes off. **Edit layouts…** opens the layout editor in Drashti's main window: duplicate a built-in layout, move and size its Slides and Speaker boxes, then **Save**. The built-in stays unchanged. Undo takes back a layout edit; Cmd+Z on a Mac or Ctrl+Z on Windows works outside a text field.
 
-**In a short window.** On a short screen, such as 1024 × 645 (the window's inside about 660 px tall or less, or about 715 px while a box is up), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
+**Help.** With Help on, the window's own **?** explains the task. **Got it**, Esc or the **?** again closes that card; Esc there closes the card first, not the window.
 
-**No camera yet.** With no camera named, **Camera** says **No camera yet.** and offers **Add a camera…**, which opens **Add a Video Input…** (see **Video inputs** above). With no pictures or videos, import them in the **Library** first.
+**No camera yet.** Add a video input in Drashti's main window, or import pictures and videos in the Library, then choose it here. A video in the box plays without sound. If it cannot play, the box closes and a notice names it.
 
-While you practise a playlist, **Picture in Picture** opens Picture in Picture… to choose and preview only: see **Playlists and wallpapers › Practise this playlist**. If a video in the box cannot play, the box closes and a notice names it: see **LIVE, Back and Next › When a video cannot play**.
-
-![The Picture in Picture panel under LIVE: what to show small, Show on the screens, the corners and the sizes](../screenshots/manual-pip.png)
+![Earlier Picture in Picture panel, before the task moved to its own top-bar window in alpha.28](../screenshots/manual-pip.png)
 
 ## QR code
 

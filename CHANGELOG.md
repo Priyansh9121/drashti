@@ -5,25 +5,25 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## 1.0.0-alpha.28 (11 Dec 2026)
 
 - Not yet tried on real show hardware; please test before a live event.
-- Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
+- Phones: Remote and Stage pair by HTTPS after trusting Drashti's certificate (First time on this phone? shows how). Earlier phones work and say Move this phone to the secure address. Phones follows network changes and shows the Mac's address.
 - Phones and stage tablets play the live video itself, sharp at its own size (4K too), up to 3 at once.
 - LIVE: 420 px wide from 1400 px windows (380 below); a wider Next (Space); Oops beside it. Tools, with status, open under their button. Under 700 px tall: whole picture, levels on one row; up to 740 px, opening a tool never moves it.
-- Top bar: every button labelled from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti when wide, maroon behind a gold line where clear.
-- Colours: warnings in kesar, what goes next in bhagwa: Next, Up next, the next row; LIVE red, with corners. Gold marks what's chosen. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade.
-- Picture in Picture ↗ (top only) opens a window: what goes small, where, how big, Go live or off, red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
+- Top bar: buttons labelled from 1280 px, Simple Mode too; દૃષ્ટિ when wide, maroon behind gold.
+- Colours: kesar warnings, bhagwa next, red LIVE with corners; gold marks choices. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade. White is warm white; Haldi more yellow.
+- Picture in Picture ↗ (top only): last kind, hint and ?. Go live or off, swap, place, size; Slides big, Side by side, Speaker big or your layout (Edit layouts…). Corner boxes dodge messages.
 - Messages and Timers open on the side; New and Edit open a small window, shut on Save.
-- Lower Thirds: 22 new templates (Standard, Pro, Max), each its own entrance and exit; Max adds Blender light (with a graphics chip). Style › Logo adds your picture.
-- Stage screens: in a video's last seconds, top captions sit below "Video ends in".
-- End stream waits up to 30 s for each place's last seconds ("Finishing the recording…", Stop waiting).
+- Lower Thirds: 22 templates (Standard, Pro, Max), each with its entrance and exit; Max adds Blender light (graphics chip). Style › Logo adds your picture.
+- Stage: top captions sit below "Video ends in".
+- End stream waits up to 30 s per place ("Finishing the recording…", Stop waiting).
 - Hall screens: a cut to a held video never goes black (last picture up to 2 s); a slow screen restarts its video only if behind 5 s later.
 - Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (any slide it cannot, as a picture), macOS's preview .ppt and Keynote, with Keynote's soundtrack, movies and sounds (each at its start), notes, transitions and builds.
 - On Windows: Drashti draws a .pptx too; PowerPoint (no window) only slides it cannot.
 - Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and Morph play as in PowerPoint's movie; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
-- Playlists: the chosen name fills its row; Chat's Delete is always there, faint.
-- The Blender lamp with a gold bowl: first start, the opening. New: Help › About Drashti.
-- Left column: even edges.
-- Windows start with about half the code; a phone's first visit fetches a quarter as much.
+- Playlists: chosen names fill their row. Chat opens at its newest messages; phone chat's name field works. Delete stays there, faint.
+- Gold-bowl Blender lamp: first start and opening. Help › About Drashti added.
+- Left column: even edges; icons replace empty-place and top-bar diyas.
+- Windows start with half the code; phones first fetch a quarter as much. A normal quit leaves no false problem notice.
 - Opening: no black; photo up at once as a gold glow blooms (default: push-in). Reduce motion: still.
 - Mac, one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.
 - Words: no full stop after a menu name's "…".

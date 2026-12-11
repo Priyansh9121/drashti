@@ -92,7 +92,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Pro Mode's tools in Simple Mode
 
-**What it is.** Up to three of Pro Mode's tools, brought into Simple Mode by an admin in Pro Mode, each with its own on/off switch: **Stage screen**, **Messages**, **Chat**, **Timers**, **Lower Thirds**, **Video inputs**, **Picture in Picture** and **Sabha flow**. In Simple Mode each has a button after **Audio**'s under **LIVE**; press it to open that tool (**Audio** is open to begin with), with only what runs the show: **Chat**, say, reads the day's messages and sends as **Operator**; **Sabha flow** is at the top of the left column, as in Pro Mode, its PDF chosen in Pro Mode. None is on to begin with.
+**What it is.** Up to three of Pro Mode's tools, brought into Simple Mode by an admin in Pro Mode, each with its own on/off switch: **Stage screen**, **Messages**, **Chat**, **Timers**, **Lower Thirds**, **Video inputs**, **Picture in Picture** and **Sabha flow**. In Simple Mode each has a button after **Audio**'s under **LIVE**; press it to open that tool (**Audio** is open to begin with), with only what runs the show: **Chat**, say, reads the day's messages and sends as **Operator**; **Sabha flow** is at the top of the left column, as in Pro Mode, its PDF chosen in Pro Mode. None is on to begin with. Picture in Picture remains listed in the feature settings; its current window opens from Pro Mode’s top bar, not a panel under LIVE.
 
 **When you would use it.** When a volunteer's sabha needs one or two of Pro Mode's tools, a message or a countdown, say, and nothing more.
 
