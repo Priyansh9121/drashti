@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { morphLayers } from '../../../shared/deck-morph';
+import { morphLayers, morphMove } from '../../../shared/deck-morph';
+import type { ShapeElement } from '../../../shared/model';
 import type { DeckNativeTransition } from '../../../shared/deck-transition';
 import type { SlideLayer } from '../../../shared/engine/state';
 import {
@@ -851,6 +852,43 @@ describe('a deck’s own Morph on a screen (alpha.28): the going slide above unt
       going.slide.style.backgroundColor,
       coming.slide.style.backgroundColor,
     ]).toEqual(['', '', '', 'rgb(10, 20, 30)', 'rgb(200, 100, 50)']);
+  });
+
+  it('a pair’s two copies move on the layer above both slides, its shapes hidden on both; nothing left once over', () => {
+    const going = slideBox('rgb(10, 20, 30)');
+    const coming = slideBox('rgb(200, 100, 50)');
+    going.shape.dataset['element'] = 'a';
+    coming.shape.dataset['element'] = 'A';
+    const copy = () => ({ style: { translate: '', rotate: '', scale: '', filter: '' }, dataset: {} });
+    const goingCopy = copy();
+    const comingCopy = copy();
+    const pairs = {
+      querySelector: (selector: string) =>
+        selector.includes('a~morph-from') ? goingCopy : selector.includes('A~morph-to') ? comingCopy : null,
+    } as unknown as HTMLDivElement;
+    const rect = (id: string, x: number, rotation: number): ShapeElement => ({
+      id,
+      kind: 'shape',
+      frame: { x, y: 100, width: 200, height: 100 },
+      rotation,
+      fill: '#ff0000',
+      cornerRadius: 0,
+      opacity: 1,
+    });
+    const els = { ...layersOf(coming.view, going.view), pairs };
+    const how = { ...deckPaint(native), morphPairs: [{ from: rect('a', 100, 0), to: rect('A', 900, 30) }] };
+    paintLayers(els, how, 0.5);
+    expect([going.shape.style.filter, coming.shape.style.filter]).toEqual(['opacity(0)', 'opacity(0)']);
+    // Paired shapes move on PowerPoint's own curve (run 8's movie).
+    const t = morphMove(0.5);
+    expect(comingCopy.style.filter).toBe(`opacity(${String(Math.round(t * 10000) / 10000)})`);
+    expect(goingCopy.style.rotate).toBe(`${String(30 * t)}deg`);
+    paintLayers(els, { ...deckPaint(native), kind: null, native: undefined }, 0);
+    expect([goingCopy.style.translate, comingCopy.style.filter, going.shape.style.filter]).toEqual([
+      '',
+      '',
+      '',
+    ]);
   });
 
   it('under a transition of Drashti’s own over it, a dissolve: no part of either slide painted', () => {

@@ -18,7 +18,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Hall screens: a cut to a held video never goes black (last picture up to 2 s); a slow screen restarts its video only if behind 5 s later.
 - Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (any slide it cannot, as a picture), macOS's preview .ppt and Keynote, with Keynote's soundtrack, movies and sounds (each at its start), notes, transitions and builds.
 - On Windows: Drashti draws a .pptx too; PowerPoint (no window) only slides it cannot.
-- Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and a still Morph play as in PowerPoint's movie; a deck video slow to start shows "Starting on the screen …" under LIVE.
+- Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and Morph play as in PowerPoint's movie; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name fills its row; Chat's Delete is always there, faint.
 - The Blender lamp with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.

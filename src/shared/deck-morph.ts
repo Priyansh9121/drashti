@@ -26,10 +26,10 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 export function morphCurves(progress: number): { background: number; out: number; in: number } {
   const p = clamp(progress);
   return {
-    background: smoothedProgress(p, 0.03, 0.88),
-    // Written from its end, so the quiet middle is exactly nothing (1 - x left 1e-16 at 21%).
-    out: clamp((0.21 - p) / 0.2),
-    in: smoothedProgress((p - 0.39) / 0.59, 0, 1),
+    // Fitted to run 8's 2 s Morph and deck13's 750 ms one together (11 Dec): within 3% and 1.5% to 5.1%.
+    background: smoothedProgress(p, 0.09, 0.74),
+    out: 1 - smoothedProgress(p / 0.277, 0.43, 0.16),
+    in: smoothedProgress((p - 0.431) / 0.569, 0, 0.94),
   };
 }
 
@@ -222,11 +222,12 @@ export function morphSameContent(from: SlideElement, to: SlideElement): boolean 
 
 /**
  * How the two slides' layers are drawn at `progress` so every pixel is PowerPoint's own (morph-plan.md §4): the
- * unpaired shapes of one slide over the two backgrounds blended. Until the quiet middle (from 21% to 39% of the way no
+ * unpaired shapes of one slide over the two backgrounds blended. Until the quiet middle (from 28% to 43% of the way no
  * unpaired shape shows) the going slide's layer is above, its background fading out over the coming slide's, its
  * unpaired shapes fading out; from there the coming slide's layer is above, its background fading in, its unpaired
- * shapes fading in. The lower layer's shapes are hidden. Paired shapes go above both (morphElement), once drawn: until
- * then a slide where one pairs is approximate on import (native-deck-import.ts).
+ * shapes fading in. The lower layer's shapes are hidden. Paired shapes go above both (render/morph-paint.ts
+ * paintMorphPairs, on morphMove); a slide whose Morph pairs anything but plain shapes is approximate on import
+ * (morphPairsExact).
  */
 export function morphLayers(progress: number): { above: 'out' | 'in'; background: number; shapes: number } {
   const curves = morphCurves(progress);
@@ -237,3 +238,111 @@ export function morphLayers(progress: number): { above: 'out' | 'in'; background
 
 /** Where the two layers change places: in the quiet middle, where neither slide's unpaired shapes show. */
 export const MORPH_SWAP = 0.3;
+
+/** The id suffixes of a pair's two copies, drawn above both slides while the Morph runs (render/morph-paint.ts). */
+export const MORPH_FROM = '~morph-from';
+export const MORPH_TO = '~morph-to';
+
+/**
+ * Each pair's two shapes as copies drawn above both slides while the Morph runs: the going one, then the coming one over
+ * it, each unturned in its own box (the painter moves, turns and scales each onto the shape part-way: morphCopyPlace).
+ */
+export function morphCopies(
+  pairs: readonly MorphPair[],
+  from: readonly SlideElement[],
+  to: readonly SlideElement[],
+): SlideElement[] {
+  const going = new Map(from.map((el) => [el.id, el]));
+  const coming = new Map(to.map((el) => [el.id, el]));
+  return pairs.flatMap((pair) => {
+    const a = going.get(pair.from);
+    const b = coming.get(pair.to);
+    return a && b
+      ? [
+          { ...a, id: `${a.id}${MORPH_FROM}`, rotation: 0 },
+          { ...b, id: `${b.id}${MORPH_TO}`, rotation: 0 },
+        ]
+      : [];
+  });
+}
+
+/**
+ * A copy drawn in its own box (`own`, unturned) moved onto the shape part-way (`at`): CSS's own translate, rotate and
+ * scale, about the box's centre (each applied before the element's own transform, its flips).
+ */
+export function morphCopyPlace(
+  own: Rect,
+  at: { frame: Rect; rotation: number },
+): { translate: string; rotate: string; scale: string } {
+  const dx = at.frame.x + at.frame.width / 2 - (own.x + own.width / 2);
+  const dy = at.frame.y + at.frame.height / 2 - (own.y + own.height / 2);
+  const sx = own.width > 0 ? at.frame.width / own.width : 1;
+  const sy = own.height > 0 ? at.frame.height / own.height : 1;
+  return {
+    translate: `${String(dx)}px ${String(dy)}px`,
+    rotate: `${String(at.rotation)}deg`,
+    scale: `${String(sx)} ${String(sy)}`,
+  };
+}
+
+/**
+ * How far a Morph's paired shapes have gone at each hundredth of the transition: PowerPoint's own curve, measured from
+ * run 8's movie (11 Dec 2026, slide 7: assister/s59-notes/reports/import28/tools/morph/moving.py; slide 8, a different
+ * move, is its check: within 0.33 px). Its speed rises from nothing to its height a quarter of the way in, then falls
+ * back to nothing at the end; place, size, turn and colour all follow it. No ramp Drashti knows is it (its half-cosine
+ * ramps miss by 13 px, the best cubic Bezier by 3 px), so it is kept as measured.
+ */
+const MORPH_MOVE: readonly number[] = [
+  0, 0.00067, 0.00306, 0.0069, 0.01236, 0.01956, 0.02819, 0.03812, 0.04927, 0.06152, 0.07475, 0.0889, 0.10389,
+  0.1196, 0.13595, 0.15287, 0.17031, 0.18817, 0.20637, 0.22486, 0.24358, 0.26248, 0.28152, 0.30064, 0.3198,
+  0.33894, 0.35805, 0.37708, 0.39601, 0.41479, 0.43339, 0.4518, 0.47001, 0.48798, 0.50569, 0.52312, 0.54029,
+  0.55716, 0.57371, 0.58995, 0.60585, 0.62142, 0.63664, 0.65153, 0.66606, 0.68025, 0.69408, 0.70755, 0.72066,
+  0.73341, 0.74579, 0.75784, 0.76953, 0.78084, 0.79183, 0.80246, 0.81274, 0.82269, 0.83231, 0.84158, 0.85053,
+  0.85916, 0.86746, 0.87547, 0.88316, 0.89054, 0.89763, 0.90443, 0.91093, 0.91716, 0.92311, 0.92879, 0.93421,
+  0.93937, 0.94427, 0.94893, 0.95334, 0.95752, 0.96147, 0.96519, 0.96868, 0.97196, 0.97503, 0.9779, 0.98057,
+  0.98305, 0.98533, 0.98742, 0.98934, 0.99108, 0.99266, 0.99407, 0.99532, 0.99641, 0.99734, 0.99813, 0.99881,
+  0.99928, 0.99963, 0.99991, 1,
+];
+
+/** A Morph's paired shapes at `progress` (0 to 1): MORPH_MOVE read between its hundredths along a smooth curve. */
+export function morphMove(progress: number): number {
+  const p = clamp(progress);
+  const n = MORPH_MOVE.length - 1;
+  if (p <= 0) return 0;
+  if (p >= 1) return 1;
+  const at = (i: number) => MORPH_MOVE[Math.min(n, Math.max(0, i))] ?? 0;
+  const x = p * n;
+  const i = Math.min(Math.floor(x), n - 1);
+  const f = x - i;
+  // Catmull-Rom through the hundredths either side, the ends carried on straight.
+  const p0 = i > 0 ? at(i - 1) : 2 * at(0) - at(1);
+  const p1 = at(i);
+  const p2 = at(i + 1);
+  const p3 = i + 2 <= n ? at(i + 2) : 2 * at(n) - at(n - 1);
+  return clamp(
+    p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0))),
+  );
+}
+
+/**
+ * A shape Drashti's Morph draws exactly as PowerPoint does, as run 8's movie measured it: a filled rectangle with square
+ * corners, or an ellipse, whole, without an outline, a gradient, a path of its own or a flip (each scales exactly to
+ * any box). Pictures, words and other shapes are not yet measured.
+ */
+function plainShape(el: SlideElement): boolean {
+  if (el.kind !== 'shape' || el.outline || el.gradient || el.path || el.pdfMark || el.fill === null)
+    return false;
+  if (el.opacity < 1 || el.flipX || el.flipY) return false;
+  return el.shape === 'ellipse' || ((el.shape ?? 'rectangle') === 'rectangle' && el.cornerRadius === 0);
+}
+
+/** Whether a Morph from one slide's elements to the next's pairs only shapes drawn exactly as PowerPoint does (or none). */
+export function morphPairsExact(from: readonly SlideElement[], to: readonly SlideElement[]): boolean {
+  const going = new Map(from.map((el) => [el.id, el]));
+  const coming = new Map(to.map((el) => [el.id, el]));
+  return morphPairs(from, to).every((pair) => {
+    const a = going.get(pair.from);
+    const b = coming.get(pair.to);
+    return a !== undefined && b !== undefined && plainShape(a) && plainShape(b);
+  });
+}
