@@ -506,3 +506,49 @@ it('reports a Keynote movie left out when preview pages do not match the shown s
     'Its video or sound was left out',
   );
 });
+
+it.each([0, 0.25])(
+  'treats Keynote media start actions as instantaneous, preserving explicit delay %s',
+  async (delay) => {
+    const { doc } = await importKey(
+      {
+        slides: [
+          {
+            movies: [
+              clipMovie,
+              {
+                file: 'Placeholder sound-9002.m4a',
+                audio: true,
+                acrossSlides: true,
+                x: 0,
+                y: 0,
+                w: 10,
+                h: 10,
+              },
+            ],
+            builds: [
+              { ...playMovie, automatic: true, duration: 0.5 },
+              {
+                movie: 1,
+                type: 'BuildIn',
+                effect: 'apple:audio-start',
+                automatic: true,
+                duration: 0.5,
+                delay,
+              },
+            ],
+          },
+        ],
+        data: { ...clipData, 'Placeholder sound-9002.m4a': Buffer.from('placeholder audio') },
+      },
+      'as-drawn',
+    );
+    const row = required(savedRows(doc)[0]);
+    expect(row.slide.deck?.media.map((media) => media.start)).toEqual([
+      { step: 0, offsetMs: 0 },
+      { step: 0, offsetMs: delay * 1000 },
+    ]);
+    expect(row.slide.deck?.motion?.stepsMs).toEqual([delay * 1000]);
+    expect(startsAt(row.slide.deck, 0)?.offsetMs).toBe(delay * 1000);
+  },
+);

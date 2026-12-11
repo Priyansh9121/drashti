@@ -283,9 +283,12 @@ for (const file of OWN_FILES) {
           },
           { id: item.id, clicks: selfPlaying ? 0 : 1, mediaId: firstMovie.mediaId },
         );
-        if (selfPlaying) expect(playback[0]?.waiting).not.toBe(true);
-        else {
+        if (selfPlaying) {
+          expect(playback[0]).toMatchObject({ at: expect.any(Number), toMs: 0 });
+          expect(playback[0]).not.toHaveProperty('waiting', true);
+        } else {
           expect(playback[0]).toMatchObject({ paused: true, waiting: true });
+          expect(playback[1]).toMatchObject({ at: expect.any(Number), toMs: 0 });
           expect(playback[1]?.waiting).not.toBe(true);
           expect(playback[1]?.paused).not.toBe(true);
         }
