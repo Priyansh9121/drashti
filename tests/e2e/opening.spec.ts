@@ -163,6 +163,31 @@ async function holdOpening(win: Page): Promise<void> {
     .toBeGreaterThan(0);
 }
 
+/** What the lamp-light's glow animates (alpha.28: its bloom and wash, transform and opacity; still, opacity only). */
+const glowMoves = (player: Locator) =>
+  player.locator('[data-opening-glow]').evaluate((glow) =>
+    [
+      ...new Set(
+        glow
+          .getAnimations()
+          .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+          .flatMap((k) => Object.keys(k))
+          .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
+      ),
+    ].sort(),
+  );
+
+/** The glow's sizes along its track: from its ember at the centre, bloomed, receded, washing out past the edges. */
+const glowScales = (player: Locator) =>
+  player.locator('[data-opening-glow]').evaluate((glow) =>
+    glow
+      .getAnimations()
+      .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+      .map((k) => k['transform'])
+      .filter((value): value is string => typeof value === 'string'),
+  );
+const GLOW_SCALES = ['scale(0.4)', 'scale(2.6)', 'scale(3)', 'scale(3.6)', 'scale(4.2)', 'scale(5)'];
+
 /** When each part of the opening ends (ms from its start). */
 const endTimes = (win: Page) =>
   win
@@ -232,8 +257,11 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
     .poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
     .toEqual([PLACEHOLDER_OPENING_PHOTO.width, PLACEHOLDER_OPENING_PHOTO.height]);
   expect(await countIn(player, `[data-opening-lamp], ${WORDS_AND_SPARKLES}`)).toBe(0);
-  // It comes in and slowly zooms (its own fade and zoom), and the whole fades at its end: nothing else moves.
-  expect(await player.evaluate((root) => root.getAnimations({ subtree: true }).length)).toBe(3);
+  // The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026): the glow blooms and washes out (its one track),
+  // the photo comes up through it and slowly zooms (its own fade and zoom), and the whole goes at its end: nothing else.
+  expect(await player.evaluate((root) => root.getAnimations({ subtree: true }).length)).toBe(4);
+  expect(await glowMoves(player)).toEqual(['opacity', 'transform']);
+  expect(await glowScales(player)).toEqual(GLOW_SCALES);
   const moves = await photo.evaluate((img) =>
     img
       .getAnimations()
@@ -242,7 +270,8 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
   );
   expect([...new Set(moves)].sort()).toEqual(['opacity', 'transform']);
-  // Its zoom starts at 1.08 and settles at 1, so it ends on the whole photo (the owner, 5 Nov 2026), in two seconds.
+  // Its zoom starts at 1.05 (1.08 before the reveal's bloom) and settles at 1, so it ends on the whole photo (the owner,
+  // 5 Nov 2026), in two seconds.
   const scales = await photo.evaluate((img) =>
     img
       .getAnimations()
@@ -250,7 +279,7 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
       .map((k) => k['transform'])
       .filter((value): value is string => typeof value === 'string'),
   );
-  expect(scales).toEqual(['scale(1.08)', 'scale(1)']);
+  expect(scales).toEqual(['scale(1.05)', 'scale(1)']);
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   // No sound with the default photo.
   await expect(win.locator('[data-opening-sound]')).toHaveCount(0);
@@ -298,6 +327,8 @@ test('with Interface motion Off, the default photo is still: it comes in and goe
   expect([...new Set(changed)]).toEqual(['opacity']);
   expect(await photo.evaluate((img) => img.getAnimations().length)).toBe(1);
   expect(await player.evaluate((root) => root.getAnimations().length)).toBe(1);
+  // The lamp-light there whole, crossfaded to the photo: no bloom (alpha.28).
+  expect(await glowMoves(player)).toEqual(['opacity']);
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   await win.keyboard.press('Space');
   await expect(opening(win)).toHaveCount(0);
@@ -349,11 +380,14 @@ test('the default photo with its push-in clip (alpha.28): the clip plays in the 
   await holdOpening(win);
   await expect.poll(() => pathOf(win)).toBe('motion');
   expect(await clip.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
-  // It plays: its own frames move it, so the photo's zoom is gone; only the fades are animated.
+  // It plays: its own frames move it, so the photo's zoom is gone; it comes up through the lamp-light's bloom (alpha.28),
+  // and beside that glow only the fades are animated.
   await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  expect(await glowMoves(player)).toEqual(['opacity', 'transform']);
   const changed = await player.evaluate((root) =>
     root
       .getAnimations({ subtree: true })
+      .filter((a) => !(a.effect as KeyframeEffect).target?.hasAttribute('data-opening-glow'))
       .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
       .flatMap((k) => Object.keys(k))
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),

@@ -105,7 +105,8 @@ test('the Opening preview waits for its photo and starts all tracks on one two-s
     if (!timing) throw new Error('The opening tracks did not start.');
     expect(timing.previewVisible, 'preview visible when its photo was asked to decode').toBe(false);
     const start = timing.starts[0] ?? -1;
-    expect(timing.starts).toEqual([start, start, start]);
+    // The photo's fade and zoom, the lamp-light's glow (alpha.28) and the whole's fade.
+    expect(timing.starts).toEqual([start, start, start, start]);
     expect(start).toBeGreaterThanOrEqual(timing.readyAt);
     expect(Math.max(...timing.ends)).toBe(2000);
   } finally {
