@@ -46,7 +46,7 @@ function Words({
  * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. Its words keep
  * the header's own colour (styles/app.css), measured on the header; the tint is light enough to keep them so.
  */
-const PIP_LIT = 'bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
+const PIP_LIT = 'bg-live/15! hover:bg-panel-2! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
 
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
