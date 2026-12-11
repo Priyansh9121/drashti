@@ -165,11 +165,14 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
       async () =>
         (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.live.presentationId ?? '',
     );
+    // Simple Mode refuses a rename (main's Simple Mode guard): renamed in Pro Mode, then back.
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
     const renamed = await win.evaluate(
       ({ id, name }) => (globalThis as PageGlobals).drashti.library.renamePresentation(id, name),
       { id, name },
     );
-    expect(renamed.ok, 'the live presentation renamed').toBe(true);
+    expect(renamed, 'the live presentation renamed').toEqual({ ok: true });
     await expect
       .poll(() =>
         win.evaluate(async () =>
@@ -177,6 +180,8 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
         ),
       )
       .toContain(name);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
     // Put up again (its first slide), so what is next is worked out afresh with the new name.
     await win.evaluate(
       (id) =>
