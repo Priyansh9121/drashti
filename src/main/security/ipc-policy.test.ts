@@ -125,8 +125,11 @@ describe('alpha.24 explicit window/channel policy', () => {
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });
 
-  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media and the remembered place, nothing else', () => {
+  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media and the remembered place, and (the P10 join) reading and choosing a layout and asking for the editor; nothing else', () => {
     for (const channel of [
+      IPC.pip.layouts,
+      IPC.pip.chooseLayout,
+      IPC.pip.openLayoutEditor,
       IPC.tools.command,
       IPC.engine.subscribe,
       IPC.engine.snapshot,
@@ -143,6 +146,9 @@ describe('alpha.24 explicit window/channel policy', () => {
       IPC.tools.pinMessage,
       IPC.tools.calendar,
       IPC.pip.savePlace,
+      // Making, changing and deleting a layout stay the operator window's editor's.
+      IPC.pip.saveLayout,
+      IPC.pip.removeLayout,
       IPC.engine.command,
       IPC.videoInputs.add,
       IPC.videoInputs.update,
@@ -173,6 +179,10 @@ describe('alpha.24 explicit window/channel policy', () => {
         'engine.subscribe',
         'library.listMedia',
         'library.onChanged',
+        'pip.chooseLayout',
+        'pip.layouts',
+        'pip.onLayoutsChanged',
+        'pip.openLayoutEditor',
         'pip.place',
         'tools.command',
         'videoInputs.list',
@@ -180,7 +190,14 @@ describe('alpha.24 explicit window/channel policy', () => {
       ].sort(),
     );
     // And the Tools page gains nothing of Picture in Picture's.
-    for (const channel of [IPC.pip.place, IPC.videoInputs.list, IPC.library.listMedia])
+    for (const channel of [
+      IPC.pip.place,
+      IPC.pip.layouts,
+      IPC.pip.chooseLayout,
+      IPC.pip.openLayoutEditor,
+      IPC.videoInputs.list,
+      IPC.library.listMedia,
+    ])
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });
 

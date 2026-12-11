@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { BUILT_IN_PIP_LAYOUTS, DEFAULT_PIP_LAYOUT_ID } from '../../../shared/pip-layouts';
 import {
   BUILT_IN_LAYOUT_OPTIONS,
   CLASSIC_ONLY,
@@ -78,5 +79,12 @@ describe('the window’s seam to the PiP layouts (P10)', () => {
     expect(showsPlace('slides-big')).toBe(true);
     expect(showsPlace('side-by-side')).toBe(false);
     expect(showsPlace('own-1')).toBe(false);
+  });
+});
+
+describe('the seam joined to P10 (the pip/pipl join)', () => {
+  it('offers P10’s own built-ins and classic box, never a copy that can drift', () => {
+    expect(BUILT_IN_LAYOUT_OPTIONS).toEqual(BUILT_IN_PIP_LAYOUTS.map(({ id, name }) => ({ id, name })));
+    expect(CLASSIC_PIP_LAYOUT_ID).toBe(DEFAULT_PIP_LAYOUT_ID);
   });
 });

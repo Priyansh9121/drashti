@@ -102,7 +102,7 @@ export function choosePipLayout(id: string): void {
 }
 
 /** Edit layouts…: P10's editor, in Drashti's main window (it comes forward there). */
-export function editPipLayouts(id?: string): void {
+export function editPipLayouts(id: string | null): void {
   void layoutsBridge(window.drashti.pip)
     ?.openLayoutEditor(id)
     .catch(() => undefined);
