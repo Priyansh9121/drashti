@@ -101,8 +101,10 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
           }, SETTLE_MS);
         }}
         // 24 px tall, a target (WCAG 2.5.8; targets, alpha.24: 6 px until then) in the 28 px row its Mute switch gives
-        // the line; the track is drawn as before, in the middle (targets-24.spec.ts).
-        className="h-6 min-w-16 flex-1 cursor-pointer accent-primary"
+        // the line; the track is drawn as before, in the middle (targets-24.spec.ts). At least 52 px wide below 700 px
+        // tall, where Record's or the video input's icon shares the row (alpha.28, ui29 P4e, the owner's "Yes, both"),
+        // so the row fits Windows' unsized 1008 × 681.
+        className="h-6 min-w-16 flex-1 cursor-pointer accent-primary [@media(max-height:699px)]:min-w-13"
       />
       <output
         htmlFor={`${id}-level`}
