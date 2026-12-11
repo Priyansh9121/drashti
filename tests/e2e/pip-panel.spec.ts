@@ -561,7 +561,7 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
 });
 
 for (const look of LOOKS)
-  test(`at 1024 × 645 and 1280 × 720 in ${look}: the tiles, Show on the screens and its line are seen on opening without scrolling (below 700 px tall, LIVE standing, the line once its room scrolls); while a box is up, the red On the screens now block with Swap big and small and Take off is too`, async () => {
+  test(`at 1024 × 645 and 1280 × 720 in ${look}: the tiles, Show on the screens and its line are seen on opening without scrolling (up to 740 px tall, LIVE standing, the line once its room scrolls); while a box is up, the red On the screens now block with Swap big and small and Take off is too`, async () => {
     test.setTimeout(180_000);
     const { app } = await launchApp({ ...CAMERA, DRASHTI_TEST_APPEARANCE: look });
     const win = await operatorPage(app);
@@ -578,11 +578,14 @@ for (const look of LOOKS)
       await openFromStrip(win);
       await seenWhole(p.tiles, `${where}: the tiles`);
       await seenWhole(p.show, `${where}: Show on the screens`);
-      if (size.height < 700) {
-        // Below 700 px tall LIVE stands over the open panel, which scrolls in its own room (alpha.28, ui29 P4e, the
-        // owner's "Compact LIVE block" and the lead's ruling; with a video input chosen too since the owner's "Yes,
-        // both"): at 1024 × 645 the first part, its line wrapped, is taller than that room, so the line under Show is
-        // seen whole once the room scrolls to it, LIVE not moving (the owner's "Yes, option (a)", 11 Dec ~13:4x).
+      if (size.height <= 740) {
+        // Up to 740 px tall LIVE stands over the open panel, which scrolls in its own room (alpha.28: below 700 first,
+        // ui29 P4e, the owner's "Compact LIVE block" and the lead's ruling, with a video input chosen too since the
+        // owner's "Yes, both"; then up to 740, his "Yes, up to 740", 11 Dec ~13:5x, his own 1280 × 720 among them).
+        // At 1024 × 645 the first part, its line wrapped, is taller than that room, and at 1280 × 720, under the full
+        // LIVE block and the video input's own row, the room is short of it too: so the line under Show is seen whole
+        // once the room scrolls to it, LIVE not moving (the owner's "Yes, option (a)", 11 Dec ~13:4x, and "its first
+        // part reachable" at 1280 × 720 in his "Yes, up to 740").
         const live = win.getByTestId('live-column');
         const picture = win.getByTestId('live-preview');
         await expect(live, `${where}: LIVE stands over the panel`).toHaveAttribute('data-still', 'true');
@@ -1117,16 +1120,46 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
       ms,
     );
 
-  // The whole column scrolls: 1024 × 700, the first part (the hint up, in the line under Show since alpha.27 A)
-  // taller than the room under LIVE. CI's 1024 × 645 until alpha.28: below 700 px tall the LIVE block is compact and
-  // stands whatever is open (ui29 P4e, live-stand.ts COMPACT_WINDOW), so a short window scrolls whole only from 700 px.
-  await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
+  // The whole column scrolls: 1024 × 720 with a long notice taking the room under LIVE (LiveColumn.tsx
+  // noticesMaxHeight). Until alpha.28 the first part alone did it in a short window (the hint up, in the line under
+  // Show since alpha.27 A), taller than the room under LIVE: CI's 1024 × 645, then from 700 px. Since then LIVE stands
+  // over an open panel in every short window, the panel scrolling in its own room (ui29 P4e below 700 px; the owner's
+  // "Yes, up to 740", 11 Dec 2026; live-stand.ts OWN_ROOM_WINDOW), so there the column scrolls whole only when the
+  // room under LIVE is taken, as here. 720 px, not 700: from 700 px up the video input chosen here has a row of its
+  // own in LIVE's block (36 px, an icon on the levels' row only below 700), which leaves under the 140 px LIVE's rest
+  // needs until about 706 px with nothing open at all (LiveColumn.tsx LIVE_REST_MIN_PX).
+  await sizeOperatorWindow(app, win, { width: 1024, height: 720 });
   await closePanel(win);
   await openFromStrip(win);
   await expect(p.hint).toBeVisible();
-  await expect(live, '1024 × 700: the whole column scrolls').toHaveAttribute('data-still', 'false');
+  await expect(live, '1024 × 720, the panel open: LIVE stands over it').toHaveAttribute('data-still', 'true');
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    w?.webContents.send('app:notice', {
+      text: 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(30),
+    });
+  });
+  const notice = win.getByTestId('operator-notice');
+  await expect(notice).toBeVisible();
+  await expect(live, '1024 × 720, a long notice: the whole column scrolls').toHaveAttribute(
+    'data-still',
+    'false',
+  );
   const scrolling = await widths();
-  expect(scrolling.drawerScrolls, '1024 × 700: the drawer does not scroll the panel').toBe(false);
+  expect(scrolling.drawerScrolls, '1024 × 720: the drawer does not scroll the panel').toBe(false);
+
+  // The notice put away: LIVE stands again in the same short window, the drawer scrolling the panel, one width.
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(live, '1024 × 720, the notice gone: LIVE stands').toHaveAttribute('data-still', 'true');
+  await expect
+    .poll(async () => (await widths()).drawerScrolls, { message: '1024 × 720: the drawer scrolls the panel' })
+    .toBe(true);
+  expect((await widths()).column, '1024 × 720: the column is as wide either way').toBe(scrolling.column);
+  expect(
+    Math.abs((await widths()).tiles - scrolling.tiles),
+    `1024 × 720: the panel's first part is as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.tiles)} px)`,
+  ).toBeLessThanOrEqual(0.5);
 
   // LIVE stands: 1024 × 900, not a short window (live-stand.ts SHORT_WINDOW); the drawer scrolls the panel.
   await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
@@ -1214,16 +1247,22 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
   await app.close();
 });
 
-test('where LIVE first stands in a short window with the panel open, its first part is seen whole in the drawer, the line under Show too; below 700 px LIVE stands throughout, and where the first part first fits the drawer it is seen whole', async () => {
+test('in a short window the open panel never makes LIVE give way, and where its first part first fits the drawer under a standing LIVE it is seen whole there, the line under Show too: below 700 px over the compact LIVE block, and from 700 to 740 over the full one', async () => {
   // In a short window LIVE stands only while the panel's first part fits the rail's drawer, judged by the part's own
   // height (live-stand.ts wholeNeeds). At the lowest such window height it has a pixel or two to spare there. A scroll
   // margin on it (scroll-mt-2, 8 px, until pipux10's fix) made the scrollIntoView that brings it into sight (PipPanel.tsx)
   // cut its line under Show: CI's Windows at 1280 × 720, 5 px, runs 48214209560 and 48216644383. That height is found by
   // halving, so this holds wherever the fonts and scrollbars put it.
-  // Since alpha.28 that judgement holds from 700 to 740 px tall only: below 700 LIVE stands whatever is open and the
-  // panel scrolls in its own room (ui29 P4e, the owner's "Compact LIVE block" and the lead's ruling under his
-  // delegation). So the halving by LIVE's verdict runs from 700 to 740, and below 700, with LIVE standing at every
-  // height tried, the same tightest fit is found by halving on the first part fitting the drawer, and checked the same.
+  // Since alpha.28 LIVE stands whatever is open in every short window and the panel scrolls in its own room: below 700
+  // px tall first (ui29 P4e, the owner's "Compact LIVE block" and the lead's ruling under his delegation), then up to
+  // 740 (the owner's "Yes, up to 740", 11 Dec 2026, his own 1280 × 720 among them). So, with LIVE standing at every
+  // height tried, the same tightest fit is found by halving on the first part fitting the drawer, and checked the same,
+  // in each of the two ranges: the room under LIVE drops at 700 px as its block grows to full size (COMPACT_WINDOW),
+  // so each range is halved on its own. From 700 px up the video input chosen here has a row of its own in that block
+  // (36 px; below 700 an icon on the levels' row, P4e), which leaves the rest under its 140 px at the range's foot
+  // (LiveColumn.tsx LIVE_REST_MIN_PX): LIVE gives way there with nothing open at all. So where LIVE first stands with
+  // the panel open is found by halving too, and a pixel lower it is checked to give way with the panel closed as well:
+  // the 140 px rule, never the panel.
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -1282,45 +1321,75 @@ test('where LIVE first stands in a short window with the panel open, its first p
     await seenWhole(p.status, `${where}: the line under it`);
   };
 
-  // From 700 to 740: LIVE's own verdict decides (live-stand.ts, alpha.25's rule).
-  let [low, high] = [700, 740];
-  expect((await at(high)).stands, `${String(width)} × ${String(high)}: LIVE stands, the panel open`).toBe(
-    true,
-  );
-  expect((await at(low)).stands, `${String(width)} × ${String(low)}: the whole column scrolls`).toBe(false);
-  while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2);
-    if ((await at(mid)).stands) high = mid;
-    else low = mid;
-  }
-  await tightest(high, `${String(width)} × ${String(high)}, where LIVE first stands`);
+  /** LIVE's verdict at `height` with the panel closed, nothing open (the 140 px rule alone), once settled; reopened. */
+  const standsClosed = async (height: number): Promise<boolean> => {
+    await sizeOperatorWindow(app, win, { width, height });
+    await closePanel(win);
+    let was: string | null = '';
+    await expect
+      .poll(
+        async () => {
+          const now = await live.getAttribute('data-still');
+          const same = now === was;
+          was = now;
+          return same;
+        },
+        {
+          intervals: [300],
+          message: `${String(width)} × ${String(height)}, the panel closed: LIVE's verdict settles`,
+        },
+      )
+      .toBe(true);
+    const stands = (await live.getAttribute('data-still')) === 'true';
+    await openFromStrip(win);
+    return stands;
+  };
 
-  // Below 700: LIVE stands at every height tried; the first part fits the drawer from some height on.
-  [low, high] = [645, 699];
-  for (const height of [low, high])
+  // Each range: LIVE stands at the range's top; where it first stands with the panel open, a pixel lower it gives way
+  // with the panel closed too; from there up it stands at every height tried; the first part scrolls in its room
+  // there and fits the drawer from some height on, found by halving.
+  for (const [from, to] of [
+    [700, 740],
+    [645, 699],
+  ] as const) {
+    expect((await at(to)).stands, `${String(width)} × ${String(to)}: LIVE stands, the panel open`).toBe(true);
+    let first: number = from;
+    if (!(await at(from)).stands) {
+      let gives: number = from;
+      let stands: number = to;
+      while (stands - gives > 1) {
+        const mid = Math.floor((gives + stands) / 2);
+        if ((await at(mid)).stands) stands = mid;
+        else gives = mid;
+      }
+      first = stands;
+      expect(
+        await standsClosed(gives),
+        `${String(width)} × ${String(gives)}: LIVE gives way with the panel closed too (its 140 px rest, never the panel)`,
+      ).toBe(false);
+    }
+    let low = first;
+    let high: number = to;
     expect(
-      (await at(height)).stands,
-      `${String(width)} × ${String(height)}: LIVE stands, the panel open`,
-    ).toBe(true);
-  expect(
-    (await at(low)).spare,
-    `${String(width)} × ${String(low)}: the first part scrolls in its room`,
-  ).toBeLessThan(0);
-  expect(
-    (await at(high)).spare,
-    `${String(width)} × ${String(high)}: the first part fits`,
-  ).toBeGreaterThanOrEqual(0);
-  while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2);
-    const now = await at(mid);
-    expect(now.stands, `${String(width)} × ${String(mid)}: LIVE stands, the panel open`).toBe(true);
-    if (now.spare >= 0) high = mid;
-    else low = mid;
+      (await at(low)).spare,
+      `${String(width)} × ${String(low)}: the first part scrolls in its room`,
+    ).toBeLessThan(0);
+    expect(
+      (await at(high)).spare,
+      `${String(width)} × ${String(high)}: the first part fits`,
+    ).toBeGreaterThanOrEqual(0);
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      const now = await at(mid);
+      expect(now.stands, `${String(width)} × ${String(mid)}: LIVE stands, the panel open`).toBe(true);
+      if (now.spare >= 0) high = mid;
+      else low = mid;
+    }
+    await tightest(
+      high,
+      `${String(width)} × ${String(high)}, where the first part first fits under a standing LIVE`,
+    );
   }
-  await tightest(
-    high,
-    `${String(width)} × ${String(high)}, where the first part first fits under a standing LIVE`,
-  );
   await app.close();
 });
 

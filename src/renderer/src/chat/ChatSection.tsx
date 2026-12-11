@@ -53,13 +53,14 @@ import {
  */
 
 /**
- * The messages' box: one height for a window's size, empty or full (a22-review-chat O-S1). Below 700 px tall, while
+ * The messages' box: one height for a window's size, empty or full (a22-review-chat O-S1). Up to 740 px tall, while
  * LIVE stands, no taller than the tools' box it scrolls in (ToolDock's tool-drawer-scroll, a size container there):
- * the open panel scrolls in its own room and LIVE never moves (alpha.28, ui29 P4e, the lead's ruling), so
- * the messages are still seen whole once scrolled to, as alpha.25's C had them (chat-operator.spec.ts). With no such
- * box round it (the whole column scrolling) the limit is the window's height and changes nothing.
+ * the open panel scrolls in its own room and LIVE never moves (live-stand.ts OWN_ROOM_WINDOW: below 700 since alpha.28's
+ * ui29 P4e, the lead's ruling; up to 740 since the owner's "Yes, up to 740", 11 Dec 2026), so the messages are still
+ * seen whole once scrolled to, as alpha.25's C had them (chat-operator.spec.ts). With no such box round it (the whole
+ * column scrolling) the limit is the window's height and changes nothing.
  */
-const MESSAGES_BOX = 'h-[clamp(10rem,30vh,20rem)] min-h-0 [@media(max-height:699px)]:max-h-[100cqh]';
+const MESSAGES_BOX = 'h-[clamp(10rem,30vh,20rem)] min-h-0 [@media(max-height:740px)]:max-h-[100cqh]';
 
 /** What Report a Problem's picture of the window blanks (the chat's words and names). */
 const PRIVATE = { [REPORT_PRIVATE_ATTR]: '' };
@@ -134,14 +135,14 @@ export function ChatPeople({
         (members.length === 0 ? (
           <p className="text-xs text-muted">No one is in the chat yet.</p>
         ) : (
-          // A height of its own, whoever joins, so nothing under it moves (a22-review-chat O-S1); below 700 px tall no
+          // A height of its own, whoever joins, so nothing under it moves (a22-review-chat O-S1); up to 740 px tall no
           // taller than the tools' box it scrolls in, as the messages (MESSAGES_BOX), so seen whole once scrolled to.
           <ul
             ref={list}
             aria-label="People in the chat"
             // Reached by the keyboard while it scrolls (Simple Mode's has no button in it).
             tabIndex={scrolls ? 0 : undefined}
-            className="h-28 space-y-1 overflow-y-auto pr-1 [@media(max-height:699px)]:max-h-[100cqh]"
+            className="h-28 space-y-1 overflow-y-auto pr-1 [@media(max-height:740px)]:max-h-[100cqh]"
             data-testid="chat-people-list"
           >
             {members.map((m) => (

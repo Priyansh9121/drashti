@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
-import { COMPACT_WINDOW, hearRoom, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
+import { hearRoom, OWN_ROOM_WINDOW, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
 import { LiveStanding } from './live-standing';
 import { useNoticePlace } from './notice-place';
 
@@ -60,9 +60,10 @@ function lastCard(place: HTMLElement): number {
  * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX, even
  * with the block giving LIVE_GIVE_PX where that is enough (givesRoom), scrolls the whole column instead, as before, so
  * nothing is ever out of reach; so does a short window whose open Chat section's messages would not fit whole under the
- * block (live-stand.ts, wholeFitsUnderLive), though not one below 700 px tall, where the open panel scrolls in its own
- * room and LIVE stands (alpha.28, ui29 P4e). Positioned, both ways, so what is placed out of the flow in it (Audio's
- * lists' screen-reader status lines, select-many.tsx) is held and scrolled by what scrolls.
+ * block (live-stand.ts, wholeFitsUnderLive), though not one up to 740 px tall, where the open panel scrolls in its own
+ * room and LIVE stands (alpha.28: below 700, ui29 P4e; up to 740, the owner's "Yes, up to 740", 11 Dec 2026).
+ * Positioned, both ways, so what is placed out of the flow in it (Audio's lists' screen-reader status lines,
+ * select-many.tsx) is held and scrolled by what scrolls.
  *
  * The notices stand at its foot (alpha.21, the fit pass: floating over the column, a long one covered its controls):
  * they take their room from what scrolls, never from the LIVE block (NOTICES_MIN_PX: at most the room under it), and
@@ -124,14 +125,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const r = room.current;
     if (!c || !s || !b || !f || !r) return;
     const short = window.matchMedia(SHORT_WINDOW);
-    const compact = window.matchMedia(COMPACT_WINDOW);
+    const ownRoom = window.matchMedia(OWN_ROOM_WINDOW);
     const judge = () => {
       const parts = [...r.querySelectorAll<HTMLElement>('[data-live-whole]')];
       const fits = wholeFitsUnderLive({
         room: c.clientHeight - f.offsetHeight - b.offsetHeight,
         whole: Math.max(0, ...parts.map((part) => wholeNeeds(r, part))),
         short: short.matches,
-        compact: compact.matches,
+        ownRoom: ownRoom.matches,
       });
       if (fits === judged.current) return;
       // Where the sections were scrolled to (one of the two scrolls, the other at 0), kept as the column takes the
@@ -148,12 +149,12 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     // What the room holds (live-stand.ts).
     const unheard = hearRoom(r, judge);
     short.addEventListener('change', judge);
-    compact.addEventListener('change', judge);
+    ownRoom.addEventListener('change', judge);
     return () => {
       seen.disconnect();
       unheard();
       short.removeEventListener('change', judge);
-      compact.removeEventListener('change', judge);
+      ownRoom.removeEventListener('change', judge);
     };
   }, []);
   // The carried scroll, given to what scrolls now: run on every judgement, so one made while the room was too short
