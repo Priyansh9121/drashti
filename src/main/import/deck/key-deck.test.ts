@@ -238,7 +238,7 @@ describe('a Keynote file’s slides, read by Drashti itself', () => {
         { byClick: true, lengthMs: 1000, mediaOnly: false, repeatsMs: null, untilClickMs: null },
       ]);
       expect(slide?.deck?.media[0]).toMatchObject({
-        start: { group: 1, offsetMs: 0 },
+        start: { group: 1, offsetMs: 750 },
         enterGroup: 1,
         exitGroup: 2,
       });

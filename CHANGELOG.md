@@ -15,7 +15,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - End stream waits up to 30 s for each place's last seconds ("Finishing the recording…", Stop waiting).
 - Hall screens: a cut to a held video never goes black (the last picture stays up to 2 s); a slow screen restarts its video only if still behind 5 s later.
-- Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (a slide it cannot comes in as its picture), macOS's preview a .ppt or Keynote, keeping a Keynote's soundtrack, videos, notes, transitions and builds.
+- Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (a slide it cannot comes in as its picture), macOS's preview a .ppt or Keynote, keeping a Keynote's soundtrack, movies and sounds (each at its start), notes, transitions and builds.
 - Decks on Windows: Drashti draws a .pptx too; PowerPoint, with no window, only the slides it cannot.
 - Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and a still Morph play as PowerPoint's movie shows them; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
@@ -24,7 +24,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Each window starts with about half the code; a phone's first visit fetches about half as much.
 - Opening: the default photo's slow 2.5D push-in of itself, still under Reduce motion or Interface motion Off.
 - Mac with one display: a show screen over Drashti's window at start holds the opening (a minute at most); its sound waits on no player.
-- Words: no extra full stop after a menu name's "…" (window, manual, guides; access-setup.md section 11).
+- Words: no extra full stop after a menu name's "…" (window, manual, guides).
 - Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
 - Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden; with one display, a show screen covering Drashti's window at start can leave the opening silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.
 - Known issue: Chat QR phones, and phones not yet moved to the secure address, use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
