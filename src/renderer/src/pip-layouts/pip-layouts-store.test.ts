@@ -179,7 +179,8 @@ describe('editor requests while a draft is changing', () => {
 
   it('a save response preserves newer edits and their Undo history under the saved id', async () => {
     newPipLayoutShown();
-    const submitted = s().editing!;
+    const submitted = s().editing;
+    if (!submitted) throw new Error('Expected the new layout draft');
     let finish: ((r: PipLayoutsResult) => void) | undefined;
     vi.spyOn(window.drashti.pip, 'saveLayout').mockImplementation(
       () =>
@@ -200,7 +201,8 @@ describe('editor requests while a draft is changing', () => {
 
   it('two Save presses of one new draft create it only once', async () => {
     newPipLayoutShown();
-    const submitted = s().editing!;
+    const submitted = s().editing;
+    if (!submitted) throw new Error('Expected the new layout draft');
     let finish: ((r: PipLayoutsResult) => void) | undefined;
     const save = vi.spyOn(window.drashti.pip, 'saveLayout').mockImplementation(
       () =>

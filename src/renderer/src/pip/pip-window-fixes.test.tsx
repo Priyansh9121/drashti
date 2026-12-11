@@ -76,6 +76,6 @@ describe('PiP preview and delivery', () => {
     expect(command).toHaveBeenCalledTimes(1);
     finish?.({ ok: true, rev: 1 });
     await Promise.all([first, second]);
-    expect(command.mock.calls.map(([c]) => c.type)).toEqual(['swapPip', 'hidePip']);
+    expect(command.mock.calls.map(([c]) => (c as { type: string }).type)).toEqual(['swapPip', 'hidePip']);
   });
 });
