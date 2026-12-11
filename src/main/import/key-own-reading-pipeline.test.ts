@@ -343,7 +343,15 @@ describe('a .key’s saved media playback', () => {
         null,
         {},
       )!;
-      expect(playsOn(audio.across!, { presentationId: 'placeholder-deck', slideIndex: 1, slideCount: 2, arrangementId: null, playlist: null })).toBe(true);
+      expect(
+        playsOn(audio.across!, {
+          presentationId: 'placeholder-deck',
+          slideIndex: 1,
+          slideCount: 2,
+          arrangementId: null,
+          playlist: null,
+        }),
+      ).toBe(true);
       expect(
         acrossLayer(start, { presentationId: 'placeholder-deck', slideIndex: 1 }, 15_000, audio, {}),
       ).toBeNull();

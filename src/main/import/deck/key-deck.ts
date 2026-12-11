@@ -443,6 +443,7 @@ function mediaOf(
   size: { w: number; h: number },
   groupOf: ReadonlyMap<number, number>,
   builds: readonly { id: number; target: number }[],
+  chunks: readonly KeyBuildChunk[],
 ): PptxMedia | null {
   const { movie } = placed;
   const part = doc.file(movie, 14) ?? doc.file(movie, 22);
@@ -460,6 +461,8 @@ function mediaOf(
   const enterGroup = enter ? (groupOf.get(enter.id) ?? null) : null;
   const exitGroup = exit ? (groupOf.get(exit.id) ?? null) : null;
   const playGroup = play ? (groupOf.get(play.id) ?? null) : null;
+  const startBuild = playGroup !== null ? play : enter;
+  const offsetMs = startBuild ? (chunks.find((chunk) => chunk.build === startBuild.id)?.delayMs ?? 0) : 0;
   const poster = audio ? null : doc.file(movie, 15);
   return {
     kind: audio ? 'audio' : 'video',
@@ -487,9 +490,9 @@ function mediaOf(
     // otherwise it waits to be played (its own play button, the time bar's Play).
     start:
       playGroup !== null
-        ? { group: playGroup, offsetMs: 0 }
+        ? { group: playGroup, offsetMs }
         : protoBool(movie, 8) === true
-          ? { group: enterGroup ?? -1, offsetMs: 0 }
+          ? { group: enterGroup ?? -1, offsetMs }
           : { clicked: true },
     acrossSlides: audio && protoBool(movie, 28) === true ? 999 : null,
     hideWhenStopped: false,
@@ -587,13 +590,16 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
       return { hidden, notes: '', animated: false };
     }
     const chunks = playedBy(chunksOf(doc, slide), buildDelay);
-    slideBuilds.push(buildsOf(doc, id, slideId, chunks));
+    const played = buildsOf(doc, id, slideId, chunks);
+    slideBuilds.push(played);
     const { groups, groupOf } = groupsOf(chunks);
     const builds = protoRefs(slide, 2).flatMap((id) => {
       const target = protoRef(doc.get(id) ?? NONE, 1);
       return target === undefined ? [] : [{ id, target }];
     });
-    const media = moviesOf(doc, slide).flatMap((placed) => mediaOf(doc, placed, size, groupOf, builds) ?? []);
+    const media = moviesOf(doc, slide).flatMap(
+      (placed) => mediaOf(doc, placed, size, groupOf, builds, played?.chunks ?? []) ?? [],
+    );
     return {
       hidden,
       notes: notesOf(doc, slide),
