@@ -165,6 +165,11 @@ for (const simple of [false, true])
           const panels = [...document.querySelectorAll('[data-depth-column-content]')]
             .filter(seen)
             .map((el) => el.getBoundingClientRect());
+          // The columns' own left edge: the left column's box, not what it holds, which starts 24 px in from it where
+          // the column has the room since alpha.28 (Layout.tsx leftColumnStart; the owner, 11 Dec 2026: "the space on
+          // the left side is uneven"). The bar did not move with it.
+          const column = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect();
+          if (!column || column.width <= 0) throw new Error('The left column is drawn');
           const parts = [...b.children].filter(seen).map((el) => el.getBoundingClientRect());
           const style = getComputedStyle(b);
           // The room left in the bar (labels10: 10.9 px at 1008 on this Mac's fonts, CI Windows' Segoe UI wider):
@@ -174,7 +179,7 @@ for (const simple of [false, true])
           return {
             spare: Math.round((Math.max(0, ...gaps) - Number.parseFloat(style.columnGap)) * 10) / 10,
             panels: panels.length,
-            first: Math.min(...parts.map((r) => r.left)) - Math.min(...panels.map((r) => r.left)),
+            first: Math.min(...parts.map((r) => r.left)) - column.left,
             last: Math.max(...panels.map((r) => r.right)) - Math.max(...parts.map((r) => r.right)),
             padding: [style.paddingLeft, style.paddingRight],
           };

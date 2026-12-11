@@ -415,3 +415,99 @@ for (const size of [
     }
   });
 }
+
+/*
+ * What a tool's panel holds can arrive after it opens (OSC's state, read from the main process; Chat's messages; the
+ * inputs the system lists). H28's SOLO run (2febdac98, 1280 × 720) read OSC's panel 96 px under the tools' box 45 ms after
+ * it opened: it was brought into view as it opened, in its next frame and as its motion ended, and it had grown between.
+ * So the opened tool follows its panel's size into view (tool-accordion.ts followOpenTool) until the operator acts:
+ * here content arriving late, after its motion, too tall for the box, puts its button at the box's top with as much of
+ * the panel as the box holds; then the operator's own scroll is kept as more arrives.
+ */
+test('an opened tool stays in view with its button as its panel grows after opening, until the operator scrolls the box, at 1280 × 720', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const osc = win.getByTestId('tool-rail-osc');
+    await osc.click();
+    await expect(osc).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => (await accordion(win)).panel?.tool).toBe('osc');
+    const settled = async () => {
+      await expect
+        .poll(() =>
+          win.evaluate(
+            () =>
+              document.querySelector('[data-tool-slot]:not([hidden])')?.getAnimations({ subtree: true })
+                .length ?? -1,
+          ),
+        )
+        .toBe(0);
+      let now = JSON.stringify(await accordion(win));
+      await expect
+        .poll(async () => {
+          const last = now;
+          now = JSON.stringify(await accordion(win));
+          return now === last;
+        })
+        .toBe(true);
+      return JSON.parse(now) as Awaited<ReturnType<typeof accordion>>;
+    };
+    await settled();
+    const arrive = (px: number) =>
+      win.evaluate((height) => {
+        const slot = document.querySelector('[data-tool-slot]:not([hidden])');
+        if (!slot) throw new Error('No open panel');
+        const late = document.createElement('div');
+        late.dataset['lateContent'] = '';
+        late.style.height = `${String(height)}px`;
+        slot.append(late);
+      }, px);
+    const scrolled = () =>
+      win.evaluate(() => {
+        let box = document.querySelector('[data-tool-slot]:not([hidden])')?.parentElement ?? null;
+        while (box) {
+          if (/(auto|scroll)/u.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)
+            return box.scrollTop;
+          box = box.parentElement;
+        }
+        throw new Error('The open panel scrolls in a box');
+      });
+
+    // Late content, too tall for the box: the button at the box's top, the panel under it filling the rest.
+    await arrive(300);
+    const grown = await settled();
+    const own = grown.buttons.find((b) => b.id === 'osc');
+    if (!own || !grown.panel) throw new Error('No OSC button or panel');
+    expect(grown.panel.bottom - own.top, 'taller than the box now').toBeGreaterThan(
+      grown.view.bottom - grown.view.top,
+    );
+    expect(Math.abs(own.top - grown.view.top), 'its button at the box’s top').toBeLessThanOrEqual(0.5);
+    expect(grown.panel.top - own.bottom, 'its panel right under it').toBeLessThanOrEqual(5);
+
+    // The operator scrolls the box: theirs is kept as more arrives.
+    await win.mouse.move(
+      (grown.panel.left + grown.panel.right) / 2,
+      (grown.view.top + grown.view.bottom) / 2,
+    );
+    const before = await scrolled();
+    expect(before, 'the box scrolled down to its button').toBeGreaterThan(0);
+    await win.mouse.wheel(0, -60);
+    await expect.poll(scrolled, 'the wheel scrolls the box up').toBeLessThan(before);
+    let theirs = await scrolled();
+    await expect
+      .poll(async () => {
+        const last = theirs;
+        theirs = await scrolled();
+        return theirs === last;
+      })
+      .toBe(true);
+    await arrive(120);
+    await settled();
+    expect(await scrolled(), 'the operator’s scroll kept').toBe(theirs);
+  } finally {
+    await app.close();
+  }
+});
