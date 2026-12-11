@@ -18,9 +18,13 @@ import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
  * the opening's first move came 0.3-3 s late and it lost that much of its two seconds; on this Mac a few ms each, and
  * on a computer without a graphics chip none). Its two seconds then never share the GPU with it.
  *
- * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still (it never moves beside their
- * warm-up); the window's OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then,
- * its cap and its last step), then it moves as it would.
+ * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still; the window's
+ * OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then, its cap and its last
+ * step), then it goes on as it would.
+ *
+ * Since the owner's look at his third alpha.28 app (11 Dec ~23:54: "startup is very slow and coulnt see the photo"),
+ * these waits hold its hand-off alone: its photo is prepared at once and it moves over it at once
+ * (OpeningPlayer.tsx), and only its going into the window waits for them.
  */
 
 /** What the operator window knows as Drashti starts. */
@@ -51,7 +55,7 @@ export interface StartFacts {
 }
 
 /**
- * Whether the opening holds, black, nothing moving: until the hall's screens have drawn (OPENING_HOLD_MS at most), and
+ * Whether the opening's hand-off holds (it waits, whole, before going into the window): until the hall's screens have drawn (OPENING_HOLD_MS at most), and
  * until the window underneath has opened, its own GPU warm-up is over and its frames come on time (OPENING_START_HOLD_MS
  * at most).
  */
@@ -106,14 +110,13 @@ export function windowMayStart(f: StartFacts): boolean {
 }
 
 /**
- * Whether it may prepare its photo and sound: once the hall's screens have drawn (or their limit came), and, covered
- * from its start, once the window is on screen, so its sound is made in a window on screen (a Mac's covered window left
- * it silent: P10).
+ * Whether it may prepare its photo and sound: at once, so the photo is up as the window opens (the owner, 11 Dec
+ * ~23:54: "startup is very slow and coulnt see the photo"; it waited for the hall's screens before), and, covered from
+ * its start, once the window is on screen, so its sound is made in a window on screen (a Mac's covered window left it
+ * silent: P10).
  */
-export function openingPrepares(
-  f: Pick<StartFacts, 'screensWarming' | 'waitedOut' | 'windowUnseen'>,
-): boolean {
-  return (!f.screensWarming || f.waitedOut) && !f.windowUnseen;
+export function openingPrepares(f: Pick<StartFacts, 'windowUnseen'>): boolean {
+  return !f.windowUnseen;
 }
 
 /**

@@ -142,7 +142,7 @@ export class OpeningService {
     const gone = kept.photo !== null && picture === null ? '; its photo is no longer in Media' : '';
     this.deps.log(
       plan.defaultPhoto
-        ? `Opening: plays (the default photo${plan.motion ? ', with its push-in' : ''}${gone})`
+        ? `Opening: plays (the lamp-light reveal over the default photo${plan.motion ? ' and its push-in' : ''}${gone})`
         : plan.photo === null
           ? `Opening: plays (the lamp${gone}; the default photo’s file is missing)`
           : `Opening: plays (its photo${

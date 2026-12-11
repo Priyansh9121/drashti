@@ -227,8 +227,8 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
       setWindowUnseen(false);
     });
   }, [plan, windowUnseen]);
-  // It holds for the screens OPENING_HOLD_MS at most; not drawn by then, it plays still, so it never moves beside
-  // their warm-up (and stays still should they draw while it plays). For the window underneath, OPENING_START_HOLD_MS.
+  // Its hand-off holds for the screens OPENING_HOLD_MS at most; not drawn by then, it plays still (and stays still
+  // should they draw while it plays). For the window underneath, OPENING_START_HOLD_MS.
   // Both count from when the window is on screen (at once, unless it was covered from its start).
   useEffect(() => {
     if (!plan || windowUnseen) return;
@@ -366,7 +366,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
           plan={plan}
           still={still}
           held={held}
-          prepare={openingPrepares({ screensWarming, waitedOut, windowUnseen })}
+          prepare={openingPrepares({ windowUnseen })}
           className="absolute inset-0"
           // The window starts under its warm field, which stays until the photo is ready.
           coverWhilePreparing
