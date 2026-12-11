@@ -158,13 +158,21 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Native palette and actual CSS-resolved ring/frame paint on every named appearance and both Follow bases. */
+/**
+ * Native palette and actual CSS-resolved ring/frame paint on every named appearance and both Follow bases. The columns
+ * are Direction A's (alpha.28 UI P1, a28-ui-frame.spec.ts): full-bleed, with no edge, ground ring, rounded panel or
+ * inset of their own; the divider's line between two columns is the one line.
+ */
 async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): Promise<void> {
   const native = await win.evaluate(() => {
     const header = document.querySelector('[data-header]');
     const bar = document.querySelector('[data-zone="bar"]');
     const right = document.querySelector('[data-testid="column-right"]');
-    if (!header || !bar || !right) throw new Error('Missing real operator palette surfaces');
+    const lines = ['left', 'middle'].map((zone) =>
+      document.querySelector(`[data-zone="${zone}"] + [role="separator"] > span`),
+    );
+    if (!header || !bar || !right || lines.some((line) => !line))
+      throw new Error('Missing real operator palette surfaces');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
     Object.assign(rootProbe.style, {
@@ -217,6 +225,7 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
         header: getComputedStyle(header).backgroundColor,
         bar: getComputedStyle(bar).backgroundColor,
         columns,
+        lines: lines.map((line) => (line ? getComputedStyle(line).backgroundColor : '')),
         ring: getComputedStyle(ringProbe).backgroundColor,
         frame: getComputedStyle(ringProbe).borderTopColor,
         surface: getComputedStyle(right).backgroundColor,
@@ -241,27 +250,25 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
         column.zone === 'middle' ? appearance.zones.middle.panel : appearance.zones[column.zone]['panel-2'],
       ),
     );
-    if (appearance.base === 'light') {
-      expect(column.edgeShadow, `${appearance.name}: ${column.zone} native light edge`).toBe(
-        `${rgb(appearance.zones[column.zone].line)} 0px 0px 0px 1px inset`,
-      );
-      if (appearance.id === 'white')
-        expect(
-          computedRatio(
-            channels(rgb(appearance.zones[column.zone].line)).slice(0, 3),
-            channels(column.paint).slice(0, 3),
-          ),
-          `White: ${column.zone} crisp edge`,
-        ).toBeGreaterThanOrEqual(3);
-    }
-    expect(column.ring.content, `${appearance.name}: ${column.zone} ring exists`).not.toBe('none');
-    expect(column.ring).toMatchObject({ z: '-1', pointer: 'none', radius: '12px' });
-    expect(column.room, `${appearance.name}: ${column.zone} square inner room`).toEqual({
-      margins: ['4px', '4px', '4px', '4px'],
+    expect(column.edgeShadow, `${appearance.name}: ${column.zone} has no edge of its own`).toBe('none');
+    expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
+    expect(column.room, `${appearance.name}: ${column.zone} full-bleed square inner room`).toEqual({
+      margins: ['0px', '0px', '0px', '0px'],
       x: 'clip',
       y: 'clip',
     });
   }
+  // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
+  if (appearance.id === 'white')
+    for (const [i, line] of native.lines.entries())
+      for (const column of [native.columns[i], native.columns[i + 1]])
+        expect(
+          computedRatio(
+            composite(line, channels(column?.paint ?? '').slice(0, 3)),
+            channels(column?.paint ?? '').slice(0, 3),
+          ),
+          `White: the line between the ${native.columns[i]?.zone ?? ''} column and the next, on the ${column?.zone ?? ''}`,
+        ).toBeGreaterThanOrEqual(3);
   expect(native.surface).toBe(rgb(appearance.zones.right['panel-2']));
   const surface = channels(native.surface).slice(0, 3);
   expect(
