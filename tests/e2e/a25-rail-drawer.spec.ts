@@ -241,21 +241,19 @@ test('actual mode changes hand owned field, Help, Menu and Dialog focus to the i
     await mode('pro', 'chat');
     await expect(win.getByTestId('chat-text-box')).toHaveValue('Placeholder mode draft');
 
-    const timers = await selectLiveTool(win, 'timers');
-    await helpOn(timers);
-    await timers.getByTestId('what-is-this-timers').click();
+    // Timers is on the side again (alpha.28 UI P11, the owner's "Messages and Timers on the side"), so its ? is the
+    // operator window's and a mode change hands its focus to the incoming rail's Timers, as before alpha.27's windows.
+    await helpOn(win);
+    await selectLiveTool(win, 'timers');
+    await win.getByTestId('what-is-this-timers').click();
     await expect(
-      timers.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
+      win.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
     ).toBeFocused();
-    for (const next of ['simple', 'pro'] as const) {
-      expect(
-        await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), next),
-      ).toMatchObject({ ok: true, mode: next });
-      await expect(win.getByTestId('simple-mode')).toHaveCount(next === 'simple' ? 1 : 0);
-      await expect(timers.getByTestId('what-is-this')).toHaveCount(0);
-      await expect(timers.getByTestId('help-toggle')).toBeFocused();
-    }
-    await expect(timers.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
+    await mode('simple', 'timers');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+    await mode('pro', 'timers');
+    await expect(win.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
 
     await selectLiveTool(win, 'audio');
     await win.getByTestId('audio-add').click();
@@ -409,10 +407,10 @@ test('rail keys keep Space as real Next and a running timer survives body switch
       expect(await controls()).toEqual(liveWithTimer);
       expect(await state()).toEqual(running);
     }
-    // A press on the mark is a press on its button: Timers opens (its own window, alpha.27).
+    // A press on the mark is a press on its button: Timers opens, on the side again (alpha.28 UI P11; alpha.27 opened
+    // it in its own window), its timer still running there.
     await status.click();
-    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'false');
-    await expect(win.getByTestId('timer-row')).toHaveCount(0);
+    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'true');
     await expect(
       timers
         .getByTestId('timer-row')
