@@ -433,7 +433,8 @@ describe('AppearanceService', () => {
   it('draws every built-in appearance in Depth: no named look reaches the flat path', () => {
     // targets-24.spec.ts covers named Black in Depth for this reason; the flat path is the test above's alone.
     const failures: string[] = [];
-    expect(BUILT_IN).toHaveLength(68);
+    // 68, and White's eight colour combos (alpha.28).
+    expect(BUILT_IN).toHaveLength(76);
     const flat = BUILT_IN.filter((a) => !depthFor(a, (message) => failures.push(message)).depth).map(
       (a) => a.id,
     );

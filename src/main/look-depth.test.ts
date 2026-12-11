@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
-import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
+import { BLACK, BUILT_IN, onOwnGround, WHITE } from '../shared/appearance/appearances';
 import { deriveAppearance } from '../shared/appearance/derive';
 import { oklchToHex } from '../shared/appearance/oklch';
 import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
@@ -388,7 +388,7 @@ describe('B · Depth: styles/look-depth.css', () => {
     for (const name of names) expect(root[name], `${name}: declared invalid default`).toBe('initial');
     for (const a of PALETTES) {
       const emitted = depthStateVars(a);
-      if (a === BLACK || a === WHITE)
+      if (onOwnGround(a))
         expect(
           emitted,
           `${a.name}: clear every prior inline state and retain exact legacy fallbacks`,
@@ -674,7 +674,8 @@ describe('B · Depth: styles/look-depth.css', () => {
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
-    expect(BUILT_IN).toHaveLength(68);
+    // 68, and White's eight colour combos (alpha.28).
+    expect(BUILT_IN).toHaveLength(76);
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
     expect(CUSTOM_CANDIDATES).toHaveLength(24);
     for (const base of ['dark', 'light'] as const)
@@ -746,8 +747,8 @@ describe('B · Depth: styles/look-depth.css', () => {
             contrastRatio(a.zones[zone].field, zones[zone][surface]),
             `${zone} ${surface}: control edge`,
           ).toBeGreaterThanOrEqual(3);
-        if (a.id === WHITE.id) {
-          // One exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
+        if (onOwnGround(a) && a.base === 'light') {
+          // White and its colour combos (alpha.28): one exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
           // and the rose-ivory #fdf9f9 before it, pure #FFFFFF before them).
           expect(ground).toBe('#f3eee3');
           expect(luminance(ground)).toBe(luminance('#f3eee3'));
@@ -797,7 +798,7 @@ describe('B · Depth: styles/look-depth.css', () => {
           // The live row: its tint over its own surface (--state-live-base, in place of SlideRow.tsx's bg-panel-3).
           live: drawn('var(--state-live-tint)', variables, drawn('var(--state-live-base)', variables, '')),
         };
-        if (a === BLACK || a === WHITE) {
+        if (onOwnGround(a)) {
           const colours = { ...a.colours, ...a.zones[zone], ...zones[zone] };
           expect(places, `${a.name}: ${zone} keeps every original fallback paint`).toEqual({
             rest: base === 'dark' ? colours['panel-3'] : over(colours.fg, 0.1, colours['panel-3']),
@@ -857,14 +858,14 @@ describe('B · Depth: styles/look-depth.css', () => {
         hover: drawn('var(--state-hover)', onRow, row),
         press: drawn('var(--state-press)', onRow, row),
       };
-      if (a === BLACK) {
+      if (onOwnGround(a) && a.base === 'dark') {
         const colours = { ...a.colours, ...a.zones.right, ...zones.right };
         expect(pill, 'Black’s section pills keep their original fallback paints').toEqual({
           rest: over(colours.fg, 0.03, colours['panel-3']),
           hover: colours['panel-3'],
           press: colours.ink,
         });
-      } else if (a === WHITE) {
+      } else if (onOwnGround(a)) {
         const colours = { ...a.colours, ...a.zones.right, ...zones.right };
         expect(pill, 'White’s section pills keep their original fallback paints').toEqual({
           rest: over(colours.fg, 0.1, colours['panel-3']),

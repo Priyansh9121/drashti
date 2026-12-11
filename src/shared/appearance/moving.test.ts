@@ -4,8 +4,10 @@ import {
   APPEARANCE_FAMILIES,
   BLACK,
   BUILT_IN,
+  COMBO_FAMILY,
   HEADER_MOTIONS,
   MOTION_KINDS,
+  onOwnGround,
   WHITE,
   familyOf,
 } from './appearances';
@@ -103,11 +105,20 @@ describe('the live appearances (Q60-45: the 28 marked live move)', () => {
   it('each appearance is one entry: its family, its moving touch and its zones’ tints are its own', () => {
     for (const a of BUILT_IN) {
       expect(APPEARANCE_FAMILIES, a.name).toContain(familyOf(a));
-      const plain = a.id === BLACK.id || a.id === WHITE.id;
-      expect(a.tints === undefined, a.name).toBe(plain);
+      // Black, White and their colour combos (alpha.28): no tinted zones, their base's own ground.
+      expect(a.tints === undefined, a.name).toBe(onOwnGround(a));
+      expect(a.moving === undefined || !onOwnGround(a), a.name).toBe(true);
     }
-    // The families in the window's order: Plain and Flags first, and each family's together.
+    // The families in the window's order: Plain, the colour combos and Flags first, and each family's together.
     const order = BUILT_IN.map(familyOf);
-    expect(order.slice(0, 4)).toEqual(['Plain', 'Plain', 'Flags', 'Flags']);
+    const combos = order.filter((f) => f === COMBO_FAMILY).length;
+    expect(combos).toBe(8);
+    expect(order.slice(0, 2 + combos + 2)).toEqual([
+      'Plain',
+      'Plain',
+      ...Array<string>(combos).fill(COMBO_FAMILY),
+      'Flags',
+      'Flags',
+    ]);
   });
 });

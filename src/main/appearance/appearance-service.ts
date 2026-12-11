@@ -7,7 +7,13 @@ import type {
 } from '../../shared/appearance/appearances';
 import { randomBytes } from 'node:crypto';
 import { availableParallelism } from 'node:os';
-import { BUILT_IN, FOLLOW, followed, INTERFACE_MOTIONS } from '../../shared/appearance/appearances';
+import {
+  BUILT_IN,
+  FOLLOW,
+  followed,
+  INTERFACE_MOTIONS,
+  onOwnGround,
+} from '../../shared/appearance/appearances';
 import {
   checkAccent,
   deriveAppearance,
@@ -104,7 +110,8 @@ const ratioOfLuminances = (left: number, right: number) =>
  * previous palette's inline values, since drawing an appearance writes the variables present in its payload.
  */
 export function depthStateVars(a: Appearance): Readonly<Record<string, string>> {
-  if (a.id === 'black' || a.id === 'white') return LEGACY_DEPTH_VARS;
+  // Black, White and their colour combos: their base's own ground, painted by the original formulas.
+  if (onOwnGround(a)) return LEGACY_DEPTH_VARS;
   const inputs = [
     { scope: 'window', palette: a.colours, column: a.colours.panel },
     { scope: 'left', palette: a.zones.left, column: a.zones.left['panel-2'] },

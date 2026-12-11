@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { BUILT_IN, FOLLOW } from '../../shared/appearance/appearances';
+import { BUILT_IN, FOLLOW, onOwnGround } from '../../shared/appearance/appearances';
 import { drawAppearance, type AppearanceRoot } from '../../shared/appearance/draw';
 import { AppearanceService } from './appearance-service';
 
@@ -48,7 +48,8 @@ it.each([
 ])(
   'switching a coloured palette to $choice ($shown) resets the same real page to legacy states',
   ({ choice, dark, shown }) => {
-    const named = BUILT_IN.find((a) => a.id !== 'black' && a.id !== 'white');
+    // A coloured one: not Black, White or one of their colour combos (alpha.28), which keep their legacy paints.
+    const named = BUILT_IN.find((a) => !onOwnGround(a));
     if (!named) throw new Error('Missing named coloured appearance');
     for (const from of ['named', 'custom'] as const) {
       const service = new AppearanceService({ userData: fresh(), say: () => undefined, startIn: named.id });

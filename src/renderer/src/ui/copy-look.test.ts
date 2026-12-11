@@ -14,7 +14,13 @@ import { copyCanvases, FRAME_DROPS, inCopy, LOOK_KEYS, sharedCorners } from './m
 
 describe('a leaving copy’s host carries what the window’s looks key on', () => {
   it('B · Depth’s, its base, and the buttons’ keys hidden while Help is off', () => {
-    expect([...LOOK_KEYS].sort()).toEqual(['data-base', 'data-keys-hidden', 'data-window-look']);
+    // The colour combos' details key on the appearance itself (alpha.28, styles/looks-combos.css).
+    expect([...LOOK_KEYS].sort()).toEqual([
+      'data-appearance',
+      'data-base',
+      'data-keys-hidden',
+      'data-window-look',
+    ]);
   });
 });
 
