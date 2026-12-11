@@ -1,7 +1,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { DeckMotion, DeckSlide } from '../../../shared/deck';
-import { morphPairs } from '../../../shared/deck-morph';
+import { morphPairsExact } from '../../../shared/deck-morph';
 import { deckElementTargets } from '../../../shared/deck-motion';
 import { deckMediaIds, deckSlideSchema, mapDeckMedia } from '../../../shared/deck-schema';
 import type { ImportIssue } from '../../../shared/import';
@@ -97,7 +97,7 @@ export async function prepareNativePptx(
     if (transition?.native?.transition.deckEffect === 'morph') {
       const before = indices[indices.indexOf(page.sourceIndex) - 1];
       const previous = editable.slides.find((p) => p.sourceIndex === before);
-      if (before !== undefined && (!previous || morphPairs(previous.elements, page.elements).length > 0))
+      if (before !== undefined && (!previous || !morphPairsExact(previous.elements, page.elements)))
         motion.approximate = true;
     }
     // A source that reports visual animation with no readable timing can keep its baked playback.

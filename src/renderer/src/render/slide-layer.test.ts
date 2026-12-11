@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { morphCurves, morphLayers } from '../../../shared/deck-morph';
+import { morphLayers, morphMove } from '../../../shared/deck-morph';
 import type { ShapeElement } from '../../../shared/model';
 import type { DeckNativeTransition } from '../../../shared/deck-transition';
 import type { SlideLayer } from '../../../shared/engine/state';
@@ -879,8 +879,8 @@ describe('a deck’s own Morph on a screen (alpha.28): the going slide above unt
     const how = { ...deckPaint(native), morphPairs: [{ from: rect('a', 100, 0), to: rect('A', 900, 30) }] };
     paintLayers(els, how, 0.5);
     expect([going.shape.style.filter, coming.shape.style.filter]).toEqual(['opacity(0)', 'opacity(0)']);
-    // Paired shapes move on the backgrounds' curve until run 8's movie measures their own.
-    const t = morphCurves(0.5).background;
+    // Paired shapes move on PowerPoint's own curve (run 8's movie).
+    const t = morphMove(0.5);
     expect(comingCopy.style.filter).toBe(`opacity(${String(Math.round(t * 10000) / 10000)})`);
     expect(goingCopy.style.rotate).toBe(`${String(30 * t)}deg`);
     paintLayers(els, { ...deckPaint(native), kind: null, native: undefined }, 0);

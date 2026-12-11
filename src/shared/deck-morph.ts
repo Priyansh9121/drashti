@@ -283,3 +283,13 @@ export function morphCopyPlace(
     scale: `${String(sx)} ${String(sy)}`,
   };
 }
+
+/** Red (alpha.28): not yet (today's: the backgrounds' curve). */
+export function morphMove(progress: number): number {
+  return morphCurves(progress).background;
+}
+
+/** Red (alpha.28): not yet (today's: no pair is exact). */
+export function morphPairsExact(from: readonly SlideElement[], to: readonly SlideElement[]): boolean {
+  return morphPairs(from, to).length === 0;
+}

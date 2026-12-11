@@ -5,6 +5,8 @@ import {
   MORPH_TO,
   morphCopies,
   morphCopyPlace,
+  morphMove,
+  morphPairsExact,
   morphColor,
   morphCurves,
   morphElement,
@@ -291,5 +293,167 @@ describe('a paired shape’s two copies, drawn above both slides while the Morph
       { ...from[0], id: `a${MORPH_FROM}`, rotation: 0 },
       { ...to[1], id: `A${MORPH_TO}`, rotation: 0 },
     ]);
+  });
+});
+
+/*
+ * Run 8 (the owner's PowerPoint movie, 11 Dec 2026: assister/s59-notes/reports/import28/owner-run8.md), slides 7 and 8:
+ * a red rectangle moved, grown and turned 30° by a 2 s Morph, then moved back, shrunk, unturned and made yellow. Each
+ * frame's centre, long and short side (px) and turn (degrees), measured from its coverage
+ * (reports/import28/tools/morph/moving.py), at p from the motion's own start in the movie (its timeline runs late of
+ * the deck's by 0.3–0.45 s, the same for every frame of one transition). Each shape's centre at rest is where the movie
+ * draws it (PowerPoint puts a resting rectangle up to half a pixel off its box, on whole pixels: a still shows the same),
+ * its size and turn the deck's own (in pixels of the 1920 x 1080 movie). Every frame must be met within the fidelity
+ * bar: centre 0.5 px, size 1 px, 1°. Slide 8 was not used to make the curve: it is the curve's own check.
+ */
+const RUN8: {
+  slide: number;
+  from: number[];
+  to: number[];
+  frames: number[][];
+}[] = [
+  {
+    slide: 7,
+    from: [288, 230.9, 288, 172.8, 0],
+    to: [1440.38, 749.19, 576, 345.6, 30],
+    frames: [
+      [0.02, 291.56, 232.41, 288.66, 173.27, 0.09],
+      [0.053, 313.42, 242.17, 294.32, 176.79, 0.63],
+      [0.086, 353.18, 260.01, 304.2, 182.69, 1.68],
+      [0.119, 406.03, 283.79, 317.37, 190.62, 3.07],
+      [0.152, 468.22, 311.75, 332.88, 199.87, 4.68],
+      [0.185, 536.5, 342.48, 349.93, 210.12, 6.47],
+      [0.218, 608.09, 374.68, 367.86, 220.84, 8.32],
+      [0.251, 680.86, 407.42, 386.01, 231.77, 10.22],
+      [0.284, 753.1, 439.9, 404.06, 242.58, 12.09],
+      [0.317, 823.42, 471.55, 421.64, 253.11, 13.93],
+      [0.35, 890.89, 501.91, 438.53, 263.21, 15.69],
+      [0.383, 954.84, 530.67, 454.46, 272.79, 17.36],
+      [0.416, 1014.74, 557.61, 469.46, 281.78, 18.92],
+      [0.449, 1070.33, 582.64, 483.38, 290.09, 20.36],
+      [0.482, 1121.49, 605.66, 496.17, 297.77, 21.69],
+      [0.515, 1168.15, 626.65, 507.81, 304.72, 22.91],
+      [0.548, 1210.36, 645.64, 518.37, 311.04, 24.01],
+      [0.581, 1248.25, 662.7, 527.84, 316.7, 25.0],
+      [0.614, 1281.97, 677.88, 536.27, 321.75, 25.87],
+      [0.647, 1311.74, 691.29, 543.69, 326.21, 26.65],
+      [0.68, 1337.75, 703.0, 550.2, 330.1, 27.33],
+      [0.713, 1360.24, 713.11, 555.81, 333.48, 27.91],
+      [0.746, 1379.42, 721.75, 560.59, 336.34, 28.42],
+      [0.779, 1395.54, 729.01, 564.67, 338.76, 28.83],
+      [0.812, 1408.8, 734.97, 567.94, 340.73, 29.18],
+      [0.845, 1419.45, 739.76, 570.62, 342.32, 29.46],
+      [0.878, 1427.67, 743.47, 572.68, 343.57, 29.67],
+      [0.911, 1433.7, 746.18, 574.22, 344.47, 29.83],
+      [0.944, 1437.7, 747.97, 575.17, 345.05, 29.93],
+      [0.977, 1439.84, 748.96, 575.72, 345.41, 29.98],
+    ],
+  },
+  {
+    slide: 8,
+    from: [1440.38, 749.19, 576, 345.6, 30],
+    to: [864.01, 374.63, 288, 172.8, 0],
+    frames: [
+      [0.02, 1438.9, 748.21, 575.07, 344.98, 29.92],
+      [0.053, 1427.86, 741.02, 569.61, 341.77, 29.34],
+      [0.086, 1407.92, 728.07, 559.86, 335.89, 28.31],
+      [0.119, 1381.54, 710.91, 546.47, 327.89, 26.93],
+      [0.152, 1350.42, 690.63, 530.97, 318.61, 25.32],
+      [0.185, 1316.26, 668.42, 513.87, 308.39, 23.54],
+      [0.218, 1280.43, 645.12, 496.0, 297.68, 21.68],
+      [0.251, 1244.01, 621.45, 477.77, 286.78, 19.78],
+      [0.284, 1207.87, 597.96, 459.73, 275.96, 17.9],
+      [0.317, 1172.66, 575.07, 442.18, 265.44, 16.07],
+      [0.35, 1138.9, 553.13, 425.3, 255.34, 14.31],
+      [0.383, 1106.93, 532.34, 409.31, 245.75, 12.65],
+      [0.416, 1076.95, 512.86, 394.38, 236.79, 11.08],
+      [0.449, 1049.14, 494.79, 380.46, 228.46, 9.64],
+      [0.482, 1023.55, 478.17, 367.65, 220.77, 8.3],
+      [0.515, 1000.22, 463.01, 356.01, 213.79, 7.09],
+      [0.548, 979.11, 449.29, 345.44, 207.48, 5.99],
+      [0.581, 960.13, 436.96, 335.99, 201.79, 5.0],
+      [0.614, 943.26, 426.0, 327.57, 196.74, 4.12],
+      [0.647, 928.39, 416.32, 320.13, 192.28, 3.35],
+      [0.68, 915.36, 407.87, 313.62, 188.37, 2.67],
+      [0.713, 904.12, 400.56, 307.98, 185.01, 2.09],
+      [0.746, 894.52, 394.33, 303.19, 182.1, 1.6],
+      [0.779, 886.48, 389.09, 299.15, 179.67, 1.17],
+      [0.812, 879.83, 384.78, 295.84, 177.7, 0.83],
+      [0.845, 874.55, 381.32, 293.23, 176.09, 0.57],
+      [0.878, 870.37, 378.64, 291.13, 174.85, 0.33],
+      [0.911, 867.36, 376.67, 289.64, 173.98, 0.17],
+      [0.944, 865.39, 375.36, 288.62, 173.31, 0.07],
+      [0.977, 864.24, 374.69, 288.07, 173.07, 0.02],
+    ],
+  },
+];
+
+describe('a paired shape moves as PowerPoint’s own movie shows it (run 8, alpha.28)', () => {
+  const rect = (id: string, [cx, cy, w, h, turn]: number[]): ShapeElement => ({
+    ...shape(id, { frame: box(cx - w / 2, cy - h / 2, w, h) }),
+    rotation: turn,
+  });
+  it.each(RUN8)(
+    'slide $slide: centre within 0.5 px, sides within 1 px, turn within 1° on every frame',
+    (run) => {
+      const from = rect('a', run.from);
+      const to = rect('A', run.to);
+      for (const [p, cx, cy, w, h, turn] of run.frames) {
+        const at = morphElement(from, to, morphMove(p));
+        const centre = Math.hypot(
+          at.frame.x + at.frame.width / 2 - cx,
+          at.frame.y + at.frame.height / 2 - cy,
+        );
+        expect({ p, centre: centre <= 0.5 }).toEqual({ p, centre: true });
+        expect({ p, w: Math.abs(at.frame.width - w) <= 1, h: Math.abs(at.frame.height - h) <= 1 }).toEqual({
+          p,
+          w: true,
+          h: true,
+        });
+        expect({ p, turn: Math.abs((at.rotation ?? 0) - turn) <= 1 }).toEqual({ p, turn: true });
+      }
+    },
+  );
+
+  it('runs from nothing to whole, never back', () => {
+    expect([morphMove(0), morphMove(1), morphMove(-0.5), morphMove(1.5)]).toEqual([0, 1, 0, 1]);
+    for (let i = 1; i <= 200; i++)
+      expect(morphMove(i / 200)).toBeGreaterThanOrEqual(morphMove((i - 1) / 200));
+  });
+});
+
+it('a "!!" shape renamed on the next slide is not paired, though nothing else changed (run 8, slide 14)', () => {
+  // The owner's movie: "!!box" fades out where it was and "box" fades in, the same rectangle, colour, size and turn.
+  const going = shape('a', { name: '!!box', frame: box(1152, 576, 576, 432), rotation: 45, fill: '#ffc000' });
+  const coming = shape('A', { name: 'box', frame: box(144, 144, 576, 432), rotation: 45, fill: '#ffc000' });
+  expect(morphPairs([going], [coming])).toEqual([]);
+});
+
+describe('which Morph pairs Drashti draws as PowerPoint does (alpha.28)', () => {
+  const plain = (id: string, more: Partial<ShapeElement> = {}) => shape(id, more);
+  it('plain filled rectangles and ellipses, wherever they go, however big, turned or coloured: exact', () => {
+    expect(
+      morphPairsExact(
+        [plain('a', { frame: box(10, 10) }), plain('e', { shape: 'ellipse' })],
+        [
+          plain('A', { frame: box(500, 300, 300, 200), rotation: 30, fill: '#ffff38' }),
+          plain('E', { shape: 'ellipse', frame: box(9, 9, 40, 90) }),
+        ],
+      ),
+    ).toBe(true);
+    // No pair at all: nothing moves.
+    expect(morphPairsExact([plain('a')], [text('b', 'words')])).toBe(true);
+  });
+  it('an outline, a gradient, rounded corners, see-through, a flip or words: not yet measured, so not exact', () => {
+    const outline = { color: '#000000', width: 2 } as unknown as ShapeElement['outline'];
+    for (const more of [
+      { outline },
+      { gradient: { kind: 'linear' } as unknown as ShapeElement['gradient'] },
+      { cornerRadius: 8 },
+      { opacity: 0.5 },
+      { flipX: true },
+    ] satisfies Partial<ShapeElement>[])
+      expect(morphPairsExact([plain('a')], [plain('A', { ...more, frame: box(200, 100) })])).toBe(false);
+    expect(morphPairsExact([text('a', 'same')], [text('A', 'same', { frame: box(300, 300) })])).toBe(false);
   });
 });

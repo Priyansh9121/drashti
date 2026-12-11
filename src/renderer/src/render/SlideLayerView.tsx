@@ -2,7 +2,7 @@ import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nativeDeckMotion } from '../../../shared/deck';
-import { morphCopies, morphCurves, morphLayers, morphPairs } from '../../../shared/deck-morph';
+import { morphCopies, morphLayers, morphMove, morphPairs } from '../../../shared/deck-morph';
 import { type DeckNativeTransition, isDeckNativeTransition } from '../../../shared/deck-transition';
 import type { EngineState, SlideLayer } from '../../../shared/engine/state';
 import { languageView } from '../../../shared/language-view';
@@ -381,14 +381,13 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
   // A deck's own Morph alone (alpha.28): what each part of the two slides shows (render/morph-paint.ts), the going
   // slide above until the quiet middle (Uncover's above throughout); whatever it painted put back after.
   const morph = frame && native?.deckEffect === 'morph' && !native.over ? morphLayers(p) : null;
-  // Its paired shapes hidden on both slides, their copies moving above both (until run 8's movie measures their own
-  // curve, on the backgrounds').
+  // Its paired shapes hidden on both slides, their copies moving above both on PowerPoint's own curve (run 8).
   const pairs = morph ? (how.morphPairs ?? []) : [];
   paintMorph(els, morph, {
     in: new Set(pairs.map((pair) => pair.to.id)),
     out: new Set(pairs.map((pair) => pair.from.id)),
   });
-  paintMorphPairs(els.pairs ?? null, pairs, morph ? morphCurves(p).background : null);
+  paintMorphPairs(els.pairs ?? null, pairs, morph ? morphMove(p) : null);
   if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
   if (els.black) els.black.style.opacity = frame ? String(frame.black) : '0';
   const move = kind === null ? null : how.move;
