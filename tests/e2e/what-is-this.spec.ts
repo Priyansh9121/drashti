@@ -132,24 +132,20 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     await dialog.getByRole('button', { name: close }).click();
     await expect(dialog).toHaveCount(0);
   }
-  // Picture in Picture's ? on Simple Mode's chosen section's heading (Pro Mode has no Picture in Picture tool since the
-  // owner's "only keep on top"), then Pro Mode again.
-  expect(
-    await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
-    ),
-  ).toMatchObject({ ok: true });
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-  await expect(win.getByTestId('simple-mode')).toBeVisible();
-  for (const tool of SIMPLE_ONLY_LIVE_TOOLS) {
-    await selectLiveTool(win, tool.id);
-    await expect(win.getByTestId(`what-is-this-${tool.help}`), `${tool.name}: its section's ?`).toBeVisible();
-    coveredTopics.add(tool.help);
-  }
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
-  await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+  // Picture in Picture's ? was on Pro Mode's panel heading. Since the owner's "only keep on top" (11 Dec 2026) Pro Mode
+  // has no such panel and Simple Mode shows no ? (WhatIsThis.tsx), so its topic has no ? anywhere: listed for the owner
+  // (reports/ui29/HANDOVER-owner-tools.md). Soft, so the rest of this test still runs; the test stays failed until the
+  // topic has its ? again.
+  for (const tool of SIMPLE_ONLY_LIVE_TOOLS)
+    expect
+      .soft(
+        await win.getByTestId(`what-is-this-${tool.help}`).count(),
+        `${tool.name}: its ? somewhere in the window`,
+      )
+      .toBe(1);
+  const simpleOnly = new Set<string>(SIMPLE_ONLY_LIVE_TOOLS.map((tool) => tool.help));
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
-    expectedTopics,
+    expectedTopics.filter((id) => !simpleOnly.has(id)),
   );
   // Restore the original Library-open base for the panel card and accessibility checks that follow.
   await openLibrary(win);
