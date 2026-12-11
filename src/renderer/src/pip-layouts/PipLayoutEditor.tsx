@@ -254,7 +254,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
       }}
       closeLabel="Close Picture in Picture layouts"
       testId="pip-layout-editor"
-      bodyClassName="flex gap-4 overflow-hidden"
+      bodyClassName="flex gap-4 overflow-hidden [&_:focus-visible]:-outline-offset-2"
       footer={
         <>
           <div className="mr-auto flex min-w-0 flex-1 items-center gap-2" data-testid="pip-layout-undo-line">
