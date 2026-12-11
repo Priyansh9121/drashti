@@ -1,8 +1,7 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
-import { editorClosed, openEditor } from './tool-window';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -153,24 +152,16 @@ for (const size of [
  */
 
 /** A placeholder timer, made and started in the Timers tool. */
-async function startTimer(app: ElectronApplication, win: Page) {
+async function startTimer(win: Page) {
   const toolPage = await selectLiveTool(win, 'timers');
   const timers = toolPage.getByTestId('timers');
-  const editor = await openEditor(
-    app,
-    timers.getByRole('button', { name: 'New timer', exact: true }),
-    'timers',
-  );
-  const form = editor.getByTestId('timer-form');
+  await timers.getByRole('button', { name: 'New timer', exact: true }).click();
+  const form = timers.getByTestId('timer-form');
   await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
   await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await editorClosed(app, 'timers');
   const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
-  const start = row.getByRole('button', { name: 'Start', exact: true });
-  // Complete the pointer's scroll before measuring status changes, so only starting the timer is compared.
-  await start.evaluate((button) => button.scrollIntoView({ block: 'center', inline: 'nearest' }));
-  return () => start.click();
+  return () => row.getByRole('button', { name: 'Start', exact: true }).click();
 }
 
 for (const size of [
@@ -190,7 +181,7 @@ for (const size of [
       await expect(win.getByRole('group', { name: 'Running tools' })).toHaveCount(0);
       await expect(tools.locator('[data-tool-status]')).toHaveCount(0);
 
-      const start = await startTimer(app, win);
+      const start = await startTimer(win);
       const boxes = () =>
         tools.evaluate((bar) =>
           [bar, ...bar.querySelectorAll('button'), document.querySelector('[data-testid="tool-drawer"]')].map(
