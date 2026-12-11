@@ -164,6 +164,11 @@ describe('motion in the interface is tokens', () => {
       join('operator', 'RecoveryBanner.tsx'),
       join('operator', 'StartHere.tsx'),
       join('setup', 'Welcome.tsx'),
+      // alpha.28 pipgaps (beb6f071d), after the owner's "remove picture in picture from right side. only keep on top."
+      // (11 Dec 2026 ~18:27): Picture in Picture's window is its panel now, so its ? is in that window's header, and
+      // its card arrives as every ? card does (help/WhatIsThis.tsx's 'pop', once, on a press). Its page is one of the
+      // preload's own windows (checked below), so Off and reduced motion stop it there as in the operator window.
+      join('pip', 'PipAsk.tsx'),
     ]);
     const ONE_AFTER_ANOTHER = new Set([join('operator', 'StartHere.tsx'), join('setup', 'Welcome.tsx')]);
     // Lively (Session 40), Priyansh's choice beside Calm: a playlist's cards just opened arrive one after another,
@@ -191,6 +196,11 @@ describe('motion in the interface is tokens', () => {
       if (at === join('ui', 'Tabs.tsx')) tabsArrive.push(text.includes('data-lively='));
     }
     expect(arriving).toEqual([]);
+    const preload = readFileSync(join(__dirname, '..', 'preload', 'index.ts'), 'utf8');
+    const ownWindows = /const OWN_WINDOWS[^=]*=\s*\[([^\]]*)\]/u.exec(preload)?.[1] ?? '';
+    expect(ownWindows, 'the preload draws the interface motion in the Picture in Picture window').toContain(
+      "'pip'",
+    );
     expect(staggered).toEqual([]);
     expect(lively).toEqual([]);
     expect(folding).toEqual([]);
