@@ -26,7 +26,12 @@ describe('the Gujarati name in the top bar (alpha.28, Signature 3)', () => {
 
   it('Black and White: the brand’s maroon behind its gold, the dark one’s and the light one’s', () => {
     expect(wordmarkColours(BLACK)).toEqual({ name: BRAND.maroon.dark, rule: BRAND.gold.dark });
-    expect(wordmarkColours(WHITE)).toEqual({ name: BRAND.maroon.light, rule: BRAND.gold.light });
+    // On White's cream (alpha.28, the owner's “I want white like this colour”) the light gold is 2.4:1: the rule
+    // takes the top bar's control edge, as on any look where the gold does not read.
+    expect(wordmarkColours(WHITE)).toEqual({
+      name: BRAND.maroon.light,
+      rule: WHITE.decoration['header-field'],
+    });
   });
 
   it.each(BUILT_IN.map((a) => [a.name, a] as const))(

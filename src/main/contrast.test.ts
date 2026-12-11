@@ -14,6 +14,7 @@ import {
   AMBER_BEFORE,
   APPEARANCE_FAMILIES,
   familyOf,
+  LIGHT_FAMILY_SIGNALS,
   plainDecoration,
   WHITE,
   withAmberFallback,
@@ -213,13 +214,21 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     });
   });
 
-  it('White is one exact ground (QA25-LIVELOOKS-1; Signature 3’s rose-ivory #fdf9f9 since alpha.28), stays plain and keeps the panel words at 10–13:1', () => {
+  it('White is one exact ground (QA25-LIVELOOKS-1; the owner’s cream #e8e0cc since alpha.28 (11 Dec: “I want white like this colour”)), stays plain and keeps the panel words at 10–13:1', () => {
     expect(WHITE.decoration).toEqual(plainDecoration(WHITE.colours));
     for (const token of ['ink', 'panel', 'panel-2', 'panel-3'] as const)
-      expect(WHITE.colours[token], token).toBe('#fdf9f9');
+      expect(WHITE.colours[token], token).toBe('#e8e0cc');
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeGreaterThanOrEqual(WORDS_AIM.least);
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeLessThanOrEqual(WORDS_AIM.most);
-    expect(hexToOklch(WHITE.colours.panel).c).toBeLessThan(0.01);
+    // Its edges and words in the paper's own hue, barely tinted (neutral on the rose-ivory and pure white before).
+    const paper = hexToOklch('#e8e0cc').h;
+    for (const token of ['line', 'line-strong', 'field', 'fg', 'muted', 'faint'] as const) {
+      const step = hexToOklch(WHITE.colours[token]);
+      expect(Math.abs(step.h - paper), `${token}: the paper's hue`).toBeLessThan(5);
+      expect(step.c, `${token}: barely tinted`).toBeLessThan(0.02);
+    }
+    // On paper this deep, the paper looks' dark bhagwa and darker kesar (LIGHT_STATES's would be 2.4:1).
+    expect(WHITE.colours).toMatchObject(LIGHT_FAMILY_SIGNALS);
   });
 
   it('Black and White draw no gradient and no band, and every zone their own surfaces', () => {
@@ -535,12 +544,12 @@ describe('colour difference (CIEDE2000)', () => {
 
 describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)', () => {
   it.each(BUILT_IN.filter((a) => a.id !== BLACK.id).map((a) => [a.name, a] as const))(
-    '%s: every panel a deep tint, soft paper or White’s one exact ground (Signature 3’s rose-ivory since alpha.28), and the words on it at 10–13:1',
+    '%s: every panel a deep tint, soft paper or White’s one exact ground (the owner’s cream since alpha.28), and the words on it at 10–13:1',
     (_name, a) => {
       const panels = [a.colours.panel, ...ZONES.map((z) => a.zones[z].panel)];
       const white = luminance(WHITE.colours.panel);
       const [lo, hi] = a.id === WHITE.id ? [white, white] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
-      if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#fdf9f9');
+      if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#e8e0cc');
       for (const p of panels) {
         expect(luminance(p), `${a.name} panel ${p}`).toBeGreaterThanOrEqual(lo);
         expect(luminance(p), `${a.name} panel ${p}`).toBeLessThanOrEqual(hi);

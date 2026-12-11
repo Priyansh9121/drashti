@@ -27,7 +27,8 @@ describe('Next’s flame (alpha.28, Signature 3)', () => {
 
   it('Black and White: a bhagwa inside Next, measured', () => {
     expect(nextFlame(BLACK)).toBe('#7a3100');
-    expect(nextFlame(WHITE)).toBe('#df7212');
+    // White's own next is the paper looks' dark bhagwa since its cream (alpha.28), too dark on Next's fill: the first shade.
+    expect(nextFlame(WHITE)).toBe('#f9901f');
   });
 
   it.each(BUILT_IN.map((a) => [a.name, a] as const))(

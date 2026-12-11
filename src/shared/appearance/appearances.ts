@@ -357,7 +357,7 @@ export const LIGHT_STATES = {
 /**
  * The light families' signals under option A (alpha.28, P12): on soft paper a bhagwa or kesar mark at 3:1 is dark,
  * so the marks are dark shades of their hues and the fills carry the hues. One's own light appearance takes them
- * too (derive.ts): its palest panels need a darker next than White's.
+ * too (derive.ts): its palest panels need a darker next than LIGHT_STATES's. So does White since its cream.
  */
 export const LIGHT_FAMILY_SIGNALS = {
   next: '#7a3100',
@@ -436,29 +436,38 @@ export const BLACK: Appearance = {
 };
 
 const WHITE_COLOURS: Colours = {
-  ink: '#fdf9f9',
-  panel: '#fdf9f9',
-  'panel-2': '#fdf9f9',
-  'panel-3': '#fdf9f9',
-  line: '#8f8688',
-  'line-strong': '#746b6d',
-  field: '#7f7679',
-  fg: '#3f3639',
-  muted: '#4c4345',
-  faint: '#605759',
-  accent: '#1b47c9',
+  ink: '#e8e0cc',
+  panel: '#e8e0cc',
+  'panel-2': '#e8e0cc',
+  'panel-3': '#e8e0cc',
+  line: '#7b776e',
+  'line-strong': '#615d55',
+  field: '#6c685f',
+  fg: '#2b2820',
+  muted: '#39362f',
+  faint: '#4e4a42',
+  accent: '#1a45c4',
   'primary-hi': '#24252a',
   primary: '#1c1d22',
   'primary-lo': '#121317',
   'on-primary': '#ffffff',
   'primary-edge': '#24252a',
   ...LIGHT_STATES,
+  ...LIGHT_FAMILY_SIGNALS,
+  // Read at 4.5:1 on Depth's section pills too (look-depth.css: the cream under 6-14% of its words, down to #cec6b4).
+  danger: '#a31919',
+  'danger-strong': '#a31919',
+  rec: '#a11d1d',
 };
 /**
  * White: one ground for the window and every panel, crisp edges and dark words (QA25-LIVELOOKS-1). Since alpha.28 that
- * ground is Signature 3's rose-ivory (#fdf9f9, sig-swami.css's panel; pure #FFFFFF before), and its edges and words
- * White's own lightness with the brand's maroon in them: one ground still, because NEXT's bhagwa holds 3:1 on it and on
- * nothing darker.
+ * ground is the owner's cream, #e8e0cc (11 Dec, from his "Aksharbrahma in My Heart" banner's paper: "I want white like
+ * this colour"; Signature 3's rose-ivory #fdf9f9 for a day, pure #FFFFFF before). Its edges and words are the steps
+ * they were on the rose-ivory, each at the same contrast on the cream, in the paper's own hue (OKLCH chroma 0.014,
+ * hue 89). On paper this deep, a bhagwa at 3:1 is dark, so White takes the paper looks' signals (LIGHT_FAMILY_SIGNALS:
+ * the dark bhagwa, and the darker kesar that keeps 10 from it), as Sandalwood and the rest do. Its accent, danger and
+ * REC are its own a shade darker (#1b47c9, #b91c1c, #b42020 on the rose-ivory), so they read at 4.5:1 on Depth's
+ * pressed pill as well. One ground still.
  */
 export const WHITE: Appearance = {
   id: 'white',
