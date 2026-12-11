@@ -13,6 +13,7 @@ import { setToolCommandSender, useNotice } from '../operator/actions';
 import { Button } from '../ui/Button';
 import { Loading } from '../ui/States';
 import { WindowBoundary } from '../ui/WindowBoundary';
+import { installWindowEscape } from '../ui/window-escape';
 import { isToolWindowKind } from '../../../shared/tool-windows';
 
 /*
@@ -23,6 +24,7 @@ import { isToolWindowKind } from '../../../shared/tool-windows';
  */
 
 setToolCommandSender((command) => window.drashti.tools.command(command));
+installWindowEscape(window);
 
 const query = new URLSearchParams(window.location.search);
 const kind = query.get('tool');

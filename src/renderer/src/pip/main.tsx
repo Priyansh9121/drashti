@@ -5,6 +5,7 @@ import '../styles/app.css';
 import { connectEngine, useEngine } from '../engine/engine-store';
 import { reportRenderError } from '../ui/render-errors';
 import { WindowBoundary } from '../ui/WindowBoundary';
+import { installWindowEscape } from '../ui/window-escape';
 import { PipWindow } from './PipWindow';
 import { connectPipWindow } from './pip-window-store';
 
@@ -12,6 +13,8 @@ import { connectPipWindow } from './pip-window-store';
  * Picture in Picture's own window (alpha.28 P8): its page, pip.html, opened by the main process as a tool window of
  * its own kind (main/windows/operator-tool-windows.ts) from the operator window's top bar.
  */
+
+installWindowEscape(window);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing Picture in Picture window root');
