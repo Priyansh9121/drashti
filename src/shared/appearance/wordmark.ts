@@ -14,7 +14,7 @@ import { gradientPoints } from './rules';
  */
 
 /** The name, as the dictionary spells it (the owner chose દૃષ્ટિ over દ્રષ્ટિ). */
-export const GUJARATI_NAME = 'દૃષ્ટિ';
+export { GUJARATI_NAME } from './wordmark-name';
 
 /**
  * Velvet maroon and throne gold, for a light top bar and a dark one (Signature 3's sig-swami.css). The light gold

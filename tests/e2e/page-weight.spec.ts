@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
  * JavaScript a built page loads before it can draw, its own script and every module it preloads, read from out/renderer
  * as built. Less starts sooner, each time a window opens, and phones fetch their pages over the mandir's Wi-Fi.
  * Each page stays under its budget: alpha.28's own figure with a quarter more room for the work still to come, and
- * never above alpha.27's. A page added later, until it has a line here, stays under the hall screen's budget.
+ * never above alpha.27's. The operator keeps only 5% over its measured figure after its rare panels were deferred.
+ * A page added later, until it has a line here, stays under the hall screen's budget.
  * Files only: no Drashti is started.
  */
 
@@ -15,7 +16,7 @@ const BUILT = resolve('out/renderer');
 
 /** Each page's start-up JavaScript in KB (1,024 bytes): alpha.27's as built (31f408f5e), and alpha.28's budget. */
 const PAGES: Record<string, { alpha27: number; budget: number }> = {
-  'index.html': { alpha27: 4112, budget: 2750 },
+  'index.html': { alpha27: 4112, budget: 2348 },
   'output.html': { alpha27: 1715, budget: 1050 },
   'stream.html': { alpha27: 1635, budget: 1000 },
   'node.html': { alpha27: 1725, budget: 1100 },

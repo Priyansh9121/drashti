@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { GUJARATI_NAME } from '../../../shared/appearance/wordmark';
+import { GUJARATI_NAME } from '../../../shared/appearance/wordmark-name';
 import { Art } from './Art';
 import { cx } from './cx';
 

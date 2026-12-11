@@ -11,10 +11,9 @@ import { useEngine } from '../engine/engine-store';
 import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { MessageSquare, Pin, PinOff, Plus } from '../ui/icons';
+import { MessageSquare, Pin, PinOff } from '../ui/icons';
 import { pinIt, unpin, useQuickBar } from '../quick-bar/quick-bar-store';
 import { pinKey, type QuickPin } from '../../../shared/quick-bar';
-import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { EmptyState, Loading } from '../ui/States';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
@@ -169,7 +168,7 @@ export function MessagesPanel() {
   const reload = () => {
     void window.drashti.messages.list().then(setTemplates);
   };
-  // Loaded as the window opens, and again whenever templates change (here, or arriving with an import).
+  // Loaded when this panel opens, and again whenever templates change (here, or arriving with an import).
   useEffect(() => {
     reload();
     return window.drashti.library.onChanged((what) => {
@@ -177,22 +176,7 @@ export function MessagesPanel() {
     });
   }, []);
   return (
-    <Panel
-      help="messages"
-      title="Messages"
-      icon={MessageSquare}
-      {...LIVE_SECTION}
-      remember="messages"
-      data-testid="messages"
-      bodyClassName="space-y-2 px-3 pb-3"
-      actions={
-        operateOnly ? undefined : (
-          <Button variant="ghost" size="sm" icon={Plus} onClick={() => void openToolEditor('messages', null)}>
-            New message
-          </Button>
-        )
-      }
-    >
+    <>
       {templates === null && <Loading label="Loading the messages…" />}
       <ul className="space-y-1.5">
         {(templates ?? []).map((t) => (
@@ -209,6 +193,6 @@ export function MessagesPanel() {
           {operateOnly ? 'Messages are made in Pro Mode.' : <>For example: Car {'{plate}'} please move.</>}
         </EmptyState>
       )}
-    </Panel>
+    </>
   );
 }
