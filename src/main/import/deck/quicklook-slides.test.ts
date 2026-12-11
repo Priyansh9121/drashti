@@ -31,7 +31,9 @@ describe('a Quick Look page’s slides, drawn without a script', () => {
     });
     // As deck13's page (10 Dec 2026): a rule that only places the slides comes first.
     expect(
-      quickLookSlideSize('<style>.slide\n{\nposition:relative;\n}</style><style>div.slide, div.loading-slide { width: 960; height: 540;}</style>'),
+      quickLookSlideSize(
+        '<style>.slide\n{\nposition:relative;\n}</style><style>div.slide, div.loading-slide { width: 960; height: 540;}</style>',
+      ),
     ).toEqual({ width: 960, height: 540 });
     expect(quickLookSlideSize('<style>p { width: 960; }</style>')).toBeNull();
     expect(quickLookSlideSize('<style>div.slide { width: 0; height: 540;}</style>')).toBeNull();
