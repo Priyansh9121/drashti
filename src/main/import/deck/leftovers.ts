@@ -1,6 +1,5 @@
-import { randomBytes } from 'node:crypto';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -17,6 +16,9 @@ import { z } from 'zod';
  * when that record names copies (Drashti stopped in the middle of a PowerPoint import), and then only those, by
  * name, never listing the folder; they go, and the record with them. The temporary folder's work folders are
  * Drashti's own, cleared at every start as before. Windows has no such folder: PowerPoint there works in Drashti's.
+ *
+ * alpha.28 (the owner: "Never open them"): a Mac never hands PowerPoint a copy now; a start still clears the copies an
+ * earlier version left there, as its record names them.
  */
 
 /** PowerPoint for Mac's own folder, where Drashti puts the copies it opens there. */
@@ -79,41 +81,11 @@ export class OfficeCopies {
 }
 
 /** Forget a copy's folder; a record that cannot be written now only means a start finds the folder gone. */
-/**
- * Whether an error is macOS keeping Drashti out of a folder: macOS 27's "App Data" protection gives EPERM in Office's
- * own folder, where PowerPoint for Mac is handed its copy (alpha.28, 10 Dec 2026).
- */
-export function closedToDrashti(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException | null)?.code;
-  return code === 'EPERM' || code === 'EACCES';
-}
-
 function forgetQuietly(copies: OfficeCopies | null, folder: string): void {
   try {
     copies?.forget(folder);
   } catch {
     // Still written down: the next start finds it gone, which is no trouble.
-  }
-}
-
-/**
- * A folder of its own for a copy in `folder` (PowerPoint's, or Keynote's work folder): `convert-` and twelve letters,
- * written down in `copies` (PowerPoint's) before it is made. Throws when the record cannot be written, so a copy
- * never goes where a start after a stop would not find it.
- */
-export async function officeCopyFolder(copies: OfficeCopies | null, folder: string): Promise<string> {
-  for (let tries = 1; ; tries++) {
-    const inside = join(folder, `convert-${randomBytes(6).toString('hex')}`);
-    copies?.add(inside);
-    try {
-      await mkdir(folder, { recursive: true });
-      await mkdir(inside);
-      return inside;
-    } catch (error) {
-      // Not made: not Drashti's (another's of that name), or nothing at all.
-      forgetQuietly(copies, inside);
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || tries === 5) throw error;
-    }
   }
 }
 

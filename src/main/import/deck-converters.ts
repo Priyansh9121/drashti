@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { copyFile, open, readFile, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
@@ -65,6 +64,14 @@ export function ownReadingOnly(source: PictureSource, platform: NodeJS.Platform)
   return platform === 'darwin' && (source === 'pptx' || source === 'ppt' || source === 'key');
 }
 
+/**
+ * alpha.28 (#6): whether the slides of a .pptx that Drashti's own reading cannot draw are drawn here by PowerPoint, with
+ * no window, one by one (deck/windows-stills.ts): on Windows; a Mac draws them by Quick Look.
+ */
+export function powerPointPerSlide(source: PictureSource, platform: NodeJS.Platform): boolean {
+  return platform === 'win32' && source === 'pptx';
+}
+
 export function noConverterMessage(source: PictureSource): string {
   return source === 'key'
     ? 'This computer has no Keynote to turn this Keynote file into pictures. On a Mac, open it in Keynote and choose File > Export To > PDF…, then import the PDF.'
@@ -82,9 +89,13 @@ export const exists = (path: string) => {
 /** Whether Windows knows PowerPoint (its automation is registered). */
 function windowsHasPowerPoint(): Promise<boolean> {
   return new Promise((resolve) => {
-    // Windows' own reg.exe, never one found by its name in PATH or Drashti's folder (sec27c SHOULD-3).
+    // Windows' own reg.exe, never one found by its name in PATH or Drashti's folder (sec27c SHOULD-3); with no console
+    // window of its own, which would show and take the keys from Drashti (alpha.28: no other app's window shows).
     const reg = win32.join(windowsRoot(), 'System32', 'reg.exe');
-    const child = spawn(reg, ['query', 'HKCR\\PowerPoint.Application\\CurVer'], { stdio: 'ignore' });
+    const child = spawn(reg, ['query', 'HKCR\\PowerPoint.Application\\CurVer'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
     child.on('error', () => {
       resolve(false);
     });
@@ -94,15 +105,11 @@ function windowsHasPowerPoint(): Promise<boolean> {
   });
 }
 
-/** Keynote and PowerPoint where they are usually installed. */
+/**
+ * PowerPoint on Windows, where its automation is registered. A Mac is never asked (alpha.28, the owner: "Never open
+ * them"): its decks come in by Drashti's own reading and Quick Look, whatever apps it has.
+ */
 export async function findConverters(platform: NodeJS.Platform = process.platform): Promise<Converters> {
-  if (platform === 'darwin')
-    return {
-      keynote: exists('/Applications/Keynote.app') || exists(join(homedir(), 'Applications', 'Keynote.app')),
-      powerpoint:
-        exists('/Applications/Microsoft PowerPoint.app') ||
-        exists(join(homedir(), 'Applications', 'Microsoft PowerPoint.app')),
-    };
   if (platform === 'win32') return { keynote: false, powerpoint: await windowsHasPowerPoint() };
   return { keynote: false, powerpoint: false };
 }
@@ -371,6 +378,11 @@ export interface ConvertOptions {
   officeCopies?: OfficeCopies | null;
   /** Where the time goes, step by step (Session 56: the log's "Import steps" line). */
   steps?: StepTimes;
+  /**
+   * Windows (alpha.28): the PDF of these slides alone (the deck's own places, from 0), those Drashti's own reading
+   * cannot draw: every other slide is hidden in PowerPoint's copy, and a PDF PowerPoint saves leaves hidden slides out.
+   */
+  only?: readonly number[];
 }
 
 export const appName = (converter: Converter) => (converter === 'keynote' ? 'Keynote' : 'PowerPoint');
@@ -421,14 +433,19 @@ export type ConvertFailed = Extract<Converted, { ok: false }>;
  * running, open the copy read-only without a window, with its questions off
  * and its macros forced off (AutomationSecurity 3, put back as it was after;
  * Sessions 31–36, SEC-13: if that cannot be set, the deck is not opened),
- * save as PDF (32 is ppSaveAsPDF), note every slide's notes and whether
- * it is hidden, close, and quit PowerPoint only if Drashti started it and
+ * note every slide's notes and whether it is hidden, save as PDF (32 is
+ * ppSaveAsPDF), close, and quit PowerPoint only if Drashti started it and
  * nothing else is open or shows (Session 54, C review: a window, which the copy
  * opened without one never has, is the operator's). A PowerPoint Drashti
  * started runs below normal priority, and its process id is written down so
  * Drashti can stop it if it stops answering, while it shows no window.
+ *
+ * Given `-Slides` (alpha.28: "3,6", counted from 1), the PDF is of those slides alone, the ones Drashti's own reading
+ * cannot draw: every other slide is hidden in the copy first, and a PDF PowerPoint saves leaves hidden slides out.
+ * Nothing in it shows PowerPoint or makes a window (deck/windows-stills.test.ts reads it for that); Close never asks
+ * about the hidden slides (Microsoft's Presentation.Close: it closes without asking to save).
  */
-export const POWERPOINT_WINDOWS_SCRIPT = `param([Parameter(Mandatory)][string]$In, [Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Notes, [Parameter(Mandatory)][string]$Started, [string]$Settings = '')
+export const POWERPOINT_WINDOWS_SCRIPT = `param([Parameter(Mandatory)][string]$In, [Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Notes, [Parameter(Mandatory)][string]$Started, [string]$Settings = '', [string]$Slides = '')
 $ErrorActionPreference = 'Stop'
 $before = @(Get-Process POWERPNT -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
 $app = New-Object -ComObject PowerPoint.Application
@@ -443,14 +460,18 @@ $pres = $null
 try {
   $app.AutomationSecurity = 3
   $pres = $app.Presentations.Open($In, -1, 0, 0)
-  $pres.SaveAs($Out, 32)
-  $slides = @()
+  $told = @()
   foreach ($s in $pres.Slides) {
     $text = ''
     try { $text = [string]$s.NotesPage.Shapes.Placeholders(2).TextFrame.TextRange.Text } catch {}
-    $slides += [pscustomobject]@{ hidden = ($s.SlideShowTransition.Hidden -ne 0); notes = $text; animated = $false }
+    $told += [pscustomobject]@{ hidden = ($s.SlideShowTransition.Hidden -ne 0); notes = $text; animated = $false }
   }
-  ConvertTo-Json -InputObject @($slides) -Compress | Set-Content -LiteralPath $Notes -Encoding UTF8
+  ConvertTo-Json -InputObject @($told) -Compress | Set-Content -LiteralPath $Notes -Encoding UTF8
+  if ($Slides -ne '') {
+    $want = @($Slides -split ',' | ForEach-Object { [int]$_ })
+    foreach ($s in $pres.Slides) { if ($want -notcontains $s.SlideIndex) { $s.SlideShowTransition.Hidden = -1 } }
+  }
+  $pres.SaveAs($Out, 32)
 } finally {
   if ($pres) { try { $pres.Close() } catch {} }
   try { $app.DisplayAlerts = $alerts } catch {}
@@ -506,25 +527,48 @@ async function powerPointOnWindows(
   limits: ConvertLimits,
   options: ConvertOptions,
 ): Promise<Converted> {
-  const { signal } = options;
   const pdf = join(work, 'pictures.pdf');
+  // A copy made for the purpose: the operator may have the file itself open in PowerPoint. Gone once it is done
+  // (alpha.28: nothing left behind).
+  const copy = join(work, `Drashti copy${input.toLowerCase().endsWith('.ppt') ? '.ppt' : '.pptx'}`);
+  await copyFile(input, copy);
+  try {
+    return await powerPointCopyOnWindows(copy, pdf, work, limits, options);
+  } finally {
+    await rm(copy, { force: true }).catch(() => undefined);
+  }
+}
+
+async function powerPointCopyOnWindows(
+  copy: string,
+  pdf: string,
+  work: string,
+  limits: ConvertLimits,
+  options: ConvertOptions,
+): Promise<Converted> {
+  const { signal } = options;
   const script = join(work, 'powerpoint.ps1');
   const notesFile = join(work, 'notes.json');
   const startedFile = join(work, 'started.txt');
   const settingsFile = join(work, 'powerpoint-settings.txt');
-  // A copy made for the purpose: the operator may have the file itself open in PowerPoint.
-  const copy = join(work, `Drashti copy${input.toLowerCase().endsWith('.ppt') ? '.ppt' : '.pptx'}`);
-  await copyFile(input, copy);
   await writeFile(script, POWERPOINT_WINDOWS_SCRIPT);
   const runner = options.runPowerShell ?? windowsPowerShell;
   const timeoutMs =
     limits.startMs + limits.saveMs + limits.perSlideMs * Math.max(options.slideCount ?? 100, 1);
-  const r = await runner(
-    script,
-    ['-In', copy, '-Out', pdf, '-Notes', notesFile, '-Started', startedFile, '-Settings', settingsFile],
-    timeoutMs,
-    signal,
-  );
+  const args = [
+    '-In',
+    copy,
+    '-Out',
+    pdf,
+    '-Notes',
+    notesFile,
+    '-Started',
+    startedFile,
+    '-Settings',
+    settingsFile,
+  ];
+  if (options.only) args.push('-Slides', options.only.map((i) => String(i + 1)).join(','));
+  const r = await runner(script, args, timeoutMs, signal);
   if (r.timedOut || r.aborted) {
     // Stop the PowerPoint Drashti started, which is stuck, while it shows no window; one the operator had open stays.
     const ids = await readFile(startedFile, 'ascii').then(idsIn, () => []);
@@ -654,19 +698,25 @@ export type PowerShellRunner = (
  * window no other window owns. A copy Drashti opened has none (WithWindow msoFalse), and a question PowerPoint asks
  * about it belongs to its hidden window; so one that shows is the operator's doing: PowerPoint opened from the Start
  * menu, or a file of theirs, which Windows gives the PowerPoint already running.
+ * Then, on a line after "gone:", those that are no PowerPoint now, or not running (alpha.28 security review): that
+ * PowerPoint quit, and Windows may have given its id to another program since, which is never stopped.
  */
 export const POWERPOINT_WINDOWS_SHOWN_SCRIPT = `param([Parameter(Mandatory)][string]$Ids)
 $shown = @()
+$gone = @()
 foreach ($id in ($Ids -split ',')) {
   $p = Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue
-  if ($p -and $p.MainWindowHandle -ne [IntPtr]::Zero) { $shown += [int]$id }
+  if (-not $p -or $p.ProcessName -ne 'POWERPNT') { $gone += [int]$id }
+  elseif ($p.MainWindowHandle -ne [IntPtr]::Zero) { $shown += [int]$id }
 }
 Write-Output ($shown -join ',')
+Write-Output ('gone:' + ($gone -join ','))
 `;
 
 /**
  * Stop the PowerPoint Drashti started that did not finish (it is stuck), but never one that shows a window: that
- * is the operator's now, with whatever they opened in it. Returns those left open; when it cannot be told, every
+ * is the operator's now, with whatever they opened in it. Nor an id that is no PowerPoint now: another program's,
+ * as leftovers.ts never stops one that has only the id. Returns those left open; when it cannot be told, every
  * one is left.
  */
 async function stopStuckPowerPoint(
@@ -680,15 +730,22 @@ async function stopStuckPowerPoint(
   await writeFile(script, POWERPOINT_WINDOWS_SHOWN_SCRIPT);
   const r = await runner(script, ['-Ids', ids.join(',')], 30_000);
   const known = r.code === 0 && !r.timedOut && !r.aborted;
-  const shown = known ? idsIn(r.stdout.trim()) : ids;
+  const [first = '', ...rest] = r.stdout.split(/\r?\n/u);
+  const shown = known ? idsIn(first.trim()) : ids;
+  const goneLine = rest.find((line) => line.startsWith('gone:'));
+  const gone = known && goneLine ? idsIn(goneLine.slice('gone:'.length)) : [];
   for (const id of ids) {
-    if (shown.includes(id)) continue;
+    if (shown.includes(id) || gone.includes(id)) continue;
     try {
       process.kill(id);
     } catch {
       // Already gone.
     }
   }
+  if (gone.length > 0)
+    log?.(
+      `PowerPoint: quit already, so not stopped: its id may be another program’s now (${gone.map(String).join(', ')})`,
+    );
   if (shown.length > 0)
     log?.(
       known

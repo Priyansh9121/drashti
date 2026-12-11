@@ -75,6 +75,7 @@ import {
   findConverters,
   noConverterMessage,
   ownReadingOnly,
+  powerPointPerSlide,
 } from './deck-converters';
 import { standInPdf } from './stand-in-converter';
 import {
@@ -86,6 +87,7 @@ import {
   readPptxDeck,
 } from './pictures';
 import { runDeck } from './deck/deck-flow';
+import { windowsSlidePictures } from './deck/windows-stills';
 import { readDeckFontIssues } from './deck/deck-fonts';
 import { type DeckShow, readDeckShowOf, withDeckShow } from './deck/show-setup';
 import { isKeyDeck } from './deck/key-deck';
@@ -1287,6 +1289,31 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           ? () =>
               (quickLookRun ??= steps.time('quicklook', () => lookWith(deckPath, join(work, 'quicklook'))))
           : undefined;
+        // alpha.28 (#6): on Windows PowerPoint, with no window, draws only the slides own reading cannot, asked once
+        // (windows-stills.ts: every other slide hidden in its copy); with no PowerPoint those slides are left out, named.
+        const drawSlides = ctx.drawPdf;
+        let powerPointRun: Promise<PicturesResult> | null = null;
+        const powerPointPictures = powerPointPerSlide(source, process.platform)
+          ? (need: readonly number[]) =>
+              (powerPointRun ??= pictureApps().then((apps) =>
+                apps.includes('powerpoint')
+                  ? steps.time('app-pdf', () =>
+                      windowsSlidePictures(deckPath, need, read?.slides ?? [], work, {
+                        drawPdf: drawSlides,
+                        options: {
+                          signal: ctx.signal,
+                          log: ctx.log && ((line) => ctx.log?.(`Saving as PDF: ${line}`)),
+                          refocus: ctx.refocus,
+                          started: (pid) => ctx.appStarted?.(pid, 'PowerPoint'),
+                          ended: (pid) => ctx.appEnded?.(pid),
+                          officeCopies: ctx.officeCopies ?? null,
+                          steps,
+                        },
+                      }),
+                    )
+                  : { ok: false as const, message: noConverterMessage('pptx') },
+              ))
+          : undefined;
         // With its animations where PowerPoint or Keynote can make its movie (Session 54, C2).
         t = performance.now();
         const flow = await runDeck(
@@ -1303,10 +1330,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           {
             ffmpeg: ctx.ffmpeg ?? '',
             onAir,
-            // alpha.28: a still .pptx on a Mac is drawn by Drashti's own reading, PowerPoint and Keynote never opened.
+            // alpha.28: a still .pptx is drawn by Drashti's own reading, PowerPoint and Keynote never opened for it; on
+            // Windows PowerPoint (with no window) draws only the slides own reading cannot.
             noPictureConverter: async () =>
               ctx.converters !== 'stand-in' &&
-              (ownReadingOnly(source, process.platform) || (await pictureApps()).length === 0),
+              (source === 'pptx' ||
+                ownReadingOnly(source, process.platform) ||
+                (await pictureApps()).length === 0),
             signal: ctx.signal,
             slideCount: slides?.length,
             log: ctx.log && ((line) => ctx.log?.(line.startsWith('Deck: ') ? line : `Deck: ${line}`)),
@@ -1321,7 +1351,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             standInHold: ctx.standInHold ?? null,
             // The slides that come in as their pictures (Session 56): the PDF the app saved, drawn by the main process.
             drawPdf: ctx.drawPdf,
-            ...(source === 'pptx' && quickLookOnce ? { slidePictures: quickLookOnce } : {}),
+            ...(source === 'pptx' && quickLookOnce
+              ? { slidePictures: quickLookOnce }
+              : powerPointPictures
+                ? { slidePictures: powerPointPictures }
+                : {}),
             // The slides as their pictures at once (Session 56), the ones that move marked as preparing; never in place
             // of pictures asked for again with their animations, which stay untouched until those are made.
             ...(decided.animate

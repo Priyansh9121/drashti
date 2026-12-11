@@ -16,6 +16,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - End stream waits up to 30 s for each place's last seconds ("Finishing the recording…", Stop waiting).
 - Hall screens: a cut to a held video never goes black (the last picture stays up to 2 s); a slow screen restarts its video only if still behind 5 s later.
 - Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (a slide it cannot comes in as its picture), macOS's preview a .ppt or Keynote, keeping a Keynote's soundtrack, videos, notes, transitions and builds.
+- Decks on Windows: Drashti draws a .pptx too; PowerPoint, with no window, only the slides it cannot.
 - Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and a still Morph play as PowerPoint's movie shows them; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name has the whole row; Chat's Delete is always there, faint.
