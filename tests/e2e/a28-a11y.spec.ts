@@ -290,3 +290,23 @@ for (const family of APPEARANCE_FAMILIES) {
     }
   });
 }
+
+// Next's name pin belongs to a28-e2e-base. These two neighbouring controls must separate words from their keys too.
+for (const size of [
+  { width: 1512, height: 982 },
+  { width: 1024, height: 645 },
+]) {
+  test(`spoken Back and Oops separate their key hints (${String(size.width)} × ${String(size.height)})`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, size);
+      // Read the actual accessibility tree immediately: an incorrect name is an AssertionError, never a retry timeout.
+      expect.soft(await win.getByTestId('show-back').ariaSnapshot()).toContain('button "Back ←"');
+      expect.soft(await win.getByTestId('show-oops').ariaSnapshot()).toContain('button "Oops F9"');
+    } finally {
+      await app.close();
+    }
+  });
+}
