@@ -465,8 +465,9 @@ test('Simple Mode: every button by Tab, in order, its focus seen; Enter on them 
   const at = (find: (f: Focus) => boolean) => stops.findIndex(find);
   const addFiles = at((s) => s.testid === 'playlist-add-files');
   const item = at((s) => s.name.includes(WELCOME));
-  const back = at((s) => /^Back\b/u.test(s.name));
-  const next = at((s) => /^Next\b/u.test(s.name));
+  // Back and Next by their own ids (their names are checked below, as a screen reader says them).
+  const back = at((s) => s.testid === 'show-back');
+  const next = at((s) => s.testid === 'show-next');
   const clear = at((s) => s.testid === 'simple-clear-all');
   const blackout = at((s) => s.testid === 'simple-blackout');
   expect([addFiles, item, back, next, clear, blackout].every((i) => i >= 0)).toBe(true);
@@ -475,9 +476,14 @@ test('Simple Mode: every button by Tab, in order, its focus seen; Enter on them 
   expect(back).toBeLessThan(next);
   expect(next).toBeLessThan(clear);
   expect(clear).toBeLessThan(blackout);
+  // What a screen reader says for them: each one's words, then its key as a word of its own (Chromium's own tree reads
+  // "Back ←" and "Next Space", 11 Dec 2026). Since alpha.28 UI P5 (the owner's Back | Next) Next's key is Space, a
+  // word, so it must never run on into "NextSpace". The stops' names above are their text run together, not this.
+  await expect(win.getByTestId('show-back')).toHaveAccessibleName('Back ←');
+  await expect(win.getByTestId('show-next')).toHaveAccessibleName('Next Space');
 
   // Next, by Tab and Enter: on into the kirtan.
-  await tabTo(win, (f) => /^Next\b/u.test(f.name));
+  await tabTo(win, (f) => f.testid === 'show-next');
   await win.keyboard.press('Enter');
   await expect(output.locator('[data-layer="slide"]')).toContainText('Placeholder chorus line');
   await tabTo(win, (f) => f.testid === 'simple-blackout');

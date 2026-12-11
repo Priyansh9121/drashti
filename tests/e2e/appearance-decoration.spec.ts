@@ -167,15 +167,18 @@ for (const id of ['dhaja', 'tiranga']) {
  * alpha.28 (Design A, P6) moved three on purpose: the group's buttons with words take Audience and Stage's spacing
  * (top-bar.ts GROUP_BUTTON), each 10 px narrower, so at 1280 Simple Mode says its words again (125 px for its 32).
  * Stream is 86 px wide and 53 px further left, 704 (93 − 4 × 10); Screens 90 px wide, 1041, its end 93 px before 1224
- * (Simple Mode's words after it); LIVE's line 53 px shorter, 558. Read on this Mac, Black and White alike.
+ * (Simple Mode's words after it); LIVE's line 53 px shorter, 558. Read on this Mac, Black and White alike. Joined with
+ * P6-P8's opener of the Picture in Picture window (the ↗ after its words, merged at 9667ecbe0), Picture in Picture is
+ * 18 px wider: Stream sits 18 px further left, 686, and LIVE's line is 18 px shorter, 540; Screens, after them, stays at
+ * 1041. Read on this Mac's joined alpha.28 head (22c914574), Black and White alike.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
     header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [704, 8, 86, 32]],
+    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
     screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 558, 21]],
+    live: ['rgb(245, 245, 247)', [127, 13, 540, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
     heading: ['rgb(200, 200, 207)'],
@@ -192,9 +195,9 @@ const AT_9ED5D00: Record<string, unknown> = {
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [704, 8, 86, 32]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
     screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 558, 21]],
+    live: ['rgb(17, 18, 22)', [127, 13, 540, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],

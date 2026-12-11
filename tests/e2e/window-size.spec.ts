@@ -25,9 +25,10 @@ test('sizeOperatorWindow returns with the columns laid out for the new width, ev
   const win = await operatorPage(app);
   await operatorReady(win);
 
-  // At 1008 wide a fresh profile's columns are at their least: the playlists 220 px, the live column 348.
+  // At 1008 wide a fresh profile's columns are at their least: the playlists 242 px, the live column 364 (alpha.28 UI
+  // P1 and P3, Direction A: 1 px dividers, the playlists at least 242; Layout.tsx's LEFT and RIGHT).
   await sizeOperatorWindow(app, win, { width: 1008, height: 681 });
-  await expect.poll(() => columnWidths(win)).toEqual([220, 348]);
+  await expect.poll(() => columnWidths(win)).toEqual([242, 364]);
 
   // The window's resize event held 1.5 s, as a slow Mac brings it, then let through once. A window's own listeners
   // run in the order they were added, capture or not (this Mac's Electron, 10 Dec), so the hold must come before the
@@ -46,10 +47,10 @@ test('sizeOperatorWindow returns with the columns laid out for the new width, ev
   });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
-  await expect.poll(() => columnWidths(win)).toEqual([220, 348]);
+  await expect.poll(() => columnWidths(win)).toEqual([242, 364]);
 
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-  // Read once, at once: at 1280 their first widths, 300 and 380 (Layout.tsx's LEFT and RIGHT).
-  expect(await columnWidths(win)).toEqual([300, 380]);
+  // Read once, at once: at 1280 their first widths, 316 and 380 (Layout.tsx's LEFT and RIGHT).
+  expect(await columnWidths(win)).toEqual([316, 380]);
   await app.close();
 });
