@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
-import { sizeOperatorWindow } from './window-size';
+import { editorClosed, openEditor } from './tool-window';
+import { liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * A tool starting or stopping moves nothing under the pointer. alpha.27 kept a line of running tools above the Tools
@@ -43,22 +44,39 @@ test('nothing running: no tool shows a status; a timer starting and pausing move
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const tools = win.getByRole('toolbar', { name: 'Tools' });
-    const quiet = new Map<number, Awaited<ReturnType<typeof place>>>();
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
       await expect(tools.locator('[data-tool-status]')).toHaveCount(0);
       await expect(win.getByTestId('tool-dock-idle')).toHaveCount(0);
-      quiet.set(size.width, await place(win));
     }
 
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
-    await timers.getByRole('button', { name: 'New timer', exact: true }).click();
-    const form = timers.getByTestId('timer-form');
+    // New timer opens a small window for the form, which closes as it saves (alpha.28 UI P11, the owner's "Messages and
+    // Timers on the side").
+    const editor = await openEditor(
+      app,
+      timers.getByRole('button', { name: 'New timer', exact: true }),
+      'timers',
+    );
+    const form = editor.getByTestId('timer-form');
     await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
     await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorClosed(app, 'timers');
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+    // Where everything stands with the timer made and not yet started: Timers' panel is open under the tools since P11
+    // (alpha.27 opened it in a window of its own), so this, not the window before Timers opened, is what may not move.
+    // Each measured from the live column's top: the panel's row can lie below the window's foot, and a click on Start or
+    // Pause first scrolls to it (a28-ui-tools.spec.ts measures at the click itself, with the row already in sight).
+    const live = win.getByRole('complementary', { name: 'Live', exact: true });
+    const quiet = new Map<number, Awaited<ReturnType<typeof place>>>();
+    for (const size of SIZES) {
+      await sizeOperatorWindow(app, win, size);
+      await expect(tools.locator('[data-tool-status]')).toHaveCount(0);
+      await liveColumnToTop(live);
+      quiet.set(size.width, await place(win));
+    }
     const status = win.getByTestId('tool-status-timers');
     for (const [press, tone] of [
       ['Start', 'running'],
@@ -69,6 +87,7 @@ test('nothing running: no tool shows a status; a timer starting and pausing move
       for (const size of SIZES) {
         await sizeOperatorWindow(app, win, size);
         await expect(tools.locator('[data-tool-status]')).toHaveCount(1);
+        await liveColumnToTop(live);
         expect(
           await place(win),
           `${tone} at ${String(size.width)} px: every button, the grid and the panel`,
