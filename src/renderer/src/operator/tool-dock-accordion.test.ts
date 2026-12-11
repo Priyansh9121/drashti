@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TOOL_BY_ID } from './live-tools';
 import { ToolDock } from './ToolDock';
-import type { ToolId } from './tool-dock-state';
+import { PRO_TOOL_IDS, type ToolId } from './tool-dock-state';
 import { createToolDockStore } from './tool-dock-store';
 
 /*
@@ -77,8 +77,12 @@ describe('a tool opens right under its own button (the owner, 11 Dec 2026)', () 
     const drawer = element(grid, 'data-testid="tool-drawer"');
     expect(bar).toContain('aria-label="Tools"');
     expect(drawer).toContain('data-tool-slot="timers"');
-    // The toolbar holds its ten buttons and the room kept for the panel, nothing of any panel.
-    expect(bar.match(/data-testid="tool-rail-/gu)).toHaveLength(10);
+    // The toolbar holds its ten buttons (its own test id, tool-rail-scroll, aside) and the room kept for the panel,
+    // nothing of any panel.
+    const buttons = [...bar.matchAll(/data-testid="tool-rail-([a-z-]+)"/gu)]
+      .map((m) => m[1])
+      .filter((id) => id !== 'scroll');
+    expect(buttons).toEqual([...PRO_TOOL_IDS]);
     expect(bar).not.toContain('data-tool-slot');
     expect(bar).not.toContain('data-testid="tool-drawer"');
     expect(grid.indexOf('data-testid="tool-drawer"')).toBeGreaterThan(grid.indexOf(bar) + bar.length - 1);

@@ -15,6 +15,7 @@ import {
   eligibleToolIds,
   initialToolDockState,
   nextRovingTool,
+  PRO_TOOL_IDS,
   reduceToolDock,
   TOOL_IDS,
   toolNeedingFocusRecovery,
@@ -82,8 +83,10 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
   });
 
   it('replaces every directed pair atomically, closes on reactivation and never mutates old state', () => {
-    for (const first of TOOL_IDS)
-      for (const second of TOOL_IDS) {
+    // Every pair of Pro Mode's tools: Picture in Picture is the top bar's alone there since the owner's "only keep on
+    // top" (11 Dec 2026), and never opens in Pro Mode (the test above).
+    for (const first of PRO_TOOL_IDS)
+      for (const second of PRO_TOOL_IDS) {
         const initial = initialToolDockState();
         const opened = reduceToolDock(initial, { type: 'select', id: first });
         const next = reduceToolDock(opened, { type: 'select', id: second, toggle: true });
