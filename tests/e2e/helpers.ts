@@ -18,6 +18,7 @@ import { instanceLines, logLines } from './log-lines';
 import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
 import { pEvidenceWanted } from './p-evidence';
+import { slowQuitStacks, slowQuitWho } from './slow-quit';
 
 /** Globals inside our pages, for code passed to page.evaluate(). */
 export type PageGlobals = typeof globalThis & { drashti: DrashtiBridge };
@@ -267,11 +268,26 @@ function sayIfQuittingIsSlow(app: ElectronApplication, userData: string): void {
   app.close = async () => {
     // Asked for before closing: once closed, Playwright no longer gives it.
     const child = app.process();
+    const running = currentTest();
     const timer = setTimeout(() => {
       const tail = existsSync(join(userData, 'logs')) ? logLines(userData).slice(-40).join('\n') : '(no log)';
       console.log(
         `Drashti has taken over ${String(SLOW_QUIT_MS / 1000)} s to quit. The end of its log:\n${tail}`,
       );
+      // What it waits on, read once (slow-quit.ts): said here and kept with the test (slow-quit.txt), then the main
+      // process's stacks kept too (slow-quit-stacks.txt). The close is not held for them; nothing here fails a test.
+      void (async () => {
+        const who = await slowQuitWho(child);
+        console.log(`What Drashti's slow quit waits on:\n${who}`);
+        await running?.attach('slow-quit.txt', {
+          body: `${who}\n\nThe end of Drashti's log:\n${tail}\n`,
+          contentType: 'text/plain',
+        });
+        await running?.attach('slow-quit-stacks.txt', {
+          body: await slowQuitStacks(child),
+          contentType: 'text/plain',
+        });
+      })().catch(() => undefined);
     }, SLOW_QUIT_MS);
     try {
       await close();
