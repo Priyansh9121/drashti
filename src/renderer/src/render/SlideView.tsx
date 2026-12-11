@@ -880,6 +880,9 @@ function SlideVideo({
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    // The GPU processes this try began with (F17, alpha.28): Main's word that another started can come before this
+    // try's own error (BackgroundMedia.tsx), and still tries it again.
+    const triedWith = restartsNow.current;
     const p = startPlayback(v, {
       mediaId: el.mediaId,
       attempt: attempt + tries,
@@ -889,7 +892,7 @@ function SlideVideo({
         // Said to Main (Q60-31, x46's item 4): a slide's video waits paused where it is with its sound, the box comes
         // off, and the operator is told (unless a GPU process stopped then: it plays again here).
         tellCannotPlay(el.mediaId, start, attempt + tries, error);
-        setFailedWith(restartsNow.current);
+        setFailedWith(triedWith);
       },
     });
     // No first frame is said too (Q60-44; render/no-picture.ts watchFirstFrame says when).
