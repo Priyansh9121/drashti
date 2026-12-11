@@ -320,6 +320,7 @@ export const REMOTE_PHONE_COMMANDS = {
   hidePip: 'never',
   swapPip: 'never',
   placePip: 'never',
+  setPipLayout: 'never',
 } as const satisfies Record<EngineCommandType, 'deck' | 'never'>;
 
 type NeverCommand = {
@@ -384,6 +385,7 @@ export const NEVER_COMMAND_WORDS: Readonly<Record<NeverCommand, PhoneWords>> = {
   hidePip: 'computer',
   swapPip: 'computer',
   placePip: 'computer',
+  setPipLayout: 'computer',
 };
 
 const isNeverOp = (op: DeviceOp): op is NeverOp => REMOTE_PHONE_OPS[op] === 'never';

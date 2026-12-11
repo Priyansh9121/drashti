@@ -189,6 +189,7 @@ import type {
 import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-switches';
 import type { PendingScreens } from './keep-screens';
 import type { PipSettingsResult } from './pip';
+import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type { PipPlace } from './engine/state';
 import type { SavePictureResult, SaveStillResult } from './media';
 import type { MediaDetailsResult } from './media-details';
@@ -1158,6 +1159,19 @@ export interface DrashtiBridge {
   pip: {
     place(): Promise<PipPlace>;
     savePlace(place: PipPlace): Promise<PipSettingsResult>;
+    /** Its layouts (alpha.28, P10): the operator's own and the one chosen for the next box. */
+    layouts(): Promise<PipLayoutsState>;
+    /** Save one of his own (an id not among his: a new one, under a new id). Pro Mode. */
+    saveLayout(layout: PipLayout): Promise<PipLayoutsResult>;
+    /** Delete one of his own (never a built-in). Pro Mode. */
+    removeLayout(layoutId: string): Promise<PipLayoutsResult>;
+    /** The layout for the next box; the box up goes into it too. Pro Mode. */
+    chooseLayout(layoutId: string): Promise<PipLayoutsResult>;
+    /** Edit layouts…: the operator window opens the editor, at this layout or the chosen one. */
+    openLayoutEditor(layoutId: string | null): Promise<null>;
+    onLayoutsChanged(listener: (state: PipLayoutsState) => void): () => void;
+    /** The operator window: open the layout editor (asked by Edit layouts… in any window). */
+    onEditLayouts(listener: (ask: { layoutId: string | null }) => void): () => void;
   };
   /** The window for Zoom (Session 48). */
   zoom: {

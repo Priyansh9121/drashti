@@ -233,6 +233,7 @@ import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-
 import type { PendingScreens } from './keep-screens';
 import type { PointAt, PointedClip } from './point-ahead';
 import type { PipSettingsResult } from './pip';
+import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type {
   ReportCopied,
   ReportDraft,
@@ -1371,6 +1372,19 @@ export const IPC = {
   pip: {
     place: 'pip:place',
     savePlace: 'pip:save-place',
+    /**
+     * Its layouts (alpha.28, P10): the operator's own and the one chosen for the next box; saving or deleting one of his
+     * own, choosing one (the box up goes into it too), and Edit layouts… (the operator window opens the editor).
+     */
+    layouts: 'pip:layouts',
+    saveLayout: 'pip:save-layout',
+    removeLayout: 'pip:remove-layout',
+    chooseLayout: 'pip:choose-layout',
+    openLayoutEditor: 'pip:open-layout-editor',
+    /** main -> pages: the layouts or the chosen one changed. */
+    layoutsChanged: 'pip:layouts-changed',
+    /** main -> operator: open the layout editor (at this layout, or the chosen one). */
+    editLayouts: 'pip:edit-layouts',
   },
   /** The window for Zoom (Session 48): the stream's picture in a window of its own, for Zoom to share. */
   zoom: {
@@ -2327,6 +2341,11 @@ export interface InvokeContract {
   [IPC.wirelessCameras.release]: { args: [sessionId: string]; result: null };
   [IPC.pip.place]: { args: []; result: PipPlace };
   [IPC.pip.savePlace]: { args: [place: PipPlace]; result: PipSettingsResult };
+  [IPC.pip.layouts]: { args: []; result: PipLayoutsState };
+  [IPC.pip.saveLayout]: { args: [layout: PipLayout]; result: PipLayoutsResult };
+  [IPC.pip.removeLayout]: { args: [layoutId: string]; result: PipLayoutsResult };
+  [IPC.pip.chooseLayout]: { args: [layoutId: string]; result: PipLayoutsResult };
+  [IPC.pip.openLayoutEditor]: { args: [layoutId: string | null]; result: null };
   [IPC.zoom.open]: { args: []; result: null };
   [IPC.zoom.program]: { args: []; result: ZoomProgram | null };
   [IPC.accessList.view]: { args: []; result: AccessListView };
@@ -2453,6 +2472,8 @@ export interface EventContract {
   [IPC.app.showSimpleFeatures]: { at: number };
   [IPC.screens.changed]: ScreensSnapshot;
   [IPC.stageLayouts.changed]: StageLayout[];
+  [IPC.pip.layoutsChanged]: PipLayoutsState;
+  [IPC.pip.editLayouts]: { layoutId: string | null };
   [IPC.midi.ask]: MidiAsk;
   [IPC.midi.changed]: MidiSettings;
   [IPC.lowerThirds.changed]: LowerThird[];

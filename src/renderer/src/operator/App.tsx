@@ -88,6 +88,7 @@ import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
 import { MessagesPanel } from './MessagesPanel';
 import { StageLayoutEditor } from '../stage/StageLayoutEditor';
+import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
 import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { AudioGroup } from '../music/AudioGroup';
 import { SoundLevels } from '../sound/SoundLevels';
@@ -568,6 +569,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
       {networkOpen && <NetworkPanel />}
       <StreamSettings />
       <StageLayoutEditor platform={platform} />
+      {/* Picture in Picture's layouts (alpha.28, P10): Edit layouts… in any window opens it here. */}
+      <PipLayoutEditor platform={platform} />
       <CalendarDialog />
       <BackupsDialog />
       <EventsOutDialog />

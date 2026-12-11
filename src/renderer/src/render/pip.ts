@@ -3,6 +3,7 @@ import { PIP_CORNERS } from '../../../shared/engine/state';
 import type { LiveGroupLook, Movement } from '../../../shared/looks';
 import { GROUP_LAYERS } from '../../../shared/looks';
 import { PIP_OUT_MS } from '../../../shared/pip';
+import type { PipLayout } from '../../../shared/pip-layouts';
 import type { Size } from '../../../shared/scaling';
 import { cubicBezier, EASE, lerp, seg } from './easing';
 import { dissolveCurve } from './transition-frame';
@@ -144,6 +145,10 @@ const samePlace = (a: PipPlace, b: PipPlace, canvas: Size): boolean => {
   return p.x === q.x && p.y === q.y && p.width === q.width && p.height === q.height;
 };
 
+/** Two layouts alike (alpha.28, P10): a page's copy of the state gives each anew. */
+export const samePipLayout = (a: PipLayout | undefined, b: PipLayout | undefined): boolean =>
+  a === b || (a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b));
+
 // ---- how it moves ---------------------------------------------------------------------------------------------
 
 /** How long the box takes coming in, by the group's Movement (ms). */
@@ -154,7 +159,7 @@ const IN_MS: Record<Movement, number> = { calm: 300, bold: 400 };
  */
 const OUT_MS = PIP_OUT_MS;
 /** A slide's move from one place to another: it glides there. */
-const GLIDE_MS: Record<Movement, number> = { calm: 400, bold: 500 };
+export const GLIDE_MS: Record<Movement, number> = { calm: 400, bold: 500 };
 
 /** Bold's way out: slow at first, quick at the end (the box leaves the screen at speed). */
 const EASE_IN = cubicBezier(0.55, 0, 1, 0.45);
@@ -189,8 +194,8 @@ export interface PipRun {
   start: number;
   /** How long it takes (ms; 0 when still or gone). */
   length: number;
-  /** How the box was before a swap or a move. */
-  from: { place: PipPlace; swapped: boolean } | null;
+  /** How the box was before a swap or a move (its layout too, alpha.28 P10: left out for none). */
+  from: { place: PipPlace; swapped: boolean; layout?: PipLayout } | null;
   /** The pictures as drawn now: a swap changes them at its middle, out of sight. */
   swapped: boolean;
   /** Where it is drawn now: a fade's or a scale's move changes place at its middle; a slide glides there. */
@@ -221,20 +226,26 @@ export function pipRunAt(
   if (layer) {
     const c = layer.changed;
     if (c && c.at >= layer.shownAt) {
+      // Into another layout, or out of one (alpha.28, P10): a move; in a layout, a swap or a move glides both boxes.
+      const laid = c.layout !== undefined || layer.layout !== undefined;
       const change =
-        c.swapped !== layer.swapped ? 'swap' : samePlace(c.place, layer.place, canvas) ? null : 'move';
+        c.swapped !== layer.swapped
+          ? 'swap'
+          : !samePipLayout(c.layout, layer.layout) || (!laid && !samePlace(c.place, layer.place, canvas))
+            ? 'move'
+            : null;
       if (change) {
-        const length = pipLength(change, layer.place.motion, movement);
+        const length = laid ? GLIDE_MS[movement] : pipLength(change, layer.place.motion, movement);
         const t = now - c.at;
         if (t < length) {
           const second = t >= length / 2;
-          const glides = change === 'move' && layer.place.motion === 'slide';
+          const glides = laid || (change === 'move' && layer.place.motion === 'slide');
           return {
             layer,
             phase: change,
             start: c.at,
             length,
-            from: { place: c.place, swapped: c.swapped },
+            from: { place: c.place, swapped: c.swapped, ...(c.layout ? { layout: c.layout } : {}) },
             swapped: change === 'swap' && !second ? c.swapped : layer.swapped,
             place: change === 'move' && !glides && !second ? c.place : layer.place,
             movement,
@@ -299,7 +310,8 @@ export function samePipRun(a: PipRun, b: PipRun): boolean {
       (a.from !== null &&
         b.from !== null &&
         a.from.place === b.from.place &&
-        a.from.swapped === b.from.swapped))
+        a.from.swapped === b.from.swapped &&
+        a.from.layout === b.from.layout))
   );
 }
 
@@ -411,15 +423,30 @@ function awayPose(
   canvas: Size,
   band: PipBand,
 ): PipPose {
+  const r = pipRect(place, canvas, band);
+  const right = place.corner ? place.corner.endsWith('right') : r.x + r.width / 2 > canvas.width / 2;
+  const bottom = place.corner ? place.corner.startsWith('bottom') : r.y + r.height / 2 > canvas.height / 2;
+  return pipAwayFrom(motion, movement, r, right, bottom, canvas);
+}
+
+/**
+ * A box at `r` out of its place: faded, scaled down, or slid towards the screen's edges it is nearest (`right`,
+ * `bottom`). A box in a layout (alpha.28, P10: render/pip-layout.ts) comes in and goes out so too.
+ */
+export function pipAwayFrom(
+  motion: PipMotion,
+  movement: Movement,
+  r: PipRect,
+  right: boolean,
+  bottom: boolean,
+  canvas: Size,
+): PipPose {
   const bold = movement === 'bold';
   if (motion === 'fade') return { ...PIP_REST, opacity: 0 };
   if (motion === 'scale') {
     const s = bold ? 0.5 : 0.85;
     return { ...PIP_REST, opacity: 0, scaleX: s, scaleY: s };
   }
-  const r = pipRect(place, canvas, band);
-  const right = place.corner ? place.corner.endsWith('right') : r.x + r.width / 2 > canvas.width / 2;
-  const bottom = place.corner ? place.corner.startsWith('bottom') : r.y + r.height / 2 > canvas.height / 2;
   if (!bold)
     return {
       ...PIP_REST,
@@ -434,7 +461,7 @@ function awayPose(
   };
 }
 
-const mix = (a: PipPose, b: PipPose, p: number): PipPose => ({
+export const mixPose = (a: PipPose, b: PipPose, p: number): PipPose => ({
   opacity: lerp(a.opacity, b.opacity, p),
   x: lerp(a.x, b.x, p),
   y: lerp(a.y, b.y, p),
@@ -444,16 +471,16 @@ const mix = (a: PipPose, b: PipPose, p: number): PipPose => ({
 });
 
 /** Calm eases on smoothstep; Bold settles into place, leaves at speed and glides on its ease in and out. */
-const easeIn = (movement: Movement) => (movement === 'bold' ? EASE.out : EASE.smooth);
-const easeOut = (movement: Movement) => (movement === 'bold' ? EASE_IN : EASE.smooth);
-const easeGlide = (movement: Movement) => (movement === 'bold' ? EASE.inOut : EASE.smooth);
+export const easeIn = (movement: Movement) => (movement === 'bold' ? EASE.out : EASE.smooth);
+export const easeOut = (movement: Movement) => (movement === 'bold' ? EASE_IN : EASE.smooth);
+export const easeGlide = (movement: Movement) => (movement === 'bold' ? EASE.inOut : EASE.smooth);
 
 /** Out at the start of the phase and in again at its middle (a swap, or a fade's or a scale's move). */
 function outAndIn(t: number, length: number, away: PipPose, movement: Movement): PipPose {
   const half = length / 2;
   return t < half
-    ? mix(PIP_REST, away, seg(t, 0, half, easeOut(movement)))
-    : mix(away, PIP_REST, seg(t - half, 0, half, easeIn(movement)));
+    ? mixPose(PIP_REST, away, seg(t, 0, half, easeOut(movement)))
+    : mixPose(away, PIP_REST, seg(t - half, 0, half, easeIn(movement)));
 }
 
 /**
@@ -468,9 +495,9 @@ export function pipPose(run: PipRun, now: number, canvas: Size, band: PipBand = 
   const off = awayPose(motion, movement, place, canvas, band);
   switch (run.phase) {
     case 'in':
-      return mix(off, PIP_REST, seg(t, 0, run.length, easeIn(movement)));
+      return mixPose(off, PIP_REST, seg(t, 0, run.length, easeIn(movement)));
     case 'out':
-      return mix(PIP_REST, off, seg(t, 0, run.length, easeOut(movement)));
+      return mixPose(PIP_REST, off, seg(t, 0, run.length, easeOut(movement)));
     case 'swap':
       return outAndIn(t, run.length, off, movement);
     case 'move': {
