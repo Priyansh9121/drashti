@@ -167,6 +167,8 @@ export function OpeningPlayer({
   const [asked, setAsked] = useState<{ photo: string | null; clip: boolean } | null>(null);
   if (prepare && asked?.photo !== photo) setAsked({ photo, clip: wantsMotion(plan, still) });
   const clipUrl = prepare && asked?.photo === photo && asked.clip ? motionUrl : undefined;
+  /** Its push-in is asked for and not failed: the photo may show unzoomed before it moves (read as its photo decodes). */
+  const clipComing = useRef(false);
   const [clipDone, setClipDone] = useState<{ url: string; ok: boolean } | null>(null);
   const clip: OpeningClip =
     clipUrl === undefined
@@ -192,6 +194,7 @@ export function OpeningPlayer({
     framed.current = onFrame;
     motion.current = still;
     holding.current = held;
+    clipComing.current = clipUrl !== undefined && clip !== 'failed';
     way.current = path;
     if (still) {
       zoom.current?.cancel();
@@ -226,7 +229,11 @@ export function OpeningPlayer({
         )
       : Promise.resolve(false);
     void decoding.then((decoded) => {
-      if (!cancelled) setPrepared((was) => (was?.photo === photo ? was : { photo, decoded }));
+      if (cancelled) return;
+      // Its push-in still loading, the photo is up at once beneath it, unzoomed as the clip's first frame is (the
+      // owner, 11 Dec ~23:54: "coulnt see the photo"); without one, it comes up as its zoom starts, a moment later.
+      if (decoded && image && clipComing.current) image.style.opacity = '1';
+      setPrepared((was) => (was?.photo === photo ? was : { photo, decoded }));
     });
     return () => {
       cancelled = true;
