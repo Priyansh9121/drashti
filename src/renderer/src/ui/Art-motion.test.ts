@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Art } from './Art';
 
 // Run Art's real effects and token readers; only React's hooks, image decoding and WAAPI are stood in.
-const hooks = vi.hoisted(() => ({
-  states: [] as unknown[],
-  at: 0,
-  box: null as unknown,
-  effects: [] as EffectCallback[],
-  layouts: [] as EffectCallback[],
-}));
+const hooks = vi.hoisted(
+  (): {
+    states: unknown[];
+    at: number;
+    box: unknown;
+    effects: EffectCallback[];
+    layouts: EffectCallback[];
+  } => ({ states: [], at: 0, box: null, effects: [], layouts: [] }),
+);
 vi.mock('react', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useState: (initial: unknown) => {
