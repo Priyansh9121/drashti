@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MORPH_FROM,
   MORPH_SWAP,
+  MORPH_TO,
+  morphCopies,
+  morphCopyPlace,
   morphColor,
   morphCurves,
   morphElement,
@@ -263,5 +267,29 @@ describe('a paired shape part-way', () => {
     expect(morphColor('#f00', '#00f', 1)).toBe('#0000ff');
     expect(morphColor('red', '#0000ff', 0.49)).toBe('red');
     expect(morphColor('red', '#0000ff', 0.5)).toBe('#0000ff');
+  });
+});
+
+describe('a paired shape’s two copies, drawn above both slides while the Morph runs (alpha.28)', () => {
+  it('each copy is moved, turned and scaled from its own box onto the shape part-way, about its centre', () => {
+    expect(morphCopyPlace(box(100, 50, 200, 100), { frame: box(300, 150, 400, 200), rotation: 45 })).toEqual({
+      translate: '300px 150px',
+      rotate: '45deg',
+      scale: '2 2',
+    });
+    expect(morphCopyPlace(box(0, 0, 100, 50), { frame: box(0, 0, 100, 50), rotation: 0 })).toEqual({
+      translate: '0px 0px',
+      rotate: '0deg',
+      scale: '1 1',
+    });
+  });
+
+  it('the copies: each pair’s going shape then its coming one, unturned (the painter turns them), none hidden', () => {
+    const from = [shape('a', { rotation: 30, frame: box(10, 10) }), text('b', 'x')];
+    const to = [text('B', 'y'), shape('A', { rotation: 60, frame: box(500, 300), hidden: false })];
+    expect(morphCopies([{ from: 'a', to: 'A' }], from, to)).toEqual([
+      { ...from[0], id: `a${MORPH_FROM}`, rotation: 0 },
+      { ...to[1], id: `A${MORPH_TO}`, rotation: 0 },
+    ]);
   });
 });

@@ -237,3 +237,24 @@ export function morphLayers(progress: number): { above: 'out' | 'in'; background
 
 /** Where the two layers change places: in the quiet middle, where neither slide's unpaired shapes show. */
 export const MORPH_SWAP = 0.3;
+
+/** The id suffixes of a pair's two copies, drawn above both slides while the Morph runs (render/morph-paint.ts). */
+export const MORPH_FROM = '~morph-from';
+export const MORPH_TO = '~morph-to';
+
+/** Red (alpha.28): not yet. */
+export function morphCopies(
+  _pairs: readonly MorphPair[],
+  _from: readonly SlideElement[],
+  _to: readonly SlideElement[],
+): SlideElement[] {
+  return [];
+}
+
+/** Red (alpha.28): not yet. */
+export function morphCopyPlace(
+  _own: Rect,
+  _at: { frame: Rect; rotation: number },
+): { translate: string; rotate: string; scale: string } {
+  return { translate: '', rotate: '', scale: '' };
+}

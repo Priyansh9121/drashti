@@ -1,4 +1,5 @@
 import type { morphLayers } from '../../../shared/deck-morph';
+import type { SlideElement } from '../../../shared/model';
 
 /*
  * A deck's own Morph on the two slide layers (alpha.28; shared/deck-morph.ts, the plan in assister/s59-notes/reports/
@@ -79,6 +80,7 @@ function clearSlide(layer: HTMLElement | null): void {
 export function paintMorph(
   layers: { in: HTMLElement | null; out: HTMLElement | null },
   frame: MorphFrame | null,
+  _hidden: { in: ReadonlySet<string>; out: ReadonlySet<string> } = { in: new Set(), out: new Set() },
 ): void {
   if (!frame) {
     clearSlide(layers.in);
@@ -90,3 +92,10 @@ export function paintMorph(
   paintSlide(upper, frame.background, frame.shapes);
   paintSlide(lower, 1, 0);
 }
+
+/** Red (alpha.28): not yet. */
+export function paintMorphPairs(
+  _layer: HTMLElement | null,
+  _pairs: readonly { from: SlideElement; to: SlideElement }[],
+  _t: number | null,
+): void {}

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { morphLayers } from '../../../shared/deck-morph';
-import { paintMorph } from './morph-paint';
+import { MORPH_FROM, MORPH_TO, morphCopyPlace, morphElement, morphLayers } from '../../../shared/deck-morph';
+import type { ShapeElement } from '../../../shared/model';
+import { paintMorph, paintMorphPairs } from './morph-paint';
 
 /* A deck's own Morph on the two slide layers (alpha.28): what the painter writes, and that it puts all of it back. */
 
@@ -89,4 +90,60 @@ it('a layer no Morph has painted is never read: other transitions and their slid
   expect(() => {
     paintMorph({ in: plain, out: plain }, null);
   }).not.toThrow();
+});
+
+it('hides the paired shapes themselves on both slides while their copies move above', () => {
+  const going = layer('rgb(10, 20, 30)');
+  const coming = layer('rgb(200, 100, 50)');
+  paintMorph(
+    { in: coming.view, out: going.view },
+    { above: 'out', background: 0.4, shapes: 0.25 },
+    { in: new Set(['a']), out: new Set(['a']) },
+  );
+  // Both layers' shape "a" (the pair's going and coming shape) hidden; the words as before.
+  expect([going.shape.style.filter, coming.shape.style.filter]).toEqual(['opacity(0)', 'opacity(0)']);
+  expect(going.words.style.filter).toBe('drop-shadow(0 0 4px black) opacity(0.25)');
+  paintMorph({ in: coming.view, out: going.view }, null);
+  expect([going.shape.style.filter, coming.shape.style.filter]).toEqual(['', '']);
+});
+
+it('moves each pair’s two copies onto the shape part-way, the coming one fading in over the going; nothing left after', () => {
+  const copy = () => ({ style: { translate: '', rotate: '', scale: '', filter: '' }, dataset: {} });
+  const going = copy();
+  const coming = copy();
+  const pairs = {
+    querySelector: (selector: string) =>
+      selector.includes(`a${MORPH_FROM}`) ? going : selector.includes(`A${MORPH_TO}`) ? coming : null,
+  } as unknown as HTMLElement;
+  const rect = (
+    id: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    rotation: number,
+  ): ShapeElement => ({
+    id,
+    kind: 'shape',
+    frame: { x, y, width, height },
+    rotation,
+    fill: '#ff0000',
+    cornerRadius: 0,
+    opacity: 1,
+  });
+  const from = rect('a', 100, 50, 200, 100, 0);
+  const to = rect('A', 300, 150, 400, 200, 90);
+  paintMorphPairs(pairs, [{ from, to }], 0.5);
+  const at = morphElement(from, to, 0.5);
+  expect(going.style).toEqual({
+    ...morphCopyPlace(from.frame, { frame: at.frame, rotation: at.rotation ?? 0 }),
+    filter: '',
+  });
+  expect(coming.style).toEqual({
+    ...morphCopyPlace(to.frame, { frame: at.frame, rotation: at.rotation ?? 0 }),
+    filter: 'opacity(0.5)',
+  });
+  paintMorphPairs(pairs, [{ from, to }], null);
+  for (const node of [going, coming])
+    expect(node.style).toEqual({ translate: '', rotate: '', scale: '', filter: '' });
 });
