@@ -119,8 +119,12 @@ const OWN_ROOM_SIZES = [
   { width: 1024, height: 740 },
 ] as const;
 
-/** The tools whose panel shows a part to be seen whole (`data-live-whole`) and is taller than the room (Pro Mode). */
-const TALL_PANELS: readonly string[] = ['chat', 'picture-in-picture'];
+/**
+ * The tools whose panel shows a part to be seen whole (`data-live-whole`) and is taller than the room (Pro Mode): Chat.
+ * Picture in Picture's was one too until it became the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27:
+ * "remove picture in picture from right side. only keep on top."): no Pro tool since.
+ */
+const TALL_PANELS: readonly string[] = ['chat'];
 
 /** Where LIVE's picture, Next and the levels are, and whether the column itself has scrolled (it never may). */
 function liveParts(win: Page) {
@@ -176,7 +180,7 @@ for (const mode of ['pro', 'simple'] as const)
         if (mode === 'pro')
           expect(
             tools.map((tool) => tool.id).filter((id) => TALL_PANELS.includes(id)),
-            'Chat and Picture in Picture among them',
+            'Chat among them',
           ).toEqual(TALL_PANELS);
         for (const tool of tools) {
           await selectLiveTool(win, tool.id);

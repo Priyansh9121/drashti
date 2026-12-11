@@ -4,7 +4,11 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect } from '@playwright/test';
 
-/** Test-owned identities: never import the product registry to generate its expected result. */
+/**
+ * Test-owned identities: never import the product registry to generate its expected result. Pro Mode's tools, in order:
+ * ten. Picture in Picture is the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
+ * from right side. only keep on top."; it replaced his earlier "Keep both for 28"), so it is no Pro tool here.
+ */
 export const EXPECTED_LIVE_TOOLS = [
   { id: 'audio', name: 'Audio', help: 'audio', body: ['music-panel'] },
   { id: 'stage', name: 'Stage screen', help: 'stage', body: ['stage-preview'] },
@@ -13,18 +17,23 @@ export const EXPECTED_LIVE_TOOLS = [
   { id: 'timers', name: 'Timers', help: 'timers', body: ['open-calendar'] },
   { id: 'lower-thirds', name: 'Lower Thirds', help: 'lowerthirds', body: ['lower-third-new'] },
   { id: 'video-inputs', name: 'Video inputs', help: 'videoinputs', body: ['add-video-input'] },
+  { id: 'qr-code', name: 'QR code', help: 'qrcode', body: ['qr-code-open'] },
+  { id: 'midi', name: 'MIDI controller', help: 'midi', body: ['open-midi'] },
+  { id: 'osc', name: 'OSC control', help: 'osc', body: ['open-osc'] },
+] as const;
+
+/** Simple Mode's chosen Picture in Picture keeps its section among Simple's tools (Edit › Simple Mode Features…). */
+export const SIMPLE_ONLY_LIVE_TOOLS = [
   {
     id: 'picture-in-picture',
     name: 'Picture in Picture',
     help: 'pip',
     body: ['pip-open', 'pip-section-preview'],
   },
-  { id: 'qr-code', name: 'QR code', help: 'qrcode', body: ['qr-code-open'] },
-  { id: 'midi', name: 'MIDI controller', help: 'midi', body: ['open-midi'] },
-  { id: 'osc', name: 'OSC control', help: 'osc', body: ['open-osc'] },
 ] as const;
 
-export type ExpectedLiveTool = (typeof EXPECTED_LIVE_TOOLS)[number]['id'];
+export type ExpectedLiveTool =
+  (typeof EXPECTED_LIVE_TOOLS)[number]['id'] | (typeof SIMPLE_ONLY_LIVE_TOOLS)[number]['id'];
 
 export async function expectProToolInventory(page: Page): Promise<void> {
   const rail = page.getByRole('toolbar', { name: 'Tools', exact: true });
@@ -40,7 +49,7 @@ export async function expectProToolInventory(page: Page): Promise<void> {
 
 /** Select a real tool and require every original positive body, not just its rail button. */
 export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<Page> {
-  const tool = EXPECTED_LIVE_TOOLS.find((item) => item.id === id);
+  const tool = [...EXPECTED_LIVE_TOOLS, ...SIMPLE_ONLY_LIVE_TOOLS].find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
   await expect(trigger).toBeVisible();
