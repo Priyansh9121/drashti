@@ -5,6 +5,15 @@ import { pathToFileURL } from 'node:url';
 import { expect } from '@playwright/test';
 
 /**
+ * Messages' insides (operator/MessagesSection.tsx) come lazily as it opens (perf2's 84bebbaa5): there once its list
+ * stands and its templates have come, no "Loading the messages…" left (the lazy part's stand-in says that too).
+ */
+export async function messagesArrived(messages: Locator): Promise<void> {
+  await expect(messages.getByRole('list')).toHaveCount(1);
+  await expect(messages.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
+}
+
+/**
  * Test-owned identities: never import the product registry to generate its expected result. Pro Mode's tools, in order:
  * ten. Picture in Picture is the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
  * from right side. only keep on top."; it replaced his earlier "Keep both for 28"), so it is no Pro tool here.
@@ -530,7 +539,7 @@ import { SoundLevels } from ${module('sound/SoundLevels.tsx')};
 import { runAction } from ${module('operator/actions.ts')};
 import { AudioGroup } from ${module('music/AudioGroup.tsx')};
 import { StageMessageControl } from ${module('operator/StageControls.tsx')};
-import { MessagesPanel } from ${module('operator/MessagesPanel.tsx')};
+import { MessagesPanel } from ${module('operator/MessagesSection.tsx')};
 import { ChatSection } from ${module('chat/ChatSection.tsx')};
 import { TimersPanel } from ${module('operator/TimersPanel.tsx')};
 import { LowerThirdsPanel } from ${module('lower-thirds/LowerThirdsPanel.tsx')};
@@ -659,6 +668,10 @@ try {
     await expect(fixture.getByRole('complementary', { name: 'Live', exact: true })).toHaveCount(1);
     await expect(fixture.getByTestId('group-video-inputs-toggle')).toHaveAttribute('aria-expanded', 'false');
     await expect(fixture.getByTestId('group-osc-toggle')).toHaveAttribute('aria-expanded', 'false');
+    // Messages as operator/App.tsx mounts it (MessagesSection.tsx): its header at once; open as it mounts, ready once
+    // its lazy insides have come.
+    if ((await fixture.getByTestId('group-messages-toggle').getAttribute('aria-expanded')) === 'true')
+      await messagesArrived(fixture.getByTestId('messages'));
     console.log('RAIL_LEGACY_GEOMETRY ' + JSON.stringify(before));
     return { root: fixture, dispose };
   } catch (error) {
