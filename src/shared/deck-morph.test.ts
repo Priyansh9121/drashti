@@ -88,17 +88,23 @@ describe('Morph’s curves, against PowerPoint’s own movie of deck13 (11 Dec 2
     [700 / 750, 1, 0, 0.996],
   ];
 
+  /*
+   * deck13's frames were counted from the first one that changed, which already shows the going shapes 6% faded: the
+   * Morph had begun before it. Fitted together with run 8's 2 s Morph (11 Dec), it began 31 ms before that frame.
+   */
+  const DECK13_LATE = 31 / 750;
+
   it('the backgrounds blend, the going shapes fade out and the coming fade in, each within its measured fit of the movie', () => {
     let worst = { background: 0, out: 0, in: 0 };
     for (const [p, background, out, coming] of MOVIE_750) {
-      const c = morphCurves(p);
+      const c = morphCurves(p + DECK13_LATE);
       worst = {
         background: Math.max(worst.background, Math.abs(c.background - background)),
         out: Math.max(worst.out, out === null ? 0 : Math.abs(c.out - out)),
         in: Math.max(worst.in, Math.abs(c.in - coming)),
       };
     }
-    // The fit's own worst frames (morph-plan.md §2): 1.6%, 5.7% (one frame of the steepest part: 8 ms) and 2.6%.
+    // The fit's own worst frames (with run 8's, below): 1.5%, 5.1% (one frame of the steepest part) and 2.8%.
     expect(worst.background).toBeLessThanOrEqual(0.02);
     expect(worst.out).toBeLessThanOrEqual(0.06);
     expect(worst.in).toBeLessThanOrEqual(0.03);
@@ -107,12 +113,95 @@ describe('Morph’s curves, against PowerPoint’s own movie of deck13 (11 Dec 2
   it('starts as the going slide and ends as the coming one; no unpaired shape shows in the quiet middle', () => {
     expect(morphCurves(0)).toEqual({ background: 0, out: 1, in: 0 });
     expect(morphCurves(1)).toEqual({ background: 1, out: 0, in: 1 });
-    for (let p = 0.21; p <= 0.39; p += 0.01) {
+    for (let p = 0.28; p <= 0.43; p += 0.01) {
       expect(morphCurves(p).out, `out at ${p.toFixed(2)}`).toBe(0);
       expect(morphCurves(p).in, `in at ${p.toFixed(2)}`).toBe(0);
     }
-    expect(MORPH_SWAP).toBeGreaterThan(0.21);
-    expect(MORPH_SWAP).toBeLessThan(0.39);
+    expect(MORPH_SWAP).toBeGreaterThan(0.28);
+    expect(MORPH_SWAP).toBeLessThan(0.43);
+  });
+
+  /*
+   * Run 8, slide 13 to 14 (11 Dec): "!!box" renamed "box" is not paired, so the old box fades out where it was and the
+   * new fades in at its own place. Each frame's share of the box at its centre (60 px square, BT.709), p from the
+   * old box's first change. The old one goes with a soft start over 28% of the way, nothing shows to 43%, then the new
+   * one comes, slowing, to the end. Both within 3%: a third of a frame of the steepest part.
+   */
+  const RUN8_FADES: readonly (readonly [number, number, number])[] = [
+    [0.0055, 1.0, 0.0],
+    [0.021, 0.992, 0.0],
+    [0.038, 0.965, 0.0],
+    [0.0545, 0.933, 0.0],
+    [0.071, 0.886, 0.0],
+    [0.088, 0.831, 0.0],
+    [0.1035, 0.768, 0.0],
+    [0.1205, 0.701, 0.0],
+    [0.137, 0.622, 0.0],
+    [0.1535, 0.531, 0.0],
+    [0.1705, 0.445, 0.0],
+    [0.186, 0.354, 0.0],
+    [0.203, 0.264, 0.0],
+    [0.2195, 0.169, 0.0],
+    [0.236, 0.079, 0.0],
+    [0.253, 0.0, 0.0],
+    [0.2685, 0.0, 0.0],
+    [0.2855, 0.0, 0.0],
+    [0.302, 0.0, 0.0],
+    [0.3185, 0.0, 0.0],
+    [0.3355, 0.0, 0.0],
+    [0.351, 0.0, 0.0],
+    [0.368, 0.0, 0.0],
+    [0.3845, 0.0, 0.0],
+    [0.401, 0.0, 0.0],
+    [0.418, 0.0, 0.0],
+    [0.4335, 0.0, 0.0],
+    [0.4505, 0.0, 0.035],
+    [0.467, 0.0, 0.114],
+    [0.4835, 0.0, 0.169],
+    [0.5005, 0.0, 0.236],
+    [0.516, 0.0, 0.291],
+    [0.533, 0.0, 0.354],
+    [0.5495, 0.0, 0.402],
+    [0.566, 0.0, 0.453],
+    [0.583, 0.0, 0.5],
+    [0.5985, 0.0, 0.543],
+    [0.6155, 0.0, 0.587],
+    [0.632, 0.0, 0.63],
+    [0.6485, 0.0, 0.665],
+    [0.6655, 0.0, 0.701],
+    [0.681, 0.0, 0.732],
+    [0.698, 0.0, 0.768],
+    [0.7145, 0.0, 0.787],
+    [0.731, 0.0, 0.819],
+    [0.748, 0.0, 0.846],
+    [0.7635, 0.0, 0.866],
+    [0.7805, 0.0, 0.886],
+    [0.797, 0.0, 0.902],
+    [0.8135, 0.0, 0.921],
+    [0.8305, 0.0, 0.933],
+    [0.846, 0.0, 0.945],
+    [0.863, 0.0, 0.957],
+    [0.8795, 0.0, 0.965],
+    [0.896, 0.0, 0.976],
+    [0.913, 0.0, 0.984],
+    [0.9285, 0.0, 0.984],
+    [0.9455, 0.0, 0.992],
+    [0.962, 0.0, 1.0],
+    [0.9785, 0.0, 1.0],
+    [0.9955, 0.0, 1.0],
+  ];
+
+  it('an unpaired shape fades out and in as run 8’s movie shows it (2 s Morph)', () => {
+    let worst = { out: 0, in: 0 };
+    for (const [p, out, coming] of RUN8_FADES) {
+      const c = morphCurves(p);
+      worst = {
+        out: Math.max(worst.out, Math.abs(c.out - out)),
+        in: Math.max(worst.in, Math.abs(c.in - coming)),
+      };
+    }
+    expect(worst.out).toBeLessThanOrEqual(0.03);
+    expect(worst.in).toBeLessThanOrEqual(0.03);
   });
 });
 
