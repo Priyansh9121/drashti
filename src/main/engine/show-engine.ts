@@ -78,7 +78,8 @@ import { ownOrderItem, remapPosition } from '../../shared/order';
 import { NO_STAGE, type StageInput, type StageLayout, type StageState } from '../../shared/stage-layouts';
 import { type SoundLevels, type SoundState, soundFilesOf } from '../../shared/sound';
 import type { EngineAction } from './actions';
-import { hidePip, leavingMedia, placePip, restoredPip, showPip, swapPip } from './pip';
+import type { PipLayout } from '../../shared/pip-layouts';
+import { hidePip, leavingMedia, placePip, restoredPip, setPipLayout, showPip, swapPip } from './pip';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
 import {
   type PlaybackClip,
@@ -323,6 +324,10 @@ export interface EngineOptions {
   mediaKind?: (mediaId: string) => 'image' | 'video' | 'audio' | null;
   /** Where a new picture-in-picture box goes, as the library remembers (DEFAULT_PIP_PLACE when left out). */
   pipPlace?: () => PipPlace;
+  /** A Picture in Picture layout by its id, a built-in or the operator's own (alpha.28, P10: pip.ts PipLookups). */
+  pipLayout?: (layoutId: string) => PipLayout | null;
+  /** The layout chosen in the library for the next box (Slides big when left out). */
+  pipLayoutChosen?: () => string;
   /**
    * A video input in this computer's list (Session 50: src/main/video-inputs/), by its id, or null: the only
    * place showInput and the picture-in-picture box (and restart recovery, Put it back and Back) find an input's
@@ -3544,7 +3549,14 @@ export class ShowEngine {
       // video from Media in it plays between its file's points as the library has them (Session 53).
       case 'showPip': {
         const current = this.state.layers.pip;
-        const shown = showPip(current, command.source, command.place, this.now(), this.options);
+        const shown = showPip(
+          current,
+          command.source,
+          command.place,
+          this.now(),
+          this.options,
+          command.layoutId,
+        );
         if (!shown.ok) return shown;
         const actions = shown.actions.map((a) =>
           a.type === 'pip/set'
@@ -3561,6 +3573,9 @@ export class ShowEngine {
       case 'placePip':
         // While a swap still runs there, it plays on, the box in its new place at once (Session 52).
         return placePip(this.state.layers.pip, command.place, this.now(), this.pipMovements());
+      case 'setPipLayout':
+        // Its layout looked up here by its id, a built-in or the operator's own (alpha.28, P10).
+        return setPipLayout(this.state.layers.pip, command.layoutId, this.now(), this.options);
       case 'showInput': {
         // Only an input of this computer's list, looked up here: a page never names a device (Session 50).
         const input = this.options.videoInput?.(command.inputId) ?? null;

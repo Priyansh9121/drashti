@@ -233,6 +233,7 @@ export const COMMANDS_IN_SIMPLE_MODE: Readonly<Record<EngineCommandType, Command
   hidePip: 'down',
   swapPip: 'pro',
   placePip: 'pro',
+  setPipLayout: 'pro',
 };
 
 /** The current desktop selection and the playable playlists a paired phone can use in Simple Mode. */

@@ -756,6 +756,13 @@ const bridge: DrashtiBridge = {
   pip: {
     place: () => invoke(IPC.pip.place),
     savePlace: (place) => invoke(IPC.pip.savePlace, place),
+    layouts: () => invoke(IPC.pip.layouts),
+    saveLayout: (layout) => invoke(IPC.pip.saveLayout, layout),
+    removeLayout: (layoutId) => invoke(IPC.pip.removeLayout, layoutId),
+    chooseLayout: (layoutId) => invoke(IPC.pip.chooseLayout, layoutId),
+    openLayoutEditor: (layoutId) => invoke(IPC.pip.openLayoutEditor, layoutId),
+    onLayoutsChanged: (listener) => on(IPC.pip.layoutsChanged, listener),
+    onEditLayouts: (listener) => on(IPC.pip.editLayouts, listener),
   },
   zoom: {
     open: () => invoke(IPC.zoom.open),

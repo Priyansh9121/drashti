@@ -103,6 +103,7 @@ export const SIMPLE_MODE_REFUSED_COMMANDS: readonly string[] = [
   'showPip',
   'swapPip',
   'placePip',
+  'setPipLayout',
   'showInput',
   // LIVE's one press for the chosen video input (Session 55), as showInput.
   'toggleInput',
@@ -126,7 +127,7 @@ export const SIMPLE_FEATURE_COMMANDS: Readonly<Record<SimpleFeature, readonly En
   timers: [],
   'lower-thirds': [],
   'video-inputs': ['toggleInput'],
-  'picture-in-picture': ['showPip', 'swapPip', 'placePip'],
+  'picture-in-picture': ['showPip', 'swapPip', 'placePip', 'setPipLayout'],
   // The Sabha flow (alpha.23) sends nothing to the show: it is never on a screen.
   'sabha-flow': [],
 };
