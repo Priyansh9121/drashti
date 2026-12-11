@@ -431,14 +431,18 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 {/* Resume where it stopped (alpha.20; the owner's "Yes, all A" to Q60-39: Simple Mode has it too). */}
                 <ResumeOffers />
                 {/* Record (Session 56, the owner's item 19): sound or video, on air or off, under the time bar and above
-                Audio; its folder is chosen in Pro Mode. */}
-                <div className="px-3 pt-2">
-                  <RecordButton />
-                </div>
-                {/* The sound's Audio and Video levels and mutes (X33), as in Pro Mode: the block's last, 6 px over its line
-                (alpha.27, item 1). */}
-                <div className="mt-1.5 border-t border-line">
-                  <SoundLevels />
+                Audio; its folder is chosen in Pro Mode. Then the sound's Audio and Video levels and mutes (X33), as in
+                Pro Mode: the block's last, 6 px over its line (alpha.27, item 1). Below 700 px tall the two share one row
+                under the line, Record its icon alone (alpha.28, ui29 P4e, the owner's "Compact LIVE block", as the mutes
+                are): LIVE's whole picture still leaves the sections their room in Windows' 1008 × 681 and stands in CI's
+                1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). */}
+                <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
+                  <div className="px-3 pt-2 [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0">
+                    <RecordButton compact />
+                  </div>
+                  <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
+                    <SoundLevels />
+                  </div>
                 </div>
               </>
             }

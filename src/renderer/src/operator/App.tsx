@@ -487,13 +487,20 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   {/* Resume where it stopped (alpha.20): "Resume at …" for a long file's first 30 s. */}
                   <ResumeOffers />
                   <MarkerJumps />
-                  {/* The chosen video input on the audience in one press (Session 55). */}
-                  <InputOnAudience />
-                  {/* The sound's Audio and Video levels and mutes (X33), the block's last, seen with Audio folded too. 6 px
-                  over its line (alpha.27, the owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and
-                  in Depth, where the line is not drawn, 21 px of nothing between Oops and Audio). */}
-                  <div className="mt-1.5 border-t border-line">
-                    <SoundLevels />
+                  {/* The chosen video input on the audience in one press (Session 55), and the sound's Audio and Video
+                  levels and mutes (X33), the block's last, seen with Audio folded too. 6 px over its line (alpha.27, the
+                  owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and in Depth, where the line is
+                  not drawn, 21 px of nothing between Oops and Audio). Below 700 px tall one row (alpha.28, ui29 P4e, the
+                  owner's "Yes, both" of 11 Dec): the input's button its icon alone before the levels, as Simple Mode's
+                  Record, so LIVE keeps its whole picture and stands in CI's 1024 × 645 with a video input chosen. */}
+                  <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
+                    <InputOnAudience
+                      className="px-3 pt-2 [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
+                      compact
+                    />
+                    <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
+                      <SoundLevels />
+                    </div>
                   </div>
                 </>
               }
