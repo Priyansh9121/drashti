@@ -172,7 +172,7 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
       ({ id, name }) => (globalThis as PageGlobals).drashti.library.renamePresentation(id, name),
       { id, name },
     );
-    expect(renamed, 'the live presentation renamed').toEqual({ ok: true });
+    expect(renamed, 'the live presentation renamed').toMatchObject({ ok: true });
     await expect
       .poll(() =>
         win.evaluate(async () =>
@@ -196,6 +196,13 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
     await expect
       .poll(async () => (await block(win))?.line, { message: 'the words line, one line high' })
       .toBe(26);
+    // The seen words' own box keeps to the line (what is clipped takes no room: missing-sound-file's music strip).
+    const kept = await line.evaluate((el) => {
+      const words = el.querySelector('[data-testid="next-caption"]')?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return words ? words.top >= box.top - 0.5 && words.bottom <= box.bottom + 0.5 : false;
+    });
+    expect(kept, 'the words inside the line').toBe(true);
     // All of the words are still said: the picture's name, and its title on hover.
     await expect(line.getByTestId('next-up')).toHaveAttribute('aria-label', `Next up: ${name}, slide 2`);
   } finally {

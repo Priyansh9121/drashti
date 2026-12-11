@@ -261,6 +261,8 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     // (pt-1.5, text-sm, 20 px lines, break-words), drawn unseen as the line's ::before, set its height, so the line is
     // exactly as high as before for the same words; at least the picture's 26 px (one line). The seen words, beside the
     // picture, lie over it (absolute, inset-0) and keep to that height (overflow-hidden): narrower, they never grow it.
+    // Their own box is the line's height too (self-stretch, overflow-hidden): what is not seen takes no room, so a check
+    // for what lies over the words (missing-sound-file's music strip) measures only what is seen.
     const html = simpleMarkup();
     const line = divOf(html, 'next-line');
     const simple = classOf(line);
@@ -291,12 +293,18 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
       ['absolute', 'inset-0', 'overflow-hidden', 'flex', 'items-start', 'px-3'].every((c) => has(over, c)),
       over,
     ).toBe(true);
-    expect(html).toMatch(/<p class="min-w-0 flex-1 pt-1\.5 break-words"[^>]*>/u);
+    const seen = classOf(/<p [^>]*data-testid="next-caption"[^>]*>/u.exec(html)?.[0] ?? '');
+    expect(
+      ['min-w-0', 'flex-1', 'self-stretch', 'overflow-hidden', 'pt-1.5', 'break-words'].every((c) =>
+        has(seen, c),
+      ),
+      seen,
+    ).toBe(true);
   });
 
   it("Simple Mode says the next words once to a screen reader, in the picture's name (Codex's review, P3)", () => {
     const html = simpleMarkup();
-    const words = /<p class="min-w-0 flex-1 pt-1\.5 break-words"[^>]*>/u.exec(html)?.[0] ?? '';
+    const words = /<p [^>]*data-testid="next-caption"[^>]*>/u.exec(html)?.[0] ?? '';
     expect(words).toMatch(/aria-hidden="true"/u);
     expect(html).toContain(`aria-label="Next up: ${NOTHING_NEXT}"`);
     // next-caption is the words alone, as before P5 (the missing-file specs read its text whole): not the line, whose

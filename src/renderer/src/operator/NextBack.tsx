@@ -235,7 +235,7 @@ export function NextBack({
             {picture}
             {captionLine && (
               <p
-                className="min-w-0 flex-1 pt-1.5 break-words"
+                className="min-w-0 flex-1 self-stretch overflow-hidden pt-1.5 break-words"
                 aria-hidden="true"
                 title={words}
                 data-testid="next-caption"
