@@ -107,7 +107,8 @@ function VideoSlot({
   const ref = useRef<HTMLVideoElement>(null);
   const { key, layer, attempt } = slot;
   const { mediaId, startedAt } = layer;
-  // Its file's landings and the GPU processes started, as it fails: only later ones try it again (Q60-31).
+  // Its file's landings and the GPU processes started: a try that fails is tried again only for one after that try
+  // began (Q60-31), so one before it never does, and one whose word came before the try's own error still does (F17).
   const landedNow = useMediaAttempt(mediaId) + useGpuRestarts();
   const landed = useRef(landedNow);
   useLayoutEffect(() => {
@@ -147,6 +148,11 @@ function VideoSlot({
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    // The landings and GPU processes this try began with (F17, alpha.28): a GPU process that stops takes this try's
+    // decoder with it, and Main's word that another started can reach this page before the video's own error does (an
+    // Apple silicon Mac's VideoToolbox, ~65 ms: Main counts an error up to GPU_GONE_GRACE_MS after the stop as the
+    // stop's). Counted from the try's start, that word still tries it again; counted at its error, it waited for none.
+    const triedWith = landed.current;
     let heldNow = false;
     const still = () => {
       const shown = useEngine.getState().state?.layers.background;
@@ -186,7 +192,7 @@ function VideoSlot({
               message:
                 'The cued video’s first frame could not be read. Cancel the cue and check the video in Media.',
             });
-          dispatch({ type: 'failed', key, landed: landed.current });
+          dispatch({ type: 'failed', key, landed: triedWith });
         })
       : null;
     // Its first presented frame, watched as its file is set (startPlayback, next), so one presented before its wait
@@ -219,7 +225,7 @@ function VideoSlot({
         settled = true;
         reportVideoCue(layer.cueId, 'picture', false);
         if (!privateCue.current) tellCannotPlay(mediaId, startedAt, attempt ?? 0, error);
-        dispatch({ type: 'failed', key, landed: landed.current });
+        dispatch({ type: 'failed', key, landed: triedWith });
       },
     });
     // No first frame (Q60-44, refined by Q60-51, the owner's "Yes, A"): said to Main, which takes it off from a screen's
