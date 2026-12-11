@@ -53,6 +53,11 @@ export interface PlaybackError {
 
 export interface PlaybackOptions {
   mediaId: string;
+  /**
+   * A phone's or tablet's own link to the file (alpha.28, a28-phone-4k: the video on the screens, played there from
+   * its original through a link made for it, shared/live-video.ts). Left out (Drashti's own pages): the media folder's.
+   */
+  url?: string;
   /** A later try at loading it (a node's copy that landed after the first try failed). */
   attempt?: number;
   /**
