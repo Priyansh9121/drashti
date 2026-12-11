@@ -3,6 +3,9 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
+ * alpha.28 (ui29 P4, Direction A): the tools are a grid of named buttons with the open tool's panel under them, and
+ * they never show steps; so the line with no tool open ("Choose a tool above.") sits under the tools, 4 to 16 px below
+ * the grid, at every size from CI's window to full HD. What follows is alpha.27's rule, for the record:
  * The Tools drawer's line with no tool open ("Choose a tool from the icons on the left.") level with the rail's first
  * row (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's audit of rc6: 2 px off
  * the up step's middle where the steps show, 4 px off the first tool's where they do not): its middle at that row's to
@@ -16,7 +19,7 @@ const SIZES = [
   { width: 1920, height: 1080 },
 ] as const;
 
-test("Pro Mode: the empty drawer's line is level with the rail's first row, its steps shown or not", async () => {
+test("Pro Mode: the empty drawer's line sits just under the tools, which never show steps", async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -35,19 +38,13 @@ test("Pro Mode: the empty drawer's line is level with the rail's first row, its 
       for (let tries = 0; tries < 20; tries++) {
         now = JSON.stringify(
           await win.evaluate(() => {
-            const mid = (el: Element | null) => {
-              if (!el) return null;
-              const r = el.getBoundingClientRect();
-              return Math.round((r.top + r.height / 2) * 10) / 10;
-            };
             const up = document.querySelector('[data-testid="tool-steps-up"]');
-            const first = document.querySelector(
-              '[data-testid="tool-rail-scroll"] [data-testid^="tool-rail-"]',
-            );
+            const tools = document.querySelector('[data-testid="tool-rail-scroll"]')?.getBoundingClientRect();
+            const line = document.querySelector('[data-testid="tool-drawer-empty"]')?.getBoundingClientRect();
             return {
               steps: up !== null,
-              row: mid(up ?? first),
-              line: mid(document.querySelector('[data-testid="tool-drawer-empty"]')),
+              row: tools ? Math.round(tools.bottom * 10) / 10 : null,
+              line: line ? Math.round(line.top * 10) / 10 : null,
             };
           }),
         );
@@ -59,19 +56,24 @@ test("Pro Mode: the empty drawer's line is level with the rail's first row, its 
       records.push({ ...size, ...got });
       both.add(got.steps);
       const where = `${String(size.width)} × ${String(size.height)} (${got.steps ? 'steps' : 'no steps'})`;
-      expect(got.row, `${where}: the rail's first row`).not.toBeNull();
+      expect(got.row, `${where}: the tools' foot`).not.toBeNull();
       expect(got.line, `${where}: the line`).not.toBeNull();
+      const gap = (got.line ?? 0) - (got.row ?? 0);
       soft(
-        Math.abs((got.line ?? 0) - (got.row ?? 0)),
-        `${where}: the line ${String(got.line)} level with the rail's first row ${String(got.row)}`,
-      ).toBeLessThanOrEqual(0.5);
+        gap,
+        `${where}: the line ${String(got.line)} under the tools' foot ${String(got.row)}`,
+      ).toBeGreaterThanOrEqual(4);
+      soft(
+        gap,
+        `${where}: the line ${String(got.line)} close under the tools' foot ${String(got.row)}`,
+      ).toBeLessThanOrEqual(16);
     }
     await test.info().attach('drawer-line.json', {
       body: JSON.stringify(records, null, 2),
       contentType: 'application/json',
     });
-    // Both cases met: the steps shown at one size at least, and not at another.
-    expect([...both].sort(), JSON.stringify(records)).toEqual([false, true]);
+    // No steps at any size.
+    expect([...both], JSON.stringify(records)).toEqual([false]);
   } finally {
     await app.close();
   }

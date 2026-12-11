@@ -15,10 +15,10 @@ import './splitter-forced-colors.css';
  */
 
 /**
- * A column splitter's own room between the columns (variant 'column'): its 24 px target takes 20 px and reaches 4 px
- * back over the column before it, whose end keeps those 4 px empty (ui/splitter-targets.css).
+ * A column splitter's own room between the columns (variant 'column'): alpha.28 UI (Direction A) gives it 1 px, its
+ * line; its 25 px target reaches 24 px back over the column before it (ui/splitter-targets.css).
  */
-export const COLUMN_SPLITTER_SPACE = 20;
+export const COLUMN_SPLITTER_SPACE = 1;
 
 const STEP = 16;
 const BIG_STEP = 64;
@@ -63,7 +63,8 @@ export function Splitter({
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus();
+    // Focused so its arrow keys work after the drag, but with no ring: only a keyboard focus shows one (ui29 R4).
+    e.currentTarget.focus({ focusVisible: false });
     drag.current = { from: at(e), start: value };
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {

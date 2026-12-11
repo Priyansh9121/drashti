@@ -7,8 +7,8 @@ import { Columns } from './Layout';
 /*
  * The columns' room (alpha.27, U03 and N19: the ui1-depth review's F4 and F6), Layout.tsx's half: the widths its
  * arithmetic gives the columns at 1280, 1024 and 1008 (the narrowest window Drashti allows: 1024 wide, 1008 inside
- * Windows' frame), with the columns at their first sizes, and the edge it keeps for the column splitter's 24 px
- * target: the left column's and the middle's last 4 px (pr-1), which the chat card's place reaches back over (-mr-1).
+ * Windows' frame), with the columns at their first sizes, and the edge it keeps for the column divider's 25 px
+ * target: the left column's and the middle's last 24 px (pr-6), which the chat card's place reaches back over (-mr-6).
  * What Depth does with that edge is read from the stylesheets, from these same widths, in
  * src/main/depth-column-budget.test.ts (a renderer's tests have no Node, and a stylesheet imported raw is empty here).
  */
@@ -47,13 +47,16 @@ const WIDTHS = [1280, 1024, 1008] as const;
  * src/main/depth-column-budget.test.ts, reads them from this file's source.
  */
 const BOXES = {
-  1280: [300, 560, 380],
-  1024: [220, 400, 364],
-  1008: [220, 400, 348],
+  // alpha.28 UI (Direction A): 1 px dividers, not 20 px each, give 38 px back: the middle at 1280, the right column at
+  // its full 380 and the playlists 316 at 1280 (292 of content), giving way first in the smallest windows (their least, 242,
+  // keeps 218 of content; at 1008 the live column has 364).
+  1280: [316, 582, 380],
+  1024: [242, 400, 380],
+  1008: [242, 400, 364],
 } as const;
 
 describe('the columns’ room (U03), Layout.tsx’s half', () => {
-  it('Layout.tsx gives the columns these widths, the window’s least included (the fix changes none of them)', () => {
+  it('Layout.tsx gives the columns these widths, the window’s least included', () => {
     const boxes = WIDTHS.map((w) => {
       const markup = columns(w);
       const left = tag(markup, 'column-left').width ?? 0;
@@ -63,12 +66,12 @@ describe('the columns’ room (U03), Layout.tsx’s half', () => {
     expect(boxes).toEqual(WIDTHS.map((w) => BOXES[w]));
   });
 
-  it('keeps the left column’s and the middle’s last 4 px for the column splitter; the chat card’s place reaches back over them', () => {
+  it('keeps the left column’s and the middle’s last 24 px for the column divider; the chat card’s place reaches back over them', () => {
     const markup = columns(1280);
-    expect(tag(markup, 'column-left').classes).toContain('pr-1');
-    expect(tag(markup, 'column-middle').classes).toContain('pr-1');
-    expect(tag(markup, 'column-right').classes).not.toContain('pr-1');
-    expect(tag(markup, 'pop-place').classes).toContain('-mr-1');
+    expect(tag(markup, 'column-left').classes).toContain('pr-6');
+    expect(tag(markup, 'column-middle').classes).toContain('pr-6');
+    expect(tag(markup, 'column-right').classes).not.toContain('pr-6');
+    expect(tag(markup, 'pop-place').classes).toContain('-mr-6');
     expect(markup).toMatch(/data-testid="column-middle"[^>]*><main>/u);
   });
 });

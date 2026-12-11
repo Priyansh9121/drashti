@@ -793,19 +793,25 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(card).toContainText(PANEL_HELP.midi.text);
     await expect(midi).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-    // While LIVE stands the tool drawer is a Tab stop of its own between the rail and the open tool (ToolDock,
-    // alpha.27's a-drawerfocus); its own tabindex says whether it is one here.
+    // While LIVE stands the tool drawer is a Tab stop of its own (ToolDock, alpha.27's a-drawerfocus); its own tabindex
+    // says whether it is one here. Since alpha.28's labelled tools (ui29 P4) it is the one box the tools and the open
+    // tool scroll in, so its stop comes before the tools, not between them and the open tool.
     const drawer = win.getByTestId('tool-drawer-scroll');
     const drawerStop = async () => ((await drawer.getAttribute('tabindex')) === '0' ? [drawer] : []);
     for (const target of [
       card.getByRole('button', { name: 'Open the manual' }),
       midi,
       win.getByTestId('group-midi-toggle'),
-      ...(await drawerStop()),
       win.getByTestId('tool-rail-midi'),
+      ...(await drawerStop()),
     ]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
+    }
+    // Back from the drawer's own stop to the tools.
+    for (const _stop of await drawerStop()) {
+      await win.keyboard.press('Tab');
+      await expect(win.getByTestId('tool-rail-midi')).toBeFocused();
     }
     await win.keyboard.press('ArrowDown');
     const oscRail = win.getByTestId('tool-rail-osc');
@@ -817,10 +823,6 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(midi).toHaveCount(0);
     const oscToggle = win.getByTestId('group-osc-toggle');
     const osc = win.getByTestId('what-is-this-osc');
-    for (const stop of await drawerStop()) {
-      await win.keyboard.press('Tab');
-      await expect(stop).toBeFocused();
-    }
     await win.keyboard.press('Tab');
     await expect(oscToggle).toBeFocused();
     await win.keyboard.press('Tab');
@@ -831,7 +833,7 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(osc).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
     const backward = [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle];
-    for (const target of [...backward, ...(await drawerStop()), oscRail]) {
+    for (const target of [...backward, oscRail, ...(await drawerStop())]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
       // The drawer is a box round the tool, not an action: the card may stand over its middle.

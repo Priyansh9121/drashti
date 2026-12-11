@@ -25,8 +25,9 @@ export function blockAsItStands({
 }
 
 /**
- * A short window: LivePreview's pictureBox (`[@media(max-height:740px)]`), where the short picture leaves the sections
- * their room and the LIVE block stands in windows as low as CI's 1024 × 645 (alpha.25, live rows2).
+ * A short window, 740 px tall or less, where what must be seen whole under a still LIVE block is measured against the
+ * room left (alpha.25, live rows2). Until alpha.28 LivePreview also squashed its picture in all of them; since alpha.28's UI
+ * (ui29 R1) it does so only below 700 px tall, so from 700 to 740 the room is the column less a full-size LIVE block.
  */
 export const SHORT_WINDOW = '(max-height: 740px)';
 

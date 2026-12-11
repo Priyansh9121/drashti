@@ -29,7 +29,8 @@
     --radius-row: var(--radius-md);
     --radius-panel: var(--radius-lg);
     --radius-pill: 9999px;
-    --depth-gap: 4px;
+    /* alpha.28 UI (Direction A): full-bleed columns, no gap between a column and its viewport. */
+    --depth-gap: 0px;
     --depth-ground: var(--color-ink);
     /* Declared here so leaving-copy token discovery retains every palette state. */
     --depth-window-state-fill: initial;
@@ -104,7 +105,8 @@
    * their test ids (never by the section's tag: depth-column-budget.test reads a main or a section as a column's).
    */
   :root[data-window-look='depth'] :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
-    padding-inline: var(--depth-gap);
+    /* The least a focus ring needs (a 2 px outline 2 px out), now the columns are full-bleed (alpha.28 UI). */
+    padding-inline: 4px;
   }
 
   /*
@@ -212,13 +214,11 @@
     isolation: isolate;
     border-inline: 0 solid transparent;
     background-clip: padding-box;
-    box-shadow: inset 0 1px 0 var(--elev-light);
+    /* alpha.28 UI (Direction A, ui29 R3): no edge of a column's own; the divider's line is the one line. */
+    box-shadow: none;
   }
   /* Native light-palette edges keep pure White crisp without adding a new copied root identity. */
-  :root[data-window-look='depth'][data-base='light']
-    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right']) {
-    box-shadow: inset 0 0 0 1px var(--color-line);
-  }
+
   /*
    * The panels' rounded corners, with no rounded clip (the release lead's review, S1: a rounded clip over a column's
    * scrolling parts may cost a layer drawn afresh at every frame): square inner viewports keep content inside all
@@ -226,13 +226,8 @@
    */
   :root[data-window-look='depth']
     :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: var(--radius-panel);
-    box-shadow: 0 0 0 var(--radius-panel) var(--depth-ground);
-    pointer-events: none;
+    /* alpha.28 UI (Direction A): no ground ring and no rounded panel; the columns meet at the divider's line. */
+    content: none;
   }
   /*
    * Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. The middle's
@@ -254,15 +249,7 @@
    * inset takes 8). The middle wherever it has that viewport (a main, or the practice show's section). The chat card's
    * place then needs no -mr-1 to span the whole middle, and reaches no further than it.
    */
-  :root[data-window-look='depth']
-    :is([data-testid='column-left'], [data-testid='column-middle']:has(> :is(main, section))) {
-    padding-right: 0;
-  }
-  :root[data-window-look='depth']
-    [data-testid='column-middle']:has(> :is(main, section))
-    > [data-testid='pop-place'] {
-    margin-right: 0;
-  }
+  /* alpha.28 UI (Direction A): no inset, so the left column and the middle keep their own 8 px for the divider's reach. */
   /* The open playlist lies on the middle's own panel, so its light shows. */
   :root[data-window-look='depth'] [data-testid='centre-playlist'] {
     background-color: transparent;
@@ -433,7 +420,8 @@
   /* The sections under LIVE: soft rounded rows, a gap apart, with no line between them. */
   :root[data-window-look='depth'] [data-testid='live-rest'] {
     border-top-color: transparent;
-    padding-top: var(--depth-gap);
+    /* 4 px apart, as before alpha.28's full-bleed columns took the gap token to 0. */
+    padding-top: 4px;
   }
   /*
    * Their edges are the LIVE picture's (alpha.27, ui-live11's audit: the Tools box, its rail and drawer, stood 4 px
@@ -441,7 +429,7 @@
    */
   :root[data-window-look='depth'] [data-testid='live-rest'] > div > * {
     margin-inline: calc(var(--spacing) * 3 - var(--depth-gap));
-    margin-bottom: var(--depth-gap);
+    margin-bottom: 4px;
     border-width: 0;
     border-radius: var(--radius-row);
     background-color: var(--state-row);

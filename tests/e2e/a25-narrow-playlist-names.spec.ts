@@ -35,7 +35,8 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
 const FILLERS = 24;
-const PLAYLISTS_LEAST = 220;
+// alpha.28 UI: 242, so 218 px of content beside the column divider's empty 24 px (operator/Layout.tsx).
+const PLAYLISTS_LEAST = 242;
 
 type Key = 'repeat' | 'repeatIn' | 'inside' | 'ordinary' | 'folder';
 type Ids = Record<Key | 'filler', string>;
@@ -335,7 +336,7 @@ test('a wide column (1410 × 900, the playlists as they open): every kind of row
     await operatorReady(win);
     const ids = await makeRows(win);
     await layout(app, win, OWNERS_WINDOW, false);
-    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', '300');
+    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', '316');
     await folderOpen(win, ids);
     for (const kind of ROWS) {
       const row = rowOf(win, ids[kind.key]);

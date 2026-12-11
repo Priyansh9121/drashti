@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 /*
  * The columns' room in Depth (alpha.27, U03: the ui1-depth review's F4), the stylesheets' half, read from the source
  * (as look-depth.test.ts reads look-depth.css: a renderer's tests have no Node). The left column and the middle keep
- * their last 4 px (pr-1, operator/Layout.tsx) for the column splitter's 24 px target, which reaches that far back into
- * them (ui/splitter-targets.css), so it is never over a row or a scrollbar. Depth (styles/look-depth.css) sets each
- * column's content in a square viewport 4 px in from its panel's every edge, so in Depth that end is empty already:
- * there the reserve and the inset must be the same 4 px, never 4 + 4. The widths are Layout.tsx's, at 1280, 1024 and
+ * their last 24 px (pr-6, operator/Layout.tsx) for the column divider's 25 px target, which reaches that far back into
+ * them (ui/splitter-targets.css), so it is never over a row or a scrollbar. Since alpha.28's UI (Direction A, ui29 R3)
+ * Depth draws full-bleed columns: no inset (--depth-gap 0), so in every look that reserve is the only room taken, once,
+ * never 24 + an inset. The widths are Layout.tsx's, at 1280, 1024 and
  * 1008 (the narrowest window Drashti allows), as src/renderer/src/operator/column-budget.test.ts renders and pins them.
  */
 
@@ -38,8 +38,8 @@ const classesOf = (id: string) => {
 };
 /** Tailwind's spacing step (--spacing, 0.25rem) in px, and the two utilities the columns use at the edge. */
 const STEP = 4;
-const reserveOf = (id: string) => (classesOf(id).includes('pr-1') ? STEP : 0);
-const POP_MARGIN = classesOf('pop-place').includes('-mr-1') ? -STEP : 0;
+const reserveOf = (id: string) => (classesOf(id).includes('pr-6') ? 6 * STEP : 0);
+const POP_MARGIN = classesOf('pop-place').includes('-mr-6') ? -6 * STEP : 0;
 
 /** The column splitter's target: its width, and how far it reaches back into the column before it (and forward). */
 const target = (() => {
@@ -267,13 +267,13 @@ function room(width: (typeof WIDTHS)[number], zone: Zone, look: 'flat' | 'depth'
 }
 
 describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth’s inset', () => {
-  it('the column splitter is a 24 px target, 20 px of its own between the columns and 4 px back into the one before', () => {
-    expect(target).toEqual({ width: 24, reach: 4, forward: 0 });
-    expect(gap).toBe(4);
+  it('the column divider is a 25 px target, 1 px of its own between the columns and 24 px back into the one before', () => {
+    expect(target).toEqual({ width: 25, reach: 24, forward: 0 });
+    expect(gap).toBe(0);
     expect([...BOXES.keys()], 'the widths column-budget.test.ts pins the boxes at').toEqual([...WIDTHS]);
   });
 
-  it('in a flat look the left column and the middle keep the splitter’s 4 px, and nothing else', () => {
+  it('in a flat look the left column and the middle keep the divider’s 24 px, and nothing else', () => {
     for (const w of WIDTHS) {
       for (const zone of ['left', 'middle'] as const) {
         const r = room(w, zone, 'flat');
@@ -288,7 +288,7 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     }
   });
 
-  it('in Depth the inset is the only room taken: its own empty 4 px are the splitter’s, never 4 more', () => {
+  it('in Depth the divider’s 24 px are the only room taken, as in a flat look: no inset (full-bleed columns)', () => {
     const lost = WIDTHS.map((w) =>
       (['left', 'middle', 'right'] as const).map((zone) => {
         const r = room(w, zone, 'depth');
@@ -301,11 +301,11 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
       }),
     );
     expect(lost, 'what each column’s content loses to its edges, at 1280, 1024 and 1008').toEqual(
-      WIDTHS.map(() => [2 * gap, 2 * gap, 2 * gap]),
+      WIDTHS.map(() => [target.reach, target.reach, 0]),
     );
   });
 
-  it('the practice show’s middle (a section) has Depth’s viewport, as the others’ main does: its 4 px once', () => {
+  it('the practice show’s middle (a section) has Depth’s viewport, as the others’ main does: the divider’s 24 px once', () => {
     expect(MIDDLES, 'what each window puts in the middle: no other is a section').toEqual({
       'operator/App.tsx': 'main',
       'practice/PracticeShow.tsx': 'section',
@@ -321,7 +321,7 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
       expect(
         [r.box - r.content, r.emptyEnd],
         `${String(w)}: what its content loses to its edges, and its empty end (the splitter's reach)`,
-      ).toEqual([2 * gap, target.reach]);
+      ).toEqual([target.reach, target.reach]);
     }
   });
 
@@ -385,13 +385,7 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     ).toEqual([]);
     const families = new Set([...rulesPer.keys()].map((key) => key.slice(0, key.lastIndexOf(' '))));
     expect([...families].sort(), 'what the model reads today').toEqual(
-      [
-        'a column’s inner viewport: margin',
-        'the chat card’s place: margin',
-        'the left column: padding',
-        'the middle: padding',
-        'the middle’s inner viewport: margin',
-      ].sort(),
+      ['a column’s inner viewport: margin', 'the middle’s inner viewport: margin'].sort(),
     );
   });
 });

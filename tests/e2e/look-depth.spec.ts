@@ -147,7 +147,7 @@ function drawnNow(win: Page) {
 
 /** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
 const depthOf = (a: Appearance, ground: string) => {
-  // No border gap: the square inner viewport's 4 px is Depth's only inset (the lead's ruling on run 46805865714).
+  // alpha.28 UI (Direction A, ui29 R3): full-bleed square columns, no ring (::before content: none), no inset.
   const panel = (bg: string) => [
     rgb(bg),
     '0px',
@@ -155,11 +155,11 @@ const depthOf = (a: Appearance, ground: string) => {
     CLEAR,
     '0px',
     'padding-box',
-    '12px',
-    `${ground} 0px 0px 0px 12px`,
-    '-1',
+    '0px',
     'none',
-    '4px 4px 4px 4px',
+    'auto',
+    'auto',
+    '0px 0px 0px 0px',
     'clip clip',
   ];
   return {
@@ -174,8 +174,9 @@ const depthOf = (a: Appearance, ground: string) => {
     // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
     splitter: rgb(a.colours.field),
     // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
-    sections: ['0px 0px 8px 8px'],
-    playlistsAt: 4,
+    // Their edges are the LIVE picture's: px-3, with no inset to take off since alpha.28's full-bleed columns.
+    sections: ['0px 0px 8px 12px'],
+    playlistsAt: 0,
     popDirect: true,
   };
 };
@@ -399,7 +400,9 @@ function overCorners(win: Page) {
             px(part.borderTopLeftRadius) > 0,
         );
       if (!ring) {
-        found.push(`${id}: missing generated rounded corner ring`);
+        // alpha.28 UI (Direction A): full-bleed square columns have no corner for anything to draw over (the ring's
+        // absence is pinned by drawnNow/depthOf); only a rounded column with no ring would be a fault.
+        if (px(st.borderTopLeftRadius) > 0) found.push(`${id}: rounded with no corner ring`);
         continue;
       }
       if (ring.pointerEvents !== 'none') {
@@ -649,7 +652,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       const room = el.querySelector(':scope > [data-depth-column-content]');
       return [getComputedStyle(el).borderLeftWidth, room ? getComputedStyle(room).marginLeft : null];
     });
-  expect(await inset(), 'Depth: no border gap, a 4 px inner viewport').toEqual(['0px', '4px']);
+  // alpha.28 UI (Direction A): full-bleed columns, no border gap and no inset.
+  expect(await inset(), 'Depth: no border gap, no inner inset').toEqual(['0px', '0px']);
   await win.emulateMedia({ forcedColors: 'active' });
   await expect.poll(inset).toEqual(['0px', '0px']);
   await win.emulateMedia({ forcedColors: 'none' });

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Art } from './Art';
 import { cx } from './cx';
 
 /*
@@ -90,11 +91,29 @@ export function Mark({ size = 24, className }: { size?: number; className?: stri
   );
 }
 
-/** The name with the mark beside it, as headers show it. */
-export function WordMark({ children = 'Drashti', size = 24 }: { children?: string; size?: number }) {
+/**
+ * The name with the mark beside it, as headers show it. With `art` (the operator window's top bar and Simple Mode's
+ * header, alpha.28, ui29 P13) the mark becomes Drashti's Blender diya once it has loaded (Art.tsx): the vector mark is
+ * drawn first, so the window's first drawing holds no picture. The phone pages keep the vector mark.
+ */
+export function WordMark({
+  children = 'Drashti',
+  size = 24,
+  art = false,
+}: {
+  children?: string;
+  size?: number;
+  art?: boolean;
+}) {
   return (
     <span className="flex items-center gap-2.5">
-      <Mark size={size} />
+      {art && size === 24 ? (
+        <Art slot="emblem-topbar" width={24} height={24}>
+          <Mark size={size} />
+        </Art>
+      ) : (
+        <Mark size={size} />
+      )}
       <span>{children}</span>
     </span>
   );
