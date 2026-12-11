@@ -761,8 +761,9 @@ function nativeLook(
   }
   if (preset === '22') {
     const direction = WIPE.get(filter ?? '');
-    // PowerPoint's own movie of run 7 (11 Dec 2026): an entrance's wipe(right) comes in from the box's right side, its
-    // edge travelling left (Drashti's direction). An exit's is not in a movie yet, so it is read as before.
+    // PowerPoint's own movies (11 Dec 2026): an entrance's wipe(right) comes in from the box's right side, its edge
+    // travelling left (Drashti's direction: run 7); an exit's wipe(down) hides the box's bottom first and wipe(left) its
+    // left (run 8), as read before.
     return direction ? { kind: 'wipe', direction: phase === 'in' ? OPPOSITE[direction] : direction } : null;
   }
   if (preset === '23' && behaviours.some((n) => n.name === 'p:anim' || n.name === 'p:animScale')) {

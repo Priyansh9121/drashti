@@ -9,10 +9,10 @@ import { readDeckSlide } from './pptx-deck';
  * (shared/deck-motion-powerpoint.test.ts).
  */
 
-/** One click with the effect `cTn` (a p:cTn with its preset, as the deck wrote it), read as a slide of its own. */
-function oneClick(cTn: string): ReturnType<typeof readDeckSlide>['motion'] {
+/** One click with the effects `cTns` (each a p:cTn with its preset, as the deck wrote it), read as a slide of its own. */
+function oneClick(...cTns: readonly string[]): ReturnType<typeof readDeckSlide>['motion'] {
   const slide = parseXml(
-    `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree/></p:cSld><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par>${cTn}</p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>`,
+    `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree/></p:cSld><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${cTns.map((cTn) => `<p:par>${cTn}</p:par>`).join('')}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>`,
   );
   return readDeckSlide(slide, new Map(), { cx: 12_192_000, cy: 6_858_000 }).motion;
 }
@@ -208,6 +208,30 @@ describe('the owner’s effects, read from his decks’ own XML and played exact
       ).toMatchObject({ approximate: true, effects: [{ kind: 'grow-shrink' }] });
   });
 
+  it('plays both of a click’s Pulses, each to 103 % and the words to its colour (run 8, slide 9)', () => {
+    // Run 8 (11 Dec 2026), slide 9: deck13's own Pulse twice on one box with words, With Previous at 400 and 1400 ms.
+    // PowerPoint for Windows grows a box to 103 % and back (run 7); the Mac's movie of run 8 colours the words as
+    // Drashti does (shared/deck-motion-exact.test.ts, run 8). Both play, as the deck says.
+    const pulse = (id: number, delay: number) =>
+      `<p:cTn id="${String(id)}" presetID="6" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="${String(delay)}"/></p:stCondLst><p:childTnLst>${scale(2, id + 1, 300, point('from', 100_000), point('to', 103_000), ' decel="50000" autoRev="1"')}${colour(2, id + 2, 300, '<a:srgbClr val="FFE3B0"/>', ' decel="50000" autoRev="1"')}</p:childTnLst></p:cTn>`;
+    const played = (delayMs: number) => ({
+      shapeId: '2',
+      step: 1,
+      phase: 'emphasis',
+      kind: 'grow-shrink',
+      delayMs,
+      durationMs: 600,
+      decel: 0.5,
+      autoReverse: true,
+      scale: 1.03,
+      color: 'FFE3B0',
+    });
+    expect(oneClick(pulse(5, 400), pulse(8, 1400))).toEqual({
+      approximate: false,
+      effects: [played(400), played(1400)],
+    });
+  });
+
   it('plays the owner’s Zoom: a fade and a scale from 95 % together, on one smoothed clock', () => {
     // deck13 slide 12: preset 23 (Zoom) as a fade and p:animScale from 95 % to 100 %, 500 ms, decelerating over 60 %.
     expect(
@@ -274,13 +298,30 @@ describe('the owner’s effects, read from his decks’ own XML and played exact
     expect(wiped('wipe(left)')?.effects[0]?.direction).toBe('right');
     expect(wiped('wipe(up)')?.effects[0]?.direction).toBe('down');
     expect(wiped('wipe(down)')?.effects[0]?.direction).toBe('up');
-    // An exit's Wipe is not yet in PowerPoint's movie (fidelity.md, "One more MP4"): read as before, hiding first the
-    // side its filter names.
+    // An exit's Wipe hides first the side its filter names (run 8's movie: the next test).
     expect(wiped('wipe(up)', 'out')?.effects[0]).toMatchObject({
       phase: 'out',
       kind: 'wipe',
       direction: 'up',
     });
+  });
+
+  it('reads an exit’s Wipe as hiding first the side its filter names, as PowerPoint’s own movie of run 8 shows it', () => {
+    // Run 8 (the owner's export, 11 Dec 2026 18:03), slides 10 and 11: Exit Wipe "From Bottom" (wipe(down), subtype 4)
+    // hides the box's bottom first and "From Left" (wipe(left), subtype 8) its left (shared/deck-motion-exact.test.ts,
+    // run 8). Their XML as the deck holds it: 400 ms in, 1 s, no easing, hidden at its end.
+    const exit = (filter: string, subtype: number) =>
+      oneClick(
+        `<p:cTn id="5" presetID="22" presetClass="exit" presetSubtype="${String(subtype)}" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="400"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="${filter}"><p:cBhvr additive="base">${clock(6, 1000)}<p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="7" dur="1" fill="hold"><p:stCondLst><p:cond delay="999"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="2"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn>`,
+      );
+    const wiped = (direction: string) => ({
+      approximate: false,
+      effects: [
+        { shapeId: '2', step: 1, phase: 'out', kind: 'wipe', direction, delayMs: 400, durationMs: 1000 },
+      ],
+    });
+    expect(exit('wipe(down)', 4)).toEqual(wiped('down'));
+    expect(exit('wipe(left)', 8)).toEqual(wiped('left'));
   });
 
   it('plays an Appear by paragraph exactly: each paragraph shows at its own click (wehi34, 30 times)', () => {
