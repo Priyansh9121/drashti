@@ -283,6 +283,9 @@ export function duplicatePipLayout(from: PipLayout, id: string, own: readonly Pi
 /** A layout's name as the operator gives it: cleaned as Rename… cleans a name. */
 export const pipLayoutNameSchema = cleanNameSchema(60);
 
+/** A layout's id: a built-in's or a new one's (the library makes it), as text of 1 to 128 characters. */
+export const pipLayoutIdSchema = z.string().min(1).max(128);
+
 /** Rounding to four places may put a box a hair over the edge. */
 const EDGE = 1e-6;
 
@@ -301,7 +304,7 @@ const pipLayoutBoxSchema: z.ZodType<PipLayoutBox> = z
 
 export const pipLayoutSchema = z
   .object({
-    id: z.string().min(1).max(128),
+    id: pipLayoutIdSchema,
     name: pipLayoutNameSchema,
     background: hexColorSchema,
     boxes: z

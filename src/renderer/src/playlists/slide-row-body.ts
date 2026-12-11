@@ -37,6 +37,7 @@ export type SlideRowBodyProps = Pick<
   | 'at'
   | 'firstOfRun'
   | 'live'
+  | 'next'
   | 'found'
   | 'hidden'
   | 'itemId'
@@ -61,6 +62,7 @@ export function rowBodyProps(props: SlideRowProps, handlers: RowHandlers): Slide
     at: props.at,
     firstOfRun: props.firstOfRun,
     live: props.live,
+    next: props.next,
     found: props.found,
     hidden: props.hidden,
     itemId: props.itemId,

@@ -175,6 +175,8 @@ export interface DeckMotionFrame {
   scale: number;
   rotation: number;
   wipe: DeckWipe | null;
+  /** The text's colour as an effect takes it (DeckEffect.color): the colour it goes to and how far (0 to 1), or null. */
+  color: { to: string; share: number } | null;
   moving: boolean;
   /** Relative to the current step, as its effects' delays are. */
   nextAt: number | null;
@@ -262,6 +264,120 @@ function bounced(progress: number): number {
   return n * (progress - 2.625 / d) ** 2 + 0.984375;
 }
 
+/** A motion path's way in slide px: its points (a curve's as many short lines) and how far along it each one is. */
+interface PathWay {
+  points: [number, number][];
+  lengths: number[];
+}
+
+/** How many short lines a cubic curve of a motion path is measured and drawn as. */
+const CURVE_STEPS = 64;
+const pathWays = new WeakMap<readonly (readonly number[])[], Map<string, PathWay>>();
+
+function pathWay(path: readonly (readonly number[])[], slide: Size): PathWay {
+  const key = `${String(slide.width)}x${String(slide.height)}`;
+  const bySize = pathWays.get(path) ?? new Map<string, PathWay>();
+  pathWays.set(path, bySize);
+  const known = bySize.get(key);
+  if (known) return known;
+  const { width, height } = slide;
+  const [x0 = 0, y0 = 0] = path[0] ?? [];
+  const points: [number, number][] = [[x0 * width, y0 * height]];
+  for (const entry of path.slice(1)) {
+    const [fromX, fromY] = points[points.length - 1] ?? [0, 0];
+    if (entry.length === 6) {
+      const [ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0] = entry;
+      const end: [number, number] = [cx * width, cy * height];
+      for (let k = 1; k < CURVE_STEPS; k++) {
+        const t = k / CURVE_STEPS;
+        const u = 1 - t;
+        const at = (from: number, a: number, b: number, to: number) =>
+          u * u * u * from + 3 * u * u * t * a + 3 * u * t * t * b + t * t * t * to;
+        points.push([at(fromX, ax * width, bx * width, end[0]), at(fromY, ay * height, by * height, end[1])]);
+      }
+      points.push(end);
+    } else points.push([(entry[0] ?? 0) * width, (entry[1] ?? 0) * height]);
+  }
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1] ?? [0, 0];
+    const [bx, by] = points[i] ?? [0, 0];
+    lengths.push((lengths[i - 1] ?? 0) + Math.hypot(bx - ax, by - ay));
+  }
+  const way = { points, lengths };
+  bySize.set(key, way);
+  return way;
+}
+
+/**
+ * Where a shape is `progress` (0 to 1) of the way along its motion path (DeckEffect.path), in slide px from its own
+ * place: at an even pace along the whole way in the slide's own pixels, as SMIL's animateMotion paces it.
+ */
+export function deckPathAt(
+  path: readonly (readonly number[])[],
+  progress: number,
+  slide: Size,
+): [number, number] {
+  const { points, lengths } = pathWay(path, slide);
+  const total = lengths[lengths.length - 1] ?? 0;
+  const [startX, startY] = points[0] ?? [0, 0];
+  if (progress <= 0 || !(total > 0)) return [startX, startY];
+  const [endX, endY] = points[points.length - 1] ?? [startX, startY];
+  if (progress >= 1) return [endX, endY];
+  const reach = progress * total;
+  let low = 0;
+  let high = lengths.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if ((lengths[middle] ?? 0) <= reach) low = middle;
+    else high = middle;
+  }
+  const [ax, ay] = points[low] ?? [startX, startY];
+  const [bx, by] = points[high] ?? [endX, endY];
+  const from = lengths[low] ?? 0;
+  const span = (lengths[high] ?? from) - from;
+  const t = span > 0 ? (reach - from) / span : 0;
+  return [ax + (bx - ax) * t, ay + (by - ay) * t];
+}
+
+/** A colour as red, green, blue (0 to 255) and alpha (0 to 1): #rgb, #rrggbb, #rrggbbaa, rgb() or rgba(); else null. */
+function rgbaOf(colour: string): [number, number, number, number] | null {
+  const text = colour.trim().toLowerCase();
+  if (text === 'transparent') return [0, 0, 0, 0];
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/u.exec(text)?.[1];
+  if (hex) {
+    const full = hex.length === 3 ? hex.replace(/[0-9a-f]/gu, (c) => c + c) : hex;
+    const channel = (i: number) => Number.parseInt(full.slice(2 * i, 2 * i + 2), 16);
+    return [channel(0), channel(1), channel(2), full.length === 8 ? channel(3) / 255 : 1];
+  }
+  const parts = /^rgba?\(([^)]*)\)$/u
+    .exec(text)?.[1]
+    ?.split(/[\s,/]+/u)
+    .filter((part) => part !== '');
+  if (!parts || (parts.length !== 3 && parts.length !== 4)) return null;
+  const values = parts.map((part, i) =>
+    part.endsWith('%') ? (Number(part.replace(/%$/u, '')) / 100) * (i < 3 ? 255 : 1) : Number(part),
+  );
+  if (!values.every(Number.isFinite)) return null;
+  const [r = 0, g = 0, b = 0, a = 1] = values;
+  return [r, g, b, a];
+}
+
+/**
+ * A text's colour `share` (0 to 1) of the way from `base` (its own: a CSS colour) to `to` ("RRGGBB"), each channel
+ * evenly, as PowerPoint's animClr in its RGB space (clrSpc="rgb"); its own see-through kept. `base` itself when it
+ * is not a colour Drashti reads.
+ */
+export function deckColourMix(base: string, to: string, share: number): string {
+  const own = rgbaOf(base);
+  const far = rgbaOf(`#${to}`);
+  if (!own || !far) return base;
+  const mix = (i: number) =>
+    Math.round(((own[i] ?? 0) + ((far[i] ?? 0) - (own[i] ?? 0)) * share) * 1000) / 1000;
+  const alpha = own[3];
+  return `rgb(${String(mix(0))} ${String(mix(1))} ${String(mix(2))}${alpha < 1 ? ` / ${String(alpha)}` : ''})`;
+}
+
 /** A frame of one shape or group. Earlier steps are settled even when Next interrupted their motion. */
 export function deckMotionFrame(
   effects: readonly DeckEffect[],
@@ -278,6 +394,7 @@ export function deckMotionFrame(
     scale: 1,
     rotation: 0,
     wipe: null,
+    color: null,
     moving: false,
     nextAt: null,
   };
@@ -295,10 +412,21 @@ export function deckMotionFrame(
     const way = effect.autoReverse ? 1 - Math.abs(1 - 2 * run) : run;
     const progress = smoothedProgress(way, effect.accel, effect.decel);
     frame.moving ||= run < 1;
+    // Along its motion path (alpha.28), whatever else it does, and held at the path's end once there.
+    if (effect.path) {
+      const [x, y] = deckPathAt(effect.path, progress, slide);
+      frame.x += x;
+      frame.y += y;
+    }
+    // The text's colour (alpha.28): while it runs, and held where it ends.
+    if (effect.color && (run < 1 || progress > 0)) frame.color = { to: effect.color, share: progress };
     if (effect.phase === 'emphasis') {
       if (effect.kind === 'spin') frame.rotation += (effect.degrees ?? 360) * progress;
       if (effect.kind === 'pulse' && progress < 1) frame.scale *= 1 + 0.12 * Math.sin(Math.PI * progress);
-      if (effect.kind === 'grow-shrink') frame.scale *= 1 + ((effect.scale ?? 1) - 1) * progress;
+      if (effect.kind === 'grow-shrink') {
+        const from = effect.scaleFrom ?? 1;
+        frame.scale *= from + ((effect.scale ?? 1) - from) * progress;
+      }
       continue;
     }
 
@@ -359,9 +487,6 @@ export function deckMotionFrame(
   frame.opacity *= opacity;
   return frame;
 }
-
-const percentage = (part: number, total: number): number =>
-  total > 0 ? 100 * Math.min(1, Math.max(0, part / total)) : 0;
 
 type Point = [number, number];
 
@@ -831,12 +956,82 @@ function shapeMasks(wipe: DeckShape, target: Rect, frame: Rect): { outer: string
 }
 
 /**
- * A Split's or a Shape's soft edges as a CSS mask over one of a group's rendered parts drawn at `frame`, at the same
- * slide position across the whole group (`target`): for a Split, a linear gradient along its axis; for a Shape, as
+ * How wide PowerPoint draws a Wipe's soft edge, as a share of the way it travels (the box's width or height): its own
+ * movie of run 7 (11 Dec 2026, a28-import-fid's fidelity.md) fits one straight band 0.142 wide, as Shape's, its middle
+ * running evenly from half that width before the box to half past it over the effect (every frame within 0.23 px of
+ * the box's centre, 0.46 px of its width and 0.4 % of how much shows).
+ */
+const WIPE_SOFTNESS = SHAPE_SOFTNESS;
+
+/**
+ * How much of a Wipe's box shows at (u, v), each from −1 to 1 across it (0 its middle): 0 to 1. Any other wipe, or
+ * none, shows it whole. `fraction` of the box is hidden from its `edge` side by the soft edge's far side, so an entrance
+ * comes in travelling away from that side (its direction) and an exit hides that side first.
+ */
+export function deckEdgeShows(wipe: DeckWipe | null, u: number, v: number): number {
+  if (!wipe || !('edge' in wipe)) return 1;
+  return Math.min(1, Math.max(0, (edgeWay(wipe.edge, u, v) - edgeNear(wipe.fraction)) / WIPE_SOFTNESS));
+}
+
+/**
+ * Where a Wipe's soft edge starts to show the box, from its `edge` side (0) to the far side (1), `fraction` of the way
+ * through hiding it: half its width before the box's far side as it starts coming in (`fraction` 1), half past its
+ * `edge` side once all of it shows (0). Written so both ends come out exactly.
+ */
+const edgeNear = (fraction: number) => fraction + WIPE_SOFTNESS * (fraction - 1);
+
+/** How far (u, v) is from a box's `edge` side (0) to its far side (1). */
+function edgeWay(edge: DeckEffectDirection, u: number, v: number): number {
+  switch (edge) {
+    case 'left':
+      return (u + 1) / 2;
+    case 'right':
+      return (1 - u) / 2;
+    case 'up':
+      return (v + 1) / 2;
+    case 'down':
+      return (1 - v) / 2;
+  }
+}
+
+/** The CSS gradient's way from each side a Wipe hides first. */
+const EDGE_TOWARD: Readonly<Record<DeckEffectDirection, string>> = {
+  left: 'to right',
+  right: 'to left',
+  up: 'to bottom',
+  down: 'to top',
+};
+
+/** A Wipe's soft edge as a mask on a part drawn at `frame` of a box at `target`: its band where it falls on the part. */
+function edgeMask(wipe: { edge: DeckEffectDirection; fraction: number }, target: Rect, frame: Rect): string {
+  if (!(wipe.fraction > 0)) return '';
+  const across = wipe.edge === 'left' || wipe.edge === 'right';
+  const length = across ? frame.width : frame.height;
+  if (!(length > 0)) return '';
+  // Where along the gradient's way (from the part's own side, in px) a share of the box's way from its edge side falls.
+  const side = across ? target.width : target.height;
+  const start =
+    wipe.edge === 'left'
+      ? target.x - frame.x
+      : wipe.edge === 'right'
+        ? frame.x + frame.width - target.x - target.width
+        : wipe.edge === 'up'
+          ? target.y - frame.y
+          : frame.y + frame.height - target.y - target.height;
+  const at = (way: number) => `${fixed(((start + way * side) / length) * 100)}%`;
+  const near = edgeNear(wipe.fraction);
+  return `linear-gradient(${EDGE_TOWARD[wipe.edge]}, ${ink(0)} ${at(near)}, ${ink(1)} ${at(near + WIPE_SOFTNESS)})`;
+}
+
+/**
+ * A Wipe's, a Split's or a Shape's soft edges as a CSS mask over one of a group's rendered parts drawn at `frame`, at
+ * the same slide position across the whole group (`target`): for a Wipe or a Split, a linear gradient along its way;
+ * for a Shape, as
  * shapeMasks says. '' for any other wipe, none, or while nothing is hidden. (Its cost on the screens: the shape drawn
  * through one more layer, the size of its own box, while it runs.)
  */
 export function deckWipeMask(wipe: DeckWipe | null, target: Rect, frame: Rect): string {
+  if (wipe && 'edge' in wipe) return edgeMask(wipe, target, frame);
   if (wipe && 'shape' in wipe) return shapeMasks(wipe, target, frame).outer;
   if (wipe && 'bars' in wipe) return barsMask(wipe, target, frame);
   if (wipe && 'spokes' in wipe) return wheelMask(wipe, target, frame);
@@ -969,24 +1164,12 @@ export function deckHardClip(wipe: DeckWipe | null, target: Rect, frame: Rect): 
 }
 
 /**
- * Clip all of a group's rendered parts at the same slide position. A Split, a Shape, Wheel and Random Bars are drawn by
- * their masks (deckWipeMask).
+ * A wipe's clip on one of a group's rendered parts: '' for every wipe, as each is drawn by its mask (deckWipeMask): a
+ * Wipe's soft edge (PowerPoint's own movie of run 7, 11 Dec 2026), a Split, a Shape, Wheel and Random Bars. Kept as the
+ * clip the renderer writes for a wipe when it draws with a graphics chip.
  */
-export function deckWipeClip(wipe: DeckWipe | null, target: Rect, frame: Rect): string {
-  if (!wipe || 'shape' in wipe || 'bars' in wipe || 'spokes' in wipe) return '';
-  if ('axis' in wipe) return '';
-  const { edge, fraction } = wipe;
-  const top = edge === 'up' ? percentage(target.y + target.height * fraction - frame.y, frame.height) : 0;
-  const right =
-    edge === 'right'
-      ? percentage(frame.x + frame.width - target.x - target.width * (1 - fraction), frame.width)
-      : 0;
-  const bottom =
-    edge === 'down'
-      ? percentage(frame.y + frame.height - target.y - target.height * (1 - fraction), frame.height)
-      : 0;
-  const left = edge === 'left' ? percentage(target.x + target.width * fraction - frame.x, frame.width) : 0;
-  return `inset(${String(top)}% ${String(right)}% ${String(bottom)}% ${String(left)}%)`;
+export function deckWipeClip(_wipe: DeckWipe | null, _target: Rect, _frame: Rect): string {
+  return '';
 }
 
 function turnedAbout(element: SlideElement, target: Rect, degrees: number): SlideElement {
@@ -1018,6 +1201,18 @@ function scaledAbout(element: SlideElement, target: Rect, scale: number): SlideE
       x: scaled.frame.x + (target.x + target.width / 2) * (1 - scale),
       y: scaled.frame.y + (target.y + target.height / 2) * (1 - scale),
     },
+  };
+}
+
+/** A text box with every run's colour taken `color.share` of the way to `color.to` (DeckEffect.color). */
+function recoloured(element: TextElement, color: { to: string; share: number }): TextElement {
+  const runs = element.runs && element.runs.length > 0 ? element.runs : [{ text: element.text }];
+  return {
+    ...element,
+    runs: runs.map((run) => ({
+      ...run,
+      color: deckColourMix(run.color ?? element.style.color, color.to, color.share),
+    })),
   };
 }
 
@@ -1070,6 +1265,10 @@ export function settledDeckElements(slide: RenderSlide, motion: DeckMotion, step
       const target = bounds.get(id);
       if (degrees !== 0 && target) drawn = turnedAbout(drawn, target, degrees);
       if (pose.scale !== 1 && target) drawn = scaledAbout(drawn, target, pose.scale);
+      // Where a motion path left it, and the colour its words were given (alpha.28).
+      if (pose.x || pose.y)
+        drawn = { ...drawn, frame: { ...drawn.frame, x: drawn.frame.x + pose.x, y: drawn.frame.y + pose.y } };
+      if (pose.color && pose.color.share > 0 && drawn.kind === 'text') drawn = recoloured(drawn, pose.color);
     }
     const built =
       drawn.kind === 'text' && drawn.sourceShapeId ? paragraphs.get(drawn.sourceShapeId) : undefined;

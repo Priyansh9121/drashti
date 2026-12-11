@@ -21,6 +21,10 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
  * neither; the card's Go and Cancel are the keyboard's next stops after Oops (the bars' own first while something
  * plays); and Go stays in sight at 1024 × 645 with a video's bar up and every section open. Placeholder words and
  * generated media only.
+ *
+ * alpha.28 UI P5 (the owner's "B, picture below"): Oops is beside the LIVE word, above the picture, and Up next's line
+ * under Next and Back, so the card's Go and Cancel are the keyboard's next stops after Next (Up next's line has no stop
+ * of its own with Help off and no picture up; the bars' own first while something plays).
  */
 
 interface StillWatch {
@@ -382,12 +386,13 @@ const focusInBars = (win: Page) =>
   win.evaluate(() => document.activeElement?.closest('[data-testid="time-bars"]') !== null);
 
 /**
- * Tab from Oops until Cancel (at most 12 presses): each stop's name, and whether every stop before Go was one of the
- * time bars' (the card comes under them, so while something plays they are the stops between Oops and Go).
+ * Tab from Next until Cancel (at most 12 presses): each stop's name, and whether every stop before Go was one of the
+ * time bars' (the card comes under them, so while something plays they are the stops between Next and Go). From Oops
+ * until alpha.28 (UI P5: Oops is beside the LIVE word now, above the picture).
  */
-async function tabFromOops(win: Page): Promise<{ stops: string[]; onlyBarsBeforeGo: boolean }> {
-  await win.getByTestId('show-oops').focus();
-  await expect(win.getByTestId('show-oops')).toBeFocused();
+async function tabFromNext(win: Page): Promise<{ stops: string[]; onlyBarsBeforeGo: boolean }> {
+  await win.getByTestId('show-next').focus();
+  await expect(win.getByTestId('show-next')).toBeFocused();
   const stops: string[] = [];
   let onlyBarsBeforeGo = true;
   for (let i = 0; i < 12; i++) {
@@ -400,7 +405,7 @@ async function tabFromOops(win: Page): Promise<{ stops: string[]; onlyBarsBefore
   return { stops, onlyBarsBeforeGo };
 }
 
-test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops after Oops, and Enter on each does what it says', async () => {
+test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops after Next, and Enter on each does what it says', async () => {
   test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   try {
@@ -409,12 +414,13 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     await slidesUp(win);
     const oops = win.getByTestId('show-oops');
     await expect(oops).toBeEnabled();
-    // Go: nothing playing, so Oops, then Tab, Tab.
+    // Go: nothing playing, so Next, then Tab, Tab.
     expect((await dispatch(win, { type: 'cueVideo', mediaId: first })).ok).toBe(true);
     await cueReady(win);
     await expect(goButton(win)).toBeEnabled();
-    await oops.focus();
-    await expect(oops).toBeFocused();
+    const next = win.getByTestId('show-next');
+    await next.focus();
+    await expect(next).toBeFocused();
     const order: string[] = [];
     for (let i = 0; i < 2; i++) {
       await win.keyboard.press('Tab');
@@ -424,13 +430,13 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
       body: Buffer.from(JSON.stringify(order)),
       contentType: 'application/json',
     });
-    expect(order, 'the stops after Oops').toEqual(['Go cued video', 'Cancel video cue']);
+    expect(order, 'the stops after Next').toEqual(['Go cued video', 'Cancel video cue']);
     await win.keyboard.press('Shift+Tab');
     await expect(goButton(win)).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('video-cue')).toHaveCount(0);
     await expect.poll(() => backgroundId(win)).toBe(first);
-    // Cancel: cued again while that video plays: from Oops, the time bar's own stops, then Go, then Cancel; Enter on
+    // Cancel: cued again while that video plays: from Next, the time bar's own stops, then Go, then Cancel; Enter on
     // it: the cue gone, the screens as they were. The video put up again going round, so its end never changes the bar.
     const looping = await dispatch(win, {
       type: 'setBackground',
@@ -441,18 +447,18 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     expect((await dispatch(win, { type: 'cueVideo', mediaId: second })).ok).toBe(true);
     await cueReady(win);
     await expect(oops).toBeEnabled();
-    const walk = await tabFromOops(win);
+    const walk = await tabFromNext(win);
     await test.info().attach('cuestill-tab-order-playing.json', {
       body: Buffer.from(JSON.stringify(walk)),
       contentType: 'application/json',
     });
-    expect(walk.stops.slice(-2), 'the last stops of the walk from Oops').toEqual([
+    expect(walk.stops.slice(-2), 'the last stops of the walk from Next').toEqual([
       'Go cued video',
       'Cancel video cue',
     ]);
     expect(
       walk.onlyBarsBeforeGo,
-      `nothing but the time bars between Oops and Go: ${walk.stops.join(' | ')}`,
+      `nothing but the time bars between Next and Go: ${walk.stops.join(' | ')}`,
     ).toBe(true);
     await expect(cancelButton(win)).toBeFocused();
     await win.keyboard.press('Enter');
@@ -1277,10 +1283,11 @@ for (const mode of ['pro', 'simple'] as const)
         if (picture.width < 280) out.push(`preview width ${String(picture.width)} < 280`);
         if (Math.abs(picture.left - box('show-back').left) > 0.5) out.push('preview left misses Back');
         if (Math.abs(picture.right - box('show-next').right) > 0.5) out.push('preview right misses Next');
-        // Next up in the row's middle, between Back and Next (alpha.27, the owner's review of 8 Dec, item 2).
+        // Next up first on the line under Back and Next, at the preview's left edge (alpha.28 UI P5, the owner's "B,
+        // picture below"; in the row's middle, between Back and Next, from alpha.27, the owner's review of 8 Dec, item 2).
         const up = box('next-up');
-        if (Math.abs((up.left + up.right) / 2 - (picture.left + picture.right) / 2) > 0.5)
-          out.push('Next up misses the preview middle');
+        if (Math.abs(up.left - picture.left) > 0.5) out.push('Next up misses the preview left');
+        if (up.top < box('show-back').bottom - 0.5) out.push('Next up is not under Back and Next');
         return out;
       });
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });

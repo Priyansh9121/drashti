@@ -368,14 +368,15 @@
     margin-inline: calc(-1 * var(--depth-gap));
   }
   /*
-   * Back, Next and the next picture's row, and Oops's line, reach the inset's room back with it, so Back and Oops start
-   * at the picture's left edge and the next picture ends at its right, as in a flat look (they were 4 px inside them):
+   * Back, Next and the next picture's row, and Up next's line (Oops's until alpha.28 UI P5: Oops is on the LIVE word's
+   * line now, which reaches out as the picture does), reach the inset's room back with it, so Back and the next picture
+   * start at the picture's left edge and Next ends at its right, as in a flat look (they were 4 px inside them):
    * their own padding (px-3, operator/NextBack.tsx) less the inset, inside their box, so nothing reaches past the
    * column's room (a margin would, and a scrolling LIVE column would scroll sideways by it).
    */
   :root[data-window-look='depth']
     [data-testid='column-right']
-    :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops'])) {
+    :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up'])) {
     padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
   }
   /*
@@ -394,7 +395,7 @@
     [data-testid='live-still']
     :is(
       [data-testid='sound-levels'],
-      [data-testid='next-caption'],
+      [data-testid='next-line'],
       [data-testid='live-lines'],
       [data-testid='resume-offer'],
       [data-testid='marker-jumps'],

@@ -72,6 +72,7 @@ import { practisePlaylist } from '../practice/practice-store';
 import { useCardSlides, wantSlides } from './card-slides';
 import { useDocs, readDocAgain, useWantDocs } from './docs-store';
 import { unfold, useFolded } from './fold-store';
+import { fromNextKey, isNextRow, nextAt, nextKey } from './next-row';
 import { groupDocId, groupName, type MiddleRow, playlistRows, repeatRows } from './rows';
 import { SlideRow } from './SlideRow';
 import { PresentationPreparing, TrimPreparing } from './PreparingMark';
@@ -922,6 +923,20 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     },
     [liveSlide, isRepeat],
   );
+  // The slide Next puts up, to mark its row NEXT (alpha.28, P12 Signature 3), read as a string as LIVE's is.
+  const nextSlide = useEngine((s) => nextKey(nextAt(s.state?.next, s.state?.live)));
+  const isSlideNext = useMemo(() => {
+    const at = fromNextKey(nextSlide);
+    return (r: Extract<MiddleRow, { kind: 'slide' }>): boolean =>
+      isNextRow(at, {
+        presentationId: r.presentationId,
+        itemId: r.item?.id ?? null,
+        arrangementId: r.arrangementId,
+        position: r.at.position,
+        slideId: r.at.slide.id,
+        repeat: isRepeat,
+      });
+  }, [nextSlide, isRepeat]);
   // The item on the screens now: the playlist's place, while something of it is up (not after Clear all).
   const liveItem = useEngine((s) => {
     const st = s.state;
@@ -1633,6 +1648,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                         at={r.at}
                         firstOfRun={r.firstOfRun}
                         live={isSlideLive(r)}
+                        next={isSlideNext(r)}
                         found={found?.key === r.key}
                         itemId={item.id}
                         // A click on it goes live but in a template (C3, Session 58): pointed at, its clip loads ahead.

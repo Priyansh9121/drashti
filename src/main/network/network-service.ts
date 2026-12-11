@@ -1861,6 +1861,10 @@ export class NetworkService implements EngineTransport {
     const type = parsed.command.type;
     if (!(REMOTE_COMMANDS as readonly string[]).includes(type))
       return deny(403, 'A Remote device cannot do that.');
+    // The box's layout (alpha.28, P10) is setPipLayout's to choose, which no Remote sends: nor by showPip (alpha.28
+    // security review). Without one, the box comes up in the layout the computer has chosen.
+    if (parsed.command.type === 'showPip' && parsed.command.layoutId !== undefined)
+      return deny(403, 'A Remote device cannot do that.');
     return this.run(parsed.command, who, type);
   }
 

@@ -76,6 +76,55 @@ describe('the columns’ room (U03), Layout.tsx’s half', () => {
   });
 });
 
+/*
+ * The live column's default by the window's width (alpha.28 UI P3b, Direction A): 420 in a window 1400 px wide or more,
+ * 380 below. Nothing stored, or the stored null ("the default", what Enter and a double-click on its splitter keep),
+ * follows the window; a width the operator chose stays his in every window, shown clamped where it has no room.
+ */
+describe('the live column’s default follows the window’s width (P3b)', () => {
+  /** Columns in a window this wide with this stored under the live column's key (undefined: nothing stored). */
+  function stored(width: number, value: string | undefined) {
+    const store = new Map<string, string>(value === undefined ? [] : [['drashti.ui.layout.right', value]]);
+    vi.stubGlobal('window', {
+      innerWidth: width,
+      localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: () => undefined },
+    });
+    return renderToStaticMarkup(
+      createElement(Columns, {
+        left: 'Placeholder left',
+        middle: createElement('main', null, 'Placeholder middle'),
+        right: 'Placeholder right',
+      }),
+    );
+  }
+  const live = (markup: string) => ({ width: tag(markup, 'column-right').width });
+
+  it('is 420 from 1400 px wide and 380 below, with nothing stored and with the stored default (null)', () => {
+    for (const value of [undefined, 'null'])
+      expect(
+        [1399, 1400, 1512, 1920].map((w) => live(stored(w, value)).width),
+        `stored ${String(value)}`,
+      ).toEqual([380, 420, 420, 420]);
+  });
+
+  it('keeps a width the operator chose in every window, the default no longer', () => {
+    expect([1280, 1400, 1512].map((w) => live(stored(w, '380')).width)).toEqual([380, 380, 380]);
+    expect([1280, 1512].map((w) => live(stored(w, '500')).width)).toEqual([500, 500]);
+  });
+
+  it('gives the playlists and the middle their room beside it at 1400 and 1512', () => {
+    for (const [w, boxes] of [
+      [1400, [316, 662, 420]],
+      [1512, [316, 774, 420]],
+    ] as const) {
+      const markup = stored(w, undefined);
+      const left = tag(markup, 'column-left').width ?? 0;
+      const right = tag(markup, 'column-right').width ?? 0;
+      expect([left, w - left - right - 2 * COLUMN_SPLITTER_SPACE, right]).toEqual(boxes);
+    }
+  });
+});
+
 describe('the column splitter’s geometry is asked for, never taken from the orientation (N19)', () => {
   const handle = (props: { orientation?: 'vertical' | 'horizontal'; variant?: 'column' }) =>
     renderToStaticMarkup(

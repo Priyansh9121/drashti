@@ -163,7 +163,7 @@ export function PipWindow() {
   };
   const goLiveNow = async () => {
     if (!action.enabled || choice === null) return;
-    if (await send(showCommand(choice, place))) setDraft({});
+    if (await send(showCommand(choice, place, layouts.chosenId))) setDraft({});
   };
 
   return (

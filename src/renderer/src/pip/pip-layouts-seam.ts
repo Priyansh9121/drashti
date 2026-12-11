@@ -1,14 +1,13 @@
+import type { DrashtiBridge } from '../../../shared/bridge';
+import { BUILT_IN_PIP_LAYOUTS, DEFAULT_PIP_LAYOUT_ID } from '../../../shared/pip-layouts';
+
 /*
  * The Picture in Picture window's ONE seam to P10's layouts (alpha.28). a28-ui-pipl owns the model
  * (shared/pip-layouts.ts), the engine's layoutId and the editor; its API is at the top of
- * reports/ui29/HANDOVER-pipl.md. Until the two branches join, this file holds a minimal local copy of what the window
- * needs of it: each layout's id and name, the chosen one, and P10's four methods on this page's bridge
- * (window.drashti.pip: layouts, chooseLayout, openLayoutEditor, onLayoutsChanged). With them absent (this branch alone)
- * the window offers the classic box alone and nothing to edit.
- *
- * FOR THE INTEGRATOR: import BUILT_IN_PIP_LAYOUTS, DEFAULT_PIP_LAYOUT_ID and PipLayoutsState from
- * shared/pip-layouts.ts in place of the copies below, add the four methods to PAGE_METHODS.pip (shared/ipc-policy.ts,
- * its test and the e2e bridge-keys test), and layoutsBridge then finds them.
+ * reports/ui29/HANDOVER-pipl.md. Joined (the pip/pipl join): the built-ins are P10's, and this page's bridge has P10's
+ * four methods (window.drashti.pip: layouts, chooseLayout, openLayoutEditor, onLayoutsChanged; shared/ipc-policy.ts
+ * PAGE_METHODS.pip, answered by main/pip/pip-layouts-ipc.ts). With them absent the window offers the classic box alone
+ * and nothing to edit.
  */
 
 /** What the window needs of a layout: its id and its name (P10's PipLayout has its background and boxes too). */
@@ -24,22 +23,21 @@ export interface PipLayoutsSeenState {
 }
 
 /** P10's four methods on this page's bridge (HANDOVER-pipl.md, "The bridge"). */
-export interface PipLayoutsBridge {
-  layouts(): Promise<PipLayoutsSeenState>;
-  chooseLayout(id: string): Promise<unknown>;
-  openLayoutEditor(id?: string): Promise<void>;
-  onLayoutsChanged(listener: (state: PipLayoutsSeenState) => void): () => void;
-}
+export type PipLayoutsBridge = Pick<
+  DrashtiBridge['pip'],
+  'layouts' | 'chooseLayout' | 'openLayoutEditor' | 'onLayoutsChanged'
+>;
 
 /** The classic box at its place (P10's 'slides-big', DEFAULT_PIP_LAYOUT_ID): the engine's box with no layout. */
-export const CLASSIC_PIP_LAYOUT_ID = 'slides-big';
+export const CLASSIC_PIP_LAYOUT_ID = DEFAULT_PIP_LAYOUT_ID;
 
 /** P10's three built-ins, by id and name, in its order (its BUILT_IN_PIP_LAYOUTS). */
-export const BUILT_IN_LAYOUT_OPTIONS: readonly PipLayoutOption[] = [
-  { id: CLASSIC_PIP_LAYOUT_ID, name: 'Slides big, speaker small' },
-  { id: 'side-by-side', name: 'Side by side' },
-  { id: 'speaker-big', name: 'Speaker big, slides small' },
-];
+export const BUILT_IN_LAYOUT_OPTIONS: readonly PipLayoutOption[] = BUILT_IN_PIP_LAYOUTS.map(
+  ({ id, name }) => ({
+    id,
+    name,
+  }),
+);
 
 /** What the window's picker shows: the layouts to choose from, the chosen one, and whether Edit layouts… can open. */
 export interface PipLayoutsView {

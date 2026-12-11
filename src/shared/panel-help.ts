@@ -135,7 +135,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Next and Back',
     doc: 'operator',
-    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; the small picture beside it shows what that is. Back goes to the slide before, as the left arrow does. Oops (F9) puts back what was on the screens before the last change, one step a press.',
+    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; Up next, under it, shows what that is, or says to choose a row when nothing follows. Back goes to the slide before, as the left arrow does. Oops (F9), beside LIVE, puts back what was on the screens before the last change, one step a press.',
     guide: '**Next** or **Back** under LIVE',
   },
   stream: {

@@ -182,6 +182,8 @@ export function PipDragHandle({
   // Only where LIVE draws it: a box of the slides draws nothing with no slide up.
   const slidesAway = state.layers.slide === null || !look.layers.includes('slide');
   if (!box || !pipShownFor(look) || (box.source.kind === 'slides' && slidesAway)) return null;
+  // A box in a layout (P10) is placed by its layout (Edit layouts…): a drag would only set the classic box's corner.
+  if (box.layout !== undefined) return null;
   const rect = pipRect(box.place, canvas, band);
   const landing = drag
     ? droppedPlace(box.place, canvas, drag.dx / drag.scale, drag.dy / drag.scale, band)

@@ -6,12 +6,14 @@ import { sizeOperatorWindow } from './window-size';
 // Fixed acceptance fixtures, independent of Layout's constants and the separator's reported maximum.
 const SIZES = [
   // alpha.28 UI (Direction A): two 1 px dividers and the playlists' least 242, so the live column's most is the width
-  // less 644, up to 620: its default 380 fits from 1024.
+  // less 644, up to 620: its default 380 fits from 1024. P3b: its default is 420 from 1400 px wide (Layout.tsx).
   { width: 1008, reset: 364, max: 364, shiftLeft: 364, arrowRight: 348 },
   { width: 1024, reset: 380, max: 380, shiftLeft: 380, arrowRight: 364 },
   { width: 1039, reset: 380, max: 395, shiftLeft: 380, arrowRight: 364 },
   { width: 1040, reset: 380, max: 396, shiftLeft: 380, arrowRight: 364 },
   { width: 1280, reset: 380, max: 620, shiftLeft: 380, arrowRight: 364 },
+  { width: 1399, reset: 380, max: 620, shiftLeft: 380, arrowRight: 364 },
+  { width: 1400, reset: 420, max: 620, shiftLeft: 380, arrowRight: 364 },
 ] as const;
 const LIVE = 'Resize the live column';
 const STORED_WIDTH = 'drashti.ui.layout.right';
@@ -270,7 +272,9 @@ for (const mode of ['pro', 'simple'] as const) {
     }
   });
 
-  test(`${mode}: viewport clamping preserves the preference, and narrow Enter and double-click store the default, shown clamped`, async () => {
+  // P3b (alpha.28 UI, Direction A): Enter and a double-click store the default itself (null), not a number, so it
+  // follows the window: 420 from 1400 px wide, 380 below. A width the operator chose stays his in every window.
+  test(`${mode}: viewport clamping preserves the preference, and Enter and double-click store the default (null), which follows the window's width`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -281,10 +285,11 @@ for (const mode of ['pro', 'simple'] as const) {
       }
       await overflowingPlaylists(win);
       const splitter = win.getByRole('separator', { name: LIVE, exact: true });
-      const storedIs = async (width: number) => {
+      /** What is stored: a width, or null for "the default". */
+      const storedIs = async (width: number | null) => {
         await expect
           .poll(() => win.evaluate((key) => localStorage.getItem(key), STORED_WIDTH))
-          .toBe(String(width));
+          .toBe(JSON.stringify(width));
       };
       // alpha.28 UI (Direction A): from 1024 no window clamps the default (380; 1024 allows 380), so
       // the clamping is shown with the widest preference, End's 620 at 1280.
@@ -300,7 +305,7 @@ for (const mode of ['pro', 'simple'] as const) {
       await storedIs(620);
       await splitter.press('Enter');
       await widthIs(win, 380);
-      await storedIs(380);
+      await storedIs(null);
       for (const reset of ['Enter', 'double-click'] as const) {
         await resize(app, win, 1024, 380);
         await splitter.press('Home');
@@ -310,14 +315,28 @@ for (const mode of ['pro', 'simple'] as const) {
         else await splitter.dblclick();
         // U02 (the lead's ruling A, 2 Dec): the default is stored, and shown whole (no allowed window clamps it now).
         await widthIs(win, 380);
-        await storedIs(380);
-        await resize(app, win, 1040, 396);
+        await storedIs(null);
+        // The default follows the window's width, and stays the default.
+        await resize(app, win, 1400, 620);
+        await widthIs(win, 420);
+        await storedIs(null);
+        await resize(app, win, 1399, 620);
         await widthIs(win, 380);
-        await storedIs(380);
+        await storedIs(null);
+        // A width chosen in a wide window is kept in a narrower one: no longer the default.
+        await resize(app, win, 1512, 620);
+        await widthIs(win, 420);
+        await splitter.press('Shift+ArrowRight');
+        await widthIs(win, 356);
+        await storedIs(356);
+        await resize(app, win, 1399, 620);
+        await widthIs(win, 356);
+        await storedIs(356);
+        await resize(app, win, 1512, 620);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
-        await widthIs(win, 380);
-        await storedIs(380);
+        await widthIs(win, 420);
+        await storedIs(null);
       }
     } finally {
       await app.close();

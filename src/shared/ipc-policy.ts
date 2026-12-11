@@ -240,8 +240,6 @@ const METHOD_REQUESTS: Readonly<Record<string, readonly string[]>> = {
   'appearance.setMoving': [IPC.appearance.setMoving],
   'appearance.setFavourite': [IPC.appearance.setFavourite],
   'tools.open': [IPC.tools.open],
-  'tools.pinMessage': [IPC.tools.pinMessage],
-  'tools.calendar': [IPC.tools.calendar],
   'tools.command': [IPC.tools.command],
   'tools.close': [IPC.tools.close],
   'messages.list': [IPC.messages.list],
@@ -1394,6 +1392,9 @@ export const PAGE_METHODS = {
     'app.renderError',
     'app.singleKeys',
   ],
+  // The small window a message or a timer is written in (alpha.28 P11): what it does and no more (alpha.28 security
+  // review). Deleting or putting back a message and the start countdown are the operator window's; the Messages
+  // window's quick-bar pins (tools:pin-message) and the Timers window's calendar (tools:calendar) are gone with them.
   tools: [
     'app.getInfo',
     'app.getMode',
@@ -1406,19 +1407,16 @@ export const PAGE_METHODS = {
     'messages.list',
     'messages.create',
     'messages.update',
-    'messages.remove',
-    'messages.restore',
     'timers.create',
     'timers.update',
     'timers.remove',
-    'timers.startCountdown',
-    'tools.pinMessage',
-    'tools.calendar',
     'tools.command',
   ],
   // Picture in Picture's own window (alpha.28 P8): read the show, the cameras, Media and the remembered place; send
   // only the box's commands (tools.command, scoped by main/windows/operator-tool-windows.ts). It saves no place (a
-  // box up is remembered by the main process as it moves), changes no camera, and opens or closes no window.
+  // box up is remembered by the main process as it moves), changes no camera, and opens or closes no window. With P10
+  // joined: read the layouts and choose one, and ask for the editor (Edit layouts…), which the operator window opens
+  // (main/pip/pip-layouts-ipc.ts); making, changing and deleting one stay that editor's.
   pip: [
     'app.renderError',
     'engine.onMessage',
@@ -1426,6 +1424,10 @@ export const PAGE_METHODS = {
     'engine.subscribe',
     'library.listMedia',
     'library.onChanged',
+    'pip.chooseLayout',
+    'pip.layouts',
+    'pip.onLayoutsChanged',
+    'pip.openLayoutEditor',
     'pip.place',
     'tools.command',
     'videoInputs.list',

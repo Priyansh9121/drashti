@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type DeckEffect, stepCount } from './deck';
 import {
   builtParagraphEffects,
+  deckEdgeShows,
   deckHardClip,
   deckMotionFrame,
   deckParagraphRuns,
@@ -152,7 +153,11 @@ describe('PowerPoint effects from the engine step clock', () => {
   it('wipes away the top edge first when a PowerPoint Wipe up exits', () => {
     const wipe: DeckEffect = { ...effect, kind: 'wipe', phase: 'out', direction: 'up' };
     const middle = at(1, 187.5, [wipe]);
-    expect(deckWipeClip(middle.wipe, bounds, bounds)).toBe('inset(50% 0% 0% 0%)');
+    // A soft edge (PowerPoint's own movie of run 7, 11 Dec 2026), drawn as a mask: half-way, its middle at the box's.
+    expect(deckWipeClip(middle.wipe, bounds, bounds)).toBe('');
+    expect(deckEdgeShows(middle.wipe, 0, -1)).toBe(0);
+    expect(deckEdgeShows(middle.wipe, 0, 0)).toBeCloseTo(0.5, 10);
+    expect(deckEdgeShows(middle.wipe, 0, 1)).toBe(1);
     expect(at(1, 300, [wipe]).opacity).toBe(0);
   });
 
@@ -219,9 +224,16 @@ describe('PowerPoint effects from the engine step clock', () => {
   it('wipes a group with one edge across its separately drawn shapes', () => {
     const wipe: DeckEffect = { ...effect, kind: 'wipe', direction: 'left' };
     const frame = at(1, 187.5, [wipe]);
-    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, width: 200 })).toBe('inset(0% 0% 0% 100%)');
-    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, x: 300, width: 200 })).toBe('inset(0% 0% 0% 50%)');
-    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, x: 500, width: 200 })).toBe('inset(0% 0% 0% 0%)');
+    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, width: 200 })).toBe('');
+    expect(deckWipeMask(frame.wipe, bounds, { ...bounds, width: 200 })).toBe(
+      'linear-gradient(to right, rgb(0 0 0 / 0) 128.7%, rgb(0 0 0 / 1) 171.3%)',
+    );
+    expect(deckWipeMask(frame.wipe, bounds, { ...bounds, x: 300, width: 200 })).toBe(
+      'linear-gradient(to right, rgb(0 0 0 / 0) 28.7%, rgb(0 0 0 / 1) 71.3%)',
+    );
+    expect(deckWipeMask(frame.wipe, bounds, { ...bounds, x: 500, width: 200 })).toBe(
+      'linear-gradient(to right, rgb(0 0 0 / 0) -71.3%, rgb(0 0 0 / 1) -28.7%)',
+    );
     expect(at(1, 300, [wipe]).wipe).toBeNull();
   });
 

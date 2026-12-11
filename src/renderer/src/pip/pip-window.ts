@@ -15,8 +15,8 @@ import { pipName } from '../render/pip';
  * instead while a box is up), so a stray click on a choice never changes the hall; WHERE and HOW BIG move a box that is
  * up at once, and with none up are where the next one goes.
  *
- * P10 (the layouts) plugs in here: showCommand gains the chosen layout's id, and the window's layout slot
- * (PipLayoutSlot.tsx) its layouts in place of the corners and sizes.
+ * P10 (the layouts) plugs in here: showCommand sends the chosen layout's id, and the window's layout slot
+ * (PipLayoutSlot.tsx) shows the layouts, with the corners and sizes for the classic box alone.
  */
 
 /** What can go in the box, as the engine's showPip takes it. */
@@ -149,9 +149,14 @@ export function goLive(o: {
 }
 
 /**
- * The command that puts the chosen one up where the window says. P10 adds the chosen layout's id here (an engine
- * `layoutId`), so every way the window goes live sends it.
+ * The command that puts the chosen one up where the window says, in the layout it shows chosen (P10's engine
+ * `layoutId`; Slides big is the classic box at `place`), so every way the window goes live sends it, even while the
+ * window's choice is still on its way to the library.
  */
-export function showCommand(choice: PipChoice, place: PipPlace): Extract<EngineCommand, { type: 'showPip' }> {
-  return { type: 'showPip', source: choice, place };
+export function showCommand(
+  choice: PipChoice,
+  place: PipPlace,
+  layoutId: string,
+): Extract<EngineCommand, { type: 'showPip' }> {
+  return { type: 'showPip', source: choice, place, layoutId };
 }

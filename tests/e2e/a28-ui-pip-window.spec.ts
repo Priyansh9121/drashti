@@ -33,6 +33,8 @@ const WORDS = {
   slot: 'Layout',
   where: 'Where and how big',
   classic: 'Slides big, speaker small',
+  sideBySide: 'Side by side',
+  speakerBig: 'Speaker big, slides small',
   editLayouts: 'Edit layouts…',
   preview: 'How the audience screen will look',
 } as const;
@@ -141,19 +143,18 @@ test('the top bar opens Picture in Picture’s own window; Go live in Picture in
     await expect(p.kind('Camera'), 'the focus on the first choice').toBeFocused();
     await expect(p.camera).toHaveValue(cameraId);
     await expect(p.camera.locator('option:checked')).toHaveText('Placeholder camera');
-    // The layout slot (P10's layouts through the window's one seam, pip-layouts-seam.ts): on this branch alone the
-    // classic box is the one layout, chosen, and Edit layouts… cannot open yet, saying why; then where and how big.
-    // FOR THE INTEGRATOR: with a28-ui-pipl joined, the three built-ins and Edit layouts… enabled (it opens the editor).
+    // The layout slot (P10's layouts through the window's one seam, pip-layouts-seam.ts; the pip/pipl join): the three
+    // built in, the classic box chosen, and Edit layouts… (it opens the editor); then, for the classic box, where and
+    // how big.
     await expect(p.slot.getByRole('heading', { name: WORDS.slot, exact: true })).toBeVisible();
     const layouts = p.slot.getByRole('radiogroup', { name: WORDS.slot, exact: true });
-    await expect(layouts.getByRole('radio')).toHaveText([WORDS.classic]);
+    await expect(layouts.getByRole('radio')).toHaveText([WORDS.classic, WORDS.sideBySide, WORDS.speakerBig]);
     await expect(layouts.getByRole('radio', { name: WORDS.classic, exact: true })).toHaveAttribute(
       'aria-checked',
       'true',
     );
     const edit = p.slot.getByRole('button', { name: WORDS.editLayouts, exact: true });
-    await expect(edit).toBeDisabled();
-    await expect(edit).toHaveAccessibleDescription('Your own layouts come with the layout editor.');
+    await expect(edit).toBeEnabled();
     await expect(p.slot.getByRole('heading', { name: WORDS.where, exact: true })).toBeVisible();
     await expect(p.corner('Bottom right')).toHaveAttribute('aria-checked', 'true');
     await expect(p.size('Medium')).toHaveAttribute('aria-checked', 'true');
@@ -313,7 +314,7 @@ test('the window’s bridge is its own: the box’s commands only, nothing of Me
       app: ['renderError'],
       engine: ['onMessage', 'snapshot', 'subscribe'],
       library: ['listMedia', 'onChanged'],
-      pip: ['place'],
+      pip: ['chooseLayout', 'layouts', 'onLayoutsChanged', 'openLayoutEditor', 'place'],
       tools: ['command'],
       videoInputs: ['list', 'onChanged'],
     });
@@ -360,6 +361,60 @@ test('the window’s bridge is its own: the box’s commands only, nothing of Me
     });
     expect(fromMessages).toBe(false);
     expect(await pipNow(win)).toBeNull();
+  } finally {
+    await app.close();
+  }
+});
+
+test('the window’s layouts (the pip/pipl join): one chosen there is the box’s, up or next, the corners for the classic box alone; Edit layouts… opens the editor at it in Drashti’s main window; making or deleting one is not the window’s', async () => {
+  const { app } = await launchApp(CAMERA);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await addCamera(win);
+    const pip = await openFromTopBar(app, win);
+    const p = parts(pip);
+    const layouts = p.slot.getByRole('radiogroup', { name: WORDS.slot, exact: true });
+    const layout = (name: string) => layouts.getByRole('radio', { name, exact: true });
+    const chosenId = () =>
+      win.evaluate(async () => (await (globalThis as PageGlobals).drashti.pip.layouts()).chosenId);
+
+    // Chosen with nothing up: the next box's, remembered; a layout places its boxes itself, so no corners or sizes.
+    await layout(WORDS.sideBySide).click();
+    await expect(layout(WORDS.sideBySide)).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(chosenId).toBe('side-by-side');
+    await expect(p.slot.getByRole('heading', { name: WORDS.where, exact: true })).toHaveCount(0);
+    expect(await pipNow(win)).toBeNull();
+
+    // Go live: the box comes up in it.
+    await p.goLive.click();
+    await expect.poll(async () => (await pipNow(win))?.layout?.id).toBe('side-by-side');
+
+    // Chosen while up: the box up goes into it; Slides big is the classic box again, its corners back.
+    await layout(WORDS.speakerBig).click();
+    await expect.poll(async () => (await pipNow(win))?.layout?.id).toBe('speaker-big');
+    await layout(WORDS.classic).click();
+    await expect.poll(async () => (await pipNow(win))?.layout ?? null).toBeNull();
+    await expect.poll(chosenId).toBe('slides-big');
+    await expect(p.corner('Bottom right')).toBeVisible();
+    // Chosen in the main window, the window follows.
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.pip.chooseLayout('side-by-side'));
+    await expect(layout(WORDS.sideBySide)).toHaveAttribute('aria-checked', 'true');
+
+    // Edit layouts…: the editor in Drashti's main window, at the layout chosen.
+    await p.slot.getByRole('button', { name: WORDS.editLayouts, exact: true }).click();
+    const editor = win.getByTestId('pip-layout-editor');
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('[data-layout-id="side-by-side"]')).toHaveAttribute('aria-current', 'true');
+    await expectNoSeriousA11yIssues(pip, 'the Picture in Picture window, a layout chosen');
+
+    // Making, changing and deleting a layout stay the editor's: this window's bridge has none of them.
+    const own = await pip.evaluate(() => {
+      const d = (globalThis as PageGlobals).drashti.pip as unknown as Record<string, unknown>;
+      return ['saveLayout', 'removeLayout', 'onEditLayouts', 'savePlace'].filter((m) => m in d);
+    });
+    expect(own).toEqual([]);
   } finally {
     await app.close();
   }

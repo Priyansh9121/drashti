@@ -91,7 +91,11 @@ const nextBackFit = (win: Page) =>
     };
   });
 
-/** Full supported width sweep in this owned new spec; the original native width guards remain read-only. */
+/**
+ * Full supported width sweep in this owned new spec; the original native width guards remain read-only. Since alpha.28
+ * (UI P5; the owner's "B, picture below", 11 Dec), in Pro and Simple Mode alike: Next 1.8 times as wide as Back, both
+ * keys at every width, the next picture on the line under them from Back's left edge.
+ */
 async function sweepNextBackFit(win: Page) {
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
   await expect(splitter).toHaveAttribute('aria-valuemin', '300');
@@ -111,8 +115,12 @@ async function sweepNextBackFit(win: Page) {
       const fit = await nextBackFit(win);
       const [back, next] = fit.buttons;
       if (!back || !next) throw new Error('Both real navigation buttons must be measured');
-      expect(back.keyShown, `both keys or neither at column ${String(width)}`).toBe(next.keyShown);
-      expect(back.rect.width, `equal navigation targets at column ${String(width)}`).toBe(next.rect.width);
+      expect(back.keyShown, `Back's key at column ${String(width)}`).toBe(true);
+      expect(next.keyShown, `Next's key at column ${String(width)}`).toBe(true);
+      expect(
+        Math.abs(next.rect.width - 1.8 * back.rect.width),
+        `Next 1.8 times as wide as Back at column ${String(width)}`,
+      ).toBeLessThanOrEqual(0.5);
       for (const button of fit.buttons) {
         expect(
           button.fitsPadding,
@@ -124,10 +132,11 @@ async function sweepNextBackFit(win: Page) {
           `${button.id}'s words and chevron centred at column ${String(width)}`,
         ).toBeLessThanOrEqual(1);
       }
-      // Back, the next picture, Next (alpha.27, the owner's review of 8 Dec, item 2: the pair centred under LIVE).
-      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(fit.picture.x);
-      expect(fit.picture.x + fit.picture.width).toBeLessThanOrEqual(next.rect.x);
-      if (width >= 380) expect(next.keyShown, 'both keys at the default width and wider').toBe(true);
+      // Back, then Next; the next picture on the line under them, from Back's left edge (alpha.28 UI P5; until then
+      // Back, the picture, Next, the pair centred under LIVE: alpha.27, the owner's review of 8 Dec, item 2).
+      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(next.rect.x);
+      expect(fit.picture.y).toBeGreaterThanOrEqual(back.rect.y + back.rect.height);
+      expect(Math.abs(fit.picture.x - back.rect.x)).toBeLessThanOrEqual(0.5);
       records.push({ width, ...fit });
     }
   } finally {

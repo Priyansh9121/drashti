@@ -65,6 +65,20 @@ export interface DeckEffect {
   splitAxis?: 'x' | 'y';
   /** Gallery Zoom's outer scale or Grow/Shrink's final scale. */
   scale?: number;
+  /** Grow/Shrink's scale as it starts, when the deck gives one (p:animScale's from, alpha.28); left out, its own size. */
+  scaleFrom?: number;
+  /**
+   * A motion path (ECMA-376 p:animMotion, alpha.28): the way the shape travels from its own place, as shares of the
+   * slide's width and height. The first entry is where it starts; each one after it a straight line to a point
+   * ([x, y]) or a cubic curve ([x1, y1, x2, y2, x, y]). It travels at an even pace along the way, its smooth start
+   * and end applied, and stays at its end once there.
+   */
+  path?: number[][];
+  /**
+   * The text's colour as the effect goes (p:animClr on style.color, alpha.28): from its own colour to this one
+   * ("RRGGBB"), each channel evenly as the effect runs (PowerPoint's RGB space); it stays so once there.
+   */
+  color?: string;
   /**
    * Basic Zoom away from rest, as PowerPoint writes it (Out, In Slightly, From Screen Center, Out From Screen Bottom):
    * the shape's width and height where it starts as it comes in (or ends as it leaves), and where its centre is then,

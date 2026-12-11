@@ -48,9 +48,12 @@
   --color-primary-edge: #c9c9d1;
   --color-live: #d42a31; /* on the screens now: always with a LIVE label (white text 5:1) */
   --color-live-edge: #d42a31; /* LIVE's frame and lit dots (3:1): lighter on the comfortable dark appearances */
-  --color-warning: #f2b23e; /* missing, can't play, needs a look */
-  --color-warning-bg: #3b2a0a;
-  --color-warning-fg: #ffd88f;
+  --color-next: #f9901f; /* what goes next (bhagwa, alpha.28): the NEXT row's edge, Up next's dot (3:1) */
+  --color-next-fg: #f9901f; /* its words (4.5:1) */
+  --color-next-wash: #34190a; /* the NEXT row's fill */
+  --color-warning: #f6d26f; /* needs a look: missing, can't play (kesar, alpha.28) */
+  --color-warning-bg: #3a2c08;
+  --color-warning-fg: #ffe39a;
   --color-success: #4cc26a; /* connected, showing */
   --color-success-bg: #0f2b18;
   --color-success-fg: #9be8b0;
@@ -217,6 +220,9 @@
   --zone-bar-field: #82828d;
   --header-image: none;
   --strip-image: none;
+  /* The Gujarati name in the top bar (alpha.28, Signature 3: wordmark.ts): Black's, maroon behind a gold rule. */
+  --wordmark: #cf6a77;
+  --wordmark-rule: #c2a26c;
 
   /*
    * Motion (Session 26g, "Rising", from the design lab's table): every duration, delay,
@@ -349,9 +355,12 @@ body.output {
   --color-primary-edge: #b0448c;
   --color-live: #d42a31;
   --color-live-edge: #d42a31;
-  --color-warning: #f2b23e;
-  --color-warning-bg: #3b2a0a;
-  --color-warning-fg: #ffd88f;
+  --color-next: #f9901f;
+  --color-next-fg: #f9901f;
+  --color-next-wash: #34190a;
+  --color-warning: #f6d26f;
+  --color-warning-bg: #3a2c08;
+  --color-warning-fg: #ffe39a;
   --color-success: #4cc26a;
   --color-success-bg: #0f2b18;
   --color-success-fg: #9be8b0;
@@ -409,9 +418,12 @@ body.web {
   --color-primary-edge: #c9c9d1;
   --color-live: #d42a31;
   --color-live-edge: #d42a31;
-  --color-warning: #f2b23e;
-  --color-warning-bg: #3b2a0a;
-  --color-warning-fg: #ffd88f;
+  --color-next: #f9901f;
+  --color-next-fg: #f9901f;
+  --color-next-wash: #34190a;
+  --color-warning: #f6d26f;
+  --color-warning-bg: #3a2c08;
+  --color-warning-fg: #ffe39a;
   --color-success: #4cc26a;
   --color-success-bg: #0f2b18;
   --color-success-fg: #9be8b0;

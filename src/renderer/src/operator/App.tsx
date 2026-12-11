@@ -41,7 +41,7 @@ import { QuickBar } from '../quick-bar/QuickBar';
 import { connectQuickBar, pressQuick, quickMenuItems } from '../quick-bar/quick-bar-store';
 import { Header } from './Header';
 import { LayerBar } from './LayerBar';
-import { NextBack } from './NextBack';
+import { NextBack, Oops } from './NextBack';
 import { LiveZoomControls } from './LiveZoom';
 import { VideoCueStrip } from './VideoCueStrip';
 import { PracticeShow } from '../practice/PracticeShow';
@@ -468,9 +468,11 @@ function ProApp({ info }: { info: AppInfo | null }) {
             <LiveColumn
               still={
                 <>
-                  <LivePreview />
-                  {/* The live zoom's buttons on Oops's line while a picture is up (alpha.27, the owner's review of 8
-                  Dec, item 1): 24 px under Oops's 28, so nothing moves as they come and go and no bar moves them. */}
+                  {/* Oops beside the LIVE word (alpha.28 UI P5, Direction A). */}
+                  <LivePreview oops={<Oops platform={platform} run={run} />} />
+                  {/* The live zoom's buttons on Up next's line while a picture is up (alpha.27, the owner's review of 8
+                  Dec, item 1; Oops's line until alpha.28): 24 px, so nothing moves as they come and go and no bar
+                  moves them. */}
                   <NextBack platform={platform} run={run} tools={<LiveZoomControls />} />
                   {/* The time bar for what plays (Session 54), under Next and Back so they never move. Under it
                   (`under`) the cued video's card (alpha.24, lead 2's cuestill: it came above the picture, moving it 66
