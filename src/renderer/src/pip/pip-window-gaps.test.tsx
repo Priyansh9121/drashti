@@ -82,6 +82,13 @@ describe('the Picture in Picture window’s first-time hint', () => {
     expect(html).toMatch(/data-testid="pip-window-hint-ok"[^>]*>Got it</u);
   });
 
+  it('with the classic box chosen, its corners and sizes shown, says the panel’s second sentence word for word', () => {
+    const hint = /<p[^>]*data-testid="pip-window-hint"[^>]*>([^]*?)<\/p>/u.exec(draw({}))?.[1] ?? '';
+    expect(hint.replace(/<[^>]+>/gu, '')).toBe(
+      'Choose what to show small, then press Go live in Picture in Picture. A corner or a size below moves it.',
+    );
+  });
+
   it('is shown once: none after Got it (the panel’s remembered answer), and none while a box is up', () => {
     expect(draw({ 'pip.panelHint': true })).not.toContain('pip-window-hint');
     expect(draw({}, BOX)).not.toContain('pip-window-hint');
