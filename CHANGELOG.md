@@ -21,7 +21,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name has the whole row; Chat's Delete is always there, faint.
 - The lamp, drawn in Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
-- Each window starts with about half the code; a phone's first visit fetches about half as much.
+- Each window starts with about half the code; a phone's first visit fetches about a quarter as much.
 - Opening: the default photo's slow 2.5D push-in of itself, still under Reduce motion or Interface motion Off.
 - Mac with one display: a show screen over Drashti's window at start holds the opening (a minute at most); its sound waits on no player.
 - Words: no extra full stop after a menu name's "…" (window, manual, guides; access-setup.md section 11).
