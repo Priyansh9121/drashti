@@ -2,6 +2,7 @@ import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nativeDeckMotion } from '../../../shared/deck';
+import { morphLayers } from '../../../shared/deck-morph';
 import { type DeckNativeTransition, isDeckNativeTransition } from '../../../shared/deck-transition';
 import type { EngineState, SlideLayer } from '../../../shared/engine/state';
 import { languageView } from '../../../shared/language-view';
@@ -11,6 +12,7 @@ import { SLOW_ZOOM_SCALE } from '../../../shared/model';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
+import { paintMorph } from './morph-paint';
 import { Placed } from './Placed';
 import { decodeSlideImage, slideImageDecoded } from './slide-image-decoding';
 import { CanvasClip, OwnLayers } from './canvas-clip';
@@ -372,7 +374,11 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     how,
     k,
   );
-  if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' ? '1' : '';
+  // A deck's own Morph alone (alpha.28): what each part of the two slides shows (render/morph-paint.ts), the going
+  // slide above until the quiet middle (Uncover's above throughout); whatever it painted put back after.
+  const morph = frame && native?.deckEffect === 'morph' && !native.over ? morphLayers(p) : null;
+  paintMorph(els, morph);
+  if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
   if (els.black) els.black.style.opacity = frame ? String(frame.black) : '0';
   const move = kind === null ? null : how.move;
   if (move && (els.wordsIn || els.wordsOut)) {

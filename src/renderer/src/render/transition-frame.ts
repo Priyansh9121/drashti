@@ -77,6 +77,11 @@ export interface WipeBand {
    * slide shows whole up to there, through the band one slide long past it (deckWipeShows), not at all beyond.
    */
   at: number;
+  /**
+   * A deck's own Split (alpha.28): the band runs both ways from the middle ('out') or from both edges ('in'), `at` in
+   * half slides, along `direction`'s axis.
+   */
+  split?: 'out' | 'in';
 }
 
 /** A part of a slide while a move runs (its words): its opacity, transform and clip ('' for none). */
@@ -254,6 +259,32 @@ function powerPointFrame(
         add: false,
       };
     }
+    case 'split':
+      // PowerPoint's Split (alpha.28; its own movie of deck13, 11 Dec 2026): the Wipe's soft band half a slide long,
+      // both ways from the middle (or from both edges in), its middle moving evenly: drawn by wipeSlideMask.
+      return {
+        in:
+          p >= 1
+            ? settled
+            : {
+                ...settled,
+                band: {
+                  direction: transition.orient === 'vertical' ? 'right' : 'down',
+                  at: 2 * p - 1,
+                  split: transition.inward ? 'in' : 'out',
+                },
+              },
+        out: settled,
+        black: 0,
+        add: false,
+      };
+    case 'morph':
+      // PowerPoint's Morph (alpha.28; its own movie of deck13, 11 Dec 2026): both slides whole where they stand, what
+      // each part of them shows painted on them each frame (render/morph-paint.ts, shared/deck-morph.ts), the going
+      // slide above until the quiet middle. Under a transition of Drashti's own over it, a dissolve.
+      return transition.over
+        ? transitionFrame('dissolve', p)
+        : { in: settled, out: settled, black: 0, add: false };
     case 'fade-black':
     case 'dissolve':
       return transitionFrame(transition.deckEffect, p);
@@ -312,6 +343,89 @@ export function deckWipeShows(transition: DeckNativeTransition, progress: number
   return bandShows(deckTransitionFrame(transition, progress).in.band, at);
 }
 
+/**
+ * How much of the incoming slide a deck's own Split shows at `progress` (0 to 1), `across` the slide along its axis
+ * (0: its left or top edge, 1: its right or bottom), as every screen draws it. For the tests and the probe.
+ */
+export function deckSplitShows(transition: DeckNativeTransition, progress: number, across: number): number {
+  const band = deckTransitionFrame(transition, progress).in.band;
+  return band ? bandShows(band, splitWay(band, across)) : 1;
+}
+
+/**
+ * How far a point `across` the slide (0 to 1 along a Split's axis) is along its band's way, in half slides: from the
+ * middle (0) to either edge (1) as it opens out; from either edge (0) to the middle (1) as it closes in.
+ */
+function splitWay(band: WipeBand, across: number): number {
+  const fromMiddle = Math.min(1, Math.abs(2 * across - 1));
+  return band.split === 'in' ? 1 - fromMiddle : fromMiddle;
+}
+
+/**
+ * A Split's band as a gradient's stops along its way, from 0 to 1 half slides (splitWay): what shows where each stop of
+ * the band falls within it, and at both ends, in order.
+ */
+function splitStops(band: WipeBand): { way: number; shown: number }[] {
+  const inside = WIPE_BAND.flatMap((shown, j) => {
+    const way = band.at + j / WIPE_STEPS;
+    return way > 0 && way < 1 ? [{ way, shown }] : [];
+  });
+  return [{ way: 0, shown: bandShows(band, 0) }, ...inside, { way: 1, shown: bandShows(band, 1) }];
+}
+
+/**
+ * A Split's band as a mask on the incoming slide's box (wipeSlideMask): one gradient across the layer along its axis,
+ * the band mirrored about the slide's middle, its stops in px on the slide where it is placed.
+ */
+function splitSlideMask(band: WipeBand, slide: SlidePlace): string {
+  const across = band.direction === 'left' || band.direction === 'right';
+  const start = across ? slide.x : slide.y;
+  const half = (across ? slide.width : slide.height) / 2;
+  const middle = start + half;
+  const stops = splitStops(band);
+  const backward = [...stops].reverse();
+  // Along the gradient, from the slide's left (or top) edge to its right (or bottom) edge.
+  const points =
+    band.split === 'in'
+      ? [
+          ...stops.map(({ way, shown }) => ({ at: start + way * half, shown })),
+          ...backward.map(({ way, shown }) => ({ at: middle + (1 - way) * half, shown })),
+        ]
+      : [
+          ...backward.map(({ way, shown }) => ({ at: middle - way * half, shown })),
+          ...stops.map(({ way, shown }) => ({ at: middle + way * half, shown })),
+        ];
+  const css = points.map(
+    ({ at, shown }) => `rgba(0, 0, 0, ${String(Number(shown.toFixed(4)))}) ${at.toFixed(2)}px`,
+  );
+  return `linear-gradient(${across ? 'to right' : 'to bottom'}, ${css.join(', ')})`;
+}
+
+/**
+ * Where a Split opening out shows nothing (wipeSlideClip): past its band's far end on both sides, in whole px, never
+ * into the band; '' once the band reaches the slide's edges, and always for one closing in (what it hides is its
+ * middle).
+ */
+function splitSlideClip(
+  band: WipeBand,
+  slide: SlidePlace,
+  canvas: { width: number; height: number },
+): string {
+  if (band.split !== 'out') return '';
+  const reach = band.at + 1;
+  if (reach >= 1) return '';
+  const across = band.direction === 'left' || band.direction === 'right';
+  const start = across ? slide.x : slide.y;
+  const half = (across ? slide.width : slide.height) / 2;
+  const screen = across ? canvas.width : canvas.height;
+  // A hair's allowance for sums like 0.4 = -0.6 + 1 that land a part of a pixel short.
+  const near = Math.max(0, Math.floor(start + half - reach * half + 1e-6));
+  const far = Math.max(0, Math.floor(screen - (start + half + reach * half) + 1e-6));
+  if (near === 0 && far === 0) return '';
+  const [a, b] = [`${String(near)}px`, `${String(far)}px`];
+  return across ? `inset(0px ${b} 0px ${a})` : `inset(${a} 0px ${b} 0px)`;
+}
+
 /** Where a slide is in its layer's box, in CSS px (as Placed puts it: render/Placed.tsx, shared/scaling.ts). */
 export interface SlidePlace {
   x: number;
@@ -331,6 +445,7 @@ export function wipeSlideMask(
   slide: SlidePlace,
   canvas: { width: number; height: number },
 ): string {
+  if (band.split) return splitSlideMask(band, slide);
   const { direction } = band;
   const across = direction === 'left' || direction === 'right';
   const fromEnd = direction === 'left' || direction === 'up';
@@ -357,6 +472,7 @@ export function wipeSlideClip(
   slide: SlidePlace,
   canvas: { width: number; height: number },
 ): string {
+  if (band.split) return splitSlideClip(band, slide, canvas);
   const { direction } = band;
   const across = direction === 'left' || direction === 'right';
   const fromEnd = direction === 'left' || direction === 'up';

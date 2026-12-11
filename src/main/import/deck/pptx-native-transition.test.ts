@@ -63,6 +63,50 @@ describe('a deck’s PowerPoint transition, drawn by Drashti', () => {
     });
   });
 
+  it('Split, from the middle out or from the edges in, either way: exact (deck13’s own movie, 11 Dec 2026)', () => {
+    // ECMA-376 §19.7.57: orient "horz" and dir "out" when not written; "vert" is a vertical line, its edges moving
+    // left and right.
+    expect(read('<p:split orient="vert"/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'vertical' },
+      approximate: false,
+    });
+    expect(read('<p:split orient="vert" dir="in"/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'vertical', inward: true },
+      approximate: false,
+    });
+    expect(read('<p:split/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'horizontal' },
+      approximate: false,
+    });
+    expect(read('<p:split orient="horz" dir="in"/>')).toEqual({
+      transition: { kind: 'wipe', deckEffect: 'split', durationMs: 700, orient: 'horizontal', inward: true },
+      approximate: false,
+    });
+    expect(read('<p:split orient="diagonal"/>')).toMatchObject({ approximate: true });
+  });
+
+  it('Morph, object by object: PowerPoint’s own where nothing pairs (deck13’s own movie, 11 Dec 2026); by word or by letter, the closest', () => {
+    // PowerPoint writes it inside mc:AlternateContent (p159), a Fade its fallback; "byObject" when not written. A slide
+    // where it pairs a shape is marked approximate on import (native-deck-import.ts), not here.
+    const morph = (option: 'object' | 'word' | 'char') => ({
+      kind: 'dissolve',
+      deckEffect: 'morph',
+      durationMs: 700,
+      morph: option,
+    });
+    expect(read('<p159:morph option="byObject"/>')).toEqual({
+      transition: morph('object'),
+      approximate: false,
+    });
+    expect(read('<p159:morph/>')).toEqual({ transition: morph('object'), approximate: false });
+    expect(read('<p159:morph option="byWord"/>')).toEqual({ transition: morph('word'), approximate: true });
+    expect(read('<p159:morph option="byChar"/>')).toEqual({ transition: morph('char'), approximate: true });
+    expect(read('<p159:morph option="sideways"/>')).toEqual({
+      transition: { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 700 },
+      approximate: true,
+    });
+  });
+
   it('anything else, or a direction Drashti cannot draw, is the closest it can: a dissolve; a cut is none', () => {
     const dissolve = {
       transition: { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 700 },

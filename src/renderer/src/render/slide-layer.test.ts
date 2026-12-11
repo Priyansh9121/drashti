@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { morphLayers } from '../../../shared/deck-morph';
 import type { DeckNativeTransition } from '../../../shared/deck-transition';
 import type { SlideLayer } from '../../../shared/engine/state';
 import {
@@ -791,5 +792,77 @@ describe('the stream’s page draws a slide only once its pictures can be drawn 
     });
     expect(firstShowing(a, 60_000)).toEqual({ on: a, off: null, fade: null });
     expect(firstShowing(null, 60_000, true)).toEqual(none);
+  });
+});
+
+describe('a deck’s own Morph on a screen (alpha.28): the going slide above until the quiet middle, then the coming one', () => {
+  /** A slide's box holding its slide (its own colour) and one shape, as the Morph's painter reads it. */
+  const slideBox = (colour: string) => {
+    const shape = { style: { filter: '' }, dataset: {} as Record<string, string | undefined>, children: [] };
+    const slide = {
+      style: { filter: '', backgroundColor: colour },
+      dataset: { slide: 's' } as Record<string, string | undefined>,
+      children: [shape],
+    };
+    const view = {
+      style: { opacity: '', transform: '', clipPath: '', maskImage: '', filter: '', zIndex: '' },
+      querySelector: () => slide,
+      querySelectorAll: (selector: string) =>
+        [slide, shape].filter(
+          (p) => p.dataset[selector === '[data-morph-filter]' ? 'morphFilter' : 'morphColour'] !== undefined,
+        ),
+    } as unknown as HTMLDivElement;
+    return { view, slide, shape };
+  };
+  const share = (v: number) => `opacity(${String(Math.round(v * 10000) / 10000)})`;
+  const native: DeckNativeTransition = {
+    kind: 'dissolve',
+    deckEffect: 'morph',
+    durationMs: 750,
+    morph: 'object',
+  };
+
+  it('both slides whole where they stand; the going one above, its shapes fading, then the coming one; nothing left once over', () => {
+    const going = slideBox('rgb(10, 20, 30)');
+    const coming = slideBox('rgb(200, 100, 50)');
+    const els = layersOf(coming.view, going.view);
+    paintLayers(els, deckPaint(native), 0.1);
+    expect([coming.view.style.opacity, going.view.style.opacity, coming.view.style.transform]).toEqual([
+      '1',
+      '1',
+      '',
+    ]);
+    expect([going.view.style.zIndex, going.shape.style.filter, coming.shape.style.filter]).toEqual([
+      '1',
+      share(morphLayers(0.1).shapes),
+      'opacity(0)',
+    ]);
+    paintLayers(els, deckPaint(native), 0.6);
+    expect([going.view.style.zIndex, going.shape.style.filter, coming.shape.style.filter]).toEqual([
+      '',
+      'opacity(0)',
+      share(morphLayers(0.6).shapes),
+    ]);
+    paintLayers(els, { ...deckPaint(native), kind: null, native: undefined }, 0);
+    expect([
+      going.view.style.zIndex,
+      going.shape.style.filter,
+      coming.shape.style.filter,
+      going.slide.style.backgroundColor,
+      coming.slide.style.backgroundColor,
+    ]).toEqual(['', '', '', 'rgb(10, 20, 30)', 'rgb(200, 100, 50)']);
+  });
+
+  it('under a transition of Drashti’s own over it, a dissolve: no part of either slide painted', () => {
+    const going = slideBox('rgb(10, 20, 30)');
+    const coming = slideBox('rgb(200, 100, 50)');
+    const over: DeckNativeTransition = { ...native, over: { kind: 'dissolve', durationMs: 750 } };
+    paintLayers(layersOf(coming.view, going.view), deckPaint(over), 0.1);
+    expect([going.view.style.zIndex, going.shape.style.filter, coming.shape.style.filter]).toEqual([
+      '',
+      '',
+      '',
+    ]);
+    expect(Number(coming.view.style.opacity)).toBeLessThan(1);
   });
 });
