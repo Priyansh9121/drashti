@@ -112,13 +112,14 @@ test('a wallpaper whose picture is missing says so (its tile, the panel with Fin
     await expect.poll(() => nothingUp(hallPage)).toBe('black');
   };
   await says(hall, win);
-  // At CI's 1024 x 645, the smallest left column must show every line of the warning.
+  // At CI's 1024 x 645, the smallest left column must show every line of the warning. Its least is 242 px since
+  // alpha.28 UI P3 (column-budget.test.ts's 1024 row), 220 before.
   const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
   await splitter.focus();
   await splitter.press('Home');
   await expect
     .poll(() => win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width))
-    .toBe(220);
+    .toBe(242);
   await expect
     .poll(() =>
       tile.getByTestId('wallpaper-missing').evaluate((el) => {
