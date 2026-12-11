@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ART_SHIFT } from '../shared/art-places';
 import { decodePng } from '../../tests/e2e/png-decode';
 
 /*
@@ -64,6 +65,29 @@ describe('Drashti’s art files', () => {
       const [r = 0, g = 0] = name.includes('-dark@') ? gold.dark : gold.light;
       expect(Math.abs(median(rs) - r), `${name} r`).toBeLessThan(0.02);
       expect(Math.abs(median(gs) - g), `${name} g`).toBeLessThan(0.02);
+    }
+  });
+
+  /*
+   * The unlit lamp's pictures stand where its drawing stood (alpha.28 P13): its places pull the lamp up by the room over
+   * its wick (ui-centre11's -mt), so a picture with its drawing centred in its box is drawn down it by ART_SHIFT, a
+   * transform: its foot is where the drawing's foot was, within a pixel, and the words below keep their distance. The
+   * drawing (ui/Mark.tsx UnlitLamp): viewBox 240 470 544 410 fitted in its square, the bowl's foot at 852 plus half its
+   * 22 stroke.
+   */
+  it('draws each unlit picture down its box so its foot is where the drawing’s was', () => {
+    const sizes = { empty: 64, 'empty-compact': 44, 'empty-start': 72 } as const;
+    for (const [slot, size] of Object.entries(sizes) as [keyof typeof sizes, number][]) {
+      const scale = size / 544;
+      const foot = (852 + 11 - 470) * scale + (size - 410 * scale) / 2;
+      for (const theme of ['light', 'dark']) {
+        const name = `${slot}-${theme}@1x.png`;
+        const { width, rgba } = decodePng(readFileSync(join(FOLDER, name)));
+        let bottom = 0;
+        for (let i = 3; i < rgba.length; i += 4)
+          if ((rgba[i] ?? 0) > 128) bottom = Math.floor((i - 3) / 4 / width) + 1;
+        expect(Math.abs(bottom + ART_SHIFT[slot] - foot), name).toBeLessThanOrEqual(1);
+      }
     }
   });
 });

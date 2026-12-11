@@ -168,6 +168,11 @@ export interface MenuActions {
    */
   help?: { on: boolean; toggle: () => void } | null;
   /**
+   * Help › About Drashti (alpha.28, ui29 P13; both modes): the window's About dialog, its picture drawn in Blender, last
+   * under Help. Left out (or null): no such item.
+   */
+  about?: (() => void) | null;
+  /**
    * The Tools menu (Session 60, x36; the owner's "A, More tools + menu"; Pro Mode): Add a Video Input…, Picture in
    * Picture… and QR code…, then the Lower Thirds studio, the MIDI controller and OSC, each opening its
    * window in the operator window. Left out (or null): no Tools menu.
@@ -564,6 +569,13 @@ export function installMenu(actions: MenuActions): void {
               : []),
             { id: 'check-for-updates', label: 'Check for Updates…', click: actions.checkForUpdates },
           ]),
+      // About Drashti (alpha.28, ui29 P13): last, after a line, in both modes.
+      ...(actions.about
+        ? [
+            { type: 'separator' } as MenuItemConstructorOptions,
+            { id: 'about', label: 'About Drashti', click: actions.about } as MenuItemConstructorOptions,
+          ]
+        : []),
     ],
   });
   if (actions.diagnostics) {

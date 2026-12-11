@@ -11645,6 +11645,10 @@ function start(): void {
     reportProblem: () => {
       sendToOperator(IPC.app.showReport, { at: Date.now() });
     },
+    // Help › About Drashti (alpha.28, ui29 P13), in either mode.
+    about: () => {
+      sendToOperator(IPC.app.showAbout, { at: Date.now() });
+    },
     // Edit › Simple Mode Features… (alpha.22): Pro Mode's, its window in the operator window.
     simpleFeatures: () => {
       if (mode === 'pro') sendToOperator(IPC.app.showSimpleFeatures, { at: Date.now() });

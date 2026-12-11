@@ -580,6 +580,7 @@ export const PAGE_METHODS = {
     'app.onProgress',
     'app.onRedo',
     'app.onSafeAreasChanged',
+    'app.onShowAbout',
     'app.onShowGuides',
     'app.onShowKeys',
     'app.onShowManual',

@@ -69,6 +69,28 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
   });
   expect(flame.names).toBe('lamp-flame, lamp-breath');
   expect(flame.delays.split(', ')[1]).toBe('1.4s');
+  // Lit and breathed, the drawn lamp gives way to Drashti's Blender lamp (alpha.28, ui29 P13), 72 × 72, in the same box
+  // (the drawing's 1.7 × 1.25 its size) at the same place in the welcome: nothing moves.
+  const panel = async () => (await welcome.boundingBox()) ?? { x: 0, y: 0 };
+  const lampBox = welcome.locator('[data-art="emblem-welcome"]');
+  const at = async () => {
+    const [p, b] = [await panel(), await lampBox.boundingBox()];
+    return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
+  };
+  const drawn = await at();
+  expect(drawn?.width).toBeCloseTo(72 * 1.7, 1);
+  expect(drawn?.height).toBeCloseTo(90, 1);
+  await expect(lamp).toHaveCount(0, { timeout: 10_000 });
+  const picture = lampBox.locator('img');
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  const size = await picture.boundingBox();
+  expect([size?.width, size?.height]).toEqual([72, 72]);
+  const now = await at();
+  expect(now?.width).toBeCloseTo(drawn?.width ?? 0, 1);
+  expect(now?.height).toBeCloseTo(drawn?.height ?? 0, 1);
+  expect(now?.x).toBeCloseTo(drawn?.x ?? 0, 1);
+  expect(now?.y).toBeCloseTo(drawn?.y ?? 0, 1);
   await expectNoSeriousA11yIssues(win, 'the first start’s welcome');
   // The screens set themselves (Session 55): it says so, and Show on is gone. The one primary has the keyboard:
   // Set Up Screens…, whatever displays this computer has.
@@ -96,13 +118,36 @@ test('with reduced motion the lamp is simply lit', async () => {
   const { app } = await launchApp(FIRST);
   const { win, welcome } = await welcomeOf(app);
   await win.emulateMedia({ reducedMotion: 'reduce' });
-  const parts = await welcome.getByTestId('lit-lamp').evaluate((svg) =>
-    ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
-      const el = svg.querySelector(sel);
+  // With nothing to wait for, Drashti's Blender lamp takes the drawn lamp's place at once, with no fade (alpha.28, ui29
+  // P13), so the drawn lamp's parts are read on a copy in a [data-lighting] place, as the welcome draws them.
+  await expect(welcome.locator('[data-art="emblem-welcome"] img')).toBeVisible();
+  await expect(welcome.getByTestId('lit-lamp')).toHaveCount(0);
+  const parts = await welcome.evaluate((panel) => {
+    const svg = 'http://www.w3.org/2000/svg';
+    const host = document.createElement('div');
+    host.setAttribute('data-lighting', '');
+    const drawing = document.createElementNS(svg, 'svg');
+    drawing.setAttribute('class', 'lamp-lit');
+    for (const [tag, part] of [
+      ['path', 'lamp-flame'],
+      ['path', 'lamp-core'],
+      ['circle', 'lamp-halo'],
+      ['rect', 'lamp-bowl'],
+    ] as const) {
+      const el = document.createElementNS(svg, tag);
+      el.setAttribute('class', part);
+      drawing.append(el);
+    }
+    host.append(drawing);
+    panel.append(host);
+    const read = ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
+      const el = drawing.querySelector(sel);
       const st = el ? getComputedStyle(el) : null;
       return { sel, animation: st?.animationName, opacity: st?.opacity };
-    }),
-  );
+    });
+    host.remove();
+    return read;
+  });
   for (const p of parts) expect(p, p.sel).toEqual({ sel: p.sel, animation: 'none', opacity: '1' });
   expect(await win.evaluate(() => document.getAnimations().length)).toBe(0);
   await app.close();
@@ -117,7 +162,9 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   const start = win.getByTestId('start-here');
   await expect(start).toBeVisible();
   await expect(start.getByTestId('start-step')).toHaveCount(3);
-  await expect(start.getByTestId('unlit-lamp')).toBeVisible();
+  // The unlit lamp: Drashti's Blender lamp with its two leaves (alpha.28, ui29 P13), once loaded, in the drawing's place.
+  await expect(start.locator('[data-art="empty-start"] img')).toBeVisible();
+  await expect(start.getByTestId('unlit-lamp')).toHaveCount(0);
   // Step 1's Import… the one primary, whatever displays this computer has (Session 55: no Show on); step 3 says
   // the screens set themselves.
   expect(await primaries(win)).toEqual(['Import…']);

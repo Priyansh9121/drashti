@@ -8,9 +8,9 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
 - Picture in Picture: a box in a corner moves clear of messages at the bottom or the top, and back as they go. A box you dragged stays put.
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
-- Lower Thirds: 22 new templates in Standard, Pro and Max, each with its own way in and out. Max ones add light made in Blender on a computer with a graphics chip, and play as Pro elsewhere. Reduce motion shows them still. Style › Logo puts your own picture at the panel's start.
-- End stream waits up to 30 s for each place to get the last seconds ("Finishing the recording…", with Stop waiting), so a slow place keeps the end of the sabha.
-- Hall screens: a cut to a video held still keeps the picture before until the new one shows (2 s at most), so no black between. A screen behind on a slow computer while its video plays restarts only if still behind about 5 s on.
+- Lower Thirds: 22 new templates in Standard, Pro and Max, each with its own way in and out. Max adds light made in Blender on a computer with a graphics chip, Pro elsewhere. Reduce motion shows them still. Style › Logo adds your own picture.
+- End stream waits up to 30 s for each place to get the last seconds ("Finishing the recording…", with Stop waiting).
+- Hall screens: a cut to a held video keeps the picture before until the new one shows (2 s at most), never black. A slow computer's screen behind its video restarts only if still behind about 5 s on.
 - Decks on a Mac: a .pptx comes in by Drashti's own drawing, at once (a slide it cannot draw as its picture), a .ppt or Keynote file by macOS's own preview. PowerPoint and Keynote never open, and a folder macOS keeps closed is said plainly.
 - Decks: a Fade, Wipe, Split or Zoom with a smooth start or end, and an emphasis that comes back, play on PowerPoint's own clock.
 - Decks: a deck's video slow to start on a screen says "Starting on the screen …" under LIVE until that screen shows it.
@@ -18,8 +18,9 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves. In a 1024 px window the bottom reads "Picture" and "Thirds", on one line.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or keyboard, so screen readers read only what is seen.
+- Drashti's lamp is drawn in Blender, its bowl in gold: on the first start, empty places, Start here and the opening. New: Help › About Drashti.
 - Opening: Drashti's default photo plays a slow 2.5D push-in made from the photo itself; still under Reduce motion or Interface motion Off.
-- Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.
+- Mac with one display: if a show screen covers Drashti's window at start, the opening waits until uncovered (a minute at most); its sound no longer waits on the video and sound players.
 - Words: a sentence ending on a menu's name ends with its "…", no extra full stop, in the window, the manual and the guides. The access list's setup page changes too (access-setup.md, section 11).
 - Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
 - Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden; with one display, a show screen covering Drashti's window at start can leave the opening silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.

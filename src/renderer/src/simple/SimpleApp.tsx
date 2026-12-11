@@ -10,6 +10,7 @@ import { useAccess } from '../access/access-store';
 import { FileMenu } from '../files/FileMenu';
 import { GuidesDialog } from '../help/GuidesDialog';
 import { ManualDialog } from '../help/ManualDialog';
+import { AboutDialog } from '../help/AboutDialog';
 import { ReportDialog } from '../help/ReportDialog';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
 import { useLibrary } from '../library/library-store';
@@ -478,6 +479,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       {/* The Drashti Manual (x37, Session 60): Help › Drashti Manual…, as in Pro Mode. */}
       <ManualDialog />
       <ReportDialog />
+      {/* Help › About Drashti (alpha.28, ui29 P13), as in Pro Mode. */}
+      <AboutDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
       {/* What a chosen tool opens from its section (alpha.22): Picture in Picture…. */}

@@ -28,6 +28,31 @@ const headerGradient = (a: Appearance) =>
     ? 'none'
     : `linear-gradient(90deg, ${rgb(a.decoration.header)}, ${rgb(a.decoration['header-2'])})`;
 
+/**
+ * Drashti's Blender picture in a place (alpha.28, ui29 P13), once loaded: at its box's size, and the file for this
+ * appearance's base, light or dark (the <picture> follows the window's scheme, which the base sets through
+ * themeSource; it switches by itself once the appearance changes). Files small enough are inlined by the build, so
+ * the picture's own source lists are compared, not names.
+ */
+async function artIn(place: Locator, slot: string, size: number, a: Appearance) {
+  const img = place.locator(`[data-art="${slot}"] img`);
+  await expect(img).toBeVisible();
+  const got = () =>
+    img.evaluate((el: HTMLImageElement) => {
+      const urls = (set: string) => set.split(/,\s+/).map((one) => one.trim().split(/\s+/)[0]);
+      const dark = el.parentElement?.querySelector('source')?.srcset ?? '';
+      const base = urls(dark).includes(el.currentSrc)
+        ? 'dark'
+        : urls(el.srcset).includes(el.currentSrc)
+          ? 'light'
+          : null;
+      return { loaded: el.complete && el.naturalWidth > 0, base };
+    });
+  await expect.poll(got, { message: slot }).toEqual({ loaded: true, base: a.base });
+  const box = await img.boundingBox();
+  expect([box?.width, box?.height], slot).toEqual([size, size]);
+}
+
 async function plainHeader(header: Locator, name: string, a: Appearance) {
   // The mark beside the name, decoration only: the heading still reads "Drashti". Since alpha.28 (ui29 P13) it is
   // Drashti's Blender diya, in this appearance's light or dark, once loaded (the vector mark is drawn first).
@@ -71,6 +96,9 @@ for (const { family, list } of FAMILY_IDS) {
     const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1' });
     const win = await operatorPage(app);
     await operatorReady(win);
+    // The window's own light or dark, as each appearance sets it (Playwright otherwise holds a page in light): Drashti's
+    // Blender pictures follow it (alpha.28, ui29 P13).
+    await win.emulateMedia({ colorScheme: null });
     // Pro Mode in every one first, while there is no playlist yet: Simple Mode makes the day's sabha playlist as it
     // opens, and its empty place would be gone.
     for (const a of list)
@@ -78,13 +106,15 @@ for (const { family, list } of FAMILY_IDS) {
         await chooseMenuItem(app, `appearance-${a.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
         await plainHeader(win.getByTestId('app-header'), 'Drashti', a);
-        // Empty places: the unlit lamp, in the quietest words' colour, with no light behind it.
+        // Empty places: the unlit lamp, with no light behind it. Since alpha.28 (ui29 P13) Drashti's Blender lamp, in
+        // this appearance's light or dark, takes the drawing's place once loaded (the drawing, in the quietest words'
+        // colour, is gone: nothing drawn twice).
         const playlists = win.getByText('No playlists yet');
         await expect(playlists).toBeVisible();
         const empty = win.locator('.lamp-empty').filter({ has: playlists });
-        await expect(empty.getByTestId('unlit-lamp')).toBeVisible();
+        await artIn(empty, 'empty-compact', 44, a);
+        await expect(empty.getByTestId('unlit-lamp')).toHaveCount(0);
         expect(await style(empty, 'content', '::before')).toBe('none');
-        expect(await style(empty.getByTestId('unlit-lamp'), 'color')).toBe(rgb(a.colours.faint));
 
         // A warning is a filled amber rail with an icon and words (the component gallery's), in this appearance.
         const opened = app.waitForEvent('window', { predicate: (w) => w.url().includes('gallery.html') });

@@ -3,6 +3,8 @@ import { importWithDialog } from '../library/import-store';
 import { openLinkDialog } from '../links/link-store';
 import { createNode } from '../playlists/playlist-store';
 import { openSetup } from '../setup/setup-store';
+import { ART_SHIFT } from '../../../shared/art-places';
+import { Art } from '../ui/Art';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { FileText, FolderOpen, Import, Link2, ListPlus, Monitor } from '../ui/icons';
@@ -25,9 +27,18 @@ export function StartHere() {
       <div className="flex flex-col items-center gap-2 px-6 py-8 text-center text-muted">
         {/* Up by the room over its wick (alpha.27, ui-centre11): the 72 px lamp is drawn 28 px down its box (the wisp's
             room) and 11 px up from its foot, so the steps sat 14 px under the middle's centre. Now what is drawn is
-            centred; the wisp rises into the padding above. */}
+            centred; the wisp rises into the padding above. Since alpha.28 (ui29 P13) Drashti's Blender lamp, with its two
+            leaves, takes the drawing's place once loaded, its foot where the drawing's was (ART_SHIFT). */}
         <div data-motion={arriving} style={{ ['--i' as string]: 0 }} className="-mt-7">
-          <UnlitLamp size={72} wisp={arriving !== undefined} />
+          <Art
+            slot="empty-start"
+            width={72}
+            height={72}
+            shift={ART_SHIFT['empty-start']}
+            over={arriving !== undefined && <UnlitLamp size={72} lamp={false} />}
+          >
+            <UnlitLamp size={72} wisp={arriving !== undefined} />
+          </Art>
         </div>
         <h2 data-motion={arriving} style={{ ['--i' as string]: 1 }} className="text-lg font-bold text-fg">
           Nothing chosen yet

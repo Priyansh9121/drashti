@@ -21,7 +21,7 @@ describe('Drashti’s art', () => {
     expect([...DARK_ONLY]).toEqual(['emblem-opening']);
   });
 
-  it('first draws the drawing it always had, and no picture', () => {
+  it('first draws the drawing it always had in the place’s box, and no picture', () => {
     const html = renderToStaticMarkup(
       createElement(Art, {
         slot: 'emblem-topbar',
@@ -30,7 +30,26 @@ describe('Drashti’s art', () => {
         children: createElement('svg', { 'data-mark': '' }),
       }),
     );
-    expect(html).toBe('<svg data-mark=""></svg>');
+    // Its box from the start (alpha.28 P13: the places' margins and sizes are the box's, so nothing moves at the swap).
+    expect(html).toBe(
+      '<span data-art="emblem-topbar" aria-hidden="true" class="inline-grid shrink-0 place-items-center"><span data-art-drawing="" class="col-start-1 row-start-1 grid place-items-center"><svg data-mark=""></svg></span></span>',
+    );
     expect(html).not.toContain('<img');
+  });
+
+  it('keeps the drawing’s box where it is larger than the picture (the lit lamp: 1.7 × 1.25 its size)', () => {
+    const html = renderToStaticMarkup(
+      createElement(Art, {
+        slot: 'emblem-welcome',
+        width: 72,
+        height: 72,
+        box: { width: 122.4, height: 90 },
+        className: '-mt-7',
+        children: createElement('svg', { 'data-testid': 'lit-lamp' }),
+      }),
+    );
+    expect(html).toBe(
+      '<span data-art="emblem-welcome" aria-hidden="true" class="inline-grid shrink-0 place-items-center -mt-7" style="width:122.4px;height:90px"><span data-art-drawing="" class="col-start-1 row-start-1 grid place-items-center"><svg data-testid="lit-lamp"></svg></span></span>',
+    );
   });
 });

@@ -438,6 +438,8 @@ test('the default photo’s file missing: the lamp lights alone, with no words, 
   await holdOpening(win);
   await expect(player).toHaveAttribute('data-photos', '0');
   await expect(player.locator('[data-opening-lamp]')).toHaveCount(1);
+  // Drashti's Blender lamp, dark only (alpha.28, ui29 P13), once loaded: the drawn lamp first.
+  await expect(player.locator('[data-opening-lamp] [data-art="emblem-opening"] img')).toBeVisible();
   expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
   expect(await player.evaluate((root) => root.textContent)).toBe('');
   await expect
