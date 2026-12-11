@@ -172,9 +172,11 @@ export function NextBack({
         className="@container/nextback grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 px-3 pt-[calc(0.5rem_-_var(--live-give-next,0px))]"
         data-live-give="next"
         // Under it, less than a pixel where all of the block's empty spacing is not quite enough (LiveColumn.tsx
-        // remainderGive): the gap down to the line under Back and Next, 6 px, less than a pixel less, never below 5.
-        data-live-remainder
-        style={{ marginBottom: 'calc(-1 * var(--live-give-under, 0px))' }}
+        // remainderGive): the gap down to Up next, 6 px, less than a pixel less, never below 5. Over Up next only: Simple
+        // Mode's next line has no gap under Back and Next (its picture starts at their foot), so nothing there can give
+        // it, and LIVE judges in whole pixels there as before (a pull would lift the picture into Back).
+        data-live-remainder={oops ? '' : undefined}
+        style={oops ? { marginBottom: 'calc(-1 * var(--live-give-under, 0px))' } : undefined}
         role="group"
         aria-label="Next and Back"
       >
