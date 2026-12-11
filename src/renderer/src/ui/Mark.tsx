@@ -155,16 +155,19 @@ export function LitLamp({ size = 96, className }: { size?: number; className?: s
 
 /**
  * The unlit lamp of an empty place: the bowl and its wick, and one wisp of smoke as it arrives (`wisp`:
- * it is arriving; a place there since the window opened has no smoke).
+ * it is arriving; a place there since the window opened has no smoke). With `lamp` false only the wisp is drawn,
+ * over the lamp's Blender picture (alpha.28 P13, ui/Art.tsx `over`).
  */
 export function UnlitLamp({
   size = 64,
   className,
   wisp = true,
+  lamp = true,
 }: {
   size?: number;
   className?: string;
   wisp?: boolean;
+  lamp?: boolean;
 }) {
   return (
     <svg
@@ -178,10 +181,10 @@ export function UnlitLamp({
       strokeLinejoin="round"
       strokeLinecap="round"
       className={cx('text-faint', className)}
-      data-testid="unlit-lamp"
+      data-testid={lamp ? 'unlit-lamp' : undefined}
     >
-      <path d={MARK.bowl} />
-      <path d="M512 690V626" />
+      {lamp && <path d={MARK.bowl} />}
+      {lamp && <path d="M512 690V626" />}
       {wisp && <path className="lamp-wisp" d="M512 600c-22-24 22-40 0-70" strokeWidth={14} opacity={0.6} />}
     </svg>
   );

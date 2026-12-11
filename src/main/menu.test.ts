@@ -642,6 +642,45 @@ describe('Help › Keyboard Shortcuts… (Session 25; Simple Mode’s too, a25 i
   );
 });
 
+describe('Help › About Drashti (alpha.28, ui29 P13: its picture drawn in Blender)', () => {
+  it.each(PLATFORMS)(
+    'is last under Help in Pro Mode and in Simple Mode, after a line, and opens the About dialog (%s)',
+    (platform) => {
+      for (const mode of ['pro', 'simple'] as const) {
+        let opened = 0;
+        on(platform, () => {
+          installMenu({
+            ...actions(mode).a,
+            about: () => {
+              opened++;
+            },
+          });
+        });
+        const help = (built.at(-1) ?? []).find((m) => m.role === 'help')?.submenu;
+        const list = Array.isArray(help) ? help : [];
+        expect(
+          list.slice(-2).map((m) => m.id ?? m.type),
+          mode,
+        ).toEqual(['separator', 'about']);
+        expect(item('about'), mode).toEqual({
+          id: 'about',
+          label: 'About Drashti',
+          click: expect.any(Function) as unknown,
+        });
+        (item('about')?.click as (() => void) | undefined)?.();
+        expect(opened, mode).toBe(1);
+      }
+    },
+  );
+
+  it('is left out where there is no About dialog (left out of the actions)', () => {
+    on('win32', () => {
+      installMenu(actions('pro').a);
+    });
+    expect(item('about')).toBeUndefined();
+  });
+});
+
 describe('Help › Save Diagnostics (alpha.21, logs for 100+ installs (c): the log of a chosen period)', () => {
   it.each(PLATFORMS)(
     'is a submenu in Pro Mode, Simple Mode and on a node: Today… (save-diagnostics, its old id), Yesterday…, The Last 7 Days…, then One Day with each earlier day kept, newest first, each saving its period (%s)',

@@ -325,6 +325,8 @@ export interface DrashtiBridge {
     onHelpChosen(listener: (on: boolean) => void): () => void;
     /** Help › Report a Problem… was chosen (x49), in either mode. */
     onShowReport(listener: () => void): () => void;
+    /** Help › About Drashti was chosen (alpha.28, ui29 P13), in either mode. */
+    onShowAbout(listener: () => void): () => void;
     /** An item of the Tools menu was chosen (Session 60, x36; Pro Mode): which. */
     onShowTool(listener: (tool: ToolsMenuItem) => void): () => void;
     /**

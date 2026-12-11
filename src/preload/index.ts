@@ -116,6 +116,10 @@ const bridge: DrashtiBridge = {
       on(IPC.app.showReport, () => {
         listener();
       }),
+    onShowAbout: (listener) =>
+      on(IPC.app.showAbout, () => {
+        listener();
+      }),
     onShowTool: (listener) =>
       on(IPC.app.showTool, ({ tool }) => {
         listener(tool);

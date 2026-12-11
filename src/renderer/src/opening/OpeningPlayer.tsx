@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type OpeningPlan, OPENING_TIMES, OPENING_ZOOM } from '../../../shared/opening';
 import { cx } from '../ui/cx';
+import { Art } from '../ui/Art';
 import { LitLamp } from '../ui/Mark';
 import type { OpeningFrame } from './opening-figures';
 import { photoWait } from './opening-order';
@@ -59,6 +60,9 @@ function animate(root: HTMLElement, still: boolean) {
   }
   // The lamp lights (app.css, [data-lighting]) as the opening starts: set on its part just before the animations go.
   if (lamp && !still) lamp.setAttribute('data-lighting', '');
+  // Drashti's Blender lamp, there already (alpha.28, ui29 P13): in from the dark as the photo comes, a plain fade.
+  if (lamp?.querySelector('[data-art] img'))
+    run(lamp, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
   // The whole goes into the window at its end.
   const fade = run(
     root,
@@ -231,7 +235,10 @@ export function OpeningPlayer({
             className="absolute inset-0 flex items-center justify-center"
             style={{ visibility: held || !ready ? 'hidden' : undefined }}
           >
-            <LitLamp size={110} />
+            {/* Drashti's Blender lamp, dark only (alpha.28, ui29 P13), once loaded; the drawn lamp first. */}
+            <Art slot="emblem-opening" width={110} height={110}>
+              <LitLamp size={110} />
+            </Art>
           </div>
         ))}
     </div>

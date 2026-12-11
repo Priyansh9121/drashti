@@ -1,0 +1,72 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
+
+/*
+ * About Drashti (alpha.28, ui29 P13): Help › About Drashti, last under Help in both modes, opens a dialog with Drashti's
+ * three lamps drawn in Blender (480 × 270; the drawn lamp first, decoration only), then its name and version as the
+ * status bar says them, what it is for, and what it runs on. Close and Esc close it.
+ */
+
+async function aboutOpens(app: ElectronApplication, win: Page, mode: string): Promise<void> {
+  await chooseMenuItem(app, 'about');
+  const about = win.getByTestId('about');
+  await expect(about).toBeVisible();
+  await expect(about.getByRole('heading', { name: 'About Drashti' })).toBeVisible();
+  const picture = about.locator('[data-art="about"] img');
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await picture.getAttribute('alt')).toBe('');
+  const box = await picture.boundingBox();
+  expect([box?.width, box?.height]).toEqual([480, 270]);
+  // The drawn lamp is gone once the picture is in.
+  await expect(about.getByTestId('lit-lamp')).toHaveCount(0);
+  await expect(about.getByTestId('about-version')).toHaveText(/^Drashti \d+\.\d+\.\d+/);
+  await expect(about).toContainText('Presentation software for BAPS mandirs');
+  await expect(about.getByTestId('about-runs-on')).toHaveText(/^Electron \d+\.\d+\.\d+ · \S+ \S+$/);
+  await expectNoSeriousA11yIssues(win, `About Drashti (${mode})`);
+  await about.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(about).toHaveCount(0);
+  await chooseMenuItem(app, 'about');
+  await expect(about).toBeVisible();
+  await win.keyboard.press('Escape');
+  await expect(about).toHaveCount(0);
+}
+
+test('Help › About Drashti: its Blender picture, name and version, in Pro Mode and in Simple Mode', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await aboutOpens(app, win, 'Pro Mode');
+    await chooseMenuItem(app, 'switch-mode');
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await aboutOpens(app, win, 'Simple Mode');
+  } finally {
+    await app.close();
+  }
+});
+
+test('an empty playlist: the compact Blender lamp stands where the drawn one stood, its box unchanged', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const playlists = win.getByText('No playlists yet');
+    await expect(playlists).toBeVisible();
+    const empty = win.locator('.lamp-empty').filter({ has: playlists });
+    const lampBox = empty.locator('[data-art="empty-compact"]');
+    await expect(lampBox.locator('img')).toBeVisible();
+    // The box is the drawing's (44 × 44, pulled up 17 px over its wick's room), and the picture is drawn 8 px down it.
+    const box = await lampBox.boundingBox();
+    expect([box?.width, box?.height]).toEqual([44, 44]);
+    expect(await lampBox.evaluate((el) => getComputedStyle(el).marginTop)).toBe('-17px');
+    expect(await lampBox.locator('picture').evaluate((el) => getComputedStyle(el).transform)).toBe(
+      'matrix(1, 0, 0, 1, 0, 8)',
+    );
+  } finally {
+    await app.close();
+  }
+});

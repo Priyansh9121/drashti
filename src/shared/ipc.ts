@@ -350,6 +350,8 @@ export const IPC = {
     helpChosen: 'app:help-chosen',
     /** main -> operator: Help › Report a Problem… was chosen (x49), in either mode. */
     showReport: 'app:show-report',
+    /** main -> operator: Help › About Drashti was chosen (alpha.28, ui29 P13), in either mode. */
+    showAbout: 'app:show-about',
     /** main -> operator: an item of the Tools menu was chosen (Session 60, x36; Pro Mode): which (shared/setup-tools.ts). */
     showTool: 'app:show-tool',
     /**
@@ -2440,6 +2442,7 @@ export interface EventContract {
   [IPC.app.showManual]: { at: number };
   [IPC.app.helpChosen]: { on: boolean };
   [IPC.app.showReport]: { at: number };
+  [IPC.app.showAbout]: { at: number };
   [IPC.report.changed]: { at: number };
   [IPC.app.showTool]: { tool: ToolsMenuItem; at: number };
   [IPC.app.simpleFeaturesChanged]: { chosen: SimpleFeature[] };

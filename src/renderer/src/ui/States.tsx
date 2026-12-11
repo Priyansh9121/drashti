@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
+import { ART_SHIFT } from '../../../shared/art-places';
+import { Art } from './Art';
 import { CircleAlert, Loader } from './icons';
 import { UnlitLamp } from './Mark';
 import { useArrival } from './motion';
@@ -28,6 +30,8 @@ export function EmptyState({
   className?: string;
 } & DataAttributes) {
   const arriving = useArrival(lamp ? 'empty' : null);
+  const slot = compact ? 'empty-compact' : 'empty';
+  const size = compact ? 44 : 64;
   return (
     <div
       className={cx(
@@ -44,13 +48,19 @@ export function EmptyState({
           size down its box (its drawing's letterbox and its wisp's room: 17.2 px at 44, 24.9 at 64), so what is drawn
           sat 8.6 px under the centre of a place that centres it (the Library's "The library is empty") and 17 px
           lower than its padding in one that does not (an empty playlist's dashed box). The wisp rises into the
-          padding above. */}
+          padding above. Since alpha.28 (ui29 P13) Drashti's Blender lamp takes the drawing's place once loaded, drawn down
+          its box so its foot is where the drawing's was (ART_SHIFT), the wisp rising from its wick as before. */}
       {lamp ? (
-        <UnlitLamp
-          size={compact ? 44 : 64}
-          wisp={arriving !== undefined}
+        <Art
+          slot={slot}
+          width={size}
+          height={size}
+          shift={ART_SHIFT[slot]}
           className={compact ? '-mt-[17px]' : '-mt-[25px]'}
-        />
+          over={arriving !== undefined && <UnlitLamp size={size} lamp={false} />}
+        >
+          <UnlitLamp size={size} wisp={arriving !== undefined} />
+        </Art>
       ) : (
         IconShape && (
           <IconShape size={compact ? 20 : 32} aria-hidden="true" strokeWidth={1.5} className="text-faint" />
