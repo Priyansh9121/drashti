@@ -1,5 +1,6 @@
 import type { Appearance } from './appearances';
 import { BAND_MAX, COLOUR_TOKENS, DECORATION_TOKENS } from './appearances';
+import { wordmarkColours } from './wordmark';
 import { ZONE_TOKENS, ZONES } from './zones';
 
 /*
@@ -16,6 +17,9 @@ import { ZONE_TOKENS, ZONES } from './zones';
  * Session 44: each zone's colours (--zone-<zone>-<token>, which app.css's [data-zone] sets over the window's own
  * there), and the two gradients: --header-image, from the header's colour to its far end (none when they are the
  * same), and --strip-image for the panels' title strips (none where both ends are the panel's, Black and White).
+ *
+ * alpha.28, Signature 3: the Gujarati name's colours in the top bar (--wordmark, --wordmark-rule; wordmark.ts), the
+ * brand's maroon and gold wherever they read there.
  */
 
 /** The band's height, when there is one. */
@@ -48,6 +52,9 @@ export function appearanceVars(a: Appearance): Record<string, string> {
     for (const name of ZONE_TOKENS) vars[`--zone-${zone}-${name}`] = a.zones[zone][name];
   vars['--header-image'] = headerImage(a);
   vars['--strip-image'] = stripImage(a);
+  const wordmark = wordmarkColours(a);
+  vars['--wordmark'] = wordmark.name;
+  vars['--wordmark-rule'] = wordmark.rule;
   // Session 60: a live look's touch colour (measured with the header's words, rules.ts) and the band's light.
   vars['--look-touch'] = a.moving?.touch ?? 'transparent';
   vars['--look-light'] = tint('#ffffff', a.base === 'dark' ? 0.5 : 0.75);

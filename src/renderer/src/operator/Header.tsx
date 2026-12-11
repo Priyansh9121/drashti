@@ -4,7 +4,7 @@ import { LookMotion } from '../appearance/LookMotion';
 import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
-import { WordMark } from '../ui/Mark';
+import { GujaratiName, WordMark } from '../ui/Mark';
 import { LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
@@ -18,7 +18,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
-import { COMPACT_HEADER_GAP, iconClass, type IconAloneButton, wordsClass } from './top-bar';
+import { COMPACT_HEADER_GAP, iconClass, type IconAloneButton, wordmarkClass, wordsClass } from './top-bar';
 
 /** A button's words: for screen readers only below the width where the top bar has room for them (top-bar.ts). */
 function Words({
@@ -74,9 +74,13 @@ export function Header({
         data-testid="app-header"
       >
         <LookMotion where="header" />
-        <h1 className="shrink-0 text-base font-bold tracking-wide">
-          <WordMark art />
-        </h1>
+        {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          <h1 className="shrink-0 text-base font-bold tracking-wide">
+            <WordMark art />
+          </h1>
+          <GujaratiName className={wordmarkClass(crowded)} />
+        </div>
         <HeaderStates>
           <OnAirBadges />
           {/* Crowded and below 1280 px, how many devices alone (top-bar.ts). */}

@@ -14,6 +14,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s, so a 15 s jump in one stands still far less on a slower computer.
 - LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
+- Top bar: Drashti's name in Gujarati, દૃષ્ટિ, beside "Drashti" when the window is wide enough; maroon behind a thin gold line where those read clearly on the appearance.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or the keyboard, so screen readers read only what is seen.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.
 - Words: a sentence ending on a menu's name ends with its "…", no extra full stop, in the window, the manual and the guides. The access list's page for a list not yet set up changes too, with its next paste made for another reason (access-setup.md, section 11).

@@ -34,6 +34,7 @@ import {
 } from '../shared/appearance/rules';
 import { hexToOklch } from '../shared/appearance/oklch';
 import { appearanceVars } from '../shared/appearance/vars';
+import { wordmarkColours } from '../shared/appearance/wordmark';
 import { ZONE_TOKENS, ZONES, zonesOf } from '../shared/appearance/zones';
 
 /*
@@ -445,6 +446,13 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
         expect(root).toMatch(new RegExp(`--zone-${zone}-${t}:\\s*${BLACK.colours[t]};`, 'u'));
     expect(root).toMatch(/--header-image:\s*none;/u);
     expect(root).toMatch(/--strip-image:\s*none;/u);
+  });
+
+  it('app.css’s :root holds Black’s colours for the Gujarati name in the top bar (alpha.28, wordmark.ts): what a window shows before its appearance is set', () => {
+    const root = block(/^:root\s*\{/mu);
+    const black = wordmarkColours(BLACK);
+    expect(root).toMatch(new RegExp(`--wordmark:\\s*${black.name};`, 'u'));
+    expect(root).toMatch(new RegExp(`--wordmark-rule:\\s*${black.rule};`, 'u'));
   });
 
   it('the audience screens and the phone pages set every colour of their own, so no appearance reaches them', () => {

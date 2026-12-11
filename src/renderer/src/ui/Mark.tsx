@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { GUJARATI_NAME } from '../../../shared/appearance/wordmark';
 import { Art } from './Art';
 import { cx } from './cx';
 
@@ -115,6 +116,29 @@ export function WordMark({
         <Mark size={size} />
       )}
       <span>{children}</span>
+    </span>
+  );
+}
+
+/**
+ * Drashti's name in Gujarati, દૃષ્ટિ, beside the heading's "Drashti" in the operator window's top bar (alpha.28,
+ * Signature 3), behind a thin rule: in the brand's maroon and gold where they read on the appearance's top bar
+ * (wordmark.ts, --wordmark and --wordmark-rule), else the top bar's own colours. It repeats the name, so it is
+ * decoration: outside the heading, which still reads "Drashti", and hidden from screen readers. `className` holds
+ * where it gives way (top-bar.ts).
+ */
+export function GujaratiName({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      lang="gu"
+      className={cx(
+        'shrink-0 border-l border-(--wordmark-rule) pl-2.5 text-sm leading-5 font-normal text-(--wordmark)',
+        className,
+      )}
+      data-wordmark=""
+    >
+      {GUJARATI_NAME}
     </span>
   );
 }
