@@ -136,11 +136,24 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
         };
       });
     type Seen = NonNullable<Awaited<ReturnType<typeof measure>>>;
+    /** At `size`, once settled (the same twice, 300 ms apart: LIVE may stand before and after a resize, its give not). */
     const at = async (size: { width: number; height: number }, where: string): Promise<Seen> => {
       await sizeOperatorWindow(app, win, size);
       await liveColumnToTop(column);
+      let was = '';
+      await expect
+        .poll(
+          async () => {
+            const now = JSON.stringify(await measure());
+            const same = now === was;
+            was = now;
+            return same;
+          },
+          { intervals: [300], message: `${where}: LIVE's block settles` },
+        )
+        .toBe(true);
       await expect(column, `${where}: LIVE stands, nothing open`).toHaveAttribute('data-still', 'true');
-      const seen = await measure();
+      const seen = JSON.parse(was) as Seen | null;
       if (!seen) throw new Error(`${where}: no LIVE block`);
       return seen;
     };

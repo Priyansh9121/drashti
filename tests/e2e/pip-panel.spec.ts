@@ -1439,7 +1439,9 @@ test('compact first part with a box up (alpha.27 A, short words): in the shortes
   // in Picture line leave 134 px under LIVE, under the 140 it needs, so the whole column scrolls there while a box is
   // up. The owner's "Yes, both" (11 Dec ~13:1x, via the lead) moved the check to the shortest 1280-wide window where
   // LIVE stands with a box up and all of the first part fits the room under it, about 780 px: found by halving, as
-  // above, so it holds wherever the fonts and scrollbars put it, and no taller than 800.
+  // above, so it holds wherever the fonts and scrollbars put it, and no taller than 800. Since p4i (the lead's option A,
+  // 11 Dec ~16:5x) the LIVE block gives up to 25 px of its empty spacing where the room is short: at 1280 × 740 it gives
+  // the 6 px, so LIVE stands there with a box up, and the first part does not fit its room under it: the halving's foot.
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -1484,10 +1486,9 @@ test('compact first part with a box up (alpha.27 A, short words): in the shortes
     return JSON.parse(was) as { stands: boolean; fits: boolean };
   };
   let [low, high] = [740, 800];
-  expect(
-    (await fitsAt(low)).stands,
-    '1280 × 740, a box up: too little room under LIVE, the whole column scrolls',
-  ).toBe(false);
+  const foot = await fitsAt(low);
+  expect(foot.stands, '1280 × 740, a box up: LIVE stands, its block giving the 6 px short (p4i)').toBe(true);
+  expect(foot.fits, '1280 × 740, a box up: the first part does not fit its room under LIVE').toBe(false);
   expect(
     (await fitsAt(high)).fits,
     '1280 × 800, a box up: LIVE stands and the first part fits its room',
