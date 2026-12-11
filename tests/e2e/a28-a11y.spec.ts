@@ -160,7 +160,7 @@ for (const size of [
         const page = await openEditor(app, trigger, kind);
         await expectNoSeriousA11yIssues(page, `alpha.28 ${kind} editor ${at}`);
         const escape = await page.evaluate(() => {
-          const original = window.close;
+          const original = window.close.bind(window);
           let closed = 0;
           window.close = () => {
             closed++;
