@@ -62,6 +62,14 @@ export function ownReadingOnly(source: PictureSource, platform: NodeJS.Platform)
   return platform === 'darwin' && (source === 'pptx' || source === 'ppt' || source === 'key');
 }
 
+/**
+ * alpha.28 (#6): whether the slides of a .pptx that Drashti's own reading cannot draw are drawn here by PowerPoint, with
+ * no window, one by one (deck/windows-stills.ts): on Windows; a Mac draws them by Quick Look.
+ */
+export function powerPointPerSlide(source: PictureSource, platform: NodeJS.Platform): boolean {
+  return platform === 'win32' && source === 'pptx';
+}
+
 export function noConverterMessage(source: PictureSource): string {
   return source === 'key'
     ? 'This computer has no Keynote to turn this Keynote file into pictures. On a Mac, open it in Keynote and choose File > Export To > PDF…, then import the PDF.'
