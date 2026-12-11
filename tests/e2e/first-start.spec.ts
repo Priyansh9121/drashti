@@ -163,9 +163,11 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   const start = win.getByTestId('start-here');
   await expect(start).toBeVisible();
   await expect(start.getByTestId('start-step')).toHaveCount(3);
-  // The unlit lamp: Drashti's Blender lamp with its two leaves (alpha.28, ui29 P13), once loaded, in the drawing's place.
-  await expect(start.locator('[data-art="empty-start"] img')).toBeVisible();
-  await expect(start.getByTestId('unlit-lamp')).toHaveCount(0);
+  // No lamp above "Nothing chosen yet" since 11 Dec 2026 (the owner, of that diya and the empty places': "Both of
+  // those"): no Blender picture, no drawing, its heading first. The welcome keeps its lamp (above).
+  await expect(start.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
+  expect(await start.evaluate((el) => el.querySelector('h2, svg, [data-art]')?.tagName)).toBe('H2');
+  await expect(start.getByRole('heading', { name: 'Nothing chosen yet' })).toBeVisible();
   // Step 1's Import… the one primary, whatever displays this computer has (Session 55: no Show on); step 3 says
   // the screens set themselves.
   expect(await primaries(win)).toEqual(['Import…']);

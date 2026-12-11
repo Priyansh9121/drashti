@@ -31,10 +31,13 @@ import {
  */
 
 const PX = {
-  /** The bar's sides (2 × 16), the name with its mark, and the gaps either side of the states (2 × 16). */
-  frame: 32 + 95 + 32,
+  /**
+   * The bar's sides (2 × 16), the name, and the gaps either side of the states (2 × 16). The name alone since 11 Dec 2026
+   * (the owner, of the diya before it: "Both of those"): 61, its mark's 24 px and their 10 px gap gone (95 before).
+   */
+  frame: 32 + 61 + 32,
   /** Phones on below 1280 px: two 12 px outer gaps give the live states 8 px more; the button group is unchanged. */
-  compactFrame: 32 + 95 + 24,
+  compactFrame: 32 + 61 + 24,
   /** The longest the stream says beside LIVE ("On air · reconnecting" and REC) and the gap after it. */
   onAir: 216 + 16,
   /** The network's badge ("Network on · 3 devices"; its count alone below 1280 px) and the gap after it. */
@@ -137,7 +140,11 @@ describe('the top bar’s words', () => {
     for (const { crowded } of MODES) {
       const from = MAY_SHOW_ICON_ALONE.map((b) => WORDS_FROM[b][crowded ? 'crowded' : 'quiet']);
       expect(from).toEqual([...from].sort((a, b) => b - a));
-      expect(new Set(from).size).toBe(from.length);
+      // One at a time within the window's sizes: two may share only the least, 1024 px, where both keep their words to
+      // the narrowest window (Stream and Phones with Phones off, since the diya left the bar on 11 Dec 2026).
+      const giving = from.filter((w) => w > 1024);
+      expect(new Set(giving).size).toBe(giving.length);
+      expect(from.filter((w) => w <= 1024).every((w) => w === 1024)).toBe(true);
     }
   });
 

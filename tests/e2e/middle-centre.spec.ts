@@ -154,9 +154,11 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
 });
 
 /**
- * Each empty place with the unlit lamp now in sight (ui/States.tsx's EmptyState): its words, how much more room its
- * drawn parts have above them than below them inside its padding (none where its box fits them, and none where its
- * box is taller and centres them), and where they sit in the box it is in (as for drawnIn).
+ * Each of the window's empty places now in sight (ui/States.tsx's EmptyState with `lamp`): its words, how much more room
+ * its drawn parts have above them than below them inside its padding (none where its box fits them, and none where its
+ * box is taller and centres them), and where they sit in the box it is in (as for drawnIn). Their unlit lamp, drawn
+ * 212/544 of its size down its box, was measured by its strokes; since 11 Dec 2026 (the owner, of that diya: "Both of
+ * those") each shows its own icon, measured by its box, as an icon is drawn on its grid (its margin on every side).
  */
 const lampPlaces = (win: Page) =>
   win.evaluate(() =>
@@ -173,21 +175,14 @@ const lampPlaces = (win: Page) =>
         const cs = getComputedStyle(empty);
         let lampTop = Infinity;
         let inkBottom = -Infinity;
-        for (const el of empty.querySelectorAll('path, p, div')) {
-          if (el.classList.contains('lamp-wisp')) continue;
+        for (const el of empty.querySelectorAll(':scope > svg, p, div')) {
           const r = el.getBoundingClientRect();
           if (r.width < 1 && r.height < 1) continue;
-          if (el instanceof SVGGeometryElement) {
-            const half =
-              (Number.parseFloat(getComputedStyle(el).strokeWidth || '0') *
-                (el.ownerSVGElement?.getScreenCTM()?.a ?? 1)) /
-              2;
-            lampTop = Math.min(lampTop, r.top - half);
-          } else inkBottom = Math.max(inkBottom, r.bottom);
+          if (el instanceof SVGSVGElement) lampTop = Math.min(lampTop, r.top);
+          else inkBottom = Math.max(inkBottom, r.bottom);
         }
         const place = empty.parentElement;
-        if (!place || lampTop === Infinity)
-          throw new Error('a lamp empty place without its lamp or its place');
+        if (!place || lampTop === Infinity) throw new Error('an empty place without its icon or its place');
         const p = place.getBoundingClientRect();
         const top = Math.max(p.top, 0);
         const bottom = Math.min(p.bottom, window.innerHeight);
@@ -204,7 +199,7 @@ const lampPlaces = (win: Page) =>
       }),
   );
 
-test('an empty place’s unlit lamp: what is drawn sits evenly in its box, and the Library’s “The library is empty” is centred in its sheet', async () => {
+test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn sits evenly in its box, and the Library’s “The library is empty” is centred in its sheet', async () => {
   const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
   const win = await operatorPage(app);
   await operatorReady(win);

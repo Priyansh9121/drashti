@@ -21,7 +21,8 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and Morph play as in PowerPoint's movie; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name fills its row; Chat's Delete is always there, faint.
-- The Blender lamp with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
+- The Blender lamp with a gold bowl: first start, the opening. New: Help › About Drashti.
+- Left column: even edges.
 - Windows start with about half the code; a phone's first visit fetches a quarter as much.
 - Opening: the default photo slowly pushes in (2.5D), still under Reduce motion or Interface motion Off.
 - Mac, one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.

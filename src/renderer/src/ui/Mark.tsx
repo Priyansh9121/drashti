@@ -1,14 +1,13 @@
 import { useId } from 'react';
 import { GUJARATI_NAME } from '../../../shared/appearance/wordmark-name';
-import { Art } from './Art';
 import { cx } from './cx';
 
 /*
  * Drashti's mark, the lamp (Session 26g): the flame on its tile, drawn from build/icon.svg, the one
- * source every icon is made from (src/main/mark.test.ts keeps these the same). Beside the name in the
- * header, Simple Mode and the phone pages, in the logo's own colours; lit once on the first start, on a
- * tile in the appearance's colours (Sessions 39–40); and unlit, with one wisp of smoke on arrival, in
- * empty places. Decoration only: hidden from screen readers.
+ * source every icon is made from (src/main/mark.test.ts keeps these the same). Beside the name on the
+ * phone pages and the lock screens, in the logo's own colours; lit once on the first start, on a tile in the
+ * appearance's colours (Sessions 39–40). The top bars and the empty places have none since 11 Dec 2026 (the
+ * owner, of the diya there: "Both of those"). Decoration only: hidden from screen readers.
  */
 
 /** The drawing's parts, as in build/icon.svg (the tile's rect is drawn as a rect). */
@@ -93,34 +92,6 @@ export function Mark({ size = 24, className }: { size?: number; className?: stri
 }
 
 /**
- * The name with the mark beside it, as headers show it. With `art` (the operator window's top bar and Simple Mode's
- * header, alpha.28, ui29 P13) the mark becomes Drashti's Blender diya once it has loaded (Art.tsx): the vector mark is
- * drawn first, so the window's first drawing holds no picture. The phone pages keep the vector mark.
- */
-export function WordMark({
-  children = 'Drashti',
-  size = 24,
-  art = false,
-}: {
-  children?: string;
-  size?: number;
-  art?: boolean;
-}) {
-  return (
-    <span className="flex items-center gap-2.5">
-      {art && size === 24 ? (
-        <Art slot="emblem-topbar" width={24} height={24}>
-          <Mark size={size} />
-        </Art>
-      ) : (
-        <Mark size={size} />
-      )}
-      <span>{children}</span>
-    </span>
-  );
-}
-
-/**
  * Drashti's name in Gujarati, દૃષ્ટિ, beside the heading's "Drashti" in the operator window's top bar (alpha.28,
  * Signature 3), behind a thin rule: in the brand's maroon and gold where they read on the appearance's top bar
  * (wordmark.ts, --wordmark and --wordmark-rule), else the top bar's own colours. It repeats the name, so it is
@@ -173,43 +144,6 @@ export function LitLamp({ size = 96, className }: { size?: number; className?: s
         strokeWidth={30}
         paintOrder="stroke"
       />
-    </svg>
-  );
-}
-
-/**
- * The unlit lamp of an empty place: the bowl and its wick, and one wisp of smoke as it arrives (`wisp`:
- * it is arriving; a place there since the window opened has no smoke). With `lamp` false only the wisp is drawn,
- * over the lamp's Blender picture (alpha.28 P13, ui/Art.tsx `over`).
- */
-export function UnlitLamp({
-  size = 64,
-  className,
-  wisp = true,
-  lamp = true,
-}: {
-  size?: number;
-  className?: string;
-  wisp?: boolean;
-  lamp?: boolean;
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="240 470 544 410"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={22}
-      strokeLinejoin="round"
-      strokeLinecap="round"
-      className={cx('text-faint', className)}
-      data-testid={lamp ? 'unlit-lamp' : undefined}
-    >
-      {lamp && <path d={MARK.bowl} />}
-      {lamp && <path d="M512 690V626" />}
-      {wisp && <path className="lamp-wisp" d="M512 600c-22-24 22-40 0-70" strokeWidth={14} opacity={0.6} />}
     </svg>
   );
 }

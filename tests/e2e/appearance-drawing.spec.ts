@@ -34,7 +34,7 @@ const headerGradient = (a: Appearance) =>
  * themeSource; it switches by itself once the appearance changes). Files small enough are inlined by the build, so
  * the picture's own source lists are compared, not names.
  */
-async function artIn(place: Locator, slot: string, size: number, a: Appearance) {
+async function artIn(place: Locator, slot: string, size: { width: number; height: number }, a: Appearance) {
   const img = place.locator(`[data-art="${slot}"] img`);
   await expect(img).toBeVisible();
   const got = () =>
@@ -50,28 +50,29 @@ async function artIn(place: Locator, slot: string, size: number, a: Appearance) 
     });
   await expect.poll(got, { message: slot }).toEqual({ loaded: true, base: a.base });
   const box = await img.boundingBox();
-  expect([box?.width, box?.height], slot).toEqual([size, size]);
+  // In the layout's own unit, 1/64 px: About's 480 × 270 lays out as 270.000015 read back as a float.
+  const unit = (v: number | undefined) => Math.round((v ?? Number.NaN) * 64) / 64;
+  expect([unit(box?.width), unit(box?.height)], slot).toEqual([size.width, size.height]);
 }
 
+/** Drawn pictures: the Blender art's box or picture, the vector mark, the unlit lamp. */
+const PICTURES = '[data-art], img, picture, svg[data-mark], [data-testid="unlit-lamp"]';
+
 async function plainHeader(header: Locator, name: string, a: Appearance) {
-  // The mark beside the name, decoration only: the heading still reads "Drashti". Since alpha.28 (ui29 P13) it is
-  // Drashti's Blender diya, in this appearance's light or dark, once loaded (the vector mark is drawn first).
-  await expect(header.getByRole('heading', { level: 1 })).toHaveText(name);
-  const art = header.locator('h1 [data-art="emblem-topbar"] img');
-  await expect(art).toBeVisible();
-  expect(await art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-  const box = await art.boundingBox();
-  expect([box?.width, box?.height]).toEqual([24, 24]);
+  // The heading reads "Drashti", with no diya before it since 11 Dec 2026 (the owner, of the top bar's diya and the
+  // empty places': "Both of those"; alpha.28's Blender diya, and the vector mark before it, were here).
+  const heading = header.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText(name);
+  await expect(heading.locator(PICTURES)).toHaveCount(0);
+  await expect(header.locator('[data-art]')).toHaveCount(0);
   // No light across the header and no hairline: the appearance's header colour (Session 42; Black's and White's
   // their panel), and since Session 44 its static gradient to its far end (none in Black and White), nothing
   // drawn before it.
   expect(await style(header, 'background-color')).toBe(rgb(a.decoration.header));
   expect(await style(header, 'background-image')).toBe(headerGradient(a));
   expect(await style(header, 'content', '::before')).toBe('none');
-  // No light behind the diya either (alpha.28: the vector mark's halo went with it).
-  expect(await style(header.locator('[data-art="emblem-topbar"]').first(), 'content', '::before')).toBe(
-    'none',
-  );
+  // No light behind the name either.
+  expect(await style(heading, 'content', '::before')).toBe('none');
 }
 
 /*
@@ -106,15 +107,20 @@ for (const { family, list } of FAMILY_IDS) {
         await chooseMenuItem(app, `appearance-${a.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
         await plainHeader(win.getByTestId('app-header'), 'Drashti', a);
-        // Empty places: the unlit lamp, with no light behind it. Since alpha.28 (ui29 P13) Drashti's Blender lamp, in
-        // this appearance's light or dark, takes the drawing's place once loaded (the drawing, in the quietest words'
-        // colour, is gone: nothing drawn twice).
+        // Empty places: no lamp since 11 Dec 2026 (the owner: "Both of those"), their own icon, with no light behind
+        // it.
         const playlists = win.getByText('No playlists yet');
         await expect(playlists).toBeVisible();
         const empty = win.locator('.lamp-empty').filter({ has: playlists });
-        await artIn(empty, 'empty-compact', 44, a);
-        await expect(empty.getByTestId('unlit-lamp')).toHaveCount(0);
+        await expect(empty.locator(PICTURES)).toHaveCount(0);
+        await expect(empty.locator('svg')).toHaveCount(1);
         expect(await style(empty, 'content', '::before')).toBe('none');
+        // Drashti's Blender picture where it stays, About (alpha.28, ui29 P13): this appearance's light or dark.
+        await chooseMenuItem(app, 'about');
+        const about = win.getByTestId('about');
+        await artIn(about, 'about', { width: 480, height: 270 }, a);
+        await win.keyboard.press('Escape');
+        await expect(about).toHaveCount(0);
 
         // A warning is a filled kesar rail with an icon and words (the component gallery's), in this appearance.
         const opened = app.waitForEvent('window', { predicate: (w) => w.url().includes('gallery.html') });
