@@ -5,6 +5,8 @@ import { useLibrary } from '../library/library-store';
 import { usePractice, useShowState } from '../practice/practice-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
+import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER, UP_NEXT_DOT } from '../ui/signature';
 import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
 import { NextPicture, useNextCaption } from './NextPreview';
 
@@ -192,7 +194,7 @@ export function NextBack({
           iconEnd={ChevronRight}
           kbd={keyText('Space', platform)}
           kbdClassName={NEXT_KEY}
-          className={NEXT_CENTRED}
+          className={cx('relative', NEXT_CENTRED)}
           disabled={!canNext}
           data-testid="show-next"
           onClick={() => {
@@ -200,6 +202,16 @@ export function NextBack({
           }}
         >
           Next
+          {/* Its bhagwa flame (alpha.28, P12 Signature 3): along its foot, inside it where a bhagwa reads on the
+              primary's fill, else just under it on the panel (flame.ts); never taking room, so Next keeps its size,
+              1.8 times Back, and LIVE its height. Only while something goes next (what Up next names): at a show's
+              end Next stays pressable, with nothing to promise. */}
+          {next !== null && (
+            <>
+              <span aria-hidden="true" data-next-flame="inside" className={NEXT_FLAME_INSIDE} />
+              <span aria-hidden="true" data-next-flame="under" className={NEXT_FLAME_UNDER} />
+            </>
+          )}
         </Button>
       </div>
       {oops ? (
@@ -213,6 +225,8 @@ export function NextBack({
             aria-hidden="true"
             data-testid="up-next-words"
           >
+            {/* Its bhagwa dot (alpha.28, P12 Signature 3): what goes next, in next's colour, as its row's edge is. */}
+            <span className={UP_NEXT_DOT} data-testid="up-next-dot" />
             <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
             <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
           </p>

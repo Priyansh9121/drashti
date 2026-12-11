@@ -1,6 +1,7 @@
 import { contrastRatio, deltaE00, over, VISIONS, type Vision } from '../contrast';
 import type { Appearance, ColourToken, DecorationToken } from './appearances';
 import { BAND_MAX } from './appearances';
+import { brandGold, goldGrounds } from './brand';
 import { hexToOklch } from './oklch';
 import { AMBER_FALLBACK, SIGNAL_MIN } from './signals';
 import type { Zone } from './zones';
@@ -40,9 +41,16 @@ import { ZONE_NAMES, ZONE_TOKENS, ZONES } from './zones';
  * warning, every two at least 10 for everyone; until alpha.28 nothing compared them, and the light appearances'
  * amber warning was 3.7 from LIVE's red for a person without working green cones. What goes next marks at 3:1 on
  * every surface (`next`), its words read at 4.5:1 everywhere words do (`next-fg`) and on its fill (`next-wash`).
+ *
+ * alpha.28, Signature 3's brand (brand.ts): the throne's gold on the ticks (the chosen playlist, the open tool, the
+ * chosen wallpaper) is a mark, at 3:1 on every surface it can sit on, and never a signal: kept 10 from LIVE, its
+ * frame, what goes next and a warning, as they are kept from each other.
  */
 
-type Colour = ColourToken | DecorationToken | 'white' | 'black';
+/** The brand's gold on the ticks (brand.ts): worked out from an appearance's own colours, not one of its tokens. */
+export type BrandToken = 'brand-gold';
+
+type Colour = ColourToken | DecorationToken | BrandToken | 'white' | 'black';
 
 export interface ContrastRule {
   what: string;
@@ -304,7 +312,7 @@ export const SIGNAL_RULES: readonly (readonly [string, ColourToken, ColourToken,
 /** Colours that must never be confused: [what, colour, colour, the least CIEDE2000 in any colour vision]. */
 export const DISTANCE_RULES: readonly (readonly [
   string,
-  ColourToken | DecorationToken,
+  ColourToken | DecorationToken | BrandToken,
   ColourToken,
   number,
 ])[] = [
@@ -343,6 +351,10 @@ export const DISTANCE_RULES: readonly (readonly [
     ] as const
   ).map((x) => [`${x} vs live-edge`, x, 'live-edge', 10] as const),
   ...SIGNAL_RULES,
+  // alpha.28, Signature 3's brand: the gold ticks never taken for a signal (brand.ts).
+  ...(['live', 'live-edge', 'next', 'warning'] as const).map(
+    (s) => [`brand-gold vs ${s}`, 'brand-gold', s, SIGNAL_MIN] as const,
+  ),
 ];
 
 export interface Measured {
@@ -361,6 +373,7 @@ export interface Measured {
 export function colourOf(a: Appearance, name: Colour): string {
   if (name === 'white') return '#ffffff';
   if (name === 'black') return '#000000';
+  if (name === 'brand-gold') return brandGold(a).tick;
   return name in a.colours ? a.colours[name as ColourToken] : a.decoration[name as DecorationToken];
 }
 
@@ -469,13 +482,32 @@ export function measureDistances(a: Appearance, amber: ReadonlySet<string> = AMB
 export function appearanceProblems(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): string[] {
   const cut = (v: number, places: number) => (Math.floor(v * 10 ** places) / 10 ** places).toFixed(places);
   return [
-    ...[...measureContrast(a), ...measureMoving(a)]
+    ...[...measureContrast(a), ...measureMoving(a), ...measureBrand(a)]
       .filter((m) => !m.ok)
       .map((m) => `${m.what}: ${cut(m.value, 2)}:1, at least ${String(m.min)}:1`),
     ...measureDistances(a, amber)
       .filter((m) => !m.ok)
       .map((m) => `${m.what}: ${cut(m.value, 1)} (${m.vision ?? 'usual'}), at least ${String(m.min)}`),
   ];
+}
+
+/**
+ * The brand's gold ticks (alpha.28, Signature 3; brand.ts): at 3:1 on every surface they can sit on, the window's own
+ * and each zone's (a tick is a mark: WCAG 1.4.11).
+ */
+export function measureBrand(a: Appearance): Measured[] {
+  const tick = brandGold(a).tick;
+  return goldGrounds(a).map((ground) => {
+    const value = contrastRatio(tick, ground);
+    return {
+      what: `the brand’s gold tick vs ${ground}`,
+      colours: `brand-gold ${tick} on ${ground}`,
+      value,
+      min: 3,
+      source: 'WCAG 1.4.11 (alpha.28, Signature 3: the chosen playlist, the open tool, the chosen wallpaper)',
+      ok: value >= 3,
+    };
+  });
 }
 
 /*

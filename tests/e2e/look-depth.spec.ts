@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { BLACK, WHITE } from '../../src/shared/appearance/appearances';
+import { brandGold } from '../../src/shared/appearance/brand';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -23,6 +24,13 @@ import {
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 const CLEAR = 'rgba(0, 0, 0, 0)';
+/** The status bar's top edge since alpha.28: the brand's gold hairline (brand.ts, at 50%), else the look's own line. */
+const goldLine = (a: Appearance) => {
+  const line = brandGold(a).line;
+  if (line.length === 7) return rgb(line);
+  const alpha = Math.round((parseInt(line.slice(7, 9), 16) / 255) * 100) / 100;
+  return `${rgb(line.slice(0, 7)).replace('rgb(', 'rgba(').replace(')', '')}, ${String(alpha)})`;
+};
 
 /** Read actual Chromium computed paints, including CSS color-mix serialization. */
 function channels(colour: string): [number, number, number, number] {
@@ -167,7 +175,7 @@ const depthOf = (a: Appearance, ground: string) => {
     ground,
     header: [rgb(a.decoration.header), rgb(a.colours.line)],
     bar: [rgb(a.zones.bar.panel), rgb(a.zones.bar.line)],
-    footer: [ground, CLEAR],
+    footer: [ground, goldLine(a)],
     left: panel(a.zones.left['panel-2']),
     middle: panel(a.zones.middle.panel),
     right: panel(a.zones.right['panel-2']),
@@ -521,7 +529,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     const pro = await drawnNow(win);
     expect(pro.ground, `${a.name}: native ground`).toBe(rgb(a.colours.ink));
-    if (a.id === 'white') expect(pro.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
+    if (a.id === 'white')
+      expect(pro.ground, 'White stays exactly its rose-ivory (alpha.28, Signature 3)').toBe(
+        'rgb(253, 249, 249)',
+      );
     expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground));
     // That style is each section's own: live-rest > div > * is every section under LIVE, with no box round them (the
     // review of s60-rows-ui2, M1: with one, the set above still matched, on one element; alpha.27 U6).

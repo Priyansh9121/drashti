@@ -46,7 +46,7 @@ function pictures(): Tag[][] {
 const part = (picture: Tag[], name: string) => picture.find((t) => t.attrs['data-part'] === name);
 
 describe('the Appearance window: Follow the computer’s picture', () => {
-  it('draws Black and White in Depth on their native ground, in that order, with pure White', () => {
+  it('draws Black and White in Depth on their native ground, in that order, with White’s one exact ground', () => {
     const drawn = pictures();
     expect(drawn).toHaveLength(2);
     for (const [picture, appearance] of [
@@ -61,7 +61,8 @@ describe('the Appearance window: Follow the computer’s picture', () => {
         'true',
       );
     }
-    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly white').toBe('#ffffff');
+    // Signature 3's rose-ivory since alpha.28 (the owner's yes, 11 Dec; pure #FFFFFF before).
+    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly its rose-ivory').toBe('#fdf9f9');
   });
 
   it('draws rounded native-zone columns with static native edges and no layout border', () => {

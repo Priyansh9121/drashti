@@ -46,7 +46,8 @@ for (const size of [
 /*
  * P4b (alpha.28 UI): the open tool tied to its panel. The panel stays under the grid and outside the toolbar (ARIA
  * allows only the toolbar's items inside it), so the open button draws the tie: a bar along its own bottom edge, inside
- * its border, in the accent colour (Highlight in forced colours), and no closed button has one. Its aria-controls names
+ * its border, in the brand's gold since Signature 3 (alpha.28 P12, brand.ts: the look's accent where no gold holds;
+ * Highlight in forced colours), and no closed button has one. Its aria-controls names
  * the panel, and the drawer keeps its named stop while LIVE stands.
  */
 
@@ -85,7 +86,7 @@ for (const size of [
       const tools = win.getByRole('toolbar', { name: 'Tools' });
       const accent = await win.evaluate(() => {
         const probe = document.createElement('span');
-        probe.style.backgroundColor = 'var(--color-accent)';
+        probe.style.backgroundColor = 'var(--brand-gold)';
         document.body.append(probe);
         const colour = getComputedStyle(probe).backgroundColor;
         probe.remove();
