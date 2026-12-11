@@ -1220,7 +1220,8 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   // there must not be a shorter one, or LIVE's verdict could change with itself (live-stand.ts). Picture in Picture's
   // panel was checked here (pipux10's fix keeps the scrollbar's room at its right while LIVE does not stand, pip-panel.ts
   // gutterWhileScrolling) until it left Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the
-  // tallest panel under LIVE since, is checked the same way, at the same sizes (the lead, 11 Dec ~20:2x).
+  // tallest panel under LIVE since, is checked the same way, at the same sizes (the lead, 11 Dec ~20:2x), and keeps
+  // the same room (operator/drawer-gutter.ts; with an 11 px scrollbar forced on a Mac it was 11 px narrower without).
   test.setTimeout(180_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
