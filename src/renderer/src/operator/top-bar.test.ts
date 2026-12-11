@@ -51,9 +51,11 @@ const PX = {
    * icon, 6 px gap, 24 px padding and 2 px edge, and its words at 14 px in Noto Sans 500 (114.4 px from the bundled
    * font's advance widths), rounded up with a pixel to spare. Since alpha.28 (P6, Design A) each of them and Screens
    * has GROUP_BUTTON's spacing, Audience and Stage's: 4 px gap and 16 px padding, so 10 px narrower each (before:
-   * Simple Mode 134, Picture in Picture 164, Phones 98, Stream 96, Screens 100).
+   * Simple Mode 134, Picture in Picture 164, Phones 98, Stream 96, Screens 100); and Picture in Picture has its ↗ after
+   * its words (P6), 14 px and that 4 px gap (the red dot that takes its icon's place while the box is up is the icon's
+   * 16 px room).
    */
-  words: { simple: 124, pip: 154, phones: 88, stream: 86 } as Record<IconAloneButton, number>,
+  words: { simple: 124, pip: 172, phones: 88, stream: 86 } as Record<IconAloneButton, number>,
   icon: 32,
   screens: 90,
   /** Audience On and Stage On, each with its dot, and the gap between them. */

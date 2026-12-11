@@ -219,16 +219,21 @@ describe('Picture in Picture’s panel in a short window (CI’s Windows at 1024
     expect(own).not.toMatch(/scroll-m|scroll-p/u);
   });
 
-  it('brings that part into view as it is asked for, after a box goes up from here, and as LIVE’s column flips', () => {
+  it('brings that part into view as it opens or is asked for, after a box goes up from here, and as LIVE’s column flips', () => {
     expect(src).toMatch(
-      /top\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}\);\s*return \(\) => \{\s*cancelAnimationFrame\(frame\);\s*\};\s*\}, \[asked, shownAt, chosenAt, standing\]\);/u,
+      /top\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}\);\s*return \(\) => \{\s*cancelAnimationFrame\(frame\);\s*\};\s*\}, \[asked, openedAt, shownAt, chosenAt, standing\]\);/u,
     );
+    // As it opens: from the rail's tool since alpha.28 (P8), where nothing asks for it (the top bar and the Tools menu
+    // open its own window), so the panel's own first moment counts as the ask did.
+    expect(src).toMatch(/const \[openedAt\] = useState\(\(\) => Date\.now\(\)\);/u);
     const at = src.indexOf('const show = async');
     const show = src.slice(at, src.indexOf('\n  };', at));
     expect(show.indexOf('setShownAt(Date.now());')).toBeGreaterThan(show.indexOf('if (!result.ok)'));
     // And after a tile is chosen: the part's height changes with the choice (Show beside a list, or under a line).
     expect(src).toMatch(/setPicked\(next\);\s*setProblem\(null\);\s*setChosenAt\(Date\.now\(\)\);/u);
-    expect(src).toMatch(/if \(Date\.now\(\) - Math\.max\(asked, shownAt, chosenAt\) > 2000\) return;/u);
+    expect(src).toMatch(
+      /if \(Date\.now\(\) - Math\.max\(asked, openedAt, shownAt, chosenAt\) > 2000\) return;/u,
+    );
   });
 
   it('a corner’s picture above its name, so the name has the button’s width: whole, never cut short with “…”', () => {

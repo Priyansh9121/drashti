@@ -184,6 +184,8 @@ export default defineConfig({
           // The Lower Thirds studio (Session 55, Part 16): a window of its own for making lower thirds.
           'lower-thirds': resolve('src/renderer/lower-thirds.html'),
           tools: resolve('src/renderer/tools.html'),
+          // Picture in Picture's own window (alpha.28 P8): a page of its own, its bridge narrower than the Tools page's.
+          pip: resolve('src/renderer/pip.html'),
           // The slide editor (Session 55, Part 17a): a window of its own, the show going on in the operator window.
           'slide-editor': resolve('src/renderer/slide-editor.html'),
         },

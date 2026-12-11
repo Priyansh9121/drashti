@@ -30,14 +30,15 @@ export type IconAloneButton = (typeof MAY_SHOW_ICON_ALONE)[number];
  * again in alpha.27 (ui-top11, the lead's call A) when the ? beside Stream and Phones went to their panels' headers,
  * 44 px narrower, so each comes back sooner (before: Simple Mode 1360 and 1552, Picture in Picture 1248 and 1440,
  * Phones 1120 and 1312, Stream 1056); and again in alpha.28 (P6, Design A: every word at 1280 with Phones off) when
- * the group's buttons took Audience and Stage's spacing (GROUP_BUTTON), 10 px narrower each (before: Simple Mode 1312
- * and 1504, Picture in Picture 1200 and 1408, Phones 1072 and 1120, Stream 1024 and 1056).
+ * the group's buttons took Audience and Stage's spacing (GROUP_BUTTON), 10 px narrower each, and Picture in Picture
+ * took its ↗ (it opens a window of its own), 18 px wider with GROUP_BUTTON's 4 px gap (before: Simple Mode 1312 and
+ * 1504, Picture in Picture 1200 and 1408, Phones 1072 and 1120, Stream 1024 and 1056).
  */
 export const WORDS_FROM: Readonly<
   Record<IconAloneButton, { readonly quiet: number; readonly crowded: number }>
 > = {
-  simple: { quiet: 1264, crowded: 1456 },
-  pip: { quiet: 1168, crowded: 1360 },
+  simple: { quiet: 1280, crowded: 1472 },
+  pip: { quiet: 1184, crowded: 1376 },
   phones: { quiet: 1040, crowded: 1088 },
   stream: { quiet: 1024, crowded: 1040 },
 };
@@ -50,12 +51,12 @@ const BELOW: Readonly<
   Record<IconAloneButton, Readonly<Record<'quiet' | 'crowded', { words: string; icon: string }>>>
 > = {
   simple: {
-    quiet: { words: 'max-[1264px]:sr-only', icon: 'max-[1264px]:w-8 max-[1264px]:px-0!' },
-    crowded: { words: 'max-[1456px]:sr-only', icon: 'max-[1456px]:w-8 max-[1456px]:px-0!' },
+    quiet: { words: 'max-[1280px]:sr-only', icon: 'max-[1280px]:w-8 max-[1280px]:px-0!' },
+    crowded: { words: 'max-[1472px]:sr-only', icon: 'max-[1472px]:w-8 max-[1472px]:px-0!' },
   },
   pip: {
-    quiet: { words: 'max-[1168px]:sr-only', icon: 'max-[1168px]:w-8 max-[1168px]:px-0!' },
-    crowded: { words: 'max-[1360px]:sr-only', icon: 'max-[1360px]:w-8 max-[1360px]:px-0!' },
+    quiet: { words: 'max-[1184px]:sr-only', icon: 'max-[1184px]:w-8 max-[1184px]:px-0!' },
+    crowded: { words: 'max-[1376px]:sr-only', icon: 'max-[1376px]:w-8 max-[1376px]:px-0!' },
   },
   phones: {
     quiet: { words: 'max-[1040px]:sr-only', icon: 'max-[1040px]:w-8 max-[1040px]:px-0!' },

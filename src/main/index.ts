@@ -2438,6 +2438,8 @@ function start(): void {
       sendToPage(operatorWindow, IPC.videoInputs.changed, view);
       // The slide editor's own window names them for a slide's background (Session 55, Part 17a).
       slideEditor?.send(IPC.videoInputs.changed, view);
+      // Picture in Picture's own window chooses the camera for the box among them (alpha.28 P8).
+      toolWindows?.sendTo('pip', IPC.videoInputs.changed, view);
       wirelessCameras?.syncInputs();
       inputsChanged();
       // A phone naming or putting up an input reads them again (Session 54).
@@ -5313,6 +5315,8 @@ function start(): void {
       sendToOperator(IPC.library.changed, changed);
       // The slide editor's own window: its pictures, videos and sounds to choose from (Session 55, Part 17a).
       slideEditor?.send(IPC.library.changed, changed);
+      // Picture in Picture's own window: its pictures and videos to put in the box (alpha.28 P8).
+      toolWindows?.sendTo('pip', IPC.library.changed, changed);
       network?.hint('presentations', ids);
       // What the nodes should copy may have changed.
       wantedMedia?.invalidate();
@@ -10330,9 +10334,12 @@ function start(): void {
   };
   // The list: the operator window's Media, and every screen's page, which opens only an input listed here.
   // The slide editor's window too (Session 55, Part 17a): a slide's background is a video input by its name.
+  // And Picture in Picture's own window (alpha.28 P8): the camera to put in the box, by its name (it opens none).
   // Never the Stage preview (alpha.23, QA23-STAGE8-1): it names the input, and opens no camera.
   handle(IPC.videoInputs.list, (e) =>
-    liveAnswer('list', livePage(e)) === 'yes' || (slideEditor?.isPage(e.sender) ?? false)
+    liveAnswer('list', livePage(e)) === 'yes' ||
+    (slideEditor?.isPage(e.sender) ?? false) ||
+    (toolWindows?.isPage(e.sender, 'pip') ?? false)
       ? inputs.view()
       : { inputs: [] },
   );

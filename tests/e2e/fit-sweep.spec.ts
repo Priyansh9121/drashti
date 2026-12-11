@@ -153,13 +153,14 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
       await qr.getByRole('textbox', { name: 'Link or words' }).fill(LONG_LINK);
       await expect(qr.getByTestId('qr-code')).toBeVisible();
     });
-    // Tools › Picture in Picture… opens its panel beside LIVE since alpha.27 (pipux10): the live column it opens in,
-    // judged with it open (what the column scrolls out of sight is judged once scrolled to); then folded again.
+    // Picture in Picture's panel beside LIVE (alpha.27, pipux10), from its tool in the rail (Tools › Picture in
+    // Picture… opened it until alpha.28, P8: its own window since, a28-ui-pip-window.spec.ts): the live column it opens
+    // in, judged with it open (what the column scrolls out of sight is judged once scrolled to); then folded again.
     await dialog(
-      'Tools › Picture in Picture…: its panel in the live column',
+      'Picture in Picture’s panel in the live column',
       win.getByRole('complementary', { name: 'Live', exact: true }),
       async () => {
-        await chooseMenuItem(app, 'tools-picture-in-picture');
+        await win.getByTestId('tool-rail-picture-in-picture').click();
         await expect(win.getByTestId('pip-panel')).toBeVisible();
       },
       async () => {
@@ -169,7 +170,7 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
     );
     // Its dialog is the panel's More choices….
     await dialog('Picture in Picture’s More choices…', win.getByTestId('pip-dialog'), async () => {
-      await chooseMenuItem(app, 'tools-picture-in-picture');
+      await win.getByTestId('tool-rail-picture-in-picture').click();
       await win.getByTestId('pip-panel').getByTestId('pip-open').click();
     });
     await dialog(

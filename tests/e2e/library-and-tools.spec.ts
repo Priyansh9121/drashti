@@ -177,10 +177,22 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await chooseMenuItem(app, item);
     await opensAndShuts(win, dialog);
   }
-  // Picture in Picture opens its panel beside LIVE, no dialog (alpha.27, pipux10: the lead's answer 3).
+  // Picture in Picture opens its own window (alpha.28 P8; its panel beside LIVE in alpha.27, pipux10), no panel and
+  // no dialog in this one.
+  const isPip = (p: Page) => p.url().includes('pip.html');
   await chooseMenuItem(app, 'tools-picture-in-picture');
-  await expect(live.getByTestId('pip-panel')).toBeVisible();
+  const pipWindow = await windowShowing(app, isPip, 'the Picture in Picture window');
+  await expect(pipWindow.getByRole('main', { name: 'Picture in Picture window' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(live.getByTestId('pip-panel')).toHaveCount(0);
   await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => app.windows().some(isPip)).toBe(false);
   await chooseMenuItem(app, 'tools-lower-thirds-studio');
   const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
   const studio = await windowShowing(app, isStudio, 'the Lower Thirds studio');

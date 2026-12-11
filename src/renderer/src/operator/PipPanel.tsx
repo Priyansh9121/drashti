@@ -282,6 +282,9 @@ export function PipPanel() {
   const last = usePipLast((s) => s.kind);
   const remembered = usePipPlace((s) => s.place);
   const asked = usePipUi((s) => s.asked);
+  // When it opened: from the rail's tool since alpha.28 (P8: the top bar and the Tools menu open its own window), its
+  // first part comes into view as it did when openPip asked for it (the focus stays where it was).
+  const [openedAt] = useState(() => Date.now());
   const [picked, setPicked] = useState<PanelKind | null>(null);
   const [inputId, setInputId] = useState<string | null>(null);
   const [mediaId, setMediaId] = useState<string | null>(null);
@@ -339,14 +342,14 @@ export function PipPanel() {
   // Windows at 1024 × 645: a room of about 190 px, the tiles cut, run 48200991210). After a tile is chosen too, so the
   // tile just pressed stays in sight if LIVE gives way with the part's new height.
   useEffect(() => {
-    if (Date.now() - Math.max(asked, shownAt, chosenAt) > 2000) return;
+    if (Date.now() - Math.max(asked, openedAt, shownAt, chosenAt) > 2000) return;
     const frame = requestAnimationFrame(() => {
       top.current?.scrollIntoView({ block: 'nearest' });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [asked, shownAt, chosenAt, standing]);
+  }, [asked, openedAt, shownAt, chosenAt, standing]);
 
   const media = allMedia.filter(
     (m) => (m.kind === 'image' || m.kind === 'video') && !m.missing && m.unplayable === null,

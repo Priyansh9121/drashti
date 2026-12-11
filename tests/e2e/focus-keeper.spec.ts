@@ -86,13 +86,12 @@ test('Pro Mode at 1024 × 645: Enter on a lit clear (it can then no longer be pr
     const before = await showState(win);
     await win.keyboard.press('Enter');
     expect(await showState(win), 'Enter where the keyboard was kept').toEqual(before);
-    // The next Tab goes on in the show controls (from the window's body it began again at the top bar): to Picture in
-    // Picture, the first thing after the clears that can be pressed (alpha.27, the owner's review of 8 Dec, item 11).
+    // The next Tab goes on in the show controls (from the window's body it began again at the top bar): to Lower
+    // Thirds, the first thing after the clears that can be pressed (alpha.27, the owner's review of 8 Dec, item 12;
+    // Picture in Picture before it until alpha.28, P7: the top bar's alone since).
     await win.keyboard.press('Tab');
-    await expect
-      .poll(() => keyboardAt(win), { message: 'the next Tab' })
-      .toBe('Picture in Picture and Lower Thirds');
-    expect(await keyboardOn(win), 'the next Tab').toBe('button#bar-pip');
+    await expect.poll(() => keyboardAt(win), { message: 'the next Tab' }).toBe('Show controls');
+    expect(await keyboardOn(win), 'the next Tab').toBe('button#bar-lower-thirds');
   } finally {
     await app.close();
   }

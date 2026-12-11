@@ -1037,6 +1037,8 @@ const OWN_WINDOWS: readonly (string | null)[] = [
   'tools',
   // The slide editor's window (Session 55, Part 17a).
   'slide-editor',
+  // Picture in Picture's own window (alpha.28 P8).
+  'pip',
 ];
 /** The page's document and MutationObserver, as far as this needs them (the preload has no DOM types). */
 const dom = globalThis as unknown as {

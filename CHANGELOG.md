@@ -6,7 +6,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
-- Picture in Picture: a box in a corner moves clear of messages at the bottom or the top, and back as they go. A box you dragged stays put.
+- Picture in Picture ↗ in the top bar opens its window: what goes small, where and how big, then Go live or Go off; lit red while the box is up. A corner box moves clear of messages and back; a dragged box stays put.
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - Lower Thirds: 22 new templates (Standard, Pro, Max), each with its own way in and out; Max adds Blender light on a graphics chip, Pro elsewhere; still under Reduce motion. Style › Logo adds your picture.
 - End stream waits up to 30 s for each place to get the last seconds ("Finishing the recording…", with Stop waiting).
@@ -14,7 +14,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Decks on a Mac: a .pptx comes in by Drashti's own drawing, at once (a slide it cannot draw as its picture), a .ppt or Keynote file by macOS's own preview. PowerPoint and Keynote never open, and a folder macOS keeps closed is said plainly.
 - Decks: a Fade, Wipe, Split or Zoom with a smooth start or end, and an emphasis that comes back, play on PowerPoint's clock; a deck video slow to start on a screen shows "Starting on the screen …" under LIVE until it plays.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s: a 15 s jump stands still far less.
-- LIVE: each tool's button shows its status, the open one a bar under it; nothing moves as tools start or stop. At 1024 px the bottom bar reads "Picture" and "Thirds", on one line.
+- LIVE: each tool's button shows its status, the open one a bar under it; nothing moves as tools start or stop. At 1024 px the bottom bar reads "Thirds", on one line.
 - Top bar: from 1280 px wide every button says its words, Simple Mode too.
 - Playlists: the chosen name has the whole row; Rename and Delete show under the pointer or keyboard. Chat: a message's Delete is always there, faint, brighter under the pointer or keyboard (screen readers read only what is seen).
 - Drashti's lamp, drawn in Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.

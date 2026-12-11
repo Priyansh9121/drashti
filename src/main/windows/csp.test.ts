@@ -193,6 +193,35 @@ describe('page security policies', () => {
       if (name !== 'img-src') expect(values, name).not.toContain('drashti-media:');
   });
 
+  // Picture in Picture's window (alpha.28 P8): it draws its preview as plain boxes and words, never a picture of the
+  // library's, so it names no drashti-media: at all, plays nothing and fetches nothing.
+  it('pip.html (the Picture in Picture window): app scripts only, no fetching, no library media, no playback', () => {
+    const policy = policyOf(readFileSync(join(RENDERER, 'pip.html'), 'utf8'));
+    expect(policy.get('default-src')).toEqual(["'self'"]);
+    expect(policy.get('script-src')).toEqual(["'self'"]);
+    expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(policy.get('connect-src')).toEqual(["'self'"]);
+    expect(policy.get('img-src')).toEqual(["'self'", 'data:']);
+    expect(policy.get('media-src')).toEqual(["'none'"]);
+    expect(policy.get('font-src')).toEqual(["'self'", 'data:']);
+    expect(policy.get('object-src')).toEqual(["'none'"]);
+    expect(policy.get('base-uri')).toEqual(["'none'"]);
+    expect(policy.get('form-action')).toEqual(["'none'"]);
+    expect([...policy.keys()].sort()).toEqual([
+      'base-uri',
+      'connect-src',
+      'default-src',
+      'font-src',
+      'form-action',
+      'img-src',
+      'media-src',
+      'object-src',
+      'script-src',
+      'style-src',
+    ]);
+    for (const [name, values] of policy) expect(values, name).not.toContain('drashti-media:');
+  });
+
   const ownRules = new Set([
     'camera.html',
     'pdf.html',
@@ -203,6 +232,7 @@ describe('page security policies', () => {
     'access-list.html',
     'lower-thirds.html',
     'tools.html',
+    'pip.html',
   ]);
   it('camera.html is camera-only, outside the ordinary HTTP pages and Electron bridge, with its WSS scheme narrowed by the server header', () => {
     expect(NETWORK_PAGES.has('camera.html')).toBe(false);

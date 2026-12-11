@@ -30,9 +30,12 @@ import { cutOff, sizeOperatorWindow } from './window-size';
  * (Camera, Picture or video, The slides), one "Show on the screens" right under them with a line saying what it does or
  * why it can't, a red "On the screens now" block with "Swap big and small" and "Take off" while a box is up, four
  * corners and three sizes that act at once while it is up, and "More choices…" for the dialog. A new thing in a box
- * that is up waits for "Put this in instead" (the lead's answer 2). The top bar, the bottom strip's unlit Picture in
- * Picture and Tools › Picture in Picture… open it (answer 3); the practice show has no panel and opens the dialog,
- * where nothing that reaches the hall can be pressed (review9, rc4/rc5). Simple Mode keeps its section and dialog.
+ * that is up waits for "Put this in instead" (the lead's answer 2). Its tool in the rail opens it; since alpha.28 (P6,
+ * P7, P8: the owner on 10 Dec, "a button in the top bar only, opening a simple window") the top bar, Tools › Picture
+ * in Picture… and LIVE's Change… open Picture in Picture's own window instead (a28-ui-pip-window.spec.ts), and the
+ * bottom strip has no Picture in Picture (alpha.27's answer 3 had them all open the panel); the practice show has no
+ * panel and they open the dialog, where nothing that reaches the hall can be pressed (review9, rc4/rc5). Simple Mode
+ * keeps its section and dialog.
  * Chromium's fake camera (DRASHTI_TEST_FAKE_DEVICES), placeholder names and generated pictures only. Quiet: the hall's
  * screen as a window.
  */
@@ -68,7 +71,7 @@ const WORDS = {
   swap: 'Swap big and small',
   swapShown: 'Swap',
   takeOff: 'Take off',
-  /** Take off's name for a screen reader (the bottom strip's lit button has the same). */
+  /** Take off's name for a screen reader (the bottom strip's lit button had the same until alpha.28). */
   takeOffName: 'Take off Picture in Picture',
   more: 'More choices…',
   addCamera: 'Add a camera…',
@@ -239,13 +242,25 @@ async function closePanel(win: Page): Promise<void> {
   await expect(parts(win).panel).toHaveCount(0);
 }
 
-/** The bottom strip's Picture in Picture, unlit: it opens the panel. */
-async function openFromStrip(win: Page): Promise<void> {
-  const strip = win.getByTestId('bar-pip');
-  await expect(strip).toHaveAccessibleName('Put Picture in Picture');
-  await expect(strip).not.toHaveAttribute('data-lit', 'true');
-  await strip.click();
-  await expectPanelOpen(win, 'the bottom strip');
+/**
+ * The rail's Picture in Picture tool: it opens the panel (the bottom strip's Picture in Picture did until alpha.28,
+ * P7; the top bar and the Tools menu open its own window since, P8).
+ */
+async function openFromRail(win: Page): Promise<void> {
+  await expect(railButton(win)).toHaveAttribute('aria-expanded', 'false');
+  await railButton(win).click();
+  await expectPanelOpen(win, 'the rail');
+}
+
+/** The Picture in Picture window's page (pip.html, alpha.28 P8), if one is open. */
+function pipWindows(app: ElectronApplication): Page[] {
+  return app.windows().filter((page) => {
+    try {
+      return new URL(page.url()).pathname.endsWith('/pip.html');
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**
@@ -359,7 +374,7 @@ async function tabStops(win: Page): Promise<{ name: string; id: string; ring: bo
 const ordered = (stops: readonly { id: string }[], expected: readonly string[]) =>
   stops.map((s) => s.id).filter((id) => expected.includes(id));
 
-test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; one press puts it bottom right, Medium on the hall; a corner and a size move it at once; Swap big and small; Take off from the panel and from the lit bottom strip', async () => {
+test('the newcomer: the rail’s tool opens the panel beside LIVE on the camera; one press puts it bottom right, Medium on the hall; a corner and a size move it at once; Swap big and small; Take off from the panel and from LIVE’s line; the top bar lit while it is up', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -369,8 +384,8 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   const hall = await hallScreen(app, win);
   expect(await pipNow(win)).toBeNull();
 
-  // 1. The bottom strip's unlit Picture in Picture: the panel, beside LIVE, nothing over it.
-  await openFromStrip(win);
+  // 1. The rail's Picture in Picture: the panel, beside LIVE, nothing over it.
+  await openFromRail(win);
   const p = parts(win);
   await expect(win.getByTestId('live-preview')).toBeVisible();
 
@@ -429,9 +444,10 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.show, 'nothing new to put in: no button').toHaveCount(0);
   await expect(p.status, 'and no line: On the screens now says it').toHaveCount(0);
   await expect(win.getByTestId('live-preview').getByTestId('pip-box')).toHaveCount(1);
-  const strip = win.getByTestId('bar-pip');
-  await expect(strip).toHaveAttribute('data-lit', 'true');
-  await expect(strip).toHaveAccessibleName('Take off Picture in Picture');
+  // The top bar's Picture in Picture lit while it is up (alpha.28 P6; the bottom strip's was until P7), its name the same.
+  const topBar = win.getByTestId('open-pip');
+  await expect(topBar).toHaveAttribute('data-live', 'true');
+  await expect(topBar).toHaveAccessibleName('Picture in Picture');
   await expect(p.corner('bottom-right')).toHaveAttribute('aria-checked', 'true');
   await expect(p.size('medium')).toHaveAttribute('aria-checked', 'true');
   await settled(win);
@@ -485,15 +501,19 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.now).toHaveCount(0);
   await expect(p.show).toHaveText(WORDS.show);
   await expect(p.status).toHaveText(WORDS.notYet);
-  await expect(strip).not.toHaveAttribute('data-lit', 'true');
+  await expect(topBar).not.toHaveAttribute('data-live', 'true');
 
-  // 7b. Up again with one press (where the library now remembers: top left, Large), then off from the lit strip.
+  // 7b. Up again with one press (where the library now remembers: top left, Large), then off from LIVE's line (the
+  // lit bottom strip's until alpha.28 P7).
   await p.show.click();
   await expect
     .poll(async () => (await pipNow(win))?.place ?? null)
     .toMatchObject({ corner: 'top-left', size: 'large' });
-  await expect(strip).toHaveAttribute('data-lit', 'true');
-  await strip.click();
+  await expect(topBar).toHaveAttribute('data-live', 'true');
+  const liveTakeOff = win.getByTestId('live-pip-take-off');
+  await expect(liveTakeOff).toHaveText(WORDS.takeOff);
+  await expect(liveTakeOff).toHaveAttribute('title', new RegExp(`^${WORDS.takeOffName}`, 'u'));
+  await liveTakeOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await expect.poll(() => hallBox(hall)).toBeNull();
   expect((await engineState(win)).layers.slide?.presentationId ?? null, 'the slide stays up').toBe(slides);
@@ -511,7 +531,7 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
   await wordsUp(win);
   const inputId = await addCamera(win);
   const hall = await hallScreen(app, win);
-  await openFromStrip(win);
+  await openFromRail(win);
   const p = parts(win);
   await p.show.click();
   await expect
@@ -555,7 +575,7 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
 
   // Opened again: the last thing put in the box this run (the slides) comes first.
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(parts(win).tile('The slides')).toHaveAttribute('aria-checked', 'true');
   await app.close();
 });
@@ -574,8 +594,8 @@ for (const look of LOOKS)
       await sizeOperatorWindow(app, win, size);
       await closePanel(win);
 
-      // Opened from the bottom strip, nothing up (the first time with the hint above the tiles).
-      await openFromStrip(win);
+      // Opened from the rail, nothing up (the first time with the hint above the tiles).
+      await openFromRail(win);
       await seenWhole(p.tiles, `${where}: the tiles`);
       await seenWhole(p.show, `${where}: Show on the screens`);
       await seenWhole(p.status, `${where}: the line under it`);
@@ -589,10 +609,10 @@ for (const look of LOOKS)
       await seenWhole(p.swap, `${where}: Swap big and small`);
       await seenWhole(p.takeOff, `${where}: Take off`);
 
-      // Opened afresh while it is up (from the top bar): the same, without scrolling.
+      // Opened afresh while it is up (from the rail again; the top bar opened it until alpha.28, P8): the same,
+      // without scrolling.
       await closePanel(win);
-      await win.getByTestId('open-pip').click();
-      await expectPanelOpen(win, `${where}: the top bar`);
+      await openFromRail(win);
       await seenWhole(p.now, `${where}, opened with a box up: On the screens now`);
       await seenWhole(p.swap, `${where}, opened with a box up: Swap big and small`);
       await seenWhole(p.takeOff, `${where}, opened with a box up: Take off`);
@@ -612,15 +632,18 @@ test('by the keyboard alone: the panel’s controls in order, each with its ring
   await addCamera(win);
   const p = parts(win);
 
-  // From the bottom strip by the keyboard: the focus goes into the panel.
-  const strip = win.getByTestId('bar-pip');
-  await strip.focus();
+  // From the rail by the keyboard: Enter opens the panel. Its first choice takes the focus by the keyboard (the bottom
+  // strip's Picture in Picture put it there until alpha.28, P7; the top bar's window does so since, P8:
+  // a28-ui-pip-window.spec.ts).
+  const rail = railButton(win);
+  await rail.focus();
   await win.keyboard.press('Shift+Tab');
   await win.keyboard.press('Tab');
-  await expect(strip).toBeFocused();
+  await expect(rail).toBeFocused();
   await win.keyboard.press('Enter');
-  await expectPanelOpen(win, 'the bottom strip, by Enter');
-  await expect(p.tile('Camera'), 'the focus goes to the first choice').toBeFocused();
+  await expectPanelOpen(win, 'the rail, by Enter');
+  await p.tile('Camera').focus();
+  await expect(p.tile('Camera'), 'the focus on the first choice').toBeFocused();
   // Opened by the keyboard, the tiles take the arrows: → chooses Picture or video, ← the camera again; no slide moves.
   await win.keyboard.press('ArrowRight');
   await expect(p.tile('Picture or video')).toHaveAttribute('aria-checked', 'true');
@@ -738,7 +761,7 @@ test('in forced colours the panel keeps its controls whole in system colours, sh
   await wordsUp(win);
   await addCamera(win);
   await win.emulateMedia({ forcedColors: 'active' });
-  await openFromStrip(win);
+  await openFromRail(win);
   const p = parts(win);
 
   // A disabled Show on the screens too: Picture or video with none imported.
@@ -793,7 +816,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   let win = await operatorPage(first.app);
   await operatorReady(win);
   await addCamera(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   let p = parts(win);
   await expect(p.hint).toBeVisible();
   await expect(p.hint).toContainText('Show on the screens');
@@ -803,7 +826,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await p.gotIt.click();
   await expect(p.hint).toHaveCount(0);
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(parts(win).hint, 'not again in this run').toHaveCount(0);
   await first.app.close();
 
@@ -811,7 +834,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   const again = await launchApp(CAMERA, first.userData);
   win = await operatorPage(again.app);
   await operatorReady(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(parts(win).panel).toBeVisible();
   await expect(parts(win).hint, 'not again after a restart').toHaveCount(0);
   await again.app.close();
@@ -822,7 +845,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   p = parts(win);
   await expect(p.hint).toBeVisible();
   await p.show.click();
@@ -831,7 +854,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await p.takeOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(parts(win).hint, 'not again').toHaveCount(0);
   await fresh.app.close();
 });
@@ -842,7 +865,7 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   const p = parts(win);
 
   // No camera and no pictures: no tile chosen; the button can't be pressed and the line says why.
@@ -894,7 +917,7 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
     await drawPicture(win, join(dir, 'Placeholder picture.png'), plain('29,78,216')),
   ]);
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(parts(win).tile('Picture or video')).toHaveAttribute('aria-checked', 'true');
   await expect(parts(win).tile('The slides')).toHaveAttribute('aria-checked', 'false');
   await expect(parts(win).picture).toHaveValue(pictureId);
@@ -904,7 +927,7 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   await app.close();
 });
 
-test('the ways in: the top bar, the bottom strip and Tools › Picture in Picture… open the panel, never the dialog; More choices… opens the dialog, which still puts a box up', async () => {
+test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… and LIVE’s Change… open Picture in Picture’s own window, never the panel or the dialog; the panel from the rail; More choices… opens the dialog, which still puts a box up', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -913,24 +936,29 @@ test('the ways in: the top bar, the bottom strip and Tools › Picture in Pictur
   await addCamera(win);
   const p = parts(win);
 
-  // Each opens the panel and puts the focus on its first choice (the camera, chosen by itself).
-  await openFromStrip(win);
-  await expect(p.tile('Camera'), 'the bottom strip: the focus on the first choice').toBeFocused();
-  // Opened by the mouse, that focus is not the keyboard's: → is Next, and the tile stays as it was.
-  await win.keyboard.press('ArrowRight');
-  await expect.poll(() => slideNow(win), { message: '→ after opening by the mouse is Next' }).toBe(1);
-  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
-  await closePanel(win);
-  await win.getByTestId('open-pip').click();
-  await expectPanelOpen(win, 'the top bar');
-  await expect(p.tile('Camera'), 'the top bar: the focus on the first choice').toBeFocused();
-  await closePanel(win);
-  await chooseMenuItem(app, 'tools-picture-in-picture');
-  await expectPanelOpen(win, 'Tools › Picture in Picture…');
-  await expect(p.tile('Camera'), 'Tools menu: the focus on the first choice').toBeFocused();
-  // Opened again while open: still the one panel, no dialog.
-  await chooseMenuItem(app, 'tools-picture-in-picture');
-  await expectPanelOpen(win, 'Tools › Picture in Picture… again');
+  // The top bar and the Tools menu: the one window, nothing beside LIVE or over it in this one.
+  const opened = async (how: string, open: () => Promise<void>) => {
+    const opening = pipWindows(app).length === 0 ? app.waitForEvent('window') : null;
+    await open();
+    if (opening) await (await opening).waitForURL(/pip\.html/u);
+    await expect.poll(() => pipWindows(app).length, { message: `${how}: one window` }).toBe(1);
+    await expect(p.panel, `${how}: no panel`).toHaveCount(0);
+    await expect(win.getByTestId('pip-dialog'), `${how}: no dialog`).toHaveCount(0);
+  };
+  await opened('the top bar', () => win.getByTestId('open-pip').click());
+  await opened('Tools › Picture in Picture…', () => chooseMenuItem(app, 'tools-picture-in-picture'));
+  // Opened again while open: still the one window.
+  await opened('Tools › Picture in Picture… again', () => chooseMenuItem(app, 'tools-picture-in-picture'));
+  // Closed as its own close button does (the window's, not the page's).
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('/pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => pipWindows(app).length).toBe(0);
+
+  // The rail's tool: the panel, the focus left where it was.
+  await openFromRail(win);
   await expect(win.getByTestId('pip-panel')).toHaveCount(1);
 
   // More choices…: the dialog (border, corners, how it comes on), which still works as before.
@@ -949,20 +977,18 @@ test('the ways in: the top bar, the bottom strip and Tools › Picture in Pictur
   // The panel shows what the dialog put up.
   await expect(p.now).toContainText(WORDS.onNow);
 
-  // LIVE's line while it is up: Change… (no gear) opens the panel, never the dialog, the keyboard on its first control.
+  // LIVE's line while it is up: Change… (no gear) opens the window (the panel until alpha.28, P8), never the dialog.
   await closePanel(win);
   const change = win.getByTestId('live-pip-change');
   await expect(change).toHaveText('Change…');
   await expect(win.getByTestId('live-pip-settings')).toHaveCount(0);
-  await change.click();
-  await expectPanelOpen(win, 'LIVE’s Change…');
-  await expect(p.swap, 'Change…: the focus on the panel’s first control').toBeFocused();
-  await p.takeOff.click();
+  await opened('LIVE’s Change…', () => change.click());
+  await win.getByTestId('live-pip-take-off').click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });
 
-test('in practice there is no panel: the openers open the dialog, where Show, Swap, Take off and the place cannot be pressed, with one line saying why; the hall’s box stays', async () => {
+test('in practice there is no panel and no window: the openers open the dialog, where Show, Swap, Take off and the place cannot be pressed, with one line saying why; the hall’s box stays', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -995,6 +1021,7 @@ test('in practice there is no panel: the openers open the dialog, where Show, Sw
   const expectRefused = async (how: string) => {
     await expect(dialog, how).toBeVisible();
     await expect(win.getByTestId('pip-panel'), `${how}: no panel in practice`).toHaveCount(0);
+    expect(pipWindows(app), `${how}: no window in practice`).toHaveLength(0);
     await expect(dialog.getByTestId('pip-practice')).toHaveText(WORDS.practice);
     await expect(dialog.getByTestId('pip-show')).toBeDisabled();
     await expect(dialog.getByTestId('pip-swap')).toBeDisabled();
@@ -1006,10 +1033,9 @@ test('in practice there is no panel: the openers open the dialog, where Show, Sw
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(dialog).toHaveCount(0);
   };
-  // The bottom strip is unlit in practice (practice's show has no box) and opens the dialog.
-  await expect(win.getByTestId('bar-pip')).not.toHaveAttribute('data-lit', 'true');
-  await win.getByTestId('bar-pip').click();
-  await expectRefused('the bottom strip in practice');
+  // The top bar is unlit in practice (practice's show has no box) and opens the dialog (the bottom strip's Picture in
+  // Picture did too, until alpha.28 P7).
+  await expect(win.getByTestId('open-pip')).not.toHaveAttribute('data-live', 'true');
   await win.getByTestId('open-pip').click();
   await expectRefused('the top bar in practice');
   await chooseMenuItem(app, 'tools-picture-in-picture');
@@ -1109,7 +1135,7 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   // taller than the room under LIVE.
   await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(p.hint).toBeVisible();
   await expect(live, '1024 × 645: the whole column scrolls').toHaveAttribute('data-still', 'false');
   const scrolling = await widths();
@@ -1178,7 +1204,7 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
   // 1024 × 900, not a short window: LIVE stands (as in the test above).
   await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
   const standing = await room();
   expect(standing, 'the panel is in the drawer').toBeGreaterThanOrEqual(0);
@@ -1218,7 +1244,7 @@ test('where LIVE first stands in a short window with the panel open, its first p
   const width = 1280;
   await sizeOperatorWindow(app, win, { width, height: 740 });
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   // The hint put away, as after a first box: the first part as it is seen from then on.
   if ((await p.hint.count()) > 0) await p.gotIt.click();
   await expect(p.hint).toHaveCount(0);
@@ -1252,7 +1278,7 @@ test('where LIVE first stands in a short window with the panel open, its first p
   const at = `${String(width)} × ${String(high)}, where LIVE first stands`;
   await sizeOperatorWindow(app, win, { width, height: high });
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(live, `${at}: LIVE stands with the panel open`).toHaveAttribute('data-still', 'true');
   // Only just fitting the drawer, as where CI's line was cut: less than the old margin to spare.
   const spare = await win.evaluate(() => {
@@ -1285,7 +1311,7 @@ test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680
   const where = '1280 × 680, a camera chosen, nothing up';
   await sizeOperatorWindow(app, win, { width: 1280, height: 680 });
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   // The hint put away, as after a first box.
   if ((await p.hint.count()) > 0) await p.gotIt.click();
   await expect(p.hint).toHaveCount(0);
@@ -1298,7 +1324,7 @@ test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680
   await seenWhole(p.status, `${where}: the line under it`);
   // Opened afresh, the same: LIVE stands from the start.
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
   await seenWhole(p.show, `${where}, opened again: Show on the screens`);
   await app.close();
@@ -1324,7 +1350,7 @@ test('compact first part with a box up (alpha.27 A, short words): at 1280 × 740
   const where = '1280 × 740, a box up';
   await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
   await closePanel(win);
-  await openFromStrip(win);
+  await openFromRail(win);
   await p.show.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
   await expect(p.now).toBeVisible();
