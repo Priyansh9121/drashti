@@ -441,13 +441,13 @@ $pres = $null
 try {
   $app.AutomationSecurity = 3
   $pres = $app.Presentations.Open($In, -1, 0, 0)
-  $slides = @()
+  $told = @()
   foreach ($s in $pres.Slides) {
     $text = ''
     try { $text = [string]$s.NotesPage.Shapes.Placeholders(2).TextFrame.TextRange.Text } catch {}
-    $slides += [pscustomobject]@{ hidden = ($s.SlideShowTransition.Hidden -ne 0); notes = $text; animated = $false }
+    $told += [pscustomobject]@{ hidden = ($s.SlideShowTransition.Hidden -ne 0); notes = $text; animated = $false }
   }
-  ConvertTo-Json -InputObject @($slides) -Compress | Set-Content -LiteralPath $Notes -Encoding UTF8
+  ConvertTo-Json -InputObject @($told) -Compress | Set-Content -LiteralPath $Notes -Encoding UTF8
   if ($Slides -ne '') {
     $want = @($Slides -split ',' | ForEach-Object { [int]$_ })
     foreach ($s in $pres.Slides) { if ($want -notcontains $s.SlideIndex) { $s.SlideShowTransition.Hidden = -1 } }

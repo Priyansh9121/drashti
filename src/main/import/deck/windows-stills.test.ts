@@ -120,6 +120,28 @@ describe('no PowerPoint window ever shows (alpha.28)', () => {
     },
   );
 
+  // Codex's review, 11 Dec 2026: PowerShell's names ignore case, so a `$slides` list made in the script WAS its
+  // `-Slides` parameter: the slides asked for were lost, and every PDF save failed before SaveAs.
+  it.each(Object.entries(scripts))(
+    'the %s script never makes a variable of a parameter’s name (PowerShell’s names ignore case), nor spells one otherwise',
+    (_name, script) => {
+      const line = /^param\(([^\n]*)\)\r?\n/u.exec(script);
+      const parameters = [...(line?.[1] ?? '').matchAll(/\$(\w+)/gu)].map((m) => m[1] ?? '');
+      expect(parameters.length).toBeGreaterThan(0);
+      const body = script.slice(line?.[0].length ?? 0);
+      const parameter = (name: string) => parameters.find((p) => p.toLowerCase() === name.toLowerCase());
+      // Made or changed in the script: `$x = …`, `$x += …`, `foreach ($x in …)`.
+      const made = [
+        ...[...body.matchAll(/\$(\w+)\s*[-+*/]?=/gu)].map((m) => m[1] ?? ''),
+        ...[...body.matchAll(/foreach\s*\(\s*\$(\w+)\s+in\b/giu)].map((m) => m[1] ?? ''),
+      ];
+      expect(made.filter((name) => parameter(name) !== undefined)).toEqual([]);
+      // Read as given: each parameter spelled as it is declared.
+      const read = [...body.matchAll(/\$(\w+)/gu)].map((m) => m[1] ?? '');
+      expect(read.filter((name) => parameter(name) !== undefined && parameter(name) !== name)).toEqual([]);
+    },
+  );
+
   it.each([
     ['pdf', POWERPOINT_WINDOWS_SCRIPT],
     ['movie', POWERPOINT_WINDOWS_BAKE_SCRIPT],
