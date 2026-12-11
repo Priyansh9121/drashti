@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
-import { selectLiveTool } from './live-tools';
+import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
 
 /*
  * The sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features with
@@ -20,7 +20,7 @@ import { selectLiveTool } from './live-tools';
  */
 interface Section {
   title: string;
-  id: string;
+  id: ExpectedLiveTool;
   shows: (s: Locator) => Locator;
   also?: (s: Locator) => Locator;
 }
@@ -112,7 +112,9 @@ test('under LIVE: no More tools, ten named tools in one toolbar, Pro starts clos
   }
 
   // One Tab stop, complete Arrow traversal, Enter on every real tool. Space keeps Next in the show keymap.
-  await toggleOf(live, SECTIONS[0].id).focus();
+  const [firstSection] = SECTIONS;
+  if (!firstSection) throw new Error('No tools under LIVE');
+  await toggleOf(live, firstSection.id).focus();
   const reached: string[] = [];
   for (const [index, s] of SECTIONS.entries()) {
     const trigger = toggleOf(live, s.id);
