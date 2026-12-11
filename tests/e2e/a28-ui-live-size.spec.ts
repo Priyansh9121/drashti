@@ -1,15 +1,23 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { sizeOperatorWindow } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * The LIVE picture never squashes (alpha.28 UI, Direction A; ui29 R1). Since alpha.25 a window 740 px tall or less
  * showed LIVE as a 112 px strip (LivePreview's pictureBox), 68% of the picture gone at the owner's own 1280 × 720.
- * Now the picture is 16:9 at the live column's width from 700 px tall. CI's 1024 × 645 keeps the strip until the
- * labelled tool sections (ui29 P4) fit under a full picture there; then this list takes 1024 × 645 too.
+ * Now the picture is 16:9 at the live column's width at every size (ui29 P4e, the owner's "Compact LIVE block", 10
+ * Dec): below 700 px tall the block around it is compact (the Audio and Video levels on one row; in Simple Mode Record
+ * too), so it still stands, and opening a tool leaves it still, in CI's 1024 × 645 and Windows' unsized 1008 × 681 too:
+ * the open tool's panel scrolls in its own room under it, Chat's and Picture in Picture's too, the column never scrolls
+ * (the lead's ruling, 10 Dec ~23:0x; the owner's "LIVE must stand still when a tool opens at 1024×645 and 1008×681").
  */
 
 for (const size of [
+  { width: 1024, height: 645 },
+  { width: 1008, height: 681 },
   { width: 1024, height: 700 },
   { width: 1280, height: 720 },
   { width: 1512, height: 982 },
@@ -36,3 +44,191 @@ for (const size of [
     }
   });
 }
+
+/** Below 700 px tall, where the LIVE block is compact (live-stand.ts COMPACT_WINDOW). */
+const COMPACT_SIZES = [
+  { width: 1024, height: 645 },
+  { width: 1008, height: 681 },
+] as const;
+
+/** Where LIVE's picture, Next and the levels are, and whether the column itself has scrolled (it never may). */
+function liveParts(win: Page) {
+  return win.getByTestId('live-column').evaluate((column) => ({
+    scrolled: [column, column.querySelector('[data-testid="live-scroll"]')].map((el) => el?.scrollTop ?? -1),
+    boxes: ['live-preview', 'show-next', 'sound-levels'].map((id) => {
+      const b = column.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return [id, b?.x, b?.y, b?.width, b?.height];
+    }),
+  }));
+}
+
+/** The LIVE block's parts and the room under it (px), for the record when a check fails. */
+function liveBlock(win: Page) {
+  return win.getByTestId('live-still').evaluate((block) => ({
+    block: Math.round(block.getBoundingClientRect().height),
+    room: block.parentElement?.querySelector('[data-testid="live-rest"]')?.clientHeight ?? null,
+    parts: [...block.children].map((el) => [
+      el.getAttribute('data-testid') ?? el.tagName.toLowerCase(),
+      Math.round(el.getBoundingClientRect().height),
+    ]),
+  }));
+}
+
+for (const mode of ['pro', 'simple'] as const)
+  for (const size of COMPACT_SIZES)
+    test(`${mode} Mode at ${String(size.width)} × ${String(size.height)}: LIVE stands still as each tool opens, and each panel's controls are reached in its own room`, async () => {
+      test.setTimeout(180_000);
+      const { app } = await launchApp();
+      try {
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        if (mode === 'simple') {
+          await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+          await expect(win.getByTestId('simple-mode')).toBeVisible();
+        }
+        await sizeOperatorWindow(app, win, size);
+        const column = win.getByTestId('live-column');
+        await expect(win.getByTestId('live-preview')).toBeVisible();
+        await liveColumnToTop(column);
+        const block = await liveBlock(win);
+        await test.info().attach('live-block.json', {
+          body: JSON.stringify(block, null, 2),
+          contentType: 'application/json',
+        });
+        await expect(column, JSON.stringify(block)).toHaveAttribute('data-still', 'true');
+        const before = await liveParts(win);
+        expect(before.scrolled, 'the column at its top').toEqual([0, 0]);
+        const tools = [];
+        for (const tool of EXPECTED_LIVE_TOOLS)
+          if ((await win.getByTestId(`tool-rail-${tool.id}`).count()) === 1) tools.push(tool);
+        expect(tools.length, 'tools to open').toBeGreaterThan(0);
+        for (const tool of tools) {
+          await selectLiveTool(win, tool.id);
+          await expect(column, `${tool.name}: LIVE stands`).toHaveAttribute('data-still', 'true');
+          expect(await liveParts(win), `${tool.name}: LIVE did not move as it opened`).toEqual(before);
+          // Its panel in its own room: its first and last controls brought into sight by scrolling that room alone.
+          const controls = win
+            .getByTestId(`tool-slot-${tool.id}`)
+            .locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
+          expect(await controls.count(), `${tool.name}: real controls`).toBeGreaterThan(0);
+          for (const control of [controls.first(), controls.last()]) {
+            await control.scrollIntoViewIfNeeded();
+            await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
+          }
+          await expect(column, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
+          expect(await liveParts(win), `${tool.name}: reaching its controls moved nothing of LIVE`).toEqual(
+            before,
+          );
+        }
+      } finally {
+        await app.close();
+      }
+    });
+
+/*
+ * Windows' unsized operator window (ui29 P4f): its inner window is 1008 × 681, the least Drashti allows there. LIVE
+ * shows its whole picture there, wholly in sight, every control of its block inside the column's width, and the tools
+ * fit: each named button whole, its words uncut and a 24 px target at least, and every control of each open panel
+ * inside the column's width (the room scrolls only up and down) and no taller than the room, as each part to be seen
+ * whole is (Chat's messages, Picture in Picture's first part), so each is seen whole once scrolled to; LIVE standing
+ * still throughout. P4e's check above reaches each panel's first and last control; this one sees every button and
+ * control, across and down.
+ */
+const WINDOWS_UNSIZED = { width: 1008, height: 681 } as const;
+
+for (const mode of ['pro', 'simple'] as const)
+  test(`${mode} Mode in Windows' unsized 1008 × 681 window: LIVE's whole picture in sight, every tool button whole, every panel inside the column's width`, async () => {
+    test.setTimeout(180_000);
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      if (mode === 'simple') {
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      await sizeOperatorWindow(app, win, WINDOWS_UNSIZED);
+      const column = win.getByTestId('live-column');
+      const picture = win.getByTestId('live-preview');
+      await liveColumnToTop(column);
+      await expect(column).toHaveAttribute('data-still', 'true');
+      await expect(picture).toBeInViewport({ ratio: 1 });
+      expect(await cutOff(picture), 'LIVE: none of its picture cut off').toMatchObject({
+        height: 0,
+        width: 0,
+      });
+      const before = await liveParts(win);
+      // LIVE's own block: every control inside the column's width (the compact rows of P4e, Record's in Simple Mode).
+      const blockOut = await win.getByTestId('live-still').evaluate((block) => {
+        const col = (block.closest('[data-testid="live-column"]') ?? block).getBoundingClientRect();
+        return [...block.querySelectorAll('button, input, select, [role="slider"]')]
+          .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0)
+          .filter((el) => {
+            const b = el.getBoundingClientRect();
+            return b.left < col.left - 0.5 || b.right > col.right + 0.5;
+          })
+          .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? '?');
+      });
+      expect(blockOut, "LIVE's block: every control inside the column's width").toEqual([]);
+      // The tools' buttons: each brought into sight in the room under LIVE, whole, its words uncut, a 24 px target.
+      const buttons = win
+        .getByRole('toolbar', { name: 'Tools', exact: true })
+        .locator('[data-testid^="tool-rail-"]');
+      const count = await buttons.count();
+      expect(count, 'tool buttons').toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        const button = buttons.nth(i);
+        const name = (await button.getAttribute('data-testid')) ?? String(i);
+        await button.scrollIntoViewIfNeeded();
+        expect(await cutOff(button), `${name}: whole in sight`).toMatchObject({ height: 0, width: 0 });
+        const fit = await button.evaluate((el) => ({
+          width: el.getBoundingClientRect().width,
+          height: el.getBoundingClientRect().height,
+          // Words cut by an ellipsis or by the button's own edge.
+          cut: [el, ...el.querySelectorAll('*')].filter((part) => part.scrollWidth > part.clientWidth + 1)
+            .length,
+        }));
+        expect(fit.cut, `${name}: its words whole`).toBe(0);
+        expect(Math.min(fit.width, fit.height), `${name}: a 24 px target`).toBeGreaterThanOrEqual(24);
+      }
+      expect(await liveParts(win), 'reaching every tool button moved nothing of LIVE').toEqual(before);
+      // Each tool open in the column: everything it shows inside the column's width, the room never scrolling sideways.
+      for (const tool of EXPECTED_LIVE_TOOLS) {
+        if ((await win.getByTestId(`tool-rail-${tool.id}`).count()) === 0) continue;
+        await selectLiveTool(win, tool.id);
+        const across = await win.getByTestId(`tool-slot-${tool.id}`).evaluate((slot) => {
+          const drawer = slot.closest('[data-testid="tool-drawer-scroll"]');
+          if (!drawer) return { sideways: -1, out: ['no drawer'], tall: [] };
+          const room = drawer.getBoundingClientRect();
+          const left = room.left + drawer.clientLeft;
+          const right = left + drawer.clientWidth;
+          const name = (el: Element) =>
+            el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent;
+          const shown = [
+            ...slot.querySelectorAll(
+              'button, input, select, textarea, a[href], [role="slider"], [data-live-whole]',
+            ),
+          ].filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0);
+          const out = shown
+            .filter((el) => {
+              const b = el.getBoundingClientRect();
+              return b.left < left - 0.5 || b.right > right + 0.5;
+            })
+            .map(name);
+          const tall = shown
+            .filter((el) => el.getBoundingClientRect().height > drawer.clientHeight + 0.5)
+            .map(name);
+          return { sideways: drawer.scrollWidth - drawer.clientWidth, out, tall };
+        });
+        expect(across, `${tool.name}: inside the column's width, each part no taller than the room`).toEqual({
+          sideways: 0,
+          out: [],
+          tall: [],
+        });
+        await expect(column, `${tool.name}: LIVE stands`).toHaveAttribute('data-still', 'true');
+        expect(await liveParts(win), `${tool.name}: LIVE did not move`).toEqual(before);
+      }
+    } finally {
+      await app.close();
+    }
+  });

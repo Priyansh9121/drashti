@@ -1,5 +1,6 @@
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { Video } from '../ui/icons';
 import { toggleInputOnAudience, useChosenInput } from '../video-inputs/video-inputs-store';
 
@@ -10,13 +11,29 @@ import { toggleInputOnAudience, useChosenInput } from '../video-inputs/video-inp
  * (pressed). The stage never follows it: the stage screens show their own layout, or with Stage off the audience
  * picture. Shown only on a computer with a video input in Media.
  */
-export function InputOnAudience({ className = 'px-3 pt-2' }: { className?: string }) {
+
+/** Its icon alone below 700 px tall, centred, a 32 px target (LIVE's block, compact). */
+const COMPACT_BUTTON =
+  '[@media(max-height:699px)]:w-8 [@media(max-height:699px)]:justify-center [@media(max-height:699px)]:px-0';
+export function InputOnAudience({
+  className = 'px-3 pt-2',
+  compact = false,
+}: {
+  className?: string;
+  /**
+   * Below 700 px tall its icon alone, in the levels' row (alpha.28, ui29 P4e, the owner's "Yes, both" of 11 Dec): LIVE's
+   * block keeps its whole picture and still stands in CI's 1024 × 645 with a video input chosen. Its words are said and
+   * in its tooltip, as Simple Mode's Record's are (stream/RecordButton.tsx).
+   */
+  compact?: boolean;
+}) {
   const input = useChosenInput();
   const up = useEngine((s) => {
     const bg = s.state?.layers.background;
     return input !== null && bg?.kind === 'input' && bg.inputId === input.id;
   });
   if (!input) return null;
+  const words = `${input.name} on the audience`;
   return (
     <div className={className}>
       <Button
@@ -29,13 +46,14 @@ export function InputOnAudience({ className = 'px-3 pt-2' }: { className?: strin
         instant
         data-testid="input-on-audience"
         data-input-id={input.id}
-        className="w-full justify-start"
+        className={cx('w-full justify-start', compact && COMPACT_BUTTON)}
+        title={compact ? words : undefined}
         onClick={() => {
           // What goes wrong is said in the notice line, as for every command (operator/actions.ts).
           void toggleInputOnAudience(input.id);
         }}
       >
-        {`${input.name} on the audience`}
+        {compact ? <span className="[@media(max-height:699px)]:sr-only">{words}</span> : words}
       </Button>
     </div>
   );

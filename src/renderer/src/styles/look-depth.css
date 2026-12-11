@@ -350,7 +350,9 @@
    * light, and while something is up its red frame with the light red ring round it (no glow), in the same frame as the
    * screens (data-show-control).
    */
-  :root[data-window-look='depth'] [data-testid='live-still'] > :has(> [data-testid='sound-levels']) {
+  :root[data-window-look='depth']
+    [data-testid='live-still']
+    > :is(:has(> [data-testid='sound-levels']), :has(> * > [data-testid='sound-levels'])) {
     border-top-color: transparent;
   }
   :root[data-window-look='depth'] [data-testid='live-preview'] {

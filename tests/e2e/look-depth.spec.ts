@@ -308,6 +308,17 @@ function liveEdges(win: Page) {
         step(box(`sound-level-${kind}`)?.left, picture?.left),
         step(picture?.right, box(`sound-mute-${kind}`)?.right),
       ]),
+      // Below 700 px tall the levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block"), Simple Mode's
+      // Record first in it: the row from the picture's left edge (Record's, else Audio's line) to its right (Video's
+      // switch), and Audio's line ending before Video's begins (px between them, more than nothing).
+      levelsRow: [
+        step(
+          (box('start-recording') ?? box('stop-recording') ?? box('sound-level-audio'))?.left,
+          picture?.left,
+        ),
+        step(picture?.right, box('sound-mute-video')?.right),
+      ],
+      levelsApart: step(box('sound-level-video')?.left, box('sound-mute-audio')?.right),
       tools: (() => {
         const sections = document.querySelectorAll(
           '[data-testid="column-right"] [data-testid="live-rest"] > div > *',
@@ -594,10 +605,11 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       sideways: 0,
     });
     pictures.push(edges.picture);
-    // At CI's short size the whole LIVE column scrolls: the rows must stay inside its room there too.
+    // At CI's short size the LIVE block is compact and stands (alpha.28, ui29 P4e; until then the whole column scrolled
+    // there): its rows at the picture's edges there too, the levels as one row across them, nothing scrolling sideways.
     await win.setViewportSize({ width: 1024, height: 645 });
     await expect
-      .poll(() => liveEdges(win), { message: `${a.name}: the scrolling LIVE column at 1024 × 645` })
+      .poll(() => liveEdges(win), { message: `${a.name}: the standing compact LIVE column at 1024 × 645` })
       .toMatchObject({
         back: 0,
         oops: [0, 0],
@@ -605,13 +617,13 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
         next: 0,
         nextUp: 0,
         liveWord: 0,
-        levels: [
-          [0, 0],
-          [0, 0],
-        ],
+        levelsRow: [0, 0],
         tools: [0, 0],
         sideways: 0,
       });
+    expect((await liveEdges(win)).levelsApart, `${a.name}: Audio's line ends before Video's`).toBeGreaterThan(
+      0,
+    );
     expect(await overCorners(win), `${a.name}: the columns' corners at 1024 × 645`).toEqual([]);
     await win.setViewportSize({ width: 1280, height: 720 });
     await win.evaluate(() =>

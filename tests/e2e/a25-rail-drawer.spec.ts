@@ -426,25 +426,23 @@ test('rail keys keep Space as real Next and a running timer survives body switch
 });
 
 /*
- * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead). Its
- * messages scroll in the dock's box (WHOLE_BOX), not in the room under LIVE, so LIVE stands only where that box holds
- * them whole, counting what stands over and under the box in the room (live-stand.ts, wholeNeeds); elsewhere the whole
- * column scrolls. Either way the operator's newest message is in sight, as chat-safety.spec.ts checks. The two sizes are
- * short windows: CI Windows' unsized 1008 × 681, and 1280 × 690. Until alpha.28 the tools' status line stood over the
- * box (24 px and its 4 px gap), and at both the box was short of the messages (1280 × 690 by 18 px, measured on a Mac at
- * b87cc4a79), so LIVE gave way. Since alpha.28 (ui29 P4c, the owner's design) each status is in its own tool's button,
- * nothing stands over the box but the room's own edges and Depth's gaps, and at both sizes the box holds the messages:
- * LIVE stands, the messages whole in the box, the newest in sight. The verdict giving way is checked where the room
- * itself is short (live-column.spec.ts, Chat at 1024 × 645) and, for what stands around the box, by live-stand.test.ts
- * (wholeNeeds). The messages' box is one height, however many messages it holds (ChatSection.tsx), so it is the
- * window's height that decides, not their number. The operator may send five messages at once (CHAT_RATE's burst), so
- * each is long enough to wrap, and five more than fill the box.
+ * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead), measured
+ * again for alpha.28's UI (ui29 P4e): below 700 px tall an open tool panel scrolls in its own room under LIVE, the
+ * column never scrolls and LIVE never moves (the owner's "Compact LIVE block" and the lead's ruling). Until then,
+ * wherever the drawer was shorter than the messages, LIVE stopped standing and the whole column scrolled (live-stand.ts,
+ * wholeNeeds). Now LIVE stands, its picture where it was, the messages are no taller than the drawer (ChatSection.tsx),
+ * so seen whole in it once scrolled to, and the operator's newest message is in sight without scrolling, as
+ * chat-safety.spec.ts checks. The two sizes are short windows: CI Windows' unsized 1008 × 681, and 1280 × 690. Since
+ * alpha.28 (ui29 P4c, the owner's design) each tool's status is in its own button, so nothing stands over the messages
+ * in the room but its own edges (checked here too). The messages' box is one height, however many messages it holds,
+ * so it is the window's height that decides, not their number. The operator may send five messages at once
+ * (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
  */
 for (const size of [
   { width: 1008, height: 681 },
   { width: 1280, height: 690 },
 ] as const)
-  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: LIVE stands over the messages whole in the dock's box, the newest own message in sight`, async () => {
+  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: LIVE stands still, the messages seen whole in the drawer, the newest own message in sight`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -453,6 +451,8 @@ for (const size of [
       await expect(win.getByTestId('simple-mode')).toHaveCount(0);
       const live = win.getByRole('complementary', { name: 'Live', exact: true });
       await expect(live, 'nothing chosen yet: LIVE stands').toHaveAttribute('data-still', 'true');
+      const picture = win.getByTestId('live-preview');
+      const before = await picture.boundingBox();
       const section = await openChatSection(win);
       for (let i = 1; i <= 5; i++)
         await operatorSays(
@@ -460,22 +460,32 @@ for (const size of [
           `Placeholder rail drawer message ${String(i)}, with words enough to wrap onto more lines in the drawer`,
         );
       await expect(section.getByTestId('chat-message')).toHaveCount(5);
-      await expect(live, 'the box holds the messages: LIVE stands').toHaveAttribute('data-still', 'true');
-      await expect(bubble(section, 'Placeholder rail drawer message 5')).toBeInViewport();
-      // Whole in the box they scroll in, as it stands: the messages' box no taller than what the box shows, and nothing
-      // drawn over the box's top in the room but its edges (no status line, the tools' statuses in their buttons).
-      const fit = await section.locator('[data-live-whole]').evaluate((part) => {
-        const box = part.closest('[data-live-whole-box]');
-        if (!(box instanceof HTMLElement)) throw new Error("Chat's messages scroll in the dock's box");
+      await expect(live, 'the panel scrolls in its own room: LIVE stands').toHaveAttribute(
+        'data-still',
+        'true',
+      );
+      // No status line over the messages: each tool's status is in its own button (P4c).
+      await expect(win.getByTestId('tool-dock-status')).toHaveCount(0);
+      const newest = bubble(section, 'Placeholder rail drawer message 5');
+      await expect(newest).toBeInViewport();
+      expect(await picture.boundingBox(), 'LIVE never moves').toEqual(before);
+      // The messages, scrolled to in the drawer: whole inside it, the newest still in sight.
+      const messages = section.getByTestId('chat-messages-box');
+      await messages.scrollIntoViewIfNeeded();
+      const cut = await messages.evaluate((el) => {
+        const drawer = el.closest('[data-testid="tool-drawer-scroll"]');
+        if (!drawer) return null;
+        const r = el.getBoundingClientRect();
+        const d = drawer.getBoundingClientRect();
         return {
-          own: part.getBoundingClientRect().height,
-          shown: box.clientHeight,
-          line: document.querySelector('[data-testid="tool-dock-status"]') !== null,
+          above: Math.max(0, Math.round(d.top - r.top)),
+          below: Math.max(0, Math.round(r.bottom - d.bottom)),
         };
       });
-      expect(fit.line).toBe(false);
-      expect(fit.own).toBeGreaterThan(0);
-      expect(fit.own).toBeLessThanOrEqual(fit.shown);
+      expect(cut, 'the messages are seen whole in the drawer').toEqual({ above: 0, below: 0 });
+      await expect(newest).toBeInViewport();
+      await expect(live).toHaveAttribute('data-still', 'true');
+      expect(await picture.boundingBox(), 'LIVE never moves').toEqual(before);
     } finally {
       await app.close();
     }

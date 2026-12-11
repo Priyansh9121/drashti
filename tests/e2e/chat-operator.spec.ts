@@ -36,13 +36,18 @@ async function openChat(win: Page): Promise<Locator> {
  * The fit rule for the section in the live column at 1024 × 645 (nothing cut short): the section can be taller than the
  * part of the column in sight (it scrolls, as Audio and Lower Thirds open do), so it is checked part by part: nothing
  * sideways (expectFits' own checks of the window's width and every button's words), and each part, brought into sight
- * by the column's scroll, whole inside the column's visible box and the window.
+ * by its scroller, whole inside that scroller's visible box and the window. Since alpha.28 (ui29 P4e: below 700 px tall
+ * an open panel scrolls in its own room under LIVE, which never moves) that scroller is the room of about 100 px, which
+ * the people's block with its list open outgrows: it is checked line by line (its toggle, the Remove all line, the list
+ * or the line saying no one is in it), each whole, as the messages are (each list no taller than the room there).
  */
 async function expectSectionFits(chat: Locator, what: string): Promise<void> {
-  const parts = ['chat-messages-box', 'chat-composer', 'chat-invite-slot', 'chat-people'];
-  if ((await chat.getByTestId('chat-people-list').count()) > 0) parts.push('chat-people-list');
-  for (const id of parts) {
-    const part = chat.getByTestId(id);
+  const parts: Locator[] = ['chat-messages-box', 'chat-composer', 'chat-invite-slot'].map((id) =>
+    chat.getByTestId(id),
+  );
+  parts.push(...(await chat.getByTestId('chat-people').locator(':scope > *').all()));
+  for (const part of parts) {
+    const id = (await part.getAttribute('data-testid')) ?? `“${(await part.textContent()) ?? ''}”`;
     await part.scrollIntoViewIfNeeded();
     const problems = await part.evaluate((el) => {
       const out: string[] = [];
