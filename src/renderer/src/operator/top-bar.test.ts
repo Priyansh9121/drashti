@@ -5,6 +5,7 @@ import type { NetworkStatus } from '../../../shared/network';
 import { endWindow, freshWindow } from '../help/fresh-window';
 import {
   COMPACT_HEADER_GAP,
+  GROUP_BUTTON,
   iconClass,
   MAY_SHOW_ICON_ALONE,
   type IconAloneButton,
@@ -48,11 +49,13 @@ const PX = {
   /**
    * Each ghost button with its words; any of them with its icon alone (square). Picture in Picture's (alpha.27): 16 px
    * icon, 6 px gap, 24 px padding and 2 px edge, and its words at 14 px in Noto Sans 500 (114.4 px from the bundled
-   * font's advance widths), rounded up with a pixel to spare.
+   * font's advance widths), rounded up with a pixel to spare. Since alpha.28 (P6, Design A) each of them and Screens
+   * has GROUP_BUTTON's spacing, Audience and Stage's: 4 px gap and 16 px padding, so 10 px narrower each (before:
+   * Simple Mode 134, Picture in Picture 164, Phones 98, Stream 96, Screens 100).
    */
-  words: { simple: 134, pip: 164, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
+  words: { simple: 124, pip: 154, phones: 88, stream: 86 } as Record<IconAloneButton, number>,
   icon: 32,
-  screens: 100,
+  screens: 90,
   /** Audience On and Stage On, each with its dot, and the gap between them. */
   switches: 103 + 2 + 82,
   /** A hairline between the group's parts. */
@@ -128,13 +131,20 @@ describe('the top bar’s words', () => {
     expect(WORDS_FROM.stream.crowded).toBeLessThan(WORDS_FROM.simple.crowded);
   });
 
+  it('with Phones off, every button keeps its words at 1280 px (alpha.28, Design A, P6: Stream, Phones, Picture in Picture, Screens, Audience On, Stage On and Simple Mode, all with words at 1280)', () => {
+    for (const b of MAY_SHOW_ICON_ALONE) expect(WORDS_FROM[b].quiet, b).toBeLessThanOrEqual(1280);
+  });
+
   it('each says its width in whole class names Tailwind finds: its words for screen readers only, and its button square, below it', () => {
     for (const b of MAY_SHOW_ICON_ALONE)
       for (const { crowded } of MODES) {
         const from = String(WORDS_FROM[b][crowded ? 'crowded' : 'quiet']);
         expect(wordsClass(b, crowded)).toBe(`max-[${from}px]:sr-only`);
-        expect(iconClass(b, crowded)).toBe(`max-[${from}px]:w-8 max-[${from}px]:px-0`);
+        // Its sides 0 when square, important over GROUP_BUTTON's (alpha.28, P6).
+        expect(iconClass(b, crowded)).toBe(`${GROUP_BUTTON} max-[${from}px]:w-8 max-[${from}px]:px-0!`);
       }
+    // Audience and Stage's spacing (Button's sm), important over Button's md (alpha.28, P6).
+    expect(GROUP_BUTTON).toBe('px-2! gap-1!');
     // Below 1280 px with Phones on, the network's badge says its count alone, as before.
     expect(WORDS_IF_NARROWER).toBe('max-[1280px]:sr-only');
   });
@@ -207,6 +217,20 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
   afterEach(() => {
     vi.doUnmock('../network/network-store');
     endWindow();
+  });
+
+  it('the group’s buttons with words, Stream, Phones, Picture in Picture, Screens and Simple Mode, have Audience and Stage’s spacing, as the widths above are measured (alpha.28, Design A, P6)', async () => {
+    for (const { crowded, words } of MODES) {
+      const { group } = await topBar(false, crowded);
+      const buttons = [...group.matchAll(/<button\b[^>]*>/gu)].map((m) => m[0]);
+      const switches = buttons.filter((b) => b.includes('role="switch"'));
+      const worded = buttons.filter((b) => !b.includes('role="switch"'));
+      expect(switches, `${words}: Audience and Stage`).toHaveLength(2);
+      expect(worded, `${words}: the others`).toHaveLength(5);
+      for (const b of worded) expect(b, words).toContain(GROUP_BUTTON);
+      // Audience and Stage have it as Button's sm size, not from here.
+      for (const b of switches) expect(b, words).not.toContain(GROUP_BUTTON);
+    }
   });
 
   it('Phones on below 1280 px gives the live states 8 px more with two 12 px outer gaps; the button group’s target sizes and spacing stay as they were', () => {

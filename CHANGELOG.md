@@ -15,6 +15,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Decks: a Fade, Wipe, Split or Zoom with a smooth start or end, and an emphasis that comes back, play on PowerPoint's clock; a deck video slow to start on a screen shows "Starting on the screen …" under LIVE until it plays.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s: a 15 s jump stands still far less.
 - LIVE: each tool's button shows its status, the open one a bar under it; nothing moves as tools start or stop. At 1024 px the bottom bar reads "Picture" and "Thirds", on one line.
+- Top bar: from 1280 px wide every button says its words, Simple Mode too.
 - Playlists: the chosen name has the whole row; Rename and Delete show under the pointer or keyboard. Chat: a message's Delete is always there, faint, brighter under the pointer or keyboard (screen readers read only what is seen).
 - Drashti's lamp, drawn in Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
 - Each window starts with about half the code; a phone's first visit fetches about half as much.

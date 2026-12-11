@@ -18,7 +18,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
-import { COMPACT_HEADER_GAP, iconClass, type IconAloneButton, wordsClass } from './top-bar';
+import { COMPACT_HEADER_GAP, GROUP_BUTTON, iconClass, type IconAloneButton, wordsClass } from './top-bar';
 
 /** A button's words: for screen readers only below the width where the top bar has room for them (top-bar.ts). */
 function Words({
@@ -146,7 +146,7 @@ export function Header({
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. */}
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
-            <Button variant="ghost" icon={Monitor} onClick={onOpenScreens}>
+            <Button variant="ghost" icon={Monitor} onClick={onOpenScreens} className={GROUP_BUTTON}>
               Screens
             </Button>
           </Tooltip>

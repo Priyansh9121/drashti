@@ -29,36 +29,41 @@ export type IconAloneButton = (typeof MAY_SHOW_ICON_ALONE)[number];
  * wider) came into its place (before: Simple Mode 1280 and 1472, Ready? 1184 and 1376, Phones and Stream as then), and
  * again in alpha.27 (ui-top11, the lead's call A) when the ? beside Stream and Phones went to their panels' headers,
  * 44 px narrower, so each comes back sooner (before: Simple Mode 1360 and 1552, Picture in Picture 1248 and 1440,
- * Phones 1120 and 1312, Stream 1056).
+ * Phones 1120 and 1312, Stream 1056); and again in alpha.28 (P6, Design A: every word at 1280 with Phones off) when
+ * the group's buttons took Audience and Stage's spacing (GROUP_BUTTON), 10 px narrower each (before: Simple Mode 1312
+ * and 1504, Picture in Picture 1200 and 1408, Phones 1072 and 1120, Stream 1024 and 1056).
  */
 export const WORDS_FROM: Readonly<
   Record<IconAloneButton, { readonly quiet: number; readonly crowded: number }>
 > = {
-  simple: { quiet: 1312, crowded: 1504 },
-  pip: { quiet: 1200, crowded: 1408 },
-  phones: { quiet: 1072, crowded: 1120 },
-  stream: { quiet: 1024, crowded: 1056 },
+  simple: { quiet: 1264, crowded: 1456 },
+  pip: { quiet: 1168, crowded: 1360 },
+  phones: { quiet: 1040, crowded: 1088 },
+  stream: { quiet: 1024, crowded: 1040 },
 };
 
-/** Each button's class names below its width: its words for screen readers only, and itself square (32 px). */
+/**
+ * Each button's class names below its width: its words for screen readers only, and itself square (32 px), its sides
+ * 0 over GROUP_BUTTON's (important, as that is).
+ */
 const BELOW: Readonly<
   Record<IconAloneButton, Readonly<Record<'quiet' | 'crowded', { words: string; icon: string }>>>
 > = {
   simple: {
-    quiet: { words: 'max-[1312px]:sr-only', icon: 'max-[1312px]:w-8 max-[1312px]:px-0' },
-    crowded: { words: 'max-[1504px]:sr-only', icon: 'max-[1504px]:w-8 max-[1504px]:px-0' },
+    quiet: { words: 'max-[1264px]:sr-only', icon: 'max-[1264px]:w-8 max-[1264px]:px-0!' },
+    crowded: { words: 'max-[1456px]:sr-only', icon: 'max-[1456px]:w-8 max-[1456px]:px-0!' },
   },
   pip: {
-    quiet: { words: 'max-[1200px]:sr-only', icon: 'max-[1200px]:w-8 max-[1200px]:px-0' },
-    crowded: { words: 'max-[1408px]:sr-only', icon: 'max-[1408px]:w-8 max-[1408px]:px-0' },
+    quiet: { words: 'max-[1168px]:sr-only', icon: 'max-[1168px]:w-8 max-[1168px]:px-0!' },
+    crowded: { words: 'max-[1360px]:sr-only', icon: 'max-[1360px]:w-8 max-[1360px]:px-0!' },
   },
   phones: {
-    quiet: { words: 'max-[1072px]:sr-only', icon: 'max-[1072px]:w-8 max-[1072px]:px-0' },
-    crowded: { words: 'max-[1120px]:sr-only', icon: 'max-[1120px]:w-8 max-[1120px]:px-0' },
+    quiet: { words: 'max-[1040px]:sr-only', icon: 'max-[1040px]:w-8 max-[1040px]:px-0!' },
+    crowded: { words: 'max-[1088px]:sr-only', icon: 'max-[1088px]:w-8 max-[1088px]:px-0!' },
   },
   stream: {
-    quiet: { words: 'max-[1024px]:sr-only', icon: 'max-[1024px]:w-8 max-[1024px]:px-0' },
-    crowded: { words: 'max-[1056px]:sr-only', icon: 'max-[1056px]:w-8 max-[1056px]:px-0' },
+    quiet: { words: 'max-[1024px]:sr-only', icon: 'max-[1024px]:w-8 max-[1024px]:px-0!' },
+    crowded: { words: 'max-[1040px]:sr-only', icon: 'max-[1040px]:w-8 max-[1040px]:px-0!' },
   },
 };
 
@@ -66,9 +71,17 @@ const BELOW: Readonly<
 export const wordsClass = (button: IconAloneButton, crowded: boolean): string =>
   BELOW[button][crowded ? 'crowded' : 'quiet'].words;
 
-/** That button, square, the height of the top bar's buttons, below its width. */
+/**
+ * The group's buttons with words (Stream, Phones, Picture in Picture, Screens and Simple Mode; alpha.28, Design A, P6):
+ * 8 px at their sides and 4 px between icon and words, as Audience and Stage beside them have (Button's sm), in place of
+ * Button's md 12 and 6, so every word fits at 1280 px with Phones off. Important, as the md size sets the same
+ * properties; their words keep md's 14 px and their icons 16.
+ */
+export const GROUP_BUTTON = 'px-2! gap-1!';
+
+/** That button in the group: its spacing (GROUP_BUTTON), and below its width square, the height of the bar's buttons. */
 export const iconClass = (button: IconAloneButton, crowded: boolean): string =>
-  BELOW[button][crowded ? 'crowded' : 'quiet'].icon;
+  `${GROUP_BUTTON} ${BELOW[button][crowded ? 'crowded' : 'quiet'].icon}`;
 
 /**
  * Narrower still, below 1280 px with Phones on (Session 51, S2-3's review, kept): the network's badge says its count
