@@ -4,7 +4,7 @@ import { sizeOperatorWindow } from './window-size';
 
 /*
  * alpha.28 (ui29 P4, Direction A): the tools are a grid of named buttons with the open tool's panel under them, and
- * they never show steps; so the line with no tool open ("Choose a tool above.") sits under the tools, 4 to 16 px below
+ * they never show steps; so the line with no tool open ("Choose a tool above.") sits under the tools, 8 ±0.5 px below
  * the grid, at every size from CI's window to full HD. What follows is alpha.27's rule, for the record:
  * The Tools drawer's line with no tool open ("Choose a tool from the icons on the left.") level with the rail's first
  * row (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's audit of rc6: 2 px off
@@ -13,10 +13,10 @@ import { sizeOperatorWindow } from './window-size';
  */
 
 const SIZES = [
-  { width: 1024, height: 645 },
-  { width: 1280, height: 720 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
+  { width: 1024, height: 645, gap: 8 },
+  { width: 1280, height: 720, gap: 8 },
+  { width: 1440, height: 900, gap: 8 },
+  { width: 1920, height: 1080, gap: 8 },
 ] as const;
 
 test("Pro Mode: the empty drawer's line sits just under the tools, which never show steps", async () => {
@@ -60,13 +60,9 @@ test("Pro Mode: the empty drawer's line sits just under the tools, which never s
       expect(got.line, `${where}: the line`).not.toBeNull();
       const gap = (got.line ?? 0) - (got.row ?? 0);
       soft(
-        gap,
-        `${where}: the line ${String(got.line)} under the tools' foot ${String(got.row)}`,
-      ).toBeGreaterThanOrEqual(4);
-      soft(
-        gap,
-        `${where}: the line ${String(got.line)} close under the tools' foot ${String(got.row)}`,
-      ).toBeLessThanOrEqual(16);
+        Math.abs(gap - size.gap),
+        `${where}: the line ${String(got.line)} is ${String(size.gap)} px under the tools' foot ${String(got.row)}`,
+      ).toBeLessThanOrEqual(0.5);
     }
     await test.info().attach('drawer-line.json', {
       body: JSON.stringify(records, null, 2),
