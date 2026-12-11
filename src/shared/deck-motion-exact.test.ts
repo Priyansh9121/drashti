@@ -311,10 +311,10 @@ describe('the owner’s own effects as PowerPoint’s movie of run 7 shows them 
   const one = (more: Partial<DeckEffect>): DeckEffect => effect({ shapeId: '2', ...more });
 
   /** Drashti's pose of the box at `ms`: what shows of it across a grid of its own (u, v), moved and sized. */
-  function pose(drawn: DeckEffect, ms: number) {
-    const frame = deckMotionFrame([drawn], 1, ms, box, screen);
+  function pose(drawn: DeckEffect, ms: number, on = box, size = screen) {
+    const frame = deckMotionFrame([drawn], 1, ms, on, size);
     const steps = 160;
-    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2];
+    const [mx, my] = [on.x + on.width / 2, on.y + on.height / 2];
     let weight = 0;
     let sx = 0;
     let sy = 0;
@@ -324,7 +324,7 @@ describe('the owner’s own effects as PowerPoint’s movie of run 7 shows them 
       for (let j = 0; j < steps; j += 1) {
         const [u, v] = [-1 + (2 * (i + 0.5)) / steps, -1 + (2 * (j + 0.5)) / steps];
         const shows = deckEdgeShows(frame.wipe, u, v);
-        const [x, y] = [(u * box.width) / 2, (v * box.height) / 2];
+        const [x, y] = [(u * on.width) / 2, (v * on.height) / 2];
         weight += shows;
         sx += shows * x;
         sy += shows * y;
@@ -343,9 +343,9 @@ describe('the owner’s own effects as PowerPoint’s movie of run 7 shows them 
     };
   }
 
-  function expectLikePowerPoint(drawn: DeckEffect, samples: readonly Sample[]): void {
+  function expectLikePowerPoint(drawn: DeckEffect, samples: readonly Sample[], on = box): void {
     for (const [ms, cx, cy, w, h, shows] of samples) {
-      const like = pose(drawn, ms);
+      const like = pose(drawn, ms, on);
       const moment = `${String(ms)} ms after the click`;
       expect(Math.hypot(like.cx - cx, like.cy - cy), `${moment}: centre`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(like.w - w), `${moment}: width`).toBeLessThanOrEqual(1);
@@ -412,5 +412,86 @@ describe('the owner’s own effects as PowerPoint’s movie of run 7 shows them 
       [226.7, 160.02, 90.13, 157.33, 94.36, 0.6238],
       [360, 160, 90.14, 159.34, 95.68, 0.9248],
     ]);
+  });
+
+  describe('and of run 8 (the owner’s export, 11 Dec 2026 18:03)', () => {
+    /*
+     * ~/Desktop/import28-ref/to-export/run8-split-morph.mp4, measured frame by frame by this chat the same way (decoded as
+     * BT.709, as PowerPoint wrote it): a red box 96 × 57.6 at (112, 61.2) of the 320 × 180 slide, each effect 400 ms after
+     * its slide starts (the click fits at +397 to +410 ms). Samples are the movie's own frames, as measured.
+     */
+    const run8 = { x: 112, y: 61.2, width: 96, height: 57.6 };
+
+    it('wipes out from the bottom and from the left: the side its filter names hidden first, evenly, soft-edged', () => {
+      // Slide 10, wipe(down) "From Bottom", and slide 11, wipe(left) "From Left": 1 s, no easing. Every frame of both
+      // (28 each) is within 0.12 px (centre), 0.27 px (size) and 0.2 % (shows) of Drashti's.
+      const exit = (direction: 'down' | 'left') =>
+        one({ kind: 'wipe', phase: 'out', direction, durationMs: 1000 });
+      expectLikePowerPoint(
+        exit('down'),
+        [
+          [64, 160, 89.6, 96, 56.66, 0.9808],
+          [195.7, 160, 85.73, 96, 49.1, 0.8453],
+          [460.7, 160, 77.13, 95.99, 32.01, 0.5458],
+          [690.7, 160, 69.61, 96, 17.25, 0.2825],
+          [855.7, 160, 64.51, 95.99, 7.67, 0.0948],
+        ],
+        run8,
+      );
+      expectLikePowerPoint(
+        exit('left'),
+        [
+          [64.3, 160.9, 90.13, 94.3, 57.67, 0.9805],
+          [196, 167.27, 90.13, 81.84, 57.66, 0.8465],
+          [459.3, 181.65, 90.14, 53.26, 57.66, 0.5458],
+          [691, 194.14, 90.14, 28.73, 57.66, 0.2831],
+          [856, 202.53, 90.17, 13.06, 57.6, 0.0954],
+        ],
+        run8,
+      );
+    });
+
+    it('turns the Pulse’s words to its colour and back on the Pulse’s own clock', () => {
+      // Slide 9: the owner's Pulse (deck13's own XML) on a box with white words. The words' colour each frame, as a share
+      // of the way to FFE3B0: summed over the words, whose mix with the red keeps (B − red) / (G − red) at their own
+      // colour's, so their edges and growth do not count. Its peak in the movie is 94 % of FFE3B0 as decoded, within the
+      // codec's colour (white itself decodes 1.3 % off), so shares are of that peak; H.264's colour on 40 pt words moves
+      // each frame by up to 0.1 of a share.
+      const pulse = one({
+        kind: 'grow-shrink',
+        phase: 'emphasis',
+        scale: 1.03,
+        color: 'FFE3B0',
+        autoReverse: true,
+        durationMs: 600,
+        decel: 0.5,
+      });
+      const movie: readonly (readonly [ms: number, share: number])[] = [
+        [18.8, 0.09],
+        [52.2, 0.225],
+        [85.5, 0.335],
+        [118.8, 0.486],
+        [152.2, 0.773],
+        [183.8, 0.842],
+        [217.2, 0.94],
+        [250.5, 0.947],
+        [283.8, 0.962],
+        [317.2, 0.959],
+        [348.8, 0.955],
+        [382.2, 0.909],
+        [415.5, 0.884],
+        [448.8, 0.692],
+        [482.2, 0.544],
+        [513.8, 0.382],
+        [547.2, 0.248],
+        [580.5, 0.022],
+        [613.8, 0.01],
+      ];
+      for (const [ms, share] of movie)
+        expect(
+          Math.abs((deckMotionFrame([pulse], 1, ms, run8, screen).color?.share ?? 0) - share),
+          `${String(ms)} ms after the click`,
+        ).toBeLessThanOrEqual(0.1);
+    });
   });
 });
