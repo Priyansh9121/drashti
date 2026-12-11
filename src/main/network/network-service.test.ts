@@ -689,6 +689,27 @@ describe('the network in the main process', () => {
       expect(REMOTE_COMMANDS as readonly string[]).toContain(type);
   });
 
+  // alpha.28 security review: a box's layout (alpha.28, P10) is setPipLayout's to choose, which no Remote sends
+  // (REMOTE_COMMANDS; phones 'never'); showPip may name one too, so from a Remote it may not.
+  it('refuses the paired controller and an OSC sender a layout for the box, by showPip as by setPipLayout (alpha.28 security review)', () => {
+    const { service, commands } = setup();
+    const send = (args: Record<string, unknown>) => fromController(service, 'command', args);
+    for (const args of [
+      { type: 'showPip', source: { kind: 'slides' }, layoutId: 'placeholder-layout' },
+      { type: 'showPip', source: { kind: 'input', inputId: 'in-1' }, layoutId: 'placeholder-layout' },
+      { type: 'setPipLayout', layoutId: 'placeholder-layout' },
+    ])
+      expect(send(args), JSON.stringify(args)).toEqual({
+        status: 403,
+        body: { ok: false, message: 'A Remote device cannot do that.' },
+      });
+    expect(commands).toEqual([]);
+    // Without one, the box comes up as before, in the layout the computer has chosen.
+    expect(send({ type: 'showPip', source: { kind: 'slides' } }).status).toBe(200);
+    expect(commands).toEqual([{ type: 'showPip', source: { kind: 'slides' } }]);
+    expect(REMOTE_COMMANDS as readonly string[]).not.toContain('setPipLayout');
+  });
+
   it('refuses a Remote the time bar under LIVE (QA23-PHONE-1: no video access); the paired controller moves, pauses and plays on what plays, as the time bar does (Session 54)', () => {
     const { service, commands } = setup();
     const remote = service.pairForCheck('remote', 'Placeholder phone').id;
