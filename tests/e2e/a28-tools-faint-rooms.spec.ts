@@ -1,7 +1,8 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * The running tools' empty rooms (alpha.28, the owner on 10 Dec): the rooms stay fixed, so nothing moves under the
@@ -49,9 +50,12 @@ const rooms = (win: Page) =>
     });
   });
 
-/** The rooms once the column has its width for this window (two reads alike, a frame apart). */
-async function settledRooms(win: Page, width: number) {
-  await win.setViewportSize({ width, height: 800 });
+/**
+ * The rooms once the column has its width for this window: the columns laid out for it (sizeOperatorWindow; CI's Mac
+ * brought the resize event late, and run 270 read 1280's rooms in 1024's live column), then two reads alike.
+ */
+async function settledRooms(app: ElectronApplication, win: Page, width: number) {
+  await sizeOperatorWindow(app, win, { width, height: 800 });
   let last = '';
   await expect
     .poll(async () => {
@@ -75,7 +79,7 @@ test('a tool running: every empty room shows its icon, faint, inert and unread; 
     // Nothing running: "Nothing running" over empty rooms, no faint icon behind it.
     const before = new Map<number, Awaited<ReturnType<typeof rooms>>>();
     for (const width of WIDTHS) {
-      const now = await settledRooms(win, width);
+      const now = await settledRooms(app, win, width);
       expect(now.length, `${String(width)}: the rooms`).toBe(10);
       expect(
         now.filter((r) => r.pill || r.faint !== null),
@@ -99,7 +103,7 @@ test('a tool running: every empty room shows its icon, faint, inert and unread; 
 
     for (const width of WIDTHS) {
       const at = `${String(width)} px`;
-      const now = await settledRooms(win, width);
+      const now = await settledRooms(app, win, width);
       // No room moved or changed its size as the timer started.
       expect(
         now.map((r) => ({ id: r.id, box: r.box })),

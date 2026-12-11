@@ -55,6 +55,10 @@ test('a chat message’s Delete is always there, faint, at 3:1 in Black, White a
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
+    // Black first, whatever the computer's own appearance: CI's computers are light, so a Drashti there follows them
+    // into White (ci.yml; only its Black job and a dark Mac start in Black), and the White step below compares the two.
+    await chooseMenuItem(app, 'appearance-black');
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 'black');
     const { port } = await networkOn(win);
     const token = await pairToken(win, port, 'remote', 'Placeholder phone');
     expect(

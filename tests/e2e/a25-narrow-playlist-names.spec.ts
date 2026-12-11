@@ -118,11 +118,15 @@ async function pointerAway(win: Page): Promise<void> {
   await win.mouse.move(Math.round(middle.x + middle.width / 2), Math.round(middle.y + middle.height / 2));
 }
 
-/** The folder open, so the rows in it are drawn (choosing it with the pointer folds it). */
+/**
+ * The folder open, so the rows in it are drawn (choosing it with the pointer folds it). The pointer on its name's first
+ * letters, as everyRow's: chosen (everyRow's last row), with the pointer away, the middle of its name can lie where its
+ * see-through Rename comes (since alpha.28), as it did on CI's 1024-wide windows beside a drawn scrollbar (run 270).
+ */
 async function folderOpen(win: Page, ids: Ids): Promise<void> {
   const folder = rowOf(win, ids.folder);
   if ((await folder.getAttribute('aria-expanded')) === 'false')
-    await folder.getByTestId('playlist-node-name').click();
+    await folder.getByTestId('playlist-node-name').click({ position: { x: 4, y: 4 } });
   await expect(folder).toHaveAttribute('aria-expanded', 'true');
 }
 
