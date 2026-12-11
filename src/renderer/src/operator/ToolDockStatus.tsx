@@ -8,24 +8,27 @@ import { useMidi } from '../midi/midi-store';
 import { useOsc } from '../osc/osc-store';
 import { cx } from '../ui/cx';
 import { AlertTriangle, Clock, Pause, Play } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
 import { useVideoInputs } from '../video-inputs/video-inputs-store';
-import { TOOL_BY_ID } from './live-tools';
 import { TOOL_IDS, type ToolId } from './tool-dock-state';
 import type {
   ToolDockStatus as ToolStatus,
   ToolDockStatusTone,
   ToolDockStatusFacts,
 } from './tool-dock-status';
-import { projectToolStatuses } from './tool-dock-status';
+import { projectToolStatuses, statusWords } from './tool-dock-status';
 import { toolStatusSaid, type ToolStatusReading, type ToolStatusSaid } from './tool-status-said';
 
 const TONE_ICON = { running: Play, paused: Pause, pending: Clock, attention: AlertTriangle };
-const TONE_CLASS: Record<ToolDockStatusTone, string> = {
-  running: 'border-live bg-live text-white',
-  paused: 'border-field bg-panel-2 text-fg',
-  pending: 'border-field bg-panel-2 text-fg',
-  attention: 'border-warning bg-warning-bg text-warning-fg',
+/**
+ * A status's tone, drawn by its icon in the tool's button (alpha.28, ui29 P4c): running lit as LIVE's dots are,
+ * attention in the warning colour, paused and pending quiet. Each a mark of 3:1 or more on the live column and on the
+ * open button in every built-in appearance (tool-dock-status.test.ts); the words beside it stay the quiet words' colour.
+ */
+export const TONE_MARK: Record<ToolDockStatusTone, string> = {
+  running: 'text-live-edge',
+  paused: 'text-muted',
+  pending: 'text-muted',
+  attention: 'text-warning',
 };
 
 /** Closed audio facts from the same engine representation used by the existing time bar. */
@@ -115,145 +118,85 @@ function useToolStatusSaid(now: ToolStatusReading, read: boolean): (ToolStatusSa
   return heard.said;
 }
 
-/** "Nothing running": over the line's empty rooms, out of the flow, so the line's height is its rooms' alone. */
-export const IDLE_LINE =
-  'pointer-events-none absolute inset-0 flex items-center justify-center text-2xs text-muted';
-
 /**
- * An empty room's icon while a tool runs (alpha.28, the owner on 10 Dec: the lit pills had floated alone at 1280 and
- * 1920 px): the room's own tool, faint, so the line reads as one row of places with the running ones lit. The quietest
- * words' colour at half strength: 2:1 to under 3:1 on the live column in every appearance (tool-dock-status.test.ts),
- * so it is seen as a place but never taken for a control (a control's edge is 3:1 or more). In forced colours the
- * system's colour for what cannot be used, whole (as a disabled button's). No control: its room's place is unseen by
- * screen readers and inert, with no tooltip, so nothing a pointer, Tab or a screen reader meets changes.
+ * The tools' statuses for this render: the ones given (a test's), or the window's own from its drawing stores. The
+ * Tools grid shows each in its own button (ToolRail) and the status region says their changes (ToolStatusRegion).
  */
-export const FAINT_ICON =
-  'shrink-0 text-faint opacity-50 forced-colors:text-[GrayText] forced-colors:opacity-100';
-
-/**
- * The tool's icon beside a count only where both fit (icon 12, gap 2, edges 2): a two-figure count from 30 px, Chat's
- * 99+ from 38 px. A one-figure count and a tone's icon fit in the least room.
- */
-export function iconFits(badge: string | undefined): string {
-  if (badge === undefined || badge.length < 2) return '';
-  return badge.length === 2 ? '@max-[1.875rem]/status-room:hidden' : '@max-[2.375rem]/status-room:hidden';
+export function useToolStatuses(
+  eligible: readonly ToolId[],
+  statuses?: readonly ToolStatus[],
+): readonly ToolStatus[] {
+  const canonical = useCanonicalToolStatuses(eligible);
+  return statuses ?? canonical;
 }
 
 /**
- * Fixed rooms keep one tool's status changes from moving any other status target. Selection only opens its body.
- * On one line at every width of the live column (alpha.27, the owner's review of 8 Dec, item 1: an empty box under the
- * Audio and Video sliders): each room is an even share of the line, 40 px at most, so Pro Mode's ten fit the column at
- * its least (about 26 px each in its 275 to 300 px). Until then each was 40 px, and the ten wrapped to a second line of
- * empty rooms (26 px more) in the column at its first width and less. A room's width follows the column's only, never
- * a status, so a status coming or going still moves no other. A count drops the tool's icon in a room too narrow for
- * both (iconFits); the button's name says both.
- *
- * While no tool runs, the line says so, quietly (alpha.27, the lead on ui-live11's audit, item 7: a blank 24 px line
- * above the Tools box): "Nothing running", muted, in the middle of the line, over its empty rooms and out of the flow,
- * so the line is exactly as tall with it as with a running tool's status, and nothing moves as a tool starts or stops.
- * Outside the live region: nothing is said as it comes and goes.
- *
- * While a tool runs, each empty room shows its own tool's icon, faint (alpha.28, the owner on 10 Dec; FAINT_ICON),
- * so the lit rooms read as one row; the rooms keep their size and place, so a tool starting or stopping still moves
- * nothing. While none runs the rooms stay empty under "Nothing running", whose words would stand over the icons.
+ * A running tool's status in its own button (alpha.28, ui29 P4c, in place of alpha.27's separate line of rooms above the
+ * tools): its tone's icon, Chat's count, and from 1360 px wide (one tool a row) its words, which give way first in a
+ * narrow button, truncated, the tool's name after them. Two a row the words do not fit beside a name (measured at
+ * 0f613fd01, the column at its default 380 px: buttons 156-164 px, 26 px left after Picture in Picture's name, 37 after
+ * MIDI's, 50 after Lower Thirds'; the icon takes 20 of it, and the words are 36-113 px, "1 running" 52), and a second
+ * line would make each of the six rows 12 px taller, so the icon and count stand for them there, as the old line's rooms
+ * did; one a row, 194 px or more are left. The button's tip and description hold the whole words at every width. One
+ * line, never a second: a status coming or going changes no button's size and moves nothing. Unseen by
+ * screen readers: the button's name is the tool's, its description the status, and the status region says changes.
  */
-export function ToolDockStatus({
+export function ToolStatusMark({ status }: { status: ToolStatus }) {
+  const ToneIcon = TONE_ICON[status.tone];
+  const privatePart = status.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
+  return (
+    <span
+      aria-hidden="true"
+      data-testid={`tool-status-${status.toolId}`}
+      data-tool-status={status.tone}
+      className="ml-auto flex shrink-[100] items-center gap-1 pl-1 text-2xs font-medium text-muted tabular-nums"
+      {...privatePart}
+    >
+      <ToneIcon size={12} aria-hidden="true" className={cx('shrink-0', TONE_MARK[status.tone])} />
+      {status.badge !== undefined && (
+        <span data-tool-status-badge="" className="shrink-0 leading-none min-[1360px]:hidden">
+          {status.badge}
+        </span>
+      )}
+      <span data-tool-status-words="" className="hidden min-w-0 truncate min-[1360px]:inline">
+        {statusWords(status)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The status region: each change of the tools' statuses said once, politely (WCAG 4.1.3), as the marks change only
+ * what a button shows and its description, and a closed tool's body is hidden. Nothing as they first draw or as the
+ * window first reads the show (`read`), and nothing as a render repeats them; each saying is a new node, so the same
+ * words said again are heard again. Outside the Tools toolbar (ARIA allows only its items in it), and in no button.
+ */
+export function ToolStatusRegion({
   statuses,
   eligible,
-  onSelect,
 }: {
   statuses?: readonly ToolStatus[];
   eligible: readonly ToolId[];
-  onSelect: (id: ToolId) => void;
 }) {
-  const canonicalStatuses = useCanonicalToolStatuses(eligible);
+  const resolved = useToolStatuses(eligible, statuses);
   const engineRead = useEngine((s) => s.state !== null);
   const allowed = new Set(eligible);
   const rooms = TOOL_IDS.filter((id) => id !== 'qr-code' && allowed.has(id));
-  const byTool = new Map<ToolId, ToolStatus>(
-    (statuses ?? canonicalStatuses).map((status) => [status.toolId, status]),
-  );
+  const byTool = new Map<ToolId, ToolStatus>(resolved.map((status) => [status.toolId, status]));
   const said = useToolStatusSaid(
     { rooms, statuses: rooms.flatMap((id) => byTool.get(id) ?? []) },
     statuses !== undefined || engineRead,
   );
-  if (rooms.length === 0) return null;
-  const running = rooms.some((id) => byTool.has(id));
   return (
-    <div
-      role="group"
-      aria-label="Running tools"
-      data-testid="tool-dock-status"
-      data-space-next=""
-      className="relative flex shrink-0 gap-0.5"
+    <span
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="tool-status-said"
+      className="sr-only"
+      {...(said?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {})}
     >
-      {rooms.map((id) => {
-        const status = byTool.get(id);
-        const privateStatus = id === 'chat' || status?.private === true;
-        const privatePart = privateStatus ? { [REPORT_PRIVATE_ATTR]: '' } : {};
-        const Icon = TOOL_BY_ID[id].icon;
-        const ToneIcon = status ? TONE_ICON[status.tone] : null;
-        return (
-          <span
-            key={id}
-            data-tool-status-room={id}
-            data-testid={`tool-status-room-${id}`}
-            className="@container/status-room inline-flex h-[24px] max-w-[40px] min-w-0 flex-1 items-center justify-center"
-            {...privatePart}
-          >
-            {status ? (
-              <Tooltip content={<span {...privatePart}>{status.label}</span>} describes={false}>
-                {/* The room's whole width (100cqw: the room is its container), through the tooltip's own box. */}
-                <button
-                  type="button"
-                  aria-label={status.label}
-                  data-testid={`tool-status-${id}`}
-                  data-tool-status={status.tone}
-                  className={cx(
-                    'inline-flex h-[24px] w-[100cqw] items-center justify-center gap-0.5 rounded-sm border text-[11px] font-medium tabular-nums hover:brightness-110',
-                    TONE_CLASS[status.tone],
-                  )}
-                  onClick={() => onSelect(id)}
-                  {...privatePart}
-                >
-                  <Icon size={12} aria-hidden="true" className={cx('shrink-0', iconFits(status.badge))} />
-                  {status.badge !== undefined ? (
-                    <span aria-hidden="true" className="shrink-0 leading-none">
-                      {status.badge}
-                    </span>
-                  ) : (
-                    ToneIcon && <ToneIcon size={10} aria-hidden="true" className="shrink-0" />
-                  )}
-                </button>
-              </Tooltip>
-            ) : (
-              // Unseen by screen readers and inert either way; while a tool runs, its tool's icon, faint (FAINT_ICON).
-              <span
-                aria-hidden="true"
-                inert
-                data-tool-status-faint={running ? '' : undefined}
-                className="flex h-[24px] w-full items-center justify-center"
-              >
-                {running && <Icon size={12} aria-hidden="true" className={FAINT_ICON} />}
-              </span>
-            )}
-          </span>
-        );
-      })}
-      {!running && (
-        <p data-testid="tool-dock-idle" className={IDLE_LINE}>
-          Nothing running
-        </p>
-      )}
-      <span
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-        {...(said?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {})}
-      >
-        {said && <span key={said.n}>{said.text}</span>}
-      </span>
-    </div>
+      {said && <span key={said.n}>{said.text}</span>}
+    </span>
   );
 }

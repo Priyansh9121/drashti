@@ -438,13 +438,6 @@
     color: var(--color-fg);
   }
   /*
-   * The running tools' line (ToolDockStatus) is no section: only its lit rooms are drawn, on the column (alpha.27, the
-   * owner's review of 8 Dec, item 1: drawn as a row, it was an empty box under the sliders while nothing ran).
-   */
-  :root[data-window-look='depth'] [data-testid='live-rest'] > div > [data-testid='tool-dock-status'] {
-    background-color: transparent;
-  }
-  /*
    * A pill on a dark section's row (the alpha.25 list's item 10): the row is a 3 % lift of its column, so the column's
    * pill (panel-3) all but went on it (1.06:1 at rest, 1.00:1 pressed). On the row it is a 3 % lift of panel-3 at rest
    * (1.14:1 off the row, the side column's own step: REC's words at 4.5:1 on it cap it there), pressed it sinks to the

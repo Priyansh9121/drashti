@@ -1,21 +1,26 @@
 import { useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
+import type { ToolDockStatus } from './tool-dock-status';
 import { TOOL_BY_ID } from './live-tools';
+import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
 
 /*
  * The Tools under LIVE (alpha.28, Direction A, ui29 P4): named buttons in a grid, 2 a row below 1360 px wide and 1 a
  * row above, one toolbar with one Tab stop (roving, the arrow keys, Home and End). They never scroll on their own: the
  * dock's one box holds them and the open tool's panel (ToolDock), so alpha.27's rail steps went with the icon rail
- * (P4d, the owner's yes of 10 Dec).
+ * (P4d, the owner's yes of 10 Dec). Each shows its own status (P4c, ToolStatusMark), where alpha.27's line of rooms
+ * above the tools showed it.
  */
 
 export function ToolRail({
   eligible,
   selected,
+  statuses,
   roving,
   bodyId,
   onFocusTool,
@@ -24,6 +29,8 @@ export function ToolRail({
 }: {
   eligible: readonly ToolId[];
   selected: ToolId | null;
+  /** What runs, if given (a test's); else the window's own, read here so only the tools redraw as it changes. */
+  statuses?: readonly ToolDockStatus[];
   roving: ToolId;
   bodyId: (id: ToolId) => string;
   onFocusTool: (id: ToolId) => void;
@@ -31,6 +38,10 @@ export function ToolRail({
   registerTrigger: (id: ToolId, node: HTMLButtonElement | null) => void;
 }) {
   const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
+  // Each running tool's status, shown in its own button (alpha.28, ui29 P4c), read here and not in the dock, so a change
+  // of what runs redraws the tools alone, never the open tool's body (as alpha.27's line of rooms did).
+  const running = useToolStatuses(eligible, statuses);
+  const byTool = new Map(running.map((status) => [status.toolId, status]));
   // A tool reached by the keys comes into view in the dock's box (the only one that scrolls round it).
   const reveal = (button: HTMLButtonElement) => {
     button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -71,12 +82,25 @@ export function ToolRail({
       {eligible.map((id) => {
         const tool = TOOL_BY_ID[id];
         const open = selected === id;
-        // Its tip says what pressing it does, as the icon rail's did; hidden from the accessibility tree (its name is
-        // the tool's name, its state aria-expanded).
+        const status = byTool.get(id);
+        const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
+        const statusId = `${bodyId(id)}-status`;
+        const press = `${open ? 'Close' : 'Open'} ${tool.name} tool`;
+        // Its tip says what pressing it does, as the icon rail's did, after a running tool's whole status (its words
+        // shown in the button only one a row); hidden from the accessibility tree (its name is the tool's name, its
+        // state aria-expanded, its description the status).
         return (
           <Tooltip
             key={id}
-            content={`${open ? 'Close' : 'Open'} ${tool.name} tool`}
+            content={
+              status ? (
+                <span {...privatePart}>
+                  {status.label}. {press}
+                </span>
+              ) : (
+                press
+              )
+            }
             side="top"
             describes={false}
           >
@@ -85,10 +109,11 @@ export function ToolRail({
               aria-label={tool.name}
               size="sm"
               variant={open ? 'secondary' : 'ghost'}
-              className="w-full min-w-0 justify-start"
+              className="relative w-full min-w-0 justify-start"
               data-testid={`tool-rail-${id}`}
               aria-expanded={open}
               aria-controls={open ? bodyId(id) : undefined}
+              aria-describedby={status ? statusId : undefined}
               tabIndex={roving === id ? 0 : -1}
               ref={(node) => {
                 if (node) triggers.current.set(id, node);
@@ -102,6 +127,24 @@ export function ToolRail({
               onClick={() => onSelect(id)}
             >
               <span className="min-w-0 truncate">{tool.name}</span>
+              {status && (
+                <>
+                  <ToolStatusMark status={status} />
+                  <span id={statusId} hidden {...privatePart}>
+                    {status.label}
+                  </span>
+                </>
+              )}
+              {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies under the grid, outside the
+                  toolbar (ARIA allows only its items in it), so the open button draws the tie, a bar along its bottom
+                  edge, inside its border. A box of its own, not a shadow, so forced colours draw it too (Highlight). */}
+              {open && (
+                <span
+                  aria-hidden="true"
+                  data-tool-open-bar=""
+                  className="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-accent forced-colors:bg-[Highlight]"
+                />
+              )}
             </Button>
           </Tooltip>
         );

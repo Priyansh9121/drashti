@@ -156,4 +156,4 @@ While you practise a playlist, **Picture in Picture** opens Picture in Pictureâ€
 
 ![OSC controlâ€¦: the port, the allowed senders and whether it listens](../screenshots/manual-osc.png)
 
-A screen reader hears changes in Running tools; a tooltip stays open while the pointer is over its words.
+A running tool shows what it is doing in its own button, and a screen reader hears each change; a tooltip stays open while the pointer is over its words.

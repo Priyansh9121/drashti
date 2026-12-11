@@ -195,9 +195,11 @@ test('a phone’s message: counted on the folded heading, named above it on the 
     body: { text: 'Placeholder from a phone' },
   });
   expect(sent.status).toBe(200);
+  // The count in Chat's own button (alpha.28, ui29 P4c): its mark seen, its words the button's description.
   const unread = win.getByTestId('tool-status-chat');
   await expect(unread).toBeVisible();
-  await expect(unread).toHaveAccessibleName('Chat: 1 new message');
+  await expect(unread).toHaveAttribute('data-tool-status', 'attention');
+  await expect(toggle(win)).toHaveAccessibleDescription('Chat: 1 new message');
   await expect(toggle(win)).toHaveAccessibleName('Chat');
 
   // Opened: named above, on the left; the count goes.

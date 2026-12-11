@@ -1,14 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { canonicalAudioFacts, iconFits, IDLE_LINE, ToolDockStatus as StatusRooms } from './ToolDockStatus';
+import { canonicalAudioFacts, TONE_MARK } from './ToolDockStatus';
+import { ToolRail } from './ToolRail';
 import { initialEngineState } from '../../../shared/engine/state';
 import { BUILT_IN } from '../../../shared/appearance/appearances';
-import { contrastRatio, over } from '../../../shared/contrast';
+import { contrastRatio } from '../../../shared/contrast';
 import { TOOL_BY_ID } from './live-tools';
 import { TOOL_IDS, type ToolId } from './tool-dock-state';
 import type { ToolDockStatus, ToolDockStatusFacts } from './tool-dock-status';
-import { emptyToolDockFacts, projectToolStatuses } from './tool-dock-status';
+import { emptyToolDockFacts, projectToolStatuses, statusWords } from './tool-dock-status';
 
 /*
  * Canonical running facts only: the production wiring remains a separate claim. These tests do not start a tool,
@@ -294,118 +295,151 @@ describe('tool status facts without content or commands', () => {
   });
 });
 
-describe('fixed tool status rooms', () => {
-  const markup = (statuses: readonly ToolDockStatus[]) =>
-    renderToStaticMarkup(
-      createElement(StatusRooms, { statuses, eligible: TOOL_IDS, onSelect: () => undefined }),
-    );
-  const rooms = (html: string) =>
-    [...html.matchAll(/data-tool-status-room="([^"]+)"/gu)].map((match) => match[1]);
-
-  it('keeps the same ordered rooms with no activity and with every running-capable tool active', () => {
-    const inactive = markup([]);
-    const active = markup(projectToolStatuses(allRunningFacts()));
-    const expected = TOOL_IDS.filter((id) => id !== 'qr-code');
-    expect(rooms(inactive)).toEqual(expected);
-    expect(rooms(active)).toEqual(expected);
-    expect(inactive).not.toContain('<button');
-    expect(active.match(/<button\b/gu)).toHaveLength(expected.length);
-    expect(active).not.toContain('tool-status-qr-code');
-    // These are rendering contracts, not a claim that native geometry has been measured: each room an even share of
-    // one line, 40 px at most (alpha.27, the owner's review of 8 Dec, item 1), with or without a status.
-    const fixedRoom =
-      /class="@container\/status-room inline-flex h-\[24px\] max-w-\[40px\] min-w-0 flex-1 items-center justify-center"/gu;
-    expect(inactive.match(fixedRoom)).toHaveLength(expected.length);
-    expect(active.match(fixedRoom)).toHaveLength(expected.length);
-  });
-
-  it('names Chat with the complete unread count, shows only its short badge, and masks the actual target', () => {
-    const html = markup(projectToolStatuses(allRunningFacts()));
-    const button = /<button[^>]*data-testid="tool-status-chat"[^>]*>/u.exec(html)?.[0];
-    expect(button).toContain('aria-label="Chat: 130 new messages"');
-    expect(button).toContain('data-report-private=""');
-    expect(html).toContain('>99+</span>');
-    expect(html).toContain('data-space-next=""');
-  });
-
-  it('reserves only eligible non-QR rooms and never renders a status from an unavailable tool', () => {
-    const html = renderToStaticMarkup(
-      createElement(StatusRooms, {
-        statuses: projectToolStatuses(allRunningFacts()),
-        eligible: ['chat', 'audio', 'qr-code', 'chat'],
-        onSelect: () => undefined,
-      }),
-    );
-    expect(rooms(html)).toEqual(['audio', 'chat']);
-    expect(html.match(/<button\b/gu)).toHaveLength(2);
-    expect(html).not.toContain('tool-status-osc');
-  });
-});
-
-describe("the running tools on one line (alpha.27, the owner's review of 8 Dec, item 1)", () => {
-  const html = renderToStaticMarkup(
-    createElement(StatusRooms, {
-      statuses: projectToolStatuses(allRunningFacts()),
-      eligible: TOOL_IDS,
+/*
+ * alpha.28 (ui29 P4c, Direction A): each tool shows its own status in its button, in place of alpha.27's line of rooms
+ * above the tools (its fixed rooms, "Nothing running" and the faint icons went with it). What the line's tests held
+ * holds here of the buttons: every eligible tool keeps its one place whatever runs; a status never wraps or changes a
+ * button's size; Chat's count is short and masked; nothing a pointer, Tab or a screen reader meets is added.
+ */
+const drawRail = (statuses: readonly ToolDockStatus[], eligible: readonly ToolId[] = TOOL_IDS) =>
+  renderToStaticMarkup(
+    createElement(ToolRail, {
+      eligible,
+      selected: null,
+      statuses,
+      roving: eligible[0] ?? 'audio',
+      bodyId: (id: ToolId) => `body-${id}`,
+      onFocusTool: () => undefined,
       onSelect: () => undefined,
+      registerTrigger: () => undefined,
     }),
   );
-  const rowClass = /<div[^>]*data-testid="tool-dock-status"[^>]*>/u.exec(html)?.[0] ?? '';
+/** Each tool's button, whole, by its testid. */
+const buttonsOf = (html: string) =>
+  new Map(
+    [...html.matchAll(/<button[^>]*data-testid="tool-rail-([^"]+)"[^>]*>.*?<\/button>/gsu)].map(
+      (m) => [m[1] as ToolId, m[0]] as const,
+    ),
+  );
+const openTag = (html: string) => /^<button[^>]*>/u.exec(html)?.[0] ?? '';
+/** A mark's own markup: its outer span, to the end of its words. */
+const markOf = (html: string, id: ToolId) =>
+  new RegExp(
+    `<span[^>]*data-testid="tool-status-${id}"[^>]*>.*?data-tool-status-words=""[^>]*>[^<]*</span></span>`,
+    'su',
+  ).exec(html)?.[0] ?? '';
 
-  it('never wraps: a second line of empty rooms was the empty box under the sliders', () => {
-    // relative since alpha.27 (ui-live11, item 7): the place "Nothing running" is laid over, out of the flow.
-    expect(rowClass).toContain('class="relative flex shrink-0 gap-0.5"');
-    expect(rowClass).not.toContain('flex-wrap');
+describe("each tool's status in its own button (alpha.28, ui29 P4c)", () => {
+  const running = projectToolStatuses(allRunningFacts());
+
+  it("shows the status's words without the tool's name beside them, the same words it says", () => {
+    expect(running.map((status) => [status.toolId, statusWords(status)])).toEqual([
+      ['audio', 'Music playing'],
+      ['stage', 'Message shown'],
+      ['messages', '2 messages shown'],
+      ['chat', '130 new messages'],
+      ['timers', '2 running'],
+      ['lower-thirds', 'Shown'],
+      ['video-inputs', 'On the audience'],
+      ['picture-in-picture', 'Shown'],
+      ['midi', 'Connected'],
+      ['osc', 'Listening'],
+    ]);
+    // Every label is the tool's own name, then the words: so the words are its label, and nothing is lost.
+    for (const status of running) {
+      const words = statusWords(status);
+      expect(status.label).toBe(
+        `${TOOL_BY_ID[status.toolId].name}: ${words.charAt(0).toLowerCase()}${words.slice(1)}`,
+      );
+    }
   });
 
-  it('says "Nothing running", quietly, while nothing runs, as tall as with a running tool, and never out loud', () => {
-    const idle = renderToStaticMarkup(
-      createElement(StatusRooms, { statuses: [], eligible: TOOL_IDS, onSelect: () => undefined }),
+  it('keeps every eligible tool its one button, in order, whatever runs: nothing comes, goes or is added', () => {
+    const idle = buttonsOf(drawRail([]));
+    const busy = buttonsOf(drawRail(running));
+    expect([...idle.keys()]).toEqual([...TOOL_IDS]);
+    expect([...busy.keys()]).toEqual([...TOOL_IDS]);
+    // The same button, its name the tool's, whatever runs: one control a tool, and no other.
+    for (const id of TOOL_IDS) {
+      expect(openTag(idle.get(id) ?? ''), id).toContain(`aria-label="${TOOL_BY_ID[id].name}"`);
+      expect(openTag(busy.get(id) ?? ''), id).toContain(`aria-label="${TOOL_BY_ID[id].name}"`);
+      expect((busy.get(id) ?? '').match(/<button\b/gu), id).toHaveLength(1);
+    }
+    expect(drawRail(running).match(/<button\b/gu)).toHaveLength(TOOL_IDS.length);
+    expect(drawRail([])).not.toContain('tool-status-');
+  });
+
+  it("holds a running tool's mark in its button, unseen by screen readers; its description the whole status", () => {
+    const busy = buttonsOf(drawRail(running));
+    for (const status of running) {
+      const button = busy.get(status.toolId) ?? '';
+      const id = `body-${status.toolId}-status`;
+      expect(openTag(button), status.toolId).toContain(`aria-describedby="${id}"`);
+      expect(button, status.toolId).toMatch(
+        new RegExp(`<span id="${id}" hidden=""[^>]*>${status.label}</span>`, 'u'),
+      );
+      const mark = markOf(button, status.toolId);
+      expect(mark, status.toolId).toContain('aria-hidden="true"');
+      expect(mark, status.toolId).toContain(`data-tool-status="${status.tone}"`);
+      expect(mark, status.toolId).toContain(`>${statusWords(status)}</span>`);
+    }
+    // QR code never runs: its button holds no mark and names no description.
+    const qr = busy.get('qr-code') ?? '';
+    expect(qr).not.toContain('tool-status-');
+    expect(openTag(qr)).not.toContain('aria-describedby');
+  });
+
+  it("masks Chat's mark and description, shows its short count two a row and its words one a row", () => {
+    const chat = buttonsOf(drawRail(running)).get('chat') ?? '';
+    const mark = markOf(chat, 'chat');
+    expect(/<span[^>]*data-testid="tool-status-chat"[^>]*>/u.exec(mark)?.[0]).toContain(
+      'data-report-private=""',
     );
-    const line = /<p data-testid="tool-dock-idle" class="([^"]*)">Nothing running<\/p>/u.exec(idle);
-    expect(line?.[1]).toBe(IDLE_LINE);
-    // Out of the flow over the rooms, so the line's height is the rooms' 24 px with it as without it.
-    expect(IDLE_LINE.split(' ')).toEqual(
-      expect.arrayContaining(['absolute', 'inset-0', 'pointer-events-none', 'text-muted']),
+    expect(chat).toMatch(
+      /<span id="body-chat-status" hidden="" data-report-private="">Chat: 130 new messages<\/span>/u,
     );
-    expect(IDLE_LINE).not.toMatch(/\b(?:h|min-h|py|pt|pb|my|mt|mb|leading)-/u);
-    // Outside the live region: it comes and goes unsaid.
-    const region = /<span role="status"[^>]*>(.*?)<\/span>$/u.exec(idle.slice(0, idle.lastIndexOf('</div>')));
-    expect(region?.[1] ?? '').not.toContain('Nothing running');
-    expect(idle.indexOf('tool-dock-idle')).toBeLessThan(idle.indexOf('role="status"'));
-    // A running tool: no such line.
-    expect(html).not.toContain('tool-dock-idle');
-  });
-
-  it("gives Pro Mode's ten rooms a share of the live column at its least that holds a tone's icon", () => {
-    // The live column at its least (Layout.tsx's RIGHT.min, 300), less Depth's 4 px each side and a classic scrollbar's
-    // 17 px (Windows), shared by the ten rooms and their nine 2 px gaps.
-    const rooms = TOOL_IDS.filter((id) => id !== 'qr-code').length;
-    expect(rooms).toBe(10);
-    const share = (300 - 2 * 4 - 17 - (rooms - 1) * 2) / rooms;
-    // A tone's icon: the tool's 12 px icon, a 2 px gap, the tone's 10 px icon and the 1 px edges, less a third of a
-    // pixel (rounding the box, never a cut glyph).
-    expect(share).toBeGreaterThanOrEqual(12 + 2 + 10 + 2 - 0.35);
-    // And no room past 40 px, so the rooms stay where they were from the column's first width on.
-    expect(html.match(/max-w-\[40px\]/gu)).toHaveLength(rooms);
-  });
-
-  it("fills each room with its status button, through the tooltip's own box", () => {
-    const buttons = [...html.matchAll(/<button[^>]*data-testid="tool-status-[^"]+"[^>]*>/gu)].map(
-      (m) => m[0],
+    expect(mark).toMatch(
+      /<span data-tool-status-badge="" class="[^"]*\bmin-\[1360px\]:hidden\b[^"]*">99\+<\/span>/u,
     );
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const button of buttons) expect(button, button).toContain('w-[100cqw]');
+    expect(mark).toMatch(
+      /<span data-tool-status-words="" class="hidden min-w-0 truncate min-\[1360px\]:inline">130 new messages<\/span>/u,
+    );
+    // No other tool's is masked.
+    for (const status of running.filter((s) => s.toolId !== 'chat'))
+      expect(buttonsOf(drawRail(running)).get(status.toolId), status.toolId).not.toContain(
+        'data-report-private',
+      );
   });
 
-  it("drops a count's tool icon only where the count and the icon do not both fit", () => {
-    expect(iconFits(undefined)).toBe('');
-    expect(iconFits('7')).toBe('');
-    expect(iconFits('42')).toBe('@max-[1.875rem]/status-room:hidden');
-    expect(iconFits('99+')).toBe('@max-[2.375rem]/status-room:hidden');
-    const chat = /<button[^>]*data-testid="tool-status-chat"[^>]*>.*?<\/button>/su.exec(html)?.[0] ?? '';
-    expect(chat).toContain('@max-[2.375rem]/status-room:hidden');
-    expect(chat).toContain('>99+</span>');
+  it("never wraps or changes a button's size: one line, its words giving way first, its icon and count never", () => {
+    const busy = buttonsOf(drawRail(running));
+    const idle = buttonsOf(drawRail([]));
+    for (const status of running) {
+      const id = status.toolId;
+      const mark = markOf(busy.get(id) ?? '', id);
+      const outer = /^<span[^>]*class="([^"]*)"/u.exec(mark)?.[1]?.split(' ') ?? [];
+      expect(outer, id).toEqual(expect.arrayContaining(['ml-auto', 'flex', 'shrink-[100]', 'items-center']));
+      expect(
+        outer.filter((c) => /^(flex-wrap|flex-col|h-|min-h-|py-|my-|block)/u.test(c)),
+        id,
+      ).toEqual([]);
+      expect(mark, id).toMatch(/<svg[^>]*class="[^"]*\bshrink-0\b/u);
+      expect(mark, id).not.toContain('<br');
+      // The button's own box is the same with its status as without: the sm button's 28 px, its classes unchanged.
+      expect(openTag(busy.get(id) ?? '').replace(/ aria-describedby="[^"]*"/u, ''), id).toBe(
+        openTag(idle.get(id) ?? ''),
+      );
+      expect(openTag(busy.get(id) ?? ''), id).toMatch(/class="[^"]*\bh-7\b/u);
+    }
+  });
+
+  it('draws only eligible tools, and never a status for a tool not on offer', () => {
+    const html = drawRail(running, ['chat', 'audio', 'qr-code']);
+    expect([...buttonsOf(html).keys()]).toEqual(['chat', 'audio', 'qr-code']);
+    expect([...html.matchAll(/data-testid="tool-status-([^"]+)"/gu)].map((m) => m[1])).toEqual([
+      'chat',
+      'audio',
+    ]);
   });
 });
 
@@ -451,97 +485,26 @@ describe('canonical drawing snapshots in the running strip', () => {
   });
 });
 
-describe("the empty rooms' faint icons (alpha.28, the owner on 10 Dec: the pills read as one row)", () => {
-  const draw = (statuses: readonly ToolDockStatus[]) =>
-    renderToStaticMarkup(
-      createElement(StatusRooms, { statuses, eligible: TOOL_IDS, onSelect: () => undefined }),
-    );
-  /** One room's own markup, up to the next room (or the line's own end). */
-  const roomOf = (html: string, id: ToolId): string => {
-    const start = html.indexOf(`data-tool-status-room="${id}"`);
-    if (start < 0) throw new Error(`No room for ${id}`);
-    const rest = html.slice(start + 1);
-    const ends = [rest.indexOf('data-tool-status-room='), rest.indexOf('data-testid="tool-dock-idle"')]
-      .concat(rest.indexOf('role="status"'))
-      .filter((at) => at >= 0);
-    return html.slice(start, start + 1 + Math.min(...ends));
-  };
-  /** The tool's own icon, by Lucide's class for it (lucide-timer, …). */
-  const iconClass = (id: ToolId): string => {
-    const drawn = renderToStaticMarkup(createElement(TOOL_BY_ID[id].icon, { size: 12 }));
-    const own = /class="[^"]*\b(lucide-(?!icon\b)[a-z0-9-]+)/u.exec(drawn)?.[1];
-    if (!own) throw new Error(`No Lucide class for ${id}'s icon`);
-    return own;
-  };
-  const rooms = TOOL_IDS.filter((id) => id !== 'qr-code');
-  const timerRunning = (): readonly ToolDockStatus[] => {
-    const facts = readyFacts();
-    facts.timers.runningCount = 1;
-    return projectToolStatuses(facts);
-  };
-
-  it("with a tool running, every empty room shows its tool's icon, faint, hidden from screen readers, never a button", () => {
-    const html = draw(timerRunning());
-    expect(roomOf(html, 'timers')).toContain('data-testid="tool-status-timers"');
-    const empty = rooms.filter((id) => id !== 'timers');
-    expect(empty).toHaveLength(9);
-    for (const id of empty) {
-      const room = roomOf(html, id);
-      // Inside the room's one unseen, inert place: no button, no tooltip, nothing a pointer or Tab can reach.
-      const place =
-        /<span aria-hidden="true" inert=""[^>]*data-tool-status-faint=""[^>]*>([\s\S]*?)<\/span>/u.exec(room);
-      expect(place, `${id}: its faint place`).not.toBeNull();
-      const icon = /<svg[^>]*>/u.exec(place?.[1] ?? '')?.[0] ?? '';
-      expect(icon, `${id}: its own icon`).toContain(iconClass(id));
-      expect(icon, id).toContain('aria-hidden="true"');
-      // Faint: the quietest words' colour at half strength (2:1 to 3:1, below); in forced colours the system's
-      // colour for what cannot be used, whole.
-      for (const c of [
-        'text-faint',
-        'opacity-50',
-        'forced-colors:text-[GrayText]',
-        'forced-colors:opacity-100',
-      ])
-        expect(icon.split('class="')[1]?.split('"')[0]?.split(' '), `${id}: ${c}`).toContain(c);
-      expect(room, id).not.toContain('<button');
-      expect(room, id).not.toContain('tabindex');
-      expect(room, id).not.toContain('aria-label');
-    }
-    // Still one button: the running timer's.
-    expect(html.match(/<button\b/gu)).toHaveLength(1);
-  });
-
-  it('keeps every room its size and place: the faint icon is inside the room, which has no class of its own for it', () => {
-    const fixedRoom =
-      /class="@container\/status-room inline-flex h-\[24px\] max-w-\[40px\] min-w-0 flex-1 items-center justify-center"/gu;
-    for (const html of [draw([]), draw(timerRunning()), draw(projectToolStatuses(allRunningFacts()))])
-      expect(html.match(fixedRoom)).toHaveLength(rooms.length);
-    // The faint place fills the room as the empty one did (24 px tall, its whole width), its icon in the middle.
-    const room = roomOf(draw(timerRunning()), 'audio');
-    expect(room).toMatch(
-      /data-tool-status-faint="" class="flex h-\[24px\] w-full items-center justify-center"/u,
-    );
-  });
-
-  it('while nothing runs the rooms stay empty under "Nothing running" (its words over them, nothing behind)', () => {
-    const idle = draw([]);
-    expect(idle).toContain('Nothing running');
-    expect(idle).not.toContain('data-tool-status-faint');
-    expect(idle).not.toContain('<svg');
-  });
-
-  it('reads as a place, not a control, in every built-in appearance: 2:1 to under 3:1 on the live column', () => {
-    // opacity-50 over the right column's panel (Layout.tsx: bg-panel in its zone; Depth draws the line on the
-    // column). At least 2:1 is seen (more than most appearances' dividers that must be seen); under 3:1 is less than
-    // any control's edge (WCAG 1.4.11's 3:1), so no empty room is taken for a button.
-    const ratios = BUILT_IN.map((a) => {
-      const panel = a.zones.right.panel;
-      return { id: a.id, ratio: contrastRatio(over(a.colours.faint, 0.5, panel), panel) };
-    });
-    expect(ratios.length).toBeGreaterThan(2);
-    for (const { id, ratio } of ratios) {
-      expect(ratio, id).toBeGreaterThanOrEqual(2);
-      expect(ratio, id).toBeLessThan(3);
+describe("each status's mark reads in every built-in appearance (alpha.28, ui29 P4c)", () => {
+  it("words 4.5:1 and the tone's mark 3:1, on the live column and on the open button", () => {
+    // The live column's panel (Layout.tsx: bg-panel in its zone) under a closed (ghost) button, and its panel-2 under the
+    // open (secondary) one and any button's hover. The words are the quiet words' colour; the tone's icon a mark
+    // (WCAG 1.4.11's 3:1, as LIVE's lit dots and the warning marks).
+    const token = {
+      'text-live-edge': 'live-edge',
+      'text-muted': 'muted',
+      'text-warning': 'warning',
+    } as const;
+    expect(Object.keys(TONE_MARK).sort()).toEqual(['attention', 'paused', 'pending', 'running']);
+    expect(BUILT_IN.length).toBeGreaterThan(2);
+    for (const a of BUILT_IN) {
+      for (const ground of [a.zones.right.panel, a.zones.right['panel-2']]) {
+        expect(contrastRatio(a.colours.muted, ground), `${a.id}: words`).toBeGreaterThanOrEqual(4.5);
+        for (const [tone, mark] of Object.entries(TONE_MARK)) {
+          const colour = a.colours[token[mark as keyof typeof token]];
+          expect(contrastRatio(colour, ground), `${a.id}: ${tone}'s mark`).toBeGreaterThanOrEqual(3);
+        }
+      }
     }
   });
 });
