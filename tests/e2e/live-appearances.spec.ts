@@ -11,7 +11,7 @@ const moving = (win: Page) =>
       .map((a) => ({ state: a.playState, frames: (a.effect as KeyframeEffect).getKeyframes() })),
   );
 
-test('White has one exact ground, header and panels, Signature 3’s rose-ivory #fdf9f9 (alpha.28; #FFFFFF before), with no live decoration', async () => {
+test('White has one exact ground, header and panels, the owner’s cream #e8e0cc (alpha.28, “I want white like this colour”; #FFFFFF before), with no live decoration', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'white' });
   try {
     const win = await operatorPage(app);
@@ -24,7 +24,7 @@ test('White has one exact ground, header and panels, Signature 3’s rose-ivory 
       '[data-zone="right"]',
       '[data-zone="bar"]',
     ])
-      await expect(win.locator(part)).toHaveCSS('background-color', 'rgb(253, 249, 249)');
+      await expect(win.locator(part)).toHaveCSS('background-color', 'rgb(232, 224, 204)');
     expect(await state(win)).toBeNull();
     expect(await moving(win)).toEqual([]);
   } finally {

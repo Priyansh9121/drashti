@@ -61,8 +61,8 @@ describe('the Appearance window: Follow the computer’s picture', () => {
         'true',
       );
     }
-    // Signature 3's rose-ivory since alpha.28 (the owner's yes, 11 Dec; pure #FFFFFF before).
-    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly its rose-ivory').toBe('#fdf9f9');
+    // The owner's cream since alpha.28 (11 Dec: “I want white like this colour”; pure #FFFFFF before the rose-ivory).
+    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly its cream').toBe('#e8e0cc');
   });
 
   it('draws rounded native-zone columns with static native edges and no layout border', () => {
