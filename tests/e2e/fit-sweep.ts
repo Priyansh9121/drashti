@@ -47,14 +47,22 @@ export async function sizeWindow(
   part: WindowPage,
   size: Size,
 ): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, { part, want }) => {
-      BrowserWindow.getAllWindows()
-        .find((b) => b.webContents.getURL().includes(part))
-        ?.setContentSize(want.width, want.height);
+  const href = page.url();
+  const resized = await app.evaluate(
+    ({ BrowserWindow }, { part, href, want }) => {
+      const windows = BrowserWindow.getAllWindows();
+      const target = windows.find((window) => window.webContents.getURL() === href);
+      if (!target?.webContents.getURL().includes(part))
+        return { ok: false, urls: windows.map((window) => window.webContents.getURL()) };
+      target.setContentSize(want.width, want.height);
+      return { ok: true, href: target.webContents.getURL() };
     },
-    { part, want: size },
+    { part, href, want: size },
   );
+  expect(resized, `the native window for ${href} must show ${part} and receive the resize`).toMatchObject({
+    ok: true,
+    href,
+  });
   await page.setViewportSize(size);
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);
 }
