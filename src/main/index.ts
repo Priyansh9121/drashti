@@ -10903,6 +10903,8 @@ function start(): void {
   operatorWindow = createOperatorWindow(
     appearance.background(),
     operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
+    // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
+    operatorOnField ? opening.comingPhoto() : null,
   );
   appearance.track(operatorWindow);
   // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.

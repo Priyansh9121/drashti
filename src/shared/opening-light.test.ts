@@ -6,6 +6,9 @@ import {
   openingLightFor,
   openingStartArg,
   openingStartFrom,
+  OPENING_PHOTO_ARG,
+  openingPhotoArg,
+  openingPhotoFrom,
 } from './opening-light';
 import { OPENING_TIMES } from './opening';
 
@@ -62,5 +65,27 @@ describe('Main’s word that it plays', () => {
     expect(openingStartFrom(['electron', '--type=renderer'])).toBeNull();
     for (const bad of ['red', '#4b2e1', '#4b2e17ff', 'url(x)', '#4b2e17;background:url(x)', ''])
       expect(openingStartFrom([`${OPENING_START_ARG}=${bad}`])).toBeNull();
+  });
+
+  it('carries the photo it plays to the page as one of Drashti’s own addresses only, plain enough for a CSS url()', () => {
+    for (const good of [
+      'drashti-media://opening-default/photo',
+      'drashti-media://opening/3f2a9c1e-0b7d-4c55-9a1e-6d2f0c8b7a11',
+      'drashti-media://media/3f2a9c1e-0b7d-4c55-9a1e-6d2f0c8b7a11?try=1',
+    ])
+      expect(openingPhotoFrom(['electron', openingPhotoArg(good)])).toBe(good);
+    expect(openingPhotoFrom(['electron', '--type=renderer'])).toBeNull();
+    for (const bad of [
+      'https://example.com/x.jpg',
+      'file:///x.jpg',
+      'drashti-media://opening/x")',
+      "drashti-media://opening/x'",
+      'drashti-media://opening/x y',
+      'drashti-media://opening/(x)',
+      'drashti-media://opening/x\\y',
+      'drashti-media://',
+      '',
+    ])
+      expect(openingPhotoFrom([`${OPENING_PHOTO_ARG}=${bad}`]), bad).toBeNull();
   });
 });

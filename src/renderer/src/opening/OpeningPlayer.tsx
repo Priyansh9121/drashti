@@ -91,12 +91,21 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
   } else if (photo) {
     // The photo, up at once under the glow (the owner, 11 Dec ~23:54).
     photo.style.opacity = '1';
-    // Zooming gently the whole two seconds, from a little closer to the whole photo (the owner, 5 Nov 2026).
+    // Zooming gently the whole two seconds: from the whole photo as the window painted it first, a little closer as
+    // the glow blooms over it, and back to the whole photo as it ends (the owner, 5 Nov 2026).
     if (path === 'zoom') {
       photo.style.transformOrigin = ORIGIN;
       zoom = run(
         photo,
-        [{ transform: `scale(${String(OPENING_ZOOM)})` }, { transform: 'scale(1)' }],
+        [
+          { transform: 'scale(1)', easing: token('--ease-in-out') },
+          {
+            transform: `scale(${String(OPENING_ZOOM)})`,
+            offset: OPENING_REVEAL.bloom.at / t.end,
+            easing: token('--ease-out'),
+          },
+          { transform: 'scale(1)' },
+        ],
         0,
         t.end,
       );
@@ -358,8 +367,18 @@ export function OpeningPlayer({
       aria-hidden="true"
       className={cx('isolate overflow-hidden', coverWhilePreparing && 'will-change-[opacity]', className)}
       style={{
-        // The reveal's warm field, never black (shared/opening-light.ts): the window opened on it too, at start.
+        // The reveal's warm field, never black (shared/opening-light.ts): the window opened on it too, at start. With
+        // its photo behind it, whole and centred as the window painted it from its first frame (preload/opening-start.ts)
+        // and as its own image shows it, so the photo never goes while that image decodes.
         backgroundColor: light.field,
+        ...(showPhoto
+          ? {
+              backgroundImage: `url("${photo}")`,
+              backgroundPosition: 'center',
+              backgroundSize: 'contain',
+              backgroundRepeat: 'no-repeat',
+            }
+          : {}),
         visibility: !held && !ready && !coverWhilePreparing ? 'hidden' : undefined,
       }}
     >

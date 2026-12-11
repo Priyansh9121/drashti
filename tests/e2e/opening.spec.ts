@@ -272,8 +272,9 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
   );
   expect([...new Set(moves)].sort()).toEqual(['transform']);
-  // Its zoom starts at 1.05 (1.08 before the reveal's bloom) and settles at 1, so it ends on the whole photo (the owner,
-  // 5 Nov 2026), in two seconds.
+  // Its zoom starts on the whole photo the window painted first (the owner, 11 Dec ~23:54), comes 1.05 closer under the
+  // reveal's bloom (1.08 before it), and settles at 1, so it ends on the whole photo (the owner, 5 Nov 2026), in two
+  // seconds.
   const scales = await photo.evaluate((img) =>
     img
       .getAnimations()
@@ -281,7 +282,7 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
       .map((k) => k['transform'])
       .filter((value): value is string => typeof value === 'string'),
   );
-  expect(scales).toEqual(['scale(1.05)', 'scale(1)']);
+  expect(scales).toEqual(['scale(1)', 'scale(1.05)', 'scale(1)']);
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   // No sound with the default photo.
   await expect(win.locator('[data-opening-sound]')).toHaveCount(0);
@@ -320,7 +321,8 @@ test('with Interface motion Off, the default photo is still: it comes in and goe
   await expect(photo).toHaveAttribute('src', OPENING_DEFAULT_PHOTO_URL);
   await holdOpening(win);
   expect(await countIn(player, `[data-opening-lamp], ${WORDS_AND_SPARKLES}`)).toBe(0);
-  // The photo's plain fade in, and the whole's plain fade out: opacity only, the photo never moving.
+  // The photo up at once under the glow (the owner, 11 Dec ~23:54), and the whole's plain fade out: opacity only, the
+  // photo never moving.
   const changed = await player.evaluate((root) =>
     root
       .getAnimations({ subtree: true })
@@ -329,7 +331,8 @@ test('with Interface motion Off, the default photo is still: it comes in and goe
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
   );
   expect([...new Set(changed)]).toEqual(['opacity']);
-  expect(await photo.evaluate((img) => img.getAnimations().length)).toBe(1);
+  expect(await photo.evaluate((img) => img.getAnimations().length)).toBe(0);
+  expect(await photo.evaluate((img) => getComputedStyle(img).opacity)).toBe('1');
   expect(await player.evaluate((root) => root.getAnimations().length)).toBe(1);
   // The lamp-light there whole, crossfaded to the photo: no bloom (alpha.28).
   expect(await glowMoves(player)).toEqual(['opacity']);
@@ -429,15 +432,16 @@ test('the push-in clip with Interface motion Off: today’s still photo, and the
   await holdOpening(win);
   expect(await pathOf(win)).toBe('still');
   await expect(player.locator('video')).toHaveCount(0);
-  expect(
-    await player.locator('img[data-opening-photo="0"]').evaluate((img) => img.getAnimations().length),
-  ).toBe(1);
+  // Today's still photo, up at once (the owner, 11 Dec ~23:54): no fade of its own.
+  const stillPhoto = player.locator('img[data-opening-photo="0"]');
+  expect(await stillPhoto.evaluate((img) => img.getAnimations().length)).toBe(0);
+  expect(await stillPhoto.evaluate((img) => getComputedStyle(img).opacity)).toBe('1');
   await win.keyboard.press('Space');
   await expect(opening(win)).toHaveCount(0);
   await app.close();
 });
 
-test('a push-in clip that cannot be read: today’s still photo takes over, with its plain fade', async () => {
+test('a push-in clip that cannot be read: today’s still photo takes over, up at once', async () => {
   test.setTimeout(120_000);
   const photo = photoWithClip(true);
   const userData = await startedOnce();
@@ -457,7 +461,9 @@ test('a push-in clip that cannot be read: today’s still photo takes over, with
       .flatMap((k) => Object.keys(k))
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
   );
-  expect([...new Set(moves)]).toEqual(['opacity']);
+  // Up at once (the owner, 11 Dec ~23:54), the photo has no animation of its own; the whole still fades at its end.
+  expect([...new Set(moves)]).toEqual([]);
+  expect(await photoEl.evaluate((img) => getComputedStyle(img).opacity)).toBe('1');
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);

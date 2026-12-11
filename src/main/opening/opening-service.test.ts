@@ -284,6 +284,27 @@ describe('as Drashti starts', () => {
     welcome.setWelcome(true);
     expect(welcome.opening.coming()).toBe(false);
   });
+
+  it('says before the operator window is made which photo it will play, for that window to paint from its first frame (the owner, 11 Dec ~23:54), asking and saying nothing', () => {
+    const plays = service();
+    expect(plays.opening.comingPhoto()).toBe(OPENING_DEFAULT_PHOTO_URL);
+    expect(plays.lines).toEqual([]);
+    // The mandir's photo: its copy when made, else its whole file, as the window's own ask plays it.
+    const copied = service({ kept: { photo: 'photo-2' } });
+    expect(copied.opening.comingPhoto()).toBe(openingPhotoUrl('photo-2'));
+    expect(copied.opening.atStart(START)?.photo).toBe(openingPhotoUrl('photo-2'));
+    // Asked: a window made again later paints none.
+    expect(copied.opening.comingPhoto()).toBeNull();
+    const whole = service({ kept: { photo: 'photo-3' } });
+    expect(whole.opening.comingPhoto()).toBe(mediaUrl('photo-3'));
+    expect(whole.opening.atStart(START)?.photo).toBe(mediaUrl('photo-3'));
+    // The lamp alone, or none plays: no photo.
+    expect(service({ defaultPhoto: false }).opening.comingPhoto()).toBeNull();
+    for (const not of [service({ kept: { on: false } }), service({ boot: { restored: true } })]) {
+      expect(not.opening.comingPhoto()).toBeNull();
+      expect(not.lines).toEqual([]);
+    }
+  });
 });
 
 describe('File › Opening…', () => {

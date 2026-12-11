@@ -58,7 +58,15 @@ function startMarkOff(): void {
   const root = document.documentElement;
   if (root.dataset['openingStart'] === undefined) return;
   delete root.dataset['openingStart'];
-  root.style.removeProperty('background-color');
+  for (const property of [
+    'background-color',
+    'background-image',
+    'background-position',
+    'background-size',
+    'background-repeat',
+    'background-attachment',
+  ])
+    root.style.removeProperty(property);
 }
 
 /** Asked once a page (StrictMode's second effect, or a window loaded again, is told no by the main process anyway). */
