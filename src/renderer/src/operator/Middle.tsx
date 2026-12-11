@@ -14,6 +14,7 @@ import { leaveItem, selectPresentation, useLibrary } from '../library/library-st
 import { libraryRowsDropped, libraryRowsOver } from '../playlists/DropNewDialog';
 import { OpenPlaylist } from '../playlists/OpenPlaylist';
 import { usePlaylists } from '../playlists/playlist-store';
+import { fromNextKey, isNextRow, nextAt, nextKey } from '../playlists/next-row';
 import { presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
@@ -141,6 +142,9 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
     const shown = s.state?.layers.slide;
     return shown && !shown.timer ? shown.slide.id : null;
   });
+  // The slide Next puts up (alpha.28, P12 Signature 3): its row NEXT here too, as its LIVE is, whatever item plays it.
+  const nextSlide = useEngine((s) => nextKey(nextAt(s.state?.next, s.state?.live)));
+  const nextHere = useMemo(() => fromNextKey(nextSlide), [nextSlide]);
   const order = useMemo(() => playOrder(doc, doc.selectedArrangementId), [doc]);
   const rows = useMemo(() => presentationRows(doc, doc.selectedArrangementId), [doc]);
   // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going moves nothing in the heading.
@@ -286,6 +290,13 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                     ? r.at.position === live.slideIndex
                     : r.at.slide.id === liveSlideId)
                 }
+                next={isNextRow(nextHere, {
+                  presentationId: doc.id,
+                  itemId: null,
+                  arrangementId: r.arrangementId,
+                  position: r.at.position,
+                  slideId: r.at.slide.id,
+                })}
                 pointAt={{
                   presentationId: doc.id,
                   slideIndex: r.at.position,
