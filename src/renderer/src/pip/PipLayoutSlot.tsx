@@ -95,11 +95,12 @@ export function PipLayoutSlot({
           <p className="text-xs text-muted">
             {up ? 'Moves it on the screens at once.' : 'Where the box goes.'}
           </p>
+          {/* Where and Size stay live while a change is on its way, as the panel's were: the window's change() builds
+              on the change still on its way (desiredPlace), so a quick second key (Home, then End) is kept, not lost. */}
           <Choices
             label="Where"
             testId="pip-window-corner"
             className="grid-cols-2"
-            disabled={disabled}
             value={place.corner}
             onChoose={(corner) => {
               onChange({ corner });
@@ -114,7 +115,6 @@ export function PipLayoutSlot({
             label="Size"
             testId="pip-window-size"
             className="grid-cols-3"
-            disabled={disabled}
             value={place.size}
             onChoose={(size) => {
               onChange({ size });
