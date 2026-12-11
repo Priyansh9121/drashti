@@ -3142,7 +3142,9 @@ const AS_WRITTEN: readonly Appearance[] = [
     tints: { left: [119, 0.04], middle: [46, 0.03], right: [158, 0.035], bar: [68, 0.04] },
   },
   /**
-   * Haldi (Crafts and textiles): turmeric's yellow, with marigold and leaf green. Light, at the stone level.
+   * Haldi (Crafts and textiles): turmeric's yellow, with marigold and leaf green. Light, at the stone level. Since
+   * alpha.28 (the owner, 11 Dec: “Haldi a bit more yellow”) its surfaces, middle, layer bar and title strips take
+   * turmeric a little stronger, each at its own luminance, so it stands apart from White's cream.
    */
   {
     id: 'haldi',
@@ -3150,12 +3152,12 @@ const AS_WRITTEN: readonly Appearance[] = [
     base: 'light',
     family: 'Crafts and textiles',
     colours: {
-      ink: '#ddddb3',
-      panel: '#e4e4c8',
-      'panel-2': '#eaebcf',
-      'panel-3': '#d6d7bb',
-      line: '#c5c6ad',
-      'line-strong': '#abab97',
+      ink: '#dfdea0',
+      panel: '#e6e5b6',
+      'panel-2': '#ebedbd',
+      'panel-3': '#d7d9a9',
+      line: '#c6c89b',
+      'line-strong': '#adac86',
       field: '#767768',
       fg: '#22231c',
       muted: '#434438',
@@ -3182,19 +3184,19 @@ const AS_WRITTEN: readonly Appearance[] = [
       second: '#30428b',
       heading: '#492802',
       'header-2': '#fcce58',
-      strip: '#d5e0bb',
-      'strip-2': '#e8dbb6',
+      strip: '#d2e3a7',
+      'strip-2': '#eedba2',
       layer: '#e4cfad',
       'layer-edge': '#006576',
       band: ['#f2c230', '#ff9a1f', '#3a8f3a', '#ffffff'],
     },
     zones: {
-      left: zone('#cae1c9', '#d2e9d0', '#d9f0d7', '#c5dbc4', '#b5cab3', '#9ab099', '#677b66'),
-      middle: zone('#e7dab5', '#eee2bd', '#f5e9c4', '#e1d5b0', '#d0c4a0', '#b6a986', '#817554'),
-      right: zone('#ecd6d5', '#f4dddd', '#fbe4e3', '#e7d0cf', '#d5c0bf', '#baa5a4', '#857171'),
-      bar: zone('#eed7c0', '#f6dfc8', '#fde5cf', '#e9d1bb', '#d8c1aa', '#bda690', '#87725e'),
+      left: zone('#cae1c9', '#d2e9d0', '#d9f0d7', '#c6dcc4', '#b5cbb3', '#9ab099', '#677b66'),
+      middle: zone('#eeda9e', '#f7e1a6', '#fee9ac', '#e9d599', '#d8c489', '#bda96e', '#88743b'),
+      right: zone('#ecd6d5', '#f4dedd', '#fbe5e4', '#e7d1d0', '#d6c0bf', '#bba5a4', '#857171'),
+      bar: zone('#f6d5b6', '#fdddbd', '#ffe6cd', '#f1d0b1', '#dfc0a1', '#c3a587', '#8d7054'),
     },
-    tints: { left: [143, 0.04], middle: [91, 0.05], right: [20, 0.025], bar: [66, 0.04] },
+    tints: { left: [143, 0.04], middle: [91, 0.08], right: [20, 0.025], bar: [66, 0.055] },
   },
   /**
    * Bandhani (Crafts and textiles): bandhani tie-dye: red, yellow, green and white dots; colours only. Light, at
