@@ -1,5 +1,5 @@
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rm, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import type { DeckEffect, DeckEffectKind, DeckSlide } from '../../../shared/deck';
 import { deckSlideSchema } from '../../../shared/deck-schema';
 import type { ImportIssue } from '../../../shared/import';
@@ -11,7 +11,7 @@ import { editIwa } from './iwa-write';
 import { type KeyDeck, type KeySlideBuilds, readKeyParts } from './key-deck';
 import { keynoteEffectName } from './key-transition';
 import { copyZipReplacing } from './zip-copy';
-import type { FreeBytes } from './parts-room';
+import { type FreeBytes, roomFor } from './parts-room';
 
 /*
  * A Keynote slide's builds, click by click, as Keynote itself draws them (alpha.28, #8). Quick Look draws every object
@@ -209,15 +209,21 @@ function buildIssues(
   return issues;
 }
 
-/** Quick Look's pictures of a copy of the file (`copy`, removed once drawn); null when it could not be made or drawn. */
+/**
+ * Quick Look's pictures of a copy of the file (`copy`, removed once drawn); null when it could not be made or drawn.
+ * A copy is as big as the deck: it is made only where it leaves the 2 GB the show keeps free (alpha.28 security
+ * review; parts-room.ts, as a deck's parts are taken out), for there may be up to 101 of them, one after another.
+ */
 async function drawCopy(
   deckFile: string,
   copy: string,
   parts: () => Map<string, Buffer>,
   look: (file: string, outDir: string) => Promise<PicturesResult>,
   outDir: string,
+  freeBytes?: FreeBytes,
 ): Promise<PicturesResult | null> {
   try {
+    roomFor(basename(deckFile), (await stat(deckFile)).size, dirname(copy), freeBytes);
     await copyZipReplacing(deckFile, copy, parts());
     return await look(copy, outDir);
   } catch {
@@ -240,7 +246,8 @@ export async function withKeyBuilds(
   look: (file: string, outDir: string) => Promise<PicturesResult>,
   dir: string,
   signal?: AbortSignal,
-  _freeBytes?: FreeBytes,
+  /** Tests: what is free on the disk (parts-room.ts). */
+  freeBytes?: FreeBytes,
 ): Promise<ImportIssue[]> {
   const slides = parsed.groups.flatMap((group) => group.slides);
   const plans: Plan[] = [];
@@ -290,6 +297,7 @@ export async function withKeyBuilds(
       () => stageParts(parts, deck.nodes, shown),
       look,
       join(dir, `stage-${String(k)}`),
+      freeBytes,
     );
     if (!looked?.ok || looked.pages.length !== wanted.length) {
       for (const plan of wanted) plan.failed = true;
