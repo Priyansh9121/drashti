@@ -9,7 +9,9 @@ import { type PptxDeck, type PptxSlide, readPptxDeck } from './pictures';
 import { readZipEntries } from './zip';
 import { cutText } from '../../shared/text';
 import { letGo } from '../system/let-go';
+import { readKeyDeck } from './deck/key-deck';
 import type { OfficeCopies } from './deck/leftovers';
+import type { DeckShow } from './deck/show-setup';
 import type { StepTimes } from './step-times';
 import { windowsRoot } from '../system/helper-paths';
 
@@ -118,7 +120,10 @@ const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe
 export async function checkDeck(
   source: PictureSource,
   path: string,
-): Promise<{ ok: true; slides: PptxSlide[] | null; deck: PptxDeck | null } | { ok: false; message: string }> {
+): Promise<
+  | { ok: true; slides: PptxSlide[] | null; deck: PptxDeck | null; show?: DeckShow }
+  | { ok: false; message: string }
+> {
   const damaged = (detail: string) => ({
     ok: false as const,
     message: `This file looks damaged (${detail}). If it opens in ${source === 'key' ? 'Keynote' : 'PowerPoint'}, save it again there (or save it as PDF) and import that.`,
@@ -154,11 +159,17 @@ export async function checkDeck(
         path,
         (name) => name === 'Index/Document.iwa' || name === 'index.apxl' || name === 'index.apxl.gz',
       );
-      return parts.size > 0
-        ? { ok: true, slides: null, deck: null }
-        : damaged('it has no Keynote document inside');
+      if (parts.size === 0) return damaged('it has no Keynote document inside');
     } catch (error) {
       return damaged(error instanceof Error ? error.message.replace(/\.$/u, '') : String(error));
+    }
+    // alpha.28 (#8): its slides, notes, videos, sounds and soundtrack as Drashti reads them itself. A document it cannot
+    // read (Keynote '09's, or a newer Keynote's change) still comes in as its pictures.
+    try {
+      const deck = await readKeyDeck(path);
+      return { ok: true, slides: deck.slides, deck, show: deck.show };
+    } catch {
+      return { ok: true, slides: null, deck: null };
     }
   }
   return { ok: true, slides: null, deck: null };

@@ -88,6 +88,10 @@ import {
 import { runDeck } from './deck/deck-flow';
 import { readDeckFontIssues } from './deck/deck-fonts';
 import { type DeckShow, readDeckShowOf, withDeckShow } from './deck/show-setup';
+import { isKeyDeck } from './deck/key-deck';
+import { withKeyBuilds } from './deck/key-builds';
+import { keyTransitionsIssue, withKeyTransitions } from './deck/key-slides';
+import { soundtrackNotJoinedIssue, withJoinedSoundtrack } from './deck/key-soundtrack';
 import {
   addDeckMedia,
   deckMediaCount,
@@ -1230,7 +1234,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           deckShow.show,
           (slide) =>
             slide.deck?.deckAdvanceMs ??
-            (slide.documentPage?.ext === 'pptx'
+            (slide.documentPage?.ext === 'pptx' || slide.documentPage?.ext === 'key'
               ? read[slide.documentPage.page]?.deck?.transition?.advanceMs
               : null),
         );
@@ -1252,6 +1256,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         slides = checked.slides;
         if (source === 'pptx')
           deckShow = { show: await readDeckShowOf(kept.file), slides: checked.slides ?? [] };
+        // A Keynote file's Loop slideshow and self-playing times, as Drashti read them itself (alpha.28, #8).
+        else if (checked.show) deckShow = { show: checked.show, slides: checked.slides ?? [] };
         // A deck a phone sent (Session 54, C review): its links to files outside it are dead ends in the copy that
         // PowerPoint, Keynote and Drashti read, so nothing else of this computer's comes in through it.
         let read = checked.deck;
@@ -1532,6 +1538,24 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         ...m,
         sourcePath: `${where.sourcePath}#page=${String((drawn.pages[i]?.index ?? i) + 1)}`,
       }));
+      // A Keynote soundtrack of several songs, joined into one sound to play across the deck (alpha.28, #8).
+      const keySongs =
+        deckRead && isKeyDeck(deckRead.deck) ? (deckRead.deck.soundtrack?.parts.length ?? 0) : 0;
+      if (deckRead && isKeyDeck(deckRead.deck) && keySongs > 1) {
+        const read = { deck: deckRead.deck, file: deckRead.file };
+        const joined = await steps.time('deck', () =>
+          withJoinedSoundtrack(
+            read.deck,
+            read.file,
+            fileName,
+            join(work, 'soundtrack'),
+            ctx.ffmpeg ?? null,
+            ctx.signal,
+          ),
+        );
+        deckRead = { deck: joined.deck, file: read.file };
+        if (!joined.joined) deckIssues.push(soundtrackNotJoinedIssue(keySongs));
+      }
       // The deck's own videos on its pictures' slides, and a sound that starts with its slide (Session 54, C2).
       const added =
         deckRead && drawn.pages.length === drawn.total
@@ -1568,6 +1592,34 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         notesUnmatched: slides !== null && notes === null && slides.some((sl) => sl.notes !== ''),
       });
       parsed.issues.splice(1, 0, ...deckIssues, ...picturesMediaIssues(added));
+      // A Keynote file's slides come in by its own transitions, the closest Drashti draws (alpha.28, #8).
+      if (deckRead && source === 'key') {
+        const slidesIn = parsed.groups.flatMap((g) => g.slides);
+        const moved = withKeyTransitions(
+          parsed,
+          deckRead.deck,
+          (place) => slidesIn[place]?.documentPage?.page,
+        );
+        if (moved > 0) parsed.issues.push(keyTransitionsIssue(moved));
+        // Its builds, click by click: Quick Look's pictures of copies of it, as each click leaves the slide (#8).
+        const look = ctx.quickLookPictures;
+        const keyDeck = isKeyDeck(deckRead.deck) ? deckRead.deck : null;
+        if (keyDeck && look && ownReadingOnly(source, process.platform)) {
+          const keyFile = deckRead.file;
+          const lines = await steps.time('deck', () =>
+            withKeyBuilds(
+              parsed,
+              keyDeck,
+              keyFile,
+              (place) => slidesIn[place]?.documentPage?.page,
+              look,
+              join(work, 'key-builds'),
+              ctx.signal,
+            ),
+          );
+          parsed.issues.push(...lines);
+        }
+      }
       await addDeckFonts(parsed);
       asShown(parsed);
       told.how = 'pictures';

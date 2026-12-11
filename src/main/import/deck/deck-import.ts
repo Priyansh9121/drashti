@@ -220,7 +220,7 @@ async function takeMedia(
     const deck = slides[index]?.deck;
     if (!deck) continue;
     deck.media.forEach((m, n) => {
-      if (m.part && !wanted.has(m.part))
+      if (m.part && !m.file && !wanted.has(m.part))
         wanted.set(
           m.part,
           fileName({ name: m.name }, m.part, {
@@ -251,11 +251,12 @@ async function takeMedia(
   const media = new Map<string, Taken>();
   for (const index of shown)
     for (const m of slides[index]?.deck?.media ?? []) {
-      const key = m.part ?? m.link ?? '';
+      const key = mediaKey(m);
       if (key === '' || media.has(key)) continue;
-      const path = m.part ? taken.get(m.part) : m.link ? await followLink(m.link, deckDir) : undefined;
+      const path =
+        m.file ?? (m.part ? taken.get(m.part) : m.link ? await followLink(m.link, deckDir) : undefined);
       if (!path) continue;
-      const info = m.part && ffmpeg ? await readInfo(ffmpeg, path).catch(() => null) : null;
+      const info = (m.part || m.file) && ffmpeg ? await readInfo(ffmpeg, path).catch(() => null) : null;
       media.set(key, { path, durationMs: info?.durationMs ?? null });
     }
   const posters = new Map<string, string>();
@@ -267,9 +268,17 @@ async function takeMedia(
   return { media, posters, sounds };
 }
 
-/** The deck's trims as points in the file: `end` is cut from the END (PowerPoint's p14:trim). */
+/** Where a deck's video or sound is found among those taken out: its own file, its part, or its link. */
+const mediaKey = (m: PptxMedia): string => m.file ?? m.part ?? m.link ?? '';
+
+/**
+ * The deck's trims as points in the file: `end` is cut from the END (PowerPoint's p14:trim); a Keynote movie's
+ * `endAtMs` is its end point itself.
+ */
 function clipOf(m: PptxMedia, durationMs: number | null): { startMs: number; endMs: number | null } | null {
   if (!m.trim) return null;
+  if (m.trim.endAtMs !== undefined)
+    return { startMs: m.trim.startMs, endMs: Math.max(m.trim.startMs + 1, m.trim.endAtMs) };
   const endMs =
     m.trim.endMs > 0 && durationMs !== null ? Math.max(m.trim.startMs + 1, durationMs - m.trim.endMs) : null;
   return { startMs: m.trim.startMs, endMs };
@@ -515,7 +524,7 @@ export async function bakedPresentation(
     const cues: ParsedCue[] = [];
     const timeline = (cut?.steps[0]?.fromMs ?? 0) + planned.transitionMs + plan.settleMs;
     for (const m of d?.media ?? []) {
-      const taken = media.get(m.part ?? m.link ?? '');
+      const taken = media.get(mediaKey(m));
       if (!taken) continue;
       // Keynote's word on a slide's own movie or sound; a sound across slides is its soundtrack, no slide's (its copy's).
       const told =
@@ -1053,7 +1062,7 @@ export async function addNativeDeckMedia(
     const target = slide.deck;
     const step = (group: number) => stepOfGroup(source.groups, group);
     for (const m of source.media) {
-      const taken = media.get(m.part ?? m.link ?? '');
+      const taken = media.get(mediaKey(m));
       if (!taken) continue;
       const start: DeckMedia['start'] =
         'clicked' in m.start
@@ -1140,11 +1149,11 @@ export async function addDeckMedia(
         m.kind === 'audio' &&
         !('clicked' in m.start) &&
         stepOfGroup(d.groups, m.start.group) === 0 &&
-        media.has(m.part ?? m.link ?? ''),
+        media.has(mediaKey(m)),
     );
     const sound = withSlide.find((m) => m.acrossSlides !== null) ?? withSlide[0];
     for (const m of d.media) {
-      const taken = media.get(m.part ?? m.link ?? '');
+      const taken = media.get(mediaKey(m));
       if (!taken) continue;
       const clip = clipOf(m, taken.durationMs);
       const markers = clip ? { startMs: clip.startMs, endMs: clip.endMs, markers: [] } : undefined;

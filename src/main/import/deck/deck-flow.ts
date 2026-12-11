@@ -149,7 +149,7 @@ export async function runDeck(
     // The tests' stand-in saves its PDF as PowerPoint does, and is named as PowerPoint (Session 56: it saves one now).
     converter: result?.pdf ? (result.baker === 'stand-in' ? 'powerpoint' : result.baker) : null,
     deck: result?.deck ?? read,
-    deckFile: result?.deckFile ?? (source === 'pptx' ? file : null),
+    deckFile: result?.deckFile ?? (source === 'pptx' || (source === 'key' && read) ? file : null),
     issues,
     cancelled: result?.why.kind === 'cancelled',
   });

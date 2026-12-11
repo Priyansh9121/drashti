@@ -11,7 +11,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Lower Thirds: 22 new templates (Standard, Pro, Max), each with its own way in and out; Max adds Blender light on a graphics chip, Pro elsewhere; still under Reduce motion. Style › Logo adds your picture.
 - End stream waits up to 30 s for each place to get the last seconds ("Finishing the recording…", with Stop waiting).
 - Hall screens: a cut to a held video keeps the picture before until the new one shows (2 s at most), never black; a slow screen behind its video restarts only if still behind 5 s on.
-- Decks on a Mac: a .pptx comes in by Drashti's own drawing, at once (a slide it cannot draw as its picture), a .ppt or Keynote file by macOS's own preview. PowerPoint and Keynote never open, and a folder macOS keeps closed is said plainly.
+- Decks on a Mac: a .pptx by Drashti's own drawing, at once (a slide it cannot draw as its picture); a .ppt or Keynote file by macOS's preview, a Keynote's soundtrack, videos, notes, transitions and builds kept. PowerPoint and Keynote never open; a folder macOS keeps closed is said plainly.
 - Decks: a Fade, Wipe, Split or Zoom with a smooth start or end, and an emphasis that comes back, play on PowerPoint's clock; a deck video slow to start on a screen shows "Starting on the screen …" under LIVE until it plays.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s: a 15 s jump stands still far less.
 - LIVE: each tool's button shows its status, the open one a bar under it; nothing moves as tools start or stop. At 1024 px the bottom bar reads "Thirds", on one line.
