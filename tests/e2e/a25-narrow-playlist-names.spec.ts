@@ -348,8 +348,25 @@ test('a wide column (1410 × 900, the playlists as they open): every kind of row
       const s = await seen(win, ids[kind.key]);
       const where = `1410 × 900, ${kind.what}, under the pointer`;
       check(s, '1410 × 900', kind, 'under the pointer');
-      expect(s.row.height, `${where}: one 2rem line`).toBeCloseTo(2 * s.rem, 1);
       const middle = (r: Rect) => (r.top + r.bottom) / 2;
+      // Where the list's scrollbar takes room (Windows, CI's Mac VM: 11 px), a Repeat Slides playlist in a folder may
+      // put its end buttons on a second line under its name, as a25's narrow rule does (its name keeps its 3rem, whole,
+      // and nothing lies over it: check above): the owner's ruling for the left column (12 Dec 2026, ~10:2x: "Yes, A2";
+      // the playlists' even 32 px edges kept). Where the scrollbar takes none, as on his Mac, one 32 px line as before.
+      if (kind.key === 'repeatIn' && s.scrollbar > 0 && s.row.height > 2 * s.rem + 0.5) {
+        const at = `${where}, scrollbars taking ${String(s.scrollbar)} px`;
+        expect(
+          s.row.height,
+          `${at}: its line and its buttons' 1.75rem under it, no more`,
+        ).toBeLessThanOrEqual(3.75 * s.rem + 0.5);
+        expect(s.name.top, `${at}: its name on its first line`).toBeGreaterThanOrEqual(s.row.top - 0.5);
+        for (const c of s.controls)
+          expect(c.rect.top, `${at}: “${c.label}” under its name`).toBeGreaterThanOrEqual(
+            s.name.bottom - 0.5,
+          );
+        continue;
+      }
+      expect(s.row.height, `${where}: one 2rem line`).toBeCloseTo(2 * s.rem, 1);
       expect(Math.abs(middle(s.name) - middle(s.row)), `${where}: its name centred`).toBeLessThanOrEqual(1);
       for (const c of s.controls)
         expect(

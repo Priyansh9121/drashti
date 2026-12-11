@@ -455,7 +455,7 @@ test('the practice show: its slides’ heading on one line with Try the keys and
   }
 });
 
-test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and the total on the space’s 12 px line', async () => {
+test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and the total on the space’s 6 px line', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
   try {
@@ -506,7 +506,9 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
       const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
       const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
       const line = got.line.heading;
-      expect(Math.abs(line - 12), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
+      // 6 px in since alpha.28 (12 before): the Sabha flow's edges 30 px beside the left column's even 24 px start and
+      // its divider's 24, the owner's A2 (12 Dec 2026: "Yes, A2"; the playlists keep their 32).
+      expect(Math.abs(line - 6), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
       for (const [name, x] of Object.entries(got.line))
         expect(Math.abs(x - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
       expect(got.rows).toHaveLength(5);
