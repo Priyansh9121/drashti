@@ -489,8 +489,9 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   Record, so LIVE keeps its whole picture and stands in CI's 1024 × 645 with a video input chosen. */}
                   <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
                     <InputOnAudience
-                      className="px-3 pt-2 [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
+                      className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
                       compact
+                      give="row"
                     />
                     <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
                       <SoundLevels />

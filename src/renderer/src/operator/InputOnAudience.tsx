@@ -18,8 +18,11 @@ const COMPACT_BUTTON =
 export function InputOnAudience({
   className = 'px-3 pt-2',
   compact = false,
+  give,
 }: {
   className?: string;
+  /** The LIVE block's spacing slot its top is (LiveColumn.tsx GIVE_SLOTS), in the block: its className gives by it. */
+  give?: string;
   /**
    * Below 700 px tall its icon alone, in the levels' row (alpha.28, ui29 P4e, the owner's "Yes, both" of 11 Dec): LIVE's
    * block keeps its whole picture and still stands in CI's 1024 × 645 with a video input chosen. Its words are said and
@@ -35,7 +38,7 @@ export function InputOnAudience({
   if (!input) return null;
   const words = `${input.name} on the audience`;
   return (
-    <div className={className}>
+    <div className={className} data-live-give={give}>
       <Button
         size="sm"
         icon={Video}

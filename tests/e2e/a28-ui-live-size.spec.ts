@@ -106,6 +106,131 @@ test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top
   }
 });
 
+/*
+ * Wide and short (the lead, 11 Dec ~16:5x, option A, under the owner's "answer for me"): from 1400 px wide LIVE is 420
+ * (P3b) and its full picture 23 px taller, so Simple Mode at 1400 × 700 to 723 left 115 to 139 px of the 140 its rest
+ * needs and the whole column scrolled with nothing open, against the owner's "LIVE stands up to 740". The block now
+ * gives of its EMPTY spacing exactly what is short, 28 px at most (LiveColumn.tsx spacingGive): its top, the gap under
+ * the LIVE word, over Next and Back, over the row under them, around the levels, each down to 4 px. The picture keeps
+ * its size, 140 is kept, and where the room is enough nothing moves. Pro Mode with a video input at 700 px (134), and from 1400 wide (112) too.
+ */
+test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 701 and 702 in Pro Mode, giving only empty spacing; nothing given where the room is enough', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const column = win.getByTestId('live-column');
+    /** The LIVE block's height, its picture's box and the room under it as LIVE judges it (its border in). */
+    const measure = () =>
+      column.evaluate((c) => {
+        const block = c.querySelector<HTMLElement>('[data-testid="live-still"]');
+        const rest = c.querySelector<HTMLElement>('[data-testid="live-rest"]');
+        const picture = c.querySelector('[data-testid="live-preview"]');
+        if (!block || !rest || !picture) return null;
+        const box = picture.getBoundingClientRect();
+        return {
+          block: block.getBoundingClientRect().height,
+          room: rest.offsetHeight,
+          picture: { width: Math.round(box.width * 2) / 2, height: Math.round(box.height * 2) / 2 },
+        };
+      });
+    type Seen = NonNullable<Awaited<ReturnType<typeof measure>>>;
+    const block = win.getByTestId('live-still');
+    /**
+     * At `size`, once LIVE has judged it: its block says what its spacing gives there (`data-give`, set with the spacing
+     * itself, LiveColumn.tsx giveSpacing), `give` px or nothing (null). LIVE may stand before and after a resize, so
+     * data-still alone would wait for nothing. Then measured once.
+     */
+    const at = async (
+      size: { width: number; height: number },
+      where: string,
+      give: number | null,
+    ): Promise<Seen> => {
+      await sizeOperatorWindow(app, win, size);
+      await liveColumnToTop(column);
+      if (give === null) await expect(block, `${where}: nothing given`).not.toHaveAttribute('data-give');
+      else
+        await expect(block, `${where}: ${String(give)} px given`).toHaveAttribute('data-give', String(give));
+      await expect(column, `${where}: LIVE stands, nothing open`).toHaveAttribute('data-still', 'true');
+      const seen = await measure();
+      if (!seen) throw new Error(`${where}: no LIVE block`);
+      return seen;
+    };
+    /** Stands, the room 140 (exactly what was short given, so no more than a pixel over), the picture its full size. */
+    const gives = async (
+      size: { width: number; height: number },
+      where: string,
+      tall: Seen,
+      give: number,
+    ) => {
+      const seen = await at(size, where, give);
+      expect(seen.room, `${where}: the room under LIVE`).toBeGreaterThanOrEqual(140);
+      expect(seen.room, `${where}: no more given than was short`).toBeLessThanOrEqual(141);
+      expect(seen.picture, `${where}: LIVE's picture its full size`).toEqual(tall.picture);
+      const given = tall.block - seen.block;
+      expect(given, `${where}: what the block gave, of its empty spacing (px)`).toBeGreaterThan(2);
+      expect(given, `${where}: what the block gave (px), 28 at most`).toBeLessThanOrEqual(28.5);
+      expect(given, `${where}: what it says it gives, all of it from its spacing`).toBe(give);
+    };
+    /** Stands with nothing given: the block as tall as in a tall window. */
+    const untouched = async (size: { width: number; height: number }, where: string, tall: Seen) => {
+      const seen = await at(size, where, null);
+      expect(seen.room, `${where}: the room under LIVE`).toBeGreaterThanOrEqual(140);
+      expect(seen.block, `${where}: nothing given`).toBe(tall.block);
+      expect(seen.picture, `${where}: LIVE's picture its full size`).toEqual(tall.picture);
+    };
+
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    const wide = await at({ width: 1512, height: 982 }, 'Simple Mode, 1512 × 982', null);
+    expect(wide.picture.width, 'Simple Mode, 1512 × 982: LIVE 420 wide (P3b), its picture').toBeGreaterThan(
+      380,
+    );
+    // What is short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420).
+    for (const [size, give] of [
+      [{ width: 1400, height: 700 }, 25],
+      [{ width: 1400, height: 710 }, 15],
+      [{ width: 1400, height: 720 }, 5],
+      [{ width: 1512, height: 720 }, 5],
+    ] as const)
+      await gives(size, `Simple Mode, ${String(size.width)} × ${String(size.height)}`, wide, give);
+    for (const size of [
+      { width: 1400, height: 725 },
+      { width: 1400, height: 740 },
+      { width: 1512, height: 982 },
+    ])
+      await untouched(size, `Simple Mode, ${String(size.width)} × ${String(size.height)}`, wide);
+
+    // Pro Mode with a video input (the mandir's mixer): its own row under Next and Back left 134 px at 1280 × 700.
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await win.evaluate(async () => {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const device = all.find((d) => d.kind === 'videoinput' && d.label !== '')?.label ?? 'fake_device_0';
+      const made = await (globalThis as PageGlobals).drashti.videoInputs.add({
+        name: 'Placeholder camera',
+        device,
+        fit: 'fit',
+      });
+      if (!made.ok) throw new Error(made.message);
+    });
+    await expect(win.getByTestId('input-on-audience')).toBeVisible();
+    const pro = await at({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982', null);
+    await gives({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 6);
+    await untouched({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro);
+    // From 1400 wide (LIVE 420) its block is 471.5 px: 111.5 under it at 1400 × 700, 28.5 short, half a pixel more than
+    // all of its empty spacing with its row (the lead's cap of 28, ~18:2x), so it does not stand there; at 701, 28 short
+    // as LIVE judges it, at 702, 27; 152 at 740, nothing given.
+    const proWide = await at({ width: 1400, height: 982 }, 'Pro Mode with a video input, 1400 × 982', null);
+    await gives({ width: 1400, height: 701 }, 'Pro Mode with a video input, 1400 × 701', proWide, 28);
+    await gives({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 27);
+    await untouched({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide);
+  } finally {
+    await app.close();
+  }
+});
+
 /**
  * Up to 740 px tall, where an open panel scrolls in its own room under LIVE (live-stand.ts OWN_ROOM_WINDOW): below 700
  * px, where the LIVE block is compact (COMPACT_WINDOW), and from 700 up, the full-size block over it: the lowest such
