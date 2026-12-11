@@ -437,7 +437,10 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 are): LIVE's whole picture still leaves the sections their room in Windows' 1008 × 681 and stands in CI's
                 1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). */}
                 <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
-                  <div className="px-3 pt-2 [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0">
+                  <div
+                    className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
+                    data-live-give="row"
+                  >
                     <RecordButton compact />
                   </div>
                   <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">

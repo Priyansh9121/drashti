@@ -1,6 +1,13 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
-import { hearRoom, OWN_ROOM_WINDOW, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
+import {
+  COMPACT_WINDOW,
+  hearRoom,
+  OWN_ROOM_WINDOW,
+  SHORT_WINDOW,
+  wholeFitsUnderLive,
+  wholeNeeds,
+} from './live-stand';
 import { LiveStanding } from './live-standing';
 import { useNoticePlace } from './notice-place';
 
@@ -25,6 +32,77 @@ export const LIVE_GIVE_PX = 2;
  */
 export function givesRoom(room: number): boolean {
   return room < LIVE_REST_MIN_PX && room + LIVE_GIVE_PX >= LIVE_REST_MIN_PX;
+}
+
+/**
+ * The most the LIVE block gives of its empty spacing where the room under it is short by more than LIVE_GIVE_PX (the
+ * lead, 11 Dec 2026, option A, under the owner's "answer for me"): from 1400 px wide LIVE is 420 (P3b), its picture 23
+ * px taller, and Simple Mode at 1400 × 700 to 723 left 115 to 139 px, so the whole column scrolled with nothing open,
+ * against the owner's "LIVE stands up to 740". Pro Mode with a video input at 700 px left 134.
+ */
+export const LIVE_SPACING_GIVE_MAX_PX = 25;
+
+/**
+ * The block's empty spacing that gives, least seen first, and how much each gives at most (px): the section's top over
+ * the LIVE word (12 → 4), the gap under that word (8 → 4), over Next and Back (8 → 4), over the row under them (Simple
+ * Mode's Record, Pro Mode's video input: 8 → 4), then the levels' top and bottom (8 → 4 each). Each is an element's
+ * padding or margin of `calc(base - var(--live-give-<slot>, 0px))` that names its slots in `data-live-give`.
+ */
+export const GIVE_SLOTS = { top: 8, gap: 4, next: 4, row: 4, 'levels-top': 4, 'levels-bottom': 4 } as const;
+type GiveSlot = keyof typeof GIVE_SLOTS;
+const isGiveSlot = (name: string): name is GiveSlot => Object.hasOwn(GIVE_SLOTS, name);
+
+/**
+ * What the block gives of its empty spacing with `room` under it as it gives nothing (px): exactly what is short of
+ * LIVE_REST_MIN_PX, where that is more than LIVE_GIVE_PX covers (givesRoom) and no more than
+ * LIVE_SPACING_GIVE_MAX_PX; else nothing. Where it stands as it is, nothing moves.
+ */
+export function spacingGive(room: number): number {
+  const short = Math.ceil(LIVE_REST_MIN_PX - room);
+  if (givesRoom(room) || short <= 0 || short > LIVE_SPACING_GIVE_MAX_PX) return 0;
+  return short;
+}
+
+/** `give` px taken from the slots there (`slots`, in the block's order), each in turn up to what it gives. */
+export function spacingTakes(give: number, slots: readonly string[]): Partial<Record<GiveSlot, number>> {
+  const takes: Partial<Record<GiveSlot, number>> = {};
+  let left = give;
+  for (const slot of slots) {
+    if (left <= 0) break;
+    if (!isGiveSlot(slot) || takes[slot] !== undefined) continue;
+    const take = Math.min(GIVE_SLOTS[slot], left);
+    takes[slot] = take;
+    left -= take;
+  }
+  return takes;
+}
+
+/** The slots in the block (each element's `data-live-give`, in its order). */
+function slotsIn(block: HTMLElement): string[] {
+  return [...block.querySelectorAll<HTMLElement>('[data-live-give]')].flatMap((el) =>
+    (el.dataset['liveGive'] ?? '').split(' ').filter(isGiveSlot),
+  );
+}
+
+/** What the block gives now (px): what its slots there take, as set on it. */
+function givenNow(block: HTMLElement, slots: readonly string[]): number {
+  return slots.reduce(
+    (sum, slot) => sum + (Number.parseFloat(block.style.getPropertyValue(`--live-give-${slot}`)) || 0),
+    0,
+  );
+}
+
+/** The block's spacing set to give `takes` (its slots' variables, and `data-give` for what it gives in all). */
+function giveSpacing(block: HTMLElement, takes: Partial<Record<GiveSlot, number>>): void {
+  let all = 0;
+  for (const slot of Object.keys(GIVE_SLOTS) as GiveSlot[]) {
+    const take = takes[slot] ?? 0;
+    all += take;
+    if (take > 0) block.style.setProperty(`--live-give-${slot}`, `${String(take)}px`);
+    else block.style.removeProperty(`--live-give-${slot}`);
+  }
+  if (all > 0) block.dataset['give'] = String(all);
+  else delete block.dataset['give'];
 }
 
 /**
@@ -58,7 +136,8 @@ function lastCard(place: HTMLElement): number {
  * The live column (alpha.20.2, the owner's "this stays still everything else is scrollable in this window"): the
  * LIVE block (the picture, Back and Next, what plays and its time, the levels) stands still at the top, and the rest
  * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX, even
- * with the block giving LIVE_GIVE_PX where that is enough (givesRoom), scrolls the whole column instead, as before, so
+ * with the block giving LIVE_GIVE_PX or up to LIVE_SPACING_GIVE_MAX_PX of its empty spacing where that is enough
+ * (givesRoom, spacingGive), scrolls the whole column instead, as before, so
  * nothing is ever out of reach; so does a short window whose open Chat section's messages would not fit whole under the
  * block (live-stand.ts, wholeFitsUnderLive), though not one up to 740 px tall, where the open panel scrolls in its own
  * room and LIVE stands (alpha.28: below 700, ui29 P4e; up to 740, the owner's "Yes, up to 740", 11 Dec 2026).
@@ -89,14 +168,24 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     if (!c || !s || !b || !f) return;
     // The scroller keeps its gutter in both layouts (alpha.25). Standing or scrolling therefore gives the
     // picture and show controls exactly the same width, and the measured block height needs no scrollbar estimate.
+    const compact = window.matchMedia(COMPACT_WINDOW);
     const choose = () => {
-      const height = b.offsetHeight;
+      // The block's height as it gives nothing: what its spacing gives now added back (its offsetHeight counts its
+      // paddings and its children's margins), so the judgement is made on the same height either way and never flips.
+      const slots = slotsIn(b);
+      const height = b.offsetHeight + givenNow(b, slots);
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
-      // The room as the block leaves it giving nothing, its own height the same either way (givesRoom).
+      // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - f.offsetHeight - height;
       const give = givesRoom(left);
+      // Its empty spacing: never below 700 px tall, where the block is compact (P4e) and nothing changes, and only
+      // where the slots there can give all that is short (else the whole column scrolls, as before).
+      const wanted = compact.matches ? 0 : spacingGive(left);
+      const takes = spacingTakes(wanted, slots);
+      const spacing = Object.values(takes).reduce((sum, take) => sum + take, 0) === wanted ? wanted : 0;
+      giveSpacing(b, spacing > 0 ? takes : {});
       setGives(give);
-      setStands(left + (give ? LIVE_GIVE_PX : 0) >= LIVE_REST_MIN_PX);
+      setStands(left + (give ? LIVE_GIVE_PX : 0) + spacing >= LIVE_REST_MIN_PX);
     };
     choose();
     const seen = new ResizeObserver(choose);
@@ -107,11 +196,13 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     // A notice coming or going, which may not change the place's own size once it is at its most.
     const told = new MutationObserver(choose);
     told.observe(f, { childList: true, subtree: true });
+    compact.addEventListener('change', choose);
     // The notices' place while this column is up.
     useNoticePlace.setState({ place: f });
     return () => {
       seen.disconnect();
       told.disconnect();
+      compact.removeEventListener('change', choose);
       if (useNoticePlace.getState().place === f) useNoticePlace.setState({ place: null });
     };
   }, []);
@@ -182,7 +273,8 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         data-testid="live-scroll"
       >
         {/* Its top up by LIVE_GIVE_PX where that alone lets it stand (givesRoom): a style, so what follows the LIVE box's
-            place hears it move (ui/structure-warm-up.tsx followPlace). */}
+            place hears it move (ui/structure-warm-up.tsx followPlace). Where it is short by more, its empty spacing
+            gives (spacingGive): its slots' variables, set on it by `choose`, never by React. */}
         <div
           ref={block}
           className="shrink-0"

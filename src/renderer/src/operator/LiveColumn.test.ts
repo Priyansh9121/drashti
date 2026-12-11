@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { givesRoom, LIVE_GIVE_PX, LIVE_REST_MIN_PX, noticesMaxHeight } from './LiveColumn';
+import {
+  GIVE_SLOTS,
+  givesRoom,
+  LIVE_GIVE_PX,
+  LIVE_REST_MIN_PX,
+  LIVE_SPACING_GIVE_MAX_PX,
+  noticesMaxHeight,
+  spacingGive,
+  spacingTakes,
+} from './LiveColumn';
 
 /*
  * The LIVE block gives 2 px of the empty room at its top, and only where that alone lets it stand (the owner's "Yes,
@@ -25,6 +34,57 @@ describe('what the LIVE block gives so that it stands', () => {
     for (const room of [140, 141, 158, 170, 420]) expect(givesRoom(room), `${String(room)} px`).toBe(false);
     // Short by more than it gives: the whole column scrolls as before (1280 × 740 with a box up: 134 px).
     for (const room of [137, 134, 100, 0, -20]) expect(givesRoom(room), `${String(room)} px`).toBe(false);
+  });
+});
+
+describe('the empty spacing the LIVE block gives where its room is short by more (wide and short windows)', () => {
+  // Simple Mode from 1400 px wide (LIVE 420, P3b) and 700 to 723 px tall left 115 to 139 px (the lead, 11 Dec ~16:5x,
+  // option A): the block gives of its empty spacing exactly what is short, 25 px at most, 140 kept.
+  it('gives exactly what is short, at most 25 px: 115 → 25, 125 → 15, 135 → 5, 137 → 3', () => {
+    expect(typeof spacingGive).toBe('function');
+    expect(LIVE_SPACING_GIVE_MAX_PX).toBe(25);
+    expect(LIVE_REST_MIN_PX).toBe(140);
+    for (const [room, give] of [
+      [115, 25],
+      [116, 24],
+      [125, 15],
+      [134, 6],
+      [135, 5],
+      [137, 3],
+    ] as const)
+      expect(spacingGive(room), `${String(room)} px`).toBe(give);
+  });
+
+  it('gives none of it where the 2 px at its top is enough (138, 139), where it stands, or where 25 would not do', () => {
+    expect(typeof spacingGive).toBe('function');
+    for (const room of [138, 139]) {
+      expect(spacingGive(room), `${String(room)} px`).toBe(0);
+      expect(givesRoom(room), `${String(room)} px: the 2 px instead`).toBe(true);
+    }
+    for (const room of [140, 141, 155, 420, 114, 100, 0, -20])
+      expect(spacingGive(room), `${String(room)} px`).toBe(0);
+  });
+
+  it('takes the least seen first, each slot down to 4 px: the top 12 → 4, the LIVE row 8 → 4, then Next and Back, the row under them, the levels', () => {
+    expect(typeof spacingTakes).toBe('function');
+    expect(GIVE_SLOTS).toEqual({ top: 8, gap: 4, next: 4, row: 4, 'levels-top': 4, 'levels-bottom': 4 });
+    const all = ['top', 'gap', 'next', 'row', 'levels-top', 'levels-bottom'];
+    expect(spacingTakes(5, all)).toEqual({ top: 5 });
+    expect(spacingTakes(15, all)).toEqual({ top: 8, gap: 4, next: 3 });
+    expect(spacingTakes(25, all)).toEqual({
+      top: 8,
+      gap: 4,
+      next: 4,
+      row: 4,
+      'levels-top': 4,
+      'levels-bottom': 1,
+    });
+    // Pro Mode with no video input has no row under Next and Back: the levels give in its place.
+    const pro = ['top', 'gap', 'next', 'levels-top', 'levels-bottom'];
+    expect(spacingTakes(20, pro)).toEqual({ top: 8, gap: 4, next: 4, 'levels-top': 4 });
+    // Never more than the slots there hold: what is given is always what is taken.
+    expect(spacingTakes(25, pro)).toEqual({ top: 8, gap: 4, next: 4, 'levels-top': 4, 'levels-bottom': 4 });
+    expect(spacingTakes(0, all)).toEqual({});
   });
 });
 

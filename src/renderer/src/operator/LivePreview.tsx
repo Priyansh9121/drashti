@@ -184,8 +184,16 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
     </>
   );
   return (
-    <section aria-labelledby="live-preview-title" className="space-y-2 px-3 pt-3">
-      <div className="flex h-6 items-center gap-2">
+    // Its top and the gap under the LIVE word give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
+    <section
+      aria-labelledby="live-preview-title"
+      className="space-y-2 px-3 pt-[calc(0.75rem_-_var(--live-give-top,0px))]"
+      data-live-give="top"
+    >
+      <div
+        className="mb-[calc(0.5rem_-_var(--live-give-gap,0px))] flex h-6 items-center gap-2"
+        data-live-give="gap"
+      >
         {/* LIVE (Session 26a: it said "On the screens now", with a Next preview under it). */}
         <h2
           id="live-preview-title"

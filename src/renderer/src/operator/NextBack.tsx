@@ -96,7 +96,9 @@ export function NextBack({
       <div
         // Their keys only where they fit (alpha.21: in the owner's live column at its least, Next ran into the picture).
         // Even tracks either side of the next picture, so the pair is centred under LIVE's picture (item 2).
-        className="@container/nextback grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 pt-2"
+        // Its top gives where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
+        className="@container/nextback grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 pt-[calc(0.5rem_-_var(--live-give-next,0px))]"
+        data-live-give="next"
         role="group"
         aria-label="Next and Back"
       >

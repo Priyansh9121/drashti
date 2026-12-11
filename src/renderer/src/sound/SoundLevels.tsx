@@ -51,8 +51,10 @@ export function SoundLevels() {
     <div
       role="group"
       aria-label="Sound levels"
-      className="space-y-1.5 px-3 py-2 [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0"
+      // Its top and bottom give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
+      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0"
       data-testid="sound-levels"
+      data-live-give="levels-top levels-bottom"
     >
       {SOUND_KINDS.map((kind) => (
         <LevelLine key={kind} kind={kind} level={levels[kind]} />
