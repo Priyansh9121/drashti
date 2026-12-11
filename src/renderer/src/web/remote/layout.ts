@@ -22,19 +22,84 @@ export function layoutFor(matches: (query: string) => boolean): RemoteLayout {
   return matches(LANDSCAPE) ? 'landscape' : matches(WIDE) ? 'wide' : 'phone';
 }
 
-/** The layout now, again as the window changes size or is turned. */
+/** What typingIn reads of the element with the focus. */
+export interface Focused {
+  tagName: string;
+  type?: string;
+  readOnly?: boolean;
+  disabled?: boolean;
+  isContentEditable?: boolean;
+}
+
+/** Inputs the on-screen keyboard never writes in: buttons, boxes to tick, sliders, pickers of a file or a colour. */
+const NOT_TYPED = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
+
+/**
+ * Whether the person is typing: the element with the focus is a field the on-screen keyboard writes in (a text box of
+ * any kind, a text area, editable words), so on a phone the keyboard is up or coming.
+ */
+export function typingIn(focused: Focused | null): boolean {
+  if (!focused || focused.readOnly === true || focused.disabled === true) return false;
+  const tag = focused.tagName.toUpperCase();
+  if (tag === 'TEXTAREA') return true;
+  if (tag === 'INPUT') return !NOT_TYPED.has((focused.type ?? 'text').toLowerCase());
+  return focused.isContentEditable === true;
+}
+
+/** Where the remote is laid out, and the window's width then. */
+export interface LaidOut {
+  layout: RemoteLayout;
+  width: number;
+}
+
+/**
+ * The layout as the window changes (owner, 11 Dec 2026, alpha.28: "when connected a remote device, i cant type name in
+ * chat to start"). While the person types, a change that leaves the width as it was is the on-screen keyboard coming
+ * or going: a browser that makes the page shorter under it (some apps' own browsers, older Android browsers) left an
+ * upright phone about 330 px high, which SHORT took for a phone held sideways, so the page was laid out again under
+ * the finger and the field, its words and the keyboard went at each try. The layout stays until the typing ends (the
+ * window's next change then is followed); a phone turned, a new width, is followed at once. Unchanged, the same.
+ */
+export function nextLayout(was: LaidOut, now: LaidOut, typing: boolean): LaidOut {
+  if (now.width === was.width && (typing || now.layout === was.layout)) return was;
+  return now;
+}
+
+/** The layout now, again as the window changes size or is turned (never under the keyboard: nextLayout). */
 export function useLayout(): RemoteLayout {
-  const read = (): RemoteLayout => layoutFor((query) => matchMedia(query).matches);
-  const [layout, setLayout] = useState(read);
+  // The page's own width: the keyboard and a pinch-zoom leave it as it is, a phone turned changes it.
+  const read = (): LaidOut => ({
+    layout: layoutFor((query) => matchMedia(query).matches),
+    width: document.documentElement.clientWidth,
+  });
+  const [laid, setLaid] = useState(read);
   useEffect(() => {
     const queries = [LANDSCAPE, WIDE, SHORT].map((q) => matchMedia(q));
     const on = () => {
-      setLayout(read());
+      // Read as the window changed, not when React takes the change.
+      const now = read();
+      const typing = typingIn(document.activeElement);
+      setLaid((was) => nextLayout(was, now, typing));
     };
     for (const q of queries) q.addEventListener('change', on);
+    // Every change of size, not only those a query answers differently: the width stays the page's own, and a change
+    // held while typing is taken as the keyboard goes.
+    window.addEventListener('resize', on);
     return () => {
       for (const q of queries) q.removeEventListener('change', on);
+      window.removeEventListener('resize', on);
     };
   }, []);
-  return layout;
+  return laid.layout;
 }
