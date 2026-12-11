@@ -184,7 +184,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Show on the screens; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, a red-edged row heads this panel with Swap and Take off, which takes only the box off.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Go live in Picture in Picture; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, LIVE in red heads this window, with Swap big and small and Go off, which takes only the box off.',
     guide: 'Open the **Picture in Picture** tool',
   },
   qrcode: {

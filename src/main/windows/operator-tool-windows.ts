@@ -94,9 +94,11 @@ export class OperatorToolWindows {
       else if (key === 'redo') win.webContents.redo();
     });
     const page = toolWindowPage(kind);
-    // Picture in Picture's page is its own: no query to read. Messages and Timers share the Tools page, told which
-    // and, editing one, which.
+    // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it). Messages and
+    // Timers share the Tools page, told which and, editing one, which.
+    const last = kind === 'pip' ? (this.deps.pipLast?.() ?? null) : null;
     if (page === 'tools') void loadPage(win, page, edit === null ? { tool: kind } : { tool: kind, edit });
+    else if (last !== null) void loadPage(win, page, { last });
     else void loadPage(win, page);
     return { ok: true };
   }

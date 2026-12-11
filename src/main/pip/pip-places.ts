@@ -8,6 +8,11 @@ import { sameData } from '../engine/reducer';
  * where it was dragged, its size, border, rounded corners and motion), kept in the library's settings for next
  * time. The operator saves it (IPC.pip.savePlace, Pro Mode); and as the operator moves or resizes the box up
  * (placePip), it is remembered by itself, so the next box starts where this one was left.
+ *
+ * And the kind last put in the box (alpha.28: Picture in Picture's window does what Pro Mode's panel did, which kept it
+ * in the operator window): followed from the show itself, as a box is up only once the engine took a showPip, so no
+ * page tells it anything; kept while Drashti runs, never in the library. Its window opens on it
+ * (windows/operator-tool-windows.ts).
  */
 
 /** The setting it is kept under (app_meta "setting.pip.place"). */
@@ -15,6 +20,7 @@ export const PIP_PLACE_SETTING = 'pip.place';
 
 /** What a box can hold: a camera, a picture or video, or the slides. */
 export type PipKind = PipSource['kind'];
+const PIP_KINDS: readonly PipKind[] = ['input', 'media', 'slides'];
 
 export interface PipPlacesDeps {
   /** The library's settings (db/settings.ts). */
@@ -31,6 +37,8 @@ export class PipPlaces {
   private remembered: PipPlace | null = null;
   /** The box's place last seen on the screens. */
   private seen: PipPlace | null = null;
+  /** The kind in the box last seen up (none yet: null). */
+  private lastPut: PipKind | null = null;
 
   constructor(private readonly deps: PipPlacesDeps) {}
 
@@ -45,7 +53,7 @@ export class PipPlaces {
 
   /** The kind last put in the box while Drashti runs (null: none yet). */
   lastKind(): PipKind | null {
-    return null;
+    return this.lastPut;
   }
 
   /** The operator saves where a new box goes and how it looks (checked; a wrong one changes nothing). */
@@ -63,7 +71,10 @@ export class PipPlaces {
 
   /** The show changed: the box up, moved or resized, is remembered where it is now (once each time). */
   follow(state: EngineState): void {
-    const place = state.layers.pip?.place ?? null;
+    const box = state.layers.pip ?? null;
+    // The kind in a box up is the last put in: a showPip the engine took (one it refused changes nothing).
+    if (box !== null && PIP_KINDS.includes(box.source.kind)) this.lastPut = box.source.kind;
+    const place = box?.place ?? null;
     if (place === null || place === this.seen) return;
     this.seen = place;
     if (sameData(place, this.place())) return;

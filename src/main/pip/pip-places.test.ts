@@ -98,7 +98,9 @@ describe('the picture-in-picture box’s remembered place', () => {
     const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 1000, undefined, {
       pipPlace: () => places.place(),
       videoInput: (inputId) =>
-        inputId === 'camera' ? { id: 'camera', name: 'Placeholder camera', device: 'fake', fit: 'fit' } : null,
+        inputId === 'camera'
+          ? { id: 'camera', name: 'Placeholder camera', device: 'fake', fit: 'fit' }
+          : null,
     });
     engine.onChange((state) => {
       places.follow(state);

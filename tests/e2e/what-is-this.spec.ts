@@ -145,9 +145,10 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     await expect(pipAsk, `${tool.name}: its ? in its window's header`).toHaveCount(1);
     await expect(pipAsk).toBeVisible();
     await expect(pipAsk).toHaveAccessibleName(`What is this? ${PANEL_HELP[tool.help].title}`);
-    expect(await win.getByTestId(`what-is-this-${tool.help}`).count(), `${tool.name}: none in the main window`).toBe(
-      0,
-    );
+    expect(
+      await win.getByTestId(`what-is-this-${tool.help}`).count(),
+      `${tool.name}: none in the main window`,
+    ).toBe(0);
     await pipAsk.click();
     const pipCard = pip.getByTestId('what-is-this');
     await expect(pipCard).toContainText(PANEL_HELP[tool.help].text);

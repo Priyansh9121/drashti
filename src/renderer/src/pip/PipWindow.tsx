@@ -10,15 +10,18 @@ import { pipRect } from '../render/pip';
 import { pipShowTransform } from '../render/pip-layout';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { usePersistentState } from '../ui/persist';
 import type { Icon } from '../ui/icons';
 import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/icons';
 import { Choices } from './Choices';
+import { usePipAsk } from './PipAsk';
 import { PipLayoutSlot } from './PipLayoutSlot';
 import {
   boxMedia,
   boxName,
   chosenSource,
   goLive,
+  lastKindFrom,
   type PipChoice,
   showCommand,
   stateLine,
@@ -45,6 +48,17 @@ import { chosenShape } from './pip-layouts-seam';
  */
 
 const KIND_ICONS: Record<PanelKind, Icon> = { input: Video, media: Image, slides: Presentation };
+
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+
+/** This page's query, where the main process names the kind last put in the box (none in a page without one). */
+function pageSearch(): string {
+  try {
+    return window.location.search;
+  } catch {
+    return '';
+  }
+}
 
 const MOTION_NAMES: Record<PipMotion, string> = {
   fade: 'Fade',
@@ -168,7 +182,13 @@ export function PipWindow() {
   const pending = useRef(0);
   const desiredPlace = useRef<PipPlace | null>(null);
   const [more, setMore] = useState(false);
+  // The kind last put in the box this run, as the main process named it opening this window (the panel's, pipux10).
+  const [last] = useState(() => lastKindFrom(pageSearch()));
+  // The panel's first-time hint (alpha.27 A), the same remembered answer: gone after Got it or the first box from here.
+  const [hintDone, setHintDone] = usePersistentState('pip.panelHint', false, isBoolean);
   const top = useRef<HTMLElement>(null);
+  const ask = usePipAsk(top);
+  const hintId = useId();
   const kindsId = useId();
   const lineId = useId();
   const lookId = useId();
@@ -176,7 +196,7 @@ export function PipWindow() {
 
   const up = box !== null;
   const counts = { inputs: inputs?.length ?? null, media: media?.length ?? null };
-  const kind = picked ?? box?.source.kind ?? startKind({ last: null, ...counts });
+  const kind = picked ?? box?.source.kind ?? startKind({ last, ...counts });
   const choice: PipChoice | null = chosenSource(kind, {
     inputs,
     chosenInput,
@@ -186,6 +206,8 @@ export function PipWindow() {
     box: box?.source ?? null,
   });
   const action = goLive({ ready, box, kind, choice, ...counts });
+  // Only while Go live can be pressed and nothing is up, so a line saying why it cannot is never left alone with it.
+  const hinted = !hintDone && !up && action.enabled;
   const place: PipPlace = box?.place ?? { ...(remembered ?? DEFAULT_PIP_PLACE), ...draft };
   const state = stateLine(box, box ? boxName(box.source, allMedia) : '');
   const chosenName =
@@ -238,17 +260,20 @@ export function PipWindow() {
   };
   const goLiveNow = async () => {
     if (!action.enabled || choice === null) return;
-    if (await send(showCommand(choice, place, layouts.chosenId))) setDraft({});
+    if (await send(showCommand(choice, place, layouts.chosenId))) {
+      setDraft({});
+      setHintDone(true);
+    }
   };
 
   return (
     <main
       ref={top}
       aria-label="Picture in Picture window"
-      className="flex h-screen min-h-0 flex-col bg-panel text-sm text-fg"
+      className="relative flex h-screen min-h-0 flex-col bg-panel text-sm text-fg"
     >
+      {/* Its header: the state line, and Picture in Picture's ? (PipAsk.tsx) at its end, the window being its panel. */}
       <div
-        role="status"
         data-testid="pip-window-state"
         data-live={state.live ? 'true' : undefined}
         className={cx(
@@ -256,20 +281,24 @@ export function PipWindow() {
           state.live ? 'border-b-2 border-live-edge bg-panel-2' : 'border-line',
         )}
       >
-        <span
-          className={cx(
-            'shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-bold tracking-wide',
-            state.live
-              ? 'border-live bg-live text-white forced-colors:border-[Highlight]'
-              : 'border-field text-muted',
-          )}
-        >
-          {state.chip}
+        <span role="status" className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span
+            className={cx(
+              'shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-bold tracking-wide',
+              state.live
+                ? 'border-live bg-live text-white forced-colors:border-[Highlight]'
+                : 'border-field text-muted',
+            )}
+          >
+            {state.chip}
+          </span>
+          <span className="min-w-0 truncate font-medium" title={state.words}>
+            {state.words}
+          </span>
         </span>
-        <span className="min-w-0 truncate font-medium" title={state.words}>
-          {state.words}
-        </span>
+        {ask.button}
       </div>
+      {ask.card}
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
         <section aria-labelledby={kindsId} className="space-y-2">
@@ -367,6 +396,26 @@ export function PipWindow() {
       </div>
 
       <div className="shrink-0 space-y-2 border-t border-line px-4 pt-3 pb-3">
+        {/* The first time, what to do, over the button it names, with Got it (the panel's hint, in its line until the
+            owner's "only keep on top", 11 Dec 2026). */}
+        {hinted && (
+          <div className="flex items-center gap-2">
+            <p id={hintId} data-testid="pip-window-hint" className="min-w-0 flex-1 text-xs text-fg">
+              Choose what to show small, then press <b>{WINDOW_WORDS.goLive}</b>.
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="pip-window-hint-ok"
+              aria-describedby={hintId}
+              onClick={() => {
+                setHintDone(true);
+              }}
+            >
+              Got it
+            </Button>
+          </div>
+        )}
         <div className="grid grid-cols-[1.6fr_1fr] gap-2.5">
           <Button
             size="lg"

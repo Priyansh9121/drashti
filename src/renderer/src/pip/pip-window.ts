@@ -2,7 +2,7 @@ import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipLayer, PipPlace, PipSource } from '../../../shared/engine/state';
 import type { MediaSummary } from '../../../shared/playlists';
 import type { VideoInput } from '../../../shared/video-inputs';
-import { boxLine, type PanelKind } from '../operator/pip-panel';
+import { boxLine, PANEL_KINDS, type PanelKind } from '../operator/pip-panel';
 import { pipName } from '../render/pip';
 
 /*
@@ -28,8 +28,8 @@ export type PipChoice = Extract<EngineCommand, { type: 'showPip' }>['source'];
  * on it, as the panel did. Anything else: none.
  */
 export function lastKindFrom(search: string): PanelKind | null {
-  void search;
-  return null;
+  const last = new URLSearchParams(search).get('last');
+  return PANEL_KINDS.find((k) => k.id === last)?.id ?? null;
 }
 
 /** The words of the window (shared with nothing: its own). */

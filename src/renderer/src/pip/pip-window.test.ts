@@ -30,7 +30,15 @@ describe('the Picture in Picture window’s first choice', () => {
     expect(lastKindFrom('?last=media')).toBe('media');
     expect(lastKindFrom('?last=input&warmUp=skip')).toBe('input');
     expect(lastKindFrom('?warmUp=skip&last=media')).toBe('media');
-    for (const search of ['', '?', '?last=', '?last=camera', '?last=SLIDES', '?last=slides%20', '?other=slides'])
+    for (const search of [
+      '',
+      '?',
+      '?last=',
+      '?last=camera',
+      '?last=SLIDES',
+      '?last=slides%20',
+      '?other=slides',
+    ])
       expect(lastKindFrom(search), search).toBeNull();
   });
 });
