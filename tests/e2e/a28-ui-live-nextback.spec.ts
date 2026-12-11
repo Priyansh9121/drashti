@@ -38,7 +38,7 @@ const block = (win: Page) =>
     const tenth = (n: number) => Math.round(n * 10) / 10;
     const head = column?.querySelector('#live-preview-title')?.parentElement?.getBoundingClientRect() ?? null;
     const row = box('[role="group"][aria-label="Next and Back"]');
-    const line = box('[data-testid="up-next"]') ?? box('[data-testid="next-caption"]');
+    const line = box('[data-testid="up-next"]') ?? box('[data-testid="next-line"]');
     const back = box('[data-testid="show-back"]');
     const next = box('[data-testid="show-next"]');
     const picture = box('[data-testid="next-up"]');
@@ -131,7 +131,7 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
     await expect(win.getByTestId('simple-mode')).toBeVisible();
     await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
     await goLive(win, false);
-    const line = win.getByTestId('live-column').getByTestId('next-caption');
+    const line = win.getByTestId('live-column').getByTestId('next-line');
     await expect(line).toContainText('slide 2');
     // A name whose caption ("<name>, slide 2") is wider than the room beside the picture, and narrower than the line.
     const name = await line.evaluate((el) => {
@@ -161,15 +161,33 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
       return fits ? text : '';
     });
     expect(name, 'a name between the two widths').not.toBe('');
-    await win.evaluate(
-      async ({ name }) => {
-        const d = (globalThis as PageGlobals).drashti;
-        const [p] = await d.library.listPresentations();
-        await d.library.renamePresentation(p?.id ?? '', name);
-      },
-      { name },
+    const id = await win.evaluate(
+      async () =>
+        (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.live.presentationId ?? '',
     );
-    await expect(line).toContainText(name);
+    const renamed = await win.evaluate(
+      ({ id, name }) => (globalThis as PageGlobals).drashti.library.renamePresentation(id, name),
+      { id, name },
+    );
+    expect(renamed.ok, 'the live presentation renamed').toBe(true);
+    await expect
+      .poll(() =>
+        win.evaluate(async () =>
+          (await (globalThis as PageGlobals).drashti.library.listPresentations()).map((p) => p.name),
+        ),
+      )
+      .toContain(name);
+    // Put up again (its first slide), so what is next is worked out afresh with the new name.
+    await win.evaluate(
+      (id) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'goLive',
+          presentationId: id,
+          slideIndex: 0,
+        }),
+      id,
+    );
+    await expect(line.getByTestId('next-caption')).toContainText(name);
     await expect
       .poll(async () => (await block(win))?.line, { message: 'the words line, one line high' })
       .toBe(26);

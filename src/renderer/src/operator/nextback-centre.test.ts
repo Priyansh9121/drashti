@@ -223,7 +223,7 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
   it('is Back and Next alone, Next 1.8 times as wide, in Pro and Simple Mode alike (P5)', () => {
     for (const [html, line] of [
       [markup(), 'up-next'],
-      [markup(false), 'next-caption'],
+      [markup(false), 'next-line'],
     ] as const) {
       const row = classOf(divOf(html, 'show-back'));
       expect(has(row, 'grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]'), row).toBe(true);
@@ -262,7 +262,7 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     // exactly as high as before for the same words; at least the picture's 26 px (one line). The seen words, beside the
     // picture, lie over it (absolute, inset-0) and keep to that height (overflow-hidden): narrower, they never grow it.
     const html = simpleMarkup();
-    const line = divOf(html, 'next-caption');
+    const line = divOf(html, 'next-line');
     const simple = classOf(line);
     expect(
       [
@@ -284,9 +284,8 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     ).toBe(false);
     expect(line).toContain(`data-words="${NOTHING_NEXT}"`);
     const over = classOf(
-      /^<div[^>]*>/u.exec(
-        html.slice(html.indexOf('>', html.indexOf('data-testid="next-caption"')) + 1),
-      )?.[0] ?? '',
+      /^<div[^>]*>/u.exec(html.slice(html.indexOf('>', html.indexOf('data-testid="next-line"')) + 1))?.[0] ??
+        '',
     );
     expect(
       ['absolute', 'inset-0', 'overflow-hidden', 'flex', 'items-start', 'px-3'].every((c) => has(over, c)),
@@ -300,6 +299,10 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     const words = /<p class="min-w-0 flex-1 pt-1\.5 break-words"[^>]*>/u.exec(html)?.[0] ?? '';
     expect(words).toMatch(/aria-hidden="true"/u);
     expect(html).toContain(`aria-label="Next up: ${NOTHING_NEXT}"`);
+    // next-caption is the words alone, as before P5 (the missing-file specs read its text whole): not the line, whose
+    // picture has words of its own.
+    expect(html).toMatch(new RegExp(`<p [^>]*data-testid="next-caption"[^>]*>${NOTHING_NEXT}</p>`, 'u'));
+    expect(html).not.toMatch(/<div[^>]*data-testid="next-caption"/u);
     // The unseen copy is CSS's (::before, from data-words): no second text in the markup.
     expect(html.split(`>${NOTHING_NEXT}<`).length - 1).toBe(1);
   });

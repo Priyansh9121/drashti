@@ -647,7 +647,8 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(lines?.decls['padding-inline']).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
     for (const part of [
       "[data-testid='sound-levels']",
-      "[data-testid='next-caption']",
+      // Simple Mode's words line (next-caption, its words alone, inside it since alpha.28 UI P5).
+      "[data-testid='next-line']",
       "[data-testid='live-lines']",
       "[data-testid='resume-offer']",
       "[data-testid='marker-jumps']",
