@@ -1,10 +1,22 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { APPEARANCE_FAMILIES, BUILT_IN, familyOf } from '../../src/shared/appearance/appearances';
 import { contrastRatio, over } from '../../src/shared/contrast';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
 import { sizeOperatorWindow } from './window-size';
+
+async function escapeCloses(page: Page): Promise<void> {
+  const closed = page.waitForEvent('close');
+  await Promise.all([
+    closed,
+    page.keyboard.press('Escape').catch((error: unknown) => {
+      // A native close can destroy the keyboard protocol's target before key-up is acknowledged.
+      if (!page.isClosed()) throw error;
+    }),
+  ]);
+  expect(page.isClosed()).toBe(true);
+}
 
 // alpha.28's new controls, at the owner's desktop and CI sizes. Only placeholder data; quiet native windows.
 for (const size of [
@@ -14,16 +26,39 @@ for (const size of [
   const at = `${String(size.width)} × ${String(size.height)}`;
   for (const appearance of ['black', 'white'] as const) {
     test(`alpha.28 names, decoration and reduced motion (${appearance}, ${at})`, async () => {
-      const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: appearance });
+      const { app } = await launchApp({
+        DRASHTI_TEST_APPEARANCE: appearance,
+        DRASHTI_TEST_FAKE_DEVICES: '1',
+      });
       try {
         const win = await operatorPage(app);
         await operatorReady(win);
         await sizeOperatorWindow(app, win, size);
         await win.emulateMedia({ reducedMotion: 'reduce' });
+        const input = await win.evaluate(async () => {
+          const d = (globalThis as PageGlobals).drashti;
+          const added = await d.videoInputs.add({
+            name: 'Placeholder camera',
+            device: 'fake_device_0',
+            fit: 'fit',
+          });
+          if (!added.ok) throw new Error(added.message);
+          const id = added.view.inputs.find((item) => item.name === 'Placeholder camera')?.id;
+          if (!id) throw new Error('No placeholder input');
+          return d.videoInputs.choose(id);
+        });
+        expect(input.ok).toBe(true);
         for (const mode of ['Pro', 'Simple'] as const) {
           if (mode === 'Simple') {
             await chooseMenuItem(app, 'switch-mode');
             await expect(win.getByTestId('simple-mode')).toBeVisible();
+          }
+          if (mode === 'Pro') {
+            await expect(win.getByTestId('input-on-audience')).toHaveAccessibleName(
+              'Placeholder camera on the audience',
+            );
+          } else {
+            await expect(win.getByTestId('start-recording')).toHaveAccessibleName('Record');
           }
           await expectNoSeriousA11yIssues(win, `alpha.28 ${mode} ${appearance} ${at}`);
           await expect(win.locator('[data-art]:not([aria-hidden="true"])')).toHaveCount(0);
@@ -142,9 +177,7 @@ for (const size of [
           closed: 1,
           prevented: true,
         });
-        const closed = page.waitForEvent('close');
-        await page.keyboard.press('Escape');
-        await closed;
+        await escapeCloses(page);
         await expect(trigger).toBeFocused();
       }
       const opening = app.waitForEvent('window');
@@ -161,7 +194,7 @@ for (const size of [
         'aria-checked',
         'true',
       );
-      await pip.keyboard.press('Escape');
+      await escapeCloses(pip);
       await expect(win.getByTestId('open-pip')).toBeFocused();
     } finally {
       await app.close();
@@ -186,42 +219,57 @@ for (const family of APPEARANCE_FAMILIES) {
         await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance.id);
         const opener = win.getByTestId('open-pip');
         await expect(opener).toHaveAttribute('data-live', 'true');
-        await win.mouse.move(1, 1);
-        await expectNoSeriousA11yIssues(win, `lit PiP ${appearance.id}`, '[data-testid="open-pip"]');
-        await opener.hover();
-        await expectNoSeriousA11yIssues(win, `lit PiP hover ${appearance.id}`, '[data-testid="open-pip"]');
-        // Axe cannot always resolve a translucent control over a gradient. Resolve the rendered colours and
-        // measure both header ends (and the moving touch), rather than treating an incomplete axe result as proof.
-        const colours = await opener.evaluate((el) => {
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 1;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) throw new Error('No colour resolver');
-          const read = (colour: string) => {
-            ctx.clearRect(0, 0, 1, 1);
-            ctx.fillStyle = colour;
-            ctx.fillRect(0, 0, 1, 1);
-            const rgba = ctx.getImageData(0, 0, 1, 1).data;
-            return {
-              hex: `#${[...rgba]
-                .slice(0, 3)
-                .map((v) => v.toString(16).padStart(2, '0'))
-                .join('')}`,
-              alpha: (rgba[3] ?? 0) / 255,
+        for (const hovered of [false, true]) {
+          if (hovered) await opener.hover();
+          else await win.mouse.move(1, 1);
+          await expectNoSeriousA11yIssues(
+            win,
+            `lit PiP ${hovered ? 'hover ' : ''}${appearance.id}`,
+            '[data-testid="open-pip"]',
+          );
+          // Axe cannot always resolve a translucent control over a gradient. Resolve the rendered colours and
+          // measure both header ends (and the moving touch), rather than treating an incomplete axe result as proof.
+          const colours = await opener.evaluate((el) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('No colour resolver');
+            const read = (colour: string) => {
+              ctx.clearRect(0, 0, 1, 1);
+              ctx.fillStyle = colour;
+              ctx.fillRect(0, 0, 1, 1);
+              const rgba = ctx.getImageData(0, 0, 1, 1).data;
+              return {
+                hex: `#${[...rgba]
+                  .slice(0, 3)
+                  .map((v) => v.toString(16).padStart(2, '0'))
+                  .join('')}`,
+                alpha: (rgba[3] ?? 0) / 255,
+              };
             };
-          };
-          const style = getComputedStyle(el);
-          return { fg: read(style.color), bg: read(style.backgroundColor) };
-        });
-        for (const behind of [
-          appearance.decoration.header,
-          appearance.decoration['header-2'],
-          ...(appearance.moving?.touch ? [appearance.moving.touch] : []),
-        ]) {
-          expect(
-            contrastRatio(colours.fg.hex, over(colours.bg.hex, colours.bg.alpha, behind)),
-            `${appearance.id}: hovered PiP words on ${behind}`,
-          ).toBeGreaterThanOrEqual(4.5);
+            const style = getComputedStyle(el);
+            const dot = el.querySelector('[class~="bg-live-edge"]');
+            return {
+              fg: read(style.color),
+              bg: read(style.backgroundColor),
+              mark: dot ? read(getComputedStyle(dot).backgroundColor) : null,
+            };
+          });
+          for (const behind of [
+            appearance.decoration.header,
+            appearance.decoration['header-2'],
+            ...(appearance.moving?.touch ? [appearance.moving.touch] : []),
+          ]) {
+            expect(
+              contrastRatio(colours.fg.hex, over(colours.bg.hex, colours.bg.alpha, behind)),
+              `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP words on ${behind}`,
+            ).toBeGreaterThanOrEqual(4.5);
+            expect(colours.mark, 'the lit state has its mark').not.toBeNull();
+            expect(
+              contrastRatio(colours.mark?.hex ?? '#000000', over(colours.bg.hex, colours.bg.alpha, behind)),
+              `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP mark on ${behind}`,
+            ).toBeGreaterThanOrEqual(3);
+          }
         }
       }
     } finally {
