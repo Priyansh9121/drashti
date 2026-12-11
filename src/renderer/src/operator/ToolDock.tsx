@@ -18,7 +18,7 @@ import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
 import { toolDockStore } from './tool-dock-store';
 import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
-import { revealOpenTool, TOOL_PANEL_ROW } from './tool-accordion';
+import { revealOpenTool, revealWholePart, TOOL_PANEL_ROW } from './tool-accordion';
 
 type NavigationListener = (reason: ToolNavigationBoundary) => void;
 
@@ -101,8 +101,11 @@ export function ToolDock({
     let live = true;
     const reveal = () => {
       const now = controller.getSnapshot().state;
-      if (live && now.selected[now.mode] === selected && button.isConnected && !panel.hidden)
+      if (live && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
         revealOpenTool(button, panel);
+        // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
+        revealWholePart(panel);
+      }
     };
     reveal();
     const frame = requestAnimationFrame(reveal);

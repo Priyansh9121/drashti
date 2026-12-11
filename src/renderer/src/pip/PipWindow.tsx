@@ -28,7 +28,7 @@ import {
   WINDOW_WORDS,
 } from './pip-window';
 import { choosePipLayout, editPipLayouts, sendPip, usePipWindow } from './pip-window-store';
-import { chosenShape } from './pip-layouts-seam';
+import { chosenShape, showsPlace } from './pip-layouts-seam';
 
 /*
  * Picture in Picture's own window (alpha.28 P8; the owner, 10 Dec 2026: "i click and a new window opens, simple way to
@@ -402,6 +402,8 @@ export function PipWindow() {
           <div className="flex items-center gap-2">
             <p id={hintId} data-testid="pip-window-hint" className="min-w-0 flex-1 text-xs text-fg">
               Choose what to show small, then press <b>{WINDOW_WORDS.goLive}</b>.
+              {/* The panel's second sentence, word for word, wherever the corners and sizes show (the lead, 12 Dec). */}
+              {showsPlace(layouts.chosenId) && ' A corner or a size below moves it.'}
             </p>
             <Button
               size="sm"

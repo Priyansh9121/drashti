@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { SHORT_WINDOW, WHOLE_BOX } from './live-stand';
 
 /*
  * A tool's panel opens right under its own button (alpha.28; the owner, 11 Dec 2026 ~18:27: "opening audio, and all
@@ -74,6 +75,30 @@ export function scrollingBox(node: HTMLElement): HTMLElement | null {
     if ((overflowY === 'auto' || overflowY === 'scroll') && box.scrollHeight > box.clientHeight) return box;
   }
   return null;
+}
+
+/**
+ * In a short window under a standing LIVE, the part of an opened tool's panel that LIVE measures (data-live-whole:
+ * Chat's newest messages) brought whole into the tools' box, after its button and the top of its panel (the lead, 12
+ * Dec 2026, with the owner's rule that a tool's panel opens under its button and is scrolled into view; as Picture in
+ * Picture's panel brought its first part). There it is no taller than that box (live-stand.ts), so it fits whole, the
+ * button scrolled above it if need be. Only that box scrolls: never the column, and the keyboard stays where it is. In
+ * a taller window, or where the whole column scrolls instead (LIVE giving way), nothing changes.
+ */
+export function revealWholePart(panel: HTMLElement): void {
+  if (typeof matchMedia !== 'function' || !matchMedia(SHORT_WINDOW).matches) return;
+  const part = panel.querySelector<HTMLElement>('[data-live-whole]');
+  if (!part) return;
+  const box = scrollingBox(part);
+  if (!box?.hasAttribute(WHOLE_BOX)) return;
+  const b = box.getBoundingClientRect();
+  const top = b.top + box.clientTop;
+  const shown = part.getBoundingClientRect();
+  const delta = revealDelta(
+    { top: shown.top, bottom: shown.bottom },
+    { top, bottom: top + box.clientHeight },
+  );
+  if (delta !== 0) box.scrollTop += delta;
 }
 
 /** Scroll the box an opened tool is in so its button and the top of its panel are in view (revealDelta). */
