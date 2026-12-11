@@ -257,9 +257,11 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
     .poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
     .toEqual([PLACEHOLDER_OPENING_PHOTO.width, PLACEHOLDER_OPENING_PHOTO.height]);
   expect(await countIn(player, `[data-opening-lamp], ${WORDS_AND_SPARKLES}`)).toBe(0);
-  // The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026): the glow blooms and washes out (its one track),
-  // the photo comes up through it and slowly zooms (its own fade and zoom), and the whole goes at its end: nothing else.
-  expect(await player.evaluate((root) => root.getAnimations({ subtree: true }).length)).toBe(4);
+  // The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026): the glow blooms and washes out (its one track)
+  // over the photo, up at once (the owner, 11 Dec ~23:54: "coulnt see the photo") and slowly zooming (its zoom), and
+  // the whole goes at its end: nothing else.
+  expect(await player.evaluate((root) => root.getAnimations({ subtree: true }).length)).toBe(3);
+  expect(await photo.evaluate((img) => getComputedStyle(img).opacity)).toBe('1');
   expect(await glowMoves(player)).toEqual(['opacity', 'transform']);
   expect(await glowScales(player)).toEqual(GLOW_SCALES);
   const moves = await photo.evaluate((img) =>
@@ -269,7 +271,7 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
       .flatMap((k) => Object.keys(k))
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
   );
-  expect([...new Set(moves)].sort()).toEqual(['opacity', 'transform']);
+  expect([...new Set(moves)].sort()).toEqual(['transform']);
   // Its zoom starts at 1.05 (1.08 before the reveal's bloom) and settles at 1, so it ends on the whole photo (the owner,
   // 5 Nov 2026), in two seconds.
   const scales = await photo.evaluate((img) =>
@@ -285,7 +287,9 @@ test('with nothing chosen, the default photo: the photo alone, coming in and slo
   await expect(win.locator('[data-opening-sound]')).toHaveCount(0);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
-  await expect.poll(() => openingLog(userData)).toContain('Opening: plays (the default photo)');
+  await expect
+    .poll(() => openingLog(userData))
+    .toContain('Opening: plays (the lamp-light reveal over the default photo)');
   // File › Opening… with nothing chosen: its preview is the default photo, and it plays it alone.
   await operatorReady(win);
   await chooseMenuItem(app, 'opening');
@@ -380,8 +384,8 @@ test('the default photo with its push-in clip (alpha.28): the clip plays in the 
   await holdOpening(win);
   await expect.poll(() => pathOf(win)).toBe('motion');
   expect(await clip.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
-  // It plays: its own frames move it, so the photo's zoom is gone; it comes up through the lamp-light's bloom (alpha.28),
-  // and beside that glow only the fades are animated.
+  // It plays: its own frames move it, so the photo's zoom is gone; it is up at once under the lamp-light's bloom
+  // (alpha.28; the owner, 11 Dec ~23:54), and beside that glow only the whole's fade is animated.
   await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
   expect(await glowMoves(player)).toEqual(['opacity', 'transform']);
   const changed = await player.evaluate((root) =>
@@ -393,7 +397,8 @@ test('the default photo with its push-in clip (alpha.28): the clip plays in the 
       .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
   );
   expect([...new Set(changed)]).toEqual(['opacity']);
-  expect(await clip.evaluate((v) => v.getAnimations().length)).toBe(1);
+  expect(await clip.evaluate((v) => v.getAnimations().length)).toBe(0);
+  expect(await clip.evaluate((v) => getComputedStyle(v).opacity)).toBe('1');
   expect(await player.evaluate((root) => root.getAnimations().length)).toBe(1);
   expect(await player.locator('img[data-opening-photo]').evaluate((img) => img.getAnimations().length)).toBe(
     0,
@@ -404,7 +409,7 @@ test('the default photo with its push-in clip (alpha.28): the clip plays in the 
   await expect(opening(win)).toHaveCount(0);
   await expect
     .poll(() => openingLog(userData))
-    .toContain('Opening: plays (the default photo, with its push-in)');
+    .toContain('Opening: plays (the lamp-light reveal over the default photo and its push-in)');
   await app.close();
 });
 
@@ -484,7 +489,7 @@ test('the default photo’s file missing: the lamp lights alone, with no words, 
   await app.close();
 });
 
-test('while the hall’s screens are still getting ready it never moves: it waits for them, at most two seconds, then plays still', async () => {
+test('while the hall’s screens are still getting ready its photo is up at once, and its hand-off waits for them, at most two seconds, then it plays still', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce(async (win) => {
     const [photo = ''] = await pictures(win, [['235,235,215', '40,60,110']]);
@@ -508,22 +513,25 @@ test('while the hall’s screens are still getting ready it never moves: it wait
   await expect(player).toHaveAttribute('data-opening-held', 'false');
   await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
   expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
-  // Frame by frame from its start: its photo was not there to load while the screens warmed (OP-2), only from the
-  // frame its limit made it still; and it held, black, until then.
+  // Frame by frame from its start: its photo there from its first frame while the screens warmed (it waited for them
+  // before, OP-2: the owner, 11 Dec ~23:54, "coulnt see the photo"), still from the frame their limit came; and its
+  // hand-off waited until then.
   const record: ProbeRead | undefined = await win.evaluate(() =>
     window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
   );
   if (!record) throw new Error('The motion probe kept no record.');
   const photoStates = record.states['opening-photo'] ?? [];
-  const cameIn = photoStates.findIndex((s) => s.startsWith('1,'));
-  expect(photoStates[0], 'it came with no photo, moving').toBe('0,full');
-  expect(photoStates[cameIn], 'its photo came in only as it went still, at the screens’ limit').toBe(
-    '1,still',
-  );
-  const photoFrame = record.changes['opening-photo']?.[cameIn] ?? -1;
+  const wentStill = photoStates.indexOf('1,still');
+  expect(photoStates[0], 'it came with its photo, moving').toBe('1,full');
+  expect(wentStill, 'it went still, its photo kept, at the screens’ limit').toBeGreaterThan(0);
+  expect(
+    photoStates.slice(0, wentStill).every((s) => s === '1,full'),
+    'its photo there from its first frame until then',
+  ).toBe(true);
+  const stillFrame = record.changes['opening-photo']?.[wentStill] ?? -1;
   const shown = record.changes['opening-shown'] ?? [];
   const releasedFrame = shown[(record.states['opening-shown'] ?? []).indexOf('false')] ?? -1;
-  expect(releasedFrame, 'it held, black, until then').toBeGreaterThanOrEqual(photoFrame);
+  expect(releasedFrame, 'its hand-off waited until then').toBeGreaterThanOrEqual(stillFrame);
   // Never on a hall screen.
   const output = await outputPage(app);
   await expect(output.locator('#root')).toBeAttached();
@@ -1225,7 +1233,9 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   // Its black can hold for the window's limit (a slow GPU's warm-up: CI's Mac), then its two seconds.
   await expect(opening(page)).toHaveCount(0, { timeout: OPENING_START_HOLD_MS + 15_000 });
   expect((await quiet()).filter((n) => n.there)).toEqual([]);
-  await expect.poll(() => openingLog(userData)).toContain('Opening: plays (the default photo)');
+  await expect
+    .poll(() => openingLog(userData))
+    .toContain('Opening: plays (the lamp-light reveal over the default photo)');
   // Taken out: no sound, and its copy gone.
   await operatorReady(page);
   await chooseMenuItem(second.app, 'opening');
@@ -1382,7 +1392,7 @@ test('on a Mac with one display, a show screen restored over the whole operator 
   await app.close();
 });
 
-test('the same covered start while the hall’s screens are still getting ready: once on screen it waits for them, at most two seconds, then plays still', async () => {
+test('the same covered start while the hall’s screens are still getting ready: once on screen its photo is up at once, and its hand-off waits for them, at most two seconds, then it plays still', async () => {
   test.skip(QUIET, 'a real full-screen output over the operator window: CI only');
   test.setTimeout(120_000);
   const userData = await startedOnce(async (win) => {
@@ -1406,15 +1416,19 @@ test('the same covered start while the hall’s screens are still getting ready:
   );
   if (!record) throw new Error('The motion probe kept no record.');
   const photoStates = record.states['opening-photo'] ?? [];
+  // Covered, its photo is not prepared (its sound made in a window on screen, P10); once on screen, at once, never after
+  // the screens (the owner, 11 Dec ~23:54).
   const cameIn = photoStates.findIndex((s) => s.startsWith('1,'));
-  expect(photoStates[0], 'it came with no photo, moving').toBe('0,full');
-  expect(photoStates[cameIn], 'its photo came in only as it went still, at the screens’ limit').toBe(
-    '1,still',
+  const wentStill = photoStates.indexOf('1,still');
+  expect(photoStates[0], 'it came with no photo while covered, moving').toBe('0,full');
+  expect(photoStates[cameIn], 'its photo came in once on screen, moving, before the screens’ limit').toBe(
+    '1,full',
   );
-  const photoFrame = record.changes['opening-photo']?.[cameIn] ?? -1;
+  expect(wentStill, 'it went still, its photo kept, at the screens’ limit').toBeGreaterThan(cameIn);
+  const stillFrame = record.changes['opening-photo']?.[wentStill] ?? -1;
   const shown = record.changes['opening-shown'] ?? [];
   const releasedFrame = shown[(record.states['opening-shown'] ?? []).indexOf('false')] ?? -1;
-  expect(releasedFrame, 'it held, black, until then').toBeGreaterThanOrEqual(photoFrame);
+  expect(releasedFrame, 'its hand-off waited until then').toBeGreaterThanOrEqual(stillFrame);
   // Never on a hall screen (on the Mac, checked while it held: Uncover the controls turned that screen off).
   if (process.platform !== 'darwin') {
     const output = await outputPage(app);

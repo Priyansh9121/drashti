@@ -23,6 +23,8 @@ type TimingGlobals = typeof globalThis & {
     releasedAt: number | null;
     warmingAtRelease: boolean | null;
     moved: boolean;
+    /** It began going into the window before it was let go (read at every frame until then). */
+    handedEarly: boolean;
   };
 };
 
@@ -31,6 +33,8 @@ interface WarmFrame {
   warming: boolean;
   cover: boolean;
   moving: boolean;
+  /** The whole had begun going into the window (the opening's own opacity under 1: its hand-off). */
+  handing: boolean;
 }
 
 /**
@@ -48,6 +52,8 @@ interface OrderFrame {
   cover: boolean;
   held: string | null;
   moving: boolean;
+  /** The whole had begun going into the window (the opening's own opacity under 1: its hand-off). */
+  handing: boolean;
 }
 
 test('the Opening preview waits for its photo and starts all tracks on one two-second timeline', async () => {
@@ -105,8 +111,9 @@ test('the Opening preview waits for its photo and starts all tracks on one two-s
     if (!timing) throw new Error('The opening tracks did not start.');
     expect(timing.previewVisible, 'preview visible when its photo was asked to decode').toBe(false);
     const start = timing.starts[0] ?? -1;
-    // The photo's fade and zoom, the lamp-light's glow (alpha.28) and the whole's fade.
-    expect(timing.starts).toEqual([start, start, start, start]);
+    // The photo's zoom (up at once, no fade of its own: the owner, 11 Dec ~23:54), the lamp-light's glow (alpha.28) and
+    // the whole's fade.
+    expect(timing.starts).toEqual([start, start, start]);
     expect(start).toBeGreaterThanOrEqual(timing.readyAt);
     expect(Math.max(...timing.ends)).toBe(2000);
   } finally {
@@ -114,10 +121,12 @@ test('the Opening preview waits for its photo and starts all tracks on one two-s
   }
 });
 
-test('as Drashti starts, the opening holds its black until the window underneath has opened, then moves its two seconds over a started window', async () => {
+test('as Drashti starts, the opening moves over its photo at once, and goes into the window only once the window underneath has opened', async () => {
   // On CI's Mac the window starting underneath took the main thread for a second at a time while the opening moved
-  // (2,633 ms for its 2,000, Session 57's measurement): it starts under the black instead, and the opening moves once
-  // it has opened (its controls drawn with their first data, the page then idle: ui/motion.ts's data-opened).
+  // (2,633 ms for its 2,000, Session 57's measurement), so it held still until the window had opened. The owner saw
+  // too little of his photo that way (11 Dec ~23:54, his third alpha.28 app: "startup is very slow and coulnt see the
+  // photo"): it moves at once now, and only its hand-off waits for the window to have opened (its controls drawn with
+  // their first data, the page then idle: ui/motion.ts's data-opened).
   test.setTimeout(120_000);
   // A library started once and quit on purpose, so the next start is a person's start of the same version.
   const first = await launchApp();
@@ -137,6 +146,7 @@ test('as Drashti starts, the opening holds its black until the window underneath
           cover: player !== null,
           held: player?.getAttribute('data-opening-held') ?? null,
           moving: player !== null && player.getAnimations({ subtree: true }).length > 0,
+          handing: player !== null && Number(getComputedStyle(player).opacity) < 1,
         });
         if (seen.length < 6000) requestAnimationFrame(look);
       };
@@ -149,13 +159,18 @@ test('as Drashti starts, the opening holds its black until the window underneath
     const seen = await win.evaluate(() => (globalThis as TimingGlobals).openingOrder ?? []);
     const moved = seen.findIndex((f) => f.moving);
     expect(moved, 'the opening moved').toBeGreaterThanOrEqual(0);
-    expect(seen[moved]?.opened, 'the window underneath had opened when the opening first moved').toBe(true);
-    // Until then it held, black, over the window.
+    const handed = seen.findIndex((f) => f.handing);
+    expect(handed, 'the opening went into the window').toBeGreaterThanOrEqual(0);
+    expect(moved, 'it moved before it went into the window').toBeLessThan(handed);
+    expect(seen[handed]?.opened, 'the window underneath had opened when the opening first went into it').toBe(
+      true,
+    );
+    // Until then it stood whole over the window.
     const came = seen.findIndex((f) => f.cover);
     expect(came, 'the opening came before it moved').toBeLessThanOrEqual(moved);
     expect(
-      seen.slice(came, moved).every((f) => f.cover && !f.moving),
-      'black and still from when it came until it moved',
+      seen.slice(came, handed).every((f) => f.cover && !f.handing),
+      'whole over the window from when it came until it went into it',
     ).toBe(true);
     // And the window underneath is the operator's, with its controls.
     await operatorReady(win);
@@ -242,7 +257,7 @@ test('startup releases the cover at its cap and lights the lamp if the photo sti
   }
 });
 
-test('as Drashti starts, the opening holds its black until the window’s own GPU warm-up is over, so its two seconds never share the GPU with it', async () => {
+test('as Drashti starts, the opening goes into the window only once the window’s own GPU warm-up is over', async () => {
   // Session 58 (C4, Q57-32): the operator window's LIVE picture warms the GPU up as it starts (render/WarmUp.tsx), making
   // every kind of drawing the show will need; while the GPU makes one, every window waits (100-600 ms each on CI's Mac).
   // It was still making some twenty after the window had opened, as the opening moved: its first move came 0.3-3 s late
@@ -263,6 +278,7 @@ test('as Drashti starts, the opening holds its black until the window’s own GP
           warming: document.querySelector(warmUp) !== null,
           cover: player !== null,
           moving: player !== null && player.getAnimations({ subtree: true }).length > 0,
+          handing: player !== null && Number(getComputedStyle(player).opacity) < 1,
         });
         if (seen.length < 6000) requestAnimationFrame(look);
       };
@@ -282,9 +298,11 @@ test('as Drashti starts, the opening holds its black until the window’s own GP
       ).toBe(true);
     const moved = seen.findIndex((f) => f.moving);
     expect(moved, 'the opening moved').toBeGreaterThanOrEqual(0);
+    // It moves over its photo while the window warms up (the owner, 11 Dec ~23:54); its hand-off never shares the GPU
+    // with that warm-up.
     expect(
-      seen.filter((f) => f.moving && f.warming).length,
-      'frames the opening moved in while the window still warmed its GPU up',
+      seen.filter((f) => f.handing && f.warming).length,
+      'frames the opening went into the window in while the window still warmed its GPU up',
     ).toBe(0);
     // And the window underneath is the operator's, with its controls.
     await operatorReady(win);
@@ -293,7 +311,7 @@ test('as Drashti starts, the opening holds its black until the window’s own GP
   }
 });
 
-test('the window’s own warm-up kept drawing (a test switch): the opening holds its black to the window’s limit, then plays', async () => {
+test('the window’s own warm-up kept drawing (a test switch): the opening moves over its photo, its hand-off waits to the window’s limit, then it goes into the window', async () => {
   // Its limit, OPENING_START_HOLD_MS, is longer than the screens' (they then play still): the window's warm-up is over by
   // its own limit before then, so only a warm-up that never ends (this switch) meets it.
   test.setTimeout(120_000);
@@ -312,8 +330,17 @@ test('the window’s own warm-up kept drawing (a test switch): the opening holds
         releasedAt: null,
         warmingAtRelease: null,
         moved: false,
+        handedEarly: false,
       };
       (globalThis as TimingGlobals).openingLimit = probe;
+      // Every frame until it is let go: whether it has begun going into the window.
+      const watch = () => {
+        if (probe.releasedAt !== null) return;
+        const player = document.querySelector('[data-testid="opening"]');
+        if (player && Number(getComputedStyle(player).opacity) < 1) probe.handedEarly = true;
+        requestAnimationFrame(watch);
+      };
+      watch();
       const sample = () => {
         const player = document.querySelector('[data-testid="opening"]');
         if (!player) return;
@@ -324,6 +351,8 @@ test('the window’s own warm-up kept drawing (a test switch): the opening holds
         }
         if (probe.releasedAt === null && player.getAnimations({ subtree: true }).length > 0)
           probe.moved = true;
+        if (probe.releasedAt === null && Number(getComputedStyle(player).opacity) < 1)
+          probe.handedEarly = true;
       };
       new MutationObserver(sample).observe(document.documentElement, {
         subtree: true,
@@ -343,7 +372,9 @@ test('the window’s own warm-up kept drawing (a test switch): the opening holds
     const released = probe?.releasedAt;
     if (typeof came !== 'number' || typeof released !== 'number')
       throw new Error('The opening’s hold was missed.');
-    expect(probe?.moved, 'nothing moved while it held').toBe(false);
+    // It moved over its photo while it held (the owner, 11 Dec ~23:54), and never went into the window.
+    expect(probe?.moved, 'it moved over its photo while it held').toBe(true);
+    expect(probe?.handedEarly, 'it went into the window while it held').toBe(false);
     // Its limit counts from when it was asked for, a moment before this page was first looked at (at most 2 s here).
     expect(released - came, 'it held its black to the window’s limit').toBeGreaterThanOrEqual(
       OPENING_START_HOLD_MS - 2000,

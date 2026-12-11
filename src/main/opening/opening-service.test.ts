@@ -199,20 +199,24 @@ describe('as Drashti starts', () => {
   it('with no photo, the default photo alone and never a sound; its file missing, the lamp alone, said', () => {
     const s = service({ kept: { photo: null, sound: keptSound() } });
     expect(s.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
-    expect(s.lines).toEqual(['Opening: plays (the default photo)']);
+    expect(s.lines).toEqual(['Opening: plays (the lamp-light reveal over the default photo)']);
     const missing = service({ defaultPhoto: false });
     expect(missing.opening.atStart(START)).toEqual({ photo: null });
     expect(missing.lines).toEqual(['Opening: plays (the lamp; the default photo’s file is missing)']);
     // A photo chosen that has left Media: the default photo, no sound.
     const gone = service({ kept: { photo: 'gone-1', sound: keptSound() } });
     expect(gone.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
-    expect(gone.lines).toEqual(['Opening: plays (the default photo; its photo is no longer in Media)']);
+    expect(gone.lines).toEqual([
+      'Opening: plays (the lamp-light reveal over the default photo; its photo is no longer in Media)',
+    ]);
   });
 
   it('the default photo with its push-in clip there (alpha.28): the clip with it, said; never with the mandir’s photo or the lamp', () => {
     const s = service({ defaultMotion: true });
     expect(s.opening.atStart(START)).toEqual({ ...DEFAULT_PHOTO, motion: OPENING_DEFAULT_MOTION_URL });
-    expect(s.lines).toEqual(['Opening: plays (the default photo, with its push-in)']);
+    expect(s.lines).toEqual([
+      'Opening: plays (the lamp-light reveal over the default photo and its push-in)',
+    ]);
     const lamp = service({ defaultPhoto: false, defaultMotion: true });
     expect(lamp.opening.atStart(START)).toEqual({ photo: null });
   });
@@ -262,7 +266,7 @@ describe('as Drashti starts', () => {
     expect(plays.lines).toEqual([]);
     // The window's own ask still decides, and is said once.
     expect(plays.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
-    expect(plays.lines).toEqual(['Opening: plays (the default photo)']);
+    expect(plays.lines).toEqual(['Opening: plays (the lamp-light reveal over the default photo)']);
     // Asked: a window made again later opens on its own colour.
     expect(plays.opening.coming()).toBe(false);
     for (const not of [
