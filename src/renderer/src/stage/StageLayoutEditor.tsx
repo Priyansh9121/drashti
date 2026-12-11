@@ -1,5 +1,5 @@
-import { TimerForm } from '../operator/TimerForm';
-import { useRef, useState } from 'react';
+import { Loading } from '../ui/States';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import { shortcutText } from '../../../shared/keymap';
 import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage-layouts';
@@ -69,6 +69,10 @@ import {
  * is deleted by its button on the canvas, by Delete or Backspace, or in its settings. New from a Template…
  * (Session 54) makes a ready-made layout and its timer, and chooses it for every stage screen at once.
  */
+
+const TimerForm = lazy(() =>
+  import('../operator/TimerForm').then((module) => ({ default: module.TimerForm })),
+);
 
 /** The layout every stage screen shows now (Session 55, the engine's state): its id, or null for Standard. */
 const chosenNow = () => getCurrentEngineState()?.stage?.layout?.id ?? null;
@@ -165,6 +169,7 @@ function BackgroundMediaSettings({ background }: { background: StageBackgroundMe
 
 function BoxSettings({ box }: { box: StageBox }) {
   const [makingTimer, setMakingTimer] = useState<{ layoutId: string | null; boxId: string } | null>(null);
+  const returnTimerFocus = useRef(false);
   const timers = useEngine((s) => s.state?.timers);
   // A timer box's timer: every running timer (none chosen) or one no longer in Timers counts as counting down.
   const chosenTimer = box.timerId ? timers?.find((t) => t.id === box.timerId) : undefined;
@@ -295,19 +300,32 @@ function BoxSettings({ box }: { box: StageBox }) {
             </Select>
           </Field>
           {makingTimer ? (
-            <TimerForm
-              initial={null}
-              onCreated={(timerId) => {
-                bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
-              }}
-              onDone={() => setMakingTimer(null)}
-            />
+            <div className="min-h-48">
+              <Suspense fallback={<Loading immediate label="Loading the timer…" className="min-h-48" />}>
+                <TimerForm
+                  initial={null}
+                  onCreated={(timerId) => {
+                    bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
+                  }}
+                  onDone={() => {
+                    returnTimerFocus.current = true;
+                    setMakingTimer(null);
+                  }}
+                />
+              </Suspense>
+            </div>
           ) : (
             <Button
               size="sm"
               onClick={() => {
                 const draft = useStageLayouts.getState().editing;
                 if (draft) setMakingTimer({ layoutId: draft.id, boxId: box.id });
+              }}
+              ref={(button) => {
+                if (button && returnTimerFocus.current) {
+                  returnTimerFocus.current = false;
+                  button.focus();
+                }
               }}
               data-testid="stage-create-timer"
             >

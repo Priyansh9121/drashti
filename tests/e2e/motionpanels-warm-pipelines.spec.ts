@@ -466,6 +466,11 @@ for (const cold of [false, true]) {
       await expect
         .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
         .toBe(0);
+      // Since alpha.28 (ui29 P13) the empty state's lamp is Drashti's Blender picture once it has loaded and its
+      // drawing has faded out: copied before that, the copy would hold a half-done cross-fade.
+      const real = win.locator('.lamp-empty').first();
+      await expect(real.locator('[data-art] picture img')).toBeVisible();
+      await expect(real.locator('[data-art-drawing]')).toHaveCount(0);
       const empty = await win.evaluateHandle(() => {
         const source = document.querySelector<HTMLElement>('.lamp-empty');
         if (!source) throw new Error('No native empty state to isolate');
@@ -546,14 +551,40 @@ for (const cold of [false, true]) {
             element.inert = true;
             element.setAttribute('aria-hidden', 'true');
             element.dataset['motion'] = 'empty';
-            const lamp = element.querySelector('svg');
-            if (!lamp) throw new Error('The native empty state has no lamp');
-            const wisp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            // The arrival as the window draws it since alpha.28 (ui29 P13): the lamp's Blender picture, and over it,
+            // in the same cell and drawn the same way down, ui/Art.tsx's `over` layer holding UnlitLamp's wisp alone
+            // (lamp={false}). The wisp's own opacity inside the arriving place's is the nested surface.
+            const box = element.querySelector<HTMLElement>('[data-art]');
+            const picture = box?.querySelector<HTMLElement>('picture');
+            const img = picture?.querySelector('img');
+            if (!box || !picture || !img) throw new Error('The native empty state has no lamp picture');
+            const svg = 'http://www.w3.org/2000/svg';
+            const lamp = document.createElementNS(svg, 'svg');
+            for (const [name, value] of [
+              ['width', String(img.width)],
+              ['height', String(img.height)],
+              ['viewBox', '240 470 544 410'],
+              ['aria-hidden', 'true'],
+              ['fill', 'none'],
+              ['stroke', 'currentColor'],
+              ['stroke-width', '22'],
+              ['stroke-linejoin', 'round'],
+              ['stroke-linecap', 'round'],
+              ['class', 'text-faint'],
+            ] as const)
+              lamp.setAttribute(name, value);
+            const wisp = document.createElementNS(svg, 'path');
             wisp.setAttribute('class', 'lamp-wisp');
             wisp.setAttribute('d', 'M512 600c-22-24 22-40 0-70');
             wisp.setAttribute('stroke-width', '14');
             wisp.setAttribute('opacity', '0.6');
             lamp.append(wisp);
+            const over = document.createElement('span');
+            over.dataset['artOver'] = '';
+            over.className = 'pointer-events-none col-start-1 row-start-1 grid';
+            over.style.transform = picture.style.transform;
+            over.append(lamp);
+            box.append(over);
             for (const node of [element, ...element.querySelectorAll('[data-testid]')])
               node.removeAttribute('data-testid');
             Object.assign(element.style, {

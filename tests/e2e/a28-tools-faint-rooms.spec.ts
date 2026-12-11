@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { editorClosed, openEditor } from './tool-window';
 
 /*
  * A running tool's mark is no control (alpha.28). Until ui29 P4c the running tools had a line of rooms above the tools,
@@ -69,11 +70,18 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
 
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
-    await timers.getByRole('button', { name: 'New timer', exact: true }).click();
-    const form = timers.getByTestId('timer-form');
+    // New timer opens a small window for the form, which closes as it saves (alpha.28 UI P11, the owner's "Messages and
+    // Timers on the side").
+    const editor = await openEditor(
+      app,
+      timers.getByRole('button', { name: 'New timer', exact: true }),
+      'timers',
+    );
+    const form = editor.getByTestId('timer-form');
     await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
     await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorClosed(app, 'timers');
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
     await row.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(win.getByTestId('tool-status-timers')).toHaveAttribute('data-tool-status', 'running');

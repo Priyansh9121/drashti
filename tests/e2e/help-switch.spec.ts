@@ -476,7 +476,10 @@ for (const mode of ['pro', 'simple'] as const)
       // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the rail draws them.
       if (mode === 'pro') await expectProToolInventory(win);
       await selectLiveTool(win, tool.id);
-      await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(0);
+      // Timers is on the side again (alpha.28 UI P11): its Show is under LIVE as before alpha.27, and holds still too.
+      await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(
+        tool.id === 'timers' ? 1 : 0,
+      );
       const help = win.getByTestId('help-toggle');
       const live = win.getByRole('complementary', { name: 'Live' });
       for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
@@ -512,7 +515,9 @@ for (const mode of ['pro', 'simple'] as const)
           'dock:tool-drawer-scroll',
         ]);
         expect(keys).toContain(`tool:${tool.id}:action:group-${tool.id}-toggle`);
-        expect(keys.filter((key) => key === 'tool:timers:timer-show')).toHaveLength(0);
+        expect(keys.filter((key) => key === 'tool:timers:timer-show')).toHaveLength(
+          tool.id === 'timers' ? 1 : 0,
+        );
         await help.dispatchEvent('click');
         await expect(help).toHaveAttribute('aria-pressed', 'true');
         if (mode === 'pro') await expect(win.getByTestId(`what-is-this-${tool.help}`)).toBeVisible();

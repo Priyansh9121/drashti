@@ -1,7 +1,8 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { editorClosed, openEditor } from './tool-window';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -46,7 +47,8 @@ for (const size of [
 /*
  * P4b (alpha.28 UI): the open tool tied to its panel. The panel stays under the grid and outside the toolbar (ARIA
  * allows only the toolbar's items inside it), so the open button draws the tie: a bar along its own bottom edge, inside
- * its border, in the accent colour (Highlight in forced colours), and no closed button has one. Its aria-controls names
+ * its border, in the brand's gold since Signature 3 (alpha.28 P12, brand.ts: the look's accent where no gold holds;
+ * Highlight in forced colours), and no closed button has one. Its aria-controls names
  * the panel, and the drawer keeps its named stop while LIVE stands.
  */
 
@@ -85,7 +87,7 @@ for (const size of [
       const tools = win.getByRole('toolbar', { name: 'Tools' });
       const accent = await win.evaluate(() => {
         const probe = document.createElement('span');
-        probe.style.backgroundColor = 'var(--color-accent)';
+        probe.style.backgroundColor = 'var(--brand-gold)';
         document.body.append(probe);
         const colour = getComputedStyle(probe).backgroundColor;
         probe.remove();
@@ -151,17 +153,32 @@ for (const size of [
  * it starts (no button, the grid or the panel under it), and the change is said once, outside the toolbar.
  */
 
-/** A placeholder timer, made and started in the Timers tool. */
-async function startTimer(win: Page) {
+/**
+ * A placeholder timer, made and started in the Timers tool. Its panel is on the side and New timer opens a small window
+ * for the form, which closes as it saves (alpha.28 UI P11, the owner's "Messages and Timers on the side").
+ */
+async function startTimer(app: ElectronApplication, win: Page) {
   const toolPage = await selectLiveTool(win, 'timers');
   const timers = toolPage.getByTestId('timers');
-  await timers.getByRole('button', { name: 'New timer', exact: true }).click();
-  const form = timers.getByTestId('timer-form');
+  const editor = await openEditor(
+    app,
+    timers.getByRole('button', { name: 'New timer', exact: true }),
+    'timers',
+  );
+  const form = editor.getByTestId('timer-form');
   await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
   await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await editorClosed(app, 'timers');
   const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
-  return () => row.getByRole('button', { name: 'Start', exact: true }).click();
+  // Its Start in sight before anything is measured: Timers' panel is under the tools (P11), its row below the window's
+  // foot at 1512 × 982 with the tools one a row, and a click first scrolls to what it presses. So what is measured
+  // moving is the timer's start, not the click's reach.
+  const start = row.getByRole('button', { name: 'Start', exact: true });
+  await start.evaluate((button) => {
+    button.scrollIntoView({ block: 'center' });
+  });
+  return () => start.click();
 }
 
 for (const size of [
@@ -181,7 +198,7 @@ for (const size of [
       await expect(win.getByRole('group', { name: 'Running tools' })).toHaveCount(0);
       await expect(tools.locator('[data-tool-status]')).toHaveCount(0);
 
-      const start = await startTimer(win);
+      const start = await startTimer(app, win);
       const boxes = () =>
         tools.evaluate((bar) =>
           [bar, ...bar.querySelectorAll('button'), document.querySelector('[data-testid="tool-drawer"]')].map(
@@ -241,14 +258,16 @@ for (const size of [
         words: size.oneARow ? { text: '1 running', whole: true } : null,
       });
 
-      // The tip holds the whole status, then what pressing does (Timers opens its own window, alpha.27). The pointer is
-      // still where it pressed the button to open Timers, so it leaves for LIVE's heading and comes back, as a hand would.
+      // The tip holds the whole status, then what pressing does: Timers is open on the side, where its timer was started
+      // (P11; alpha.27 opened it in its own window and the button said Open), so pressing closes it. The pointer is still
+      // where it pressed Start, so it leaves for LIVE's heading and comes back to the button, as a hand would.
       await win.bringToFront();
       await win.getByRole('heading', { name: 'LIVE', exact: true }).hover();
       await expect(win.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
       await button.hover();
       await expect(win.getByRole('tooltip', { includeHidden: true })).toHaveText(
-        'Timers: 1 running. Open Timers tool',
+        'Timers: 1 running. Close Timers tool',
       );
       // Said once, politely, by the status region outside the toolbar.
       const region = win.getByTestId('tool-status-said');

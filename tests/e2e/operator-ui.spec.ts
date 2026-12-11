@@ -16,6 +16,7 @@ import {
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 
 /*
  * The redesigned operator window: no serious or critical accessibility
@@ -156,16 +157,19 @@ test('the operator window and every panel pass the accessibility checks', async 
   await expect(win.getByTestId('open-playlist')).toBeVisible();
   await expectNoSeriousA11yIssues(win, 'the tool dock under LIVE', '[data-testid="tool-dock"]');
 
-  // The panels on the right, with their forms open (Props' too until Session 55). Since alpha.27 Messages and Timers
-  // each open in a window of their own (the owner's item 5): checked there, where selectLiveTool finds them.
+  // The panels on the right, with their forms open (Props' too until Session 55). Since alpha.28 (UI P11, the owner's
+  // "Messages and Timers on the side") each panel is under LIVE again, checked there, and its form is in the small
+  // window New message (New timer) opens: checked there too, then Cancel closes it.
   for (const [panel, button] of [
     ['messages', 'New message'],
     ['timers', 'New timer'],
   ] as const) {
-    const panelPage = await selectLiveTool(win, panel);
-    await panelPage.getByTestId(panel).getByRole('button', { name: button }).click();
-    await expectNoSeriousA11yIssues(panelPage, `the ${panel} panel`, `[data-testid="${panel}"]`);
-    await panelPage.getByTestId(panel).getByRole('button', { name: 'Cancel' }).click();
+    const side = await openToolPanel(win, panel);
+    await expectNoSeriousA11yIssues(win, `the ${panel} panel`, `[data-testid="tool-slot-${panel}"]`);
+    const editor = await openEditor(app, side.getByRole('button', { name: button, exact: true }), panel);
+    await expectNoSeriousA11yIssues(editor, `the ${panel} panel's form, in its small window`, 'main');
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await editorClosed(app, panel);
   }
 
   // Menus.
@@ -322,13 +326,14 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await library.focus();
   // The focus ring shows where the keyboard is.
   await expect(library).toBeFocused();
+  // From Direction A's first widths at 1600 (alpha.28 UI P3 and P3b): the playlists 316, the live column 420.
   await win.keyboard.press('Shift+ArrowRight');
-  await expect(library).toHaveAttribute('aria-valuenow', '364');
+  await expect(library).toHaveAttribute('aria-valuenow', '380');
   await live.focus();
   await win.keyboard.press('ArrowLeft');
-  await expect(live).toHaveAttribute('aria-valuenow', '396');
+  await expect(live).toHaveAttribute('aria-valuenow', '436');
   const leftWidth = await win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width);
-  expect(leftWidth).toBe(364);
+  expect(leftWidth).toBe(380);
   // A button shows a visible focus ring.
   await win.getByRole('button', { name: 'Screens', exact: true }).focus();
   await win.keyboard.press('Shift+Tab');
@@ -347,11 +352,11 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await expectSlideRows(win2, 'the slides after a restart');
   await expect(win2.getByRole('separator', { name: 'Resize the playlists' })).toHaveAttribute(
     'aria-valuenow',
-    '364',
+    '380',
   );
   await expect(win2.getByRole('separator', { name: 'Resize the live column' })).toHaveAttribute(
     'aria-valuenow',
-    '396',
+    '436',
   );
   expect(
     await win2.evaluate(async () => (await (globalThis as PageGlobals).drashti.app.getInfo()).name),

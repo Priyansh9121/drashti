@@ -53,6 +53,11 @@ export interface PlaybackError {
 
 export interface PlaybackOptions {
   mediaId: string;
+  /**
+   * A phone's or tablet's own link to the file (alpha.28, a28-phone-4k: the video on the screens, played there from
+   * its original through a link made for it, shared/live-video.ts). Left out (Drashti's own pages): the media folder's.
+   */
+  url?: string;
   /** A later try at loading it (a node's copy that landed after the first try failed). */
   attempt?: number;
   /**
@@ -806,7 +811,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   for (const event of ['seeked', 'playing', 'ratechange']) v.addEventListener(event, rearm);
   // eslint-disable-next-line no-restricted-syntax -- checks every 250 ms that the video is where the engine's time says (check)
   const timer = setInterval(check, CHECK_MS);
-  const url = mediaUrl(mediaId, attempt);
+  const url = options.url ?? mediaUrl(mediaId, attempt);
   // A deck's clip loaded ahead (Session 57, item 6): the same file, with no error, is played from where it is; what
   // its load would have told comes now (its length known, its first frame in), or as it comes (its events, above).
   // One that failed is loaded again, as any file is.

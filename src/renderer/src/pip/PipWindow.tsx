@@ -7,6 +7,7 @@ import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
 import { useEngine } from '../engine/engine-store';
 import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
 import { pipRect } from '../render/pip';
+import { pipShowTransform } from '../render/pip-layout';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import type { Icon } from '../ui/icons';
@@ -24,6 +25,7 @@ import {
   WINDOW_WORDS,
 } from './pip-window';
 import { choosePipLayout, editPipLayouts, sendPip, usePipWindow } from './pip-window-store';
+import { chosenShape } from './pip-layouts-seam';
 
 /*
  * Picture in Picture's own window (alpha.28 P8; the owner, 10 Dec 2026: "i click and a new window opens, simple way to
@@ -57,7 +59,9 @@ const pct = (n: number, of: number) => `${String((n / of) * 100)}%`;
 /**
  * The audience screen in small, for the eyes (hidden from screen readers; its words are in the caption): the box
  * where it goes with what is in it named, the rest the main picture. Plain boxes and words, never a picture of the
- * library's (this window's page has none: pip.html's policy names no library media).
+ * library's (this window's page has none: pip.html's policy names no library media). In a layout (P10), as the hall's
+ * screens draw it (render/Scene.tsx, PipLayerView.tsx): the layout's colour behind, the slides made smaller whole into
+ * their box (pipShowTransform), each box with its own border and corners, the front one over the other.
  */
 function Preview({
   place,
@@ -83,15 +87,30 @@ function Preview({
     : pipRect(place, CANVAS);
   const small = !layout && swapped ? behind : inBox;
   const large = !layout && swapped ? inBox : behind;
-  const main: CSSProperties | undefined = arranged
+  const fit = arranged
+    ? pipShowTransform(
+        {
+          x: arranged.slides.x * CANVAS.width,
+          y: arranged.slides.y * CANVAS.height,
+          width: arranged.slides.width * CANVAS.width,
+          height: arranged.slides.height * CANVAS.height,
+        },
+        CANVAS,
+      )
+    : null;
+  const main: CSSProperties | undefined = fit
     ? {
-        left: `${String(arranged.slides.x * 100)}%`,
-        top: `${String(arranged.slides.y * 100)}%`,
-        width: `${String(arranged.slides.width * 100)}%`,
-        height: `${String(arranged.slides.height * 100)}%`,
-        zIndex: arranged.front === 'slides' ? 2 : 0,
+        left: pct(fit.x, CANVAS.width),
+        top: pct(fit.y, CANVAS.height),
+        width: pct(CANVAS.width * fit.scale, CANVAS.width),
+        height: pct(CANVAS.height * fit.scale, CANVAS.height),
+        zIndex: arranged?.front === 'slides' ? 2 : 0,
+        background: '#1c1f26',
       }
     : undefined;
+  // Each box's border and corners: the layout's own in a layout, the box's place's for the classic box.
+  const boxLook = arranged ? arranged.speaker : place;
+  const mainLook = arranged ? arranged.slides : null;
   const box: CSSProperties = {
     left: pct(r.x, CANVAS.width),
     top: pct(r.y, CANVAS.height),
@@ -103,9 +122,14 @@ function Preview({
       aria-hidden="true"
       data-a11y-picture=""
       className="relative aspect-video w-full overflow-hidden rounded-md bg-[#1c1f26] text-white forced-colors:border forced-colors:border-[CanvasText]"
+      style={layout ? { background: layout.background } : undefined}
     >
       <span
-        className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[#c9ccd3]"
+        className={cx(
+          'absolute inset-0 flex items-center justify-center overflow-hidden px-2 text-center text-xs text-[#c9ccd3]',
+          mainLook?.border && 'outline-[1.5px] outline-white/85 outline-solid',
+          mainLook?.rounded && 'rounded-[3px]',
+        )}
         style={main}
       >
         {large}
@@ -113,8 +137,8 @@ function Preview({
       <span
         className={cx(
           'absolute flex items-end overflow-hidden bg-[#3b4a63] p-1 text-[10px] leading-tight font-semibold',
-          place.border && 'outline-[1.5px] outline-white/85 outline-solid',
-          place.rounded && 'rounded-[3px]',
+          boxLook.border && 'outline-[1.5px] outline-white/85 outline-solid',
+          boxLook.rounded && 'rounded-[3px]',
         )}
         style={box}
         data-testid="pip-window-preview-box"
@@ -174,8 +198,10 @@ export function PipWindow() {
           : (media?.find((m) => m.id === choice.mediaId)?.name ?? 'A picture or video');
   const behind = choice?.kind === 'slides' ? 'The background' : 'The slides';
   const swapped = box?.swapped === true;
-  const previewSmall = swapped && !box.layout ? behind : chosenName;
-  const previewLarge = swapped && !box.layout ? chosenName : behind;
+  // The layout the screens draw: the box up's while one is up, else the one chosen for the next (owner look, 11 Dec).
+  const shown = box ? box.layout : chosenShape(layouts);
+  const previewSmall = swapped && !shown ? behind : chosenName;
+  const previewLarge = swapped && !shown ? chosenName : behind;
 
   // Opened: the keyboard on the first choice (the chosen kind), as the panel's opening put it.
   useEffect(() => {
@@ -308,17 +334,11 @@ export function PipWindow() {
 
         <div className="grid grid-cols-[minmax(0,1fr)_200px] items-start gap-4 max-[520px]:grid-cols-1">
           <div data-testid="pip-window-preview" className="space-y-1.5">
-            <Preview
-              place={place}
-              inBox={chosenName}
-              behind={behind}
-              swapped={swapped}
-              layout={box?.layout}
-            />
+            <Preview place={place} inBox={chosenName} behind={behind} swapped={swapped} layout={shown} />
             <p className="text-xs text-muted">
               {WINDOW_WORDS.preview}
               <span className="sr-only">
-                {box?.layout
+                {shown
                   ? `: ${chosenName} in the speaker box, ${behind.toLowerCase()} in the slides box${swapped ? ', places swapped' : ''}.`
                   : `: ${previewSmall} small, over ${previewLarge.toLowerCase()}.`}
               </span>

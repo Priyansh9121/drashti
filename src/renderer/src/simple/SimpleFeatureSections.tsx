@@ -3,7 +3,7 @@ import type { SimpleFeature } from '../../../shared/simple-features';
 import { SIMPLE_FEATURES } from '../../../shared/simple-features';
 import { ChatSection } from '../chat/ChatSection';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
-import { MessagesPanel } from '../operator/MessagesPanel';
+import { MessagesPanel } from '../operator/MessagesSection';
 import { PipDialog } from '../operator/PipDialog';
 import { PictureInPictureSection, VideoInputsSection } from '../operator/SetupTools';
 import { StageMessageControl } from '../operator/StageControls';

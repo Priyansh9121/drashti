@@ -25,41 +25,52 @@ export function blockAsItStands({
 }
 
 /**
- * A short window, 740 px tall or less, where what must be seen whole under a still LIVE block is measured against the
- * room left (alpha.25, live rows2). Until alpha.28 LivePreview also squashed its picture in all of them; since alpha.28's UI
- * (ui29 R1) it does so only below 700 px tall, so from 700 to 740 the room is the column less a full-size LIVE block.
+ * A short window, 740 px tall or less, where what must be seen whole under a still LIVE block was measured against the
+ * room left (alpha.25, live rows2, until alpha.28: there an open panel now scrolls in its own room, OWN_ROOM_WINDOW).
+ * Until alpha.28 LivePreview also squashed its picture in all of them; since alpha.28's UI (ui29 R1) it does so only
+ * below 700 px tall, so from 700 to 740 the room is the column less a full-size LIVE block.
  */
 export const SHORT_WINDOW = '(max-height: 740px)';
 
 /**
  * A window below 700 px tall (alpha.28's UI, ui29 P4e, the owner's "Compact LIVE block", 10 Dec 2026): the LIVE block is
  * compact there (its whole 16:9 picture, the Audio and Video levels on one row: SoundLevels.tsx, the same line as its
- * `[@media(max-height:699px)]`), and an open tool's panel scrolls in its own room under it, whatever it must show whole:
- * the column never scrolls for it, so LIVE never moves as a tool opens (the lead's ruling under the owner's delegation,
- * 10 Dec ~23:0x; his "LIVE must stand still when a tool opens at 1024×645 and 1008×681").
+ * `[@media(max-height:699px)]`). From 700 px up the block is full size (the owner kept that line, 11 Dec 2026: the
+ * 1280 × 740 PiP test moved to about 780 px tall, his option b).
  */
 export const COMPACT_WINDOW = '(max-height: 699px)';
+
+/**
+ * A window 740 px tall or less, every short window (SHORT_WINDOW): an open tool's panel scrolls in its own room under
+ * the LIVE block, whatever it must show whole (Chat's messages, Picture in Picture's first part), and the block stands:
+ * the column never scrolls for it, so LIVE never moves as a tool opens. Below 700 px tall first (alpha.28, ui29 P4e: the
+ * lead's ruling under the owner's delegation, 10 Dec ~23:0x; his "LIVE must stand still when a tool opens at 1024×645
+ * and 1008×681"), then up to 740, the owner's own 1280 × 720 among them (his "Yes, up to 740", 11 Dec 2026). The same
+ * line as the `[@media(max-height:740px)]` of the room's size (ToolDock.tsx) and Chat's lists (ChatSection.tsx).
+ */
+export const OWN_ROOM_WINDOW = '(max-height: 740px)';
 
 /** The room's own edges while the block stands (LiveColumn's live-rest): its top line, 1 px, and its foot, 12 px. */
 export const REST_EDGES_PX = 13;
 
 /**
  * Whether what is open under a still LIVE block can be seen there (alpha.25, live rows2 with the Chat section). In a
- * short window a part that scrolls on its own and must be seen whole (the Chat section's messages; since alpha.27 also
- * Picture in Picture's first part, its tiles, Show on the screens and its line, PipPanel.tsx; each `data-live-whole`)
- * never goes into a room shorter than itself: the whole column scrolls instead, as in alpha.25 C, so the chat's
- * messages, its box for writing and its people can be brought into sight together (chat-operator.spec.ts,
- * chat-safety.spec.ts). From 741 px up the block stands as it always has (the owner's alpha.20.2 rule;
- * live-column.spec.ts at 1410 × 900). `whole` must not depend on whether the block stands, or the judgement could flip
- * round and round: Chat's messages are clamp(10rem, 30vh, 20rem), the window's height only, and what stands around them
- * is laid out the same either way (wholeNeeds). Below 700 px tall (COMPACT_WINDOW) nothing is judged: the part scrolls in
- * its own room under the block, which stands (alpha.28, ui29 P4e).
+ * short window where an open panel has no room of its own, a part that scrolls on its own and must be seen whole (the
+ * Chat section's messages; since alpha.27 also Picture in Picture's first part, its tiles, Show on the screens and its
+ * line, PipPanel.tsx; each `data-live-whole`) never goes into a room shorter than itself: the whole column scrolls
+ * instead, as in alpha.25 C, so the chat's messages, its box for writing and its people can be brought into sight
+ * together (chat-operator.spec.ts, chat-safety.spec.ts). From 741 px up the block stands as it always has (the owner's
+ * alpha.20.2 rule; live-column.spec.ts at 1410 × 900). `whole` must not depend on whether the block stands, or the
+ * judgement could flip round and round: Chat's messages are clamp(10rem, 30vh, 20rem), the window's height only, and
+ * what stands around them is laid out the same either way (wholeNeeds). Where the open panel has its own room
+ * (OWN_ROOM_WINDOW: below 700 px tall since alpha.28's ui29 P4e, up to 740 since the owner's "Yes, up to 740", 11 Dec
+ * 2026, so every short window) nothing is judged: the part scrolls in that room under the block, which stands.
  */
 export function wholeFitsUnderLive({
   room,
   whole,
   short,
-  compact,
+  ownRoom,
 }: {
   /** The room under the block while it stands (px): the column, less the block and the notices. */
   room: number;
@@ -67,10 +78,10 @@ export function wholeFitsUnderLive({
   whole: number;
   /** The window is short (SHORT_WINDOW). */
   short: boolean;
-  /** The window is below 700 px tall (COMPACT_WINDOW). */
-  compact: boolean;
+  /** An open panel scrolls in its own room in this window (OWN_ROOM_WINDOW). */
+  ownRoom: boolean;
 }): boolean {
-  return compact || !short || whole <= 0 || room - REST_EDGES_PX >= whole;
+  return ownRoom || !short || whole <= 0 || room - REST_EDGES_PX >= whole;
 }
 
 /**

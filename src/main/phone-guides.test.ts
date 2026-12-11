@@ -111,6 +111,8 @@ const BOTH: Record<string, string> = {
   hall: 'GET /api/v1/hall',
   preview: 'GET /api/v1/media/{id}/preview',
   'media.picture': 'GET /api/v1/media/{id}/picture',
+  // alpha.28 (a28-phone-4k): the video on the screens, while it is up.
+  'media.live': 'GET /api/v1/media/{id}/live-link',
   chat: 'GET /api/v1/chat',
   'chat.name': 'POST /api/v1/chat/name',
   'chat.send': 'POST /api/v1/chat/messages',

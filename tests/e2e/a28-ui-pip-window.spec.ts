@@ -277,9 +277,9 @@ test('the bottom bar has no Picture in Picture (P7): Lower Thirds is an opener m
       await expect(lowerThirds).toHaveAccessibleName('Lower Thirds');
       await expect(lowerThirds).toHaveAttribute('data-opener', '');
       await expect(lowerThirds.locator('[data-opens-window]')).toHaveCount(1);
-      // The bar's end: in the Depth look (the window's own here) its ends are the look's 4 px, a focus ring's, lined up
-      // with the panels above (look-depth.css, look-depth.test.ts, a27-bar-centre.spec.ts); P7's 12 px end (pr-3) is
-      // the other looks' (bar-openers.test.ts). Black-out never meets the edge, and the bar never scrolls.
+      // The bar's end: 12 px in every look, the Depth look (the window's own here) too since the owner's "Yes, 12 px"
+      // (11 Dec 2026; look-depth.css, look-depth.test.ts, a27-bar-centre.spec.ts), P7's pr-3 in the others
+      // (bar-openers.test.ts). Black-out never meets the edge, and the bar never scrolls.
       const ends = await win.evaluate(() => {
         const section = document.querySelector<HTMLElement>('[data-testid="layer-bar"]');
         const blackout = document.querySelector<HTMLElement>('[data-testid="blackout-button"]');
@@ -290,7 +290,7 @@ test('the bottom bar has no Picture in Picture (P7): Lower Thirds is an opener m
           scrolls: section.scrollWidth > section.clientWidth,
         };
       });
-      expect(ends, at).toEqual({ padding: '4px', gap: 4, scrolls: false });
+      expect(ends, at).toEqual({ padding: '12px', gap: 12, scrolls: false });
     }
   } finally {
     await app.close();
@@ -386,6 +386,16 @@ test('the window’s layouts (the pip/pipl join): one chosen there is the box’
     await expect.poll(chosenId).toBe('side-by-side');
     await expect(p.slot.getByRole('heading', { name: WORDS.where, exact: true })).toHaveCount(0);
     expect(await pipNow(win)).toBeNull();
+    // The preview draws it as the screens will (owner look, 11 Dec): the speaker's box at Side by side's place
+    // (66% from the left, 25% down, 32% x 50%), not the classic corner.
+    await expect
+      .poll(() =>
+        pip.getByTestId('pip-window-preview-box').evaluate((el) => {
+          const s = (el as HTMLElement).style;
+          return [s.left, s.top, s.width, s.height].map((v) => Math.round(Number.parseFloat(v) * 100) / 100);
+        }),
+      )
+      .toEqual([66, 25, 32, 50]);
 
     // Go live: the box comes up in it.
     await p.goLive.click();

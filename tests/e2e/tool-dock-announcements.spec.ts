@@ -1,3 +1,4 @@
+import { editorClosed, openEditor } from './tool-window';
 import { expect, test } from '@playwright/test';
 import { holdStill, launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
@@ -22,11 +23,17 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     expect(await region.evaluate((r) => r.closest('[role="toolbar"], button') === null)).toBe(true);
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
-    await timers.getByRole('button', { name: 'New timer', exact: true }).click();
-    const form = timers.getByTestId('timer-form');
+    const editor = await openEditor(
+      app,
+      timers.getByRole('button', { name: 'New timer', exact: true }),
+      'timers',
+    );
+    const form = editor.getByTestId('timer-form');
+    expect(await form.count(), 'the timer editor form is present before typing').toBe(1);
     await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
     await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorClosed(app, 'timers');
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
     const status = win.getByTestId('tool-status-timers');
     await row.getByRole('button', { name: 'Start', exact: true }).click();
@@ -49,6 +56,9 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await expect(rail).toHaveAccessibleName('Timers');
     await expect(rail).toHaveAccessibleDescription('Timers: 1 running');
     await expect(status).toHaveAttribute('aria-hidden', 'true');
+    // The tip below promises Open: put the tool in that state after operating its timer.
+    await rail.click();
+    await expect(rail).toHaveAttribute('aria-expanded', 'false');
     await rail.focus();
     // The pointer is still where it pressed the button to open Timers: it leaves for LIVE's heading and comes back.
     await win.getByRole('heading', { name: 'LIVE', exact: true }).hover();

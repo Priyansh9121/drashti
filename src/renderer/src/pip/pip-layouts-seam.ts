@@ -1,5 +1,10 @@
 import type { DrashtiBridge } from '../../../shared/bridge';
-import { BUILT_IN_PIP_LAYOUTS, DEFAULT_PIP_LAYOUT_ID } from '../../../shared/pip-layouts';
+import {
+  BUILT_IN_PIP_LAYOUTS,
+  DEFAULT_PIP_LAYOUT_ID,
+  type PipLayout,
+  pipLayoutSchema,
+} from '../../../shared/pip-layouts';
 
 /*
  * The Picture in Picture window's ONE seam to P10's layouts (alpha.28). a28-ui-pipl owns the model
@@ -44,6 +49,8 @@ export interface PipLayoutsView {
   readonly options: readonly PipLayoutOption[];
   readonly chosenId: string;
   readonly canEdit: boolean;
+  /** Each layout's whole shape, for the preview: the built-ins, then his own as P10 sent them (checked whole). */
+  readonly layouts: readonly PipLayout[];
 }
 
 /** No layouts on this page (or not read yet): the classic box alone, chosen, nothing to edit. */
@@ -51,6 +58,7 @@ export const CLASSIC_ONLY: PipLayoutsView = {
   options: BUILT_IN_LAYOUT_OPTIONS.slice(0, 1),
   chosenId: CLASSIC_PIP_LAYOUT_ID,
   canEdit: false,
+  layouts: BUILT_IN_PIP_LAYOUTS.slice(0, 1),
 };
 
 /** P10's methods on the page's bridge, when all four are there; else null. */
@@ -72,11 +80,25 @@ export function layoutsView(state: PipLayoutsSeenState): PipLayoutsView {
     ...BUILT_IN_LAYOUT_OPTIONS,
     ...state.own.filter((o) => !builtIn.has(o.id)).map(({ id, name }) => ({ id, name })),
   ];
+  const own = state.own.flatMap((o) => {
+    const whole = pipLayoutSchema.safeParse(o);
+    return whole.success && !builtIn.has(whole.data.id) ? [whole.data] : [];
+  });
   return {
     options,
     chosenId: options.some((o) => o.id === state.chosenId) ? state.chosenId : CLASSIC_PIP_LAYOUT_ID,
     canEdit: true,
+    layouts: [...BUILT_IN_PIP_LAYOUTS, ...own],
   };
+}
+
+/**
+ * The layout the screens will draw the next box in (the preview with nothing up): the chosen one's shape; none for
+ * Slides big, the classic box at its place.
+ */
+export function chosenShape(view: PipLayoutsView): PipLayout | undefined {
+  if (view.chosenId === CLASSIC_PIP_LAYOUT_ID) return undefined;
+  return view.layouts.find((l) => l.id === view.chosenId);
 }
 
 /** The corners and sizes are the classic box's alone: every other layout places its boxes itself (P10). */
