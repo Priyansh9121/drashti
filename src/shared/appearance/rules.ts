@@ -2,6 +2,7 @@ import { contrastRatio, deltaE00, over, VISIONS, type Vision } from '../contrast
 import type { Appearance, ColourToken, DecorationToken } from './appearances';
 import { BAND_MAX } from './appearances';
 import { hexToOklch } from './oklch';
+import { AMBER_FALLBACK, SIGNAL_MIN } from './signals';
 import type { Zone } from './zones';
 import { ZONE_NAMES, ZONE_TOKENS, ZONES } from './zones';
 
@@ -33,6 +34,12 @@ import { ZONE_NAMES, ZONE_TOKENS, ZONES } from './zones';
  * Session 60, comfortable appearances (the owner's Q60-36, Q1 A): LIVE's frame and lit dots are measured in
  * `live-edge` (a lighter red on the lifted dark surfaces, LIVE's own red elsewhere), kept 10 from everything that
  * acts, marks or decorates as LIVE's own is; the LIVE label stays white on `live`.
+ *
+ * alpha.28, Signature 3 (the owner: kumkum red = on the screens now, bhagwa = next, kesar = needs a look): the
+ * signals kept apart from each other, not only from what acts. LIVE (and its frame), ON AIR, what goes next and a
+ * warning, every two at least 10 for everyone; until alpha.28 nothing compared them, and the light appearances'
+ * amber warning was 3.7 from LIVE's red for a person without working green cones. What goes next marks at 3:1 on
+ * every surface (`next`), its words read at 4.5:1 everywhere words do (`next-fg`) and on its fill (`next-wash`).
  */
 
 type Colour = ColourToken | DecorationToken | 'white' | 'black';
@@ -73,6 +80,8 @@ const TEXT = [
   'success-fg',
   'danger-fg',
   'rec',
+  // alpha.28: the NEXT tag's words, and Up next's.
+  'next-fg',
 ] as const;
 /** Fills, with the text drawn on them. */
 const FILLS: readonly (readonly [Colour, ColourToken])[] = [
@@ -87,6 +96,9 @@ const FILLS: readonly (readonly [Colour, ColourToken])[] = [
   ['danger-fg', 'danger-bg'],
   ['fg', 'warning-bg'],
   ['fg', 'danger-bg'],
+  // alpha.28: the NEXT row, its tag's words and its own on its bhagwa fill.
+  ['next-fg', 'next-wash'],
+  ['fg', 'next-wash'],
   // The setup wizard's step numbers, in the window's own colour on the accent.
   ['ink', 'accent'],
 ];
@@ -155,6 +167,13 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
   },
   { what: 'live (lit clear dot) vs panel-2', fg: 'live-edge', bg: 'panel-2', min: 3, source: 'WCAG 1.4.11' },
   { what: 'warning (Stopped rail) vs panel-2', fg: 'warning', bg: 'panel-2', min: 3, source: 'WCAG 1.4.11' },
+  ...SURFACES.map((bg) => ({
+    what: `next (the NEXT row’s edge, Up next’s dot) vs ${bg}`,
+    fg: 'next' as const,
+    bg,
+    min: 3,
+    source: 'WCAG 1.4.11 (alpha.28, Signature 3)',
+  })),
   ...decorationRules(),
 ];
 
@@ -268,6 +287,20 @@ function stripRules(): ContrastRule[] {
   ];
 }
 
+/**
+ * The signals kept apart from each other (alpha.28, Signature 3): on the screens now (LIVE's red and its frame's),
+ * ON AIR, what goes next (bhagwa) and needs a look (kesar), every two at least 10 in every colour vision.
+ */
+export const SIGNAL_RULES: readonly (readonly [string, ColourToken, ColourToken, number])[] = [
+  ['next vs live', 'next', 'live', SIGNAL_MIN],
+  ['next vs live-edge', 'next', 'live-edge', SIGNAL_MIN],
+  ['next vs onair', 'next', 'onair', SIGNAL_MIN],
+  ['warning vs live', 'warning', 'live', SIGNAL_MIN],
+  ['warning vs live-edge', 'warning', 'live-edge', SIGNAL_MIN],
+  ['warning vs onair', 'warning', 'onair', SIGNAL_MIN],
+  ['next vs warning', 'next', 'warning', SIGNAL_MIN],
+];
+
 /** Colours that must never be confused: [what, colour, colour, the least CIEDE2000 in any colour vision]. */
 export const DISTANCE_RULES: readonly (readonly [
   string,
@@ -309,6 +342,7 @@ export const DISTANCE_RULES: readonly (readonly [
       'layer-edge',
     ] as const
   ).map((x) => [`${x} vs live-edge`, x, 'live-edge', 10] as const),
+  ...SIGNAL_RULES,
 ];
 
 export interface Measured {
@@ -406,9 +440,17 @@ export function measureContrast(a: Appearance): Measured[] {
   return rows;
 }
 
-/** Every distance rule, measured on one appearance: the least of the four colour visions. */
-export function measureDistances(a: Appearance): Measured[] {
-  return DISTANCE_RULES.map(([what, x, y, min]) => {
+/** The signals' own distance rules, by identity. */
+const SIGNAL_RULE_SET: ReadonlySet<unknown> = new Set(SIGNAL_RULES);
+
+/**
+ * Every distance rule, measured on one appearance: the least of the four colour visions. A re-coloured look the
+ * owner turned down (signals.ts AMBER_FALLBACK) keeps its amber warning from before alpha.28, so the signals' own
+ * rules are not measured on it.
+ */
+export function measureDistances(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): Measured[] {
+  const rules = amber.has(a.id) ? DISTANCE_RULES.filter((r) => !SIGNAL_RULE_SET.has(r)) : DISTANCE_RULES;
+  return rules.map(([what, x, y, min]) => {
     const each = VISIONS.map((v) => deltaE00(colourOf(a, x), a.colours[y], v));
     const value = Math.min(...each);
     return {
@@ -424,13 +466,13 @@ export function measureDistances(a: Appearance): Measured[] {
 }
 
 /** What an appearance fails, in a line each ("muted on panel: 4.31, at least 7"); empty when it meets them all. */
-export function appearanceProblems(a: Appearance): string[] {
+export function appearanceProblems(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): string[] {
   const cut = (v: number, places: number) => (Math.floor(v * 10 ** places) / 10 ** places).toFixed(places);
   return [
     ...[...measureContrast(a), ...measureMoving(a)]
       .filter((m) => !m.ok)
       .map((m) => `${m.what}: ${cut(m.value, 2)}:1, at least ${String(m.min)}:1`),
-    ...measureDistances(a)
+    ...measureDistances(a, amber)
       .filter((m) => !m.ok)
       .map((m) => `${m.what}: ${cut(m.value, 1)} (${m.vision ?? 'usual'}), at least ${String(m.min)}`),
   ];

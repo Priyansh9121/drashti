@@ -5,7 +5,7 @@ import type { ScreenRole, ScreenState } from './screens';
 /*
  * Ready? (Session 55, Part 8, the owner's idea H): one press before the sabha checks the screens, the sound output and
  * the chosen video input; access and the open playlist's files; the charger, sleep and notifications. Each line is
- * green (nothing to do) or amber, with what to do; a line Drashti cannot tell here is amber and says so. The main
+ * green (nothing to do) or kesar, with what to do; a line Drashti cannot tell here is kesar and says so. The main
  * process reads the facts (main/ready/ready-facts.ts: never at start, never the keychain, slow reads off the main
  * thread) and these words come from them, here, so they are tested apart from any computer.
  */
@@ -17,11 +17,11 @@ export interface ReadyLine {
   id: ReadyId;
   /** What it is about: "Screens". */
   title: string;
-  /** Green: nothing to do. Amber: look at it (`todo` says how), or Drashti could not tell here (`unknown`). */
+  /** Green: nothing to do. Kesar: look at it (`todo` says how), or Drashti could not tell here (`unknown`). */
   ok: boolean;
   /** What Drashti found, in a sentence. */
   said: string;
-  /** What to do, on an amber line; null on a green one. */
+  /** What to do, on a kesar line; null on a green one. */
   todo: string | null;
   /** Drashti could not check it on this computer: the line says so, and what to check by hand. */
   unknown?: boolean;

@@ -10,7 +10,7 @@ export type NoticeTone = 'info' | 'success' | 'warning' | 'danger';
 
 /*
  * Each tone fills its box and has a rail of its colour down the left (Session 26g): a warning is a
- * filled amber rail with an icon and words, so the lamp's warm light, which is only ever a gradient
+ * filled kesar rail with an icon and words, so the lamp's warm light, which is only ever a gradient
  * on a surface, is never taken for one.
  */
 const tones: Record<NoticeTone, { box: string; icon: Icon; iconClass: string }> = {

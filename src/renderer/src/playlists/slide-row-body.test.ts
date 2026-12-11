@@ -71,6 +71,7 @@ describe("a slide row's body", () => {
     const before = rowBodyProps(drawn(), handlers);
     for (const over of [
       { live: true },
+      { next: true },
       { found: true },
       { dropLine: 'before' as const },
       { hidden: true },

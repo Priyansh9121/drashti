@@ -141,6 +141,11 @@ export interface SlideRowProps {
   /** Its group's name is shown here: the first slide each time its group comes up. */
   firstOfRun: boolean;
   live: boolean;
+  /**
+   * The slide Next puts up (alpha.28, P12 Signature 3: next-row.ts): a bhagwa edge and a NEXT tag while it is not live
+   * itself. Left out: not next.
+   */
+  next?: boolean;
   /** A search found this slide: bring it into view and mark it. */
   found?: boolean;
   /** Under a folded name: not shown (it keeps its number). */
@@ -254,6 +259,7 @@ function useRowBody({
   at,
   firstOfRun,
   live,
+  next = false,
   found = false,
   hidden = false,
   itemId,
@@ -287,6 +293,8 @@ function useRowBody({
   // Words past a box on this slide (Sessions 31–36, SLD-1): marked in its corner, and said with its name.
   const [over, setOver] = useState(false);
   const groupName = firstOfRun && group.name !== '' ? group.name : '';
+  // The row after LIVE in the running order (the approved mockup): never the live row itself.
+  const isNext = next && !live;
   return (
     <li
       hidden={hidden}
@@ -309,9 +317,10 @@ function useRowBody({
         data-slide-id={info.id}
         data-row-number={number}
         data-found={found ? 'true' : undefined}
+        data-next={isNext ? 'true' : undefined}
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
-        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
+        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
         onClick={handlers.onClick}
         onDoubleClick={opens ? handlers.onDoubleClick : undefined}
         onContextMenu={menu ? handlers.onContextMenu : undefined}
@@ -328,7 +337,10 @@ function useRowBody({
             ? 'border-live-edge bg-panel-3 shadow-live-thumb'
             : found
               ? 'border-accent bg-panel-2'
-              : 'border-transparent hover:border-field hover:bg-panel-2',
+              : isNext
+                ? // Bhagwa: its edge at the start, its border half way to the line's (the approved mockup's).
+                  'border-[color-mix(in_srgb,var(--color-next)_55%,var(--color-line))] shadow-[inset_3px_0_0_var(--color-next)] hover:bg-panel-2'
+                : 'border-transparent hover:border-field hover:bg-panel-2',
         )}
       >
         <span
@@ -392,6 +404,16 @@ function useRowBody({
         </span>
         {/* Up (alpha.24, uitop: LIVE said once, in the top bar): its red edge and a dot, "Live" to a screen reader. */}
         {live && <LiveDot />}
+        {/* NEXT in bhagwa's words, in LIVE's place (said in the row's name to a screen reader). */}
+        {isNext && (
+          <span
+            data-next-tag
+            aria-hidden="true"
+            className="shrink-0 text-2xs font-semibold tracking-wider text-next-fg"
+          >
+            NEXT
+          </span>
+        )}
       </button>
     </li>
   );

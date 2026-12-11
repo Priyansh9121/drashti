@@ -11,10 +11,12 @@ import {
   COMFORT_DARK_STATES,
   DARK_STATES,
   DECORATION_TOKENS,
+  AMBER_BEFORE,
   APPEARANCE_FAMILIES,
   familyOf,
   plainDecoration,
   WHITE,
+  withAmberFallback,
 } from '../shared/appearance/appearances';
 import {
   appearanceProblems,
@@ -33,6 +35,14 @@ import {
   type Measured,
 } from '../shared/appearance/rules';
 import { hexToOklch } from '../shared/appearance/oklch';
+import {
+  AMBER_FALLBACK,
+  BHAGWA_HUES,
+  inHues,
+  KESAR_HUES,
+  RECOLOURED,
+  SIGNAL_CHROMA,
+} from '../shared/appearance/signals';
 import { appearanceVars } from '../shared/appearance/vars';
 import { wordmarkColours } from '../shared/appearance/wordmark';
 import { ZONE_TOKENS, ZONES, zonesOf } from '../shared/appearance/zones';
@@ -561,6 +571,67 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     for (const [i, f] of order.entries())
       expect(order.indexOf(f), `${String(i)} ${f}`).toBe(order.indexOf(f));
     expect(order.every((f, i) => i === 0 || seen.indexOf(f) >= seen.indexOf(order[i - 1] ?? f))).toBe(true);
+  });
+});
+
+/*
+ * alpha.28, Signature 3 (the owner, 10 Dec: "not in diya colours, mahant swami colours"; warnings "become yellow";
+ * 11 Dec, option A): in every appearance and family a warning is kesar yellow (the tilak's, measured #e2aa2c, hue
+ * 82°), never amber, and what goes next is bhagwa (the robe's, #ef7b26 and #d76018, hues 46–51°). Their shades are
+ * each appearance's own, so they meet its rules; their hues are the signals' meaning (signals.ts). Each is a colour,
+ * not a grey, where it is drawn strongest: kesar's in its mark or its fill, bhagwa's in its mark.
+ */
+describe('the signals’ meaning (alpha.28, Signature 3): kesar needs a look, bhagwa is next', () => {
+  const measured = BUILT_IN.filter((a) => !(AMBER_FALLBACK as ReadonlySet<string>).has(a.id));
+
+  it.each(measured.map((a) => [a.name, a] as const))(
+    '%s: a warning in kesar yellow and what goes next in bhagwa',
+    (_name, a) => {
+      const c = a.colours;
+      const hue = (t: keyof Colours) => hexToOklch(c[t]).h;
+      for (const t of ['warning', 'warning-bg', 'warning-fg'] as const)
+        expect(inHues(hue(t), KESAR_HUES), `${a.name} ${t} ${c[t]} ${hue(t).toFixed(1)}°`).toBe(true);
+      for (const t of ['next', 'next-fg', 'next-wash'] as const)
+        expect(inHues(hue(t), BHAGWA_HUES), `${a.name} ${t} ${c[t]} ${hue(t).toFixed(1)}°`).toBe(true);
+      const strongest = (...ts: (keyof Colours)[]) => Math.max(...ts.map((t) => hexToOklch(c[t]).c));
+      expect(strongest('warning', 'warning-bg'), `${a.name} kesar`).toBeGreaterThanOrEqual(SIGNAL_CHROMA);
+      expect(strongest('next'), `${a.name} bhagwa`).toBeGreaterThanOrEqual(SIGNAL_CHROMA);
+    },
+  );
+
+  it('the six re-coloured looks (option A, for the owner’s review): each one turned down is as it was before alpha.28, and meets every rule but the signals’', () => {
+    expect(Object.keys(AMBER_BEFORE).sort()).toEqual([...RECOLOURED].sort());
+    for (const id of RECOLOURED) {
+      const now = builtIn(id) ?? BLACK;
+      expect(now.id).toBe(id);
+      const before = withAmberFallback(now, new Set([id]));
+      expect(hexToOklch(before.colours.warning).h, `${id} amber`).toBeLessThan(KESAR_HUES.from);
+      expect(appearanceProblems(before, new Set([id])), id).toEqual([]);
+      expect(decorationLacks(before), id).toEqual([]);
+      // Nothing else of the look changes when it is turned down.
+      expect(withAmberFallback(now, new Set()), id).toBe(now);
+    }
+    // What each re-colour moved (reports/ui29/sig3/six-recolour.png): their own heading, second colour or top bar.
+    const was = (id: string) => withAmberFallback(builtIn(id) ?? BLACK, new Set([id])).decoration;
+    const moved = (id: string) => {
+      const [now, before] = [builtIn(id)?.decoration ?? BLACK.decoration, was(id)];
+      return DECORATION_TOKENS.filter((t) => now[t] !== before[t]);
+    };
+    expect(moved('annakut')).toEqual(['second', 'heading']);
+    expect(moved('guru-purnima')).toEqual(['header-2']);
+    expect(moved('gulmohar')).toEqual(['second']);
+    expect(moved('champa')).toEqual([]);
+    expect(moved('moti')).toEqual([]);
+    expect(moved('gold-leaf')).toEqual(['second', 'heading']);
+    expect(was('guru-purnima')['header-2']).toBe('#eb870e');
+    expect(was('gold-leaf').heading).toBe('#1f2000');
+  });
+
+  it('would see a failure: the amber warnings until alpha.28 are not kesar, and a grey is no signal', () => {
+    for (const amber of ['#f2b23e', '#b45309']) expect(inHues(hexToOklch(amber).h, KESAR_HUES)).toBe(false);
+    expect(inHues(hexToOklch('#e2aa2c').h, KESAR_HUES)).toBe(true);
+    for (const robe of ['#ef7b26', '#d76018']) expect(inHues(hexToOklch(robe).h, BHAGWA_HUES)).toBe(true);
+    expect(hexToOklch('#8a8580').c).toBeLessThan(SIGNAL_CHROMA);
   });
 });
 

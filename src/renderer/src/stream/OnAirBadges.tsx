@@ -7,7 +7,7 @@ import { VolumeX } from '../ui/icons';
  * apart from the slide's LIVE (which means "on the hall's screens"): ON AIR
  * has a colour of its own, REC is a red dot beside the word, and both say
  * so in words. Beside them, No sound (Session 31) when nothing has reached
- * the stream for 20 s, in the warning's amber (NoSoundNotice says why).
+ * the stream for 20 s, in the warning's kesar (NoSoundNotice says why).
  */
 
 export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; className?: string }) {
