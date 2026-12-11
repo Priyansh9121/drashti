@@ -109,10 +109,11 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(ipcChannelAllowed('tools', IPC.tools.open)).toBe(false);
     expect(ipcChannelAllowed('index', IPC.tools.open)).toBe(true);
     expect(ipcChannelAllowed('index', IPC.tools.command)).toBe(false);
-    expect(ipcChannelAllowed('tools', IPC.tools.pinMessage)).toBe(true);
-    expect(ipcChannelAllowed('index', IPC.tools.pinMessage)).toBe(false);
-    expect(ipcChannelAllowed('tools', IPC.tools.calendar)).toBe(true);
-    expect(ipcChannelAllowed('index', IPC.tools.calendar)).toBe(false);
+    // The small New/Edit window (alpha.28 P11) pins nothing and opens no calendar: those channels are gone, and no
+    // page may ask for them (alpha.28 security review, tools-page-methods.test.ts).
+    for (const page of ['tools', 'index'] as const)
+      for (const gone of ['tools:pin-message', 'tools:calendar'])
+        expect(ipcChannelAllowed(page, gone), `${page}: ${gone}`).toBe(false);
     for (const channel of [
       IPC.engine.command,
       IPC.media.remove,
@@ -143,8 +144,9 @@ describe('alpha.24 explicit window/channel policy', () => {
     for (const channel of [
       IPC.tools.open,
       IPC.tools.close,
-      IPC.tools.pinMessage,
-      IPC.tools.calendar,
+      // Gone with the small New/Edit window (alpha.28 security review, U2): no page's channel now.
+      'tools:pin-message',
+      'tools:calendar',
       IPC.pip.savePlace,
       // Making, changing and deleting a layout stay the operator window's editor's.
       IPC.pip.saveLayout,

@@ -504,8 +504,6 @@ const bridge: DrashtiBridge = {
       }),
   },
   tools: {
-    pinMessage: (id, on) => invoke(IPC.tools.pinMessage, id, on),
-    calendar: () => invoke(IPC.tools.calendar),
     onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
     onMessageChanged: (listener) => on(IPC.tools.messageChanged, listener),
     open: (kind, edit) => invoke(IPC.tools.open, kind, edit),
