@@ -246,7 +246,6 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   // In: from when it went up, growing as it fades in, the same on every screen (held at a moment part-way).
   await heldChange(app, () => dialog.getByTestId('pip-show').click());
   await expect(dialog).toHaveCount(0);
-  await proModeAgain(win);
   const box = await pipNow(win);
   expect(box).toMatchObject({
     source: { kind: 'slides' },
@@ -276,6 +275,8 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   await expect(section.getByTestId('pip-section-preview-words')).toContainText(
     'The box now: in the top left, Small',
   );
+  // Pro Mode again, the section's preview read (simpleModesPip).
+  await proModeAgain(win);
   await expect(hall.locator('[data-testid="pip-box"] [data-layer="slide"]')).toContainText(
     'Placeholder words one',
   );
