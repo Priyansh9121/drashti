@@ -322,13 +322,14 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await library.focus();
   // The focus ring shows where the keyboard is.
   await expect(library).toBeFocused();
+  // From Direction A's first widths at 1600 (alpha.28 UI P3 and P3b): the playlists 316, the live column 420.
   await win.keyboard.press('Shift+ArrowRight');
-  await expect(library).toHaveAttribute('aria-valuenow', '364');
+  await expect(library).toHaveAttribute('aria-valuenow', '380');
   await live.focus();
   await win.keyboard.press('ArrowLeft');
-  await expect(live).toHaveAttribute('aria-valuenow', '396');
+  await expect(live).toHaveAttribute('aria-valuenow', '436');
   const leftWidth = await win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width);
-  expect(leftWidth).toBe(364);
+  expect(leftWidth).toBe(380);
   // A button shows a visible focus ring.
   await win.getByRole('button', { name: 'Screens', exact: true }).focus();
   await win.keyboard.press('Shift+Tab');
@@ -347,11 +348,11 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await expectSlideRows(win2, 'the slides after a restart');
   await expect(win2.getByRole('separator', { name: 'Resize the playlists' })).toHaveAttribute(
     'aria-valuenow',
-    '364',
+    '380',
   );
   await expect(win2.getByRole('separator', { name: 'Resize the live column' })).toHaveAttribute(
     'aria-valuenow',
-    '396',
+    '436',
   );
   expect(
     await win2.evaluate(async () => (await (globalThis as PageGlobals).drashti.app.getInfo()).name),

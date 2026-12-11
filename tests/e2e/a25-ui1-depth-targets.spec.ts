@@ -100,7 +100,7 @@ async function sizeColumns(app: ElectronApplication, win: Page, size: { width: n
   await win.evaluate(() => window.dispatchEvent(new Event('resize')));
   await expect(win.getByRole('separator', { name: LABELS[1], exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, size.width - 400 - 220 - 40)),
+    String(Math.min(620, size.width - 2 - 400 - 242)),
   );
   await laidOut(win);
 }
@@ -180,7 +180,7 @@ function geometry(win: Page) {
         document.querySelector<HTMLElement>(`[data-testid="${id}"]`),
       );
       const widths = columns.map((el) => el?.getBoundingClientRect().width ?? 0);
-      for (const [i, min] of [220, 400, 300].entries())
+      for (const [i, min] of [242, 400, 300].entries())
         if ((widths[i] ?? 0) < min - 0.5)
           faults.add(`column ${String(i)} is below its ${String(min)} px minimum`);
       const separators = [
@@ -241,11 +241,11 @@ function geometry(win: Page) {
         if (
           !before ||
           !after ||
-          Math.abs(r.left - (before.right - 4)) > 0.5 ||
+          Math.abs(r.left - (before.right - 24)) > 0.5 ||
           Math.abs(r.right - after.left) > 0.5 ||
-          Math.abs(after.left - before.right - 20) > 0.5
+          Math.abs(after.left - before.right - 1) > 0.5
         )
-          faults.add(`${name}: target must occupy its 20 px gap plus the preceding protected 4 px`);
+          faults.add(`${name}: target must take its 1 px line plus the preceding protected 24 px`);
         for (let y = r.top + 4; y <= r.bottom - 4; y += 8)
           for (const x of [r.left + 0.5, (r.left + r.right) / 2, r.right - 0.5]) {
             const hit = document.elementFromPoint(x, y);
@@ -272,7 +272,7 @@ function geometry(win: Page) {
         0,
       );
       if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + netGaps - innerWidth) > 1)
-        faults.add('columns and splitter gaps do not fill the window');
+        faults.add('columns and splitter lines do not fill the window');
       for (const el of columns)
         if (el && el.scrollWidth > el.clientWidth + 1) faults.add(`${named(el)} scrolls sideways`);
       return { faults: [...faults], fixture, bars, measured: separators.length, widths, netGaps };
@@ -576,11 +576,14 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
     await operatorReady(win);
     for (const size of SIZES) {
       await sizeColumns(app, win, size);
+      // Direction A (alpha.28 UI P1, P3, P3b): 1 px lines between the columns, the playlists 316 and at least 242, the
+      // live column's default 420 from 1400 px wide and 380 below (Layout.tsx's LEFT and RIGHT).
+      const defaultLive = size.width >= 1400 ? 420 : 380;
       for (const [index, name] of LABELS.entries()) {
         const splitter = win.getByRole('separator', { name, exact: true });
         await least(win);
         const min = Number(await splitter.getAttribute('aria-valuemin'));
-        const max = Math.min(index === 0 ? 520 : 620, size.width - 400 - (index === 0 ? 300 : 220) - 40);
+        const max = Math.min(index === 0 ? 520 : 620, size.width - 2 - 400 - (index === 0 ? 300 : 242));
         await expect(splitter).toHaveAttribute('aria-valuemax', String(max));
         const more = index === 0 ? 'ArrowRight' : 'ArrowLeft';
         await splitter.press(more);
@@ -592,7 +595,7 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
         await splitter.press('Enter');
         await expect(splitter).toHaveAttribute(
           'aria-valuenow',
-          String(Math.min(max, index === 0 ? 300 : 380)),
+          String(Math.min(max, index === 0 ? 316 : defaultLive)),
         );
         for (const edge of [0.5, 23.5]) {
           await least(win);
@@ -611,7 +614,7 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
         await splitter.dblclick();
         await expect(splitter).toHaveAttribute(
           'aria-valuenow',
-          String(Math.min(max, index === 0 ? 300 : 380)),
+          String(Math.min(max, index === 0 ? 316 : defaultLive)),
         );
       }
       if (size.width >= 1280)
