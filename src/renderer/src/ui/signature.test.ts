@@ -5,6 +5,7 @@ import {
   liveCornerClass,
   NEXT_FLAME_INSIDE,
   NEXT_FLAME_UNDER,
+  UP_NEXT_DOT,
 } from './signature';
 
 /*
@@ -75,7 +76,7 @@ describe('LIVE’s viewfinder corners (alpha.28, Signature 3)', () => {
   });
 });
 
-describe('Next’s flame (alpha.28, Signature 3)', () => {
+describe('Next’s flame and Up next’s dot (alpha.28, Signature 3)', () => {
   it('the flame: 3 px of bhagwa along Next’s foot, inside it or just under it, taking no room and never moving', () => {
     for (const flame of [NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER]) {
       const c = classes(flame);
@@ -91,11 +92,20 @@ describe('Next’s flame (alpha.28, Signature 3)', () => {
     );
   });
 
-  it('NextBack draws both flames in Next only while something goes next', () => {
+  it('the dot: 6 px, round, in next’s colour, before Up next’s words', () => {
+    expect(classes(UP_NEXT_DOT)).toEqual(
+      expect.arrayContaining(['inline-block', 'size-1.5', 'rounded-full', 'bg-next', 'forced-colors:hidden']),
+    );
+  });
+
+  it('NextBack draws both flames in Next only while something goes next, and the dot in Up next’s words', () => {
     const nb = source('operator/NextBack.tsx');
     expect(nb).toContain("className={cx('relative', NEXT_CENTRED)}");
     expect(nb).toMatch(
       /\{next !== null && \(\s*<>\s*<span aria-hidden="true" data-next-flame="inside" className=\{NEXT_FLAME_INSIDE\} \/>\s*<span aria-hidden="true" data-next-flame="under" className=\{NEXT_FLAME_UNDER\} \/>/u,
+    );
+    expect(nb).toMatch(
+      /<span className=\{UP_NEXT_DOT\} data-testid="up-next-dot" \/>\s*<span className="font-semibold tracking-wide text-faint uppercase">Up next<\/span>/u,
     );
   });
 });

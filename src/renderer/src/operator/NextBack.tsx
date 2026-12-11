@@ -6,7 +6,7 @@ import { usePractice, useShowState } from '../practice/practice-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER } from '../ui/signature';
+import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER, UP_NEXT_DOT } from '../ui/signature';
 import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
 import { NextPicture, useNextCaption } from './NextPreview';
 
@@ -225,6 +225,8 @@ export function NextBack({
             aria-hidden="true"
             data-testid="up-next-words"
           >
+            {/* Its bhagwa dot (alpha.28, P12 Signature 3): what goes next, in next's colour, as its row's edge is. */}
+            <span className={UP_NEXT_DOT} data-testid="up-next-dot" />
             <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
             <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
           </p>

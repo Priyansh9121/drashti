@@ -48,3 +48,7 @@ export const NEXT_FLAME_INSIDE =
   'pointer-events-none absolute inset-x-1.5 bottom-0.5 h-[3px] rounded-full bg-(--next-flame) forced-colors:hidden';
 export const NEXT_FLAME_UNDER =
   'pointer-events-none absolute inset-x-0 -bottom-[5px] h-[3px] rounded-full bg-(--next-flame-under) forced-colors:hidden';
+
+/** Up next's bhagwa dot, before its words (6 px, the NEXT row's colour: `next`, 3:1 on every surface). */
+export const UP_NEXT_DOT =
+  'mr-1.5 inline-block size-1.5 rounded-full bg-next align-middle forced-colors:hidden';
