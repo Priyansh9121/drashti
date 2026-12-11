@@ -953,6 +953,18 @@ test('item42: the actual visible cue strip cannot Go or Cancel the hall cue by p
     await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
     await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
     await expect(win.getByTestId('practice-banner')).toBeVisible();
+    // The cued video's sound settles a moment after the cue is ready: the sound pass measures the file, and Main sets
+    // the engine's sound (its even gain) in the same step, one patch 150–180 ms on. Under load it came after the
+    // baseline (rev 9, then 10 at the Go), so the baseline waits for it, by state (a28-fix-cue-rev).
+    const cued = ids[0] ?? '';
+    const measured = async () =>
+      (await win.evaluate((id) => (globalThis as PageGlobals).drashti.sound.file(id), cued))?.measured;
+    await expect
+      .poll(measured, {
+        timeout: 30_000,
+        message: 'the cued video’s sound is measured, the engine’s sound with it',
+      })
+      .toBe(true);
     const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
     expect(before.state.videoCue?.id).toBeTruthy();
     await win.evaluate(script.code);
