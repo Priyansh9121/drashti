@@ -13,6 +13,8 @@ import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
  * too), so it still stands, and opening a tool leaves it still, in CI's 1024 × 645 and Windows' unsized 1008 × 681 too:
  * the open tool's panel scrolls in its own room under it, Chat's and Picture in Picture's too, the column never scrolls
  * (the lead's ruling, 10 Dec ~23:0x; the owner's "LIVE must stand still when a tool opens at 1024×645 and 1008×681").
+ * Simple Mode's LIVE stands at 1024 × 700 with nothing open (the owner's "Yes, fix it", 11 Dec 2026: 2 px short of the
+ * 140 px its room needs until then).
  */
 
 for (const size of [
@@ -44,6 +46,64 @@ for (const size of [
     }
   });
 }
+
+/*
+ * Simple Mode at 1024 × 700 (the owner's "Yes, fix it", 11 Dec 2026): its full-size LIVE block left 138 px of the 140
+ * the rest needs (LiveColumn.tsx LIVE_REST_MIN_PX, never lowered), so the whole column scrolled with nothing open. The
+ * block now gives 2 px of the empty room at its top (LIVE_GIVE_PX), and only where that alone lets it stand: at 1024 ×
+ * 701 too, nowhere else checked here, Pro Mode's 1024 × 700 neither, so the look is the same at every other size.
+ */
+test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top up 2 px there and at 701 alone", async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    const column = win.getByTestId('live-column');
+    /** How far the block's top is above its scroller's (px), and the room under it as LIVE judges it (its border in). */
+    const given = () =>
+      column.evaluate((c) => {
+        const block = c.querySelector('[data-testid="live-still"]');
+        const scroller = c.querySelector('[data-testid="live-scroll"]');
+        const rest = c.querySelector<HTMLElement>('[data-testid="live-rest"]');
+        if (!block || !scroller || !rest) return null;
+        return {
+          up: scroller.getBoundingClientRect().top - block.getBoundingClientRect().top,
+          room: rest.offsetHeight,
+        };
+      });
+    for (const [size, up] of [
+      [{ width: 1024, height: 700 }, 2],
+      [{ width: 1024, height: 701 }, 2],
+      [{ width: 1024, height: 702 }, 0],
+      [{ width: 1024, height: 645 }, 0],
+      [{ width: 1008, height: 681 }, 0],
+      [{ width: 1280, height: 720 }, 0],
+      [{ width: 1512, height: 982 }, 0],
+    ] as const) {
+      const where = `Simple Mode, ${String(size.width)} × ${String(size.height)}`;
+      await sizeOperatorWindow(app, win, size);
+      await liveColumnToTop(column);
+      await expect(column, `${where}: LIVE stands, nothing open`).toHaveAttribute('data-still', 'true');
+      await expect
+        .poll(async () => (await given())?.up, { message: `${where}: its top up ${String(up)} px` })
+        .toBe(up);
+      expect((await given())?.room, `${where}: the room under it`).toBeGreaterThanOrEqual(140);
+    }
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
+    await liveColumnToTop(column);
+    await expect(column, 'Pro Mode, 1024 × 700: LIVE stands').toHaveAttribute('data-still', 'true');
+    await expect
+      .poll(async () => (await given())?.up, { message: 'Pro Mode, 1024 × 700: its top where it was' })
+      .toBe(0);
+  } finally {
+    await app.close();
+  }
+});
 
 /** Below 700 px tall, where the LIVE block is compact (live-stand.ts COMPACT_WINDOW). */
 const COMPACT_SIZES = [

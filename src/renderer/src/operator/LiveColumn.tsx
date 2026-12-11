@@ -11,6 +11,23 @@ import { useNoticePlace } from './notice-place';
 export const LIVE_REST_MIN_PX = 140;
 
 /**
+ * What the LIVE block gives of the empty room at its top, over the LIVE word (its pt-3, 12 px), so that it still stands
+ * where, as it is, it would leave the rest a pixel or two less than LIVE_REST_MIN_PX (the owner's "Yes, fix it", 11
+ * Dec 2026: Simple Mode at 1024 × 700 left 138 px, and the whole column scrolled with nothing open). It gives it only
+ * there: wherever the block stands as it is, or would still be short by more, nothing moves.
+ */
+export const LIVE_GIVE_PX = 2;
+
+/**
+ * Whether the block gives LIVE_GIVE_PX (see there) with `room` under it as it is (px): only when that is short of
+ * LIVE_REST_MIN_PX by no more than what it gives. The block's own height never changes as it gives (its top goes up by
+ * a margin, which its offsetHeight leaves out), so the judgement is made on the same height either way and never flips.
+ */
+export function givesRoom(room: number): boolean {
+  return room < LIVE_REST_MIN_PX && room + LIVE_GIVE_PX >= LIVE_REST_MIN_PX;
+}
+
+/**
  * The notices' most (alpha.21, the review of the fit pass: four import notices, one more and a notice pushed Back and
  * Next out of CI's 1024 × 645 window, and in a shorter one cut off the last card's Dismiss): the room under the LIVE
  * block and no more than 40 % of the column, or the last card whole when it fits under LIVE (and this much at least).
@@ -40,12 +57,12 @@ function lastCard(place: HTMLElement): number {
 /**
  * The live column (alpha.20.2, the owner's "this stays still everything else is scrollable in this window"): the
  * LIVE block (the picture, Back and Next, what plays and its time, the levels) stands still at the top, and the rest
- * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX scrolls
- * the whole column instead, as before, so nothing is ever out of reach; so does a short window whose open Chat
- * section's messages would not fit whole under the block (live-stand.ts, wholeFitsUnderLive), though not one below 700
- * px tall, where the open panel scrolls in its own room and LIVE stands (alpha.28, ui29 P4e). Positioned, both ways,
- * so what is placed out of the flow in it (Audio's lists' screen-reader status lines, select-many.tsx) is held and
- * scrolled by what scrolls.
+ * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX, even
+ * with the block giving LIVE_GIVE_PX where that is enough (givesRoom), scrolls the whole column instead, as before, so
+ * nothing is ever out of reach; so does a short window whose open Chat section's messages would not fit whole under the
+ * block (live-stand.ts, wholeFitsUnderLive), though not one below 700 px tall, where the open panel scrolls in its own
+ * room and LIVE stands (alpha.28, ui29 P4e). Positioned, both ways, so what is placed out of the flow in it (Audio's
+ * lists' screen-reader status lines, select-many.tsx) is held and scrolled by what scrolls.
  *
  * The notices stand at its foot (alpha.21, the fit pass: floating over the column, a long one covered its controls):
  * they take their room from what scrolls, never from the LIVE block (NOTICES_MIN_PX: at most the room under it), and
@@ -57,6 +74,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
   const block = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const [stands, setStands] = useState(true);
+  const [gives, setGives] = useState(false);
   const room = useRef<HTMLDivElement>(null);
   const [wholeFits, setWholeFits] = useState(true);
   const judged = useRef(true);
@@ -73,7 +91,11 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const choose = () => {
       const height = b.offsetHeight;
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
-      setStands(c.clientHeight - f.offsetHeight - height >= LIVE_REST_MIN_PX);
+      // The room as the block leaves it giving nothing, its own height the same either way (givesRoom).
+      const left = c.clientHeight - f.offsetHeight - height;
+      const give = givesRoom(left);
+      setGives(give);
+      setStands(left + (give ? LIVE_GIVE_PX : 0) >= LIVE_REST_MIN_PX);
     };
     choose();
     const seen = new ResizeObserver(choose);
@@ -158,7 +180,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         )}
         data-testid="live-scroll"
       >
-        <div ref={block} className="shrink-0" data-testid="live-still">
+        {/* Its top up by LIVE_GIVE_PX where that alone lets it stand (givesRoom): a style, so what follows the LIVE box's
+            place hears it move (ui/structure-warm-up.tsx followPlace). */}
+        <div
+          ref={block}
+          className="shrink-0"
+          style={gives ? { marginTop: -LIVE_GIVE_PX } : undefined}
+          data-testid="live-still"
+        >
           {still}
         </div>
         <div
