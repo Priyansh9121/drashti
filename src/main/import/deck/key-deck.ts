@@ -265,7 +265,8 @@ function chunksOf(doc: Document, slide: Proto): Chunk[] {
             build,
             automatic: protoBool(c, 5) === true,
             delayMs: ms(protoReal(c, 3)),
-            durationMs: ms(protoReal(c, 4)),
+            // Start Movie/Audio is instantaneous; Keynote still stores its default animation duration.
+            durationMs: startsPlaying(doc, build) ? 0 : ms(protoReal(c, 4)),
           },
         ];
   });
