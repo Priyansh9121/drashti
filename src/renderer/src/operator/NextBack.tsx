@@ -220,11 +220,25 @@ export function NextBack({
           {help.button}
         </div>
       ) : (
-        // Simple Mode (P5, the same way): its words line, with the picture before the words, which keep their 6 px over
-        // and their 20 px lines and still wrap, so the line is exactly as high as before for the same words.
-        <div className="flex items-start gap-2 px-3 text-sm text-fg" data-testid="next-caption">
-          {picture}
-          {captionLine && <p className="min-w-0 flex-1 pt-1.5 break-words">{words}</p>}
+        // Simple Mode (P5, the same way): its words line, the next picture before the words. The words as they would lie
+        // at the line's whole width (as before P5), drawn unseen as its ::before (CSS's copy: no second text), set its
+        // height, so the line is exactly as high as before for the same words (Codex's UI review of 11 Dec, P2). The seen
+        // words beside the picture lie over that and keep to its height: a word or two past it is cut, never a taller
+        // line; the picture's name and title say them all. Hidden from screen readers, so they are said once, in the
+        // picture's name, as Pro Mode's Up next does (P3).
+        <div
+          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)]"
+          data-words={captionLine ? words : ''}
+          data-testid="next-caption"
+        >
+          <div className="absolute inset-0 flex items-start gap-2 overflow-hidden px-3">
+            {picture}
+            {captionLine && (
+              <p className="min-w-0 flex-1 pt-1.5 break-words" aria-hidden="true" title={words}>
+                {words}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </>

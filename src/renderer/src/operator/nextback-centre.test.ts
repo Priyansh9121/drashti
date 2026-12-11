@@ -26,6 +26,11 @@ const here = (file: string): string => {
   if (text === undefined) throw new Error(`Not read: ${file}`);
   return text;
 };
+/** Simple Mode's NextBack, its words line drawn (SimpleApp passes caption). */
+const simpleMarkup = (): string =>
+  renderToStaticMarkup(
+    createElement(NextBack, { platform: 'darwin', run: () => undefined, oops: false, caption: true }),
+  );
 /** Oops alone: beside the LIVE word since alpha.28 (UI P5), given to LivePreview. */
 const oopsMarkup = (): string =>
   renderToStaticMarkup(createElement(Oops, { platform: 'darwin', run: () => undefined }));
@@ -252,20 +257,51 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
       ['flex', 'h-8.5', 'pt-1.5', 'items-center'].every((c) => has(pro, c)),
       pro,
     ).toBe(true);
-    // Simple Mode: its words keep their 6 px over and 20 px lines (pt-1.5, text-sm) and the picture (26) is no taller
-    // than one line with it, so the line is as high as before for the same words.
-    const html = markup(false);
-    const simple = classOf(divOf(html, 'next-caption'));
-    expect(has(simple, 'items-start') && has(simple, 'text-sm'), simple).toBe(true);
+    // Simple Mode (Codex's UI review of 11 Dec, P2): the words as they would lie at the line's whole width, before P5
+    // (pt-1.5, text-sm, 20 px lines, break-words), drawn unseen as the line's ::before, set its height, so the line is
+    // exactly as high as before for the same words; at least the picture's 26 px (one line). The seen words, beside the
+    // picture, lie over it (absolute, inset-0) and keep to that height (overflow-hidden): narrower, they never grow it.
+    const html = simpleMarkup();
+    const line = divOf(html, 'next-caption');
+    const simple = classOf(line);
     expect(
-      simple.split(/\s+/u).some((c) => /^(p[ty]?|h|min-h)-/u.test(c)),
+      [
+        'relative',
+        'px-3',
+        'text-sm',
+        'min-h-6.5',
+        'before:invisible',
+        'before:block',
+        'before:pt-1.5',
+        'before:break-words',
+        'before:content-[attr(data-words)]',
+      ].every((c) => has(simple, c)),
+      simple,
+    ).toBe(true);
+    expect(
+      simple.split(/\s+/u).some((c) => /^(p[tby]?|h|max-h)-/u.test(c)),
       simple,
     ).toBe(false);
+    expect(line).toContain(`data-words="${NOTHING_NEXT}"`);
+    const over = classOf(
+      /^<div[^>]*>/u.exec(
+        html.slice(html.indexOf('>', html.indexOf('data-testid="next-caption"')) + 1),
+      )?.[0] ?? '',
+    );
     expect(
-      renderToStaticMarkup(
-        createElement(NextBack, { platform: 'darwin', run: () => undefined, oops: false, caption: true }),
-      ),
-    ).toMatch(/<p class="min-w-0 flex-1 pt-1\.5 break-words">/u);
+      ['absolute', 'inset-0', 'overflow-hidden', 'flex', 'items-start', 'px-3'].every((c) => has(over, c)),
+      over,
+    ).toBe(true);
+    expect(html).toMatch(/<p class="min-w-0 flex-1 pt-1\.5 break-words"[^>]*>/u);
+  });
+
+  it("Simple Mode says the next words once to a screen reader, in the picture's name (Codex's review, P3)", () => {
+    const html = simpleMarkup();
+    const words = /<p class="min-w-0 flex-1 pt-1\.5 break-words"[^>]*>/u.exec(html)?.[0] ?? '';
+    expect(words).toMatch(/aria-hidden="true"/u);
+    expect(html).toContain(`aria-label="Next up: ${NOTHING_NEXT}"`);
+    // The unseen copy is CSS's (::before, from data-words): no second text in the markup.
+    expect(html.split(`>${NOTHING_NEXT}<`).length - 1).toBe(1);
   });
 
   it('says "Nothing next · Choose a row" when nothing follows, in Pro and Simple Mode (P5)', () => {

@@ -116,3 +116,66 @@ for (const mode of ['pro', 'simple'] as const) {
     }
   });
 }
+
+/*
+ * Simple Mode's words beside the picture never make the line taller (Codex's UI review of 11 Dec, P2): words that fit
+ * one line at the line's whole width (before P5) but not beside the 26 px picture and its gap kept the line at one line,
+ * 26 px. The words are measured in the window's own font, so the case is real on any system.
+ */
+test("Simple Mode: words that fit the line's whole width but not beside the picture keep it one line high", async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await goLive(win, false);
+    const line = win.getByTestId('live-column').getByTestId('next-caption');
+    await expect(line).toContainText('slide 2');
+    // A name whose caption ("<name>, slide 2") is wider than the room beside the picture, and narrower than the line.
+    const name = await line.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const whole = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const picture = el.querySelector('[data-testid="next-up"]')?.getBoundingClientRect().width ?? 0;
+      const beside = whole - picture - 8;
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+      el.append(probe);
+      const width = (text: string) => {
+        probe.textContent = `${text}, slide 2`;
+        return probe.getBoundingClientRect().width;
+      };
+      let text = 'Placeholder';
+      for (const word of 'Evening Kirtan Morning Sabha Reading Bhajan Katha Aarti Prarthana Dhun Utsav'.split(
+        ' ',
+      )) {
+        const next = `${text} ${word}`;
+        if (width(next) > whole - 4) break;
+        text = next;
+      }
+      // Letters one at a time until the words pass the room beside the picture, still short of the whole line.
+      while (width(text) <= beside + 4) text = `${text}a`;
+      const fits = width(text) < whole - 2;
+      probe.remove();
+      return fits ? text : '';
+    });
+    expect(name, 'a name between the two widths').not.toBe('');
+    await win.evaluate(
+      async ({ name }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const [p] = await d.library.listPresentations();
+        await d.library.renamePresentation(p?.id ?? '', name);
+      },
+      { name },
+    );
+    await expect(line).toContainText(name);
+    await expect
+      .poll(async () => (await block(win))?.line, { message: 'the words line, one line high' })
+      .toBe(26);
+    // All of the words are still said: the picture's name, and its title on hover.
+    await expect(line.getByTestId('next-up')).toHaveAttribute('aria-label', `Next up: ${name}, slide 2`);
+  } finally {
+    await app.close();
+  }
+});
