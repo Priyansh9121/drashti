@@ -227,9 +227,8 @@ describe('a window covered from its start (a Mac, one display, a show screen res
   });
 
   it('prepares neither its photo nor its sound until then, so its sound is made in a window on screen', () => {
-    expect(openingPrepares({ screensWarming: false, waitedOut: false, windowUnseen: true })).toBe(false);
-    expect(openingPrepares({ screensWarming: true, waitedOut: true, windowUnseen: true })).toBe(false);
-    expect(openingPrepares({ screensWarming: false, waitedOut: false, windowUnseen: false })).toBe(true);
+    expect(openingPrepares({ windowUnseen: true })).toBe(false);
+    expect(openingPrepares({ windowUnseen: false })).toBe(true);
   });
 
   it('if the window is never on screen, stops waiting after 60 s, not sooner, and then plays as before', () => {
@@ -244,7 +243,7 @@ describe('a window covered from its start (a Mac, one display, a show screen res
       expect(over).toHaveBeenCalledOnce();
       // Then windowUnseen is false: every answer is today's (the 768 below), so it plays, its photo and sound made.
       expect(openingHolds({ ...ready, windowUnseen: false })).toBe(false);
-      expect(openingPrepares({ screensWarming: false, waitedOut: false, windowUnseen: false })).toBe(true);
+      expect(openingPrepares({ windowUnseen: false })).toBe(true);
     } finally {
       dispose();
       vi.useRealTimers();
@@ -311,7 +310,8 @@ describe('a window covered from its start (a Mac, one display, a show screen res
           f[name] = (bits & (1 << i)) !== 0;
         });
         expect(openingHolds(f), JSON.stringify(f)).toBe(before(f));
-        expect(openingPrepares(f), JSON.stringify(f)).toBe(!f.screensWarming || f.waitedOut);
+        // On screen, its photo is prepared at once: never after the hall's screens (the owner, 11 Dec ~23:54).
+        expect(openingPrepares(f), JSON.stringify(f)).toBe(true);
         expect(windowMayStart(f), JSON.stringify(f)).toBe(
           f.plan === 'none' || f.ended || (f.plan === 'plays' && f.covered),
         );

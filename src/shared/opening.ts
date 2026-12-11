@@ -62,8 +62,9 @@ export const OPENING_TIMES = {
 } as const;
 
 /**
- * The gentle zoom: from this a little closer, settling on the whole photo as the two seconds end (a slow Ken Burns of a
- * few percent: 1.08 before the lamp-light reveal, gentler beside its bloom).
+ * The gentle zoom: this much closer at its nearest, as the glow blooms over the photo, from and back to the whole photo
+ * (a slow Ken Burns of a few percent: 1.08 before the lamp-light reveal, gentler beside its bloom; since the owner's
+ * "coulnt see the photo", 11 Dec ~23:54, it starts from the whole photo the window painted first, never jumping).
  */
 export const OPENING_ZOOM = 1.05;
 

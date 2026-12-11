@@ -21,10 +21,37 @@ const ASK = { DRASHTI_TEST_OPENING: '1' } as const;
  */
 const NEAR_BLACK = 40;
 
-/** A frame the operator window drew: when Main had it (ms since 1970), and how light it is (as NEAR_BLACK reads it). */
+/**
+ * A pixel is the placeholder photo's when its blue stands this far over its red: the placeholder's right half is deep
+ * blue (40, 60, 110: tests/e2e/opening-photo.ts), and the reveal's warm field and glow never are (red over green over
+ * blue, shared/opening-light.ts).
+ */
+const PHOTO_BLUE = 30;
+/** A frame shows the photo when at least this share of its pixels are the photo's blue (about 0.4 when it is whole). */
+const PHOTO_SHARE = 0.1;
+/**
+ * The longest the operator window may be on screen before its frames show the photo (the owner, 11 Dec ~23:54, his
+ * third alpha.28 app: "startup is very slow and coulnt see the photo"). The photo is asked for and decoded as the
+ * window opens, and it is up from its first frame; it never waits for the window underneath to be ready, nor for the
+ * hall's screens. That wait is the hand-off's alone.
+ */
+const PHOTO_AFTER_SHOWN_MS = 300;
+
+/**
+ * A frame the operator window drew: when Main had it (ms since 1970), how light it is (as NEAR_BLACK reads it), and the
+ * shares of its pixels whose first channel stands PHOTO_BLUE over their third (`over0`), and the other way (`over2`).
+ * A bitmap's channel order is the platform's: the window's first frame, its warm field, says which is red.
+ */
 interface FrameRead {
   t: number;
   light: number;
+  over0: number;
+  over2: number;
+}
+
+/** The share of a frame's pixels that are the photo's blue, its channel order read from the window's first frame. */
+function photoShare(first: FrameRead, f: FrameRead): number {
+  return first.over2 > first.over0 ? f.over0 : f.over2;
 }
 
 type FrameGlobals = typeof globalThis & {
@@ -32,6 +59,8 @@ type FrameGlobals = typeof globalThis & {
   /** The operator window's colour as its page started (null: it was made before the test could look). */
   openingWindowColour?: string | null;
   openingFramesStop?: () => void;
+  /** When the operator window was shown (ms since 1970). */
+  openingShownAt?: number;
 };
 
 /** How light a colour (#rrggbb, or #aarrggbb as Electron gives one) is, as NEAR_BLACK reads it. */
@@ -46,7 +75,7 @@ function lightOfColour(hex: string): number {
  * before its first window is made; a window made already is said (null colour) and fails the test.
  */
 async function watchOperatorWindow(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ app: electronApp, BrowserWindow }) => {
+  await app.evaluate(({ app: electronApp, BrowserWindow }, blueOver) => {
     const g = globalThis as FrameGlobals;
     const frames: FrameRead[] = [];
     g.openingFrames = frames;
@@ -57,22 +86,39 @@ async function watchOperatorWindow(app: ElectronApplication): Promise<void> {
       w.webContents.once('dom-ready', () => {
         if (!w.webContents.getURL().includes('/index.html') || g.openingFramesStop) return;
         if (g.openingWindowColour === undefined) g.openingWindowColour = w.getBackgroundColor();
+        if (w.isVisible()) g.openingShownAt = Date.now();
+        else
+          w.once('show', () => {
+            g.openingShownAt = Date.now();
+          });
         w.webContents.beginFrameSubscription(false, (image) => {
+          // The brightest channel needs no channel order; the photo's blue is read both ways (PHOTO_BLUE).
           const bytes = image.resize({ width: 64 }).toBitmap();
           let sum = 0;
+          let over0 = 0;
+          let over2 = 0;
           let n = 0;
-          for (let i = 0; i + 2 < bytes.length; i += 4) {
-            sum += Math.max(bytes[i] ?? 0, bytes[i + 1] ?? 0, bytes[i + 2] ?? 0);
+          for (let i = 0; i + 3 < bytes.length; i += 4) {
+            const [c0, c1, c2] = [bytes[i] ?? 0, bytes[i + 1] ?? 0, bytes[i + 2] ?? 0];
+            sum += Math.max(c0, c1, c2);
+            if (c0 - c2 >= blueOver) over0 += 1;
+            if (c2 - c0 >= blueOver) over2 += 1;
             n += 1;
           }
-          frames.push({ t: Date.now(), light: n > 0 ? sum / n : -1 });
+          const share = (k: number) => (n > 0 ? k / n : 0);
+          frames.push({
+            t: Date.now(),
+            light: n > 0 ? sum / n : -1,
+            over0: share(over0),
+            over2: share(over2),
+          });
         });
         g.openingFramesStop = () => {
           if (!w.isDestroyed()) w.webContents.endFrameSubscription();
         };
       });
     });
-  });
+  }, PHOTO_BLUE);
 }
 
 /**
@@ -168,6 +214,35 @@ test('Black with Interface motion Off: still, and still no black frame', async (
     const win = await operatorPage(app);
     await expect(win.getByTestId('opening')).toHaveAttribute('data-opening-motion', 'still');
     await expectNoBlack(app, 'dark');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the photo is up within 300 ms of the operator window showing, never waiting for the window underneath to be ready', async () => {
+  test.setTimeout(120_000);
+  const { app } = await startInLook('white');
+  try {
+    const win = await operatorPage(app);
+    await expect(win.getByTestId('opening-start')).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByTestId('opening-start')).toHaveCount(0, { timeout: 30_000 });
+    const seen = await app.evaluate(() => {
+      const g = globalThis as FrameGlobals;
+      g.openingFramesStop?.();
+      return { shownAt: g.openingShownAt ?? null, frames: g.openingFrames ?? [] };
+    });
+    expect(seen.shownAt, 'when the operator window was shown').not.toBeNull();
+    const shownAt = seen.shownAt ?? 0;
+    const [warm] = seen.frames;
+    expect(warm, 'the window drew frames').toBeDefined();
+    const photoOf = (f: FrameRead) => (warm ? photoShare(warm, f) : 0);
+    const first = seen.frames.find((f) => photoOf(f) >= PHOTO_SHARE);
+    const most = Math.max(0, ...seen.frames.map(photoOf));
+    expect(first, `a frame with the photo (most of its blue in any frame: ${most.toFixed(2)})`).toBeDefined();
+    expect(
+      (first?.t ?? Number.POSITIVE_INFINITY) - shownAt,
+      `ms from the window shown to its first frame with the photo (${String(seen.frames.length)} frames)`,
+    ).toBeLessThanOrEqual(PHOTO_AFTER_SHOWN_MS);
   } finally {
     await app.close();
   }

@@ -199,20 +199,24 @@ describe('as Drashti starts', () => {
   it('with no photo, the default photo alone and never a sound; its file missing, the lamp alone, said', () => {
     const s = service({ kept: { photo: null, sound: keptSound() } });
     expect(s.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
-    expect(s.lines).toEqual(['Opening: plays (the default photo)']);
+    expect(s.lines).toEqual(['Opening: plays (the lamp-light reveal over the default photo)']);
     const missing = service({ defaultPhoto: false });
     expect(missing.opening.atStart(START)).toEqual({ photo: null });
     expect(missing.lines).toEqual(['Opening: plays (the lamp; the default photo’s file is missing)']);
     // A photo chosen that has left Media: the default photo, no sound.
     const gone = service({ kept: { photo: 'gone-1', sound: keptSound() } });
     expect(gone.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
-    expect(gone.lines).toEqual(['Opening: plays (the default photo; its photo is no longer in Media)']);
+    expect(gone.lines).toEqual([
+      'Opening: plays (the lamp-light reveal over the default photo; its photo is no longer in Media)',
+    ]);
   });
 
   it('the default photo with its push-in clip there (alpha.28): the clip with it, said; never with the mandir’s photo or the lamp', () => {
     const s = service({ defaultMotion: true });
     expect(s.opening.atStart(START)).toEqual({ ...DEFAULT_PHOTO, motion: OPENING_DEFAULT_MOTION_URL });
-    expect(s.lines).toEqual(['Opening: plays (the default photo, with its push-in)']);
+    expect(s.lines).toEqual([
+      'Opening: plays (the lamp-light reveal over the default photo and its push-in)',
+    ]);
     const lamp = service({ defaultPhoto: false, defaultMotion: true });
     expect(lamp.opening.atStart(START)).toEqual({ photo: null });
   });
@@ -262,7 +266,7 @@ describe('as Drashti starts', () => {
     expect(plays.lines).toEqual([]);
     // The window's own ask still decides, and is said once.
     expect(plays.opening.atStart(START)).toEqual(DEFAULT_PHOTO);
-    expect(plays.lines).toEqual(['Opening: plays (the default photo)']);
+    expect(plays.lines).toEqual(['Opening: plays (the lamp-light reveal over the default photo)']);
     // Asked: a window made again later opens on its own colour.
     expect(plays.opening.coming()).toBe(false);
     for (const not of [
@@ -279,6 +283,27 @@ describe('as Drashti starts', () => {
     const welcome = service();
     welcome.setWelcome(true);
     expect(welcome.opening.coming()).toBe(false);
+  });
+
+  it('says before the operator window is made which photo it will play, for that window to paint from its first frame (the owner, 11 Dec ~23:54), asking and saying nothing', () => {
+    const plays = service();
+    expect(plays.opening.comingPhoto()).toBe(OPENING_DEFAULT_PHOTO_URL);
+    expect(plays.lines).toEqual([]);
+    // The mandir's photo: its copy when made, else its whole file, as the window's own ask plays it.
+    const copied = service({ kept: { photo: 'photo-2' } });
+    expect(copied.opening.comingPhoto()).toBe(openingPhotoUrl('photo-2'));
+    expect(copied.opening.atStart(START)?.photo).toBe(openingPhotoUrl('photo-2'));
+    // Asked: a window made again later paints none.
+    expect(copied.opening.comingPhoto()).toBeNull();
+    const whole = service({ kept: { photo: 'photo-3' } });
+    expect(whole.opening.comingPhoto()).toBe(mediaUrl('photo-3'));
+    expect(whole.opening.atStart(START)?.photo).toBe(mediaUrl('photo-3'));
+    // The lamp alone, or none plays: no photo.
+    expect(service({ defaultPhoto: false }).opening.comingPhoto()).toBeNull();
+    for (const not of [service({ kept: { on: false } }), service({ boot: { restored: true } })]) {
+      expect(not.opening.comingPhoto()).toBeNull();
+      expect(not.lines).toEqual([]);
+    }
   });
 });
 

@@ -61,3 +61,25 @@ export function openingStartFrom(argv: readonly string[]): string | null {
   const colour = arg?.slice(prefix.length).toLowerCase() ?? '';
   return HEX_COLOUR.test(colour) ? colour : null;
 }
+
+/**
+ * The photo the opening plays at this start, which the page paints under its warm field from its first frame (the
+ * owner, 11 Dec ~23:54, his third alpha.28 app: "startup is very slow and coulnt see the photo"), as Main gives it
+ * with the colour.
+ */
+export const OPENING_PHOTO_ARG = '--drashti-opening-photo';
+/**
+ * A photo's address as the opening asks for it: Drashti's own media scheme (shared/media.ts), its path and query
+ * plain, so it can stand in a CSS url("…") as it is.
+ */
+const PHOTO_URL = /^drashti-media:\/\/[A-Za-z0-9._~/-]+(\?[A-Za-z0-9._~=&-]*)?$/u;
+
+/** The argument for a photo's address. */
+export const openingPhotoArg = (url: string): string => `${OPENING_PHOTO_ARG}=${url}`;
+
+/** The photo's address the page's first frame paints, when Main gave one and it is one of Drashti's own; else null. */
+export function openingPhotoFrom(argv: readonly string[]): string | null {
+  const prefix = `${OPENING_PHOTO_ARG}=`;
+  const url = argv.find((a) => a.startsWith(prefix))?.slice(prefix.length) ?? '';
+  return PHOTO_URL.test(url) ? url : null;
+}

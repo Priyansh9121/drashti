@@ -30,13 +30,24 @@ import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-rev
  *
  * The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026, shared/opening-light.ts; "a fade is not unique, i
  * dont want black at all"): never black. It stands on the reveal's warm field, with the glow's ember at its centre,
- * while it holds; then the glow blooms from the centre, the photo (or its push-in, or the lamp) comes up through it as
- * it recedes, zooming gently, and as the two seconds end the lamp's light washes out over the whole as it goes into
- * the window. Still: the field and the glow, crossfaded to the photo, nothing moving (opening-reveal.ts).
+ * only until its photo is decoded. Then the photo (or its push-in) is up at once, and the glow blooms over it from the
+ * centre and recedes, the photo zooming gently; the lamp alone comes up through it. As the two seconds end, the lamp's
+ * light washes out over the whole as it goes into the window. Still: the photo under the glow, which fades from it,
+ * nothing moving (opening-reveal.ts).
+ *
+ * It moves as soon as its photo is ready, never waiting for the window underneath nor for the hall's screens (the
+ * owner, 11 Dec ~23:54, his third alpha.28 app: "startup is very slow and coulnt see the photo"). Only its hand-off
+ * waits: while anything still holds it (`held`), every part stops at OPENING_TIMES.fadeOut.start, the photo whole and
+ * the glow receded, and goes on into the window once nothing does.
  */
 
 /** The longest an unreadable photo can hold up the opening, once nothing else holds it (opening-order.ts). */
 const READY_WAIT = 600;
+/**
+ * How far before its hand-off a frame may stop it there (ms): a frame at 60 a second, so the frame just before stops it
+ * rather than the one after, already going into the window.
+ */
+const HAND_OFF_EARLY = 17;
 /** The most frames its figures are read from: ten seconds at 60 a second, far more than its two seconds draw. */
 const FIGURE_FRAMES = 600;
 /** The zoom is centred on the photo's upper middle, so its subject stays where it is. */
@@ -72,19 +83,29 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
     });
     lit = run(glow, g.frames, 0, g.duration);
   }
-  // What it shows comes up through the glow as it recedes; still, a plain crossfade from the field.
+  // The lamp alone comes up through the glow as it recedes; still, a plain crossfade from the field.
   const through = still ? { start: 0, length: t.fadeIn } : OPENING_REVEAL.through;
   if (clip) {
-    // The push-in: its own frames moving it (the photo stays hidden beneath it).
-    run(clip, [{ opacity: 0 }, { opacity: 1 }], through.start, through.length, token('--ease-out'));
+    // The push-in, up at once: its own frames moving it, its first the photo exactly (the photo stays beneath it).
+    clip.style.opacity = '1';
   } else if (photo) {
-    run(photo, [{ opacity: 0 }, { opacity: 1 }], through.start, through.length, token('--ease-out'));
-    // Zooming gently the whole two seconds, from a little closer to the whole photo (the owner, 5 Nov 2026).
+    // The photo, up at once under the glow (the owner, 11 Dec ~23:54).
+    photo.style.opacity = '1';
+    // Zooming gently the whole two seconds: from the whole photo as the window painted it first, a little closer as
+    // the glow blooms over it, and back to the whole photo as it ends (the owner, 5 Nov 2026).
     if (path === 'zoom') {
       photo.style.transformOrigin = ORIGIN;
       zoom = run(
         photo,
-        [{ transform: `scale(${String(OPENING_ZOOM)})` }, { transform: 'scale(1)' }],
+        [
+          { transform: 'scale(1)', easing: token('--ease-in-out') },
+          {
+            transform: `scale(${String(OPENING_ZOOM)})`,
+            offset: OPENING_REVEAL.bloom.at / t.end,
+            easing: token('--ease-out'),
+          },
+          { transform: 'scale(1)' },
+        ],
         0,
         t.end,
       );
@@ -144,6 +165,8 @@ export function OpeningPlayer({
   const framed = useRef(onFrame);
   const motion = useRef(still);
   const zoom = useRef<Animation | undefined>(undefined);
+  /** Whether anything still holds its hand-off (read at every frame while it plays). */
+  const holding = useRef(held);
   /** The glow's bloom while it moves (none when still): cancelled, and the glow gone, should motion go off. */
   const bloom = useRef<Animation | undefined>(undefined);
   const playingClip = useRef<HTMLVideoElement | null>(null);
@@ -153,6 +176,8 @@ export function OpeningPlayer({
   const [asked, setAsked] = useState<{ photo: string | null; clip: boolean } | null>(null);
   if (prepare && asked?.photo !== photo) setAsked({ photo, clip: wantsMotion(plan, still) });
   const clipUrl = prepare && asked?.photo === photo && asked.clip ? motionUrl : undefined;
+  /** Its push-in is asked for and not failed: the photo may show unzoomed before it moves (read as its photo decodes). */
+  const clipComing = useRef(false);
   const [clipDone, setClipDone] = useState<{ url: string; ok: boolean } | null>(null);
   const clip: OpeningClip =
     clipUrl === undefined
@@ -177,6 +202,8 @@ export function OpeningPlayer({
     done.current = onDone;
     framed.current = onFrame;
     motion.current = still;
+    holding.current = held;
+    clipComing.current = clipUrl !== undefined && clip !== 'failed';
     way.current = path;
     if (still) {
       zoom.current?.cancel();
@@ -211,7 +238,11 @@ export function OpeningPlayer({
         )
       : Promise.resolve(false);
     void decoding.then((decoded) => {
-      if (!cancelled) setPrepared((was) => (was?.photo === photo ? was : { photo, decoded }));
+      if (cancelled) return;
+      // Its push-in still loading, the photo is up at once beneath it, unzoomed as the clip's first frame is (the
+      // owner, 11 Dec ~23:54: "coulnt see the photo"); without one, it comes up as its zoom starts, a moment later.
+      if (decoded && image && clipComing.current) image.style.opacity = '1';
+      setPrepared((was) => (was?.photo === photo ? was : { photo, decoded }));
     });
     return () => {
       cancelled = true;
@@ -253,12 +284,38 @@ export function OpeningPlayer({
 
   useLayoutEffect(() => {
     const root = ref.current;
-    if (!root || !ready || held) return;
+    if (!root || !ready) return;
     const playing = animate(root, way.current, motion.current);
     zoom.current = playing.zoom;
     bloom.current = playing.glow;
     playingClip.current = playing.clip;
     let cancelled = false;
+    // Its hand-off waits for what still holds it: every part stops where the whole would start going into the window,
+    // and goes on once nothing holds it (a test that pauses it pauses each part itself, and is never resumed here).
+    const handOff = OPENING_TIMES.fadeOut.start;
+    let waiting = false;
+    // Once nothing holds it, it never waits again, should something hold for a moment after.
+    let letGo = false;
+    let handFrame = 0;
+    const watchHandOff = () => {
+      const t = playing.fade.currentTime;
+      const at = typeof t === 'number' ? t : 0;
+      if (!holding.current) letGo = true;
+      if (!waiting && !letGo && at >= handOff - HAND_OFF_EARLY) {
+        waiting = true;
+        for (const animation of playing.out) {
+          animation.pause();
+          animation.currentTime = handOff;
+        }
+        playing.clip?.pause();
+      } else if (waiting && !holding.current) {
+        waiting = false;
+        for (const animation of playing.out) animation.play();
+        if (playing.clip) void playing.clip.play().catch(() => undefined);
+      }
+      if (waiting || (!letGo && at < handOff)) handFrame = requestAnimationFrame(watchHandOff);
+    };
+    handFrame = requestAnimationFrame(watchHandOff);
     // Its figures: at every frame from here, how far into its two seconds it is, until its end (a few seconds of
     // frames at most: a test that pauses it keeps it from its end).
     let frame = 0;
@@ -291,13 +348,14 @@ export function OpeningPlayer({
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(handFrame);
       for (const animation of playing.out) animation.cancel();
       playing.clip?.pause();
       zoom.current = undefined;
       bloom.current = undefined;
       playingClip.current = null;
     };
-  }, [held, photo, ready, showPhoto]);
+  }, [photo, ready, showPhoto]);
   return (
     <div
       ref={ref}
@@ -309,8 +367,18 @@ export function OpeningPlayer({
       aria-hidden="true"
       className={cx('isolate overflow-hidden', coverWhilePreparing && 'will-change-[opacity]', className)}
       style={{
-        // The reveal's warm field, never black (shared/opening-light.ts): the window opened on it too, at start.
+        // The reveal's warm field, never black (shared/opening-light.ts): the window opened on it too, at start. With
+        // its photo behind it, whole and centred as the window painted it from its first frame (preload/opening-start.ts)
+        // and as its own image shows it, so the photo never goes while that image decodes.
         backgroundColor: light.field,
+        ...(showPhoto
+          ? {
+              backgroundImage: `url("${photo}")`,
+              backgroundPosition: 'center',
+              backgroundSize: 'contain',
+              backgroundRepeat: 'no-repeat',
+            }
+          : {}),
         visibility: !held && !ready && !coverWhilePreparing ? 'hidden' : undefined,
       }}
     >
