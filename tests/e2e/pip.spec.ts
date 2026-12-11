@@ -131,6 +131,28 @@ async function heldChange(app: ElectronApplication, change: () => Promise<unknow
 }
 
 /** A placeholder picture and words, the picture up as the background and the first slide up. */
+/**
+ * Picture in Picture… (the dialog) is reached from Simple Mode's chosen Picture in Picture section: Pro Mode has no
+ * Picture in Picture tool since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture from right side. only
+ * keep on top."), its top-bar window doing the panel's jobs (a28-ui-pip-window.spec.ts, pip-panel.spec.ts). The same
+ * dialog, the same section preview; back to Pro Mode once it has closed.
+ */
+async function simpleModesPip(win: Page): Promise<void> {
+  expect(
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
+    ),
+  ).toMatchObject({ ok: true });
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+}
+
+/** Pro Mode again, after the dialog closed. */
+async function proModeAgain(win: Page): Promise<void> {
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+  await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+}
+
 async function backdropAndWords(win: Page): Promise<{ backdrop: string; slides: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-pip-'));
   const file = await drawPicture(win, join(dir, 'Placeholder backdrop.png'), plain('29,78,216'));
@@ -166,7 +188,8 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   expect((await drawn(hall)).pip).toBe('none');
 
   // Picture in Picture…, in its own section under LIVE (alpha.22; More tools' from Session 60, x36): nothing goes up
-  // until Show in the box.
+  // until Show in the box. Simple Mode's section since the owner's "only keep on top" (simpleModesPip).
+  await simpleModesPip(win);
   await openSection(win, 'picture-in-picture');
   const section = win.getByTestId('section-picture-in-picture');
   await expect(section.getByTestId('pip-open')).toBeVisible();
@@ -252,6 +275,8 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   await expect(section.getByTestId('pip-section-preview-words')).toContainText(
     'The box now: in the top left, Small',
   );
+  // Pro Mode again, the section's preview read (simpleModesPip).
+  await proModeAgain(win);
   await expect(hall.locator('[data-testid="pip-box"] [data-layer="slide"]')).toContainText(
     'Placeholder words one',
   );
@@ -456,7 +481,8 @@ test('a video from Media and a video input in the box, live and silent, full onc
     return made.view.inputs.find((i) => i.name === 'Placeholder input')?.id ?? '';
   }, camera);
   // Picture in Picture…'s preview of a video input (QA24-PIPPREVIEW-1): named in the box, never opened (no camera
-  // and no video in the preview); the screens keep the video in the box.
+  // and no video in the preview); the screens keep the video in the box. Simple Mode's section (simpleModesPip).
+  await simpleModesPip(win);
   await openSection(win, 'picture-in-picture');
   await win.getByTestId('pip-open').click();
   const dialog = win.getByTestId('pip-dialog');
@@ -470,6 +496,7 @@ test('a video from Media and a video input in the box, live and silent, full onc
   await expect(preview.locator('video')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await proModeAgain(win);
   expect((await drawn(hall)).box).toMatchObject({ source: 'media' });
   await dispatch(win, { type: 'showPip', source: { kind: 'input', inputId } });
   const input = hall.locator('[data-testid="pip-box"] [data-pip-picture="input"]');
@@ -746,7 +773,9 @@ test('with nothing else up, the chosen wallpaper stays behind the box on the hal
   await expect(hallScene).toHaveAttribute('data-nothing-up', 'wallpaper');
   await expect(hallPaper).toHaveAttribute('data-media-id', paper);
 
-  // The preview showed it so before the box went up: the wallpaper behind the box.
+  // The preview showed it so before the box went up: the wallpaper behind the box (Simple Mode's section,
+  // simpleModesPip).
+  await simpleModesPip(win);
   await openSection(win, 'picture-in-picture');
   await win.getByTestId('pip-open').click();
   const dialog = win.getByTestId('pip-dialog');
@@ -759,6 +788,7 @@ test('with nothing else up, the chosen wallpaper stays behind the box on the hal
   await markWallpaper(hall);
   await dialog.getByTestId('pip-show').click();
   await expect(dialog).toHaveCount(0);
+  await proModeAgain(win);
   await expect(hallScene).toHaveAttribute('data-pip', 'up');
   await expect(hallScene).toHaveAttribute('data-nothing-up', 'wallpaper');
   await expect(hallPaper).toHaveAttribute('data-media-id', paper);
