@@ -83,7 +83,39 @@ const nextBackFit = (win: Page) =>
     const picture = document.querySelector('[data-testid="next-up"]');
     if (!group || !picture) throw new Error('Missing actual Next/Back row or next picture');
     const style = getComputedStyle(group);
+    // Use CSS Grid itself for its engine-specific fractional-track rounding, with the decided ratio and gap as
+    // independent literals. The production row's track declaration is never copied into this oracle. Comparing both
+    // resulting widths exactly catches a changed ratio even when its error is far below half a pixel.
+    const oracle = document.createElement('div');
+    const contentWidth =
+      group.getBoundingClientRect().width -
+      parseFloat(style.borderLeftWidth) -
+      parseFloat(style.borderRightWidth) -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+    Object.assign(oracle.style, {
+      position: 'fixed',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)',
+      columnGap: '8px',
+      width: `${String(contentWidth)}px`,
+      padding: '0',
+      border: '0',
+      boxSizing: 'content-box',
+    });
+    const expectedBack = document.createElement('div');
+    const expectedNext = document.createElement('div');
+    oracle.append(expectedBack, expectedNext);
+    document.body.append(oracle);
+    const expectedWidths = [
+      expectedBack.getBoundingClientRect().width,
+      expectedNext.getBoundingClientRect().width,
+    ];
+    oracle.remove();
     return {
+      expectedWidths,
       contentWidth: group.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
       gap: style.columnGap,
       picture: rect(picture.getBoundingClientRect()),
@@ -117,10 +149,12 @@ async function sweepNextBackFit(win: Page) {
       if (!back || !next) throw new Error('Both real navigation buttons must be measured');
       expect(back.keyShown, `Back's key at column ${String(width)}`).toBe(true);
       expect(next.keyShown, `Next's key at column ${String(width)}`).toBe(true);
-      expect(
-        Math.abs(next.rect.width - 1.8 * back.rect.width),
-        `Next 1.8 times as wide as Back at column ${String(width)}`,
-      ).toBeLessThanOrEqual(0.5);
+      expect(back.rect.width, `Back's exact 1:1.8 grid share at column ${String(width)}`).toBe(
+        fit.expectedWidths[0],
+      );
+      expect(next.rect.width, `Next's exact 1:1.8 grid share at column ${String(width)}`).toBe(
+        fit.expectedWidths[1],
+      );
       for (const button of fit.buttons) {
         expect(
           button.fitsPadding,
