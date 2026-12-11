@@ -1,4 +1,3 @@
-import { toolWindow } from './tool-window';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -395,17 +394,13 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   }
   await expect(win.getByTestId('tool-rail-messages')).toBeFocused();
   await win.keyboard.press('Enter');
-  await expect
-    .poll(() => app.windows().filter((page) => page.url().includes('tools.html?tool=messages')).length)
-    .toBe(1);
-  const messages = toolWindow(app, 'messages');
-  await expect(messages.getByRole('main', { name: 'Messages window' })).toBeVisible();
-  await tabTo(messages, (f) => f.tag === 'input' && f.name === 'plate');
-  await messages.keyboard.type('KB 123');
-  await messages.keyboard.press('Enter');
+  // On the side, as Lower Thirds is (alpha.28, P11).
+  await expect(win.getByTestId('group-messages-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await tabTo(win, (f) => f.tag === 'input' && f.region === 'Live' && f.name === 'plate');
+  await win.keyboard.type('KB 123');
+  await win.keyboard.press('Enter');
   await expect(output.locator('[data-layer="messages"]')).toContainText('Car KB 123 please move');
-  await messages.keyboard.press('Tab');
-  await win.bringToFront();
+  await win.keyboard.press('Tab');
   await win.keyboard.press('F6');
   await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
 
@@ -418,19 +413,14 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   }
   await expect(win.getByTestId('tool-rail-timers')).toBeFocused();
   await win.keyboard.press('Enter');
-  await expect
-    .poll(() => app.windows().filter((page) => page.url().includes('tools.html?tool=timers')).length)
-    .toBe(1);
-  const timers = toolWindow(app, 'timers');
-  await expect(timers.getByRole('main', { name: 'Timers window' })).toBeVisible();
-  await tabTo(timers, (f) => f.tag === 'button' && /^Start\b/u.test(f.name));
-  await timers.keyboard.press('Enter');
+  await expect(win.getByTestId('group-timers-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await tabTo(win, (f) => f.region === 'Live' && f.tag === 'button' && /^Start\b/u.test(f.name));
+  await win.keyboard.press('Enter');
   await expect
     .poll(async () => (await engine(win)).state.timers.some((t) => t.startedAt !== null))
     .toBe(true);
 
   // Clear all, and Put it back from the operator keyboard.
-  await win.bringToFront();
   await win.keyboard.press('F1');
   await expect(output.locator('[data-layer]')).toHaveCount(0);
   await tabTo(win, (f) => f.testid === 'put-back');

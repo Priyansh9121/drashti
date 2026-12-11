@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { sizeToolWindow } from './tool-window';
 import { helpOn } from './help';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
-import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool, type ExpectedLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 
 /*
  * Where the keyboard goes when the control it pressed goes away (alpha.24, lead 2's focus piece; alpha.25 list items
@@ -290,6 +289,7 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'message-plate', selector: '[data-testid="message-row"] input[aria-label="plate"]' },
     { key: 'message-show', selector: '[data-testid="message-row"] button:text-is("Show")' },
     { key: 'message-edit', selector: '[data-testid="message-row"] button:text-is("Edit")' },
+    { key: 'message-delete', selector: '[data-testid="message-delete"]' },
   ],
   chat: [
     { key: 'chat-open-logs', selector: '[data-testid="chat-open-logs"]' },
@@ -340,19 +340,13 @@ async function liveTabIdentities(
   const manifest: LiveTabFixtureControl[] = [
     ...LIVE_STILL_TAB_CONTROLS,
     { key: `tool-rail-${tool.id}`, selector: `[data-testid="tool-rail-${tool.id}"]` },
-    ...(opensToolWindow(tool.id)
-      ? []
-      : [
-          { key: `group-${tool.id}-toggle`, selector: `[data-testid="group-${tool.id}-toggle"]` },
-          ...TOOL_TAB_CONTROLS[tool.id],
-        ]),
+    { key: `group-${tool.id}-toggle`, selector: `[data-testid="group-${tool.id}-toggle"]` },
+    ...TOOL_TAB_CONTROLS[tool.id],
     ...(help
       ? [
           { key: 'what-is-this-live', selector: '[data-testid="what-is-this-live"]' },
           { key: 'what-is-this-nextback', selector: '[data-testid="what-is-this-nextback"]' },
-          ...(opensToolWindow(tool.id)
-            ? []
-            : [{ key: `what-is-this-${tool.help}`, selector: `[data-testid="what-is-this-${tool.help}"]` }]),
+          { key: `what-is-this-${tool.help}`, selector: `[data-testid="what-is-this-${tool.help}"]` },
         ]
       : []),
   ];
@@ -431,71 +425,9 @@ for (const help of [false, true])
           show.welcomeId,
         );
         expect(started.ok, 'the literal fixture welcome slide is up').toBe(true);
-        const toolPage = await selectLiveTool(win, tool.id);
+        await selectLiveTool(win, tool.id);
         if (help) await helpOn(win);
         const live = win.getByRole('complementary', { name: 'Live', exact: true });
-        if (opensToolWindow(tool.id)) {
-          const toggle = toolPage.getByTestId('help-toggle');
-          if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.click();
-          const manifest: LiveTabFixtureControl[] = [
-            ...TOOL_TAB_CONTROLS[tool.id],
-            { key: 'help-toggle', selector: '[data-testid="help-toggle"]' },
-            ...(help
-              ? [{ key: `what-is-this-${tool.help}`, selector: `[data-testid="what-is-this-${tool.help}"]` }]
-              : []),
-          ];
-          for (const control of manifest) {
-            const target = toolPage.locator(control.selector);
-            await expect(target).toHaveCount(1);
-            await expect(target).toBeVisible();
-            if (control.disabled) await expect(target).toBeDisabled();
-            else await expect(target).toBeEnabled();
-            await target.evaluate(
-              (node, key) => node.setAttribute('data-focus-keeper-key', key),
-              control.key,
-            );
-          }
-          const identities = await toolPage
-            .getByRole('main')
-            .evaluate((root) =>
-              [...root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')]
-                .filter(
-                  (node) =>
-                    node.tabIndex >= 0 &&
-                    !node.matches(':disabled') &&
-                    !node.closest('[inert], [hidden]') &&
-                    node.getClientRects().length > 0 &&
-                    getComputedStyle(node).visibility === 'visible',
-                )
-                .map(
-                  (node) => node.dataset['focusKeeperKey'] ?? `UNEXPECTED:${node.outerHTML.slice(0, 200)}`,
-                ),
-            );
-          expect([...identities].sort()).toEqual(
-            manifest
-              .filter((control) => !control.disabled)
-              .map((control) => control.key)
-              .sort(),
-          );
-          for (const size of [{ width: 400, height: 360 }, CI_WINDOW, { width: 1410, height: 900 }]) {
-            await sizeToolWindow(app, tool.id, size);
-            await toolPage.getByRole('main').evaluate((root) => {
-              root.tabIndex = -1;
-              root.focus();
-            });
-            const reached: string[] = [];
-            for (const identity of identities) {
-              await toolPage.keyboard.press('Tab');
-              const at = await ringCut(toolPage);
-              expect(at?.identity).toBe(identity);
-              expect(at?.ring, `${tool.name}: native 2px focus ring`).toBe(true);
-              expect(at?.cuts, `${tool.name}: native ring never clipped over 0.5px`).toEqual([]);
-              reached.push(at?.identity ?? 'MISSING');
-            }
-            expect(reached).toEqual(identities);
-          }
-          await win.bringToFront();
-        }
         for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
           await sizeOperatorWindow(app, win, size);
           await liveColumnToTop(live);
@@ -506,11 +438,9 @@ for (const help of [false, true])
             expected.filter((id) => id.startsWith('tool-rail-')),
             `${where}: one toolbar Tab stop`,
           ).toHaveLength(1);
-          if (opensToolWindow(tool.id)) expect(expected.filter((id) => id.startsWith('group-'))).toEqual([]);
-          else
-            expect(expected, `${where}: selected real header is in the circuit`).toContain(
-              `group-${tool.id}-toggle`,
-            );
+          expect(expected, `${where}: selected real header is in the circuit`).toContain(
+            `group-${tool.id}-toggle`,
+          );
           await win.evaluate(() => {
             const last = [...document.querySelectorAll<HTMLElement>('main button:not([disabled])')]
               .filter((el) => el.getClientRects().length > 0)
@@ -549,17 +479,7 @@ for (const help of [false, true])
           await expect(win.getByTestId('tool-rail-audio')).toBeFocused();
           await win.keyboard.press('End');
           await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
-          if (opensToolWindow(tool.id)) {
-            await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'false');
-            await expect(win.locator('[data-tool-body]')).toHaveCount(0);
-            await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
-            await expect(
-              toolPage.getByRole('main', {
-                name: tool.id === 'messages' ? 'Messages window' : 'Timers window',
-              }),
-            ).toBeVisible();
-          } else
-            await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'true');
+          await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'true');
         }
       } finally {
         await app.close();

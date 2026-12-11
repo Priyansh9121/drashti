@@ -7,7 +7,7 @@ import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { makeTestVideo } from './test-media';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
-import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * The live column (alpha.21, the owner's "this stays still everything else is scrollable in this window", 22 Nov
@@ -85,13 +85,13 @@ for (const { mode, tool } of OWNER_TOOL_VIEWS)
           }),
         );
       const beforeSelection = await fixed();
-      const toolPage = await selectLiveTool(win, tool.id);
+      await selectLiveTool(win, tool.id);
       expect(await fixed(), `${tool.name}: selection keeps the whole LIVE block fixed`).toEqual(
         beforeSelection,
       );
-      const controls = (
-        opensToolWindow(tool.id) ? toolPage.getByTestId(tool.id) : live.getByTestId(`tool-slot-${tool.id}`)
-      ).locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
+      const controls = live
+        .getByTestId(`tool-slot-${tool.id}`)
+        .locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
       expect(await controls.count(), `${tool.name}: real drawer controls`).toBeGreaterThan(0);
       // A short drawer need not overflow; its actual first and last controls must still be reachable.
       await scrollToEnd(live);
@@ -141,11 +141,11 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
   const before = await fixed();
   for (const tool of EXPECTED_LIVE_TOOLS) {
     await liveColumnToTop(live);
-    const toolPage = await selectLiveTool(win, tool.id);
+    await selectLiveTool(win, tool.id);
     expect(await fixed(), `${tool.name}: selecting alone leaves LIVE and levels in place`).toEqual(before);
-    const controls = (
-      opensToolWindow(tool.id) ? toolPage.getByTestId(tool.id) : live.getByTestId(`tool-slot-${tool.id}`)
-    ).locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
+    const controls = live
+      .getByTestId(`tool-slot-${tool.id}`)
+      .locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
     expect(await controls.count(), `${tool.name}: real controls`).toBeGreaterThan(0);
     for (const control of [controls.first(), controls.last()]) {
       await control.scrollIntoViewIfNeeded();

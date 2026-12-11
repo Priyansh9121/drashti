@@ -1,4 +1,4 @@
-import { openToolWindow } from './tool-window';
+import { openToolPanel } from './tool-window';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -142,7 +142,7 @@ test('Audio selected from the closed rail: + › Create playlist names a new one
   await win.getByRole('menuitem', { name: 'Create playlist' }).click();
   await expect.poll(() => audioNames(win)).toEqual(['Audio playlist', 'Audio playlist 2']);
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await openToolWindow(app, win, 'timers');
+  await openToolPanel(win, 'timers');
   await expect(win.getByTestId('audio-add')).toHaveCount(0);
   await openSection(win, 'audio');
   await expect(win.getByTestId('music-playlist')).toHaveCount(2);
@@ -178,8 +178,8 @@ test('Audio selected from the closed rail: + › Import says at once what it did
   await report.getByRole('button', { name: 'Close playlist file report' }).click();
   await expect(report).toHaveCount(0);
   await expect.poll(() => audio(win)).toEqual(['Placeholder audio: Placeholder bhajan.wav']);
-  // The dock body really unmounts when a separate tool window opens; no old report comes back on the next mount.
-  await openToolWindow(app, win, 'timers');
+  // The body really unmounts while another tool is selected; no old report comes back on the next mount.
+  await openToolPanel(win, 'timers');
   await expect(win.getByTestId('music-panel')).toHaveCount(0);
   await expect(report).toHaveCount(0);
   await openSection(win, 'audio');

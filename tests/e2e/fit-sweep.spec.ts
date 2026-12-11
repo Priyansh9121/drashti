@@ -1,4 +1,3 @@
-import { openToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -86,20 +85,16 @@ async function longShow(win: Page): Promise<{ wordsId: string; pictureId: string
 
 /** A dialog closed with Esc, as the operator would. */
 async function byEscape(win: Page, root: Locator): Promise<void> {
-  const page = root.page() === win ? win : root.page();
-  await page.keyboard.press('Escape');
+  await win.keyboard.press('Escape');
   await expect(root).toBeHidden();
 }
 
 /** The operator window's sweep: a dialog opened by `open`, swept at each size, then closed. */
 function operatorSweep(app: ElectronApplication, win: Page, sizes: readonly Size[]) {
   return (what: string, root: Locator, open: () => Promise<void>, close = () => byEscape(win, root)) =>
-    each(root.page(), what, async () => {
+    each(win, what, async () => {
       await open();
-      const page = root.page();
-      const part = page === win ? OPERATOR : 'tools.html';
-      const testedSizes = page === win ? sizes : [await smallestContent(app, 'tools.html'), ...sizes];
-      await sweep(app, page, part, root, what, testedSizes);
+      await sweep(app, win, OPERATOR, root, what, sizes);
       await close();
     });
 }
@@ -681,17 +676,14 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
     );
 
     // A timer's look for the audience.
-    await openToolWindow(app, win, 'timers');
-    await dialog(
-      'a timer’s How it looks for the audience…',
-      toolWindow(app, 'timers').getByTestId('timer-look'),
-      () =>
-        toolWindow(app, 'timers')
-          .getByTestId('timers')
-          .getByTestId('timer-row')
-          .first()
-          .getByRole('button', { name: 'How it looks for the audience…' })
-          .click(),
+    await openSection(win, 'timers');
+    await dialog('a timer’s How it looks for the audience…', win.getByTestId('timer-look'), () =>
+      win
+        .getByTestId('timers')
+        .getByTestId('timer-row')
+        .first()
+        .getByRole('button', { name: 'How it looks for the audience…' })
+        .click(),
     );
 
     // The long-named playlist's words: Timers when it goes up….

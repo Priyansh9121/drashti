@@ -1,4 +1,4 @@
-import { openToolWindow, toolWindow } from './tool-window';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -169,12 +169,13 @@ test('a stage screen follows Next with the current and next text, notes, clock a
   await expect(view.getByTestId('stage-message')).toHaveCount(0);
 
   // A running timer shows on the stage too.
-  await openToolWindow(app, win, 'timers');
-  const timers = toolWindow(app, 'timers').getByTestId('timers');
-  await timers.getByRole('button', { name: 'New timer' }).click();
-  const form = timers.getByTestId('timer-form');
+  const timers = await openToolPanel(win, 'timers');
+  const form = (
+    await openEditor(app, timers.getByRole('button', { name: 'New timer' }), 'timers')
+  ).getByTestId('timer-form');
   await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder talk');
   await form.getByRole('button', { name: 'Save' }).click();
+  await editorClosed(app, 'timers');
   await expect(view.getByTestId('stage-timer')).toHaveCount(0);
   // Exactly Start: Countdown to the start… (Session 55) is in the panel too.
   await timers.getByRole('button', { name: 'Start', exact: true }).click();

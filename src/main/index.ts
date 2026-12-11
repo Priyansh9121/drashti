@@ -6720,11 +6720,12 @@ function start(): void {
     track: (win) => appearance.track(win),
   });
   stops.add('Messages and Timers windows', () => toolWindows?.close());
-  handle(IPC.tools.open, (event, kind) => {
-    if (!fromOperator(event) || !isToolWindowKind(kind))
+  // A small window to write a new message or timer in (edit null), or to change one (its id): alpha.28, P11.
+  handle(IPC.tools.open, (event, kind, edit) => {
+    const id = edit === null ? null : idSchema.safeParse(edit);
+    if (!fromOperator(event) || !isToolWindowKind(kind) || (id !== null && !id.success))
       return { ok: false as const, message: 'This window cannot open that tool.' };
-    toolWindows?.open(kind);
-    return { ok: true as const };
+    return toolWindows?.open(kind, id === null ? null : id.data) ?? { ok: true as const };
   });
   handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
   handle(IPC.tools.calendar, (event) => {
@@ -7246,9 +7247,12 @@ function start(): void {
       const id = idSchema.safeParse(templateId);
       const t = messageTemplateSchema.safeParse(template);
       if (!id.success || !t.success) return badMessage;
-      return messageTemplates.update(id.data, t.data)
-        ? { ok: true, id: id.data }
-        : { ok: false, message: 'That message no longer exists.' };
+      const before = messageTemplates.get(id.data);
+      if (!messageTemplates.update(id.data, t.data))
+        return { ok: false, message: 'That message no longer exists.' };
+      // Changed in its own small window (alpha.28, P11), which closes as it saves: Undo is the operator window's.
+      if (before && !fromOperator(e)) sendToPage(operatorWindow, IPC.tools.messageChanged, before);
+      return { ok: true, id: id.data };
     }),
   );
   handle(IPC.messages.remove, (e, templateId) =>

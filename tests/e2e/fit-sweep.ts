@@ -20,13 +20,7 @@ export interface Size {
 
 /** Each of Drashti's windows the sweep opens, by its page. */
 export type WindowPage =
-  | 'index.html'
-  | 'slide-editor.html'
-  | 'access-list.html'
-  | 'lock.html'
-  | 'lower-thirds.html'
-  | 'zoom.html'
-  | 'tools.html';
+  'index.html' | 'slide-editor.html' | 'access-list.html' | 'lock.html' | 'lower-thirds.html' | 'zoom.html';
 
 /** The smallest content Drashti allows a window of its: its least size less its frame, on this system. */
 export function smallestContent(app: ElectronApplication, page: WindowPage): Promise<Size> {
@@ -54,12 +48,12 @@ export async function sizeWindow(
   size: Size,
 ): Promise<void> {
   await app.evaluate(
-    ({ BrowserWindow }, { part, href, want }) => {
-      const window = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === href);
-      if (!window?.webContents.getURL().includes(part)) throw new Error(`No target window for ${part}`);
-      window.setContentSize(want.width, want.height);
+    ({ BrowserWindow }, { part, want }) => {
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL().includes(part))
+        ?.setContentSize(want.width, want.height);
     },
-    { part, href: page.url(), want: size },
+    { part, want: size },
   );
   await page.setViewportSize(size);
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);

@@ -17,16 +17,9 @@ import {
 } from './helpers';
 import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { sizeToolWindow } from './tool-window';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
-import {
-  EXPECTED_LIVE_TOOLS,
-  opensToolWindow,
-  selectLiveTool,
-  visitEachLiveTool,
-  mountLegacyLiveTools,
-} from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, visitEachLiveTool, mountLegacyLiveTools } from './live-tools';
 
 /*
  * "What is this?" on the operator panels (Session 25): the ? on a panel's heading opens its two or
@@ -83,8 +76,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'the complete original Help topic union',
   ).toEqual(expectedTopics);
   const coveredTopics = new Set<string>();
-  await visitEachLiveTool(win, async (tool, toolPage) => {
-    if (toolPage !== win) await helpOn(toolPage);
+  await visitEachLiveTool(win, async (tool) => {
     await openLibrary(win);
     for (const state of ['library', 'flow'] as const) {
       if (state === 'flow') {
@@ -97,9 +89,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
         .locator('[data-what-is-this]')
         .evaluateAll((asks) => asks.map((ask) => ask.getAttribute('data-testid') ?? '').sort());
       expect(identities, `${tool.name}, ${state} open: exact Help identity set`).toEqual(
-        [...topics, ...(opensToolWindow(tool.id) ? [] : [tool.help])]
-          .map((id) => `what-is-this-${id}`)
-          .sort(),
+        [...topics, tool.help].map((id) => `what-is-this-${id}`).sort(),
       );
       expect(await win.getByTestId(`what-is-this-${absent}`).count(), `${state}: other space absent`).toBe(0);
       for (const id of topics) {
@@ -110,15 +100,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
         await expect(
           win.getByTestId(`what-is-this-${root.help}`),
           `${tool.name}: only its own root Help is present`,
-        ).toHaveCount(root.id === tool.id && toolPage === win ? 1 : 0);
-      if (toolPage !== win) {
-        expect(
-          await toolPage
-            .locator('[data-what-is-this]')
-            .evaluateAll((all) => all.map((node) => node.getAttribute('data-testid')).sort()),
-        ).toEqual([`what-is-this-${tool.help}`]);
-        await expect(toolPage.getByTestId(`what-is-this-${tool.help}`)).toBeVisible();
-      }
+        ).toHaveCount(root.id === tool.id ? 1 : 0);
       coveredTopics.add(tool.help);
       if (state === 'flow') {
         await win.getByTestId('sabha-flow-close').click();
@@ -344,8 +326,7 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     await setUpPlaceholderShow(win);
     await networkOn(win);
     await showRunning(win);
-    const toolPage = await selectLiveTool(win, tool.id);
-    if (toolPage !== win) await helpOn(toolPage);
+    await selectLiveTool(win, tool.id);
     const set = await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.quickBar.set([
         { kind: 'message', templateId: 'placeholder-message-1', label: 'Placeholder hello' },
@@ -354,42 +335,6 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     expect(set.ok).toBe(true);
     await expect(win.getByTestId('quick-bar').getByRole('button')).toHaveCount(1);
     const card = win.getByTestId('what-is-this');
-    if (opensToolWindow(tool.id)) {
-      const nativeCard = toolPage.getByTestId('what-is-this');
-      const nativeAsk = toolPage.getByTestId(`what-is-this-${tool.help}`);
-      const nativeGeometry = () =>
-        toolPage.getByRole('main').evaluate((root) =>
-          [...root.querySelectorAll('h2, h3, button, input, select')]
-            .filter(
-              (node) => node.getClientRects().length > 0 && !node.closest('[data-testid="what-is-this"]'),
-            )
-            .map((node) => {
-              const box = node.getBoundingClientRect();
-              return [box.x, box.y, box.width, box.height];
-            }),
-        );
-      for (const size of [{ width: 400, height: 360 }, CI_WINDOW, { width: 1410, height: 900 }]) {
-        await sizeToolWindow(app, tool.id, size);
-        const before = await nativeGeometry();
-        expect(before.length).toBeGreaterThan(1);
-        const operatorBefore = await steadyLayout(win);
-        await nativeAsk.click();
-        await expect(nativeCard).toContainText(PANEL_HELP[tool.help].text);
-        await expect(nativeCard.getByRole('button', { name: 'Got it', exact: true })).toBeFocused();
-        expect(await nativeGeometry()).toEqual(before);
-        await holdStill(
-          async () => JSON.stringify(await nativeGeometry()) === JSON.stringify(before),
-          300,
-          'native tool Help never moves its controls',
-        );
-        expect(await cardFaults(toolPage)).toEqual([]);
-        expect(await layout(win)).toEqual(operatorBefore);
-        await expect(nativeAsk).toHaveAccessibleDescription('');
-        await toolPage.keyboard.press('Escape');
-        await expect(nativeCard).toHaveCount(0);
-        await expect(nativeAsk).toBeFocused();
-      }
-    }
     for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
       const at = `${String(size.width)} × ${String(size.height)}`;
       await win.setViewportSize(size);
@@ -406,7 +351,7 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         'controls',
         'nextback',
         'live',
-        ...(opensToolWindow(tool.id) ? [] : [tool.help]),
+        tool.help,
         // Stream's and Phones' in their panels since alpha.27 (ui-top11, call A); the status bar's from 1280 px.
         ...(size.width >= 1280 ? ['statusbar'] : []),
       ]
@@ -472,12 +417,11 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       );
       expect(closedIds, `${at}: exact closed identities restored`).toEqual(expected);
     }
-    // An inline tool loses its owned Help portal as its root goes. A separate native window keeps its own Help
-    // until its user closes it; the operator's dialog still returns focus through its normal modal boundary.
-    const ownAsk = toolPage.getByTestId(`what-is-this-${tool.help}`);
-    const ownCard = toolPage.getByTestId('what-is-this');
+    // An inline tool loses its owned Help portal as its root goes; the operator's dialog still returns focus through
+    // its normal modal boundary.
+    const ownAsk = win.getByTestId(`what-is-this-${tool.help}`);
+    const ownCard = win.getByTestId('what-is-this');
     const trigger = win.getByTestId(`tool-rail-${tool.id}`);
-    if (opensToolWindow(tool.id)) await trigger.focus();
     await ownAsk.click();
     await expect(ownCard.getByRole('button', { name: 'Got it' })).toBeFocused();
     // Another tool whose Tools item opens a dialog (Picture in Picture's opens its panel since alpha.27, pipux10).
@@ -485,19 +429,12 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     // The Tools menu's own item (menu.ts: tools-<tool>); a bare tool name names no item, and nothing opens.
     await chooseMenuItem(app, `tools-${other}`);
     await expect(card).toHaveCount(0);
-    await expect(ownAsk).toHaveCount(opensToolWindow(tool.id) ? 1 : 0);
-    if (opensToolWindow(tool.id)) await expect(ownCard).toBeVisible();
+    await expect(ownAsk).toHaveCount(0);
     const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'midi-dialog');
     await expect(dialog).toBeVisible();
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
-    if (opensToolWindow(tool.id)) {
-      await expect(ownCard, 'the operator dialog leaves the independent tool Help intact').toBeVisible();
-      await toolPage.keyboard.press('Escape');
-      await expect(ownCard).toHaveCount(0);
-      await expect(ownAsk).toBeFocused();
-    }
     await selectLiveTool(win, tool.id);
     await expect(ownCard, 'reopening a stable root never resurrects its old card').toHaveCount(0);
     await expect(ownAsk).toHaveAttribute('aria-expanded', 'false');

@@ -1,4 +1,3 @@
-import { openToolWindow, toolWindow } from './tool-window';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -8,6 +7,7 @@ import {
   launchApp,
   NO_PLACEHOLDERS,
   openLibrary,
+  openSection,
   operatorPage,
   outputPage,
   outputReady,
@@ -79,11 +79,8 @@ test('the showTimer command puts a timer up alone, counting; Clear slide takes i
     await d.engine.dispatch({ type: 'goLive', presentationId, slideIndex: 0 });
     await d.engine.dispatch({ type: 'setBackground', background: { kind: 'color', color: '#204060' } });
   }, id);
-  await openToolWindow(app, win, 'timers');
-  const row = toolWindow(app, 'timers')
-    .getByTestId('timers')
-    .getByTestId('timer-row')
-    .filter({ hasText: 'Placeholder starts in' });
+  await openSection(win, 'timers');
+  const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder starts in' });
   await row.getByRole('button', { name: 'Start' }).click();
   const library = await presentations(win);
   /** Show on the screens, as the API's showTimer does it (Session 55: the panel's Show is for the audience). */
@@ -172,8 +169,8 @@ test('New Timer Slide… adds a slide whose Timer shows the time live; at zero i
   await thumbs.nth(1).click();
   await expect(timerOn(output)).toHaveCount(1);
   await expect.poll(() => timeOn(output)).toBe('0:03');
-  await openToolWindow(app, win, 'timers');
-  const row = toolWindow(app, 'timers')
+  await openSection(win, 'timers');
+  const row = win
     .getByTestId('timers')
     .getByTestId('timer-row')
     .filter({ hasText: 'Placeholder short countdown' });

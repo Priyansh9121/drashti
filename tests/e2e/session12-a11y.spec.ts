@@ -1,11 +1,11 @@
-import { openToolWindow, toolWindow } from './tool-window';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { editorClosed, openEditor } from './tool-window';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { launchApp, openSection, operatorPage, operatorReady } from './helpers';
 
 /*
  * Every panel and dialog Session 12 added passes the accessibility checks at
@@ -99,13 +99,14 @@ test('the new panels and dialogs pass the accessibility checks at 1280 x 720', a
   await expectNoSeriousA11yIssues(win, 'the operator window with today’s line');
 
   // A message with a Samvat field, being changed.
-  await openToolWindow(app, win, 'messages');
-  const row = toolWindow(app, 'messages').getByTestId('message-row').filter({ hasText: 'Placeholder today' });
-  await row.getByRole('button', { name: 'Edit' }).click();
-  await expect(
-    toolWindow(app, 'messages').getByRole('combobox', { name: 'How {date} is filled' }),
-  ).toHaveValue('samvat:gu');
-  await expectNoSeriousA11yIssues(toolWindow(app, 'messages'), 'a message template with a Samvat field');
+  await openSection(win, 'messages');
+  const row = win.getByTestId('message-row').filter({ hasText: 'Placeholder today' });
+  // Changed in its own small window (alpha.28, P11).
+  const edit = await openEditor(app, row.getByRole('button', { name: 'Edit' }), 'messages');
+  await expect(edit.getByRole('combobox', { name: 'How {date} is filled' })).toHaveValue('samvat:gu');
+  await expectNoSeriousA11yIssues(edit, 'a message template with a Samvat field');
+  await edit.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await editorClosed(app, 'messages');
 
   // Screens, and the stage layout editor's new boxes.
   await win.getByRole('button', { name: 'Screens', exact: true }).click();

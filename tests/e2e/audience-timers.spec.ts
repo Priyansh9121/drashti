@@ -1,7 +1,7 @@
-import { openToolWindow, toolWindow, sizeToolWindow } from './tool-window';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { editorClosed, openEditor } from './tool-window';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
 import { expectPhoneRefuses } from './phone-refuses';
 import {
@@ -68,20 +68,21 @@ function sabhaTime(now: number): string | null {
   return now < lastTwoMinutes.getTime() ? '23:59' : null;
 }
 
-/** A countdown in Timers, through its form: its id. */
+/** A countdown in Timers, through its form in its own small window (alpha.28, P11): its id. */
 async function newCountdown(
   app: ElectronApplication,
   win: Page,
   name: string,
   length: string,
 ): Promise<string> {
-  await openToolWindow(app, win, 'timers');
-  const timers = toolWindow(app, 'timers').getByTestId('timers');
-  await timers.getByRole('button', { name: 'New timer' }).click();
-  const form = timers.getByTestId('timer-form');
+  await openSection(win, 'timers');
+  const timers = win.getByTestId('timers');
+  const made = await openEditor(app, timers.getByRole('button', { name: 'New timer' }), 'timers');
+  const form = made.getByTestId('timer-form');
   await form.getByRole('textbox', { name: 'Timer name' }).fill(name);
   await form.getByRole('textbox', { name: 'Length' }).fill(length);
   await form.getByRole('button', { name: 'Save' }).click();
+  await editorClosed(app, 'timers');
   await expect.poll(async () => (await state(win)).timers.find((t) => t.name === name)?.id).toBeTruthy();
   return (await state(win)).timers.find((t) => t.name === name)?.id ?? '';
 }
@@ -97,12 +98,12 @@ test('a timer for the audience in its own look: a corner over what is up, its la
   const hall = await outputFor(app, hallId);
   const stage = await outputFor(app, stageId);
   const id = await newCountdown(app, win, 'Placeholder activity', '0:06');
-  const timers = toolWindow(app, 'timers').getByTestId('timers');
+  const timers = win.getByTestId('timers');
   const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder activity' });
 
   // Its look for the audience, beside a small picture of it.
   await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
-  const look = toolWindow(app, 'timers').getByTestId('timer-look');
+  const look = win.getByTestId('timer-look');
   await look.getByRole('combobox', { name: 'Where' }).selectOption({ label: 'Top right corner' });
   await look.getByRole('combobox', { name: 'Behind it' }).selectOption({ label: 'Over what is up' });
   await look.getByRole('textbox', { name: 'Label above it' }).fill('Placeholder: activity ends in');
@@ -115,11 +116,7 @@ test('a timer for the audience in its own look: a corner over what is up, its la
     'data-place',
     'top-right',
   );
-  await expectNoSeriousA11yIssues(
-    toolWindow(app, 'timers'),
-    'a timer’s look for the audience',
-    '[data-testid="timer-look"]',
-  );
+  await expectNoSeriousA11yIssues(win, 'a timer’s look for the audience', '[data-testid="timer-look"]');
   await look.getByRole('button', { name: 'Save' }).click();
   await expect(look).toHaveCount(0);
   expect((await state(win)).timers.find((t) => t.id === id)?.look).toMatchObject({
@@ -156,7 +153,7 @@ test('a timer for the audience in its own look: a corner over what is up, its la
   await forAudience.getByRole('button', { name: 'Reset' }).click();
   await expect(onHall.getByTestId('audience-timer-time')).toHaveText('0:06');
   // Started again from Timers: its warning colour near the end, then at zero its message in its place.
-  await openToolWindow(app, win, 'timers');
+  await openSection(win, 'timers');
   await row.getByRole('button', { name: 'Start' }).click();
   await expect(onHall).toHaveAttribute('data-warn', 'true', { timeout: 10_000 });
   await expect(onHall).toHaveAttribute('data-shows', 'message', { timeout: 10_000 });
@@ -165,7 +162,7 @@ test('a timer for the audience in its own look: a corner over what is up, its la
   await openSection(win, 'stage');
   await forAudience.getByRole('button', { name: 'Hide' }).click();
   await expect(onHall).toHaveCount(0);
-  await openToolWindow(app, win, 'timers');
+  await openSection(win, 'timers');
   await expect(row.getByRole('button', { name: 'Show for the audience' })).toBeVisible();
   await app.close();
 });
@@ -187,8 +184,8 @@ test('Countdown to the start: the sabha’s time, counted down over the wallpape
       background: { kind: 'color', color: '#1f3a5f' },
     }),
   );
-  await openToolWindow(app, win, 'timers');
-  const timers = toolWindow(app, 'timers').getByTestId('timers');
+  await openSection(win, 'timers');
+  const timers = win.getByTestId('timers');
   await timers.getByRole('button', { name: 'Countdown to the start…' }).click();
   const start = timers.getByTestId('start-countdown');
   // In the day's last two minutes no time today is a minute ahead: the next day first (two minutes at most).
@@ -297,7 +294,7 @@ test('Timers shows and hides a timer for the audience, and starts and pauses it;
     expect((await state(win)).layers.timer ?? null).toBeNull();
     await expect(hall.locator('[data-layer="timer"]')).toHaveCount(0);
     // The same from Timers in the window (moved from the phone): started and shown on the hall's screens.
-    const row = toolWindow(app, 'timers')
+    const row = win
       .getByTestId('timers')
       .getByTestId('timer-row')
       .filter({ hasText: 'Placeholder phone timer' });
@@ -328,8 +325,7 @@ test('the Timers panel and a timer’s look fit CI’s operator window and 1280 
   await newCountdown(app, win, 'Placeholder fit', '5:00');
   for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
     await sizeOperatorWindow(app, win, size);
-    await sizeToolWindow(app, 'timers', { width: 400, height: size.height });
-    const row = toolWindow(app, 'timers').getByTestId('timer-row').filter({ hasText: 'Placeholder fit' });
+    const row = win.getByTestId('timer-row').filter({ hasText: 'Placeholder fit' });
     await row.scrollIntoViewIfNeeded();
     const sticks = await row.evaluate((r) => {
       const frame = r.getBoundingClientRect();
@@ -342,7 +338,7 @@ test('the Timers panel and a timer’s look fit CI’s operator window and 1280 
     });
     expect(sticks, `the timer's row at ${String(size.width)}`).toEqual([]);
     await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
-    const look = toolWindow(app, 'timers').getByTestId('timer-look');
+    const look = win.getByTestId('timer-look');
     const fits = await look.evaluate((d) => {
       const r = d.getBoundingClientRect();
       return (

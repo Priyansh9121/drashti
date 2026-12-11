@@ -2,17 +2,24 @@ import { useState } from 'react';
 import type { TimerFields, TimerKind, TimerState } from '../../../shared/timers';
 import { parseDuration, TIMER_KIND_NAMES, TIMER_KINDS, timerDuration } from '../../../shared/timers';
 import { Button } from '../ui/Button';
-import { Select, TextInput } from '../ui/Field';
+import { Field, Select, TextInput } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
 
+/**
+ * A timer made or changed: inline in the stage screen's layouts and the slide editor, or (windowed) as the whole of
+ * its own small window, opened by the Timers panel's New timer and Edit (alpha.28, P11): labelled fields, and
+ * Cancel, Delete and Save along its foot.
+ */
 export function TimerForm({
   initial,
   onDone,
   onCreated,
+  windowed = false,
 }: {
   initial: TimerState | null;
   onDone: () => void;
   onCreated?: (id: string) => void;
+  windowed?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? 'Countdown');
   const [kind, setKind] = useState<TimerKind>(initial?.kind ?? 'countdown');
@@ -41,6 +48,95 @@ export function TimerForm({
       onDone();
     } else setProblem(result.message);
   };
+  const nameInput = (
+    <TextInput
+      aria-label="Timer name"
+      className="w-full"
+      value={name}
+      maxLength={80}
+      onChange={(e) => setName(e.target.value)}
+    />
+  );
+  const kindSelect = (
+    <Select aria-label="Kind of timer" value={kind} onChange={(e) => setKind(e.target.value as TimerKind)}>
+      {TIMER_KINDS.map((k) => (
+        <option key={k} value={k}>
+          {TIMER_KIND_NAMES[k]}
+        </option>
+      ))}
+    </Select>
+  );
+  const lengthInput = (
+    <TextInput
+      aria-label="Length"
+      className="w-24"
+      value={length}
+      onChange={(e) => setLength(e.target.value)}
+      placeholder="5:00"
+    />
+  );
+  const timeInput = (
+    <TextInput aria-label="Time of day" type="time" value={at} onChange={(e) => setAt(e.target.value)} />
+  );
+  const counts = kind === 'countdown' || kind === 'countdown_to_time';
+  const overrunBox = (
+    <Checkbox
+      label="Keep counting below zero"
+      className="text-xs"
+      checked={overrun}
+      onChange={(e) => setOverrun(e.target.checked)}
+    />
+  );
+  const problemLine = problem && (
+    <p role="alert" className="text-xs text-warning-fg">
+      {problem}
+    </p>
+  );
+  const remove = () => {
+    if (!initial) return;
+    void window.drashti.timers.remove(initial.id).then((r) => {
+      if (r.ok) onDone();
+      else setProblem(r.message);
+    });
+  };
+  if (windowed)
+    return (
+      <form
+        data-testid="timer-form"
+        className="flex min-h-0 flex-1 flex-col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
+          <Field label="Name">{nameInput}</Field>
+          <Field label="Kind">{kindSelect}</Field>
+          {kind === 'countdown' && (
+            <Field label="Length" hint="Minutes and seconds, for example 5:00.">
+              {lengthInput}
+            </Field>
+          )}
+          {kind === 'countdown_to_time' && <Field label="Time of day">{timeInput}</Field>}
+          {counts && overrunBox}
+          {problemLine}
+        </div>
+        <div className="flex flex-none items-center gap-2 border-t border-line px-4 py-3">
+          <Button size="sm" onClick={onDone}>
+            Cancel
+          </Button>
+          <span className="flex-1" />
+          {initial && (
+            <Button variant="danger" size="sm" onClick={remove}>
+              Delete
+            </Button>
+          )}
+          <Button type="submit" variant="primary" size="sm">
+            Save
+          </Button>
+        </div>
+      </form>
+    );
   return (
     <form
       data-testid="timer-form"
@@ -50,58 +146,14 @@ export function TimerForm({
         void save();
       }}
     >
-      <TextInput
-        aria-label="Timer name"
-        className="w-full"
-        value={name}
-        maxLength={80}
-        onChange={(e) => setName(e.target.value)}
-      />
+      {nameInput}
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          aria-label="Kind of timer"
-
-          value={kind}
-          onChange={(e) => setKind(e.target.value as TimerKind)}
-        >
-          {TIMER_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {TIMER_KIND_NAMES[k]}
-            </option>
-          ))}
-        </Select>
-        {kind === 'countdown' && (
-          <TextInput
-            aria-label="Length"
-            className="w-24"
-            value={length}
-            onChange={(e) => setLength(e.target.value)}
-            placeholder="5:00"
-          />
-        )}
-        {kind === 'countdown_to_time' && (
-          <TextInput
-            aria-label="Time of day"
-            type="time"
-
-            value={at}
-            onChange={(e) => setAt(e.target.value)}
-          />
-        )}
+        {kindSelect}
+        {kind === 'countdown' && lengthInput}
+        {kind === 'countdown_to_time' && timeInput}
       </div>
-      {(kind === 'countdown' || kind === 'countdown_to_time') && (
-        <Checkbox
-          label="Keep counting below zero"
-          className="text-xs"
-          checked={overrun}
-          onChange={(e) => setOverrun(e.target.checked)}
-        />
-      )}
-      {problem && (
-        <p role="alert" className="text-xs text-warning-fg">
-          {problem}
-        </p>
-      )}
+      {counts && overrunBox}
+      {problemLine}
       <div className="flex gap-2">
         <Button type="submit" variant="secondary" size="sm">
           Save
@@ -110,17 +162,7 @@ export function TimerForm({
           Cancel
         </Button>
         {initial && (
-          <Button
-            variant="danger"
-            size="sm"
-            className="ml-auto"
-            onClick={() => {
-              void window.drashti.timers.remove(initial.id).then((r) => {
-                if (r.ok) onDone();
-                else setProblem(r.message);
-              });
-            }}
-          >
+          <Button variant="danger" size="sm" className="ml-auto" onClick={remove}>
             Delete
           </Button>
         )}
