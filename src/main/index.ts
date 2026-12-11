@@ -6767,6 +6767,8 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
+    // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
+    pipLast: () => pipPlaces.lastKind(),
   });
   stops.add('Messages and Timers windows', () => toolWindows?.close());
   // A small window to write a new message or timer in (edit null), or to change one (its id): alpha.28, P11.

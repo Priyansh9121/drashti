@@ -181,6 +181,26 @@ describe('the Picture in Picture window', () => {
       expect(isToolWindowKind(kind), String(kind)).toBe(false);
   });
 
+  it('opens Picture in Picture’s window on the kind last put in, told in its page’s address; nothing put in yet: none', () => {
+    let last: 'input' | 'media' | 'slides' | null = null;
+    const tools = new OperatorToolWindows({
+      workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
+      background: () => '#000000',
+      track: vi.fn(),
+      pipLast: () => last,
+    });
+    tools.open('pip');
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows[0], 'pip');
+    fakes.windows[0]?.destroy();
+    for (const kind of ['slides', 'media', 'input'] as const) {
+      last = kind;
+      tools.open('pip');
+      const win = fakes.windows.at(-1);
+      expect(fakes.loadPage, kind).toHaveBeenLastCalledWith(win, 'pip', { last: kind });
+      win?.destroy();
+    }
+  });
+
   it('opens about 600 × 640 in the middle of the work area, named, sandboxed, with nothing but its page', () => {
     const tools = setup();
     tools.open('pip');

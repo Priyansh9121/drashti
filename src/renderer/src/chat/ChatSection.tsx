@@ -11,6 +11,7 @@ import { useScrolls } from '../ui/scrolls';
 import { EmptyState, Loading } from '../ui/States';
 import { useNetwork } from '../network/network-store';
 import { useNow } from '../render/useNow';
+import { useDrawerGutter } from '../operator/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
 import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/chat';
@@ -369,8 +370,15 @@ export function ChatContentsView({
   const [deleting, setDeleting] = useState<ChatRow | null>(null);
   // Remove all chat phones done (O4 NET-10 C): ChatPeople says so while no chat phone is in.
   const [removedAll, setRemovedAll] = useState(false);
+  // The tools' box's scrollbar's room kept while it does not scroll, so the messages are one width either way (Windows).
+  const gutter = useDrawerGutter();
   return (
-    <div {...PRIVATE} className="space-y-2" data-testid="chat-contents">
+    <div
+      {...PRIVATE}
+      className="space-y-2"
+      data-testid="chat-contents"
+      style={gutter > 0 ? { paddingRight: gutter } : undefined}
+    >
       {view === null ? (
         <Loading label="Loading the chat…" />
       ) : (

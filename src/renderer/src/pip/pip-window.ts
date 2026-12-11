@@ -2,7 +2,7 @@ import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipLayer, PipPlace, PipSource } from '../../../shared/engine/state';
 import type { MediaSummary } from '../../../shared/playlists';
 import type { VideoInput } from '../../../shared/video-inputs';
-import { boxLine, type PanelKind } from '../operator/pip-panel';
+import { boxLine, PANEL_KINDS, type PanelKind } from '../operator/pip-panel';
 import { pipName } from '../render/pip';
 
 /*
@@ -21,6 +21,16 @@ import { pipName } from '../render/pip';
 
 /** What can go in the box, as the engine's showPip takes it. */
 export type PipChoice = Extract<EngineCommand, { type: 'showPip' }>['source'];
+
+/**
+ * The kind last put in the box this run, as the main process tells this window in its page's address when it opens it
+ * (`?last=`, main/windows/operator-tool-windows.ts; the panel kept it in the operator window, pipux10): the window starts
+ * on it, as the panel did. Anything else: none.
+ */
+export function lastKindFrom(search: string): PanelKind | null {
+  const last = new URLSearchParams(search).get('last');
+  return PANEL_KINDS.find((k) => k.id === last)?.id ?? null;
+}
 
 /** The words of the window (shared with nothing: its own). */
 export const WINDOW_WORDS = {

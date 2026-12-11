@@ -71,8 +71,8 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'phones',
     'statusbar',
   ] as const;
-  // Picture in Picture's topic is Simple Mode's chosen section's since the owner's "only keep on top" (11 Dec 2026):
-  // still one of the union, visited there below.
+  // Picture in Picture's topic is its window's since the owner's "only keep on top" (11 Dec 2026): still one of the
+  // union, visited there below.
   const expectedTopics = [
     ...globalTopics,
     ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help),
@@ -133,19 +133,40 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     await expect(dialog).toHaveCount(0);
   }
   // Picture in Picture's ? was on Pro Mode's panel heading. Since the owner's "only keep on top" (11 Dec 2026) Pro Mode
-  // has no such panel and Simple Mode shows no ? (WhatIsThis.tsx), so its topic has no ? anywhere: listed for the owner
-  // (reports/ui29/HANDOVER-owner-tools.md). Soft, so the rest of this test still runs; the test stays failed until the
-  // topic has its ? again.
-  for (const tool of SIMPLE_ONLY_LIVE_TOOLS)
-    expect
-      .soft(
-        await win.getByTestId(`what-is-this-${tool.help}`).count(),
-        `${tool.name}: its ? somewhere in the window`,
-      )
-      .toBe(1);
-  const simpleOnly = new Set<string>(SIMPLE_ONLY_LIVE_TOOLS.map((tool) => tool.help));
+  // has no such panel: its window, from the top bar, is its panel, and its ? is in the window's own header (as Stream's
+  // and Phones' are in their panels'), drawn with Help on; none in the main window. It opens the topic's words, Got it
+  // on the keyboard, and Got it gives the keyboard back to the ?.
+  const opening = app.waitForEvent('window');
+  await win.getByTestId('open-pip').click();
+  const pip = await opening;
+  await pip.waitForURL(/pip\.html/u);
+  for (const tool of SIMPLE_ONLY_LIVE_TOOLS) {
+    const pipAsk = pip.getByTestId(`what-is-this-${tool.help}`);
+    await expect(pipAsk, `${tool.name}: its ? in its window's header`).toHaveCount(1);
+    await expect(pipAsk).toBeVisible();
+    await expect(pipAsk).toHaveAccessibleName(`What is this? ${PANEL_HELP[tool.help].title}`);
+    expect(
+      await win.getByTestId(`what-is-this-${tool.help}`).count(),
+      `${tool.name}: none in the main window`,
+    ).toBe(0);
+    await pipAsk.click();
+    const pipCard = pip.getByTestId('what-is-this');
+    await expect(pipCard).toContainText(PANEL_HELP[tool.help].text);
+    await expect(pipCard.getByRole('button', { name: 'Got it' })).toBeFocused();
+    await expect(pipAsk).toHaveAttribute('aria-expanded', 'true');
+    await pip.keyboard.press('Enter');
+    await expect(pipCard).toHaveCount(0);
+    await expect(pipAsk).toBeFocused();
+    coveredTopics.add(tool.help);
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('/pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => app.windows().filter((page) => page.url().includes('/pip.html')).length).toBe(0);
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
-    expectedTopics.filter((id) => !simpleOnly.has(id)),
+    expectedTopics,
   );
   // Restore the original Library-open base for the panel card and accessibility checks that follow.
   await openLibrary(win);
