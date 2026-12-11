@@ -75,9 +75,14 @@ test('PowerPoint clicks play on the screen without Office and survive a text edi
 
       await dispatch(win, { type: 'next' });
       await inStep(app, win, 2, 180);
-      await expect(motionTarget(out, 4)).not.toHaveCSS('clip-path', 'none');
+      // The Wipe half-way (PowerPoint's own movie of run 7, 11 Dec 2026): its soft band as a mask on the shape, no clip,
+      // clear on the left and solid on the right: wipe(right) comes in from the right.
+      await expect(motionTarget(out, 4)).toHaveCSS('clip-path', 'none');
+      await expect(motionTarget(out, 4)).toHaveCSS('mask-image', /^linear-gradient\(to right, /u);
       await expect(motionTarget(out, 5)).toHaveCSS('opacity', '0');
       await inStep(app, win, 2, 495);
+      // Over: nothing of its band left on the shape.
+      await expect(motionTarget(out, 4)).toHaveCSS('mask-image', 'none');
       await expect(motionTarget(out, 4)).toHaveCSS('clip-path', 'none');
       await expect(motionTarget(out, 5)).not.toHaveCSS('transform', 'none');
 
