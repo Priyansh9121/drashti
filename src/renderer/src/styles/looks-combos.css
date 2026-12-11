@@ -17,7 +17,15 @@
       [data-appearance='diya'],
       [data-appearance='gulab'],
       [data-appearance='jambu'],
-      [data-appearance='sindoor']
+      [data-appearance='sindoor'],
+      [data-appearance='darbar'],
+      [data-appearance='neelkanth'],
+      [data-appearance='genda'],
+      [data-appearance='raat-rani'],
+      [data-appearance='jyot'],
+      [data-appearance='gulkand'],
+      [data-appearance='jamun'],
+      [data-appearance='kumkum']
     ) {
     & [data-header] {
       border-bottom: var(--k-rule, 3px solid var(--k-line));
@@ -85,6 +93,74 @@
   /* Sindoor, vermilion + teal: bolder icons. */
   :root[data-window-look='depth'][data-appearance='sindoor'] {
     --k-line: #0b6e69;
+    & svg.lucide {
+      stroke-width: 2.5;
+    }
+  }
+
+  /* Black's twins: each its White twin's detail, with a line that reads on Black. */
+
+  /* Darbar, gold + maroon: Sinhasan's double rule under the top bar, in ivory. */
+  :root[data-window-look='depth'][data-appearance='darbar'] {
+    --k-line: #e8d9a8;
+    --k-rule: 6px double #e8d9a8;
+  }
+
+  /* Neelkanth, peacock blue-green + saffron: Mayur's pill-shaped Next button. */
+  :root[data-window-look='depth'][data-appearance='neelkanth'] {
+    --k-line: #e07b1f;
+    & [data-testid='show-next'] {
+      border-radius: 9999px;
+    }
+  }
+
+  /* Genda, marigold + indigo: Galgota's dotted line under the top bar, in a lighter indigo. */
+  :root[data-window-look='depth'][data-appearance='genda'] {
+    --k-line: #9a9cf0;
+    --k-rule: 4px dotted #9a9cf0;
+  }
+
+  /* Raat Rani, deep green + coral: Parijat's rounder corners. */
+  :root[data-window-look='depth'][data-appearance='raat-rani'] {
+    --k-line: #e07a5f;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --radius-row: 10px;
+  }
+
+  /* Jyot, soot + kesar: Diya's square corners everywhere. */
+  :root[data-window-look='depth'][data-appearance='jyot'] {
+    --k-line: #e8890c;
+    --radius-xs: 0px;
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-xl: 0px;
+    --radius-row: 0px;
+    --radius-pill: 0px;
+  }
+
+  /* Gulkand, navy + rose: Gulab's frame round the chosen thing. */
+  :root[data-window-look='depth'][data-appearance='gulkand'] {
+    --k-line: #d9799a;
+    & [data-zone] :is([aria-pressed='true'], [aria-selected='true'], [aria-current='page']) {
+      box-shadow: inset 0 0 0 2px var(--color-second);
+    }
+  }
+
+  /* Jamun, plum + mint: Jambu's line under the chosen thing. */
+  :root[data-window-look='depth'][data-appearance='jamun'] {
+    --k-line: #7fcfb0;
+    & [data-zone] :is([aria-pressed='true'], [aria-selected='true'], [aria-current='page']) {
+      box-shadow: inset 0 -3px 0 var(--color-second);
+    }
+  }
+
+  /* Kumkum, vermilion + teal: Sindoor's bolder icons, with a lighter teal line. */
+  :root[data-window-look='depth'][data-appearance='kumkum'] {
+    --k-line: #5fc0b8;
     & svg.lucide {
       stroke-width: 2.5;
     }
