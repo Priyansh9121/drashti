@@ -114,7 +114,7 @@ test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top
  * the LIVE word, over Next and Back, over the row under them, around the levels, each down to 4 px. The picture keeps
  * its size, 140 is kept, and where the room is enough nothing moves. Pro Mode with a video input at 700 px (134), and from 1400 wide (112) too.
  */
-test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 701 and 702 in Pro Mode, giving only empty spacing; nothing given where the room is enough', async () => {
+test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 700, 701 and 702 in Pro Mode, giving only empty spacing; nothing given where the room is enough', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
   try {
@@ -220,10 +220,32 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
     await gives({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 6);
     await untouched({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro);
     // From 1400 wide (LIVE 420) its block is 471.5 px: 111.5 under it at 1400 × 700, 28.5 short, half a pixel more than
-    // all of its empty spacing with its row (the lead's cap of 28, ~18:2x), so it does not stand there; at 701, 28 short
-    // as LIVE judges it, at 702, 27; 152 at 740, nothing given.
+    // all of its empty spacing with its row (the lead's cap of 28, ~18:2x): that half pixel from the gap under Back and
+    // Next (the lead's (c), ~19:3x, no tolerance on 140), 6 px there and 5.5 at 700, never under 5; at 701, 28 short as
+    // LIVE judges it, at 702, 27; 152 at 740, nothing given.
     const proWide = await at({ width: 1400, height: 982 }, 'Pro Mode with a video input, 1400 × 982', null);
+    /** The gap between Back and Next and the line under them (px), to the top of what that line shows. */
+    const underBackNext = () =>
+      block.getByRole('group', { name: 'Next and Back' }).evaluate((grid) => {
+        const line = grid.nextElementSibling;
+        if (!(line instanceof HTMLElement)) return null;
+        return (
+          line.getBoundingClientRect().top +
+          Number.parseFloat(getComputedStyle(line).paddingTop) -
+          grid.getBoundingClientRect().bottom
+        );
+      });
+    expect(await underBackNext(), 'Pro Mode with a video input, 1400 × 982: under Back and Next').toBe(6);
+    await gives({ width: 1400, height: 700 }, 'Pro Mode with a video input, 1400 × 700', proWide, 28.5);
+    expect(
+      await underBackNext(),
+      'Pro Mode with a video input, 1400 × 700: its half pixel under Back and Next',
+    ).toBe(5.5);
     await gives({ width: 1400, height: 701 }, 'Pro Mode with a video input, 1400 × 701', proWide, 28);
+    expect(
+      await underBackNext(),
+      'Pro Mode with a video input, 1400 × 701: nothing under Back and Next',
+    ).toBe(6);
     await gives({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 27);
     await untouched({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide);
   } finally {

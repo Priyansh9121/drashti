@@ -3,9 +3,12 @@ import {
   GIVE_SLOTS,
   givesRoom,
   LIVE_GIVE_PX,
+  LIVE_REMAINDER_GAP_MIN_PX,
+  LIVE_REMAINDER_GAP_PX,
   LIVE_REST_MIN_PX,
   LIVE_SPACING_GIVE_MAX_PX,
   noticesMaxHeight,
+  remainderGive,
   spacingGive,
   spacingTakes,
 } from './LiveColumn';
@@ -109,6 +112,37 @@ describe('the empty spacing the LIVE block gives where its room is short by more
     // Never more than the slots there hold: what is given is always what is taken.
     expect(spacingTakes(25, pro)).toEqual({ top: 8, gap: 4, next: 4, 'levels-top': 4, 'levels-bottom': 4 });
     expect(spacingTakes(0, all)).toEqual({});
+  });
+
+  it('at the cap only, takes what is left under a pixel from the gap under Back and Next, never below 5 px: 111.5 → 0.5', () => {
+    expect(typeof remainderGive).toBe('function');
+    expect(LIVE_REMAINDER_GAP_PX).toBe(6);
+    expect(LIVE_REMAINDER_GAP_MIN_PX).toBe(5);
+    // Pro Mode with a video input at 1400 × 700: its block 471.5 px, 111.5 under it, 28.5 short, half a pixel more than
+    // all 28 of its empty spacing (the lead, 11 Dec ~19:3x, (c): no tolerance on 140). Rooms in layout's 1/64 px.
+    for (const [room, take] of [
+      [111.5, 0.5],
+      [111.25, 0.75],
+      [111.75, 0.25],
+      [111.015625, 0.984375],
+      [111.984375, 0.015625],
+      // A measurement's float noise never counts: what is short is taken whole.
+      [111.5 + 1e-6, 0.5],
+      [111.5 - 1e-6, 0.5],
+    ] as const)
+      expect(remainderGive(room), `${String(room)} px`).toBe(take);
+    // None where the spacing alone does (112 and up), where a whole pixel or more would be left (111 and less), or where
+    // it stands as it is.
+    for (const room of [112, 112 - 1e-6, 113, 115, 139, 140, 155, 111, 111 + 1e-6, 110.5, 100, 0, -20])
+      expect(remainderGive(room), `${String(room)} px`).toBe(0);
+    // Not an empty-spacing slot (GIVE_SLOTS, the allowlist pinned above): spacingTakes never takes it; only this
+    // remainder, at the cap, does.
+    expect(spacingTakes(LIVE_SPACING_GIVE_MAX_PX, [...Object.keys(GIVE_SLOTS), 'under'])).not.toHaveProperty(
+      'under',
+    );
+    // The gap keeps more than its least, whatever is taken.
+    for (const room of [111.015625, 111.5, 111.984375])
+      expect(LIVE_REMAINDER_GAP_PX - remainderGive(room)).toBeGreaterThan(LIVE_REMAINDER_GAP_MIN_PX);
   });
 });
 

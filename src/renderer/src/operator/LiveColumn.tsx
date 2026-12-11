@@ -79,6 +79,28 @@ export function spacingTakes(give: number, slots: readonly string[]): Partial<Re
   return takes;
 }
 
+/**
+ * Less than a pixel more where all of the block's empty spacing is not quite enough (the lead, 11 Dec ~19:3x, (c): no
+ * tolerance on LIVE_REST_MIN_PX, as half a pixel over can still bring up a classic Windows scrollbar). Pro Mode with a
+ * video input at 1400 × 700, its block 471.5 px, left 111.5: 28.5 short, half a pixel more than
+ * LIVE_SPACING_GIVE_MAX_PX. That remainder, at the cap only and only under a pixel, comes out of the gap between Back
+ * and Next and the line under them (LIVE_REMAINDER_GAP_PX, the least seen of what is not empty spacing), never below
+ * LIVE_REMAINDER_GAP_MIN_PX: the element marked `data-live-remainder` pulls that line up by `--live-give-under`.
+ */
+export const LIVE_REMAINDER_GAP_PX = 6;
+export const LIVE_REMAINDER_GAP_MIN_PX = 5;
+
+/**
+ * What is left under a pixel (px) with `room` under the block as it gives nothing, measured to the fraction of a pixel:
+ * what is short beyond LIVE_SPACING_GIVE_MAX_PX, in layout's 1/64 px and at least what is short (a measurement's float
+ * noise never counts), where that is more than nothing and less than a pixel; else nothing.
+ */
+export function remainderGive(room: number): number {
+  const over = Math.ceil((LIVE_REST_MIN_PX - LIVE_SPACING_GIVE_MAX_PX - room) * 64 - 1e-3) / 64;
+  if (over <= 0 || over >= 1) return 0;
+  return Math.min(over, LIVE_REMAINDER_GAP_PX - LIVE_REMAINDER_GAP_MIN_PX);
+}
+
 /** The slots in the block (each element's `data-live-give`, in its order). */
 function slotsIn(block: HTMLElement): string[] {
   return [...block.querySelectorAll<HTMLElement>('[data-live-give]')].flatMap((el) =>
@@ -94,9 +116,19 @@ function givenNow(block: HTMLElement, slots: readonly string[]): number {
   );
 }
 
-/** The block's spacing set to give `takes` (its slots' variables, and `data-give` for what it gives in all). */
-function giveSpacing(block: HTMLElement, takes: Partial<Record<GiveSlot, number>>): void {
-  let all = 0;
+/** What the block gives now from the gap under Back and Next (px), as set on it. */
+function underNow(block: HTMLElement): number {
+  return Number.parseFloat(block.style.getPropertyValue('--live-give-under')) || 0;
+}
+
+/**
+ * The block's spacing set to give `takes` and `under` (its slots' variables, the gap's, and `data-give` for what it
+ * gives in all).
+ */
+function giveSpacing(block: HTMLElement, takes: Partial<Record<GiveSlot, number>>, under: number): void {
+  let all = under;
+  if (under > 0) block.style.setProperty('--live-give-under', `${String(under)}px`);
+  else block.style.removeProperty('--live-give-under');
   for (const slot of Object.keys(GIVE_SLOTS) as GiveSlot[]) {
     const take = takes[slot] ?? 0;
     all += take;
@@ -139,7 +171,8 @@ function lastCard(place: HTMLElement): number {
  * LIVE block (the picture, Back and Next, what plays and its time, the levels) stands still at the top, and the rest
  * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX, even
  * with the block giving LIVE_GIVE_PX or up to LIVE_SPACING_GIVE_MAX_PX of its empty spacing where that is enough
- * (givesRoom, spacingGive), scrolls the whole column instead, as before, so
+ * (givesRoom, spacingGive), and at that cap less than a pixel more from the gap under Back and Next (remainderGive),
+ * scrolls the whole column instead, as before, so
  * nothing is ever out of reach; so does a short window whose open Chat section's messages would not fit whole under the
  * block (live-stand.ts, wholeFitsUnderLive), though not one up to 740 px tall, where the open panel scrolls in its own
  * room and LIVE stands (alpha.28: below 700, ui29 P4e; up to 740, the owner's "Yes, up to 740", 11 Dec 2026).
@@ -175,19 +208,36 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       // The block's height as it gives nothing: what its spacing gives now added back (its offsetHeight counts its
       // paddings and its children's margins), so the judgement is made on the same height either way and never flips.
       const slots = slotsIn(b);
-      const height = b.offsetHeight + givenNow(b, slots);
+      const now = givenNow(b, slots) + underNow(b);
+      const height = b.offsetHeight + now;
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - f.offsetHeight - height;
       const give = givesRoom(left);
       // Its empty spacing: never below 700 px tall, where the block is compact (P4e) and nothing changes, and only
       // where the slots there can give all that is short (else the whole column scrolls, as before).
-      const wanted = compact.matches ? 0 : spacingGive(left);
+      let wanted = compact.matches ? 0 : spacingGive(left);
+      // At the cap's edge only (all of it, or more than all of it, as LIVE judges in whole pixels): what is left under a
+      // pixel, measured to the fraction of one, from the gap under Back and Next where the block has it.
+      const edge =
+        !compact.matches &&
+        (wanted === 0 || wanted === LIVE_SPACING_GIVE_MAX_PX) &&
+        b.querySelector('[data-live-remainder]') !== null;
+      const rest = edge
+        ? remainderGive(
+            c.getBoundingClientRect().height -
+              f.getBoundingClientRect().height -
+              (b.getBoundingClientRect().height + now),
+          )
+        : 0;
+      if (rest > 0) wanted = LIVE_SPACING_GIVE_MAX_PX;
       const takes = spacingTakes(wanted, slots);
-      const spacing = Object.values(takes).reduce((sum, take) => sum + take, 0) === wanted ? wanted : 0;
-      giveSpacing(b, spacing > 0 ? takes : {});
+      const whole = Object.values(takes).reduce((sum, take) => sum + take, 0) === wanted;
+      const spacing = whole ? wanted : 0;
+      const under = whole ? rest : 0;
+      giveSpacing(b, spacing > 0 ? takes : {}, under);
       setGives(give);
-      setStands(left + (give ? LIVE_GIVE_PX : 0) + spacing >= LIVE_REST_MIN_PX);
+      setStands(under > 0 || left + (give ? LIVE_GIVE_PX : 0) + spacing >= LIVE_REST_MIN_PX);
     };
     choose();
     const seen = new ResizeObserver(choose);
