@@ -2,7 +2,7 @@
 import './launch-guard';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
-import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
+import { isToolWindowKind } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -6728,14 +6728,6 @@ function start(): void {
     return toolWindows?.open(kind, id === null ? null : id.data) ?? { ok: true as const };
   });
   handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
-  handle(IPC.tools.calendar, (event) => {
-    if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
-    sendToPage(operatorWindow, IPC.tools.openCalendar, null);
-    if (operatorWindow.isMinimized()) operatorWindow.restore();
-    operatorWindow.show();
-    operatorWindow.focus();
-    return true;
-  });
   handle(IPC.tools.command, (event, command, seen) =>
     runEngineCommand(
       engine,
@@ -10665,15 +10657,6 @@ function start(): void {
     return { ok: true as const, pins: quickPins };
   };
   quickBarNow = { view: () => quickPins, set: setQuickPins };
-  handle(IPC.tools.pinMessage, (event, templateId, on) => {
-    if (!toolWindows?.isPage(event.sender, 'messages') || simpleNow())
-      return { ok: false as const, message: 'Only the Messages window in Pro Mode can pin messages here.' };
-    const id = idSchema.safeParse(templateId);
-    if (!id.success || typeof on !== 'boolean')
-      return { ok: false as const, message: 'That message cannot be pinned.' };
-    const result = messagePinChange(quickPins, id.data, messageTemplates.get(id.data), on);
-    return result.ok ? setQuickPins(result.pins) : result;
-  });
   handle(IPC.quickBar.view, () => quickPins);
   handle(IPC.quickBar.set, (e, pins) => {
     if (!fromOperator(e))

@@ -38,8 +38,9 @@ describe('the small New and Edit window reaches only what it does (alpha.28 secu
       IPC.messages.remove,
       IPC.messages.restore,
       IPC.timers.startCountdown,
-      IPC.tools.pinMessage,
-      IPC.tools.calendar,
+      // Gone with their buttons (the Messages window's pins, the Timers window's calendar): no page's now.
+      'tools:pin-message',
+      'tools:calendar',
     ])
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
     // The operator window keeps its own.

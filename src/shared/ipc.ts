@@ -271,8 +271,6 @@ export const IPC = {
   tools: {
     open: 'tools:open',
     command: 'tools:command',
-    pinMessage: 'tools:pin-message',
-    calendar: 'tools:calendar',
     openCalendar: 'tools:open-calendar',
     /** main -> operator: a message changed in its own small window (alpha.28, P11), as it was: Undo is here. */
     messageChanged: 'tools:message-changed',
@@ -1635,8 +1633,6 @@ export const IPC = {
 
 /** Request/response channels: arguments and result for each. */
 export interface InvokeContract {
-  [IPC.tools.pinMessage]: { args: [templateId: string, on: boolean]; result: QuickBarResult };
-  [IPC.tools.calendar]: { args: []; result: boolean };
   [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
     args: [kind: 'messages' | 'timers', edit: string | null];

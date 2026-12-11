@@ -240,8 +240,6 @@ const METHOD_REQUESTS: Readonly<Record<string, readonly string[]>> = {
   'appearance.setMoving': [IPC.appearance.setMoving],
   'appearance.setFavourite': [IPC.appearance.setFavourite],
   'tools.open': [IPC.tools.open],
-  'tools.pinMessage': [IPC.tools.pinMessage],
-  'tools.calendar': [IPC.tools.calendar],
   'tools.command': [IPC.tools.command],
   'tools.close': [IPC.tools.close],
   'messages.list': [IPC.messages.list],
@@ -1380,6 +1378,9 @@ export const PAGE_METHODS = {
     'app.renderError',
     'app.singleKeys',
   ],
+  // The small window a message or a timer is written in (alpha.28 P11): what it does and no more (alpha.28 security
+  // review). Deleting or putting back a message and the start countdown are the operator window's; the Messages
+  // window's quick-bar pins (tools:pin-message) and the Timers window's calendar (tools:calendar) are gone with them.
   tools: [
     'app.getInfo',
     'app.getMode',
@@ -1392,14 +1393,9 @@ export const PAGE_METHODS = {
     'messages.list',
     'messages.create',
     'messages.update',
-    'messages.remove',
-    'messages.restore',
     'timers.create',
     'timers.update',
     'timers.remove',
-    'timers.startCountdown',
-    'tools.pinMessage',
-    'tools.calendar',
     'tools.command',
   ],
   'lower-thirds': [

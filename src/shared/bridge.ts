@@ -860,8 +860,6 @@ export interface DrashtiBridge {
   };
   /** Message templates ("Car {plate} please move"). Showing one goes through the engine. */
   tools: {
-    pinMessage(templateId: string, on: boolean): Promise<QuickBarResult>;
-    calendar(): Promise<boolean>;
     onCalendar(listener: () => void): () => void;
     /** A message changed in its own small window (alpha.28, P11), as it was before: the operator window's Undo. */
     onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
