@@ -43,10 +43,10 @@ function Words({
 }
 
 /**
- * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. Its words keep
- * the header's own colour (styles/app.css), measured on the header; the tint is light enough to keep them so.
+ * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. A measured
+ * panel behind the tint keeps its words and live mark readable even when the header itself is red or bright.
  */
-const PIP_LIT = 'bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
+const PIP_LIT = 'bg-live/15! text-fg! hover:bg-panel-2! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
 
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
@@ -151,40 +151,42 @@ export function Header({
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-          <Tooltip
-            content={
-              pipOn
-                ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
-                : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
-            }
-            side="bottom"
-          >
-            <Button
-              variant="ghost"
-              icon={pipOn ? undefined : PictureInPicture2}
-              onClick={() => {
-                openPip();
-              }}
-              data-testid="open-pip"
-              data-live={pipOn ? 'true' : undefined}
-              className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
+          <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')}>
+            <Tooltip
+              content={
+                pipOn
+                  ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
+                  : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
+              }
+              side="bottom"
             >
-              {pipOn && (
-                <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
-                  <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
-                </span>
-              )}
-              <Words button="pip" crowded={crowded}>
-                Picture in Picture
-              </Words>
-              <ArrowUpRight
-                size={14}
-                aria-hidden="true"
-                data-opens-window=""
-                className={cx('shrink-0', wordsClass('pip', crowded))}
-              />
-            </Button>
-          </Tooltip>
+              <Button
+                variant="ghost"
+                icon={pipOn ? undefined : PictureInPicture2}
+                onClick={() => {
+                  openPip();
+                }}
+                data-testid="open-pip"
+                data-live={pipOn ? 'true' : undefined}
+                className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
+              >
+                {pipOn && (
+                  <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
+                    <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
+                  </span>
+                )}
+                <Words button="pip" crowded={crowded}>
+                  Picture in Picture
+                </Words>
+                <ArrowUpRight
+                  size={14}
+                  aria-hidden="true"
+                  data-opens-window=""
+                  className={cx('shrink-0', wordsClass('pip', crowded))}
+                />
+              </Button>
+            </Tooltip>
+          </span>
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. */}
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">

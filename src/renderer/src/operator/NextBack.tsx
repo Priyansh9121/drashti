@@ -192,6 +192,7 @@ export function NextBack({
           size="lg"
           instant
           iconEnd={ChevronRight}
+          aria-label={`Next ${keyText('Space', platform)}`}
           kbd={keyText('Space', platform)}
           kbdClassName={NEXT_KEY}
           className={cx('relative', NEXT_CENTRED)}
