@@ -279,7 +279,12 @@ function powerPointFrame(
         add: false,
       };
     case 'morph':
-      return transitionFrame('dissolve', p);
+      // PowerPoint's Morph (alpha.28; its own movie of deck13, 11 Dec 2026): both slides whole where they stand, what
+      // each part of them shows painted on them each frame (render/morph-paint.ts, shared/deck-morph.ts), the going
+      // slide above until the quiet middle. Under a transition of Drashti's own over it, a dissolve.
+      return transition.over
+        ? transitionFrame('dissolve', p)
+        : { in: settled, out: settled, black: 0, add: false };
     case 'fade-black':
     case 'dissolve':
       return transitionFrame(transition.deckEffect, p);

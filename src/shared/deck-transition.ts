@@ -26,7 +26,17 @@ export const deckNativeTransitionSchema: z.ZodType<DeckNativeTransition> = z.obj
     .int()
     .positive()
     .max(24 * 3600 * 1000),
-  deckEffect: z.enum(['dissolve', 'fade-black', 'push', 'wipe', 'cover', 'uncover', 'zoom', 'split', 'morph']),
+  deckEffect: z.enum([
+    'dissolve',
+    'fade-black',
+    'push',
+    'wipe',
+    'cover',
+    'uncover',
+    'zoom',
+    'split',
+    'morph',
+  ]),
   direction: z.enum(['left', 'right', 'up', 'down']).optional(),
   orient: z.enum(['vertical', 'horizontal']).optional(),
   inward: z.literal(true).optional(),
