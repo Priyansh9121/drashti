@@ -72,7 +72,9 @@ test('Take off Picture in Picture where the box was set up: Simple Mode’s sect
   await expect(section.getByTestId('pip-on-badge')).toHaveText('On');
   const now = section.getByTestId('pip-section-now');
   await expect(now).toContainText('On the screens now');
-  await expect(now).toContainText('The slides');
+  // The box's name as Simple Mode's section words it (PipLive.tsx PipSectionNow, render/pip.ts pipName: "the slides";
+  // Pro's panel began its line with a capital until the owner's "only keep on top").
+  await expect(now).toContainText('the slides');
   const takeOff = now.getByRole('button', { name: 'Take off Picture in Picture', exact: true });
   await expect(takeOff).toHaveAttribute('data-testid', 'pip-section-take-off');
   expect(
