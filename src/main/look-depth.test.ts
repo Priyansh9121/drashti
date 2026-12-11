@@ -661,13 +661,15 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(lines?.selector, part).toContain(part);
   });
 
-  it('keeps the bar’s first and last buttons a focus ring’s 4 px in from the window’s edges', () => {
+  it('keeps the bar’s first button a focus ring’s 4 px in from the window’s edge, and its last the usual 12 px', () => {
     // alpha.27, ui-live11's audit: at the bar's own px-1.5 its ends sat 2 px inside the panels above (each at the
-    // inner viewport's --depth-gap). The inset is that gap, which is also the least a focus ring needs (a 2 px outline
-    // 2 px out): a27-bar-centre.spec measures both ends against the panels.
+    // inner viewport's --depth-gap). The start is that gap, which is also the least a focus ring needs (a 2 px outline
+    // 2 px out). The end is the normal 12 px every other look has since alpha.28 (P7's pr-3), so Black-out never meets
+    // the window's corner (the owner's "Yes, 12 px", 11 Dec 2026): a27-bar-centre.spec measures both ends against the
+    // panels.
     expect(
       present(`${SCOPE} :is([data-testid='layer-bar'], [data-testid='simple-buttons'])`)['padding-inline'],
-    ).toBe('4px');
+    ).toBe('4px 12px');
     expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('0px');
   });
 

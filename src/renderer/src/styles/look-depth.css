@@ -99,14 +99,15 @@
     --depth-current-live-base: var(--depth-bar-state-live-base);
   }
   /*
-   * The bar's first and last buttons at the panels' outer edges above them (alpha.27, ui-live11's audit: 2 px inside
-   * them at the bar's px-1.5): its ends at --depth-gap, 4 px, the least a focus ring needs (a 2 px outline 2 px out,
-   * as py-1 above and below). The row gains 4 px; nothing in it gets narrower. The Pro bar and Simple's alike, by
-   * their test ids (never by the section's tag: depth-column-budget.test reads a main or a section as a column's).
+   * The bar's first button at the panels' outer edge above it (alpha.27, ui-live11's audit: 2 px inside them at the
+   * bar's px-1.5): its start at --depth-gap, 4 px, the least a focus ring needs (a 2 px outline 2 px out, as py-1 above
+   * and below). Its end the normal 12 px every other look has (alpha.28 P7's pr-3), so Black-out never meets the
+   * window's corner (the owner's "Yes, 12 px", 11 Dec 2026). The Pro bar and Simple's alike, by their test ids (never
+   * by the section's tag: depth-column-budget.test reads a main or a section as a column's).
    */
   :root[data-window-look='depth'] :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
-    /* The least a focus ring needs (a 2 px outline 2 px out), now the columns are full-bleed (alpha.28 UI). */
-    padding-inline: 4px;
+    /* A focus ring's 4 px at the start, now the columns are full-bleed (alpha.28 UI); the usual 12 px at the end. */
+    padding-inline: 4px 12px;
   }
 
   /*

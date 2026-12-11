@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
-import { COMPACT_WINDOW, hearRoom, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
+import { hearRoom, OWN_ROOM_WINDOW, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
 import { LiveStanding } from './live-standing';
 import { useNoticePlace } from './notice-place';
 
@@ -9,6 +9,23 @@ import { useNoticePlace } from './notice-place';
  * rows of Audio, so what scrolls is still worth scrolling.
  */
 export const LIVE_REST_MIN_PX = 140;
+
+/**
+ * What the LIVE block gives of the empty room at its top, over the LIVE word (its pt-3, 12 px), so that it still stands
+ * where, as it is, it would leave the rest a pixel or two less than LIVE_REST_MIN_PX (the owner's "Yes, fix it", 11
+ * Dec 2026: Simple Mode at 1024 × 700 left 138 px, and the whole column scrolled with nothing open). It gives it only
+ * there: wherever the block stands as it is, or would still be short by more, nothing moves.
+ */
+export const LIVE_GIVE_PX = 2;
+
+/**
+ * Whether the block gives LIVE_GIVE_PX (see there) with `room` under it as it is (px): only when that is short of
+ * LIVE_REST_MIN_PX by no more than what it gives. The block's own height never changes as it gives (its top goes up by
+ * a margin, which its offsetHeight leaves out), so the judgement is made on the same height either way and never flips.
+ */
+export function givesRoom(room: number): boolean {
+  return room < LIVE_REST_MIN_PX && room + LIVE_GIVE_PX >= LIVE_REST_MIN_PX;
+}
 
 /**
  * The notices' most (alpha.21, the review of the fit pass: four import notices, one more and a notice pushed Back and
@@ -40,12 +57,13 @@ function lastCard(place: HTMLElement): number {
 /**
  * The live column (alpha.20.2, the owner's "this stays still everything else is scrollable in this window"): the
  * LIVE block (the picture, Back and Next, what plays and its time, the levels) stands still at the top, and the rest
- * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX scrolls
- * the whole column instead, as before, so nothing is ever out of reach; so does a short window whose open Chat
- * section's messages would not fit whole under the block (live-stand.ts, wholeFitsUnderLive), though not one below 700
- * px tall, where the open panel scrolls in its own room and LIVE stands (alpha.28, ui29 P4e). Positioned, both ways,
- * so what is placed out of the flow in it (Audio's lists' screen-reader status lines, select-many.tsx) is held and
- * scrolled by what scrolls.
+ * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX, even
+ * with the block giving LIVE_GIVE_PX where that is enough (givesRoom), scrolls the whole column instead, as before, so
+ * nothing is ever out of reach; so does a short window whose open Chat section's messages would not fit whole under the
+ * block (live-stand.ts, wholeFitsUnderLive), though not one up to 740 px tall, where the open panel scrolls in its own
+ * room and LIVE stands (alpha.28: below 700, ui29 P4e; up to 740, the owner's "Yes, up to 740", 11 Dec 2026).
+ * Positioned, both ways, so what is placed out of the flow in it (Audio's lists' screen-reader status lines,
+ * select-many.tsx) is held and scrolled by what scrolls.
  *
  * The notices stand at its foot (alpha.21, the fit pass: floating over the column, a long one covered its controls):
  * they take their room from what scrolls, never from the LIVE block (NOTICES_MIN_PX: at most the room under it), and
@@ -57,6 +75,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
   const block = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const [stands, setStands] = useState(true);
+  const [gives, setGives] = useState(false);
   const room = useRef<HTMLDivElement>(null);
   const [wholeFits, setWholeFits] = useState(true);
   const judged = useRef(true);
@@ -73,7 +92,11 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const choose = () => {
       const height = b.offsetHeight;
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
-      setStands(c.clientHeight - f.offsetHeight - height >= LIVE_REST_MIN_PX);
+      // The room as the block leaves it giving nothing, its own height the same either way (givesRoom).
+      const left = c.clientHeight - f.offsetHeight - height;
+      const give = givesRoom(left);
+      setGives(give);
+      setStands(left + (give ? LIVE_GIVE_PX : 0) >= LIVE_REST_MIN_PX);
     };
     choose();
     const seen = new ResizeObserver(choose);
@@ -102,14 +125,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const r = room.current;
     if (!c || !s || !b || !f || !r) return;
     const short = window.matchMedia(SHORT_WINDOW);
-    const compact = window.matchMedia(COMPACT_WINDOW);
+    const ownRoom = window.matchMedia(OWN_ROOM_WINDOW);
     const judge = () => {
       const parts = [...r.querySelectorAll<HTMLElement>('[data-live-whole]')];
       const fits = wholeFitsUnderLive({
         room: c.clientHeight - f.offsetHeight - b.offsetHeight,
         whole: Math.max(0, ...parts.map((part) => wholeNeeds(r, part))),
         short: short.matches,
-        compact: compact.matches,
+        ownRoom: ownRoom.matches,
       });
       if (fits === judged.current) return;
       // Where the sections were scrolled to (one of the two scrolls, the other at 0), kept as the column takes the
@@ -126,12 +149,12 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     // What the room holds (live-stand.ts).
     const unheard = hearRoom(r, judge);
     short.addEventListener('change', judge);
-    compact.addEventListener('change', judge);
+    ownRoom.addEventListener('change', judge);
     return () => {
       seen.disconnect();
       unheard();
       short.removeEventListener('change', judge);
-      compact.removeEventListener('change', judge);
+      ownRoom.removeEventListener('change', judge);
     };
   }, []);
   // The carried scroll, given to what scrolls now: run on every judgement, so one made while the room was too short
@@ -158,7 +181,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         )}
         data-testid="live-scroll"
       >
-        <div ref={block} className="shrink-0" data-testid="live-still">
+        {/* Its top up by LIVE_GIVE_PX where that alone lets it stand (givesRoom): a style, so what follows the LIVE box's
+            place hears it move (ui/structure-warm-up.tsx followPlace). */}
+        <div
+          ref={block}
+          className="shrink-0"
+          style={gives ? { marginTop: -LIVE_GIVE_PX } : undefined}
+          data-testid="live-still"
+        >
           {still}
         </div>
         <div

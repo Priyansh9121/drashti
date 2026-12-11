@@ -6,8 +6,8 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
-- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next, with Space; Oops beside LIVE. Each tool's button shows its status, the open one a bar. Under 700 px tall: the whole picture, levels on one row; opening a tool never moves it.
-- Top bar: every button says its words from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti if wide enough, maroon behind a thin gold line where clear.
+- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next (Space); Oops beside LIVE. Tool buttons show their status, the open one a bar. Under 700 px tall: the whole picture, levels on one row; up to 740 px, opening a tool never moves it.
+- Top bar: every button says its words from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti when wide, maroon behind a thin gold line where clear.
 - Colours: warnings in kesar, what goes next in bhagwa (LIVE red, with corners): Next, Up next, the next row. Gold marks what's chosen. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade.
 - Picture in Picture ↗ opens its window: what goes small, where, how big, Go live or off, lit red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
 - Messages and Timers open on the side; New and Edit open a small window that closes on Save.
