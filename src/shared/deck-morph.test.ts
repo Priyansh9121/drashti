@@ -395,12 +395,11 @@ describe('a paired shape’s two copies, drawn above both slides while the Morph
  * its size and turn the deck's own (in pixels of the 1920 x 1080 movie). Every frame must be met within the fidelity
  * bar: centre 0.5 px, size 1 px, 1°. Slide 8 was not used to make the curve: it is the curve's own check.
  */
-const RUN8: {
-  slide: number;
-  from: number[];
-  to: number[];
-  frames: number[][];
-}[] = [
+/** A pose: centre x and y, width, height (px at 1920 x 1080) and turn (°). A frame: p, then the pose. */
+type Pose = readonly [number, number, number, number, number];
+type Frame = readonly [number, number, number, number, number, number];
+
+const RUN8: readonly { slide: number; from: Pose; to: Pose; frames: readonly Frame[] }[] = [
   {
     slide: 7,
     from: [288, 230.9, 288, 172.8, 0],
@@ -478,7 +477,7 @@ const RUN8: {
 ];
 
 describe('a paired shape moves as PowerPoint’s own movie shows it (run 8, alpha.28)', () => {
-  const rect = (id: string, [cx, cy, w, h, turn]: number[]): ShapeElement => ({
+  const rect = (id: string, [cx, cy, w, h, turn]: Pose): ShapeElement => ({
     ...shape(id, { frame: box(cx - w / 2, cy - h / 2, w, h) }),
     rotation: turn,
   });
