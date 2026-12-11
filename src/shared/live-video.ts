@@ -15,6 +15,16 @@ export const LIVE_LINK_MS = 30 * 60 * 1000;
 /** What a device is told when it asks for a video that is not the one on the screens (404). */
 export const NOT_LIVE = 'That video is not on the screens now.';
 
+/**
+ * How many phones and tablets play it at once (the owner, 11 Dec, Q2: "Max 3 devices play it"): the first three; the
+ * rest show its sharp still until one lets go (its page closed or out of sight, its connection dropped).
+ */
+export const LIVE_PLACES = 3;
+
+/** What a fourth device is told while three play it (503): its page keeps the still and asks again. */
+export const LIVE_FULL =
+  'Three phones or tablets are playing the video now. This one shows its picture until one of them stops.';
+
 /** The media id of the video on the screens now that a phone or tablet may play from its own file; null for none. */
 export function liveVideoOf(state: EngineState | null | undefined): string | null {
   const background = state?.layers.background;

@@ -112,6 +112,17 @@ const phoneVideo = (p: Page, within: string) =>
     }))
     .catch(() => null);
 
+/** The phone's page out of sight, or back in sight (its screen locked, another app in front): as the page is told. */
+const lookAway = (p: Page, away: boolean) =>
+  p.evaluate((a) => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (a ? 'hidden' : 'visible'),
+    });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => a });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, away);
+
 /** Where the hall's video is now by the engine's clock (s), from its start, any move and its pause. */
 async function hallAt(win: Page, lengthS: number): Promise<number> {
   const s = await snapshot(win);
@@ -219,6 +230,15 @@ test('a 4K video on the screens plays on the phone at 4K from its own file, in s
       .toBe(VIDEO_WIDTH);
     await expect.poll(async () => (await phoneVideo(p, 'remote-live'))?.src, { timeout: 10_000 }).toBe('');
     await p.getByTestId('viewer-close').click();
+    await expect
+      .poll(async () => (await phoneVideo(p, 'remote-live'))?.width ?? 0, { timeout: 60_000 })
+      .toBe(VIDEO_WIDTH);
+
+    // Out of sight (the phone locked, another app in front): it lets go of the file, so its place among the three that
+    // may play it at once is free (the owner, 11 Dec, Q2); back in sight, it plays again.
+    await lookAway(p, true);
+    await expect.poll(async () => (await phoneVideo(p, 'remote-live'))?.src, { timeout: 10_000 }).toBe('');
+    await lookAway(p, false);
     await expect
       .poll(async () => (await phoneVideo(p, 'remote-live'))?.width ?? 0, { timeout: 60_000 })
       .toBe(VIDEO_WIDTH);

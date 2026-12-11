@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { type BackgroundLayer, ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
-import { LIVE_LINK_MS } from '../../shared/live-video';
+import { LIVE_FULL, LIVE_LINK_MS } from '../../shared/live-video';
 import type { DeviceAuth } from '../../shared/network-api';
 import { PHONE_REFUSAL } from '../../shared/phone-rule';
 import { NetworkServer, type ServerHost } from './server';
@@ -15,16 +15,21 @@ import { hashToken } from './tokens';
  * The video on the screens, played on a phone or tablet from its own file (alpha.28, a28-phone-4k; the owner: "the
  * video if 4k should show in 4k in phone"): a link made for that device and that video, played in pieces (HTTP Range)
  * with no token (a <video> cannot send one), only while that video is on the screens. Its file's original and the
- * link to it stay refused to a phone (QA23-PHONE-1). The network server on this computer only, a stand-in for the main
- * process, made-up tokens, ids and bytes.
+ * link to it stay refused to a phone (QA23-PHONE-1). At most three devices play it at once, and nothing is sent while
+ * Black-out or the Wallpaper hides it (the owner, 11 Dec, Q2). The network server on this computer only, a stand-in for
+ * the main process, made-up tokens, ids and bytes.
  */
 
 const REMOTE_TOKEN = 'test-made-up-remote-token-0000000000';
 const STAGE_TOKEN = 'test-made-up-stage-token-00000000000';
+const PHONE2_TOKEN = 'test-made-up-phone2-token-0000000000';
+const PHONE3_TOKEN = 'test-made-up-phone3-token-0000000000';
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(REMOTE_TOKEN) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(STAGE_TOKEN) },
+  { id: 'd-phone2', name: 'Placeholder phone 2', kind: 'remote', tokenHash: hashToken(PHONE2_TOKEN) },
+  { id: 'd-phone3', name: 'Placeholder phone 3', kind: 'remote', tokenHash: hashToken(PHONE3_TOKEN) },
 ];
 
 const NOT_LIVE = 'That video is not on the screens now.';
@@ -52,15 +57,18 @@ function host(media: Record<string, { path: string; kind: 'image' | 'video' }>):
 }
 
 let rev = 0;
-/** The engine's whole state with this background, as Main sends it. */
-const showing = (background: BackgroundLayer | null): EngineMessage => {
+/** The engine's whole state with this background (and Black-out or the Wallpaper on, if asked), as Main sends it. */
+const showing = (
+  background: BackgroundLayer | null,
+  covers: { blackout?: boolean; wallpaper?: boolean } = {},
+): EngineMessage => {
   const state = initialEngineState();
   rev += 1;
   return {
     kind: 'snapshot',
     version: ENGINE_STATE_VERSION,
     rev,
-    state: { ...state, layers: { ...state.layers, background } },
+    state: { ...state, ...covers, layers: { ...state.layers, background } },
     sentAt: Date.now(),
   };
 };
@@ -144,6 +152,59 @@ const refusedNotLive = (r: { status: number; body: string }, what: string) => {
   expect(r.status, what).toBe(404);
   expect(JSON.parse(r.body), what).toEqual({ ok: false, message: NOT_LIVE });
 };
+
+/** A piece of the video being sent as a phone reads it with its buffer full: held open, read no further. */
+interface Held {
+  status: number;
+  body: string;
+  /** Whether its answer has ended (read to its end, refused, or cut off by the server). */
+  closed: () => boolean;
+  /** The phone lets go: its connection dropped (its page closed, the phone off the Wi-Fi). */
+  drop: () => void;
+}
+
+function hold(port: number, url: string): Promise<Held> {
+  return new Promise((resolve, reject) => {
+    let ended = false;
+    const req = request(
+      { host: '127.0.0.1', port, path: url, headers: { Host: `127.0.0.1:${port}`, Range: 'bytes=0-' } },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        res.on('error', () => undefined);
+        res.on('close', () => {
+          ended = true;
+        });
+        const answer = (body: string) => {
+          resolve({
+            status,
+            body,
+            closed: () => ended,
+            drop: () => {
+              req.destroy();
+            },
+          });
+        };
+        if (status !== 206) {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => {
+            answer(Buffer.concat(chunks).toString('utf8'));
+          });
+          return;
+        }
+        res.pause();
+        answer('');
+      },
+    );
+    req.on('error', (e: NodeJS.ErrnoException) => {
+      ended = true;
+      if (e.code !== 'ECONNRESET') reject(e);
+    });
+    req.end();
+  });
+}
+
+const piece = async (port: number, url: string) => (await call(port, url, { Range: 'bytes=0-10' })).status;
 
 describe('the video on the screens, played on a phone or tablet from its own file (alpha.28, a28-phone-4k)', () => {
   it('gives a Remote (a phone) and a Stage device a link made for it and that video, which plays it in pieces with no token, for LIVE_LINK_MS', async () => {
@@ -303,6 +364,103 @@ describe('the video on the screens, played on a phone or tablet from its own fil
       const r = await call(port, path, { ...bearer(REMOTE_TOKEN), Range: 'bytes=0-10' });
       expect(r.status, path).toBe(403);
       expect(JSON.parse(r.body), path).toEqual({ ok: false, message: PHONE_REFUSAL.media });
+    }
+  });
+
+  it('plays on at most three devices at once (the owner, 11 Dec, Q2: "Max 3 devices play it"): a fourth is refused while three play, and plays once one lets go, its connection dropped', async () => {
+    // Large enough that each answer is still being sent while held (a phone reads it as it plays).
+    const { port, server: s } = await start(Buffer.alloc(32 * 1024 * 1024, 7));
+    s.engine(showing(video('m-video')));
+    const [first = '', second = '', tablet = '', fourth = ''] = [
+      await liveLink(port, REMOTE_TOKEN),
+      await liveLink(port, PHONE2_TOKEN),
+      await liveLink(port, STAGE_TOKEN),
+      await liveLink(port, PHONE3_TOKEN),
+    ];
+    const held: Held[] = [];
+    try {
+      // Two phones and a stage tablet (a tablet counts as a phone does).
+      for (const url of [first, second, tablet]) held.push(await hold(port, url));
+      expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
+      // One of them asking for another piece (a <video> does as it plays on or moves): still its one place.
+      expect(await piece(port, first)).toBe(206);
+      const refused = await call(port, fourth, { Range: 'bytes=0-10' });
+      expect(refused.status, 'the fourth device').toBe(503);
+      expect(JSON.parse(refused.body)).toEqual({ ok: false, message: LIVE_FULL });
+      // Its link is still made (a link is no place): its page keeps the still and asks again.
+      expect((await call(port, '/api/v1/media/m-video/live-link', bearer(PHONE3_TOKEN))).status).toBe(200);
+      // A refusal takes no place: refused again and again, the three still play and the fourth is still refused.
+      for (let i = 0; i < 3; i++) expect(await piece(port, fourth)).toBe(503);
+      expect(held.map((h) => h.closed())).toEqual([false, false, false]);
+      // One lets go, its connection dropped: the fourth plays, and holds the place it took.
+      held[1]?.drop();
+      await expect.poll(() => piece(port, fourth), { timeout: 5_000 }).toBe(206);
+      held.push(await hold(port, fourth));
+      expect(held.at(-1)?.status).toBe(206);
+      expect(await piece(port, second), 'the one that let go, now the fourth').toBe(503);
+    } finally {
+      for (const h of held) h.drop();
+    }
+  });
+
+  it('keeps no place for an answer that has ended: read to its end, refused, or cut off when the video comes off or Black-out goes on', async () => {
+    const { port, server: s } = await start(Buffer.alloc(32 * 1024 * 1024, 7));
+    s.engine(showing(video('m-video')));
+    const urls = [
+      await liveLink(port, REMOTE_TOKEN),
+      await liveLink(port, PHONE2_TOKEN),
+      await liveLink(port, PHONE3_TOKEN),
+      await liveLink(port, STAGE_TOKEN),
+    ];
+    const at = (i: number) => urls[i] ?? '';
+    const holding = async (which: number[]) => {
+      const held: Held[] = [];
+      for (const i of which) held.push(await hold(port, at(i)));
+      return held;
+    };
+    let held: Held[] = [];
+    try {
+      // Read to their ends, many times over by all four: none keeps a place.
+      for (let round = 0; round < 3; round++)
+        for (let i = 0; i < 4; i++) expect(await piece(port, at(i))).toBe(206);
+      held = await holding([0, 1, 2]);
+      expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
+      // Cut off when the video comes off: up again, three others play it.
+      s.engine(showing(null));
+      await expect.poll(() => held.every((h) => h.closed()), { timeout: 5_000 }).toBe(true);
+      s.engine(showing(video('m-video')));
+      held = await holding([1, 2, 3]);
+      expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
+      // Cut off when Black-out goes on over it (the video kept under it, as an older state may have it).
+      s.engine(showing(video('m-video'), { blackout: true }));
+      await expect.poll(() => held.every((h) => h.closed()), { timeout: 5_000 }).toBe(true);
+      s.engine(showing(video('m-video')));
+      held = await holding([0, 2, 3]);
+      expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
+    } finally {
+      for (const h of held) h.drop();
+    }
+  });
+
+  it('sends nothing while Black-out or the Wallpaper hides the video (the owner, 11 Dec, Q2): no link, no piece; again once it comes off', async () => {
+    const { port, server: s } = await start();
+    s.engine(showing(video('m-video')));
+    const url = await liveLink(port, REMOTE_TOKEN);
+    const covers: { blackout?: boolean; wallpaper?: boolean }[] = [{ blackout: true }, { wallpaper: true }];
+    for (const cover of covers) {
+      const name = Object.keys(cover).join('');
+      s.engine(showing(video('m-video'), cover));
+      refusedNotLive(
+        await call(port, '/api/v1/media/m-video/live-link', bearer(REMOTE_TOKEN)),
+        `${name}: a link`,
+      );
+      refusedNotLive(await call(port, url, { Range: 'bytes=0-10' }), `${name}: a piece by its link`);
+      refusedNotLive(
+        await call(port, '/api/v1/media/m-video/live', { ...bearer(STAGE_TOKEN), Range: 'bytes=0-10' }),
+        `${name}: a piece by a token`,
+      );
+      s.engine(showing(video('m-video')));
+      expect(await piece(port, url), `${name} off`).toBe(206);
     }
   });
 });

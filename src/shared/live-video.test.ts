@@ -31,6 +31,11 @@ describe('the video on the screens a phone plays from its own file (alpha.28, a2
     expect(liveVideoOf(withBackground(paused))).toBe('m-video-4k');
   });
 
+  it('is none while Black-out or the Wallpaper hides it (the owner, 11 Dec, Q2): nothing is sent then', () => {
+    expect(liveVideoOf({ ...withBackground(video('m-video-4k')), blackout: true })).toBeNull();
+    expect(liveVideoOf({ ...withBackground(video('m-video-4k')), wallpaper: true })).toBeNull();
+  });
+
   it('is none for a picture, a colour, a video input, nothing up, or no state yet', () => {
     expect(liveVideoOf(withBackground({ ...video('m-picture'), media: 'image' }))).toBeNull();
     expect(liveVideoOf(withBackground({ kind: 'color', color: '#000000' }))).toBeNull();
