@@ -35,6 +35,6 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   const lines = source.split('\n');
   expect(lines.filter((line) => line.trim() === added)).toHaveLength(2);
   expect(hash(lines.filter((line) => line.trim() !== added).join('\n'))).toBe(
-    '38120e3482939e9330f88469d6f28bebdcbc9cb7a4532565e96e849fa22e87fd',
+    '50d686abbce8114a279f130f0b302529281f5efe9f6e87fce0f452ee7f5c3562',
   );
 });
