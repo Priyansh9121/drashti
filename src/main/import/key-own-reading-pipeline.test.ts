@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PicturesResult } from '../../shared/pictures';
+import type { MediaElement } from '../../shared/model';
 import { stepCount } from '../../shared/deck';
 import type { SlideLayer } from '../../shared/engine/state';
 import { deckShow, stepForward, stepBack } from '../engine/deck-steps';
@@ -291,7 +292,7 @@ describe('a .key’s saved media playback', () => {
       loop: true,
       volume: 0.5,
     });
-    expect(slide.elements.find((e) => e.kind === 'video')?.mediaId).toBe(media?.mediaId);
+    expect(slide.elements.find((e): e is MediaElement => e.kind === 'video')?.mediaId).toBe(media?.mediaId);
     const waiting = liveLayer(slide);
     expect(waiting.seeks?.[media!.mediaId]).toMatchObject({ toMs: 1500, paused: true, waiting: true });
     const playing = stepForward(waiting, 12_000)!;
