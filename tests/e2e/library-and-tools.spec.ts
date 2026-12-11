@@ -182,9 +182,7 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   const isPip = (p: Page) => p.url().includes('pip.html');
   await chooseMenuItem(app, 'tools-picture-in-picture');
   const pipWindow = await windowShowing(app, isPip, 'the Picture in Picture window');
-  await expect(pipWindow.getByRole('main', { name: 'Picture in Picture window' })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(pipWindow.getByRole('main', { name: 'Picture in Picture window' })).toBeVisible();
   await expect(live.getByTestId('pip-panel')).toHaveCount(0);
   await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
   await app.evaluate(({ BrowserWindow }) => {
