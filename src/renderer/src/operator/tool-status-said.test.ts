@@ -7,12 +7,13 @@ import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { TOOL_IDS, type ToolId } from './tool-dock-state';
 import type { ToolDockStatus as Status, ToolDockStatusFacts } from './tool-dock-status';
 import { emptyToolDockFacts, projectToolStatuses } from './tool-dock-status';
-import { ToolDockStatus } from './ToolDockStatus';
+import { ToolStatusRegion } from './ToolDockStatus';
 
 /*
- * The running tools' marks above the rail change only a button's name, icon and tooltip; a screen reader working in
- * another tool heard none of it (WCAG 4.1.3 Status Messages, codex a11y27 MUST 1, from alpha.26). They say each change
- * once, politely, in one status region. The real ToolDockStatus runs here on its own hooks, without a page: its state
+ * The running tools' marks change only what a button shows and its description; a screen reader working in another
+ * tool heard none of it (WCAG 4.1.3 Status Messages, codex a11y27 MUST 1, from alpha.26). They say each change once,
+ * politely, in one status region: since alpha.28 (ui29 P4c) the marks are in the tools' own buttons and the region
+ * stands alone, outside the Tools toolbar. The real ToolStatusRegion runs here on its own hooks, without a page: its state
  * is kept between renders, and a render that sets state is drawn again at once, as React does. The stores it reads
  * are stand-ins: what the window holds before the show's state arrives, and the show's state given here.
  */
@@ -59,7 +60,7 @@ interface Drawn {
   key: string | null;
   props: Props;
 }
-let props: Parameters<typeof ToolDockStatus>[0];
+let props: Parameters<typeof ToolStatusRegion>[0];
 let tree: ReactNode;
 
 function drawn(at: ReactNode): Drawn[] {
@@ -85,15 +86,15 @@ function draw() {
   do {
     hooks.dirty = false;
     hooks.at = 0;
-    tree = ToolDockStatus(props);
-    if (++renders > 10) throw new Error('ToolDockStatus kept setting state as it rendered');
+    tree = ToolStatusRegion(props);
+    if (++renders > 10) throw new Error('ToolStatusRegion kept setting state as it rendered');
   } while (redrawn());
 }
 function show(statuses: readonly Status[] | undefined, eligible: readonly ToolId[] = TOOL_IDS) {
-  props = { ...(statuses === undefined ? {} : { statuses }), eligible, onSelect: () => undefined };
+  props = { ...(statuses === undefined ? {} : { statuses }), eligible };
   draw();
 }
-/** The one status region: nothing else in the strip has role=status. */
+/** The one status region: nothing else it draws has role=status. */
 function region(): Drawn {
   const all = drawn(tree).filter((node) => node.props['role'] === 'status');
   expect(all, 'one status region').toHaveLength(1);
@@ -148,17 +149,21 @@ beforeEach(() => {
 });
 
 describe('the running tools say what changes, once (WCAG 4.1.3; codex a11y27 MUST 1)', () => {
-  it('have one polite status region in their group, outside every button, saying nothing as they first draw', () => {
+  it('have one polite status region, standing alone with no button in it, saying nothing as they first draw', () => {
     show(statuses(music(false), timersRunning(1), chat(2)));
     const status = region();
     expect(status.props['aria-live']).toBe('polite');
     expect(status.props['aria-atomic']).toBe('true');
     expect(String(status.props['className'])).toContain('sr-only');
     expect(said()).toBe('');
-    for (const button of drawn(tree).filter((node) => node.type === 'button'))
-      expect(drawn(button.props.children).some((node) => node.props['role'] === 'status')).toBe(false);
-    const [group] = drawn(tree);
-    expect(group?.props['aria-label']).toBe('Running tools');
+    // The region is all it draws (alpha.28, ui29 P4c: the marks are in the tools' buttons, ToolRail): no button, no
+    // group, so it lies outside the Tools toolbar and inside no button.
+    const [root] = drawn(tree);
+    expect(root?.props['role']).toBe('status');
+    expect(root?.props['data-testid']).toBe('tool-status-said');
+    expect(drawn(tree).filter((node) => node.type === 'button' || node.props['role'] === 'group')).toEqual(
+      [],
+    );
   });
 
   it('say a change in the tool’s own words, once, and nothing more as they are drawn again', () => {

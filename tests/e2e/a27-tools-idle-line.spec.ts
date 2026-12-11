@@ -2,36 +2,54 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { sizeOperatorWindow } from './window-size';
 
 /*
- * The running tools' line says "Nothing running" while nothing runs (alpha.27, the lead on ui-live11's audit, item 7:
- * a blank 24 px line above the Tools box): muted, outside the live region, and the line exactly as tall and in the
- * same place with it as with a running tool's status, so the Tools box under it never moves as a tool starts or stops.
- * A placeholder timer runs, nothing else.
+ * A tool starting or stopping moves nothing under the pointer. alpha.27 kept a line of running tools above the Tools
+ * box exactly as tall with "Nothing running" as with a running tool's status (the lead on ui-live11's audit, item 7).
+ * Since alpha.28 (ui29 P4c, Direction A) each tool's status is in its own button, and that line and its quiet words went
+ * with it; so the rule is now the buttons': with nothing running none shows a status, and as a timer starts and pauses
+ * every button, the grid and the panel under it stay exactly where they were, at CI's window and at one a row.
  */
 
-const line = (win: Page) =>
+const SIZES = [
+  { width: 1024, height: 645 },
+  { width: 1512, height: 982 },
+] as const;
+
+/** The Tools grid, each of its buttons, and the drawer that scrolls round them: their boxes. */
+const place = (win: Page) =>
   win.evaluate(() => {
-    const status = document.querySelector('[data-testid="tool-dock-status"]');
-    const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
-    if (!status || !rail) throw new Error('No running tools line or rail');
-    const r = status.getBoundingClientRect();
-    return { top: r.top, height: r.height, width: r.width, rail: rail.getBoundingClientRect().top };
+    const bar = document.querySelector('[role="toolbar"][aria-label="Tools"]');
+    const scroll = document.querySelector('[data-testid="tool-drawer-scroll"]');
+    const drawer = document.querySelector('[data-testid="tool-drawer"]');
+    if (!bar || !scroll || !drawer) throw new Error('No Tools grid or drawer');
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height];
+    };
+    return {
+      bar: box(bar),
+      buttons: [...bar.querySelectorAll('button')].map(box),
+      scroll: box(scroll),
+      drawer: box(drawer),
+    };
   });
 
-test('"Nothing running" while nothing runs: the line as tall, in the same place, as with a running timer', async () => {
+test('nothing running: no tool shows a status; a timer starting and pausing moves no button, grid or panel', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    const idle = win.getByTestId('tool-dock-idle');
-    await expect(idle).toHaveText('Nothing running');
-    await expect(idle).toBeVisible();
-    const region = win.getByTestId('tool-dock-status').getByRole('status');
-    await expect(region).toHaveText('');
-    await expect(region.getByText('Nothing running')).toHaveCount(0);
-    const quiet = await line(win);
-    expect(quiet.height, 'the line, nothing running').toBe(24);
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const tools = win.getByRole('toolbar', { name: 'Tools' });
+    const quiet = new Map<number, Awaited<ReturnType<typeof place>>>();
+    for (const size of SIZES) {
+      await sizeOperatorWindow(app, win, size);
+      await expect(tools.locator('[data-tool-status]')).toHaveCount(0);
+      await expect(win.getByTestId('tool-dock-idle')).toHaveCount(0);
+      quiet.set(size.width, await place(win));
+    }
 
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
@@ -41,16 +59,22 @@ test('"Nothing running" while nothing runs: the line as tall, in the same place,
     await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
-    // The line with a tool open but none running: still the same.
-    expect(await line(win), 'a tool open, none running').toEqual(quiet);
-    await row.getByRole('button', { name: 'Start', exact: true }).click();
-    await expect(win.getByTestId('tool-status-timers')).toHaveAttribute('data-tool-status', 'running');
-    await expect(idle).toHaveCount(0);
-    expect(await line(win), 'a timer running: the line, and the Tools box under it, where they were').toEqual(
-      quiet,
-    );
-    // Its live region says the timer, never the quiet line.
-    await expect(region).toHaveText('Timers: 1 running');
+    const status = win.getByTestId('tool-status-timers');
+    for (const [press, tone] of [
+      ['Start', 'running'],
+      ['Pause', 'paused'],
+    ] as const) {
+      await row.getByRole('button', { name: press, exact: true }).click();
+      await expect(status).toHaveAttribute('data-tool-status', tone);
+      for (const size of SIZES) {
+        await sizeOperatorWindow(app, win, size);
+        await expect(tools.locator('[data-tool-status]')).toHaveCount(1);
+        expect(
+          await place(win),
+          `${tone} at ${String(size.width)} px: every button, the grid and the panel`,
+        ).toEqual(quiet.get(size.width));
+      }
+    }
   } finally {
     await app.close();
   }

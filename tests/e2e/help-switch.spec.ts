@@ -163,7 +163,8 @@ const liveParts = (win: Page) =>
     };
     for (const id of ['live-preview', 'show-back', 'show-next', 'show-oops', 'sound-levels'])
       put(`fixed:${id}`, document.querySelector(`[data-testid="${id}"]`));
-    for (const id of ['tool-dock-status', 'tool-rail-scroll', 'tool-drawer-scroll'])
+    // Since alpha.28 (ui29 P4c) the running tools' line is gone: each status is in its tool's button, in the rail.
+    for (const id of ['tool-rail-scroll', 'tool-drawer-scroll'])
       put(`dock:${id}`, document.querySelector(`[data-testid="${id}"]`));
     for (const slot of document.querySelectorAll<HTMLElement>('[data-tool-slot]:not([hidden])')) {
       const id = slot.dataset['toolSlot'] ?? '';
@@ -507,7 +508,6 @@ for (const mode of ['pro', 'simple'] as const)
           'fixed:sound-levels',
         ]);
         expect(keys.filter((key) => key?.startsWith('dock:'))).toEqual([
-          'dock:tool-dock-status',
           'dock:tool-rail-scroll',
           'dock:tool-drawer-scroll',
         ]);

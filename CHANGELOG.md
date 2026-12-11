@@ -12,7 +12,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Hall screens: a cut to a video held still keeps the picture before until the new one is on screen (2 s at most), so no black between. A screen whose drawing pauses on a slow computer while its video plays is restarted only if still behind at a second check, about 5 s on; a crashed or silent one restarts at once, as before.
 - Decks: when a deck's video is slow to start on a screen, LIVE says "Starting on the screen …" under it until that screen really shows it.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s, so a 15 s jump in one stands still far less on a slower computer.
-- LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
+- LIVE: each tool's button shows its status, the open one a bar under it; nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or the keyboard, so screen readers read only what is seen.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.

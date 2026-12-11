@@ -16,7 +16,7 @@ import { eligibleToolIds, toolNeedingFocusRecovery } from './tool-dock-state';
 import type { ToolDockMode, ToolFocusOwner, ToolId } from './tool-dock-state';
 import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
 import { toolDockStore } from './tool-dock-store';
-import { ToolDockStatus } from './ToolDockStatus';
+import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
 
 type NavigationListener = (reason: ToolNavigationBoundary) => void;
@@ -206,14 +206,7 @@ export function ToolDock({
       data-testid="tool-dock"
       className={`group/dock flex min-w-0 flex-col ${standing ? 'h-full min-h-0' : ''}`}
     >
-      <ToolDockStatus
-        eligible={eligible}
-        statuses={statuses}
-        onSelect={(id) => {
-          if (openWindow?.(id)) controller.request(null, 'rail');
-          else controller.request(id, 'rail');
-        }}
-      />
+      <ToolStatusRegion eligible={eligible} statuses={statuses} />
       {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools above, the open one's panel under them, scrolling as one
           box while LIVE stands: the grid of named tools is too tall to stay fixed above a panel that scrolls alone (it
           left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). */}
@@ -229,6 +222,7 @@ export function ToolDock({
         <ToolRail
           eligible={eligible}
           selected={selected}
+          statuses={statuses}
           roving={state.roving[state.mode]}
           bodyId={bodyId}
           onFocusTool={controller.focus}

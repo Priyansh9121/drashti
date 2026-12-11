@@ -4,86 +4,68 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 
 /*
- * The running tools' empty rooms (alpha.28, the owner on 10 Dec): the rooms stay fixed, so nothing moves under the
- * pointer, and while a tool runs each empty one shows its tool's icon, faint, so the lit pills read as one row at
- * 1280 and 1920 px rather than floating alone. The faint icon is no control: hidden from screen readers, inert, never
- * a Tab stop, below a control's 3:1 (tool-dock-status.test.ts measures every appearance). While nothing runs the line
- * says "Nothing running" over empty rooms, as in alpha.27.
+ * A running tool's mark is no control (alpha.28). Until ui29 P4c the running tools had a line of rooms above the tools,
+ * each empty one with its tool's icon, faint (the owner on 10 Dec: the lit pills had floated alone at 1280 and 1920
+ * px). Since P4c (Direction A) each status is in its own tool's button, so every tool has its place by its button, and
+ * what the faint icons held holds of the mark: only the running tool's button has one; it is unseen by screen readers
+ * and adds no button and no Tab stop; its tone's icon is drawn in its token's colour in the middle of the button's line,
+ * its words (one a row) in the quiet words' colour. tool-dock-status.test.ts measures those colours in every appearance.
  */
 
 const WIDTHS = [1280, 1920] as const;
 
-/** Each room's box, and what is in it: the running pill, a faint icon, or nothing. */
-const rooms = (win: Page) =>
+const colour = (win: Page, token: string) =>
+  win.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const drawn = getComputedStyle(probe).color;
+    probe.remove();
+    return drawn;
+  }, token);
+
+/** Each tool button: whether it holds a mark, and the mark's icon and words as drawn. */
+const marks = (win: Page) =>
   win.evaluate(() => {
-    const line = document.querySelector('[data-testid="live-column"] [data-testid="tool-dock-status"]');
-    if (!line) throw new Error('No running tools line in the live column');
-    const faint = getComputedStyle(document.documentElement).getPropertyValue('--color-faint').trim();
-    const rgb = (hex: string) =>
-      `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
-    return [...line.querySelectorAll<HTMLElement>('[data-tool-status-room]')].map((room) => {
-      const box = room.getBoundingClientRect();
-      const place = room.querySelector<HTMLElement>('[data-tool-status-faint]');
-      const icon = place?.querySelector('svg') ?? null;
-      const drawn = icon ? getComputedStyle(icon) : null;
+    const bar = document.querySelector('[role="toolbar"][aria-label="Tools"]');
+    if (!bar) throw new Error('No Tools grid');
+    return [...bar.querySelectorAll<HTMLButtonElement>('button')].map((button) => {
+      const box = button.getBoundingClientRect();
+      const mark = button.querySelector<HTMLElement>('[data-tool-status]');
+      const icon = mark?.querySelector('svg');
       const iconBox = icon?.getBoundingClientRect();
+      const words = mark?.querySelector<HTMLElement>('[data-tool-status-words]');
+      const shown = (el: Element | null | undefined) =>
+        el !== null &&
+        el !== undefined &&
+        getComputedStyle(el).display !== 'none' &&
+        el.getBoundingClientRect().width > 0;
       return {
-        id: room.dataset['toolStatusRoom'] ?? '',
-        box: { x: box.x, y: box.y, width: box.width, height: box.height },
-        pill: room.querySelector('button') !== null,
-        faint: icon
+        id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
+        mark: mark
           ? {
-              hidden: place?.getAttribute('aria-hidden') === 'true' && place.hasAttribute('inert'),
-              opacity: drawn?.opacity ?? '',
-              colour: drawn?.color === rgb(faint),
-              shown: drawn?.display !== 'none' && drawn?.visibility === 'visible',
-              // In the middle of its room, inside it.
+              hidden: mark.getAttribute('aria-hidden') === 'true',
+              focusable: [mark, ...mark.querySelectorAll<HTMLElement>('*')].some((el) => el.tabIndex >= 0),
+              icon: icon ? getComputedStyle(icon).color : null,
               middle:
                 iconBox !== undefined &&
-                Math.abs(iconBox.x + iconBox.width / 2 - (box.x + box.width / 2)) <= 0.5 &&
-                iconBox.left >= box.left &&
-                iconBox.right <= box.right,
+                Math.abs(iconBox.y + iconBox.height / 2 - (box.y + box.height / 2)) <= 0.5,
+              words: shown(words) && words ? getComputedStyle(words).color : null,
             }
           : null,
       };
     });
   });
 
-/** The rooms once the column has its width for this window (two reads alike, a frame apart). */
-async function settledRooms(win: Page, width: number) {
-  await win.setViewportSize({ width, height: 800 });
-  let last = '';
-  await expect
-    .poll(async () => {
-      const now = JSON.stringify(await rooms(win));
-      const same = now === last;
-      last = now;
-      return same;
-    })
-    .toBe(true);
-  return rooms(win);
-}
-
-test('a tool running: every empty room shows its icon, faint, inert and unread; no room moves (1280 and 1920 px)', async () => {
+test('a tool running: only its own button holds its mark, unseen, no control, drawn in its colours (1280 and 1920 px)', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
-    const group = win.getByTestId('live-column').getByRole('group', { name: 'Running tools' });
-
-    // Nothing running: "Nothing running" over empty rooms, no faint icon behind it.
-    const before = new Map<number, Awaited<ReturnType<typeof rooms>>>();
-    for (const width of WIDTHS) {
-      const now = await settledRooms(win, width);
-      expect(now.length, `${String(width)}: the rooms`).toBe(10);
-      expect(
-        now.filter((r) => r.pill || r.faint !== null),
-        `${String(width)}: all empty`,
-      ).toEqual([]);
-      await expect(win.getByTestId('tool-dock-idle')).toBeVisible();
-      before.set(width, now);
-    }
+    const tools = win.getByRole('toolbar', { name: 'Tools' });
+    const count = await tools.getByRole('button').count();
+    expect(count).toBeGreaterThan(4);
 
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
@@ -95,41 +77,35 @@ test('a tool running: every empty room shows its icon, faint, inert and unread; 
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
     await row.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(win.getByTestId('tool-status-timers')).toHaveAttribute('data-tool-status', 'running');
-    await expect(win.getByTestId('tool-dock-idle')).toHaveCount(0);
+    const lit = await colour(win, '--color-live-edge');
+    const quiet = await colour(win, '--color-muted');
 
     for (const width of WIDTHS) {
       const at = `${String(width)} px`;
-      const now = await settledRooms(win, width);
-      // No room moved or changed its size as the timer started.
+      await win.setViewportSize({ width, height: 800 });
+      await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(width);
+      const now = await marks(win);
       expect(
-        now.map((r) => ({ id: r.id, box: r.box })),
-        `${at}: every room where it was`,
-      ).toEqual(before.get(width)?.map((r) => ({ id: r.id, box: r.box })));
-      expect(
-        now.filter((r) => r.pill).map((r) => r.id),
-        `${at}: the one pill`,
+        now.filter((b) => b.mark !== null).map((b) => b.id),
+        `${at}: the one mark`,
       ).toEqual(['timers']);
-      for (const room of now.filter((r) => !r.pill)) {
-        expect(room.faint, `${at}: ${room.id}'s faint icon`).toEqual({
-          hidden: true,
-          opacity: '0.5',
-          colour: true,
-          shown: true,
-          middle: true,
-        });
-      }
-      // To a screen reader and the keyboard the line is as before: the one running tool's button, nothing more.
-      await expect(group.getByRole('button')).toHaveCount(1);
-      await expect(group.getByRole('img')).toHaveCount(0);
+      expect(now.find((b) => b.id === 'timers')?.mark, `${at}: the timer's mark`).toEqual({
+        hidden: true,
+        focusable: false,
+        icon: lit,
+        middle: true,
+        // Its words one a row (from 1360 px) only.
+        words: width >= 1360 ? quiet : null,
+      });
+      // To a screen reader and the keyboard the grid is as before: its buttons, one Tab stop, nothing more.
+      await expect(tools.getByRole('button')).toHaveCount(count);
+      await expect(tools.getByRole('img')).toHaveCount(0);
       expect(
-        await group.evaluate(
-          (el) =>
-            [
-              ...el.querySelectorAll<HTMLElement>('[data-tool-status-faint], [data-tool-status-faint] *'),
-            ].filter((node) => node.tabIndex >= 0).length,
+        await tools.evaluate(
+          (bar) => [...bar.querySelectorAll<HTMLElement>('*')].filter((n) => n.tabIndex >= 0).length,
         ),
-        `${at}: no Tab stop in an empty room`,
-      ).toBe(0);
+        `${at}: one Tab stop in the grid`,
+      ).toBe(1);
     }
   } finally {
     await app.close();

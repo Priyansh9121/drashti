@@ -378,19 +378,38 @@ test('rail keys keep Space as real Next and a running timer survives body switch
       .filter({ hasText: 'Sabha starts in' })
       .getByRole('button', { name: 'Start', exact: true })
       .click();
+    // The running timer's status is in its own button since alpha.28 (ui29 P4c), not a fixed line above the tools: the
+    // grid scrolls in the dock's box to show a later tool, and the mark goes with its button, never moving within it.
     const status = win.getByTestId('tool-status-timers');
     await expect(status).toHaveAttribute('data-tool-status', 'running');
-    const statusBox = await status.boundingBox();
+    const inItsButton = () =>
+      status.evaluate((mark) => {
+        const button = mark.closest('[data-testid="tool-rail-timers"]');
+        if (!button) throw new Error('The timer status mark is in the Timers button');
+        const own = mark.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return {
+          x: own.x - box.x,
+          y: own.y - box.y,
+          width: own.width,
+          height: own.height,
+          inside:
+            own.left >= box.left && own.right <= box.right && own.top >= box.top && own.bottom <= box.bottom,
+        };
+      });
+    const statusBox = await inItsButton();
+    expect(statusBox.inside).toBe(true);
     const running = await state();
     const liveWithTimer = await controls();
     for (const id of ['qr-code', 'midi', 'osc'] as const) {
       await selectLiveTool(win, id);
       await expect(win.getByTestId('timer-row')).toHaveCount(0);
       await expect(status).toHaveAttribute('data-tool-status', 'running');
-      expect(await status.boundingBox()).toEqual(statusBox);
+      expect(await inItsButton()).toEqual(statusBox);
       expect(await controls()).toEqual(liveWithTimer);
       expect(await state()).toEqual(running);
     }
+    // A press on the mark is a press on its button: Timers opens (its own window, alpha.27).
     await status.click();
     await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'false');
     await expect(win.getByTestId('timer-row')).toHaveCount(0);
@@ -408,22 +427,24 @@ test('rail keys keep Space as real Next and a running timer survives body switch
 
 /*
  * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead). Its
- * messages scroll in the rail's drawer, under the status line (and Depth's gaps), not in the room under LIVE. So
- * wherever the drawer would be shorter than the messages, LIVE stops standing and the whole column scrolls
- * (live-stand.ts, wholeNeeds), and the operator's newest message is in sight, as chat-safety.spec.ts checks. The two
- * sizes are short windows where the room under LIVE holds the messages but the drawer does not: CI Windows' unsized
- * 1008 × 681, and 1280 × 690. 1280 × 720 was the second until alpha.27, when LIVE's levels came 6 px closer and the
- * drawer's status line went from 50 px to 24 (the owner's review of 8 Dec, item 1): there the drawer now holds the
- * messages with 3 px to spare, and LIVE stands. 1280 × 690 has 18 px either way (measured on a Mac at b87cc4a79: the
- * room 225 px for the messages' 207, the drawer 18 px short of them). The messages' box is one height, however many
- * messages it holds (ChatSection.tsx), so it is the window's height that decides, not their number. The operator may
- * send five messages at once (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
+ * messages scroll in the dock's box (WHOLE_BOX), not in the room under LIVE, so LIVE stands only where that box holds
+ * them whole, counting what stands over and under the box in the room (live-stand.ts, wholeNeeds); elsewhere the whole
+ * column scrolls. Either way the operator's newest message is in sight, as chat-safety.spec.ts checks. The two sizes are
+ * short windows: CI Windows' unsized 1008 × 681, and 1280 × 690. Until alpha.28 the tools' status line stood over the
+ * box (24 px and its 4 px gap), and at both the box was short of the messages (1280 × 690 by 18 px, measured on a Mac at
+ * b87cc4a79), so LIVE gave way. Since alpha.28 (ui29 P4c, the owner's design) each status is in its own tool's button,
+ * nothing stands over the box but the room's own edges and Depth's gaps, and at both sizes the box holds the messages:
+ * LIVE stands, the messages whole in the box, the newest in sight. The verdict giving way is checked where the room
+ * itself is short (live-column.spec.ts, Chat at 1024 × 645) and, for what stands around the box, by live-stand.test.ts
+ * (wholeNeeds). The messages' box is one height, however many messages it holds (ChatSection.tsx), so it is the
+ * window's height that decides, not their number. The operator may send five messages at once (CHAT_RATE's burst), so
+ * each is long enough to wrap, and five more than fill the box.
  */
 for (const size of [
   { width: 1008, height: 681 },
   { width: 1280, height: 690 },
 ] as const)
-  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: the whole column scrolls, the newest own message in sight`, async () => {
+  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: LIVE stands over the messages whole in the dock's box, the newest own message in sight`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -439,11 +460,22 @@ for (const size of [
           `Placeholder rail drawer message ${String(i)}, with words enough to wrap onto more lines in the drawer`,
         );
       await expect(section.getByTestId('chat-message')).toHaveCount(5);
-      await expect(live, 'the drawer is shorter than the messages: LIVE does not stand').toHaveAttribute(
-        'data-still',
-        'false',
-      );
+      await expect(live, 'the box holds the messages: LIVE stands').toHaveAttribute('data-still', 'true');
       await expect(bubble(section, 'Placeholder rail drawer message 5')).toBeInViewport();
+      // Whole in the box they scroll in, as it stands: the messages' box no taller than what the box shows, and nothing
+      // drawn over the box's top in the room but its edges (no status line, the tools' statuses in their buttons).
+      const fit = await section.locator('[data-live-whole]').evaluate((part) => {
+        const box = part.closest('[data-live-whole-box]');
+        if (!(box instanceof HTMLElement)) throw new Error("Chat's messages scroll in the dock's box");
+        return {
+          own: part.getBoundingClientRect().height,
+          shown: box.clientHeight,
+          line: document.querySelector('[data-testid="tool-dock-status"]') !== null,
+        };
+      });
+      expect(fit.line).toBe(false);
+      expect(fit.own).toBeGreaterThan(0);
+      expect(fit.own).toBeLessThanOrEqual(fit.shown);
     } finally {
       await app.close();
     }
