@@ -43,8 +43,25 @@ export interface MorphPair {
 const forced = (el: SlideElement): string | undefined =>
   el.name?.startsWith('!!') === true ? el.name : undefined;
 
-/** What a shape shows, for pairing by content: its words, its picture or video, its outline, its timer. */
-function content(el: SlideElement): string {
+/** The words each source shape holds on a slide (a shape with words is drawn as a shape and its words). */
+function wordsBySource(list: readonly SlideElement[]): Map<string, string> {
+  const words = new Map<string, string>();
+  for (const el of list)
+    if (el.kind === 'text' && el.sourceShapeId !== undefined)
+      words.set(
+        el.sourceShapeId,
+        [words.get(el.sourceShapeId), el.text].filter((t) => t !== undefined).join('\n'),
+      );
+  return words;
+}
+
+const NO_WORDS: ReadonlyMap<string, string> = new Map();
+
+/**
+ * What a shape shows, for pairing by content: its words, its picture or video, its outline and the words it holds
+ * (`words`, by source shape), its timer.
+ */
+function content(el: SlideElement, words: ReadonlyMap<string, string>): string {
   switch (el.kind) {
     case 'text':
       return `text:${el.text}`;
@@ -52,7 +69,9 @@ function content(el: SlideElement): string {
     case 'video':
       return `${el.kind}:${el.mediaId}`;
     case 'shape':
-      return `shape:${el.shape ?? 'rectangle'}:${el.shape === 'path' ? JSON.stringify(el.path ?? null) : ''}`;
+      return `shape:${el.shape ?? 'rectangle'}:${el.shape === 'path' ? JSON.stringify(el.path ?? null) : ''}:${
+        (el.sourceShapeId === undefined ? undefined : words.get(el.sourceShapeId)) ?? ''
+      }`;
     case 'timer':
       return `timer:${el.timerId}`;
   }
@@ -60,9 +79,10 @@ function content(el: SlideElement): string {
 
 /**
  * Which shapes of the going slide (`from`) become which of the coming slide (`to`), as PowerPoint's Morph pairs them,
- * each used once, in this order: the same "!!" name, whatever the shapes; the same name and kind (a slide duplicated in
- * PowerPoint keeps its shapes' names); the same content (the same words, picture, video, outline or timer). In the
- * slides' own drawing order within each rule. Hidden shapes are never paired.
+ * each used once, in this order: the same "!!" name, whatever the shapes; then the same content (the same words, picture,
+ * video, outline with the same words in it, or timer). Never by an ordinary name alone: deck13's own movie (11 Dec 2026)
+ * fades a "slide-title" out where it stood and the next slide's "slide-title", other words, in elsewhere. In the slides'
+ * own drawing order within each rule. Hidden shapes are never paired.
  */
 export function morphPairs(from: readonly SlideElement[], to: readonly SlideElement[]): MorphPair[] {
   const pairs: MorphPair[] = [];
@@ -81,17 +101,15 @@ export function morphPairs(from: readonly SlideElement[], to: readonly SlideElem
       pairs.push({ from: a.id, to: b.id });
     }
   };
+  const goingWords = wordsBySource(going);
+  const comingWords = wordsBySource(coming);
   pairBy((a, b) => forced(b) !== undefined && forced(a) === forced(b));
   pairBy(
     (a, b) =>
       forced(a) === undefined &&
       forced(b) === undefined &&
-      a.kind === b.kind &&
-      a.name !== undefined &&
-      a.name !== '' &&
-      a.name === b.name,
+      content(a, goingWords) === content(b, comingWords),
   );
-  pairBy((a, b) => forced(a) === undefined && forced(b) === undefined && content(a) === content(b));
   return pairs;
 }
 
@@ -199,7 +217,7 @@ export function morphElement(from: SlideElement, to: SlideElement, t: number): S
 
 /** Whether a pair shows the same thing at both ends (only its place, size, turn and colours change). */
 export function morphSameContent(from: SlideElement, to: SlideElement): boolean {
-  return content(from) === content(to);
+  return content(from, NO_WORDS) === content(to, NO_WORDS);
 }
 
 /**
