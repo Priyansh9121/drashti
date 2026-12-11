@@ -170,7 +170,11 @@ for (const id of ['dhaja', 'tiranga']) {
  * (Simple Mode's words after it); LIVE's line 53 px shorter, 558. Read on this Mac, Black and White alike. Joined with
  * P6-P8's opener of the Picture in Picture window (the ↗ after its words, merged at 9667ecbe0), Picture in Picture is
  * 18 px wider: Stream sits 18 px further left, 686, and LIVE's line is 18 px shorter, 540; Screens, after them, stays at
- * 1041. Read on this Mac's joined alpha.28 head (22c914574), Black and White alike.
+ * 1041. Read on this Mac's joined alpha.28 head (22c914574), Black and White alike. alpha.28 (owner-left, the owner's
+ * look of 11 Dec: the small diya before "Drashti" gone, "Both of those") made the name "Drashti" alone, 61 px (95 with
+ * the diya's 24 px and its 10 px gap). With that room દૃષ્ટિ shows after it at 1280 again (top-bar.ts: from 1280, 1312
+ * before), so LIVE's line starts 8 px further right, 135, and ends where it did, 532 long. Read on this Mac at
+ * 2febdac98 (preci1), Black and White alike; Stream and Screens as they were.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   // alpha.28: Black's neutrals are Signature 3's maroon-black (the owner, 11 Dec ~16:1x, after the before/after pictures:
@@ -179,10 +183,10 @@ const AT_9ED5D00: Record<string, unknown> = {
   // chosen row and every place are as they were.
   black: {
     header: ['rgb(25, 15, 18)', 'rgb(247, 238, 238)', 'rgb(59, 39, 45)', [0, 0, 1280, 48]],
-    name: ['rgb(247, 238, 238)', [16, 12, 95, 24]],
+    name: ['rgb(247, 238, 238)', [16, 12, 61, 24]],
     stream: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
     screens: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(247, 238, 238)', [127, 13, 540, 21]],
+    live: ['rgb(247, 238, 238)', [135, 13, 532, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(49, 30, 36)'],
     heading: ['rgb(220, 203, 205)'],
@@ -192,25 +196,27 @@ const AT_9ED5D00: Record<string, unknown> = {
     // is 296 px wide in the column's 300. alpha.28 (Design A) moved it on purpose, in Depth as chosen here: P1
     // (2999e6865) took Depth's 4 px inset away (full-bleed columns, --depth-gap 0), and P3 (814c4c690) made the
     // playlists 316 wide with their last 24 px empty (pr-6) for the divider's target, so the section is 292 px wide
-    // from the window's edge, right under the top bar, 603 px tall.
-    under: [0, 48, 292, 603],
+    // from the window's edge, right under the top bar, 603 px tall. alpha.28 (owner-left, the owner's "the space on the
+    // left side is uneven", 11 Dec; kept in his A2, 12 Dec: "Yes, A2") starts the column's content 24 px in, as wide as
+    // the divider's reach at its end, so the section is 268 px wide from 24.
+    under: [24, 48, 268, 603],
     headingText: 'Stage screen',
   },
   // White's colours as at 9ed5d00, kept for the record only: its test reads White's own colours (WHITE.colours, the
   // light cream #f3eee3 since alpha.28), so they are exact; only its places come from here.
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
-    name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
+    name: ['rgb(17, 18, 22)', [16, 12, 61, 24]],
     stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
     screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 540, 21]],
+    live: ['rgb(17, 18, 22)', [135, 13, 532, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
     // alpha.24: no access line's strip under the top bar (the owner's QA24-ACCESS-STRIP A), as in Black; alpha.25
     // (UI1): 296 px wide, the column's last 4 px kept for the splitter's target, as in Black; alpha.28 (P1, P3): 292 px
-    // from the window's edge, no inset, as in Black.
-    under: [0, 48, 292, 603],
+    // from the window's edge, no inset, as in Black; alpha.28 (owner-left, A2): 268 px from 24, as in Black.
+    under: [24, 48, 268, 603],
     headingText: 'Stage screen',
   },
 };

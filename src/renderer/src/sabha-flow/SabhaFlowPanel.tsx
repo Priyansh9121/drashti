@@ -229,7 +229,7 @@ function OpenFlowSpace() {
           </p>
         </ConfirmDialog>
       )}
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3" data-strip="">
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-1.5" data-strip="">
         <ListOrdered size={16} aria-hidden="true" className="shrink-0 text-muted" />
         <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-bold text-heading">
           Sabha flow
@@ -281,7 +281,7 @@ function FlowBody() {
     <Notice
       tone="warning"
       compact
-      className="mx-3 mt-2"
+      className="mx-1.5 mt-2"
       data-testid="flow-problem"
       onDismiss={() => {
         useFlow.setState({ problem: null });
@@ -331,7 +331,7 @@ function FlowBody() {
     <>
       {/* The list keeps this part still; in PDF page the whole body can scroll it along with the zoom row. */}
       <div className="flex shrink-0 flex-col">
-        <div className="flex shrink-0 items-center gap-1 px-3 pt-1">
+        <div className="flex shrink-0 items-center gap-1 px-1.5 pt-1">
           <FileText size={14} aria-hidden="true" className="shrink-0 text-muted" />
           <span
             className="min-w-0 flex-1 truncate text-xs text-muted"
@@ -364,7 +364,7 @@ function FlowBody() {
           )}
         </div>
         {flow.status !== 'read' && (
-          <div className="shrink-0 px-3 pt-2">
+          <div className="shrink-0 px-1.5 pt-2">
             <FlowStatusNotice status={flow.status} tooMuchText={flow.tooMuchText === true} />
           </div>
         )}
@@ -386,7 +386,7 @@ function FlowBody() {
             items={TABS}
             value={shown}
             onChange={setView}
-            className="shrink-0 px-3 pt-1"
+            className="shrink-0 px-1.5 pt-1"
           />
         )}
       </div>
@@ -395,7 +395,7 @@ function FlowBody() {
       {choosing && <Loading label="Reading the PDF…" immediate className="shrink-0 py-1" />}
       {problemNotice}
       {note && (
-        <Notice compact className="mx-3 mt-2" data-testid="flow-note">
+        <Notice compact className="mx-1.5 mt-2" data-testid="flow-note">
           {note}
         </Notice>
       )}

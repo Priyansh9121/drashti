@@ -161,13 +161,15 @@ export function FlowReadList({
     }
   };
   return (
-    // On the space's line (alpha.27, ui-flows12): the rows' boxes, the PDF's title, Add item and the total start 12 px
-    // in, where the heading's icon, the file's name, Back and the tabs start and the playlists' rows do, and the rows'
-    // buttons end 12 px in, under Replace… and Remove (the rows' boxes had stood out 4 px either side).
+    // On the space's line (alpha.27, ui-flows12): the rows' boxes, the PDF's title, Add item and the total start 6 px
+    // in, where the heading's icon, the file's name, Back and the tabs start, and the rows' buttons end 6 px in, under
+    // Replace… and Remove (the rows' boxes had stood out 4 px either side). 6 px since alpha.28 (12 before): the left
+    // column's even 24 px start left the list 244 px at its default 316, and a row ran to a third line there; at 6 the
+    // Sabha flow's edges are 30 px, as even as the playlists' 32 (the owner's A2, 12 Dec 2026: "Yes, A2").
     <div
       ref={box}
       lang={mixed ? undefined : flow.lang}
-      className="flex flex-col gap-2 px-3 py-2"
+      className="flex flex-col gap-2 px-1.5 py-2"
       data-testid="flow-read-list"
     >
       {(flow.title !== undefined || flow.subtitle !== undefined) && (

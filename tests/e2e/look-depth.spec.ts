@@ -184,7 +184,10 @@ const depthOf = (a: Appearance, ground: string) => {
     // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
     // Their edges are the LIVE picture's: px-3, with no inset to take off since alpha.28's full-bleed columns.
     sections: ['0px 0px 8px 12px'],
-    playlistsAt: 0,
+    // The playlists start 24 px in since alpha.28 (0 before): the left column's start, as wide as its divider's reach
+    // at its end, so what it holds runs evenly to both edges, 32 px from each at its default 316 (the owner, 11 Dec
+    // 2026: "the space on the left side is uneven"; kept in his A2, 12 Dec: "Yes, A2"). Layout.tsx leftColumnStart.
+    playlistsAt: 24,
     popDirect: true,
   };
 };
