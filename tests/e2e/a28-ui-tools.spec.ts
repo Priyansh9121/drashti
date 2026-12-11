@@ -167,7 +167,10 @@ async function startTimer(app: ElectronApplication, win: Page) {
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await editorClosed(app, 'timers');
   const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
-  return () => row.getByRole('button', { name: 'Start', exact: true }).click();
+  const start = row.getByRole('button', { name: 'Start', exact: true });
+  // Complete the pointer's scroll before measuring status changes, so only starting the timer is compared.
+  await start.evaluate((button) => button.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  return () => start.click();
 }
 
 for (const size of [
