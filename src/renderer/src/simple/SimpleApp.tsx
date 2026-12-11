@@ -10,7 +10,7 @@ import { FileMenu } from '../files/FileMenu';
 import { GuidesDialog } from '../help/GuidesDialog';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
-import { ReportDialog } from '../help/ReportDialog';
+import { ReportDialog } from '../help/LazyReportDialog';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
 import { useLibrary } from '../library/library-store';
 import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';

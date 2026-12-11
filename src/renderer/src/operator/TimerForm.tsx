@@ -50,6 +50,7 @@ export function TimerForm({
   };
   const nameInput = (
     <TextInput
+      autoFocus
       aria-label="Timer name"
       className="w-full"
       value={name}

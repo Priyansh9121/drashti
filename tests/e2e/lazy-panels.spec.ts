@@ -14,7 +14,7 @@ test('rare panels open, keep the keyboard and close on their first and later vis
     await messages.focus();
     await messages.press('Enter');
     await expect(messages).toHaveAttribute('aria-expanded', 'false');
-    await expect(messages).toBeFocused();
+    await expect(win.getByTestId('tool-rail-messages')).toBeFocused();
     await selectLiveTool(win, 'messages');
     await expect(win.getByText('No messages yet', { exact: true })).toBeVisible();
 

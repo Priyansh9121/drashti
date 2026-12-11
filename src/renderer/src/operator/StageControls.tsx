@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useEngine } from '../engine/engine-store';
 import { PlacedInParent } from '../render/Placed';
-import { StageScreen } from '../render/StageScreen';
+import { Loading } from '../ui/States';
 import { askForScreens, useFirstGroupLook, useScreens } from '../screens/screens-store';
 import {
   NO_STAGE_SCREEN,
@@ -51,6 +51,10 @@ import {
   tellStageColours,
 } from './stage-colours';
 
+const StageScreen = lazy(() =>
+  import('../render/StageScreen').then((module) => ({ default: module.StageScreen })),
+);
+
 /** What the stage screens show the performers, small (also on the Stage screen's card in Screens). */
 export function StagePreview({ className = 'w-3/5' }: { className?: string }) {
   const state = useEngine((s) => s.state);
@@ -69,18 +73,24 @@ export function StagePreview({ className = 'w-3/5' }: { className?: string }) {
       aria-hidden="true"
     >
       {state && (
-        <PlacedInParent content={{ width: 1920, height: 1080 }} mode="fit" className="absolute inset-0">
-          <div className="relative h-[1080px] w-[1920px]">
-            <StageScreen
-              backgroundStill
-              state={state}
-              look={first?.look ?? DEFAULT_LIVE_GROUP_LOOK}
-              canvas={{ width: 1920, height: 1080 }}
-              hall={hall}
-              translationGroupId={translationGroupId}
-            />
-          </div>
-        </PlacedInParent>
+        <Suspense
+          fallback={
+            <Loading immediate label="Loading the stage preview…" className="absolute inset-0 text-xs" />
+          }
+        >
+          <PlacedInParent content={{ width: 1920, height: 1080 }} mode="fit" className="absolute inset-0">
+            <div className="relative h-[1080px] w-[1920px]">
+              <StageScreen
+                backgroundStill
+                state={state}
+                look={first?.look ?? DEFAULT_LIVE_GROUP_LOOK}
+                canvas={{ width: 1920, height: 1080 }}
+                hall={hall}
+                translationGroupId={translationGroupId}
+              />
+            </div>
+          </PlacedInParent>
+        </Suspense>
       )}
     </div>
   );

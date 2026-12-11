@@ -69,7 +69,7 @@ import { showGuides } from '../help/guides-store';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { showAbout } from '../help/about-store';
-import { ReportDialog } from '../help/ReportDialog';
+import { ReportDialog } from '../help/LazyReportDialog';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
 import { LiveColumn } from './LiveColumn';
@@ -86,8 +86,8 @@ import { InputOnAudience } from './InputOnAudience';
 import { NoticeArea, StatusBar } from './StatusBar';
 import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
-import { MessagesPanel } from './MessagesPanel';
-import { StageLayoutEditor } from '../stage/StageLayoutEditor';
+import { MessagesPanel } from './MessagesSection';
+import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
 import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
 import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { AudioGroup } from '../music/AudioGroup';
@@ -149,6 +149,9 @@ const firstData = holdOpening();
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
   useEffect(() => {
+    // These two answers let the operator window draw. Ask before the other startup work.
+    connectMode();
+    connectSingleKeys();
     connectEngine('says', { deferCueCleanup: true });
     connectScreens();
     // Audience and Stage (Session 50): in both modes (Simple Mode's status bar turns one on).
@@ -165,8 +168,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectSmart();
     connectSaves();
     connectPictureLooks();
-    connectSingleKeys();
-    connectMode();
     // Simple Mode Features (alpha.22): which of Pro Mode's tools Simple Mode has, and Edit's window for them.
     connectSimpleFeatures();
     // The stage message's colours chosen on this computer (alpha.22): told to the show, in either mode.
