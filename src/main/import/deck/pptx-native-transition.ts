@@ -8,6 +8,12 @@ const DIRECTIONS: Readonly<Record<string, DeckNativeTransition['direction']>> = 
   d: 'down',
 };
 
+/** A Split's line (ECMA-376 §19.7.57's orient). */
+const ORIENTS: Readonly<Record<string, DeckNativeTransition['orient']>> = {
+  vert: 'vertical',
+  horz: 'horizontal',
+};
+
 export interface NativePptxTransition {
   transition: DeckNativeTransition;
   approximate: boolean;
@@ -17,7 +23,7 @@ export interface NativePptxTransition {
  * Map the incoming PowerPoint slide's own motion, with a dissolve available after an unsupported effect is edited.
  * Exact: Drashti draws it as PowerPoint's own movie does (Push, Cover and Uncover measured against it frame by frame,
  * 13 Nov 2026; Wipe, PowerPoint's soft band, again on 14 Nov 2026, drawn the way each screen holds its frames:
- * render/transition-frame.ts). Approximate: only the closest Drashti can, so a slide using it keeps PowerPoint's video
+ * render/transition-frame.ts; Split, the same band from the middle out, against deck13's own movie, 11 Dec 2026). Approximate: only the closest Drashti can, so a slide using it keeps PowerPoint's video
  * wherever one can be made.
  */
 export function nativePptxTransition(
@@ -47,6 +53,23 @@ export function nativePptxTransition(
           approximate: false,
         };
       break;
+    case 'p:split': {
+      // ECMA-376 §19.7.57: a horizontal line, opening out, when not written.
+      const orient = ORIENTS[effect.attrs['orient'] ?? 'horz'];
+      const dir = effect.attrs['dir'] ?? 'out';
+      if (orient && (dir === 'out' || dir === 'in'))
+        return {
+          transition: {
+            kind: 'wipe',
+            deckEffect: 'split',
+            durationMs,
+            orient,
+            ...(dir === 'in' ? { inward: true as const } : {}),
+          },
+          approximate: false,
+        };
+      break;
+    }
     case 'p:zoom':
     case 'p14:zoom':
       if (effect.attrs['dir'] === undefined || effect.attrs['dir'] === 'in')
