@@ -650,6 +650,24 @@ export function lookApart(a: Appearance, b: Appearance): number {
   return sum / LOOK_PLACES.length;
 }
 
+/**
+ * The colour combos' places (alpha.28; the owner's “Yes, allow both”, 12 Dec, to the sheets' “on their coloured
+ * places”): a combo keeps Black's or White's own ground, so beside any look of its base it is measured on the five
+ * places it colours: both ends of the header, the next thing to do, the marks and the headings. Every two
+ * appearances with no combo between them keep all fourteen places.
+ */
+const COLOURED_PLACES = [7, 8, 11, 12, 13].flatMap((i) => LOOK_PLACES[i] ?? []);
+
+/** How far apart two appearances look on their coloured places (a colour combo's measure; see COLOURED_PLACES). */
+export function lookApartColoured(a: Appearance, b: Appearance): number {
+  let sum = 0;
+  for (const place of COLOURED_PLACES) {
+    const [x, y] = [oklab(place(a)), oklab(place(b))];
+    sum += 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+  }
+  return sum / COLOURED_PLACES.length;
+}
+
 /*
  * A live look's touch over the header (Session 60): a drift's far end, a glow, petals, puffs, rain, kites or clouds
  * draw over the header's colour, under its words and controls, so the header's rules are measured on the touch's

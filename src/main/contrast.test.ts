@@ -8,6 +8,7 @@ import {
   BUILT_IN,
   builtIn,
   COLOUR_TOKENS,
+  COMBO_FAMILY,
   COMFORT_DARK_STATES,
   DARK_STATES,
   DECORATION_TOKENS,
@@ -15,6 +16,7 @@ import {
   APPEARANCE_FAMILIES,
   familyOf,
   LIGHT_FAMILY_SIGNALS,
+  onOwnGround,
   plainDecoration,
   WHITE,
   withAmberFallback,
@@ -28,6 +30,7 @@ import {
   hueCount,
   HUES,
   lookApart,
+  lookApartColoured,
   LOOKS_APART,
   measureContrast,
   measureDistances,
@@ -154,9 +157,8 @@ describe('every built-in appearance’s contrast (docs/design.md §2)', () => {
   });
 });
 
-/** Black and White, and every other appearance (the colourful ones). */
-const PLAIN = new Set([BLACK.id, WHITE.id]);
-const COLOURFUL = BUILT_IN.filter((a) => !PLAIN.has(a.id));
+/** Every appearance but Black, White and their colour combos (alpha.28): the colourful ones. */
+const COLOURFUL = BUILT_IN.filter((a) => !onOwnGround(a));
 /** alpha.8's colourful ones (Session 44 reworked them). */
 const ALPHA_8 = [
   'dhaja',
@@ -268,6 +270,15 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     expect(BUILT_IN.map((a) => a.name)).toEqual([
       'Black',
       'White',
+      // White's colour combos (alpha.28).
+      'Sinhasan',
+      'Mayur',
+      'Galgota',
+      'Parijat',
+      'Diya',
+      'Gulab',
+      'Jambu',
+      'Sindoor',
       'Dhaja',
       'Tiranga',
       'Sandhya',
@@ -443,7 +454,7 @@ describe('real colour (Session 44): four hues at least, in every place', () => {
     (_name, a) => {
       const tints = a.tints ?? { left: null, middle: null, right: null, bar: null };
       expect(a.zones).toEqual(zonesOf(a.colours, a.base === 'dark', tints));
-      expect(PLAIN.has(a.id), 'tinted zones but Black and White').toBe(a.tints === undefined);
+      expect(onOwnGround(a), 'tinted zones but on Black’s or White’s own ground').toBe(a.tints === undefined);
     },
   );
 });
@@ -561,12 +572,14 @@ describe('colour difference (CIEDE2000)', () => {
 });
 
 describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)', () => {
-  it.each(BUILT_IN.filter((a) => a.id !== BLACK.id).map((a) => [a.name, a] as const))(
+  // Black and its colour combos keep Black's own ground (alpha.28).
+  it.each(BUILT_IN.filter((a) => !(onOwnGround(a) && a.base === 'dark')).map((a) => [a.name, a] as const))(
     '%s: every panel a deep tint, soft paper or White’s one exact ground (a light cream since alpha.28), and the words on it at 10–13:1',
     (_name, a) => {
       const panels = [a.colours.panel, ...ZONES.map((z) => a.zones[z].panel)];
       const white = luminance(WHITE.colours.panel);
-      const [lo, hi] = a.id === WHITE.id ? [white, white] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
+      // White and its colour combos: White's one exact ground.
+      const [lo, hi] = onOwnGround(a) ? [white, white] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
       if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#f3eee3');
       for (const p of panels) {
         expect(luminance(p), `${a.name} panel ${p}`).toBeGreaterThanOrEqual(lo);
@@ -578,10 +591,11 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     },
   );
 
-  it('LIVE’s frame and lit dots: the lighter red on every comfortable dark appearance, LIVE’s own on Black and the light ones; the LIVE label always LIVE’s own red', () => {
+  it('LIVE’s frame and lit dots: the lighter red on every comfortable dark appearance, LIVE’s own on Black’s own ground and the light ones; the LIVE label always LIVE’s own red', () => {
     for (const a of BUILT_IN) {
       expect(a.colours.live, a.name).toBe('#d42a31');
-      const lighter = a.base === 'dark' && a.id !== BLACK.id;
+      // Black's colour combos keep Black's ground, where LIVE's own red reads (alpha.28).
+      const lighter = a.base === 'dark' && !onOwnGround(a);
       expect(a.colours['live-edge'], a.name).toBe(
         lighter ? COMFORT_DARK_STATES['live-edge'] : a.colours.live,
       );
@@ -589,13 +603,16 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     expect(COMFORT_DARK_STATES['live-edge']).toBe('#ff5a60');
   });
 
-  it(`no two alike: every two appearances of a base at least ${String(LOOKS_APART)} apart (OKLab, fourteen places)`, () => {
+  it(`no two alike: every two appearances of a base at least ${String(LOOKS_APART)} apart (OKLab, fourteen places; a colour combo, its five coloured places)`, () => {
     const close: string[] = [];
     let least = { apart: Infinity, pair: '' };
     for (const [i, a] of BUILT_IN.entries())
       for (const b of BUILT_IN.slice(i + 1)) {
         if (a.base !== b.base) continue;
-        const apart = lookApart(a, b);
+        // The owner's “Yes, allow both” (alpha.28, 12 Dec): a colour combo keeps its base's ground, so beside any
+        // look of its base it is measured on the places it colours (rules.ts, lookApartColoured).
+        const combo = familyOf(a) === COMBO_FAMILY || familyOf(b) === COMBO_FAMILY;
+        const apart = combo ? lookApartColoured(a, b) : lookApart(a, b);
         if (apart < least.apart) least = { apart, pair: `${a.name} and ${b.name}` };
         if (apart < LOOKS_APART) close.push(`${a.name} and ${b.name}: ${truncate(apart, 1)}`);
       }

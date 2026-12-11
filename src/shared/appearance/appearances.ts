@@ -1,6 +1,7 @@
 import type { Tints, ZoneColours, Zones } from './zones';
 import { plainZones } from './zones';
 import { PROFESSIONAL_APPEARANCES } from './professional';
+import { COMBOS } from './combos';
 import { AMBER_FALLBACK, type Recoloured } from './signals';
 
 /*
@@ -130,6 +131,7 @@ export type AppearanceBase = 'dark' | 'light';
  */
 export const APPEARANCE_FAMILIES = [
   'Plain',
+  'Colour combos',
   'Flags',
   'Dusk',
   'Festivals',
@@ -141,6 +143,8 @@ export const APPEARANCE_FAMILIES = [
 ] as const;
 export type AppearanceFamily = (typeof APPEARANCE_FAMILIES)[number];
 export const OWN_FAMILY = 'Your own';
+/** White's and Black's colour combos (alpha.28, combos.ts): their own colours on White's or Black's own ground. */
+export const COMBO_FAMILY: AppearanceFamily = 'Colour combos';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3) and his motion safety rule): only in the
@@ -207,6 +211,14 @@ export interface Appearance {
 
 /** The family an appearance is shown in. */
 export const familyOf = (a: Appearance): AppearanceFamily | typeof OWN_FAMILY => a.family ?? OWN_FAMILY;
+
+/**
+ * Drawn on Black's or White's own ground: Black, White and their colour combos (alpha.28, combos.ts). Their window,
+ * panels, zones, words and states are their base's exactly (no tinted zones, no band), so rows, hovers and presses
+ * paint as Black's and White's do, and they are measured as Black and White are.
+ */
+export const onOwnGround = (a: Appearance): boolean => OWN_GROUND.has(a.id);
+const OWN_GROUND: ReadonlySet<string> = new Set(['black', 'white', ...COMBOS.map((a) => a.id)]);
 
 /**
  * The decoration of an appearance with no colours of its own there (Black and White): exactly what the window
@@ -512,6 +524,8 @@ const zone = (
 const AS_WRITTEN: readonly Appearance[] = [
   BLACK,
   WHITE,
+  // The colour combos (alpha.28): White's and Black's own colour combinations, after them.
+  ...COMBOS,
   /**
    * Dhaja (Flags): the mandir flag's red and white stripes and the logo's gold, colours only; red kept in the
    * header and the band, so Next is white. Dark, at the twilight level.
