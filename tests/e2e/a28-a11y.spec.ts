@@ -249,10 +249,18 @@ for (const family of APPEARANCE_FAMILIES) {
             };
             const style = getComputedStyle(el);
             const dot = el.querySelector('[class~="bg-live-edge"]');
+            const under = [];
+            for (
+              let parent = el.parentElement;
+              parent && !parent.matches('[data-header]');
+              parent = parent.parentElement
+            )
+              under.push(read(getComputedStyle(parent).backgroundColor));
             return {
               fg: read(style.color),
               bg: read(style.backgroundColor),
               mark: dot ? read(getComputedStyle(dot).backgroundColor) : null,
+              under,
             };
           });
           for (const behind of [
@@ -260,13 +268,18 @@ for (const family of APPEARANCE_FAMILIES) {
             appearance.decoration['header-2'],
             ...(appearance.moving?.touch ? [appearance.moving.touch] : []),
           ]) {
+            const ground = colours.under.reduceRight(
+              (base, fill) => over(fill.hex, fill.alpha, base),
+              behind,
+            );
+            const fill = over(colours.bg.hex, colours.bg.alpha, ground);
             expect(
-              contrastRatio(colours.fg.hex, over(colours.bg.hex, colours.bg.alpha, behind)),
+              contrastRatio(colours.fg.hex, fill),
               `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP words on ${behind}`,
             ).toBeGreaterThanOrEqual(4.5);
             expect(colours.mark, 'the lit state has its mark').not.toBeNull();
             expect(
-              contrastRatio(colours.mark?.hex ?? '#000000', over(colours.bg.hex, colours.bg.alpha, behind)),
+              contrastRatio(colours.mark?.hex ?? '#000000', fill),
               `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP mark on ${behind}`,
             ).toBeGreaterThanOrEqual(3);
           }
