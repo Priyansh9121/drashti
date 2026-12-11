@@ -85,6 +85,19 @@ export const iconClass = (button: IconAloneButton, crowded: boolean): string =>
   `${GROUP_BUTTON} ${BELOW[button][crowded ? 'crowded' : 'quiet'].icon}`;
 
 /**
+ * The Gujarati name beside "Drashti" (alpha.28, Signature 3: ui/Mark.tsx's WordMark): decoration, so it gives way
+ * before any button gives up its words. It is shown from the first 16 px step from which the bar fits with it and
+ * with every button's words at every wider width, Phones off and on (top-bar.test.ts works it out; it takes 42 px, a
+ * 10 px gap and 31.7 px with its rule, measured with the bundled fonts). With P6 Design A's spacing and Picture in
+ * Picture's ↗ joined (alpha.28, HANDOVER-topbar §4): 1312 and 1520 (on its own branch, 1344 and 1552).
+ */
+export const WORDMARK_FROM = { quiet: 1312, crowded: 1520 } as const;
+
+/** The Gujarati name: hidden below its width. */
+export const wordmarkClass = (crowded: boolean): string =>
+  crowded ? 'max-[1520px]:hidden' : 'max-[1312px]:hidden';
+
+/**
  * Narrower still, below 1280 px with Phones on (Session 51, S2-3's review, kept): the network's badge says its count
  * alone beside its icon. (The ? beside Stream and Phones went too until alpha.27, when they left the top bar for their
  * panels' headers at every width.)

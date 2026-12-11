@@ -7,7 +7,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
 - LIVE: 420 px wide from 1400 px windows (380 below) until resized; a wider Next, with Space; Up next says Nothing next · Choose a row; Oops beside LIVE. Each tool's button shows its status; the open one has a bar.
-- Top bar: every button says its words from 1280 px, Simple Mode too.
+- Top bar: every button says its words from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti when wide enough, maroon behind a thin gold line where clear.
 - Picture in Picture ↗ (top bar) opens its window: what goes small, where, how big; Go live, Go off; lit red while up. Layouts: Slides big, Side by side, Speaker big, or yours (Edit layouts…); Swap. A corner box moves clear of messages.
 - Messages and Timers open on the side, like Lower Thirds; New and Edit open a small window that closes on Save.
 - Lower Thirds: 22 new templates (Standard, Pro, Max), each with its own way in and out; Max adds Blender light on a graphics chip (Pro elsewhere). Style › Logo adds your picture.

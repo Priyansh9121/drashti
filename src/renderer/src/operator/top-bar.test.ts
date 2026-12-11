@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NetworkStatus } from '../../../shared/network';
+import { GUJARATI_NAME } from '../../../shared/appearance/wordmark';
 import { endWindow, freshWindow } from '../help/fresh-window';
 import {
   COMPACT_HEADER_GAP,
@@ -9,6 +10,8 @@ import {
   iconClass,
   MAY_SHOW_ICON_ALONE,
   type IconAloneButton,
+  WORDMARK_FROM,
+  wordmarkClass,
   WORDS_FROM,
   WORDS_IF_NARROWER,
   wordsClass,
@@ -62,6 +65,12 @@ const PX = {
   switches: 103 + 2 + 82,
   /** A hairline between the group's parts. */
   divider: 1,
+  /**
+   * The Gujarati name after "Drashti" (alpha.28, Signature 3): a 10 px gap, then 31.7 px with its 10 px padding and
+   * 1 px rule (દૃષ્ટિ at 14 px in Noto Sans Gujarati 400, measured in Electron with the bundled fonts), rounded up with
+   * a pixel to spare.
+   */
+  wordmark: 43,
   /** The gap between the group's parts. */
   gap: 2,
   /** The group's edge and the room inside it. */
@@ -90,12 +99,21 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
   return parts.reduce((a, b) => a + b, 0) + PX.gap * (parts.length - 1) + PX.edge;
 }
 
+/** Whether the Gujarati name is shown at this width. */
+const named = (width: number, crowded: boolean) => width >= WORDMARK_FROM[crowded ? 'crowded' : 'quiet'];
+
 /** How wide the whole bar must be at this width, on air (the longest), with LIVE and at least PX.line of its line. */
-function need(width: number, crowded: boolean, force?: IconAloneButton): number {
+function need(
+  width: number,
+  crowded: boolean,
+  force?: IconAloneButton,
+  name = named(width, crowded),
+): number {
   const network = crowded ? (width < 1280 ? PX.network.compact : PX.network.full) : 0;
   const frame = crowded && width < 1280 ? PX.compactFrame : PX.frame;
   return (
     frame +
+    (name ? PX.wordmark : 0) +
     PX.onAir +
     network +
     PX.live +
@@ -155,6 +173,25 @@ describe('the top bar’s words', () => {
     for (const { crowded, words } of MODES)
       for (let width = 1024; width <= 1920; width++)
         expect(need(width, crowded), `${words} at ${String(width)} px`).toBeLessThanOrEqual(width);
+  });
+
+  it('the Gujarati name (alpha.28, Signature 3) is shown only where the bar fits with it and every button’s words from there on, from the first such 16 px step, never later; and before any button gives up its words', () => {
+    for (const { crowded, words } of MODES) {
+      const from = WORDMARK_FROM[crowded ? 'crowded' : 'quiet'];
+      expect(wordmarkClass(crowded)).toBe(`max-[${String(from)}px]:hidden`);
+      expect(from % 16, words).toBe(0);
+      for (let width = from; width <= 1920; width++)
+        expect(
+          need(width, crowded, undefined, true),
+          `${words} at ${String(width)} px, with it`,
+        ).toBeLessThanOrEqual(width);
+      const earlier: number[] = [];
+      for (let width = from - 16; width <= 1920; width++)
+        if (need(width, crowded, undefined, true) > width) earlier.push(width);
+      expect(earlier.length, `${words}: 16 px earlier it would not fit somewhere`).toBeGreaterThan(0);
+      for (const b of MAY_SHOW_ICON_ALONE)
+        expect(from, `${words}: ${b}`).toBeGreaterThanOrEqual(WORDS_FROM[b][crowded ? 'crowded' : 'quiet']);
+    }
   });
 
   it('and each button’s words come back at the first 16 px step where they fit, never later', () => {
@@ -232,6 +269,28 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
       for (const b of worded) expect(b, words).toContain(GROUP_BUTTON);
       // Audience and Stage have it as Button's sm size, not from here.
       for (const b of switches) expect(b, words).not.toContain(GROUP_BUTTON);
+    }
+  });
+
+  it('the Gujarati name follows the heading “Drashti”, outside it, hidden from screen readers, and gives way where top-bar.ts says (alpha.28, Signature 3)', async () => {
+    for (const { crowded, words } of MODES) {
+      const { bar } = await topBar(false, crowded);
+      const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/u.exec(bar);
+      // The heading still reads "Drashti" alone (appearance-drawing.spec.ts reads its text).
+      expect(heading?.[1]?.replace(/<[^>]*>/gu, ''), words).toBe('Drashti');
+      const span = /<span\b[^>]*data-wordmark=""[^>]*>([^<]*)<\/span>/u.exec(bar);
+      expect(span?.[1], words).toBe(GUJARATI_NAME);
+      expect(span?.index, words).toBeGreaterThan(
+        (heading?.index ?? Infinity) + (heading?.[0].length ?? 0) - 1,
+      );
+      // Straight after the heading, in its group, 10 px on: the room top-bar.ts measured.
+      expect(bar.slice((heading?.index ?? 0) + (heading?.[0].length ?? 0), span?.index), words).toBe('');
+      expect(bar.slice(0, heading?.index), words).toMatch(
+        /<div class="flex shrink-0 items-center gap-2\.5">$/u,
+      );
+      expect(span?.[0], words).toContain('aria-hidden="true"');
+      expect(span?.[0], words).toContain('lang="gu"');
+      expect(span?.[0], words).toContain(wordmarkClass(crowded));
     }
   });
 

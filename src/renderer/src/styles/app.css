@@ -217,6 +217,9 @@
   --zone-bar-field: #82828d;
   --header-image: none;
   --strip-image: none;
+  /* The Gujarati name in the top bar (alpha.28, Signature 3: wordmark.ts): Black's, maroon behind a gold rule. */
+  --wordmark: #cf6a77;
+  --wordmark-rule: #c2a26c;
 
   /*
    * Motion (Session 26g, "Rising", from the design lab's table): every duration, delay,
