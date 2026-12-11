@@ -21,6 +21,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { drawPicture, engineState, goLive, makeSlides, plain } from './placeholder-slides';
+import { smallestContent, sizeWindow } from './fit-sweep';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
 /*
@@ -36,6 +37,11 @@ import { cutOff, sizeOperatorWindow } from './window-size';
  * bottom strip has no Picture in Picture (alpha.27's answer 3 had them all open the panel); the practice show has no
  * panel and they open the dialog, where nothing that reaches the hall can be pressed (review9, rc4/rc5). Simple Mode
  * keeps its section and dialog.
+ * Since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture from right side. only keep on top."; it replaced
+ * his "Keep both for 28") Pro Mode has no Picture in Picture tool, so no panel: each test that drove the panel drives
+ * the window the top bar opens instead, with the same checks on the engine, the hall and the window's own controls
+ * (HANDOVER-owner-pipspecs.md maps each one). The panel's tests with no window equivalent (its first-time hint, and
+ * LIVE standing over the panel in its column) are kept as they were, for the owner (the lead, 11 Dec 19:0x).
  * Chromium's fake camera (DRASHTI_TEST_FAKE_DEVICES), placeholder names and generated pictures only. Quiet: the hall's
  * screen as a window.
  */
@@ -264,6 +270,74 @@ function pipWindows(app: ElectronApplication): Page[] {
 }
 
 /**
+ * The Picture in Picture window's words (alpha.28 P8, pip/pip-window.ts; test-owned: never read from the product). Since
+ * the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture from right side. only keep on top."; it replaced his
+ * "Keep both for 28") the window, from the top bar, does every job the panel beside LIVE did: these tests drive it there.
+ */
+const WINDOW = {
+  name: 'Picture in Picture window',
+  nothing: 'Nothing small on the screens',
+  goLive: 'Go live in Picture in Picture',
+  isLive: 'Live in Picture in Picture',
+  instead: 'Put this in instead',
+  goOff: 'Go off',
+  swap: 'Swap big and small',
+  more: 'Border and motion…',
+  notYet: 'Nothing reaches the screens until you press Go live.',
+  waits: 'What is on the screens stays until you press Put this in instead.',
+  offLine: 'Go off takes only the box off: the picture, background and sound stay.',
+  chooseFirst: 'Choose what to show small first.',
+  noCamera:
+    'No camera yet: add one in Drashti’s main window (Media, Video inputs), or choose a picture or video.',
+  noMedia: 'No pictures or videos yet: import some in the Library first.',
+} as const;
+
+/** The window's parts, by its own test ids (pip/PipWindow.tsx, pip/PipLayoutSlot.tsx). */
+function windowParts(pip: Page) {
+  const kinds = pip.getByRole('radiogroup', { name: 'What to show small', exact: true });
+  return {
+    main: pip.getByRole('main', { name: WINDOW.name, exact: true }),
+    state: pip.getByTestId('pip-window-state'),
+    kinds,
+    kind: (name: (typeof TILES)[number]) => kinds.getByRole('radio', { name, exact: true }),
+    camera: pip.getByTestId('pip-window-input'),
+    picture: pip.getByTestId('pip-window-media'),
+    goLive: pip.getByTestId('pip-window-go-live'),
+    goOff: pip.getByTestId('pip-window-go-off'),
+    line: pip.getByTestId('pip-window-line'),
+    swap: pip.getByTestId('pip-window-swap'),
+    more: pip.getByTestId('pip-window-more'),
+    look: pip.getByTestId('pip-window-look'),
+    corner: (c: Corner) => pip.getByTestId(`pip-window-corner-${c}`),
+    size: (s: Size) => pip.getByTestId(`pip-window-size-${s}`),
+  };
+}
+
+/** The top bar's Picture in Picture pressed: its one window (opened, or brought forward), nothing over LIVE. */
+async function openWindow(app: ElectronApplication, win: Page): Promise<Page> {
+  const opening = pipWindows(app).length === 0 ? app.waitForEvent('window') : null;
+  await win.getByTestId('open-pip').click();
+  if (opening) await (await opening).waitForURL(/pip\.html/u);
+  await expect.poll(() => pipWindows(app).length, { message: 'one Picture in Picture window' }).toBe(1);
+  const pip = pipWindows(app)[0];
+  if (!pip) throw new Error('No Picture in Picture window');
+  await expect(windowParts(pip).main).toBeVisible();
+  await expect(win.getByTestId('pip-dialog'), 'no dialog over LIVE').toHaveCount(0);
+  await expect(win.locator('[aria-modal="true"]'), 'nothing modal over LIVE').toHaveCount(0);
+  return pip;
+}
+
+/** The window closed as its own close button does (the window's, not the page's). */
+async function closeWindow(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('/pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => pipWindows(app).length).toBe(0);
+}
+
+/**
  * `part` wholly seen where it is now, with nothing scrolled by the test: no part of its box cut off by the window or by
  * any box around it that clips (window-size.ts cutOff). Polled, as the tool's opening may still be settling.
  */
@@ -336,11 +410,14 @@ const choiceLook = (choice: Locator) =>
     ].join(' ');
   });
 
-/** Where the keyboard is, if inside the panel: its name, and whether it shows the keyboard's ring. */
-function focusInPanel(win: Page) {
-  return win.evaluate(() => {
+/**
+ * Where the keyboard is, if inside Picture in Picture's window (its page's main; the panel's until the owner's "only keep
+ * on top"): its name, and whether it shows the keyboard's ring.
+ */
+function focusInPanel(pip: Page) {
+  return pip.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
-    const panel = document.querySelector('[data-testid="pip-panel"]');
+    const panel = document.querySelector('main[aria-label="Picture in Picture window"]');
     if (!el || !panel?.contains(el) || el === panel) return null;
     const s = getComputedStyle(el);
     const outline = s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0;
@@ -354,18 +431,18 @@ function focusInPanel(win: Page) {
 }
 
 /**
- * The panel's Tab stops from its first to its last, by the keyboard alone: back with Shift+Tab until the focus leaves
- * the panel, then forward with Tab until it leaves it again. Each stop's name and whether it showed its ring.
+ * The window's Tab stops from its first to its last, by the keyboard alone: back with Shift+Tab until the focus leaves
+ * it, then forward with Tab until it leaves it again. Each stop's name and whether it showed its ring.
  */
-async function tabStops(win: Page): Promise<{ name: string; id: string; ring: boolean }[]> {
-  for (let i = 0; i < 30 && (await focusInPanel(win)) !== null; i++) await win.keyboard.press('Shift+Tab');
-  await win.keyboard.press('Tab');
+async function tabStops(pip: Page): Promise<{ name: string; id: string; ring: boolean }[]> {
+  for (let i = 0; i < 30 && (await focusInPanel(pip)) !== null; i++) await pip.keyboard.press('Shift+Tab');
+  await pip.keyboard.press('Tab');
   const stops: { name: string; id: string; ring: boolean }[] = [];
   for (let i = 0; i < 30; i++) {
-    const at = await focusInPanel(win);
+    const at = await focusInPanel(pip);
     if (!at) break;
     stops.push(at);
-    await win.keyboard.press('Tab');
+    await pip.keyboard.press('Tab');
   }
   return stops;
 }
@@ -374,7 +451,7 @@ async function tabStops(win: Page): Promise<{ name: string; id: string; ring: bo
 const ordered = (stops: readonly { id: string }[], expected: readonly string[]) =>
   stops.map((s) => s.id).filter((id) => expected.includes(id));
 
-test('the newcomer: the rail’s tool opens the panel beside LIVE on the camera; one press puts it bottom right, Medium on the hall; a corner and a size move it at once; Swap big and small; Take off from the panel and from LIVE’s line; the top bar lit while it is up', async () => {
+test('the newcomer: the top bar opens Picture in Picture’s own window on the camera; one press puts it bottom right, Medium on the hall; a corner and a size move it at once; Swap big and small; Go off from the window and Take off from LIVE’s line; the top bar lit while it is up', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -384,39 +461,38 @@ test('the newcomer: the rail’s tool opens the panel beside LIVE on the camera;
   const hall = await hallScreen(app, win);
   expect(await pipNow(win)).toBeNull();
 
-  // 1. The rail's Picture in Picture: the panel, beside LIVE, nothing over it.
-  await openFromRail(win);
-  const p = parts(win);
+  // 1. The top bar's Picture in Picture: its own window (the rail's tool opened the panel beside LIVE until the owner's
+  // "only keep on top", 11 Dec 2026), nothing over LIVE.
+  const pip = await openWindow(app, win);
+  const w = windowParts(pip);
   await expect(win.getByTestId('live-preview')).toBeVisible();
 
-  // 2. Camera chosen by itself (the one camera named), never The slides; one tab stop, the tiles in plain words.
-  await expect(p.tiles.getByRole('radio')).toHaveCount(3);
+  // 2. Camera chosen by itself (the one camera named), never The slides; one tab stop, the choices in plain words.
+  await expect(w.kinds.getByRole('radio')).toHaveCount(3);
   for (const [i, name] of TILES.entries())
-    await expect(p.tiles.getByRole('radio').nth(i), `tile ${String(i + 1)}`).toHaveAccessibleName(
+    await expect(w.kinds.getByRole('radio').nth(i), `choice ${String(i + 1)}`).toHaveAccessibleName(
       new RegExp(`^${name}`, 'u'),
     );
-  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.tile('The slides')).toHaveAttribute('aria-checked', 'false');
-  await expect(p.camera).toHaveValue(inputId);
-  await expect(p.camera.locator('option:checked')).toHaveText('Placeholder camera');
-  await expect(p.show).toHaveText(WORDS.show);
-  await expect(p.show).toBeEnabled();
-  // A first time: the line says what to do, with Got it (alpha.27 A: the hint folded into the line).
-  await expect(p.status).toHaveText(WORDS.hint);
-  await expect(p.now).toHaveCount(0);
-  await expect(p.takeOff).toHaveCount(0);
+  await expect(w.kind('Camera')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.kind('The slides')).toHaveAttribute('aria-checked', 'false');
+  await expect(w.camera).toHaveValue(inputId);
+  await expect(w.camera.locator('option:checked')).toHaveText('Placeholder camera');
+  await expect(w.goLive).toHaveText(WINDOW.goLive);
+  await expect(w.goLive).toBeEnabled();
+  // The line under it says what the button does (the panel's first-time hint has no window equivalent: listed in
+  // HANDOVER-owner-pipspecs.md for the owner).
+  await expect(w.line).toHaveText(WINDOW.notYet);
+  await expect(w.state).toContainText(WINDOW.nothing);
+  await expect(w.goOff).toBeDisabled();
+  await expect(w.swap).toBeDisabled();
   // Nothing reaches the hall before the button.
   expect(await pipNow(win)).toBeNull();
   expect(await hallBox(hall)).toBeNull();
-  await settled(win);
-  await expectNoSeriousA11yIssues(
-    win,
-    'the Picture in Picture panel, nothing up',
-    '[data-testid="pip-panel"]',
-  );
+  await settled(pip);
+  await expectNoSeriousA11yIssues(pip, 'Picture in Picture’s window, nothing up');
 
   // 3. One press: the camera on the hall at the bottom right, Medium.
-  await p.show.click();
+  await w.goLive.click();
   await expect
     .poll(async () => (await pipNow(win))?.source ?? null)
     .toMatchObject({ kind: 'input', inputId, name: 'Placeholder camera' });
@@ -432,39 +508,41 @@ test('the newcomer: the rail’s tool opens the panel beside LIVE on the camera;
     hall.locator('[data-testid="pip-box"] [data-pip-picture="input"]'),
     'the camera itself, live',
   ).toHaveAttribute('data-input-state', 'live', { timeout: 15_000 });
-  // The panel stays open, says so in red at its top, and LIVE shows the box above it.
-  await expect(p.panel).toBeVisible();
-  await expect(p.now).toContainText(WORDS.onNow);
-  await expect(p.nowLine).toHaveText('Placeholder camera · bottom right, Medium');
-  await expect(p.swap).toHaveText(WORDS.swapShown);
-  await expect(p.swap).toHaveAccessibleName(WORDS.swap);
-  await expect(p.takeOff).toHaveText(WORDS.takeOff);
-  await expect(p.takeOff).toHaveAccessibleName(WORDS.takeOffName);
-  await expect(p.swap, 'the keyboard goes on to Swap as the button goes').toBeFocused();
-  await expect(p.show, 'nothing new to put in: no button').toHaveCount(0);
-  await expect(p.status, 'and no line: On the screens now says it').toHaveCount(0);
+  // The window stays open and says so in red at its top (LIVE, what, where, how big); LIVE shows the box.
+  await expect(w.main).toBeVisible();
+  await expect(w.state).toHaveAttribute('data-live', 'true');
+  await expect(w.state).toContainText('LIVE');
+  await expect(w.state).toContainText('Placeholder camera · bottom right, Medium');
+  await expect(w.swap).toHaveText(WINDOW.swap);
+  await expect(w.swap).toBeEnabled();
+  await expect(w.goOff).toHaveText(WINDOW.goOff);
+  await expect(w.goOff).toBeEnabled();
+  // Nothing new to put in: the big button says it is live and cannot be pressed; its line says what Go off does.
+  await expect(w.goLive).toHaveText(WINDOW.isLive);
+  await expect(w.goLive).toHaveAttribute('aria-disabled', 'true');
+  await expect(w.line).toHaveText(WINDOW.offLine);
   await expect(win.getByTestId('live-preview').getByTestId('pip-box')).toHaveCount(1);
-  // The top bar's Picture in Picture lit while it is up (alpha.28 P6; the bottom strip's was until P7), its name the same.
+  // The top bar's Picture in Picture lit while it is up (alpha.28 P6), its name the same.
   const topBar = win.getByTestId('open-pip');
   await expect(topBar).toHaveAttribute('data-live', 'true');
   await expect(topBar).toHaveAccessibleName('Picture in Picture');
-  await expect(p.corner('bottom-right')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.size('medium')).toHaveAttribute('aria-checked', 'true');
-  await settled(win);
-  await expectNoSeriousA11yIssues(win, 'the Picture in Picture panel, a box up', '[data-testid="pip-panel"]');
+  await expect(w.corner('bottom-right')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.size('medium')).toHaveAttribute('aria-checked', 'true');
+  await settled(pip);
+  await expectNoSeriousA11yIssues(pip, 'Picture in Picture’s window, a box up');
 
   // 4. A corner moves it at once, on the hall.
-  await expect(p.corner('top-left')).toHaveAccessibleName(CORNER_NAMES['top-left']);
-  await p.corner('top-left').click();
+  await expect(w.corner('top-left')).toHaveAccessibleName(CORNER_NAMES['top-left']);
+  await w.corner('top-left').click();
   await expect.poll(async () => (await pipNow(win))?.place.corner ?? null).toBe('top-left');
   await expect.poll(async () => (await hallBox(hall))?.corner ?? null).toBe('top-left');
-  await expect(p.corner('top-left')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.corner('bottom-right')).toHaveAttribute('aria-checked', 'false');
-  await expect(p.nowLine).toHaveText('Placeholder camera · top left, Medium');
+  await expect(w.corner('top-left')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.corner('bottom-right')).toHaveAttribute('aria-checked', 'false');
+  await expect(w.state).toContainText('Placeholder camera · top left, Medium');
 
   // 5. A size changes it at once, on the hall.
-  await expect(p.size('large')).toHaveAccessibleName(new RegExp(`^${SIZE_NAMES.large}`, 'u'));
-  await p.size('large').click();
+  await expect(w.size('large')).toHaveAccessibleName(new RegExp(`^${SIZE_NAMES.large}`, 'u'));
+  await w.size('large').click();
   await expect.poll(async () => (await pipNow(win))?.place.size ?? null).toBe('large');
   await expect.poll(async () => (await hallBox(hall))?.size ?? null).toBe('large');
   await expect
@@ -473,39 +551,40 @@ test('the newcomer: the rail’s tool opens the panel beside LIVE on the camera;
       return moved ? moved.rect === rectOn(moved.canvas, { corner: 'top-left', size: 'large' }) : false;
     })
     .toBe(true);
-  await expect(p.size('large')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.nowLine).toHaveText('Placeholder camera · top left, Large');
+  await expect(w.size('large')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.state).toContainText('Placeholder camera · top left, Large');
   // Still the camera: a corner or a size never changes what is in it.
   expect((await pipNow(win))?.source).toMatchObject({ kind: 'input', inputId, name: 'Placeholder camera' });
 
   // 6. Swap big and small, and back.
-  await p.swap.click();
+  await w.swap.click();
   await expect.poll(async () => (await pipNow(win))?.swapped ?? null).toBe(true);
   await expect.poll(async () => (await hallBox(hall))?.swapped ?? null).toBe('true');
-  await expect(p.nowLine).toHaveText(
+  await expect(w.state).toContainText(
     'Placeholder camera, swapped: it is big, the background is small · top left, Large',
   );
   // Back once the first swap is over by the engine's clock: one pressed while a swap still runs changes nothing
   // (Session 51, as pip.spec.ts waits).
   const swappedAt = (await pipNow(win))?.changed?.at ?? 0;
   await expect.poll(() => Date.now() - swappedAt).toBeGreaterThanOrEqual(pipSwapMs([]));
-  await p.swap.click();
+  await w.swap.click();
   await expect.poll(async () => (await pipNow(win))?.swapped ?? null).toBe(false);
 
-  // 7a. Take off, from the panel: only the box comes off; the panel stays, ready to put one up again.
-  await p.takeOff.click();
+  // 7a. Go off, from the window: only the box comes off; the window stays, ready to put one up again.
+  await w.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await expect.poll(() => hallBox(hall)).toBeNull();
   expect((await engineState(win)).layers.slide?.presentationId ?? null, 'the slide stays up').toBe(slides);
-  await expect(p.panel).toBeVisible();
-  await expect(p.now).toHaveCount(0);
-  await expect(p.show).toHaveText(WORDS.show);
-  await expect(p.status).toHaveText(WORDS.notYet);
+  await expect(w.main).toBeVisible();
+  await expect(w.state).not.toHaveAttribute('data-live', 'true');
+  await expect(w.state).toContainText(WINDOW.nothing);
+  await expect(w.goLive).toHaveText(WINDOW.goLive);
+  await expect(w.goLive).toBeEnabled();
+  await expect(w.line).toHaveText(WINDOW.notYet);
   await expect(topBar).not.toHaveAttribute('data-live', 'true');
 
-  // 7b. Up again with one press (where the library now remembers: top left, Large), then off from LIVE's line (the
-  // lit bottom strip's until alpha.28 P7).
-  await p.show.click();
+  // 7b. Up again with one press (where it was last: top left, Large), then off from LIVE's line.
+  await w.goLive.click();
   await expect
     .poll(async () => (await pipNow(win))?.place ?? null)
     .toMatchObject({ corner: 'top-left', size: 'large' });
@@ -517,13 +596,13 @@ test('the newcomer: the rail’s tool opens the panel beside LIVE on the camera;
   await expect.poll(() => pipNow(win)).toBeNull();
   await expect.poll(() => hallBox(hall)).toBeNull();
   expect((await engineState(win)).layers.slide?.presentationId ?? null, 'the slide stays up').toBe(slides);
-  await expect(p.panel, 'the panel stays open with nothing up').toBeVisible();
-  await expect(p.now).toHaveCount(0);
-  await expect(p.show).toHaveText(WORDS.show);
+  await expect(w.main, 'the window stays open with nothing up').toBeVisible();
+  await expect(w.state).toContainText(WINDOW.nothing);
+  await expect(w.goLive).toHaveText(WINDOW.goLive);
   await app.close();
 });
 
-test('Put this in instead: a new tile chosen while a box is up changes nothing on the hall until it is pressed; the last thing put in comes first next time', async () => {
+test('Put this in instead: a new choice in the window while a box is up changes nothing on the hall until it is pressed; the last thing put in comes first next time', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -531,20 +610,20 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
   await wordsUp(win);
   const inputId = await addCamera(win);
   const hall = await hallScreen(app, win);
-  await openFromRail(win);
-  const p = parts(win);
-  await p.show.click();
+  const pip = await openWindow(app, win);
+  const w = windowParts(pip);
+  await w.goLive.click();
   await expect
     .poll(async () => (await pipNow(win))?.source ?? null)
     .toMatchObject({ kind: 'input', inputId, name: 'Placeholder camera' });
 
   // The slides chosen while the camera is up: the button and its line say what will happen; the hall keeps the camera.
-  await p.tile('The slides').click();
-  await expect(p.tile('The slides')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.show).toHaveText(WORDS.instead);
-  await expect(p.show).toBeEnabled();
-  await expect(p.status).toHaveText(WORDS.waits);
-  await expect(p.nowLine).toHaveText('Placeholder camera · bottom right, Medium');
+  await w.kind('The slides').click();
+  await expect(w.kind('The slides')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.goLive).toHaveText(WINDOW.instead);
+  await expect(w.goLive).toBeEnabled();
+  await expect(w.line).toHaveText(WINDOW.waits);
+  await expect(w.state).toContainText('Placeholder camera · bottom right, Medium');
   await holdStill(
     async () => {
       const source = (await pipNow(win))?.source;
@@ -553,186 +632,174 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
       );
     },
     800,
-    'a tile alone never changes what is on the hall',
+    'a choice alone never changes what is on the hall',
   );
 
-  // Pressed: the slides in the box, in the same corner and size; the button goes, as nothing new is chosen.
-  await p.show.click();
+  // Pressed: the slides in the box, in the same corner and size; the button says it is live, as nothing new is chosen.
+  await w.goLive.click();
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
   await expect.poll(async () => (await hallBox(hall))?.source ?? null).toBe('slides');
   expect(await pipNow(win)).toMatchObject({ place: { corner: 'bottom-right', size: 'medium' } });
-  await expect(p.show).toHaveCount(0);
-  await expect(p.status, 'no line: On the screens now says it').toHaveCount(0);
-  await expect(p.nowLine).toHaveText('The slides · bottom right, Medium');
+  await expect(w.goLive).toHaveText(WINDOW.isLive);
+  await expect(w.goLive).toHaveAttribute('aria-disabled', 'true');
+  await expect(w.line, 'the line says what Go off does').toHaveText(WINDOW.offLine);
+  await expect(w.state).toContainText('The slides · bottom right, Medium');
 
-  // The camera chosen again: Put this in instead again, until Take off; then Show on the screens.
-  await p.tile('Camera').click();
-  await expect(p.show).toHaveText(WORDS.instead);
-  await p.takeOff.click();
+  // The camera chosen again: Put this in instead again, until Go off; then Go live in Picture in Picture.
+  await w.kind('Camera').click();
+  await expect(w.goLive).toHaveText(WINDOW.instead);
+  await w.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
-  await expect(p.show).toHaveText(WORDS.show);
-  await expect(p.status).toHaveText(WORDS.notYet);
+  await expect(w.goLive).toHaveText(WINDOW.goLive);
+  await expect(w.line).toHaveText(WINDOW.notYet);
 
   // Opened again: the last thing put in the box this run (the slides) comes first.
-  await closePanel(win);
-  await openFromRail(win);
-  await expect(parts(win).tile('The slides')).toHaveAttribute('aria-checked', 'true');
+  await closeWindow(app);
+  const again = windowParts(await openWindow(app, win));
+  await expect(again.kind('The slides')).toHaveAttribute('aria-checked', 'true');
   await app.close();
 });
 
 for (const look of LOOKS)
-  test(`at 1024 × 645 and 1280 × 720 in ${look}: the tiles, Show on the screens and its line are seen on opening without scrolling (up to 740 px tall, LIVE standing, the line once its room scrolls); while a box is up, the red On the screens now block with Swap big and small and Take off is too`, async () => {
+  test(`Picture in Picture’s window in ${look}, at the size it opens at and at its least: the choices, Go live in Picture in Picture and its line are seen on opening without scrolling; while a box is up, LIVE in red at its top with Swap big and small and Go off is too`, async () => {
     test.setTimeout(180_000);
     const { app } = await launchApp({ ...CAMERA, DRASHTI_TEST_APPEARANCE: look });
     const win = await operatorPage(app);
     await operatorReady(win);
     await wordsUp(win);
     await addCamera(win);
-    const p = parts(win);
-    for (const size of SIZES) {
-      const where = `${look}, ${String(size.width)} × ${String(size.height)}`;
-      await sizeOperatorWindow(app, win, size);
-      await closePanel(win);
+    // The operator window at CI's size, as the panel's check had it first (the window is a window of its own since).
+    await sizeOperatorWindow(app, win, SIZES[0]);
+    let pip = await openWindow(app, win);
+    const opened = await pip.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    for (const size of [opened, await smallestContent(app, 'pip.html')]) {
+      const where = `${look}, the window at ${String(size.width)} × ${String(size.height)}`;
+      await sizeWindow(app, pip, 'pip.html', size);
+      const w = windowParts(pip);
 
-      // Opened from the rail, nothing up (the first time with the hint above the tiles).
-      await openFromRail(win);
-      await seenWhole(p.tiles, `${where}: the tiles`);
-      await seenWhole(p.show, `${where}: Show on the screens`);
-      if (size.height <= 740) {
-        // Up to 740 px tall LIVE stands over the open panel, which scrolls in its own room (alpha.28: below 700 first,
-        // ui29 P4e, the owner's "Compact LIVE block" and the lead's ruling, with a video input chosen too since the
-        // owner's "Yes, both"; then up to 740, his "Yes, up to 740", 11 Dec ~13:5x, his own 1280 × 720 among them).
-        // At 1024 × 645 the first part, its line wrapped, is taller than that room, and at 1280 × 720, under the full
-        // LIVE block and the video input's own row, the room is short of it too: so the line under Show is seen whole
-        // once the room scrolls to it, LIVE not moving (the owner's "Yes, option (a)", 11 Dec ~13:4x, and "its first
-        // part reachable" at 1280 × 720 in his "Yes, up to 740").
-        const live = win.getByTestId('live-column');
-        const picture = win.getByTestId('live-preview');
-        await expect(live, `${where}: LIVE stands over the panel`).toHaveAttribute('data-still', 'true');
-        const before = await picture.boundingBox();
-        await p.status.scrollIntoViewIfNeeded();
-        await seenWhole(p.status, `${where}: the line under it, its room scrolled to it`);
-        expect(await picture.boundingBox(), `${where}: LIVE did not move`).toEqual(before);
-      } else await seenWhole(p.status, `${where}: the line under it`);
-      // The first time (the first size) the line says what to do; after the first box, what Show does.
-      await expect(p.status).toHaveText(size === SIZES[0] ? WORDS.hint : WORDS.notYet);
+      // Opened, nothing up.
+      await seenWhole(w.kinds, `${where}: the choices`);
+      await seenWhole(w.goLive, `${where}: Go live in Picture in Picture`);
+      await seenWhole(w.line, `${where}: the line under it`);
+      await expect(w.line).toHaveText(WINDOW.notYet);
 
-      // Up: the red block at the top, its two buttons, all in view.
-      await p.show.click();
+      // Up: LIVE in red at its top, its two buttons, all in view.
+      await w.goLive.click();
       await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
-      await seenWhole(p.now, `${where}: On the screens now`);
-      await seenWhole(p.swap, `${where}: Swap big and small`);
-      await seenWhole(p.takeOff, `${where}: Take off`);
+      await expect(w.state).toHaveAttribute('data-live', 'true');
+      await seenWhole(w.state, `${where}: LIVE at its top`);
+      await seenWhole(w.swap, `${where}: Swap big and small`);
+      await seenWhole(w.goOff, `${where}: Go off`);
 
-      // Opened afresh while it is up (from the rail again; the top bar opened it until alpha.28, P8): the same,
-      // without scrolling.
-      await closePanel(win);
-      await openFromRail(win);
-      await seenWhole(p.now, `${where}, opened with a box up: On the screens now`);
-      await seenWhole(p.swap, `${where}, opened with a box up: Swap big and small`);
-      await seenWhole(p.takeOff, `${where}, opened with a box up: Take off`);
-      await seenWhole(p.tiles, `${where}, opened with a box up: the tiles`);
-      await p.takeOff.click();
+      // Opened afresh while it is up (closed, then the top bar again): the same, without scrolling.
+      await closeWindow(app);
+      pip = await openWindow(app, win);
+      await sizeWindow(app, pip, 'pip.html', size);
+      const again = windowParts(pip);
+      await seenWhole(again.state, `${where}, opened with a box up: LIVE at its top`);
+      await seenWhole(again.swap, `${where}, opened with a box up: Swap big and small`);
+      await seenWhole(again.goOff, `${where}, opened with a box up: Go off`);
+      await seenWhole(again.kinds, `${where}, opened with a box up: the choices`);
+      await again.goOff.click();
       await expect.poll(() => pipNow(win)).toBeNull();
     }
     await app.close();
   });
 
-test('by the keyboard alone: the panel’s controls in order, each with its ring; the show’s keys keep working while it is open, and a choice the mouse made never takes the arrow keys from Next', async () => {
+test('by the keyboard alone: the window’s controls in order, each with its ring; the show’s keys keep working in LIVE’s window while it is open, and a choice the mouse made there never takes the arrow keys from Next', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win, 6);
   await addCamera(win);
-  const p = parts(win);
 
-  // From the rail by the keyboard: Enter opens the panel. Its first choice takes the focus by the keyboard (the bottom
-  // strip's Picture in Picture put it there until alpha.28, P7; the top bar's window does so since, P8:
-  // a28-ui-pip-window.spec.ts).
-  const rail = railButton(win);
-  await rail.focus();
+  // From the top bar by the keyboard: Enter opens the window, the focus on its first choice (the panel's opening put it
+  // there too).
+  const topBar = win.getByTestId('open-pip');
+  await topBar.focus();
   await win.keyboard.press('Shift+Tab');
   await win.keyboard.press('Tab');
-  await expect(rail).toBeFocused();
+  await expect(topBar).toBeFocused();
+  const opening = app.waitForEvent('window');
   await win.keyboard.press('Enter');
-  await expectPanelOpen(win, 'the rail, by Enter');
-  await p.tile('Camera').focus();
-  await expect(p.tile('Camera'), 'the focus on the first choice').toBeFocused();
-  // Opened by the keyboard, the tiles take the arrows: → chooses Picture or video, ← the camera again; no slide moves.
-  await win.keyboard.press('ArrowRight');
-  await expect(p.tile('Picture or video')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.tile('Picture or video')).toBeFocused();
-  await win.keyboard.press('ArrowLeft');
-  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
-  expect(await slideNow(win), 'the arrows chose a tile; the slide stayed').toBe(0);
+  const pip = await opening;
+  await pip.waitForURL(/pip\.html/u);
+  const w = windowParts(pip);
+  await expect(w.main).toBeVisible();
+  await expect(w.kind('Camera'), 'the focus on the first choice').toBeFocused();
+  // The choices take the arrows: → chooses Picture or video, ← the camera again; no slide moves.
+  await pip.keyboard.press('ArrowRight');
+  await expect(w.kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.kind('Picture or video')).toBeFocused();
+  await pip.keyboard.press('ArrowLeft');
+  await expect(w.kind('Camera')).toHaveAttribute('aria-checked', 'true');
+  expect(await slideNow(win), 'the arrows chose a choice; the slide stayed').toBe(0);
 
-  // Nothing up: the chosen tile (one stop for three), which camera, Show on the screens, Got it (in the line under it
-  // since alpha.27 A), the chosen corner (one stop for four), the chosen size (one for three), More choices….
+  // Nothing up: the chosen kind (one stop for three), which camera, the chosen corner (one stop for four), the chosen
+  // size (one for three), Go live in Picture in Picture, Border and motion…; Go off and Swap cannot be pressed.
   const first = [
-    `${ID.tiles}-input`,
-    ID.camera,
-    ID.show,
-    ID.gotIt,
-    ID.corner('bottom-right'),
-    ID.size('medium'),
-    ID.more,
+    'pip-window-kind-input',
+    'pip-window-input',
+    'pip-window-corner-bottom-right',
+    'pip-window-size-medium',
+    'pip-window-go-live',
+    'pip-window-more',
   ];
-  let stops = await tabStops(win);
+  let stops = await tabStops(pip);
   expect(ordered(stops, first), JSON.stringify(stops)).toEqual(first);
+  expect(stops.map((s) => s.id)).not.toContain('pip-window-go-off');
+  expect(stops.map((s) => s.id)).not.toContain('pip-window-swap');
   for (const stop of stops) expect(stop.ring, `${stop.id || stop.name}: the keyboard's ring`).toBe(true);
 
-  // Got it by Enter; then Show on the screens by Enter.
-  await p.gotIt.focus();
-  await win.keyboard.press('Enter');
-  await expect(p.hint).toHaveCount(0);
-  await p.show.focus();
-  await win.keyboard.press('Shift+Tab');
-  await win.keyboard.press('Tab');
-  await expect(p.show).toBeFocused();
-  await win.keyboard.press('Enter');
+  // Go live by Enter.
+  await w.goLive.focus();
+  await pip.keyboard.press('Shift+Tab');
+  await pip.keyboard.press('Tab');
+  await expect(w.goLive).toBeFocused();
+  await pip.keyboard.press('Enter');
   await expect.poll(async () => (await pipNow(win))?.source.kind ?? null).toBe('input');
 
-  // Up: the keyboard on Swap big and small; Swap and Take off first, then the tiles, the camera, the corner, the size,
-  // More choices… (no Show: nothing new is chosen).
-  await expect(p.swap).toBeFocused();
+  // Up: the kind, the camera, the corner, the size, then Go live (saying it is live), Go off and Swap, Border and motion….
   const upOrder = [
-    ID.swap,
-    ID.takeOff,
-    `${ID.tiles}-input`,
-    ID.camera,
-    ID.corner('bottom-right'),
-    ID.size('medium'),
-    ID.more,
+    'pip-window-kind-input',
+    'pip-window-input',
+    'pip-window-corner-bottom-right',
+    'pip-window-size-medium',
+    'pip-window-go-live',
+    'pip-window-go-off',
+    'pip-window-swap',
+    'pip-window-more',
   ];
-  stops = await tabStops(win);
+  stops = await tabStops(pip);
   expect(ordered(stops, upOrder), JSON.stringify(stops)).toEqual(upOrder);
   for (const stop of stops) expect(stop.ring, `${stop.id || stop.name}: the keyboard's ring`).toBe(true);
 
   // The keyboard's own choices: Home on the corners (top left), End on the sizes (Large), each at once on the hall.
-  await p.corner('bottom-right').focus();
-  await win.keyboard.press('Shift+Tab');
-  await win.keyboard.press('Tab');
-  await expect(p.corner('bottom-right')).toBeFocused();
-  await win.keyboard.press('Home');
+  await w.corner('bottom-right').focus();
+  await pip.keyboard.press('Shift+Tab');
+  await pip.keyboard.press('Tab');
+  await expect(w.corner('bottom-right')).toBeFocused();
+  await pip.keyboard.press('Home');
   await expect.poll(async () => (await pipNow(win))?.place.corner ?? null).toBe('top-left');
-  await expect(p.corner('top-left')).toBeFocused();
-  await win.keyboard.press('Tab');
-  await expect(p.size('medium')).toBeFocused();
-  await win.keyboard.press('End');
+  await expect(w.corner('top-left')).toBeFocused();
+  await pip.keyboard.press('Tab');
+  await expect(w.size('medium')).toBeFocused();
+  await pip.keyboard.press('End');
   await expect.poll(async () => (await pipNow(win))?.place.size ?? null).toBe('large');
 
-  // The show's keys while the panel is open and the focus is in it: Page Down is Next, Page Up is Back.
+  // The show's keys while the window is open, in LIVE's window (the window is a page of its own: the show's keys are
+  // the operator's): Page Down is Next, Page Up is Back, and the box stays.
   await expect.poll(() => slideNow(win)).toBe(0);
   await win.keyboard.press('PageDown');
-  await expect.poll(() => slideNow(win), { message: 'Page Down is Next with the panel open' }).toBe(1);
+  await expect.poll(() => slideNow(win), { message: 'Page Down is Next with the window open' }).toBe(1);
   await win.keyboard.press('PageUp');
-  await expect.poll(() => slideNow(win), { message: 'Page Up is Back with the panel open' }).toBe(0);
+  await expect.poll(() => slideNow(win), { message: 'Page Up is Back with the window open' }).toBe(0);
   expect((await pipNow(win))?.place).toMatchObject({ corner: 'top-left', size: 'large' });
 
-  // A corner, a size and a tile the MOUSE chose keep the arrows and Space for the show: Next moves the slide, never
-  // the box (corner and size act on the hall at once, so an arrow there would move the hall's box).
-  await p.corner('bottom-left').click();
+  // A corner, a size and a kind the MOUSE chose in the window keep the arrows and Space for the show: Next moves the
+  // slide, never the box.
+  await w.corner('bottom-left').click();
   await expect.poll(async () => (await pipNow(win))?.place.corner ?? null).toBe('bottom-left');
   await win.keyboard.press('ArrowRight');
   await expect.poll(() => slideNow(win), { message: '→ after a corner was clicked is Next' }).toBe(1);
@@ -741,49 +808,49 @@ test('by the keyboard alone: the panel’s controls in order, each with its ring
     500,
     'the box stays where the mouse put it',
   );
-  await p.size('small').click();
+  await w.size('small').click();
   await expect.poll(async () => (await pipNow(win))?.place.size ?? null).toBe('small');
   await win.keyboard.press('Space');
   await expect.poll(() => slideNow(win), { message: 'Space after a size was clicked is Next' }).toBe(2);
   await win.keyboard.press('ArrowLeft');
   await expect.poll(() => slideNow(win), { message: '← after a size was clicked is Back' }).toBe(1);
   expect((await pipNow(win))?.place).toMatchObject({ corner: 'bottom-left', size: 'small' });
-  await p.tile('The slides').click();
+  await w.kind('The slides').click();
   await win.keyboard.press('ArrowDown');
-  await expect.poll(() => slideNow(win), { message: '↓ after a tile was clicked is Next' }).toBe(2);
-  await expect(p.tile('The slides')).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => slideNow(win), { message: '↓ after a kind was clicked is Next' }).toBe(2);
+  await expect(w.kind('The slides')).toHaveAttribute('aria-checked', 'true');
   expect((await pipNow(win))?.source.kind, 'what is in the box waits for its button').toBe('input');
 
-  // LIVE's Next and Back stay pressable beside the panel.
+  // LIVE's Next and Back stay pressable with the window open.
   await win.getByTestId('show-next').click();
   await expect.poll(() => slideNow(win)).toBe(3);
 
-  // Take off by the keyboard.
-  await p.takeOff.focus();
-  await win.keyboard.press('Shift+Tab');
-  await win.keyboard.press('Tab');
-  await expect(p.takeOff).toBeFocused();
-  await win.keyboard.press('Enter');
+  // Go off by the keyboard.
+  await w.goOff.focus();
+  await pip.keyboard.press('Shift+Tab');
+  await pip.keyboard.press('Tab');
+  await expect(w.goOff).toBeFocused();
+  await pip.keyboard.press('Enter');
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });
 
-test('in forced colours the panel keeps its controls whole in system colours, shows which tile, corner and size are chosen, and edges the On the screens now block', async () => {
+test('in forced colours the window keeps its controls whole in system colours, shows which kind, corner and size are chosen, and edges LIVE at its top', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  await win.emulateMedia({ forcedColors: 'active' });
-  await openFromRail(win);
-  const p = parts(win);
+  const pip = await openWindow(app, win);
+  await pip.emulateMedia({ forcedColors: 'active' });
+  const w = windowParts(pip);
 
-  // A disabled Show on the screens too: Picture or video with none imported.
-  await p.tile('Picture or video').click();
-  await expect(p.show).toBeDisabled();
-  await expect(p.status).toHaveText(WORDS.noMedia);
-  let read = await forcedReadings(p.panel);
+  // A disabled Go live too: Picture or video with none imported.
+  await w.kind('Picture or video').click();
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText(WINDOW.noMedia);
+  let read = await forcedReadings(w.main);
   expect(read.controls.length).toBeGreaterThan(8);
   expect(read.controls.some((c) => c.disabled)).toBe(true);
   for (const control of read.controls) {
@@ -792,36 +859,36 @@ test('in forced colours the panel keeps its controls whole in system colours, sh
   }
 
   // The chosen one drawn apart from the rest, by its edge, outline or fill (not by a shadow, which forced colours drop).
-  expect(await choiceLook(p.tile('Picture or video')), 'the chosen tile').not.toBe(
-    await choiceLook(p.tile('Camera')),
+  expect(await choiceLook(w.kind('Picture or video')), 'the chosen kind').not.toBe(
+    await choiceLook(w.kind('Camera')),
   );
-  expect(await choiceLook(p.corner('bottom-right')), 'the chosen corner').not.toBe(
-    await choiceLook(p.corner('top-left')),
+  expect(await choiceLook(w.corner('bottom-right')), 'the chosen corner').not.toBe(
+    await choiceLook(w.corner('top-left')),
   );
-  expect(await choiceLook(p.size('medium')), 'the chosen size').not.toBe(await choiceLook(p.size('small')));
+  expect(await choiceLook(w.size('medium')), 'the chosen size').not.toBe(await choiceLook(w.size('small')));
 
-  // Up: the block's edge is drawn, and its buttons are whole.
-  await p.tile('Camera').click();
-  await p.show.click();
+  // Up: LIVE at its top has its edge drawn, and Go off and Swap are whole.
+  await w.kind('Camera').click();
+  await w.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
-  const edge = await p.now.evaluate((el) => {
+  await expect(w.state).toHaveAttribute('data-live', 'true');
+  const edge = await w.state.evaluate((el) => {
     const s = getComputedStyle(el);
-    return { style: s.borderTopStyle, width: Number.parseFloat(s.borderTopWidth) };
+    return { style: s.borderBottomStyle, width: Number.parseFloat(s.borderBottomWidth) };
   });
-  expect(edge.style, 'On the screens now has an edge').not.toBe('none');
+  expect(edge.style, 'LIVE at the top has an edge').not.toBe('none');
   expect(edge.width).toBeGreaterThanOrEqual(1);
-  read = await forcedReadings(p.now);
-  expect(read.controls.map((c) => c.name)).toEqual([WORDS.swap, WORDS.takeOffName]);
+  read = await forcedReadings(w.main);
+  const names = read.controls.filter((c) => !c.disabled).map((c) => c.name);
+  expect(names).toContain(WINDOW.goOff);
+  expect(names).toContain(WINDOW.swap);
   for (const control of read.controls) {
     expect(control.opacity, `${control.name}: whole`).toBe(1);
     expect(read.palette, `${control.name}: a system colour`).toContain(control.colour);
   }
-  await expectNoSeriousA11yIssues(
-    win,
-    'the Picture in Picture panel in forced colours',
-    '[data-testid="pip-panel"]',
-    ['color-contrast'],
-  );
+  await expectNoSeriousA11yIssues(pip, 'Picture in Picture’s window in forced colours', undefined, [
+    'color-contrast',
+  ]);
   await app.close();
 });
 
@@ -874,49 +941,72 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await fresh.app.close();
 });
 
-test('no camera: nothing chosen by itself and the line says to choose; Camera says so with Add a camera…; a picture imported comes first instead (never The slides)', async () => {
+test('no camera: nothing chosen by itself in the window and its line says to choose; Camera says where to add one; a picture imported comes first instead (never The slides)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
-  await openFromRail(win);
-  const p = parts(win);
+  let pip = await openWindow(app, win);
+  const w = windowParts(pip);
 
-  // No camera and no pictures: no tile chosen; the button can't be pressed and the line says why.
-  for (const tile of TILES) await expect(p.tile(tile), tile).toHaveAttribute('aria-checked', 'false');
-  await expect(p.show).toBeDisabled();
-  await expect(p.status).toHaveText(WORDS.chooseFirst);
+  // No camera and no pictures: no kind chosen; the button can't be pressed and the line says why.
+  for (const tile of TILES) await expect(w.kind(tile), tile).toHaveAttribute('aria-checked', 'false');
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText(WINDOW.chooseFirst);
 
-  // Camera: none yet, and the way to add one.
-  await p.tile('Camera').click();
-  await expect(p.noCamera).toHaveText('No camera yet.');
-  await expect(p.camera, 'no list of none').toHaveCount(0);
-  await expect(p.addCamera).toHaveText(WORDS.addCamera);
-  await expect(p.show).toBeDisabled();
-  await expect(p.status).toHaveText(WORDS.noCamera);
-  await p.addCamera.click();
-  const add = win.getByTestId('video-input-dialog');
-  await expect(add).toBeVisible();
-  await win.keyboard.press('Escape');
-  await expect(add).toHaveCount(0);
-  await expect(p.panel, 'the panel is still there after Add a camera…').toBeVisible();
+  // Camera: none yet, and where to add one (the panel's Add a camera… button has no window equivalent: the line names
+  // the main window's Media, Video inputs; listed in HANDOVER-owner-pipspecs.md).
+  await w.kind('Camera').click();
+  await expect(w.camera, 'no list of none').toHaveCount(0);
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText(WINDOW.noCamera);
 
   // Picture or video: none yet either.
-  await p.tile('Picture or video').click();
-  await expect(p.picture, 'no list of none').toHaveCount(0);
-  await expect(p.show).toBeDisabled();
-  await expect(p.status).toHaveText(WORDS.noMedia);
+  await w.kind('Picture or video').click();
+  await expect(w.picture, 'no list of none').toHaveCount(0);
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText(WINDOW.noMedia);
 
   // The slides are always there.
-  await p.tile('The slides').click();
-  await expect(p.show).toBeEnabled();
-  await expect(p.show).toHaveText(WORDS.show);
+  await w.kind('The slides').click();
+  await expect(w.goLive).toBeEnabled();
+  await expect(w.goLive).toHaveText(WINDOW.goLive);
   expect(await pipNow(win)).toBeNull();
 
-  // More choices… (the dialog) starts as the panel does, never on The slides: with nothing to put in and nothing put
-  // in yet, nothing is chosen, and it says so.
-  await p.more.click();
+  // A picture imported, still no camera: opened afresh, Picture or video comes first, not The slides.
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-pip-panel-'));
+  const [pictureId = ''] = await importAndGetIds(win, [
+    await drawPicture(win, join(dir, 'Placeholder picture.png'), plain('29,78,216')),
+  ]);
+  await closeWindow(app);
+  pip = await openWindow(app, win);
+  const again = windowParts(pip);
+  await expect(again.kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
+  await expect(again.kind('The slides')).toHaveAttribute('aria-checked', 'false');
+  await expect(again.picture).toHaveValue(pictureId);
+  await expect(again.goLive).toBeEnabled();
+  await expect(again.line).toHaveText(WINDOW.notYet);
+  await closeWindow(app);
+
+  await app.close();
+});
+
+test('the dialog with nothing to put in: Simple Mode’s Picture in Picture… chooses nothing by itself and says so, Show in the box not pressable (the panel’s More choices… until the owner’s “only keep on top”)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  expect(
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
+    ),
+  ).toMatchObject({ ok: true });
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await win.getByTestId('tool-rail-picture-in-picture').click();
+  await win.getByTestId('section-picture-in-picture').getByTestId('pip-open').click();
   const more = win.getByTestId('pip-dialog');
   await expect(more).toBeVisible();
   for (const kind of ['input', 'media', 'slides'])
@@ -925,20 +1015,6 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   await expect(more.getByTestId('pip-show')).toBeDisabled();
   await more.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(more).toHaveCount(0);
-
-  // A picture imported, still no camera: opened afresh, Picture or video comes first, not The slides.
-  const dir = mkdtempSync(join(tmpdir(), 'drashti-pip-panel-'));
-  const [pictureId = ''] = await importAndGetIds(win, [
-    await drawPicture(win, join(dir, 'Placeholder picture.png'), plain('29,78,216')),
-  ]);
-  await closePanel(win);
-  await openFromRail(win);
-  await expect(parts(win).tile('Picture or video')).toHaveAttribute('aria-checked', 'true');
-  await expect(parts(win).tile('The slides')).toHaveAttribute('aria-checked', 'false');
-  await expect(parts(win).picture).toHaveValue(pictureId);
-  await expect(parts(win).show).toBeEnabled();
-  // Still the first time here (no Got it, no box yet), and now Show can be pressed: the line says what to do.
-  await expect(parts(win).status).toHaveText(WORDS.hint);
   await app.close();
 });
 
@@ -1562,7 +1638,7 @@ test('compact first part with a box up (alpha.27 A, short words): in the shortes
   await app.close();
 });
 
-test('with a video input chosen (the mandir’s mixer), below 700 px tall its button on the audience is its icon in the levels’ row, its words said and in its tooltip, and LIVE stands at 1024 × 645 and 1008 × 681, Picture in Picture open too', async () => {
+test('with a video input chosen (the mandir’s mixer), below 700 px tall its button on the audience is its icon in the levels’ row, its words said and in its tooltip, and LIVE stands at 1024 × 645 and 1008 × 681, Picture in Picture’s window open too', async () => {
   // The chosen input's "… on the audience" was a row of its own in LIVE's block (36 px): at 1024 × 645 it left 113 px
   // under the whole picture, under the 140 LIVE needs, so the whole column scrolled with nothing open. Below 700 px it
   // joins the levels' row as its icon (the owner's "Yes, both", 11 Dec ~13:1x, via the lead), as Simple Mode's Record.
@@ -1617,9 +1693,10 @@ test('with a video input chosen (the mandir’s mixer), below 700 px tall its bu
     await expect(input).toHaveAttribute('aria-pressed', 'true');
     await input.click();
     await expect(input).toHaveAttribute('aria-pressed', 'false');
-    // Picture in Picture open: LIVE stands and does not move.
+    // Picture in Picture open (its window, from the top bar, since the owner's "only keep on top"): LIVE stands and
+    // does not move.
     const before = await picture.boundingBox();
-    await openFromRail(win);
+    await openWindow(app, win);
     await expect(live, `${where}, Picture in Picture open: LIVE stands`).toHaveAttribute(
       'data-still',
       'true',
@@ -1627,7 +1704,7 @@ test('with a video input chosen (the mandir’s mixer), below 700 px tall its bu
     expect(await picture.boundingBox(), `${where}, Picture in Picture open: LIVE did not move`).toEqual(
       before,
     );
-    await closePanel(win);
+    await closeWindow(app);
   }
   await app.close();
 });

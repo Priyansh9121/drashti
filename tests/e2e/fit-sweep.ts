@@ -20,7 +20,13 @@ export interface Size {
 
 /** Each of Drashti's windows the sweep opens, by its page. */
 export type WindowPage =
-  'index.html' | 'slide-editor.html' | 'access-list.html' | 'lock.html' | 'lower-thirds.html' | 'zoom.html';
+  | 'index.html'
+  | 'slide-editor.html'
+  | 'access-list.html'
+  | 'lock.html'
+  | 'lower-thirds.html'
+  | 'zoom.html'
+  | 'pip.html';
 
 /** The smallest content Drashti allows a window of its: its least size less its frame, on this system. */
 export function smallestContent(app: ElectronApplication, page: WindowPage): Promise<Size> {
