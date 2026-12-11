@@ -136,6 +136,19 @@ describe('working out an appearance from a base and an accent', () => {
     }
   });
 
+  it('the signals in one’s own appearance (alpha.28, Signature 3): next and a warning mark 3:1 on its surfaces, every two signals 10 apart, round the wheel on both bases', () => {
+    for (const base of ['dark', 'light'] as const)
+      for (let h = 0; h < 360; h += 30) {
+        const accent = oklchToHex({ l: base === 'dark' ? 0.72 : 0.5, c: 0.14, h });
+        // A primary too close to a signal is the accent's own clash, which checkAccent refuses; the rest must hold.
+        const signals = madeProblems(base, accent).filter(
+          (p) =>
+            /\b(next|warning)\b/u.test(p.split(':')[0] ?? '') && !/^primary(-hi|-lo|-edge)? vs /u.test(p),
+        );
+        expect(signals, `${base} ${accent}`).toEqual([]);
+      }
+  });
+
   it('round-trips colours through OKLCH', () => {
     for (const hex of ['#000000', '#ffffff', '#d42a31', '#5aa2ff', '#0b5c7a', '#ee8228'])
       expect(oklchToHex(hexToOklch(hex))).toBe(hex);

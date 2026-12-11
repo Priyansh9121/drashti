@@ -9,7 +9,7 @@ import { settled } from './a11y';
 /*
  * What Drashti's own windows draw, in every appearance (Sessions 39–40; Session 26g's checks): the mark beside the
  * name in the logo's own colours, plain surfaces in the appearance's colours with no lamp light (nor the phone
- * pages, Black since Session 41), a warning still a filled amber rail with an icon and words, the live slide's underglow switching
+ * pages, Black since Session 41), a warning still a filled kesar rail with an icon and words, the live slide's underglow switching
  * at once, and nothing that costs a computer without a graphics chip a new way of drawing. Session 44: the header
  * and the panels' title strips may be a static gradient (decoration only), never moving and never on a show
  * control, the live picture or words; Black and White draw none. Placeholder content only.
@@ -66,7 +66,7 @@ async function toProMode(app: Parameters<typeof chooseMenuItem>[0], win: Page): 
 }
 
 for (const { family, list } of FAMILY_IDS) {
-  test(`${family} (${list.map((a) => a.name).join(', ')}): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled amber rail`, async () => {
+  test(`${family} (${list.map((a) => a.name).join(', ')}): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail`, async () => {
     test.setTimeout(60_000 * list.length);
     const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1' });
     const win = await operatorPage(app);
@@ -86,7 +86,7 @@ for (const { family, list } of FAMILY_IDS) {
         expect(await style(empty, 'content', '::before')).toBe('none');
         expect(await style(empty.getByTestId('unlit-lamp'), 'color')).toBe(rgb(a.colours.faint));
 
-        // A warning is a filled amber rail with an icon and words (the component gallery's), in this appearance.
+        // A warning is a filled kesar rail with an icon and words (the component gallery's), in this appearance.
         const opened = app.waitForEvent('window', { predicate: (w) => w.url().includes('gallery.html') });
         await chooseMenuItem(app, 'component-gallery');
         const gallery: Page = await opened;

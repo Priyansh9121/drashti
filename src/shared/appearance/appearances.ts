@@ -1,6 +1,7 @@
 import type { Tints, ZoneColours, Zones } from './zones';
 import { plainZones } from './zones';
 import { PROFESSIONAL_APPEARANCES } from './professional';
+import { AMBER_FALLBACK, type Recoloured } from './signals';
 
 /*
  * Drashti's appearances (Sessions 39–40): the look of its own windows, chosen in the app (View › Appearance)
@@ -11,8 +12,14 @@ import { PROFESSIONAL_APPEARANCES } from './professional';
  * never take one (body.output keeps its own, and body.web is Black, fixed since Session 41: app.css).
  *
  * The states keep their meaning in every appearance: LIVE is always red with its label, ON AIR violet, REC a
- * red dot, a warning amber, success green, danger red, and the slide editor's guide and selection the same
+ * red dot, a warning kesar yellow, success green, danger red, and the slide editor's guide and selection the same
  * on any slide. Each appearance may tune their shades so they meet the rules on its own surfaces.
+ *
+ * alpha.28, Signature 3 (the owner: "mahant swami colours", measured from resources/opening/default.jpg): three
+ * signals, each with one meaning. Kumkum red is on the screens now (LIVE), bhagwa is what goes next (`next`), and
+ * kesar yellow needs a look (`warning`, amber until alpha.28). Every two are kept 10 apart for everyone
+ * (rules.ts). In the light appearances the hue of a signal that cannot be a 3:1 mark there lives in its fill
+ * (`warning-bg`, `next-wash`), with dark shades of it for its marks and words.
  */
 
 /** Every colour an appearance sets: the @theme's --color-* names. */
@@ -40,6 +47,13 @@ export const COLOUR_TOKENS = [
    * LIVE label is always `live` with white words.
    */
   'live-edge',
+  /*
+   * What goes next (alpha.28, Signature 3): bhagwa. `next` marks (the NEXT row's edge, Up next's dot) at 3:1,
+   * `next-fg` is its words at 4.5:1, and `next-wash` the NEXT row's fill.
+   */
+  'next',
+  'next-fg',
+  'next-wash',
   'warning',
   'warning-bg',
   'warning-fg',
@@ -290,9 +304,12 @@ const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
 export const DARK_STATES = {
   live: '#d42a31',
   'live-edge': '#d42a31',
-  warning: '#f2b23e',
-  'warning-bg': '#3b2a0a',
-  'warning-fg': '#ffd88f',
+  next: '#f9901f',
+  'next-fg': '#f9901f',
+  'next-wash': '#34190a',
+  warning: '#f6d26f',
+  'warning-bg': '#3a2c08',
+  'warning-fg': '#ffe39a',
   success: '#4cc26a',
   'success-bg': '#0f2b18',
   'success-fg': '#9be8b0',
@@ -319,9 +336,12 @@ export const COMFORT_DARK_STATES = {
 export const LIGHT_STATES = {
   live: '#d42a31',
   'live-edge': '#d42a31',
-  warning: '#b45309',
-  'warning-bg': '#fdf0d5',
-  'warning-fg': '#713f12',
+  next: '#df7212',
+  'next-fg': '#a34b0b',
+  'next-wash': '#fdeee3',
+  warning: '#523900',
+  'warning-bg': '#f7d56b',
+  'warning-fg': '#3d2a00',
   success: '#15803d',
   'success-bg': '#dcf5e3',
   'success-fg': '#14532d',
@@ -333,6 +353,52 @@ export const LIGHT_STATES = {
   rec: '#b42020',
   ...EDITOR,
 } as const;
+
+/**
+ * The light families' signals under option A (alpha.28, P12): on soft paper a bhagwa or kesar mark at 3:1 is dark,
+ * so the marks are dark shades of their hues and the fills carry the hues. One's own light appearance takes them
+ * too (derive.ts): its palest panels need a darker next than White's.
+ */
+export const LIGHT_FAMILY_SIGNALS = {
+  next: '#7a3100',
+  'next-fg': '#9e4600',
+  'next-wash': '#fdeee3',
+  warning: '#342300',
+  'warning-bg': '#f7d56b',
+  'warning-fg': '#3d2a00',
+} as const;
+
+/** The light appearances' amber warning until alpha.28 (LIGHT_STATES's then). */
+const LIGHT_AMBER = { warning: '#b45309', 'warning-bg': '#fdf0d5', 'warning-fg': '#713f12' } as const;
+
+/**
+ * Option A's six re-coloured looks as they were until alpha.28 (signals.ts RECOLOURED): their amber warning, and
+ * the heading, second colour or top bar each re-colour moved. A look the owner turns down (AMBER_FALLBACK) keeps it.
+ */
+export const AMBER_BEFORE: Readonly<
+  Record<Recoloured, { colours: Partial<Colours>; decoration: Partial<Decoration> }>
+> = {
+  annakut: { colours: LIGHT_AMBER, decoration: { second: '#3e2e00', heading: '#571b01' } },
+  'guru-purnima': { colours: { ...LIGHT_AMBER, warning: '#752900' }, decoration: { 'header-2': '#eb870e' } },
+  gulmohar: { colours: { ...LIGHT_AMBER, warning: '#752900' }, decoration: { second: '#351b00' } },
+  champa: { colours: { ...LIGHT_AMBER, warning: '#a84b00' }, decoration: {} },
+  moti: { colours: { ...LIGHT_AMBER, warning: '#843300' }, decoration: {} },
+  'gold-leaf': {
+    colours: { ...LIGHT_AMBER, warning: '#813100' },
+    decoration: { second: '#172800', heading: '#1f2000' },
+  },
+};
+
+/** A built-in look, or, if the owner turned its re-colour down, the look as it was until alpha.28. */
+export function withAmberFallback(a: Appearance, fallback: ReadonlySet<string> = AMBER_FALLBACK): Appearance {
+  const before = fallback.has(a.id) ? AMBER_BEFORE[a.id as Recoloured] : undefined;
+  if (before === undefined) return a;
+  return {
+    ...a,
+    colours: { ...a.colours, ...before.colours },
+    decoration: { ...a.decoration, ...before.decoration },
+  };
+}
 
 const BLACK_COLOURS: Colours = {
   ink: '#09090b',
@@ -427,7 +493,7 @@ const zone = (
  */
 
 /** The built-in appearances, in the menu’s order (after Follow the computer): each one whole in its own entry. */
-export const BUILT_IN: readonly Appearance[] = [
+const AS_WRITTEN: readonly Appearance[] = [
   BLACK,
   WHITE,
   /**
@@ -457,6 +523,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#110f0d',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      next: '#ee8d00',
+      'next-fg': '#ff9a39',
+      warning: '#f6c755',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -510,8 +579,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#190c03',
       'primary-edge': '#6a3600',
       ...LIGHT_STATES,
-      warning: '#bf6800',
-      'warning-fg': '#5c3d00',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#8d7a5b',
     },
     decoration: {
       header: '#000080',
@@ -568,6 +638,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e0d1c',
       'primary-edge': '#c2c2ff',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      warning: '#f5c252',
       danger: '#ff8584',
       rec: '#ff8882',
     },
@@ -626,6 +698,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e0d1c',
       'primary-edge': '#aca9f4',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -684,6 +757,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#03130c',
       'primary-edge': '#8cecc1',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -794,6 +868,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#130d13',
       'primary-edge': '#fff5ff',
       ...COMFORT_DARK_STATES,
+      warning: '#f9d460',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -846,6 +921,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#051210',
       'primary-edge': '#b0f2e6',
       ...COMFORT_DARK_STATES,
+      next: '#f8910e',
+      warning: '#fbce5c',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -898,6 +975,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e1103',
       'primary-edge': '#e1f6a6',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#fae353',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -956,9 +1035,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#170d02',
       'primary-edge': '#ffb12a',
       ...COMFORT_DARK_STATES,
-      warning: '#fff176',
-      'warning-bg': '#33300a',
-      'warning-fg': '#fff3a6',
+      warning: '#ffed84',
       danger: '#ff8fb8',
       'danger-fg': '#ffc2d8',
       rec: '#ff8882',
@@ -1018,6 +1095,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#945476',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#01697d',
@@ -1074,6 +1154,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#9b165a',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#805a0c',
@@ -1129,6 +1212,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#001316',
       'primary-edge': '#28c4d5',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      'next-fg': '#fe9427',
+      warning: '#eec651',
       success: '#a5d64c',
       'success-bg': '#1d2b0b',
       'success-fg': '#d6f2a6',
@@ -1190,6 +1276,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#140f02',
       'primary-edge': '#4b3d00',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#282100',
     },
     decoration: {
       header: '#12518d',
@@ -1245,6 +1334,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#04130e',
       'primary-edge': '#c1ffe9',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      warning: '#febf12',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -1303,6 +1394,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#10100c',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -1360,6 +1452,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#140e06',
       'primary-edge': '#fadeb5',
       ...COMFORT_DARK_STATES,
+      next: '#ffc38f',
+      'next-fg': '#fe9427',
+      warning: '#d9a00f',
       danger: '#ff908e',
       rec: '#ff918b',
     },
@@ -1412,6 +1507,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#180d02',
       'primary-edge': '#5e3a00',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
     },
     decoration: {
       header: '#2f5f13',
@@ -1463,6 +1561,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0a1209',
       'primary-edge': '#60825b',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#342300',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -1472,8 +1573,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-header-muted': '#ffedd6',
       'header-ring': '#ffffff',
       'header-field': '#ffedd6',
-      second: '#3e2e00',
-      heading: '#571b01',
+      second: '#443c2f', // option A's re-colour (signals.ts)
+      heading: '#5b352f', // option A's re-colour (signals.ts)
       'header-2': '#915d0b',
       strip: '#e2dbc2',
       'strip-2': '#d0e0c9',
@@ -1515,6 +1616,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#781128',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -1567,6 +1671,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#732e0c',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
     },
     decoration: {
       header: '#00511d',
@@ -1617,7 +1724,10 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#1d2b5a',
       ...LIGHT_STATES,
-      warning: '#752900',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
+      'warning-bg': '#ffec9d',
     },
     decoration: {
       header: '#d2660b',
@@ -1627,7 +1737,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'header-field': '#22140a',
       second: '#490012',
       heading: '#440605',
-      'header-2': '#eb870e',
+      'header-2': '#cd6f00', // option A's re-colour (signals.ts)
       strip: '#e2e2c7',
       'strip-2': '#d0e3ee',
       layer: '#c6d3e6',
@@ -1729,6 +1839,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#05101c',
       'primary-edge': '#2ea6ff',
       ...COMFORT_DARK_STATES,
+      next: '#f99000',
+      warning: '#f3c76c',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -1781,8 +1893,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#b63883',
       ...LIGHT_STATES,
-      warning: '#946200',
-      'warning-fg': '#5c3d00',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -1893,6 +2006,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0c0f1a',
       'primary-edge': '#bfccff',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -1945,6 +2059,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0d1104',
       'primary-edge': '#d5eaa6',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#ffd15a',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -2003,6 +2119,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#180b12',
       'primary-edge': '#a76b8e',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#9b4945',
@@ -2053,7 +2172,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#3e7695',
       ...LIGHT_STATES,
-      warning: '#b15103',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#8bcfe8',
@@ -2104,6 +2225,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#752554',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2162,7 +2286,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#4a7695',
       ...LIGHT_STATES,
-      warning: '#752900',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#332400',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2172,7 +2298,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-header-muted': '#231110',
       'header-ring': '#000000',
       'header-field': '#231110',
-      second: '#351b00',
+      second: '#593b2e', // option A's re-colour (signals.ts)
       heading: '#006558',
       'header-2': '#ff8560',
       strip: '#f5d3d8',
@@ -2221,6 +2347,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#317474',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
     },
     decoration: {
       header: '#230b00',
@@ -2277,7 +2406,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#150e02',
       'primary-edge': '#4e3e00',
       ...LIGHT_STATES,
-      warning: '#a84b00',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#271b00',
     },
     decoration: {
       header: '#e2b2b7',
@@ -2392,7 +2523,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#5f75a1',
       ...LIGHT_STATES,
-      warning: '#722700',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#2588da',
@@ -2449,6 +2582,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#457a9b',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#352300',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2501,6 +2637,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#011312',
       'primary-edge': '#9afef4',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#ffe97e',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2558,6 +2696,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#140d12',
       'primary-edge': '#e9c8de',
       ...COMFORT_DARK_STATES,
+      next: '#fdc495',
+      warning: '#c5aa00',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -2615,7 +2755,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0d1010',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
-      warning: '#fbbb47',
+      next: '#e98b00',
+      'next-fg': '#ff9a39',
+      warning: '#fbc044',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2673,6 +2815,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#111004',
       'primary-edge': '#eeecad',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#ffd661',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -2730,7 +2874,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#55395f',
       ...LIGHT_STATES,
-      warning: '#843300',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#231d00',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2783,6 +2929,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e1010',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      next: '#fa8f19',
+      'next-fg': '#ff9a39',
+      warning: '#dfc176',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2892,6 +3041,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#130f08',
       'primary-edge': '#fff6e9',
       ...COMFORT_DARK_STATES,
+      next: '#f58e02',
+      'next-fg': '#ff9a39',
+      warning: '#edbf71',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2944,6 +3096,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#4e2f15',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2996,8 +3151,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#511177',
       ...LIGHT_STATES,
-      warning: '#9a4a00',
-      'warning-fg': '#5c3000',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3051,6 +3207,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#2a1899',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#390018',
@@ -3102,6 +3261,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#121005',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#fbd500',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -3155,6 +3316,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#120c1a',
       'primary-edge': '#dcc7ff',
       ...COMFORT_DARK_STATES,
+      next: '#ffae81',
+      warning: '#c8b222',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -3208,6 +3371,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#8a1710',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3261,6 +3427,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#07101b',
       'primary-edge': '#5880b3',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#203093',
@@ -3312,6 +3481,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#120f0c',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      warning: '#febf12',
       danger: '#ff8584',
       rec: '#ff8882',
     },
@@ -3365,9 +3536,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#180c03',
       'primary-edge': '#ffaa51',
       ...COMFORT_DARK_STATES,
-      warning: '#fff176',
-      'warning-bg': '#33290a',
-      'warning-fg': '#ffe98a',
+      'next-fg': '#ff9a39',
+      warning: '#feed8c',
       danger: '#ff94bb',
       'danger-fg': '#ffc2d8',
       rec: '#ff9891',
@@ -3422,6 +3592,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#12567a',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
       danger: '#a51616',
       'danger-strong': '#a51616',
     },
@@ -3475,6 +3648,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#093262',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#2d3c57',
@@ -3525,6 +3701,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#154c69',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3577,6 +3756,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#091017',
       'primary-edge': '#accef1',
       ...COMFORT_DARK_STATES,
+      next: '#ffae81',
+      'next-fg': '#ff9a39',
+      warning: '#c8b222',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -3634,7 +3816,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#07120f',
       'primary-edge': '#679b8e',
       ...COMFORT_DARK_STATES,
-      warning: '#ffc561',
+      'next-fg': '#ff9a39',
+      warning: '#ffcb70',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -3688,6 +3871,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#130e0c',
       'primary-edge': '#e2cdc0',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      'next-fg': '#ff9a39',
+      warning: '#f0c45e',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -3745,7 +3931,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#673f44',
       ...LIGHT_STATES,
-      warning: '#813100',
+      next: '#793207',
+      'next-fg': '#984300',
+      warning: '#302500',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3755,8 +3943,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-header-muted': '#2f2c1a',
       'header-ring': '#060500',
       'header-field': '#2f2c1a',
-      second: '#172800',
-      heading: '#1f2000',
+      second: '#14241b', // option A's re-colour (signals.ts)
+      heading: '#041300', // option A's re-colour (signals.ts)
       'header-2': '#b09600',
       strip: '#f2d6c6',
       'strip-2': '#f0d6c7',
@@ -3799,6 +3987,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#163195',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3827,6 +4018,8 @@ export const BUILT_IN: readonly Appearance[] = [
   },
   ...PROFESSIONAL_APPEARANCES,
 ];
+/** The built-in appearances, a re-coloured look the owner turned down as it was (signals.ts AMBER_FALLBACK). */
+export const BUILT_IN: readonly Appearance[] = AS_WRITTEN.map((a) => withAmberFallback(a));
 /** A built-in appearance by its id. */
 export const builtIn = (id: string): Appearance | undefined => BUILT_IN.find((a) => a.id === id);
 

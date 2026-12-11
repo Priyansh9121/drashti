@@ -1,6 +1,6 @@
 import { contrastRatio, deltaE00, over, VISIONS } from '../contrast';
 import type { Appearance, AppearanceBase, Colours, Decoration, OwnAppearance } from './appearances';
-import { DARK_STATES, LIGHT_STATES } from './appearances';
+import { DARK_STATES, LIGHT_FAMILY_SIGNALS, LIGHT_STATES } from './appearances';
 import { hexToOklch, oklchToHex, type Oklch } from './oklch';
 import { appearanceProblems, measureDistances } from './rules';
 import { plainZones } from './zones';
@@ -99,7 +99,8 @@ export function deriveColours(base: AppearanceBase, accentHex: string): Colours 
     'primary-lo': primaryLo,
     'on-primary': onPrimary,
     'primary-edge': primaryEdge,
-    ...(dark ? DARK_STATES : LIGHT_STATES),
+    // alpha.28 (P12, option A): a light one's signals are the light families' (appearances.ts).
+    ...(dark ? DARK_STATES : { ...LIGHT_STATES, ...LIGHT_FAMILY_SIGNALS }),
   };
 }
 
@@ -236,7 +237,7 @@ export function deriveAppearance(own: OwnAppearance): Appearance {
 const STATE_WORDS: Record<string, string> = {
   live: 'LIVE’s red',
   onair: 'ON AIR’s violet',
-  warning: 'a warning’s amber',
+  warning: 'a warning’s yellow',
   success: 'the green that says something worked',
   danger: 'the red for removing and deleting',
 };
