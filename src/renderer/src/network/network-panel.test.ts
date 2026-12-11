@@ -143,9 +143,9 @@ describe('which network this computer is on (the owner, 11 Dec)', () => {
 
   it('says plainly that it moved, and that phones scan the new code', () => {
     const markup = render(at({ address: '192.0.2.7', moved: true, hotspot: false }));
-    expect(opening(markup, 'network-moved')).toContain('data-notice');
     expect(markup).toContain('This computer moved to another network: scan the new code.');
     expect(markup).toContain('This computer is at 192.0.2.7 now.');
+    expect(opening(markup, 'network-moved')).toContain('data-notice');
   });
 
   it('on a phone’s hotspot, says phones must join that same hotspot', () => {
