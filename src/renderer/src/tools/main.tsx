@@ -1,88 +1,116 @@
-import { connectQuickBar } from '../quick-bar/quick-bar-store';
 import { reportRenderError } from '../ui/render-errors';
-import { ManualDialog } from '../help/ManualDialog';
-import { dismissWhatIsThis } from '../help/WhatIsThis';
-import { connectKeyHints, toggleHelp, useHelp } from '../help/help-store';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
-import { UndoBar } from '../library/UndoBar';
-import { connectEngine } from '../engine/engine-store';
-import { beforeModeChange, connectMode, useMode } from '../operator/mode-store';
-import { MessagesPanel } from '../operator/MessagesPanel';
-import { TimersPanel } from '../operator/TimersPanel';
+import type { MessageTemplate } from '../../../shared/messages';
+import type { TimerState } from '../../../shared/timers';
+import { connectEngine, useEngine } from '../engine/engine-store';
+import { connectMode, useMode } from '../operator/mode-store';
+import { MessageForm } from '../operator/MessageForm';
+import { TimerForm } from '../operator/TimerForm';
 import { setToolCommandSender, useNotice } from '../operator/actions';
-import { OperateOnly } from '../simple/simple-features-store';
+import { Button } from '../ui/Button';
+import { Loading } from '../ui/States';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { isToolWindowKind } from '../../../shared/tool-windows';
 
+/*
+ * The small window a message or a timer is written in (alpha.28, P11): Messages and Timers are on the side, as Lower
+ * Thirds is, and only New message and Edit (New timer and Edit) open this, on that one: ?tool=messages|timers, and
+ * &edit=<id> for the one being changed (none for a new one). Saved, cancelled or deleted, it closes. Its commands
+ * (Save and show's showMessage) go through the tools' own scoped channel, never the operator's engine authority.
+ */
+
 setToolCommandSender((command) => window.drashti.tools.command(command));
 
-const kind = new URLSearchParams(window.location.search).get('tool');
+const query = new URLSearchParams(window.location.search);
+const kind = query.get('tool');
 if (!isToolWindowKind(kind)) throw new Error('Unknown tool window');
+const edit = query.get('edit');
+const thing = kind === 'messages' ? 'message' : 'timer';
+const title = `${edit === null ? 'New' : 'Edit'} ${thing}`;
+document.title = title;
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing tool window root');
+
+const NO_TIMERS: TimerState[] = [];
+const close = () => {
+  window.close();
+};
+
+/** Said in place of the form, with Close: the message or timer gone, or Simple Mode (where they are not made). */
+function Said({ text }: { text: string }) {
+  return (
+    <div className="flex flex-1 flex-col items-start gap-3 px-4 py-4">
+      <p className="text-sm text-muted">{text}</p>
+      <Button size="sm" onClick={close}>
+        Close
+      </Button>
+    </div>
+  );
+}
+
+function MessageEditor() {
+  const timers = useEngine((s) => s.state?.timers) ?? NO_TIMERS;
+  // The message being changed, as saved; undefined while it is read, null if it is gone.
+  const [initial, setInitial] = useState<MessageTemplate | null | undefined>(
+    edit === null ? null : undefined,
+  );
+  useEffect(() => {
+    if (edit === null) return;
+    void window.drashti.messages.list().then((all) => {
+      setInitial(all.find((t) => t.id === edit) ?? null);
+    });
+  }, []);
+  if (initial === undefined) return <Loading label="Loading the message…" />;
+  if (edit !== null && initial === null) return <Said text="That message no longer exists." />;
+  return <MessageForm initial={initial} timers={timers} onClose={close} />;
+}
+
+function TimerEditor() {
+  const ready = useEngine((s) => s.state !== null);
+  const initial = useEngine((s) =>
+    edit === null ? null : (s.state?.timers.find((t) => t.id === edit) ?? null),
+  );
+  if (!ready) return <Loading label="Loading the timer…" />;
+  if (edit !== null && initial === null) return <Said text="That timer no longer exists." />;
+  return <TimerForm windowed initial={initial} onDone={close} />;
+}
+
 function ToolWindow() {
-  const [platform, setPlatform] = useState('');
   const simple = useMode((state) => state.mode === 'simple');
   const problem = useNotice((state) => state.text);
-  const help = useHelp((state) => state.on);
-  useEffect(() => connectKeyHints(window), []);
-  useEffect(
-    () =>
-      beforeModeChange(() => {
-        const focused = document.activeElement;
-        if (focused?.closest('[data-testid="what-is-this"], [data-what-is-this]'))
-          document.querySelector<HTMLElement>('[data-testid="help-toggle"]')?.focus();
-        dismissWhatIsThis();
-      }),
-    [],
-  );
   useEffect(() => {
     connectEngine();
     connectMode();
-    connectQuickBar();
-    void window.drashti.app.getInfo().then((info) => setPlatform(info.platform));
   }, []);
   return (
-    <OperateOnly.Provider value={simple}>
-      <main
-        className="min-h-screen bg-panel p-3"
-        aria-label={kind === 'messages' ? 'Messages window' : 'Timers window'}
-      >
-        {kind === 'messages' ? <MessagesPanel standalone /> : <TimersPanel standalone />}
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <UndoBar platform={platform} />
-          <button
-            type="button"
-            data-testid="help-toggle"
-            aria-pressed={help}
-            onClick={toggleHelp}
-            className="min-h-6 rounded-sm border border-field px-2 text-sm hover:bg-panel-2"
-          >
-            Help
-          </button>
-        </div>
-        <ManualDialog allowExport={false} />
-        {problem && (
-          <p role="alert" className="mt-2 text-sm text-warning-fg">
-            {problem}
-          </p>
-        )}
-      </main>
-    </OperateOnly.Provider>
+    <main className="flex h-screen flex-col bg-panel" aria-label={title}>
+      <h1 className="sr-only">{title}</h1>
+      {simple ? (
+        <Said text={`${kind === 'messages' ? 'Messages' : 'Timers'} are made in Pro Mode.`} />
+      ) : kind === 'messages' ? (
+        <MessageEditor />
+      ) : (
+        <TimerEditor />
+      )}
+      {problem && (
+        <p role="alert" className="flex-none px-4 pb-3 text-sm text-warning-fg">
+          {problem}
+        </p>
+      )}
+    </main>
   );
 }
 const report = (error: Parameters<typeof window.drashti.app.renderError>[0]) =>
   window.drashti.app.renderError(error);
-const label = kind === 'messages' ? 'Messages window' : 'Timers window';
 createRoot(root, {
-  onUncaughtError: reportRenderError(label, 'uncaught', report),
-  onCaughtError: reportRenderError(label, 'caught', report),
+  onUncaughtError: reportRenderError(title, 'uncaught', report),
+  onCaughtError: reportRenderError(title, 'caught', report),
 }).render(
   <StrictMode>
-    <WindowBoundary reloadLabel="Reload this tool">
+    <WindowBoundary reloadLabel="Reload this window">
       <ToolWindow />
     </WindowBoundary>
   </StrictMode>,

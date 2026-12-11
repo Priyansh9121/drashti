@@ -1,4 +1,4 @@
-import { openToolWindow, sizeToolWindow, toolWindow } from './tool-window';
+import { editorClosed, openEditor, openToolPanel, sizeToolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -199,24 +199,18 @@ const simpleModeButton = (win: Page) =>
   win.getByTestId('app-header').getByRole('button', { name: 'Simple Mode', exact: true });
 
 /** The placeholder sabha running: the kirtan's verse live, a message on the screens and a timer going. */
-async function running(app: ElectronApplication, win: Page) {
+async function running(win: Page) {
   const show = await setUpPlaceholderShow(win);
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   // Its slides are rows under its name (Session 55).
   await slidesOf(win, KIRTAN).nth(1).click();
   // Exactly Start: Countdown to the start… (Session 55) is in the panel too. Timers and Messages opened first, as the
   // operator would (alpha.22: every section under LIVE is folded at the start).
-  await openToolWindow(app, win, 'timers');
-  await toolWindow(app, 'timers')
-    .getByTestId('timers')
-    .getByRole('button', { name: 'Start', exact: true })
-    .click();
-  await openToolWindow(app, win, 'messages');
-  await toolWindow(app, 'messages')
-    .getByTestId('messages')
-    .getByRole('textbox', { name: 'plate' })
-    .fill('12');
-  await toolWindow(app, 'messages').getByTestId('messages').getByRole('button', { name: 'Show' }).click();
+  await openToolPanel(win, 'timers');
+  await win.getByTestId('timers').getByRole('button', { name: 'Start', exact: true }).click();
+  await openToolPanel(win, 'messages');
+  await win.getByTestId('messages').getByRole('textbox', { name: 'plate' }).fill('12');
+  await win.getByTestId('messages').getByRole('button', { name: 'Show' }).click();
   await expect(win.getByTestId('live-text')).toContainText('slide 2 of 5');
   return show;
 }
@@ -268,7 +262,7 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1440, height: 900 });
-  await running(app, win);
+  await running(win);
   const live = win.getByRole('complementary', { name: 'Live' });
   await liveColumnToTop(live);
   mkdirSync(join(folder, 'appearances'), { recursive: true });
@@ -289,7 +283,7 @@ test('the operator window and its panels', async () => {
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1920, height: 1080 });
   await helpOn(win);
-  await running(app, win);
+  await running(win);
   // The live column from its top (starting the timer and showing the message scrolled it): the previews.
   const live = win.getByRole('complementary', { name: 'Live' });
   const toTop = () => liveColumnToTop(live);
@@ -332,19 +326,16 @@ test('the operator window and its panels', async () => {
   await win.setViewportSize({ width: 1280, height: 1000 });
   await toTop();
   // Its heading is in the Messages tool's body, one body open at a time under the rail (running() left it chosen).
-  await openToolWindow(app, win, 'messages');
-  await helpOn(toolWindow(app, 'messages'));
-  await toolWindow(app, 'messages').getByTestId('what-is-this-messages').click();
-  const card = toolWindow(app, 'messages').getByTestId('what-is-this');
+  await openToolPanel(win, 'messages');
+  await helpOn(win);
+  await win.getByTestId('what-is-this-messages').click();
+  const card = win.getByTestId('what-is-this');
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
-  for (const whole of [toolWindow(app, 'messages').getByTestId('what-is-this-messages'), card])
+  for (const whole of [win.getByTestId('what-is-this-messages'), card])
     await expect(whole, 'the heading and its words whole in the picture').toBeInViewport({ ratio: 1 });
-  await part(toolWindow(app, 'messages'), 'what-is-this', [
-    toolWindow(app, 'messages').getByTestId('what-is-this-messages'),
-    card,
-  ]);
-  await toolWindow(app, 'messages').getByRole('button', { name: 'Got it' }).click();
+  await part(win, 'what-is-this', [win.getByTestId('what-is-this-messages'), card]);
+  await win.getByRole('button', { name: 'Got it' }).click();
   await win.setViewportSize({ width: 1280, height: 720 });
 
   // The playlist without dragging: the chosen item's Up and Down, and Add to playlist on the
@@ -441,7 +432,7 @@ test('the slide editor', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
-  await running(app, win);
+  await running(win);
   const { ed, editor } = await editLiveSlide(app, win);
   await sizeSlideEditor(app, ed, { width: 1600, height: 900 });
   // A band behind the words, to show a shape.
@@ -580,7 +571,7 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
     const win = await operatorPage(app);
     await win.setViewportSize({ width: 1600, height: 900 });
-    await running(app, win);
+    await running(win);
     await app.evaluate(({ dialog }, into) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
     }, dir);
@@ -821,7 +812,7 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
-  const show = await running(app, win);
+  const show = await running(win);
   await setUpScreen(win);
   await outputPage(app);
   const { base } = await networkOn(win);
@@ -1028,7 +1019,7 @@ test('stage layouts, key and fill, MIDI and the slide editor (Session 11; Looks 
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1600, height: 900 });
-  await running(app, win);
+  await running(win);
   // A hall, a stage, and a key and fill pair (its slides as lower thirds); a stage layout.
   await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
@@ -1251,7 +1242,7 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   await operatorReady(win);
   await showExtras(win);
   await win.setViewportSize({ width: 1600, height: 900 });
-  await running(app, win);
+  await running(win);
   // The made-up texts and a made-up calendar for today.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-12-'));
   const examples = join(__dirname, '..', '..', 'docs', 'examples');
@@ -1401,8 +1392,8 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
 
   // Samvat and tithi: the Calendar dialog, and the stage screen's clock, Samvat and quote boxes. Its button is in the
   // Timers tool's body, one body open at a time under the rail (running() left Messages chosen).
-  await openToolWindow(app, win, 'timers');
-  await toolWindow(app, 'timers').getByTestId('open-calendar').click();
+  await openToolPanel(win, 'timers');
+  await win.getByTestId('open-calendar').click();
   await expect(win.getByTestId('calendar-dialog')).toBeVisible();
   await shot(win, 'calendar-dialog');
   await win.getByRole('button', { name: 'Close the calendar' }).click();
@@ -1519,7 +1510,7 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1920, height: 1080 });
   await operatorReady(win);
-  await running(app, win);
+  await running(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-14-'));
   const toneOne = makeTestTone(join(dir, 'Placeholder tone one.wav'), { seconds: 40, hz: 440 });
   const toneTwo = makeTestTone(join(dir, 'Placeholder tone two.wav'), { seconds: 50, hz: 330 });
@@ -2276,7 +2267,7 @@ test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a 
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
-  await running(app, win);
+  await running(win);
 
   // The window for Zoom: the stream's picture (the camera with the verse's words as a lower third), nothing else.
   await chooseMenuItem(app, 'zoom-window');
@@ -2413,7 +2404,7 @@ test('stage timer layouts: New from a Template…, a timer box’s settings, the
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
-  await running(app, win);
+  await running(win);
   // The hall's screen (the kirtan's verse over a colour) and a stage screen, each a window of its own.
   await setUpScreen(win, 'Placeholder hall', 0);
   const stageId = await setUpScreen(win, 'Placeholder stage', 1);
@@ -2810,7 +2801,7 @@ test('access by Gmail, live: the bar saying when access ends, the bar with no in
     const win = await operatorPage(app);
     await win.setViewportSize({ width: 1280, height: 720 });
     await operatorReady(win);
-    await running(app, win);
+    await running(win);
     // A length of a day from the owner (an operator's own computer, never a mandir one): the bar saying when access
     // ends, at once, under the header; Unlimited again takes it away.
     expect(ownerCall(list, 'length', { target: PLACEHOLDER_PERSON, length: 1 })).toMatchObject({ ok: true });
@@ -2974,7 +2965,7 @@ test('the quick bar: four pins just above the bar of clears in a sabha, a press 
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1280, height: 720 });
-  const show = await running(app, win);
+  const show = await running(win);
   // Two slides' rows of the open playlist, the picture from Media and the message, as their right-clicks and
   // Messages' pin button pin them (each named as the row or the library names it).
   await win.evaluate(
@@ -3410,7 +3401,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const { app, userData } = await launchApp({ DRASHTI_TEST_COMPUTER_NAME: 'Placeholder Mandir Mac' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await running(app, win);
+  await running(win);
   const live = win.getByRole('complementary', { name: 'Live' });
   const toTop = () => liveColumnToTop(live);
   await toTop();
@@ -3447,34 +3438,32 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await expect(win.getByTestId('sound-mute-video')).not.toHaveText('Muted');
 
   // A timer's look for the audience: from the Timers tool's body, one body open at a time under the rail.
-  await openToolWindow(app, win, 'timers');
-  const timerRow = toolWindow(app, 'timers').getByTestId('timers').getByTestId('timer-row').first();
+  await openToolPanel(win, 'timers');
+  const timerRow = win.getByTestId('timers').getByTestId('timer-row').first();
   await timerRow.scrollIntoViewIfNeeded();
   await timerRow.getByRole('button', { name: 'How it looks for the audience…' }).click();
-  const timerLook = toolWindow(app, 'timers').getByTestId('timer-look');
+  const timerLook = win.getByTestId('timer-look');
   await expect(timerLook).toBeVisible();
-  await shot(toolWindow(app, 'timers'), 'manual-timers');
-  await toolWindow(app, 'timers').keyboard.press('Escape');
+  await shot(win, 'manual-timers');
+  await win.keyboard.press('Escape');
   await expect(timerLook).toBeHidden();
 
   // A new message's look, in its form: then Cancel. From the Messages tool's body, chosen again after Timers.
-  await openToolWindow(app, win, 'messages');
-  const messages = toolWindow(app, 'messages').getByTestId('messages');
+  // New message opens its own small window (alpha.28, P11): the form is its picture.
+  const messages = await openToolPanel(win, 'messages');
   await messages.scrollIntoViewIfNeeded();
-  await messages.getByRole('button', { name: 'New message' }).click();
-  const form = messages.getByTestId('message-form');
+  const editor = await openEditor(app, messages.getByRole('button', { name: 'New message' }), 'messages');
+  const form = editor.getByTestId('message-form');
   await form.getByRole('textbox', { name: 'Message name' }).fill('Placeholder notice');
   await form.getByRole('textbox', { name: 'Message words' }).fill('Placeholder notice words');
   await expect(form.getByTestId('message-look')).toBeVisible();
-  // The whole form, its look too (since alpha.21 only what is under the LIVE block scrolls, and at 720 high the
-  // form's foot was cut off, the bars below in its picture): in a window tall enough for all of it, seen whole first.
-  // 1800 high: at 1400 only 0.905 of it was in view (alpha.22's picture run at 20:38, 24 Nov).
-  await toolWindow(app, 'messages').setViewportSize({ width: 1280, height: 1800 });
+  // The whole form, its look too: in a window tall enough for all of it, seen whole first.
+  await editor.setViewportSize({ width: 600, height: 1800 });
   await form.scrollIntoViewIfNeeded();
   await expect(form, 'the message form whole in its picture').toBeInViewport({ ratio: 1 });
-  await part(toolWindow(app, 'messages'), 'manual-messages', [form]);
-  await toolWindow(app, 'messages').setViewportSize({ width: 720, height: 680 });
+  await part(editor, 'manual-messages', [form]);
   await form.getByRole('button', { name: 'Cancel' }).click();
+  await editorClosed(app, 'messages');
   await expect(form).toHaveCount(0);
 
   // The full named rail and one real selected body replace the old multi-open stack in the manual picture.
@@ -3975,7 +3964,7 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
     });
     const [clipId = ''] = await importAndGetIds(win, [clip]);
     expect(clipId).not.toBe('');
-    await running(app, win);
+    await running(win);
     await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
 
     // The bottom strip, Pro Mode's: the clears, then Lower Thirds beside them (Picture in Picture too until alpha.28,
@@ -4026,17 +4015,30 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
-    // The Messages and Timers windows as they open: the message up from `running`, and its timer going.
-    await openToolWindow(app, win, 'messages');
-    await sizeToolWindow(app, 'messages', { width: 720, height: 680 });
-    const messages = toolWindow(app, 'messages');
-    await expect(messages.getByTestId('messages')).toContainText('Car parking');
+    // The small windows Edit opens (alpha.28, P11): the message from `running`, and its timer.
+    const messagesPanel = await openToolPanel(win, 'messages');
+    const messages = await openEditor(
+      app,
+      messagesPanel
+        .getByTestId('message-row')
+        .filter({ hasText: 'Car parking' })
+        .getByRole('button', { name: 'Edit' }),
+      'messages',
+    );
+    await sizeToolWindow(app, 'messages', { width: 600, height: 700 });
     await shot(messages, 'messages-window');
-    await openToolWindow(app, win, 'timers');
-    await sizeToolWindow(app, 'timers', { width: 600, height: 680 });
-    const timers = toolWindow(app, 'timers');
-    await expect(timers.getByTestId('timers').getByTestId('timer-row').first()).toBeVisible();
+    await messages.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await editorClosed(app, 'messages');
+    const timersPanel = await openToolPanel(win, 'timers');
+    const timers = await openEditor(
+      app,
+      timersPanel.getByTestId('timer-row').first().getByRole('button', { name: 'Edit' }),
+      'timers',
+    );
+    await sizeToolWindow(app, 'timers', { width: 440, height: 400 });
     await shot(timers, 'timers-window');
+    await timers.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await editorClosed(app, 'timers');
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

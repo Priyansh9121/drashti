@@ -867,7 +867,13 @@ export interface DrashtiBridge {
     pinMessage(templateId: string, on: boolean): Promise<QuickBarResult>;
     calendar(): Promise<boolean>;
     onCalendar(listener: () => void): () => void;
-    open(kind: ToolWindowKind): Promise<{ ok: true } | { ok: false; message: string }>;
+    /** A message changed in its own small window (alpha.28, P11), as it was before: the operator window's Undo. */
+    onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
+    /**
+     * Open a tool's window, or bring it forward: Picture in Picture's (edit null), or a small window to write a new
+     * message or timer in (edit null) or to change the one with this id.
+     */
+    open(kind: ToolWindowKind, edit: string | null): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
     /** Close the tool windows at once, Picture in Picture's too (the operator window, as the practice show begins). */
     close(): Promise<null>;

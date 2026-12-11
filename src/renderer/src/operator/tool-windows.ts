@@ -1,24 +1,44 @@
-import { useQuickBar } from '../quick-bar/quick-bar-store';
-import { isToolWindowKind } from '../../../shared/tool-windows';
+import { pushRemoval } from '../library/undo';
 import { usePractice } from '../practice/practice-store';
 import { useNotice } from './actions';
 
-/** True when this tool opens in its own window instead of disclosing the dock drawer. */
-export function openToolWindow(id: unknown): boolean {
-  if (!isToolWindowKind(id)) return false;
+/**
+ * Messages and Timers are on the side, as Lower Thirds is (alpha.28, P11): only New message and Edit (New timer and
+ * Edit) open a small window, to write that one in: a new one (edit null) or the one with this id. Its Save and show
+ * works the hall's screens, so it stays closed while the practice show runs, as the Lower Thirds studio does.
+ */
+export async function openToolEditor(kind: 'messages' | 'timers', edit: string | null): Promise<void> {
+  if (usePractice.getState().on) {
+    useNotice.setState({
+      text: 'Practice is on: messages and timers work the hall’s screens. Stop practising first.',
+    });
+    return;
+  }
+  try {
+    const result = await window.drashti.tools.open(kind, edit);
+    if (!result.ok) useNotice.setState({ text: result.message });
+  } catch {
+    useNotice.setState({ text: 'The window couldn’t open. Try again.' });
+  }
+}
+
+/**
+ * Picture in Picture's own window (alpha.28 P8, pip-open.ts), or brought forward: it writes nothing, so it is opened
+ * with edit null, as a new message's or timer's is.
+ */
+export function openToolWindow(kind: 'pip'): void {
   void window.drashti.tools
-    .open(id)
+    .open(kind, null)
     .then((result) => {
       if (!result.ok) useNotice.setState({ text: result.message });
     })
     .catch(() => useNotice.setState({ text: 'The tool window couldn’t open. Try again.' }));
-  return true;
 }
 
 /**
- * As the practice show begins (review 10), the Messages and Timers windows close: popped out of the tool dock, they
- * work the hall's real screens and never hear of it. Only that is asked of the main process; the practice itself
- * stays in the operator window. Followed once by the operator window (App); gives back the unfollow.
+ * As the practice show begins (review 10), the message and timer windows close: they work the hall's real screens and
+ * never hear of it. Only that is asked of the main process; the practice itself stays in the operator window.
+ * Followed once by the operator window (App); gives back the unfollow.
  */
 export function closeToolWindowsAsPracticeBegins(): () => void {
   return usePractice.subscribe((now, was) => {
@@ -26,21 +46,17 @@ export function closeToolWindowsAsPracticeBegins(): () => void {
   });
 }
 
-export async function pinToolMessage(templateId: string, on: boolean): Promise<void> {
-  try {
-    const result = await window.drashti.tools.pinMessage(templateId, on);
-    if (result.ok) useQuickBar.setState({ pins: result.pins });
-    else useNotice.setState({ text: result.message });
-  } catch {
-    useNotice.setState({ text: 'The message couldn’t be pinned. Try again.' });
-  }
-}
-
-export async function openToolCalendar(): Promise<void> {
-  try {
-    if (await window.drashti.tools.calendar()) return;
-  } catch {
-    /* The notice is the same if the operator window went away. */
-  }
-  useNotice.setState({ text: 'The calendar couldn’t open. Try again.' });
+/**
+ * A message changed in its own small window (alpha.28, P11), which closes as it saves: one change for Undo here, as
+ * the slide editor's saves are (editor/open-editor.ts). Followed once by the operator window (App).
+ */
+export function connectToolWindowChanges(): () => void {
+  return window.drashti.tools.onMessageChanged((before) => {
+    pushRemoval({
+      text: `Changed the message “${before.name}”`,
+      restore: async () => {
+        await window.drashti.messages.restore(before);
+      },
+    });
+  });
 }

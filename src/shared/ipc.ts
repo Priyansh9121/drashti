@@ -276,6 +276,8 @@ export const IPC = {
     pinMessage: 'tools:pin-message',
     calendar: 'tools:calendar',
     openCalendar: 'tools:open-calendar',
+    /** main -> operator: a message changed in its own small window (alpha.28, P11), as it was: Undo is here. */
+    messageChanged: 'tools:message-changed',
     /** The operator window closes the Messages and Timers windows as the practice show begins (they work the hall). */
     close: 'tools:close',
   },
@@ -1656,7 +1658,7 @@ export interface InvokeContract {
   [IPC.tools.calendar]: { args: []; result: boolean };
   [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
-    args: [kind: ToolWindowKind];
+    args: [kind: ToolWindowKind, edit: string | null];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.tools.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
@@ -2416,6 +2418,7 @@ export interface InvokeContract {
 /** main -> renderer event channels and their payloads. */
 export interface EventContract {
   [IPC.tools.openCalendar]: null;
+  [IPC.tools.messageChanged]: MessageTemplate;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
   [IPC.appearance.open]: { at: number };

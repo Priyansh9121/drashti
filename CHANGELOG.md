@@ -16,6 +16,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s: a 15 s jump stands still far less.
 - LIVE: each tool's button shows its status, the open one a bar under it; nothing moves as tools start or stop. At 1024 px the bottom bar reads "Thirds", on one line.
 - Top bar: from 1280 px wide every button says its words, Simple Mode too.
+- Messages and Timers open on the side, like Lower Thirds; New and Edit open a small window that closes on Save (Undo in the main window).
 - Playlists: the chosen name has the whole row, Rename and Delete under the pointer or keyboard. Chat: Delete is always there, faint, brighter under the pointer or keyboard.
 - Drashti's lamp, drawn in Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
 - Each window starts with about half the code; a phone's first visit fetches about half as much.

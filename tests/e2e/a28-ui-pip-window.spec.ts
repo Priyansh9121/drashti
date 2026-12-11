@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
-import { openToolWindow } from './tool-window';
+import { openEditor, openToolPanel } from './tool-window';
 import { engineState } from './placeholder-slides';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -351,8 +351,9 @@ test('the window’s bridge is its own: the box’s commands only, nothing of Me
       ),
     ).toBe(true);
     await expect.poll(() => pipNow(win)).toBeNull();
-    // The Messages window may not send the box's commands.
-    const messages = await openToolWindow(app, win, 'messages');
+    // The Messages window (since alpha.28 P11 the small one New message opens) may not send the box's commands.
+    const panel = await openToolPanel(win, 'messages');
+    const messages = await openEditor(app, panel.getByRole('button', { name: 'New message' }), 'messages');
     const fromMessages = await messages.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       return (await d.tools.command({ type: 'showPip', source: { kind: 'slides' } })).ok;

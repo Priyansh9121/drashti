@@ -1,4 +1,4 @@
-import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool, type ExpectedLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
@@ -15,7 +15,6 @@ import { makeTestImage, makeTestTone, makeTestVideo, setWebmDuration } from './t
 import { dispatch, row, slideWithVideos } from './time-bar-helpers';
 import type { MayEndInEllipsis } from './fit';
 import { fitFaults } from './fit';
-import { sizeToolWindow } from './tool-window';
 import { helpOn } from './help';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
@@ -233,29 +232,11 @@ async function fitsEverywhere(
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);
   await fill(app, win, mode);
-  const toolPage = await selectLiveTool(win, tool);
+  await selectLiveTool(win, tool);
   // Help on (alpha.24: off at a first start): every ? and every key beside a button's words drawn, as in alpha.23.
   if (help) await helpOn(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
   const findings: string[] = [];
-  if (opensToolWindow(tool)) {
-    const toggle = toolPage.getByTestId('help-toggle');
-    if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.click();
-    await toolPage.evaluate(() => document.fonts.ready.then(() => undefined));
-    for (const popupSize of [{ width: 400, height: 360 }, size]) {
-      await sizeToolWindow(app, tool, popupSize);
-      for (const end of [false, true]) {
-        await scrollAll(toolPage, end);
-        const faults = [...(await fitFaults(toolPage, NAMES)), ...(await smallTargets(toolPage))];
-        findings.push(
-          ...faults.map(
-            (fault) =>
-              `native ${tool}, ${String(popupSize.width)} × ${String(popupSize.height)}, ${end ? 'end' : 'top'}: ${fault}`,
-          ),
-        );
-      }
-    }
-  }
   // Pro Mode's library over the playlists too.
   for (const library of mode === 'pro' ? [false, true] : [false]) {
     if (library) await openLibrary(win);

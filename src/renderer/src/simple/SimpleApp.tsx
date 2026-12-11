@@ -1,4 +1,3 @@
-import { openToolWindow } from '../operator/tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
@@ -445,7 +444,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             }
             rest={
               <ToolDock
-                openWindow={openToolWindow}
                 mode="simple"
                 renderSlots={(slot) => (
                   <>

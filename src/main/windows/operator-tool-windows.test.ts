@@ -68,30 +68,76 @@ const setup = () =>
 const sender = (at: number) => fakes.windows[at]?.webContents as unknown as WebContents;
 
 describe('independent operator tool windows', () => {
-  it('focuses and restores an existing window and keeps each tool in its own window', () => {
+  // alpha.28 (P11): Messages and Timers are on the side, as Lower Thirds is; only New and Edit open a small window,
+  // on that one message or timer. Before, the tool itself opened in a window of 720 (600) × 680.
+  it('opens a small window to make a new one, or on the one being edited', () => {
     const tools = setup();
-    tools.open('messages');
-    tools.open('timers');
+    expect(tools.open('messages', null)).toEqual({ ok: true });
+    expect(tools.open('timers', 'clock')).toEqual({ ok: true });
     expect(fakes.windows).toHaveLength(2);
-    const first = fakes.windows[0];
-    if (!first) throw new Error('No first window');
-    first.minimized = true;
-    tools.open('messages');
-    expect(fakes.windows).toHaveLength(2);
-    expect(first.restore).toHaveBeenCalledOnce();
-    expect(first.focus).toHaveBeenCalledOnce();
-    expect(fakes.loadPage).toHaveBeenNthCalledWith(1, first, 'tools', { tool: 'messages' });
-    expect(first.options).toMatchObject({
-      width: 720,
-      height: 680,
+    expect(fakes.loadPage).toHaveBeenNthCalledWith(1, fakes.windows[0], 'tools', { tool: 'messages' });
+    expect(fakes.loadPage).toHaveBeenNthCalledWith(2, fakes.windows[1], 'tools', {
+      tool: 'timers',
+      edit: 'clock',
+    });
+    expect(fakes.windows[0]?.options).toMatchObject({
+      title: 'New message',
+      width: 600,
+      height: 700,
       fullscreenable: false,
       webPreferences: { sandbox: true, nodeIntegration: false },
     });
+    expect(fakes.windows[1]?.options).toMatchObject({ title: 'Edit timer', width: 440, height: 400 });
+    tools.close();
+    tools.open('messages', 'notice');
+    tools.open('timers', null);
+    expect(fakes.windows[2]?.options).toMatchObject({ title: 'Edit message' });
+    expect(fakes.loadPage).toHaveBeenNthCalledWith(3, fakes.windows[2], 'tools', {
+      tool: 'messages',
+      edit: 'notice',
+    });
+    expect(fakes.windows[3]?.options).toMatchObject({ title: 'New timer' });
+  });
+  it('never opens larger than the work area', () => {
+    const tools = new OperatorToolWindows({
+      workArea: () => ({ x: 0, y: 0, width: 500, height: 380 }),
+      background: () => '#000000',
+      track: vi.fn(),
+    });
+    tools.open('messages', null);
+    expect(fakes.windows[0]?.options).toMatchObject({ x: 0, y: 0, width: 500, height: 380 });
+  });
+  it('brings an open one forward, and keeps what is being written there: another one waits for it', () => {
+    const tools = setup();
+    tools.open('messages', 'notice');
+    const first = fakes.windows[0];
+    if (!first) throw new Error('No first window');
+    first.minimized = true;
+    expect(tools.open('messages', 'notice')).toEqual({ ok: true });
+    expect(first.restore).toHaveBeenCalledOnce();
+    expect(first.focus).toHaveBeenCalledOnce();
+    first.minimized = false;
+    for (const other of [null, 'other'])
+      expect(tools.open('messages', other)).toEqual({
+        ok: false,
+        message: 'Finish the message open in its window first: save it or cancel it.',
+      });
+    expect(first.focus).toHaveBeenCalledTimes(3);
+    expect(fakes.windows).toHaveLength(1);
+    tools.open('timers', null);
+    expect(tools.open('timers', 'clock')).toEqual({
+      ok: false,
+      message: 'Finish the timer open in its window first: save it or cancel it.',
+    });
+    // Closed, the next opens on its own one.
+    first.destroy();
+    expect(tools.open('messages', 'other')).toEqual({ ok: true });
+    expect(fakes.windows).toHaveLength(3);
   });
   it('authorizes the actual live contents object and each tool’s commands only', () => {
     const tools = setup();
-    tools.open('messages');
-    tools.open('timers');
+    tools.open('messages', null);
+    tools.open('timers', null);
     expect(tools.isPage(sender(0), 'messages')).toBe(true);
     expect(tools.isPage(sender(0), 'timers')).toBe(false);
     expect(tools.isPage(Object.create(sender(0)) as WebContents)).toBe(false);
@@ -106,11 +152,11 @@ describe('independent operator tool windows', () => {
   });
   it('closes only its own windows and can reopen a closed tool', () => {
     const tools = setup();
-    tools.open('messages');
-    tools.open('timers');
+    tools.open('messages', null);
+    tools.open('timers', null);
     tools.close();
     expect(fakes.windows.every((win) => win.destroyed)).toBe(true);
-    tools.open('messages');
+    tools.open('messages', null);
     expect(fakes.windows).toHaveLength(3);
   });
   it('rejects unexpected command types before Main parses their complete payload', () => {

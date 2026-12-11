@@ -116,28 +116,26 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
   lock: ['access', 'app'],
   // The Access List (Session 54, E4): the owner's window onto the access list.
   'access-list': ['accessList', 'app'],
+  // The small window a message or a timer is written in (alpha.28 P11): the messages and timers, what is up, and its
+  // own scoped commands (tools). Its forms' code reaches the operator's actions and the library's looks (library,
+  // media, playlists, screenSwitches, screens); the main process refuses their changes from here. No calendar, quick
+  // bar, manual or stream since its tool moved to the side.
+  tools: [
+    'app',
+    'engine',
+    'library',
+    'media',
+    'messages',
+    'playlists',
+    'screenSwitches',
+    'screens',
+    'timers',
+    'tools',
+  ],
   // The Lower Thirds studio (Session 55, Part 16): the lower thirds, and what is up (the engine's state, read only).
   // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/WallpaperView.tsx), whose pictures'
   // code reaches the library's looks (media) and a picture's file arriving again (output), as the slide editor's
   // does; the main process refuses their changes from here (only the operator window's).
-  tools: [
-    'app',
-    'calendar',
-    'engine',
-    'files',
-    'library',
-    'manual',
-    'media',
-    'messages',
-    'output',
-    'playlists',
-    'quickBar',
-    'screenSwitches',
-    'screens',
-    'stream',
-    'timers',
-    'tools',
-  ],
   'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
   // Picture in Picture's own window (alpha.28 P8, from the top bar): the show (what is up), the cameras and Media's
   // pictures and videos to choose from (read only), the remembered place of the next box, and the box's four engine

@@ -38,59 +38,12 @@ export async function expectProToolInventory(page: Page): Promise<void> {
   await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 }
 
-/** These owner-requested tools own native windows; the other nine still own one dock body. */
-export function opensToolWindow(id: ExpectedLiveTool): id is 'messages' | 'timers' {
-  return id === 'messages' || id === 'timers';
-}
-
-function matchingToolPages(page: Page, kind: 'messages' | 'timers'): Page[] {
-  return page
-    .context()
-    .pages()
-    .filter((candidate) => {
-      if (candidate.isClosed()) return false;
-      try {
-        const url = new URL(candidate.url());
-        return url.pathname.endsWith('/tools.html') && url.searchParams.get('tool') === kind;
-      } catch {
-        return false;
-      }
-    });
-}
-
 /** Select a real tool and require every original positive body, not just its rail button. */
 export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<Page> {
   const tool = EXPECTED_LIVE_TOOLS.find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
   await expect(trigger).toBeVisible();
-  if (opensToolWindow(id)) {
-    await trigger.click();
-    await expect.poll(() => matchingToolPages(page, id).length).toBe(1);
-    const toolPage = matchingToolPages(page, id)[0];
-    if (!toolPage) throw new Error(`Missing native ${id} window`);
-    await expect(
-      toolPage.getByRole('main', { name: id === 'messages' ? 'Messages window' : 'Timers window' }),
-    ).toBeVisible();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('[data-tool-body]')).toHaveCount(0);
-    await expect(page.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
-    const panel = toolPage.getByTestId(id);
-    await expect(panel).toBeVisible();
-    for (const target of tool.body) await expect(panel.getByTestId(target)).toBeVisible();
-    const simple = (await page.getByTestId('simple-mode').count()) === 1;
-    if (id === 'messages') {
-      const create = panel.getByRole('button', { name: 'New message', exact: true });
-      if (simple) {
-        await expect(create).toHaveCount(0);
-        await expect(panel.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
-        const rows = panel.locator('ul > li');
-        if ((await rows.count()) > 0) await expect(rows.first()).toBeVisible();
-        else await expect(panel.getByText('Messages are made in Pro Mode.', { exact: true })).toBeVisible();
-      } else await expect(create).toBeVisible();
-    }
-    return toolPage;
-  }
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const slot = page.getByTestId(`tool-slot-${id}`);
@@ -103,6 +56,17 @@ export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<
   for (const target of tool.body) {
     if (simple && id === 'video-inputs' && target === 'add-video-input') continue;
     await expect(slot.getByTestId(target)).toBeVisible();
+  }
+  // Messages and Timers are on the side again (alpha.28, P11), as before alpha.27's windows: only New and Edit open one.
+  if (id === 'messages') {
+    const create = slot.getByRole('button', { name: 'New message', exact: true });
+    if (simple) {
+      await expect(create).toHaveCount(0);
+      await expect(slot.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
+      const rows = slot.locator('[data-tool-body="messages"] > ul > li');
+      if ((await rows.count()) > 0) await expect(rows.first()).toBeVisible();
+      else await expect(slot.getByText('Messages are made in Pro Mode.', { exact: true })).toBeVisible();
+    } else await expect(create).toBeVisible();
   }
   if (simple && id === 'video-inputs') {
     await expect(slot.getByTestId('add-video-input')).toHaveCount(0);

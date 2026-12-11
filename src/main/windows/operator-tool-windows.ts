@@ -7,21 +7,32 @@ import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
 import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/tool-windows';
 
-/** Each window's title and size (Picture in Picture's, alpha.28 P8: about the mockup's 600 × 640). */
-const LOOKS: Readonly<
-  Record<ToolWindowKind, { title: string; width: number; height: number; min: [number, number] }>
-> = {
-  messages: { title: 'Drashti Messages', width: 720, height: 680, min: [400, 360] },
-  timers: { title: 'Drashti Timers', width: 600, height: 680, min: [400, 360] },
-  pip: { title: 'Drashti Picture in Picture', width: 600, height: 640, min: [480, 520] },
+/**
+ * Each window's size (Picture in Picture's, alpha.28 P8: about the mockup's 600 × 640; Messages' and Timers', alpha.28
+ * P11: the small window to write one message or timer in).
+ */
+const LOOKS: Readonly<Record<ToolWindowKind, { width: number; height: number; min: [number, number] }>> = {
+  messages: { width: 600, height: 700, min: [400, 360] },
+  timers: { width: 440, height: 400, min: [400, 360] },
+  pip: { width: 600, height: 640, min: [480, 520] },
 };
+
+/** Each window's title: Picture in Picture's own, or what Messages' and Timers' small window writes. */
+function windowTitle(kind: ToolWindowKind, edit: string | null): string {
+  if (kind === 'pip') return 'Drashti Picture in Picture';
+  return `${edit === null ? 'New' : 'Edit'} ${kind === 'messages' ? 'message' : 'timer'}`;
+}
 
 /**
  * One independent control window per tool; closing it never stops its messages, timers or the box on the screens.
- * Picture in Picture's (alpha.28 P8) loads a page of its own (toolWindowPage), the others the Tools page.
+ * Since alpha.28 (P11) Messages and Timers are on the side, as Lower Thirds is, and their window is a small one to
+ * write a message or make a timer in: a new one (edit null), or the one being edited (its id). Picture in Picture's
+ * (alpha.28 P8) loads a page of its own (toolWindowPage), the others the Tools page.
  */
 export class OperatorToolWindows {
   private readonly windows = new Map<ToolWindowKind, BrowserWindow>();
+  /** What each open window is writing: the id it edits, or null for a new one. */
+  private readonly editing = new Map<ToolWindowKind, string | null>();
   constructor(
     private readonly deps: {
       workArea(): Rectangle;
@@ -30,13 +41,18 @@ export class OperatorToolWindows {
     },
   ) {}
 
-  open(kind: ToolWindowKind): void {
+  /** Open, or bring forward; another one while it is open waits for it, so nothing written there is lost. */
+  open(kind: ToolWindowKind, edit: string | null = null): { ok: true } | { ok: false; message: string } {
     const existing = this.windows.get(kind);
     if (pageAlive(existing)) {
       if (existing.isMinimized()) existing.restore();
       existing.show();
       existing.focus();
-      return;
+      if (this.editing.get(kind) === edit) return { ok: true };
+      return {
+        ok: false,
+        message: `Finish the ${kind === 'messages' ? 'message' : 'timer'} open in its window first: save it or cancel it.`,
+      };
     }
     const area = this.deps.workArea();
     const look = LOOKS[kind];
@@ -50,7 +66,7 @@ export class OperatorToolWindows {
       minWidth: Math.min(look.min[0], width),
       minHeight: Math.min(look.min[1], height),
       show: false,
-      title: look.title,
+      title: windowTitle(kind, edit),
       backgroundColor: this.deps.background(),
       fullscreenable: false,
       autoHideMenuBar: true,
@@ -58,6 +74,7 @@ export class OperatorToolWindows {
       webPreferences: secureWebPreferences(),
     });
     this.windows.set(kind, win);
+    this.editing.set(kind, edit);
     this.deps.track(win);
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
@@ -72,8 +89,11 @@ export class OperatorToolWindows {
       else if (key === 'redo') win.webContents.redo();
     });
     const page = toolWindowPage(kind);
-    // Picture in Picture's page is its own: no query to read. Messages and Timers share the Tools page, told which.
-    void (page === 'tools' ? loadPage(win, page, { tool: kind }) : loadPage(win, page));
+    // Picture in Picture's page is its own: no query to read. Messages and Timers share the Tools page, told which
+    // and, editing one, which.
+    if (page === 'tools') void loadPage(win, page, edit === null ? { tool: kind } : { tool: kind, edit });
+    else void loadPage(win, page);
+    return { ok: true };
   }
 
   isPage(sender: WebContents | null, kind?: ToolWindowKind): boolean {
