@@ -102,13 +102,11 @@ const windowClearWords = (win: Page) =>
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).innerText.replace(/\s+/gu, ' ').trim()));
 
 /**
- * Picture in Picture's and Lower Thirds' words as the window's width shows them: at 1024 px and narrower (CI's window)
- * a short name on one line, a word of each name (alpha.28, the owner on 10 Dec); wider, the whole names.
+ * Lower Thirds' words as the window's width shows them: at 1024 px and narrower (CI's window), a short name
+ * (alpha.28, the owner on 10 Dec); wider, the whole name. P7 keeps Picture in Picture in the header, out of this bar.
  */
 const openerWords = async (win: Page): Promise<string[]> =>
-  (await win.evaluate(() => innerWidth <= 1024))
-    ? ['Picture', 'Thirds']
-    : ['Picture in Picture', 'Lower Thirds'];
+  (await win.evaluate(() => innerWidth <= 1024)) ? ['Thirds'] : ['Lower Thirds'];
 
 /** How late the phone hears Drashti in the clears' test: a phone on a busy Wi-Fi (x58). */
 const FEED_LATE_MS = 400;
@@ -155,6 +153,8 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       const clearOf = (layer: string, on = false) =>
         bar.getByRole('button', { name: `Clear ${layer}${on ? ' (on screen)' : ''}`, exact: true });
       const clearAll = bar.getByRole('button', { name: /^Clear all/u });
+      await expect(win.getByRole('banner').getByTestId('open-pip')).toBeVisible();
+      await expect(bar.getByTestId('open-pip')).toHaveCount(0);
       // In the desktop's order, left to right (LayerBar.tsx), each with the key the window answers: the window's own
       // bar (the phone's copy of it went with the phone rule). With nothing up a layer's clear is dimmed, its icon and
       // words with no key (alpha.27, the owner's review of 8 Dec); lit, its words and key, below.
