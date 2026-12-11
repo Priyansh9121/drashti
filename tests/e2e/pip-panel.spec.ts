@@ -431,16 +431,18 @@ function focusInPanel(pip: Page) {
 }
 
 /**
- * The window's Tab stops from its first to its last, by the keyboard alone: back with Shift+Tab until the focus leaves
- * it, then forward with Tab until it leaves it again. Each stop's name and whether it showed its ring.
+ * The window's Tab stops from its first to its last, by the keyboard alone. Its page holds nothing outside the window,
+ * so Tab goes round it (it never leaves, as the panel's did into LIVE's column): Tab to its first stop, the chosen kind,
+ * then on until the focus leaves it or comes round to that first stop again. Each stop's name and whether it showed
+ * its ring.
  */
 async function tabStops(pip: Page): Promise<{ name: string; id: string; ring: boolean }[]> {
-  for (let i = 0; i < 30 && (await focusInPanel(pip)) !== null; i++) await pip.keyboard.press('Shift+Tab');
-  await pip.keyboard.press('Tab');
+  for (let i = 0; i < 30 && !(await focusInPanel(pip))?.id.startsWith('pip-window-kind-'); i++)
+    await pip.keyboard.press('Tab');
   const stops: { name: string; id: string; ring: boolean }[] = [];
   for (let i = 0; i < 30; i++) {
     const at = await focusInPanel(pip);
-    if (!at) break;
+    if (!at || at.id === stops[0]?.id) break;
     stops.push(at);
     await pip.keyboard.press('Tab');
   }
