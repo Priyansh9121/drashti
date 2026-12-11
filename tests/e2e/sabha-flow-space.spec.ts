@@ -253,7 +253,8 @@ test('the Library and Sabha flow controls keep their complete names and targets 
       const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
       await splitter.focus();
       await splitter.press('Home');
-      await expect(splitter).toHaveAttribute('aria-valuenow', '220');
+      // The playlists' least: 242 px since alpha.28 UI P3 (column-budget.test.ts), 220 before.
+      await expect(splitter).toHaveAttribute('aria-valuenow', '242');
       await win.evaluate(async () => {
         await document.fonts.ready;
       });
@@ -287,7 +288,7 @@ test('the Library and Sabha flow controls keep their complete names and targets 
           out.push('the two controls overlap');
         return out;
       });
-      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 220 px`).toEqual([]);
+      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 242 px`).toEqual([]);
       const { button, library, space } = parts(win);
       const libraryBox = await library.boundingBox();
       const flowBox = await button.boundingBox();
