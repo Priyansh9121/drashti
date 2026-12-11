@@ -14,7 +14,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the open tool under the show controls. If **Chat** is open and its messages would not fit whole in that room, the whole column scrolls instead.
+A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. Below 700 px tall, LIVE keeps its whole 16:9 picture and Audio and Video share one row. Up to 740 px tall, an open tool scrolls in its own room below LIVE; opening Chat brings its newest messages into view.
 
 When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
@@ -22,7 +22,7 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 ## Next and Back
 
-**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. The small picture beside **Next** shows what it will put up. **Oops**, under **Back**, puts back what was up before the last change.
+**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. The small picture under **Back** and **Next** shows what Next will put up. **Oops**, beside the **LIVE** heading, puts back what was up before the last change.
 
 **When you would use it.** For every slide of the sabha.
 
@@ -70,7 +70,7 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
-Beside the clears, **Picture in Picture** opens the Picture in Picture panel under **LIVE**, to choose what to show small (see **Tools › Picture in Picture**). While the box is up it is lit, and pressing it takes off the box alone: the picture, background and sound stay. **Lower Thirds** opens the Lower Thirds studio. Below 1280 px wide each shows its name on two lines in smaller type, with no icon; at 1024 px wide and narrower, a short name on one line, **Picture** and **Thirds** (the whole name in its tooltip). While you practise a playlist, neither reaches the hall: see **Playlists and wallpapers › Practise this playlist**.
+**Lower Thirds** beside the clears opens its studio. **Picture in Picture ↗** is only in the top bar and opens its own window; its **Go off** takes only the box off. See **Tools › Picture in Picture**. There is no Picture in Picture button along the bottom.
 
 **When you would use it.** At the end of an item, or the end of the sabha.
 
@@ -90,15 +90,15 @@ Beside the clears, **Picture in Picture** opens the Picture in Picture panel und
 
 **How:**
 
-1. Press **Oops** under **Back**, or **F9**.
+1. Press **Oops** beside **LIVE**, or **F9**.
 2. Press it again to go back one more step.
 3. It is dimmed when there is nothing to put back.
 
-![LIVE with Back, Next and Oops under it](../screenshots/time-bar.png)
+![Earlier LIVE controls; Oops now sits beside the LIVE heading](../screenshots/time-bar.png)
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons are on **Oops**'s line, where no bar moves them; Simple Mode, which has no **Oops**, keeps them under the bars, and the row stays while they show.
+**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons stay on the Up next line, so the time bars never move them.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
@@ -178,7 +178,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 **How:**
 
 1. Put a picture up.
-2. Scroll or pinch over **LIVE** to zoom; drag to move it. Or use **+** and **−** at the end of **Oops**'s line, under **Back** and **Next** (under the time bars in Simple Mode). The level between them shows where the column has room.
+2. Scroll or pinch over **LIVE** to zoom; drag to move it. Or use **+** and **−** on the **Up next** line under **Back** and **Next**. The level between them shows where the column has room.
 3. Double-click it (or press **Reset**) to go back.
 4. **Keep this zoom** (the bookmark after **Reset**, Pro Mode only) saves it with the picture for next time.
 

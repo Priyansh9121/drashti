@@ -4,16 +4,16 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bar of show controls keep the appearance's own colours; buttons in the columns are soft filled pills that change shade under the pointer; under LIVE a strip of tool buttons opens one tool at a time beside it; and what is live has a red frame with a red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring. **Black** stays the true dark, and **White** is pure white with crisp edges. The hall's screens, the stream and the phones never change with it.
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bar of show controls keep the appearance's own colours; buttons in the columns are soft filled pills that change shade under the pointer; under LIVE named tool buttons opens one tool at a time right under its button; and what is live has a red frame with a red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring. **Black** has a maroon-black ground, and **White** is warm white (#FBF8F1) with crisp edges. The hall's screens, the stream and the phones never change with it.
 
 **Show tools** has four still looks for a show desk:
 
-- **Broadcast**: graphite panels, red LIVE, pale green Next and amber warnings, for a clear view of what is up and what comes next.
+- **Broadcast**: graphite panels with the shared red LIVE, bhagwa Next and kesar warnings.
 - **Stage desk**: a very dark ground, dim warm panels and softer cream words, for a dark hall.
 - **Daylight**: light panels, dark words and strong edges, for a bright room or a projector showing the operator window.
 - **Signal**: blue and violet panels, a magenta top bar and lime Next, for a bold desk that is easy to pick out.
 
-Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use **Depth**'s rounded column panels in their own colours, as every appearance does. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
+**Haldi** has a warmer yellow ground. Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use **Depth**'s rounded column panels in their own colours, as every appearance does. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
@@ -72,7 +72,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. Any key, click or tap ends it at once.
+**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. Reduce motion or Interface motion Off keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 
@@ -188,3 +188,5 @@ If the secret was not kept, **New secret** makes another. Copy it into the recei
 2. Open **Edit slides…** and keep the words inside the guides.
 
 ![The slide editor with a placeholder slide](../screenshots/slide-editor-1280x720.png)
+
+**Quitting normally.** Quit Drashti normally from its menu (Cmd+Q on a Mac), or close its window on Windows. A normal quit leaves no false problem notice at the next start. If a real problem notice appears, read it and use Help to save diagnostics.

@@ -34,6 +34,8 @@
 
 ![The pairing page on a phone, for the code Drashti shows](../screenshots/phone-pair.png)
 
+The Phones panel shows this computer’s current network address, including on a Mac. If its network changes, the panel’s address and codes follow while Drashti stays open; keep the phones on the same network and use the new address if they need to reconnect.
+
 ## The secure address
 
 **What it is.** Since alpha.28, Remote and Stage phones pair at Drashti's secure address: `https://`, on the port after Drashti's own (8741 when Drashti uses 8740). What they send and receive is encrypted, so someone on the same Wi-Fi cannot read it or copy a phone's access. Drashti makes its own certificate for this computer's addresses. Each phone trusts it once, in its own settings. The certificate works only for addresses on a local network, never for websites.
@@ -95,7 +97,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 1. Press **Chat** among the tool buttons under LIVE, after **Messages**.
 2. Type in the box and press **Send** (or Enter). You write as **Operator**.
 3. For more people, press **Show the Chat QR code** in **Phones**, and let each phone scan it within 10 minutes.
-4. While Chat is closed, a small mark above the tool buttons shows how many new messages came in.
+4. While Chat is closed, its tool button shows how many new messages came in.
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
 6. To delete one message for everyone, point at it, press the bin beside its time, then **Delete**. A person can delete their own on their phone.
 7. **Chat logs** opens the folder of the chat logs: a plain-text file a day, every message with its time and sender, and who deleted one and when.
@@ -130,6 +132,8 @@ When this computer's address changes, Drashti makes a new certificate for it the
 2. Choose **Stop Sharing**.
 
 ![A playlist's menu, with Share with Phones and Tablets](../screenshots/share-with-phones.png)
+
+Opening Chat brings its newest messages into view. On a phone, type your name in the chat’s name field before sending; it remains editable while you type.
 
 ## The network
 
