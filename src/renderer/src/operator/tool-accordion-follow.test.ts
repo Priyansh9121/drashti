@@ -24,7 +24,6 @@ class FakeResizeObserver {
   observe(node: object): void {
     this.observed.push(node);
   }
-  unobserve(): void {}
   disconnect(): void {
     this.disconnected = true;
   }

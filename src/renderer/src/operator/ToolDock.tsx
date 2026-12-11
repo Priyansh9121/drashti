@@ -18,7 +18,7 @@ import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
 import { toolDockStore } from './tool-dock-store';
 import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
-import { revealOpenTool, revealWholePart, TOOL_PANEL_ROW } from './tool-accordion';
+import { followOpenTool, revealOpenTool, revealWholePart, TOOL_PANEL_ROW } from './tool-accordion';
 
 type NavigationListener = (reason: ToolNavigationBoundary) => void;
 
@@ -113,9 +113,13 @@ export function ToolDock({
       .getAnimations({ subtree: true })
       .filter((motion) => motion.effect?.getComputedTiming().iterations !== Infinity);
     if (motions.length > 0) void Promise.allSettled(motions.map((motion) => motion.finished)).then(reveal);
+    // And as it settles: what it holds can arrive after it opens (OSC's state, Chat's messages), until the operator
+    // acts (tool-accordion.ts followOpenTool).
+    const stop = followOpenTool(panel, reveal);
     return () => {
       live = false;
       cancelAnimationFrame(frame);
+      stop();
     };
   }, [controller, selected, state.mode]);
   const prefix = useId();
