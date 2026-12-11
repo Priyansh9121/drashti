@@ -497,7 +497,7 @@ describe('PowerPoint slide animation timing', () => {
     expect(alone('16', 'entr', filtered(2, 'barn(outVertical)'))?.effects[0]).not.toHaveProperty('inward');
   });
 
-  it('plays a smooth start and smooth end of a Fly, Float or Grow/Shrink exactly, the effect’s own or the one its behaviours share', () => {
+  it('plays a smooth start and smooth end of any effect exactly, the effect’s own or the one its behaviours share', () => {
     const fly = (timing: string, own = '') =>
       alone(
         '2',
@@ -544,10 +544,20 @@ describe('PowerPoint slide animation timing', () => {
       approximate: false,
       effects: [{ kind: 'grow-shrink', scale: 1.5, accel: 0.25, decel: 0.5 }],
     });
-    // Any other effect with a smooth start or end has not been compared with PowerPoint's own movie: it is drawn with
-    // the same ramps, but keeps PowerPoint's video where one can be made.
+    // alpha.28: a smooth start or end is the timing node's own clock (ECMA-376 p:cTn accel, decel), whatever its
+    // behaviours: a Fade, a Wipe, a Split and a Zoom so eased are played exactly too, on the same smoothed time.
+    expect(alone('10', 'entr', fadeOf(2, 21, 'in', 700), 'decel="60000"')).toMatchObject({
+      approximate: false,
+      effects: [{ kind: 'fade', durationMs: 700, decel: 0.6 }],
+    });
+    expect(
+      alone('22', 'entr', filtered(2, 'wipe(right)', 'in', 450), 'accel="30000" decel="30000"'),
+    ).toMatchObject({
+      approximate: false,
+      effects: [{ kind: 'wipe', accel: 0.3, decel: 0.3 }],
+    });
     expect(alone('16', 'entr', filtered(2, 'barn(outVertical)'), 'decel="100000"')).toMatchObject({
-      approximate: true,
+      approximate: false,
       effects: [{ kind: 'split', decel: 1 }],
     });
     expect(
@@ -558,7 +568,7 @@ describe('PowerPoint slide animation timing', () => {
           track(2, 22, 'ppt_h', number(0), formula('#ppt_h')),
         'accel="50000"',
       ),
-    ).toMatchObject({ approximate: true, effects: [{ kind: 'zoom', accel: 0.5 }] });
+    ).toMatchObject({ approximate: false, effects: [{ kind: 'zoom', accel: 0.5 }] });
   });
 
   it('plays all sixteen of Shape’s ways exactly as PowerPoint does (Session 58: runs 2, 3 and 4, 16:9 and 4:3)', () => {
@@ -810,6 +820,24 @@ describe('PowerPoint slide animation timing', () => {
       settledDeckElements(slide, { ...motion, stepsMs: [0, 250] }, step).map((e) => e.id);
     expect(drawn(0)).toEqual([]);
     expect(drawn(1)).toEqual(['placeholder-text-box-fill']);
+  });
+
+  it('plays an emphasis that goes and comes back (autoRev) as PowerPoint does: there and back, each way smoothed', () => {
+    // alpha.28 (ECMA-376 p:cTn autoRev, SMIL's autoReverse): the behaviour's own length forward, then the same back,
+    // so the effect lasts twice it; its smooth start and end apply to each way.
+    const pulse = (attributes: string) =>
+      `<p:animScale><p:cBhvr><p:cTn id="21" dur="250" ${attributes} fill="hold"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale>`;
+    expect(alone('6', 'emph', pulse('autoRev="1"'))).toMatchObject({
+      approximate: false,
+      effects: [{ kind: 'grow-shrink', phase: 'emphasis', scale: 1.05, durationMs: 500, autoReverse: true }],
+    });
+    expect(alone('6', 'emph', pulse('decel="50000" autoRev="1"'))).toMatchObject({
+      approximate: false,
+      effects: [{ kind: 'grow-shrink', durationMs: 500, decel: 0.5, autoReverse: true }],
+    });
+    expect(alone('6', 'emph', pulse(''))?.effects[0]).not.toHaveProperty('autoReverse');
+    // Repeated as well, it keeps PowerPoint's video for now.
+    expect(alone('6', 'emph', pulse('autoRev="1" repeatCount="2000"'))?.approximate).toBe(true);
   });
 
   it('keeps a word-by-word or letter-by-letter build for PowerPoint’s video', () => {

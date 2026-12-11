@@ -3,7 +3,13 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { type ConvertLimits, CONVERT_LIMITS, convertToPdf, findConverters } from './deck-converters';
+import {
+  type ConvertLimits,
+  CONVERT_LIMITS,
+  convertToPdf,
+  findConverters,
+  ownReadingOnly,
+} from './deck-converters';
 import { readPptx } from './pictures';
 import { makeTestPptx, type TestPptxSlide } from './testing/make-pptx';
 import { makeZip } from './testing/zip-writer';
@@ -355,9 +361,34 @@ describe('another app’s reasons', () => {
         ),
       ].map((m) => ({ file, reason: m[2] ?? '' })),
     );
-    expect(reasons.length).toBeGreaterThan(10);
+    // Exactly these (alpha.28: a Mac's were removed with its app routes): Windows' PowerPoint's and the movie's.
+    expect(reasons.map(({ file, reason }) => `${file}: ${reason}`)).toEqual([
+      'deck-converters.ts: cancelled',
+      'deck-converters.ts: it is not on this computer',
+      'deck-converters.ts: it stopped answering',
+      'deck-converters.ts: it stopped with an error',
+      'deck-converters.ts: it stopped answering',
+      'deck-converters.ts: it made no progress on the movie for a minute',
+      `${join('deck', 'bake.ts')}: it did not save the slides as PDF`,
+      `${join('deck', 'bake.ts')}: cancelled`,
+      `${join('deck', 'bake.ts')}: an error stopped it`,
+    ]);
     expect(
       reasons.filter(({ reason }) => /PowerPoint|Keynote|\$\{name\}|appName|by hand/u.test(reason)),
     ).toEqual([]);
+  });
+});
+
+describe('which decks never open PowerPoint or Keynote at import (alpha.28)', () => {
+  it('is a .pptx on a Mac: Drashti draws and plays it itself', () => {
+    expect(ownReadingOnly('pptx', 'darwin')).toBe(true);
+  });
+  it('is a .ppt or a Keynote file on a Mac too (by Quick Look), and nothing on Windows', () => {
+    expect(ownReadingOnly('pptx', 'win32')).toBe(false);
+    // A .ppt and a .key by Quick Look (alpha.28: quicklook-pipeline.test.ts).
+    expect(ownReadingOnly('ppt', 'darwin')).toBe(true);
+    expect(ownReadingOnly('key', 'darwin')).toBe(true);
+    expect(ownReadingOnly('ppt', 'win32')).toBe(false);
+    expect(ownReadingOnly('pdf', 'darwin')).toBe(false);
   });
 });

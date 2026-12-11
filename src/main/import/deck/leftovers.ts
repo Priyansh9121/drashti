@@ -79,6 +79,15 @@ export class OfficeCopies {
 }
 
 /** Forget a copy's folder; a record that cannot be written now only means a start finds the folder gone. */
+/**
+ * Whether an error is macOS keeping Drashti out of a folder: macOS 27's "App Data" protection gives EPERM in Office's
+ * own folder, where PowerPoint for Mac is handed its copy (alpha.28, 10 Dec 2026).
+ */
+export function closedToDrashti(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return code === 'EPERM' || code === 'EACCES';
+}
+
 function forgetQuietly(copies: OfficeCopies | null, folder: string): void {
   try {
     copies?.forget(folder);

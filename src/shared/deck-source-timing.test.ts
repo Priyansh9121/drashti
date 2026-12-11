@@ -278,6 +278,7 @@ describe('a slide imported before alpha.17, and its kept PowerPoint file', () =>
       durationMs: 400,
       accel: 0.25,
       decel: 0.25,
+      autoReverse: true,
       direction: 'left',
       verticalDirection: 'up',
       degrees: 90,

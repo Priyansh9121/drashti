@@ -119,6 +119,8 @@ export type FromWorker =
   | { type: 'progress'; progress: ImportProgress }
   /** Draw this PDF's pages as pictures into `outDir` (Session 15); the answer comes as 'drawn'. */
   | { type: 'draw-pdf'; requestId: string; pdf: string; outDir: string; readPageText?: boolean }
+  /** Draw this deck's slides as pictures by macOS's Quick Look into `outDir` (alpha.28); the answer comes as 'drawn'. */
+  | { type: 'quicklook'; requestId: string; file: string; outDir: string }
   /** Is the stream on air or recording (Session 54, C2: no deck's movie is made then)? The answer comes as 'on-air'. */
   | { type: 'ask-on-air'; requestId: string }
   /** A presentation committed; `mediaChanged`: media other presentations show changed with it (F1, alpha.27). */

@@ -1,5 +1,5 @@
-import { mkdtemp } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { copyFile, mkdtemp } from 'node:fs/promises';
+import { dirname, extname, join } from 'node:path';
 import type { ImportIssue } from '../../../shared/import';
 import type { DrawPdf, PictureSource, PicturesResult } from '../../../shared/pictures';
 import type { Converter } from '../deck-converters';
@@ -10,12 +10,16 @@ import {
   addNativeDeckMedia,
   bakedPresentation,
   preparingPresentation,
+  ownReadingGapIssue,
+  slidesLeftOutIssue,
   stillDeckIssue,
   whyPictures,
 } from './deck-import';
+import { type MixedDeck, mixedPresentation, slideRoutes } from './mixed-deck';
 import {
   applyNativePages,
   compactNativeAssets,
+  type NativePptx,
   nativePresentation,
   prepareNativePptx,
 } from './native-deck-import';
@@ -123,6 +127,14 @@ export async function runDeck(
      * its steps (or as its pictures) then takes their place.
      */
     early?: (parsed: ParsedPresentation, indices: number[]) => Promise<void>;
+    /**
+     * alpha.28 (#9): the pictures of the slides in `need` (the deck's own indices, in order), drawn with no app window
+     * (a Mac: Quick Look's, which draws every shown slide; Windows: PowerPoint's, of only those), for a .pptx no app
+     * makes the movie of whose slides own reading cannot all draw whole: each slide then comes in by its route
+     * (mixed-deck.ts), its own drawing with its motion wherever own reading can draw. A result of the shown slides (or
+     * of every slide), as `pagesOfShown` matches them; pages of slides not in `need` may be left out.
+     */
+    slidePictures?: (need: readonly number[]) => Promise<PicturesResult>;
   },
 ): Promise<DeckFlow> {
   const { source, file, read, bakers } = request;
@@ -177,7 +189,39 @@ export async function runDeck(
     const native = await fromNative();
     if (native) return native;
   }
-  if (!first) return pictures(null, []);
+  // alpha.28 (#9): no app makes its movie here (a Mac never opens one): slide by slide, own drawing wherever it can.
+  const slidePictures = options.slidePictures;
+  if (!first && read && input && slidePictures && !options.signal?.aborted) {
+    const mixed = await fromMixed(request, read, input, slidePictures);
+    if (mixed) {
+      const { parsed, indices } = mixed;
+      if (input.still) {
+        for (const group of parsed.groups)
+          for (const slide of group.slides) if (slide.deck?.deckAdvanceMs === undefined) delete slide.deck;
+      } else {
+        await withNativeMedia(parsed, indices);
+      }
+      compactNativeAssets(parsed);
+      if (mixed.pictured.length > 0) parsed.issues.push(ownReadingGapIssue(mixed.pictured, true));
+      if (mixed.left.length > 0) parsed.issues.push(slidesLeftOutIssue(mixed.left));
+      return { kind: 'baked', parsed, sourceIndices: indices };
+    }
+  }
+  // alpha.28: own reading could not draw every slide and no app makes a movie here (a Mac never opens one): the deck
+  // comes in as its slides' pictures, and the report names the slides own reading could not draw.
+  if (!first)
+    return pictures(
+      null,
+      request.source === 'pptx'
+        ? [
+            ownReadingGapIssue(
+              input
+                ? input.indices.filter((i) => input.pages.get(i)?.needsStill !== false).map((i) => i + 1)
+                : [],
+            ),
+          ]
+        : [],
+    );
   // Nothing on it moves (Session 56): no movie is made; it comes in as its pictures straight away.
   if (read && movieChoice(read.slides).moving.size === 0) return pictures(null, [stillDeckIssue()]);
   // Never while the stream is on air or recording (Session 50's rule for converting).
@@ -304,7 +348,8 @@ export async function runDeck(
       };
     }
     last = result;
-    // Only an app that could not do it at all gives way to the next.
+    // Only an app that could not do it at all gives way to the next; none does once macOS has kept Drashti out of
+    // PowerPoint's folder (alpha.28: no other app opens).
     if (result.why.kind !== 'app') break;
     tried.push({ baker, reason: result.why.reason });
   }
@@ -316,6 +361,37 @@ export async function runDeck(
     }
   }
   return pictures(last, last ? [whyPictures(last.why, last.baker, options.kept)] : [], drawnLast);
+}
+
+/**
+ * alpha.28 (#9): the deck slide by slide (mixed-deck.ts), the slides' pictures asked for only when own reading cannot
+ * draw some slide whole, and each named as its slide; null when own reading draws none of them (it then comes in as its
+ * pictures, as before). Pictures that cannot be matched to the slides one for one are none: those slides are left out.
+ */
+async function fromMixed(
+  request: DeckFlowRequest,
+  read: PptxDeck,
+  input: NativePptx,
+  slidePictures: (need: readonly number[]) => Promise<PicturesResult>,
+): Promise<MixedDeck | null> {
+  const routes = slideRoutes(input);
+  const need = new Set([...routes].flatMap(([index, route]) => (route === 'own' ? [] : [index])));
+  if (need.size === 0 || [...routes.values()].every((route) => route === 'picture')) return null;
+  const drawn = await slidePictures(input.indices.filter((index) => need.has(index))).catch(() => null);
+  const each = drawn?.ok ? pagesOfShown(read.slides, drawn, need) : null;
+  const pictures = new Map<number, string>();
+  if (each) {
+    const named = await mkdtemp(join(request.work, 'mixed-'));
+    for (const [n, index] of input.indices.entries()) {
+      const file = need.has(index) ? each.get(index) : undefined;
+      if (!file) continue;
+      // Readable names: the library shows each picture as its slide.
+      const to = join(named, `Slide ${String(n + 1)}${extname(file) || '.png'}`);
+      await copyFile(file, to);
+      pictures.set(index, to);
+    }
+  }
+  return mixedPresentation(request.fileName, request.sourcePath, read, input, routes, pictures);
 }
 
 /** The pages of an app's PDF as drawn, and the deck they are of. */

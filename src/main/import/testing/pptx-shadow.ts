@@ -2,9 +2,9 @@ import { writeFile } from 'node:fs/promises';
 import { readZipEntries } from '../zip';
 import { makeZip } from './zip-writer';
 
-export async function addTestPptxShadow(file: string): Promise<void> {
+export async function addTestPptxShadow(file: string, slideNumber = 1): Promise<void> {
   const parts = await readZipEntries(file, () => true);
-  const slidePart = 'ppt/slides/slide1.xml';
+  const slidePart = `ppt/slides/slide${String(slideNumber)}.xml`;
   const slide = parts.get(slidePart);
   if (!slide) throw new Error('The fixture slide is missing.');
   const xml = slide

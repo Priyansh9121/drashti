@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, win32 } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computerId, type RunFile } from '../access/identity';
-import { CONVERT_LIMITS, deckOnWindows, findConverters, withMacSession } from '../import/deck-converters';
+import { deckOnWindows, findConverters } from '../import/deck-converters';
 import { macProgress } from '../import/deck/progress';
 import { killTree, toolEnv, toolFolders } from '../links/youtube-tools';
 import { localName } from '../network/local-name';
@@ -212,45 +212,6 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     expect(started(vi.mocked(execFileSync))).toEqual(['/usr/bin/osascript']);
   });
 
-  /**
-   * A Keynote session on a Mac (withMacSession) with Keynote not running, every helper stood in by what it is asked:
-   * Drashti starts Keynote, it answers, the session hides it, and Keynote quits when asked. Each start, as made.
-   */
-  async function macSessionStarts(): Promise<[string, string[]][]> {
-    let running = false;
-    vi.mocked(spawn).mockImplementation(((_file: string, args: string[]) => {
-      const script = args.join('\n');
-      if (args[0] === '-x') return answered(running ? '4321\n' : '');
-      if (args[0] === 'front') return answered('ASN:0x0-0x1001:\n');
-      if (args[0] === 'info') return answered('"CFBundleIdentifier"="com.example.placeholder" "pid"=7');
-      if (args[0] === '-g') running = true;
-      if (script.includes('quit saving no')) {
-        running = false;
-        return answered('0');
-      }
-      if (script.includes('to return version')) return answered('Placeholder version');
-      return ended();
-    }) as unknown as typeof spawn);
-    await withMacSession('keynote', 'Placeholder.key', tmpdir(), CONVERT_LIMITS, {}, async (session) => {
-      await session.hide();
-      return 'placeholder';
-    });
-    return vi.mocked(spawn).mock.calls.map(([file, args]) => [file, [...(args as string[])]]);
-  }
-
-  it.each([
-    ['pgrep, for Keynote’s processes', '/usr/bin/pgrep', (args: string[]) => args[0] === '-x'],
-    ['lsappinfo, for the app in front', '/usr/bin/lsappinfo', (args: string[]) => args[0] === 'front'],
-    ['lsappinfo, for that app’s id', '/usr/bin/lsappinfo', (args: string[]) => args[0] === 'info'],
-    ['osascript, for each AppleScript', '/usr/bin/osascript', (args: string[]) => args[0] === '-e'],
-    ['osascript, to hide Keynote', '/usr/bin/osascript', (args: string[]) => args[1] === 'JavaScript'],
-    ['open, to start Keynote', '/usr/bin/open', (args: string[]) => args[0] === '-g'],
-  ])('starts %s by its full path (deck-converters.ts)', async (_site, file, isSite) => {
-    const starts = (await macSessionStarts()).filter(([, args]) => isSite(args));
-    expect(starts.length, 'started').toBeGreaterThan(0);
-    expect([...new Set(starts.map(([started]) => started))]).toEqual([file]);
-  });
-
   it('asks the Mac’s own ps how far a deck’s app has got', async () => {
     vi.mocked(spawn).mockImplementation(ended);
     await macProgress([4321], '/placeholder/none.mov');
@@ -268,6 +229,7 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     // The system's helpers (macOS's, Linux's and Windows', with or without .exe).
     const helpers = [
       ['pgrep', 'lsappinfo', 'osascript', 'open', 'ps', 'scutil', 'codesign', 'ioreg', 'sw_vers', 'defaults'],
+      ['qlmanage', 'nice'],
       ['security', 'launchctl', 'kill', 'pkill', 'killall', 'lsof', 'sysctl', 'diskutil', 'hdiutil', 'ditto'],
       [
         'xdg-open',

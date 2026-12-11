@@ -162,6 +162,30 @@ describe('PowerPoint effects from the engine step clock', () => {
     expect(at(1, 300, [zoom])).toMatchObject({ opacity: 1, scale: 1, moving: false });
   });
 
+  it('plays a Grow/Shrink that goes and comes back (autoReverse): there at half its length, back where it began', () => {
+    const pulse: DeckEffect = {
+      ...effect,
+      kind: 'grow-shrink',
+      phase: 'emphasis',
+      scale: 1.5,
+      delayMs: 0,
+      durationMs: 1000,
+      autoReverse: true,
+    };
+    expect(
+      deckFromJson(JSON.stringify({ ...deck, motion: { ...motion, effects: [pulse] } }))?.motion?.effects,
+    ).toEqual([pulse]);
+    expect(at(1, 250, [pulse]).scale).toBeCloseTo(1.25, 10);
+    expect(at(1, 500, [pulse]).scale).toBeCloseTo(1.5, 10);
+    expect(at(1, 750, [pulse])).toMatchObject({ moving: true });
+    expect(at(1, 750, [pulse]).scale).toBeCloseTo(1.25, 10);
+    expect(at(1, 1000, [pulse])).toMatchObject({ scale: 1, moving: false });
+    expect(at(2, 0, [pulse])).toMatchObject({ scale: 1, moving: false });
+    // Each way smoothed the same: a quarter in, as far as a quarter from the end.
+    const eased = { ...pulse, decel: 0.5 };
+    expect(at(1, 250, [eased]).scale).toBeCloseTo(at(1, 750, [eased]).scale, 10);
+  });
+
   it('round-trips Float, Split and Grow/Shrink, then draws their midpoint and final pose', () => {
     const saved = {
       ...deck,

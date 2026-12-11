@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, delimiter, join } from 'node:path';
 import { makeDeckMedia } from '../../src/main/import/testing/make-deck';
 import {
   placeholderDeck,
@@ -37,6 +37,10 @@ import { testFfmpeg } from './stream-helpers';
  * PowerPoint is the tests' stand-in, its movie as big as PowerPoint's own (1080 lines), unless
  * DRASHTI_IMPORT_TIMING_REAL=1: this Mac's own PowerPoint (DRASHTI_IMPORT_TIMING_APP=keynote: Keynote), which opens on
  * the screen for a moment, so only with the owner told first; then only the decks are imported.
+ *
+ * alpha.28 (the owner, 10 Dec 2026: "when i IMPORT VERY heavy PPT, it takes a lot of time. i want faster"): the same
+ * decks again, drawn and played by Drashti's own reading with no app asked at all, as a .pptx now always comes in on a
+ * Mac (main/import/deck-converters.ts, ownReadingOnly): the rows named "own reading".
  */
 
 const asked =
@@ -52,6 +56,24 @@ const realApp = process.env['DRASHTI_IMPORT_TIMING_APP'] === 'keynote' ? 'keynot
 const running = (name: string) =>
   spawnSync('pgrep', ['-x', '-U', String(process.getuid?.() ?? 0), name]).status === 0;
 
+/** The process numbers of PowerPoint and Keynote running for this user now (a Mac). */
+const officePids = (): string[] =>
+  ['Microsoft PowerPoint', 'Keynote'].flatMap((name) =>
+    spawnSync('pgrep', ['-x', '-U', String(process.getuid?.() ?? 0), name], { encoding: 'utf8' })
+      .stdout.split('\n')
+      .filter((pid) => pid !== '')
+      .map((pid) => `${name} ${pid}`),
+  );
+
+/*
+ * alpha.28 (the lead, 10 Dec ~21:30): the owner's own files, imported in the running built app on a Mac as he imports
+ * them (no stand-in, no switch: a .pptx by own reading, a .ppt or a .key by Quick Look), each checked to start neither
+ * PowerPoint nor Keynote, and timed like the rows above. Never in Git or CI: the paths come from this computer only,
+ *   DRASHTI_IMPORT_TIMING=1 DRASHTI_IMPORT_TIMING_FILES="/path/a.key:/path/b.pptx" node_modules/.bin/playwright test \
+ *     tests/e2e/import-timing.spec.ts -g "own file"
+ */
+const OWN_FILES = (process.env['DRASHTI_IMPORT_TIMING_FILES'] ?? '').split(delimiter).filter((f) => f !== '');
+
 // This computer's own apps only when neither is open: the check never works beside anyone's documents.
 test.beforeAll(() => {
   if (real && (running('Microsoft PowerPoint') || running('Keynote')))
@@ -64,6 +86,8 @@ interface Placeholder {
   name: string;
   kind: 'deck' | 'pdf';
   count: number;
+  /** alpha.28: drawn and played by Drashti's own reading, with no app (and no stand-in) asked. */
+  own?: boolean;
 }
 const PLACEHOLDERS: Placeholder[] = [
   { name: 'Placeholder deck 6', kind: 'deck', count: 6 },
@@ -71,6 +95,9 @@ const PLACEHOLDERS: Placeholder[] = [
   { name: 'Placeholder deck 60', kind: 'deck', count: 60 },
   { name: 'Placeholder PDF 10', kind: 'pdf', count: 10 },
   { name: 'Placeholder PDF 100', kind: 'pdf', count: 100 },
+  { name: 'Placeholder deck 6 own reading', kind: 'deck', count: 6, own: true },
+  { name: 'Placeholder deck 30 own reading', kind: 'deck', count: 30, own: true },
+  { name: 'Placeholder deck 60 own reading', kind: 'deck', count: 60, own: true },
 ];
 
 interface Row {
@@ -84,8 +111,13 @@ interface Row {
   totalMs: number;
   /** From its start until its slides were first in the library (Session 56: a deck's pictures, before its clips). */
   shownMs?: number;
-  /** Edit slides, from asking to the first slide's own words being there to edit. */
-  editMs: number;
+  /** Edit slides, from asking to the first slide's own words being there to edit (not timed for an own file). */
+  editMs?: number;
+  /**
+   * alpha.28 (#9): an own file's slides as they came in: Drashti's own drawing (each with its motion and its effects in
+   * all), and pictures.
+   */
+  drawn?: { own: number; effects: number; pictures: number };
 }
 const rows: Row[] = [];
 
@@ -135,6 +167,7 @@ const STEP_COLUMNS = [
   'cut',
   'deck',
   'pictures',
+  'quicklook',
   'write',
 ];
 
@@ -179,18 +212,66 @@ test.afterAll(() => {
   console.log(`Import timing on ${process.platform} with ${how} (seconds):\n${table(rows)}`);
 });
 
+for (const file of OWN_FILES) {
+  const fileName = basename(file);
+  test(`timing: own file ${fileName}`, async () => {
+    test.setTimeout(40 * 60_000);
+    const before = officePids();
+    const { app, userData } = await launchApp({});
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const from = Date.now();
+      const item = await win.evaluate(async (path) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const result = await d.library.importPaths([path]);
+        if (!result.ok) return { id: '', said: result.message };
+        const report = await d.library.getImportReport(result.run.id);
+        const it = report?.items.find((i) => i.sourcePath === path);
+        const doc = it?.target ? await d.library.getPresentation(it.target.id) : null;
+        const slides = (doc?.groups ?? []).flatMap((g) => g.slides.map((s) => s.slide));
+        const own = slides.filter((s) => s.deck?.motion && s.deck.steps.length === 0);
+        return {
+          id: it?.target?.id ?? '',
+          said: JSON.stringify({ outcome: it?.outcome, message: it?.message }),
+          drawn: {
+            own: own.length,
+            effects: own.reduce((sum, s) => sum + (s.deck?.motion?.effects.length ?? 0), 0),
+            pictures: slides.length - own.length,
+          },
+        };
+      }, file);
+      const importMs = Date.now() - from;
+      expect(
+        officePids().filter((pid) => !before.includes(pid)),
+        'PowerPoint or Keynote started',
+      ).toEqual([]);
+      expect(item.id, `${fileName} came in: ${item.said}`).not.toBe('');
+      const steps = stepsOf(userData, fileName);
+      const row: Row = { ...steps, importMs, drawn: item.drawn };
+      rows.push(row);
+      console.log(JSON.stringify(row));
+    } finally {
+      await app.close();
+    }
+  });
+}
+
 for (const p of PLACEHOLDERS.filter((x) => !real || x.kind === 'deck')) {
   test(`timing: ${p.name}`, async () => {
     test.setTimeout(40 * 60_000);
     const file = made(p);
     const fileName = file.split(/[\\/]/u).pop() ?? '';
-    const env: Record<string, string> = real
-      ? { DRASHTI_TEST_DECK_APPS: realApp }
-      : {
-          DRASHTI_TEST_DECK_BAKER: '1',
-          DRASHTI_TEST_DECK_CONVERTER: '1',
-          DRASHTI_TEST_DECK_BAKER_LINES: '1080',
-        };
+    // Own reading: as if no Keynote or PowerPoint were here, the way a .pptx comes in on a Mac whatever is installed.
+    const env: Record<string, string> = p.own
+      ? { DRASHTI_TEST_NO_CONVERTER: '1' }
+      : real
+        ? { DRASHTI_TEST_DECK_APPS: realApp }
+        : {
+            DRASHTI_TEST_DECK_BAKER: '1',
+            DRASHTI_TEST_DECK_CONVERTER: '1',
+            DRASHTI_TEST_DECK_BAKER_LINES: '1080',
+          };
     const { app, userData } = await launchApp(env);
     try {
       const win = await operatorPage(app);
