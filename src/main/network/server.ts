@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream, type ReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createSecureServer, type Server as SecureServer } from 'node:https';
-import type { Socket } from 'node:net';
+import { isIP, type Socket } from 'node:net';
 import { TLSSocket } from 'node:tls';
 import { basename } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -149,6 +149,8 @@ export interface ServerHost {
   busy?(): void;
   /** A file a phone added has all arrived and is what it should be (Session 54): the main process imports it. */
   arrived?(file: ArrivedFile): void;
+  /** Tests only: this computer's addresses (localInterfaceAddresses() otherwise). */
+  interfaces?(): string[];
 }
 
 export type StartResult =
@@ -167,6 +169,11 @@ const MAX_CLIENTS_PER_ADDRESS = 10;
  * fetches, and for the Performance check's 10 devices (each a feed and its fetches, all from this computer).
  */
 export const SOCKET_LIMITS = { total: 256, perAddress: 32 } as const;
+/** A private address the Host check does not know reads this computer's addresses again, at most this often. */
+const NAMES_AGAIN_MS = 100;
+/** The host a Host header names (no port), or undefined. */
+const askedHost = (header: string | undefined): string | undefined =>
+  header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
 const HELLO_WITHIN_MS = 5000;
 const HEARTBEAT_MS = 20_000;
@@ -838,11 +845,22 @@ export class NetworkServer {
     return isLocalAddress(address);
   }
 
-  private allowedNames(): Set<string> {
+  /**
+   * This computer's own addresses and names, read again every 5 s; `asked` names one it does not know: a private
+   * address is read again at once (at most every NAMES_AGAIN_MS), as a phone scanning the code Phones redrew when this
+   * computer moved to another network asks for its new address (alpha.28, the owner's 11 Dec "says unreachable").
+   * A name (DNS rebinding) or a public address never reads them again early; the set is this computer's own either way.
+   */
+  private allowedNames(asked?: string): Set<string> {
     const now = Date.now();
-    if (!this.allowed || now - this.allowed.at > 5000)
+    const age = this.allowed ? now - this.allowed.at : Infinity;
+    const again = asked !== undefined && isIP(asked) !== 0 && isLocalAddress(asked) && age > NAMES_AGAIN_MS;
+    if (!this.allowed || age > 5000 || again)
       this.allowed = {
-        names: allowedHostNames(localInterfaceAddresses(), this.options?.localName ?? null),
+        names: allowedHostNames(
+          this.host.interfaces?.() ?? localInterfaceAddresses(),
+          this.options?.localName ?? null,
+        ),
         at: now,
       };
     return this.allowed.names;
@@ -871,7 +889,10 @@ export class NetworkServer {
     const scheme = this.scheme(req);
     // Each listener's own port: a Host naming the other address's port is another address.
     const port = scheme === 'https' ? this.securePort() : this.port();
-    if (!hostAllowed(req.headers.host, port, this.allowedNames(), scheme))
+    if (
+      !hostAllowed(req.headers.host, port, this.allowedNames(), scheme) &&
+      !hostAllowed(req.headers.host, port, this.allowedNames(askedHost(req.headers.host)), scheme)
+    )
       return { status: 421, message: 'Open Drashti by this computer’s own address.' };
     if (!originAllowed(req.headers.origin, req.headers.host, scheme))
       return { status: 403, message: 'Requests from other web pages are refused.' };

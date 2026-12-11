@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { type NetworkInterfaceInfo, networkInterfaces } from 'node:os';
 
@@ -118,6 +119,32 @@ export function localInterfaceAddresses(): string[] {
   }
   // A stable sort: the same rank keeps the computer's order.
   return [...new Set(found.sort((a, b) => a.rank - b.rank).map((f) => f.address))];
+}
+
+/**
+ * An address an iPhone's Personal Hotspot gives the computers that join it (172.20.10.0/28; the phone itself is
+ * 172.20.10.1): Phones then says that phones must join that same hotspot (alpha.28, the owner's 11 Dec "says
+ * unreachable").
+ */
+export function isPhoneHotspot(address: string): boolean {
+  const v4 = ipv4Parts(plainAddress(address));
+  return v4 !== null && v4[0] === 172 && v4[1] === 20 && v4[2] === 10 && (v4[3] ?? 16) < 16;
+}
+
+/**
+ * Tests only (DRASHTI_TEST_NETWORK_ADDRESSES, which a packaged Drashti never reads): this computer's addresses as a
+ * file lists them, so an end-to-end test can move it to another network while Phones listens (alpha.28). A file that
+ * cannot be read lists none.
+ */
+export function addressesFromFile(path: string): string[] {
+  try {
+    return readFileSync(path, 'utf8')
+      .trim()
+      .split(/\s+/u)
+      .filter((a) => a !== '');
+  } catch {
+    return [];
+  }
 }
 
 /** The host names and addresses a request may name in its Host header (lower case, no port). */

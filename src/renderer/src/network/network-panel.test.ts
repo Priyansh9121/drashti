@@ -122,3 +122,42 @@ describe('alpha.28: with the secure address on, the panel says what is secure an
     expect(markup).toContain('No secure storage here.');
   });
 });
+
+/*
+ * The owner, 11 Dec 2026: "phone connection isnt easy. says unreachable. we on same wifi" (his Mac had moved to his
+ * iPhone's hotspot). Phones says which address this computer is on now, that it moved, and what a hotspot needs.
+ */
+describe('which network this computer is on (the owner, 11 Dec)', () => {
+  const at = (here: NetworkStatus['here']): NetworkStatus => ({
+    ...LISTENING,
+    addresses: here?.address ? [`http://${here.address}:8080`] : [],
+    here,
+  });
+
+  it('says the address it is at now, and nothing more on a usual network', () => {
+    const markup = render(at({ address: '192.0.2.1', moved: false, hotspot: false }));
+    expect(markup).toContain('This computer is at 192.0.2.1 now.');
+    expect(markup).not.toContain('data-testid="network-moved"');
+    expect(markup).not.toContain('data-testid="network-hotspot"');
+  });
+
+  it('says plainly that it moved, and that phones scan the new code', () => {
+    const markup = render(at({ address: '192.0.2.7', moved: true, hotspot: false }));
+    expect(markup).toContain('This computer moved to another network: scan the new code.');
+    expect(markup).toContain('This computer is at 192.0.2.7 now.');
+    expect(opening(markup, 'network-moved')).toContain('data-notice');
+  });
+
+  it('on a phone’s hotspot, says phones must join that same hotspot', () => {
+    const markup = render(at({ address: '172.20.10.2', moved: true, hotspot: true }));
+    expect(markup).toContain('This computer is on a phone’s hotspot: phones must join that same hotspot.');
+    expect(markup).toContain('This computer moved to another network: scan the new code.');
+  });
+
+  it('off, says none of it', () => {
+    const markup = render({ ...OFF, here: { address: '192.0.2.1', moved: true, hotspot: true } });
+    expect(markup).not.toContain('This computer is at');
+    expect(markup).not.toContain('moved to another network');
+    expect(markup).not.toContain('hotspot');
+  });
+});

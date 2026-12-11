@@ -272,6 +272,7 @@ Drashti can take a phone as a remote and a tablet as a stage screen. It is off u
 **When a phone cannot connect:**
 
 - Is the phone on the **same Wi-Fi** as this computer, not a guest network? Turn its mobile data off and try again.
+- Did this computer move to another network (a phone's hotspot, say)? **Phones** says so and shows its new address; the codes follow by themselves. Phones must join that same network (a hotspot too), then scan the new code.
 - Does the top of Drashti say **Network on**? If the Phones panel says the port is in use by another program, quit that program, or choose another port (every phone then needs the new address).
 - **Windows:** if Private networks was not ticked, open Windows Security, **Firewall & network protection**, **Allow an app through firewall**, find Drashti and tick **Private**.
 - **Mac:** if Allow was not pressed, open System Settings, **Network**, **Firewall**, **Options**, and set Drashti to allow incoming connections.

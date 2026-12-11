@@ -599,7 +599,7 @@ import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
 import { localName } from './network/local-name';
-import { localInterfaceAddresses } from './network/addresses';
+import { addressesFromFile, localInterfaceAddresses } from './network/addresses';
 import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
 import { sharedSoundFile } from './network/shared-sound';
@@ -1132,6 +1132,8 @@ const networkShown = ((): { addresses: string[]; localName: string } | null => {
     ? { addresses: [address], localName: `${name.replace(/\.local$/u, '')}.local` }
     : null;
 })();
+// Tests only (alpha.28): this computer's addresses as this file lists them, read each time Phones looks.
+const networkAddressesFile = sw('DRASHTI_TEST_NETWORK_ADDRESSES') ?? null;
 // Tests only: the schedules (backups; the arti's and macros' too, until Session 44; the chat) read this computer's
 // clock moved on by this much (ms), and a test can move it with globalThis.drashtiArtiClock(wallMs) and hold it with
 // globalThis.drashtiArtiClockHold(true), let go with false (a22-phonemac). The engine's clock is never moved.
@@ -8203,7 +8205,12 @@ function start(): void {
       uploads: { dir: join(mediaDir, UPLOADS_DIR), mediaDir },
     }),
     localName: () => networkShown?.localName ?? localName(),
-    ...(networkShown ? { interfaceAddresses: () => networkShown.addresses } : {}),
+    // Tests only: a file's addresses, so an end-to-end test moves this computer to another network (alpha.28).
+    ...(networkShown
+      ? { interfaceAddresses: () => networkShown.addresses }
+      : networkAddressesFile
+        ? { interfaceAddresses: () => addressesFromFile(networkAddressesFile) }
+        : {}),
     // The secure address for Remote and Stage phones (alpha.28): its certificate for this computer's own addresses
     // and name (never the shown placeholders), its authority's key with the system's secure storage.
     phoneTls: ((store) => ({

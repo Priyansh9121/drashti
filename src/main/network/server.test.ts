@@ -528,6 +528,21 @@ describe('the network server', () => {
     await expect(feed(outside.port)).rejects.toThrow(/403/u);
   });
 
+  it('answers at this computer’s new address the moment it moves to another network (the owner, 11 Dec)', async () => {
+    const { port, host } = await start();
+    // Placeholder addresses (never this computer's real ones): the home Wi-Fi, then a phone's hotspot.
+    let addresses = ['192.168.77.20'];
+    host.interfaces = () => addresses;
+    expect((await call(port, '/remote', { headers: { Host: `192.168.77.20:${port}` } })).status).toBe(200);
+    addresses = ['172.20.10.9'];
+    // A moment later, not after the names' 5 s: the code redrawn at the new address may be scanned straight away.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect((await call(port, '/remote', { headers: { Host: `172.20.10.9:${port}` } })).status).toBe(200);
+    // Still only this computer's own addresses: another one on that network is refused, as before.
+    expect((await call(port, '/remote', { headers: { Host: `172.20.10.1:${port}` } })).status).toBe(421);
+    expect((await call(port, '/remote', { headers: { Host: `attacker.example:${port}` } })).status).toBe(421);
+  });
+
   it('needs a token for anything with data, and lets each kind of device do only its own things; never a phone the library’s pages or its search (QA23-PHONE-1)', async () => {
     const { port, host } = await start();
     const none = await call(port, '/api/v1/me');

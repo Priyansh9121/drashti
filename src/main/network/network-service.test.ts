@@ -1906,3 +1906,133 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
     expect(plain.status.secure).toMatchObject({ state: 'failed', message: 'Port 8741 is in use.' });
   });
 });
+
+/*
+ * The owner, 11 Dec 2026 (~18:40, the second alpha.28 Mac app): "phone connection isnt easy. says unreachable. we on
+ * same wifi". His Mac moved from the home Wi-Fi (192.168.1.x) to his iPhone's hotspot (172.20.10.x) while Phones
+ * listened: the pairing code on show kept the old address, and the secure address's certificate named only the old
+ * one, until he changed the port (a restart). Phones now follows the computer to its new network while it listens.
+ */
+describe('this computer moves to another network while Phones listens (the owner, 11 Dec)', () => {
+  const files = {
+    cert: 'placeholder server certificate',
+    key: 'placeholder server key',
+    authority: 'placeholder authority',
+    fingerprint: 'ab'.repeat(32),
+    expiresAt: 2_000_000_000_000,
+  };
+  const renewed = { ...files, cert: 'placeholder certificate for the new address' };
+  /** A certificate for the addresses it was made at: kept while they stay, renewed once they change. */
+  const tlsFor = (here: { addresses: string[] }) => {
+    let madeFor = here.addresses.join(' ');
+    return vi.fn(() => {
+      if (here.addresses.join(' ') === madeFor) return { ok: true as const, files, made: 'kept' as const };
+      madeFor = here.addresses.join(' ');
+      return { ok: true as const, files: renewed, made: 'renewed' as const };
+    });
+  };
+
+  it('within a few seconds: the address, the code on offer and the secure certificate follow, and Phones says why', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+      const prepare = tlsFor(here);
+      const logs: string[] = [];
+      const { service, sent, statuses, fromWorker } = setup({
+        shown: here,
+        logs,
+        phoneTls: { kept: () => files, prepare },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740, secure: { ok: true, port: 8741 } } });
+      const offered = service.startPairing('remote', 'Placeholder phone');
+      if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+      expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=\d{6}$/u);
+      expect(offered.status.here).toEqual({ address: '192.168.1.20', moved: false, hotspot: false });
+      const before = statuses.length;
+      // The Mac joins the phone's hotspot: nothing else happens in Drashti.
+      here.addresses = ['172.20.10.2'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.length, 'Phones hears of it by itself').toBeGreaterThan(before);
+      const now = statuses.at(-1);
+      expect(now?.addresses).toEqual(['http://172.20.10.2:8740']);
+      expect(now?.secure?.address).toBe('https://172.20.10.2:8741');
+      expect(now?.here).toEqual({ address: '172.20.10.2', moved: true, hotspot: true });
+      // The certificate is made again for the new address while the operator pairs, and the worker takes it.
+      expect(prepare).toHaveBeenCalledTimes(2);
+      expect(sent.filter((m) => m.type === 'secure').at(-1)).toMatchObject({
+        type: 'secure',
+        secure: { port: 8741, cert: renewed.cert },
+      });
+      fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
+      vi.advanceTimersByTime(OFFER_SETTLE_MS);
+      // The same code, now at the new address (the QR redraws from it).
+      expect(service.status().pairing?.url).toBe(
+        `https://172.20.10.2:8741/pair#c=${offered.status.pairing.code}`,
+      );
+      expect(logs.some((l) => l.includes('172.20.10.2'))).toBe(true);
+      // A phone pairs at the new address: Phones no longer says it moved.
+      expect(service.pair(offered.status.pairing.code, '172.20.10.1')).toMatchObject({ ok: true });
+      expect(service.status().here).toEqual({ address: '172.20.10.2', moved: false, hotspot: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with no code on offer, the certificate waits for the next pairing (secure storage only when the operator pairs)', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+      const prepare = tlsFor(here);
+      const { service, sent, statuses, fromWorker } = setup({
+        shown: here,
+        phoneTls: { kept: () => files, prepare },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740, secure: { ok: true, port: 8741 } } });
+      here.addresses = ['10.0.0.7'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.addresses).toEqual(['http://10.0.0.7:8740']);
+      expect(statuses.at(-1)?.here).toEqual({ address: '10.0.0.7', moved: true, hotspot: false });
+      expect(prepare).not.toHaveBeenCalled();
+      expect(sent.filter((m) => m.type === 'secure')).toEqual([]);
+      const offered = service.startPairing('stage', 'Placeholder tablet');
+      expect(prepare).toHaveBeenCalledTimes(1);
+      expect(sent.filter((m) => m.type === 'secure').at(-1)).toMatchObject({
+        secure: { cert: renewed.cert },
+      });
+      expect(offered.ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('off the network and back on the same one is no move; the notice ends by itself after a while', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+      const { service, statuses, fromWorker } = setup({ shown: here });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      here.addresses = [];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.here).toEqual({ address: null, moved: false, hotspot: false });
+      here.addresses = ['192.168.1.20'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.here).toEqual({ address: '192.168.1.20', moved: false, hotspot: false });
+      here.addresses = ['172.20.10.3'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.here?.moved).toBe(true);
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(statuses.at(-1)?.here).toEqual({ address: '172.20.10.3', moved: false, hotspot: true });
+      // Off, nothing is looked at.
+      service.setOn(false);
+      const after = statuses.length;
+      here.addresses = ['192.168.1.20'];
+      vi.advanceTimersByTime(4_000);
+      expect(statuses.length).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
