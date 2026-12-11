@@ -91,6 +91,7 @@ import { windowsSlidePictures } from './deck/windows-stills';
 import { readDeckFontIssues } from './deck/deck-fonts';
 import { type DeckShow, readDeckShowOf, withDeckShow } from './deck/show-setup';
 import { isKeyDeck } from './deck/key-deck';
+import { keySoundtrackOnly, withKeyMedia } from './deck/key-media';
 import { withKeyBuilds } from './deck/key-builds';
 import { keyTransitionsIssue, withKeyTransitions } from './deck/key-slides';
 import { soundtrackNotJoinedIssue, withJoinedSoundtrack } from './deck/key-soundtrack';
@@ -1590,13 +1591,16 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         deckRead = { deck: joined.deck, file: read.file };
         if (!joined.joined) deckIssues.push(soundtrackNotJoinedIssue(keySongs));
       }
+      // A .key keeps its soundtrack cue; its other media keep the deck's own playback clock below.
+      const keyDeck = deckRead && isKeyDeck(deckRead.deck) ? deckRead.deck : null;
+      const pictureDeck = keyDeck ? keySoundtrackOnly(keyDeck, parsed) : deckRead?.deck;
       // The deck's own videos on its pictures' slides, and a sound that starts with its slide (Session 54, C2).
       const added =
-        deckRead && drawn.pages.length === drawn.total
+        deckRead && pictureDeck && drawn.pages.length === drawn.total
           ? await steps.time('deck', () =>
               addDeckMedia(
                 parsed,
-                deckRead.deck,
+                pictureDeck,
                 deckRead.file,
                 where.sourcePath,
                 work,
@@ -1635,9 +1639,21 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           (place) => slidesIn[place]?.documentPage?.page,
         );
         if (moved > 0) parsed.issues.push(keyTransitionsIssue(moved));
+        if (keyDeck && drawn.pages.length === drawn.total)
+          await steps.time('deck', () =>
+            withKeyMedia(
+              parsed,
+              keyDeck,
+              deckRead.file,
+              where.sourcePath,
+              work,
+              ctx.ffmpeg ?? null,
+              sourceDir,
+              (place) => slidesIn[place]?.documentPage?.page,
+            ),
+          );
         // Its builds, click by click: Quick Look's pictures of copies of it, as each click leaves the slide (#8).
         const look = ctx.quickLookPictures;
-        const keyDeck = isKeyDeck(deckRead.deck) ? deckRead.deck : null;
         if (keyDeck && look && ownReadingOnly(source, process.platform)) {
           const keyFile = deckRead.file;
           const lines = await steps.time('deck', () =>

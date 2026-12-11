@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as editorStore from './pip-layouts-store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BUILT_IN_PIP_LAYOUTS,
   builtInPipLayout,
@@ -161,5 +162,81 @@ describe('the layout editor', () => {
     expect(s().editing).toBeNull();
     told?.({ own: [], chosenId: PIP_SIDE_BY_SIDE });
     expect(s()).toMatchObject({ own: [], chosenId: PIP_SIDE_BY_SIDE });
+  });
+});
+
+describe('editor requests while a draft is changing', () => {
+  it('a second external open preserves the dirty draft and its Undo steps', () => {
+    openPipLayouts(PIP_SIDE_BY_SIDE);
+    duplicatePipLayoutShown();
+    changePipLayout((l) => ({ ...l, name: 'Unsaved placeholder' }), 'Renamed');
+    const draft = s().editing;
+    const steps = s().steps;
+    openPipLayouts(PIP_SLIDES_BIG);
+    expect(s().editing).toEqual(draft);
+    expect(s().steps).toEqual(steps);
+  });
+
+  it('a save response preserves newer edits and their Undo history under the saved id', async () => {
+    newPipLayoutShown();
+    const submitted = s().editing;
+    if (!submitted) throw new Error('Expected the new layout draft');
+    let finish: ((r: PipLayoutsResult) => void) | undefined;
+    vi.spyOn(window.drashti.pip, 'saveLayout').mockImplementation(
+      () =>
+        new Promise((r) => {
+          finish = r;
+        }),
+    );
+    const saving = savePipLayout();
+    changePipLayout((l) => ({ ...l, name: 'Newer placeholder' }), 'Renamed after Save');
+    finish?.({ ok: true, id: 'new-1', state: { own: [{ ...submitted, id: 'new-1' }], chosenId } });
+    await saving;
+    expect(s().editing).toMatchObject({ id: 'new-1', name: 'Newer placeholder' });
+    expect(s().saved).toMatchObject({ id: 'new-1', name: submitted.name });
+    expect(isPipLayoutDirty(s())).toBe(true);
+    expect(undoPipLayout()).toBe(true);
+    expect(s().editing).toMatchObject({ id: 'new-1', name: submitted.name });
+  });
+
+  it('two Save presses of one new draft create it only once', async () => {
+    newPipLayoutShown();
+    const submitted = s().editing;
+    if (!submitted) throw new Error('Expected the new layout draft');
+    let finish: ((r: PipLayoutsResult) => void) | undefined;
+    const save = vi.spyOn(window.drashti.pip, 'saveLayout').mockImplementation(
+      () =>
+        new Promise((r) => {
+          finish = r;
+        }),
+    );
+    const first = savePipLayout();
+    const second = savePipLayout();
+    expect(save).toHaveBeenCalledTimes(1);
+    finish?.({ ok: true, id: 'new-1', state: { own: [{ ...submitted, id: 'new-1' }], chosenId } });
+    await Promise.all([first, second]);
+  });
+
+  it('Cmd/Ctrl+Z undoes a box edit, leaving text fields and redo alone', () => {
+    const key = (
+      editorStore as unknown as {
+        undoPipLayoutKey?: (
+          key: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean },
+          text: boolean,
+        ) => boolean;
+      }
+    ).undoPipLayoutKey;
+    expect(typeof key).toBe('function');
+    if (!key) return;
+    newPipLayoutShown();
+    const before = s().editing;
+    movePipBox('speaker', { x: 100, y: 50, width: 700, height: 400 });
+    const event = { key: 'z', ctrlKey: false, metaKey: true, shiftKey: false, altKey: false };
+    expect(key(event, true)).toBe(false);
+    expect(key({ ...event, shiftKey: true }, false)).toBe(false);
+    expect(key(event, false)).toBe(true);
+    expect(s().editing).toEqual(before);
+    movePipBox('speaker', { x: 100, y: 50, width: 700, height: 400 });
+    expect(key({ ...event, ctrlKey: true, metaKey: false }, false)).toBe(true);
   });
 });

@@ -6,25 +6,25 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
-- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next, with Space; Oops beside LIVE. Each tool's button shows its status; the open one has a bar.
-- Top bar: every button says its words from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti when wide enough, maroon behind a thin gold line where clear.
+- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next, with Space; Oops beside LIVE. Each tool's button shows its status; the open one has a bar. Under 700 px tall: the whole picture, levels on one row; opening a tool never moves it.
+- Top bar: every button says its words from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti if wide enough, maroon behind a thin gold line where clear.
 - Colours: warnings in kesar, what goes next in bhagwa (LIVE stays red); the next slide in the running order has a bhagwa edge and NEXT. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade.
-- Picture in Picture ↗ (top bar) opens its window: what goes small, where, how big, Go live or off, lit red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
-- Messages and Timers open on the side, like Lower Thirds; New and Edit open a small window that closes on Save.
+- Picture in Picture ↗ opens its window: what goes small, where, how big, Go live or off, lit red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
+- Messages and Timers open on the side; New and Edit open a small window that closes on Save.
 - Lower Thirds: 22 new templates (Standard, Pro, Max), each with its own entrance and exit; Max adds Blender light with a graphics chip. Style › Logo adds your picture.
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - End stream waits up to 30 s for each place's last seconds ("Finishing the recording…", Stop waiting).
-- Hall screens: a cut to a held video never goes black (the last picture stays up to 2 s); a slow screen restarts its video only if still behind 5 s later.
-- Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (a slide it cannot comes in as its picture), macOS's preview a .ppt or Keynote, keeping a Keynote's soundtrack, videos, notes, transitions and builds.
+- Hall screens: a cut to a held video never goes black (last picture up to 2 s); a slow screen restarts its video only if still behind 5 s later.
+- Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (a slide it cannot comes in as its picture), macOS's preview a .ppt or Keynote, keeping a Keynote's soundtrack, movies and sounds (each at its start), notes, transitions and builds.
 - Decks on Windows: Drashti draws a .pptx too; PowerPoint, with no window, only the slides it cannot.
 - Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and a still Morph play as PowerPoint's movie shows them; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name has the whole row; Chat's Delete is always there, faint.
 - The lamp, drawn in Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
-- Each window starts with about half the code; a phone's first visit fetches about half as much.
-- Opening: the default photo's slow 2.5D push-in of itself, still under Reduce motion or Interface motion Off.
-- Mac with one display: a show screen over Drashti's window at start holds the opening (a minute at most); its sound waits on no player.
-- Words: no extra full stop after a menu name's "…" (window, manual, guides; access-setup.md section 11).
+- Each window starts with about half the code; a phone's first visit fetches half as much.
+- Opening: the default photo slowly pushes in (2.5D), still under Reduce motion or Interface motion Off.
+- Mac with one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.
+- Words: no extra full stop after a menu name's "…".
 - Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
 - Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden; with one display, a show screen covering Drashti's window at start can leave the opening silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.
 - Known issue: Chat QR phones, and phones not yet moved to the secure address, use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.

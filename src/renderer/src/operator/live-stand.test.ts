@@ -104,29 +104,46 @@ describe('blockAsItStands, swept a pixel at a time', () => {
  */
 describe('wholeFitsUnderLive', () => {
   it('lets the block stand whenever nothing open must be seen whole', () => {
-    expect(wholeFitsUnderLive({ room: 140, whole: 0, short: true })).toBe(true);
-    expect(wholeFitsUnderLive({ room: 528 - 365, whole: 0, short: true })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 140, whole: 0, short: true, compact: false })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 528 - 365, whole: 0, short: true, compact: false })).toBe(true);
   });
 
-  it('in CI’s 1024 × 645 window, the Chat section open: the whole column scrolls in both modes (as in C)', () => {
+  it('in a 700-740 px window, the Chat section open in a room too short for it: the whole column scrolls (as in C)', () => {
+    // alpha.25-27's CI 1024 × 645 numbers, now those of a window 700 to 740 px tall (below 700 is compact; next test).
     // Simple Mode: 163 px under the block, the messages 194 px (chat-operator.spec.ts:258 found them cut off).
-    expect(wholeFitsUnderLive({ room: 528 - 365, whole: 194, short: true })).toBe(false);
+    expect(wholeFitsUnderLive({ room: 528 - 365, whole: 194, short: true, compact: false })).toBe(false);
     // Pro Mode: 195 px, the messages only just inside it, the newest message and the people never in sight together
     // (chat-safety.spec.ts:179).
-    expect(wholeFitsUnderLive({ room: 528 - 333, whole: 194, short: true })).toBe(false);
+    expect(wholeFitsUnderLive({ room: 528 - 333, whole: 194, short: true, compact: false })).toBe(false);
+  });
+
+  it('below 700 px tall (alpha.28, ui29 P4e) the block stands whatever must be seen whole: it scrolls in its own room', () => {
+    // CI's 1024 × 645 with the compact LIVE block (measured 11 Dec): 148 px under it, Chat's messages 194 px, Picture
+    // in Picture's first part 140 px, each in a drawer of 100 px.
+    expect(wholeFitsUnderLive({ room: 148, whole: 194, short: true, compact: true })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 148, whole: 140 + 50, short: true, compact: true })).toBe(true);
+    // Windows' unsized 1008 × 681: 193 px under it, the messages 204 px with two rows of status over the drawer.
+    expect(wholeFitsUnderLive({ room: 193, whole: 204 + 50, short: true, compact: true })).toBe(true);
+    // The same rooms at 700 px and up still judge (alpha.25's C).
+    expect(wholeFitsUnderLive({ room: 148, whole: 194, short: true, compact: false })).toBe(false);
+    expect(wholeFitsUnderLive({ room: 193, whole: 204 + 50, short: true, compact: false })).toBe(false);
   });
 
   it('at 1008 × 681 in Pro Mode the room holds the messages whole, so the block stands', () => {
-    expect(wholeFitsUnderLive({ room: 564 - 333, whole: 204, short: true })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 564 - 333, whole: 204, short: true, compact: false })).toBe(true);
   });
 
   it('counts the room’s own edges: whole by a pixel stands, a pixel short does not', () => {
-    expect(wholeFitsUnderLive({ room: 200 + REST_EDGES_PX, whole: 200, short: true })).toBe(true);
-    expect(wholeFitsUnderLive({ room: 199 + REST_EDGES_PX, whole: 200, short: true })).toBe(false);
+    expect(wholeFitsUnderLive({ room: 200 + REST_EDGES_PX, whole: 200, short: true, compact: false })).toBe(
+      true,
+    );
+    expect(wholeFitsUnderLive({ room: 199 + REST_EDGES_PX, whole: 200, short: true, compact: false })).toBe(
+      false,
+    );
   });
 
   it('from 741 px up never takes the stand away: the owner’s 1410 × 900, every section open', () => {
-    expect(wholeFitsUnderLive({ room: 783 - 525, whole: 270, short: false })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 783 - 525, whole: 270, short: false, compact: false })).toBe(true);
   });
 });
 
@@ -189,7 +206,7 @@ describe('wholeNeeds', () => {
 
   it('is the part’s own height where it scrolls in the room itself (no rail): rows2’s judgements are unchanged', () => {
     expect(laidOut({ room: 564 - 333, above: 50, own: 204, inDrawer: false })).toBe(204);
-    expect(wholeFitsUnderLive({ room: 564 - 333, whole: 204, short: true })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 564 - 333, whole: 204, short: true, compact: false })).toBe(true);
   });
 
   it('is nothing for a part not drawn (a hidden tool’s body)', () => {
@@ -207,9 +224,11 @@ describe('wholeNeeds', () => {
 
   /*
    * The acceptance rows (the lead, 23:3x, with ui3-help-rail's numbers). Chat open in the rail in a short window: the
-   * whole column scrolls wherever the drawer would be shorter than the messages (1008 × 681, about 700 px, 1280 × 720;
-   * Pro and Simple; with and without Depth). 1024 × 645 already scrolled, and from 741 px up nothing is judged
-   * (1410 × 900). Without the rail the part needs its own height only, so rows2's judgements are as they were. The
+   * whole column scrolls wherever the drawer would be shorter than the messages (about 700 px, 1280 × 720; Pro and
+   * Simple; with and without Depth), and from 741 px up nothing is judged (1410 × 900). Below 700 px tall (1024 × 645,
+   * 1008 × 681) nothing is judged either since alpha.28's compact LIVE block (ui29 P4e, the owner's "Compact LIVE block"
+   * and "LIVE must stand still when a tool opens at 1024×645 and 1008×681"): the messages scroll in the drawer and LIVE
+   * stands, so those rows stand both ways (until then: not standing, but for 681 Pro without the rail). Without the rail the part needs its own height only, so rows2's judgements are as they were. The
    * column is the window's height less 117 px (528 at 645 and 564 at 681, as CI measured), 8 px less under Depth (its
    * column margin); the block is 333 px in Pro Mode and 365 in Simple, 525 at 900 (rows2); the messages are
    * clamp(10rem, 30vh, 20rem). The status line is two rows of chips in Pro Mode's 380 px column (50 px); Simple Mode's
@@ -217,13 +236,13 @@ describe('wholeNeeds', () => {
    */
   const ROWS: readonly (readonly [number, 'Pro' | 'Simple', number, boolean, boolean, boolean])[] = [
     // [the window's height, the mode, the block, Depth, stands without the rail, stands with Chat in the rail]
-    [645, 'Pro', 333, false, false, false],
-    [645, 'Pro', 333, true, false, false],
-    [645, 'Simple', 365, false, false, false],
-    [681, 'Pro', 333, false, true, false],
-    [681, 'Pro', 333, true, true, false],
-    [681, 'Simple', 365, false, false, false],
-    [681, 'Simple', 365, true, false, false],
+    [645, 'Pro', 333, false, true, true],
+    [645, 'Pro', 333, true, true, true],
+    [645, 'Simple', 365, false, true, true],
+    [681, 'Pro', 333, false, true, true],
+    [681, 'Pro', 333, true, true, true],
+    [681, 'Simple', 365, false, true, true],
+    [681, 'Simple', 365, true, true, true],
     [700, 'Pro', 333, false, true, false],
     [700, 'Pro', 333, true, true, false],
     [700, 'Simple', 365, false, false, false],
@@ -239,16 +258,17 @@ describe('wholeNeeds', () => {
     '%i px tall, %s Mode (block %i), Depth %s: stands without the rail %s, with Chat in the rail %s',
     (height, mode, block, depth, plain, rail) => {
       const short = height <= 740;
+      const compact = height < 700;
       const room = height - 117 - (depth ? 8 : 0) - block;
       const messages = Math.round(Math.min(320, Math.max(160, 0.3 * height)));
       const status = mode === 'Pro' ? 50 : 24;
       const gap = depth ? 4 : 0;
       const alone = laidOut({ room, above: 0, own: messages, inDrawer: false });
       expect(alone, 'without the rail, the part’s own height').toBe(messages);
-      expect(wholeFitsUnderLive({ room, whole: alone, short }), 'without the rail').toBe(plain);
+      expect(wholeFitsUnderLive({ room, whole: alone, short, compact }), 'without the rail').toBe(plain);
       const drawn = laidOut({ room, gap, above: status + gap, below: gap, own: messages });
       expect(drawn, 'with the rail, what stands around the drawer counted').toBe(messages + status + 3 * gap);
-      expect(wholeFitsUnderLive({ room, whole: drawn, short }), 'with Chat in the rail').toBe(rail);
+      expect(wholeFitsUnderLive({ room, whole: drawn, short, compact }), 'with Chat in the rail').toBe(rail);
     },
   );
 

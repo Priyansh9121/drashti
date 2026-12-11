@@ -140,12 +140,10 @@ export function LivePreview({
     if (warming) return;
     return preloadStudioFontsOnceDrawn();
   }, [warming]);
-  // Keep the frame at the controls' full width, 16:9 from 700 px tall: alpha.28's UI (Direction A, ui29 R1) gave the
-  // owner's 1280 × 720 its whole picture back (a28-ui-live-size.spec.ts). Below 700 (CI's 1024 × 645 and Windows'
-  // unsized 1008 × 681) the 112 px strip stays, with the whole canvas fitted inside it, until the labelled tool
-  // sections (ui29 P4) fit under a full picture there.
-  const pictureBox =
-    'relative aspect-video w-full [@media(max-height:699px)]:aspect-auto [@media(max-height:699px)]:h-28';
+  // Keep the frame at the controls' full width and always 16:9: alpha.28's UI (Direction A, ui29 R1 and P4e, the owner's
+  // "Compact LIVE block") gave the owner's 1280 × 720 its whole picture back, and CI's 1024 × 645 and Windows' unsized
+  // 1008 × 681 too, the block round it compact there (a28-ui-live-size.spec.ts). alpha.25's 112 px strip is gone.
+  const pictureBox = 'relative aspect-video w-full';
   const picture = (
     <>
       {/* The same scene as the outputs: if it fails as it draws, the preview is black (the rest of

@@ -41,6 +41,7 @@ import {
   savePipLayout,
   showPipLayout,
   undoPipLayout,
+  undoPipLayoutKey,
   usePipLayouts,
 } from './pip-layouts-store';
 
@@ -185,6 +186,21 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
       }),
     [],
   );
+  useEffect(() => {
+    if (!s.open) return;
+    const key = (event: KeyboardEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const dialog = event.target.closest('[aria-modal="true"]');
+      if (!dialog?.matches('[data-testid="pip-layout-editor"]')) return;
+      const text = event.target.closest('input, textarea, [contenteditable="true"]') !== null;
+      if (undoPipLayoutKey(event, text)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [s.open]);
   if (!s.open) return null;
   const e = s.editing;
   const dirty = isPipLayoutDirty(s);
@@ -206,6 +222,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
           aria-describedby={inUse ? 'pip-layout-in-use' : undefined}
           data-testid="pip-layout-item"
           data-layout-id={l.id}
+          disabled={s.saving}
           onClick={() => {
             go(l.id);
           }}
@@ -231,6 +248,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
       subtitle="Where the slides and the speaker sit on the audience screens. Use this layout chooses the one Picture in Picture shows."
       size="full"
       onClose={() => {
+        if (s.saving) return;
         if (dirty) setAsk({ why: 'close' });
         else closePipLayouts();
       }}
@@ -260,7 +278,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
           {e && (
             <Button
               variant="primary"
-              disabled={!dirty}
+              disabled={s.saving || !dirty}
               onClick={() => void savePipLayout()}
               data-testid="pip-layout-save"
             >
@@ -299,6 +317,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
         <Button
           icon={FilePlus}
           data-testid="pip-layout-new"
+          disabled={s.saving}
           onClick={() => {
             if (dirty) setAsk({ why: 'new' });
             else newPipLayoutShown();
@@ -309,6 +328,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
         <Button
           icon={CopyPlus}
           data-testid="pip-layout-duplicate"
+          disabled={s.saving}
           onClick={() => {
             if (dirty) setAsk({ why: 'duplicate' });
             else duplicatePipLayoutShown();
@@ -321,13 +341,18 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
             variant="danger"
             icon={Trash2}
             data-testid="pip-layout-delete"
+            disabled={s.saving}
             onClick={() => void deletePipLayout(e.id)}
           >
             Delete
           </Button>
         )}
         {shown && s.shownId !== '' && s.chosenId !== s.shownId && !dirty && (
-          <Button data-testid="pip-layout-use" onClick={() => void choosePipLayout(s.shownId)}>
+          <Button
+            data-testid="pip-layout-use"
+            disabled={s.saving}
+            onClick={() => void choosePipLayout(s.shownId)}
+          >
             Use this layout
           </Button>
         )}
@@ -450,7 +475,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
             const was = ask;
             setAsk(null);
             void savePipLayout().then((ok) => {
-              if (!ok) return;
+              if (!ok || isPipLayoutDirty(usePipLayouts.getState())) return;
               if (was.why === 'close') closePipLayouts();
               else if (was.why === 'new') newPipLayoutShown();
               else if (was.why === 'duplicate') duplicatePipLayoutShown();
