@@ -101,6 +101,41 @@ export function revealWholePart(panel: HTMLElement): void {
   if (delta !== 0) box.scrollTop += delta;
 }
 
+/** What the operator does that makes the scroll theirs (followOpenTool stops at the first). */
+const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
+
+/**
+ * Follow an opened tool into view as its panel settles: `reveal` again each time the panel or the tools' box it scrolls
+ * in (WHOLE_BOX) changes size, until the operator acts (a wheel, a press, a key, a touch: the scroll is theirs from then)
+ * or what it returns is called (the tool closes, or another opens). What a panel holds can arrive after it opens (OSC's
+ * state, read from the main process; Chat's messages; the inputs the system lists): brought into view only as it opened,
+ * its next frame and its motion's end, a panel that grew between was seen half out of the box until its motion ended
+ * (H28's SOLO run at 1280 × 720: OSC's 96 px under the box). A size change is heard before the frame is drawn, so the
+ * operator never sees it out of view. Without ResizeObserver, nothing is followed.
+ */
+export function followOpenTool(
+  panel: HTMLElement,
+  reveal: () => void,
+  events: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
+): () => void {
+  if (typeof ResizeObserver !== 'function') return () => undefined;
+  // Once stopped, never again: not even a size change already heard when the operator acted.
+  let following = true;
+  const seen = new ResizeObserver(() => {
+    if (following) reveal();
+  });
+  seen.observe(panel);
+  const box = panel.closest(`[${WHOLE_BOX}]`);
+  if (box) seen.observe(box);
+  const stop = () => {
+    following = false;
+    seen.disconnect();
+    for (const act of OPERATOR_ACTS) events.removeEventListener(act, stop, true);
+  };
+  for (const act of OPERATOR_ACTS) events.addEventListener(act, stop, { capture: true, passive: true });
+  return stop;
+}
+
 /** Scroll the box an opened tool is in so its button and the top of its panel are in view (revealDelta). */
 export function revealOpenTool(button: HTMLElement, panel: HTMLElement): void {
   const box = scrollingBox(panel);
