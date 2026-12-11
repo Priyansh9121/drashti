@@ -117,7 +117,7 @@ describe('a stuck PowerPoint’s id that another program has now is never stoppe
     expect(r.ok ? '' : r.message).not.toContain('left it open');
     expect(ended.sort()).toEqual([powerPoint.pid, other.pid].sort());
     expect(log).toContain(
-      `PowerPoint: not stopped, as its id is another program’s now (${String(other.pid)})`,
+      `PowerPoint: quit already, so not stopped: its id may be another program’s now (${String(other.pid)})`,
     );
   });
 });
