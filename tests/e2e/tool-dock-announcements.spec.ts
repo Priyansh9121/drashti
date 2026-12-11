@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { holdStill, launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { editorClosed, openEditor } from './tool-window';
 
 /*
  * The tools' statuses are said once, politely, by one status region (WCAG 4.1.3), and a tool's tip survives the pointer
@@ -22,11 +23,16 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     expect(await region.evaluate((r) => r.closest('[role="toolbar"], button') === null)).toBe(true);
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
-    await timers.getByRole('button', { name: 'New timer', exact: true }).click();
-    const form = timers.getByTestId('timer-form');
+    const editor = await openEditor(
+      app,
+      timers.getByRole('button', { name: 'New timer', exact: true }),
+      'timers',
+    );
+    const form = editor.getByTestId('timer-form');
     await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
     await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorClosed(app, 'timers');
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
     const status = win.getByTestId('tool-status-timers');
     await row.getByRole('button', { name: 'Start', exact: true }).click();
