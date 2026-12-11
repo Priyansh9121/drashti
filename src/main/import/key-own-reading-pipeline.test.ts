@@ -478,3 +478,11 @@ describe('a .key’s saved media playback', () => {
     expect(item?.issues.some((issue) => issue.code === 'deck-sounds-left')).toBe(false);
   });
 });
+
+it('reports a Keynote movie left out when preview pages do not match the shown slides', async () => {
+  const { item, doc } = await importKey({ slides: [{ movies: [clipMovie] }, {}], data: clipData }, 3);
+  expect(doc?.groups.flatMap((g) => g.slides)).toHaveLength(3);
+  expect(item?.issues.find((issue) => issue.code === 'deck-media-unmatched')?.message).toContain(
+    'Its video or sound was left out',
+  );
+});
