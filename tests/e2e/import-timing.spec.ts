@@ -240,10 +240,14 @@ for (const file of OWN_FILES) {
           (id) => (globalThis as PageGlobals).drashti.library.getPresentation(id),
           item.id,
         );
-        const slides = doc!.groups.flatMap((group) => group.slides);
+        if (!doc) throw new Error('The imported Keynote deck is missing.');
+        const slides = doc.groups.flatMap((group) => group.slides);
         expect(slides).toHaveLength(5);
         const [first, second, third] = slides.map((row) => row.slide);
         const movie = (slide: typeof first) => slide?.deck?.media.find((media) => media.kind === 'video');
+        const firstMovie = movie(first);
+        const thirdMovie = movie(third);
+        if (!firstMovie || !thirdMovie) throw new Error('The imported Keynote movies are missing.');
         const selfPlaying = fileName === 'fixture-key-selfplay.key';
         expect(movie(first)?.start).toEqual(
           selfPlaying ? { step: 0, offsetMs: 2000 } : { step: 1, offsetMs: 0 },
@@ -255,7 +259,7 @@ for (const file of OWN_FILES) {
         expect(first && stepCount(first.deck)).toBe(selfPlaying ? 1 : 2);
         expect(movie(third)?.start).toMatchObject({ step: selfPlaying ? 0 : 4 });
         if (selfPlaying) {
-          const start = movie(third)!.start;
+          const start = thirdMovie.start;
           expect(start).toHaveProperty('offsetMs', expect.any(Number));
           expect('offsetMs' in start ? start.offsetMs : -1).toBeGreaterThanOrEqual(8000);
         } else expect(third && stepCount(third.deck)).toBe(6);
@@ -277,7 +281,7 @@ for (const file of OWN_FILES) {
             await d.engine.dispatch({ type: 'clearAll' });
             return seeks;
           },
-          { id: item.id, clicks: selfPlaying ? 0 : 1, mediaId: movie(first)!.mediaId },
+          { id: item.id, clicks: selfPlaying ? 0 : 1, mediaId: firstMovie.mediaId },
         );
         if (selfPlaying) expect(playback[0]?.waiting).not.toBe(true);
         else {

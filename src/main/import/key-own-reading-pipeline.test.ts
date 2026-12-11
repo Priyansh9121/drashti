@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -256,9 +257,18 @@ const clipMovie = { file: 'Placeholder clip-9001.mov', x: 480, y: 270, w: 960, h
 const playMovie = { movie: 0, type: 'BuildIn', effect: 'apple:movie-start', duration: 0 };
 const clipData = { 'Placeholder clip-9001.mov': sound };
 
+function required<T>(value: T | null | undefined): T {
+  assert.ok(value !== undefined && value !== null, 'Expected saved playback data.');
+  return value;
+}
+
+function savedRows(doc: Awaited<ReturnType<typeof importKey>>['doc']) {
+  return required(doc).groups.flatMap((group) => group.slides);
+}
+
 /** The engine's layer, built from the saved presentation rather than the reader's groups. */
 function liveLayer(slide: SlideLayer['slide']): SlideLayer {
-  const shown = deckShow(slide.deck!, 'jump', false, undefined, 10_000);
+  const shown = deckShow(required(slide.deck), 'jump', false, undefined, 10_000);
   return {
     presentationId: 'placeholder-deck',
     slideIndex: 0,
@@ -282,7 +292,7 @@ describe('a .key’s saved media playback', () => {
       },
       'as-drawn',
     );
-    const slide = doc!.groups[0]!.slides[0]!.slide;
+    const slide = required(savedRows(doc)[0]).slide;
     expect(stepCount(slide.deck)).toBe(2);
     const media = slide.deck?.media[0];
     expect(media).toMatchObject({
@@ -294,10 +304,17 @@ describe('a .key’s saved media playback', () => {
     });
     expect(slide.elements.find((e): e is MediaElement => e.kind === 'video')?.mediaId).toBe(media?.mediaId);
     const waiting = liveLayer(slide);
-    expect(waiting.seeks?.[media!.mediaId]).toMatchObject({ toMs: 1500, paused: true, waiting: true });
-    const playing = stepForward(waiting, 12_000)!;
-    expect(playing.seeks?.[media!.mediaId]).toEqual({ at: 12_000, toMs: 1500 });
-    expect(stepBack(playing, 13_000)?.seeks?.[media!.mediaId]).toMatchObject({ paused: true, waiting: true });
+    expect(waiting.seeks?.[required(media).mediaId]).toMatchObject({
+      toMs: 1500,
+      paused: true,
+      waiting: true,
+    });
+    const playing = required(stepForward(waiting, 12_000));
+    expect(playing.seeks?.[required(media).mediaId]).toEqual({ at: 12_000, toMs: 1500 });
+    expect(stepBack(playing, 13_000)?.seeks?.[required(media).mediaId]).toMatchObject({
+      paused: true,
+      waiting: true,
+    });
   });
 
   it('saves an automatic movie with its slide, without adding a click or playing it twice', async () => {
@@ -305,9 +322,9 @@ describe('a .key’s saved media playback', () => {
       { slides: [{ movies: [{ ...clipMovie, autoPlay: true }] }], data: clipData },
       'as-drawn',
     );
-    const slide = doc!.groups[0]!.slides[0]!.slide;
+    const slide = required(savedRows(doc)[0]).slide;
     expect(slide.deck?.media).toHaveLength(1);
-    const media = slide.deck!.media[0]!;
+    const media = required(required(slide.deck).media[0]);
     expect(media.start).toEqual({ step: 0, offsetMs: 0 });
     expect(stepCount(slide.deck)).toBe(1);
     expect(slide.elements.filter((e) => e.kind === 'video')).toHaveLength(1);
@@ -328,24 +345,20 @@ describe('a .key’s saved media playback', () => {
       },
       'as-drawn',
     );
-    const row = doc!.groups[0]!.slides[0]!;
+    const row = required(savedRows(doc)[0]);
     const media = row.slide.deck?.media[0];
     expect(media).toMatchObject({ kind: 'audio', start: { step: 1, offsetMs: 0 } });
     expect(stepCount(row.slide.deck)).toBe(2);
     expect(row.cues).toEqual([]);
     expect(item?.issues.some((issue) => issue.code === 'deck-sounds-left')).toBe(false);
     if (acrossSlides) {
-      const start = startsAt(row.slide.deck, 1)!;
-      expect(start).toMatchObject({ mediaId: media!.mediaId, slides: 999, offsetMs: 0 });
-      const audio = acrossLayer(
-        start,
-        { presentationId: 'placeholder-deck', slideIndex: 0 },
-        12_000,
-        null,
-        {},
-      )!;
+      const start = required(startsAt(row.slide.deck, 1));
+      expect(start).toMatchObject({ mediaId: required(media).mediaId, slides: 999, offsetMs: 0 });
+      const audio = required(
+        acrossLayer(start, { presentationId: 'placeholder-deck', slideIndex: 0 }, 12_000, null, {}),
+      );
       expect(
-        playsOn(audio.across!, {
+        playsOn(required(audio.across), {
           presentationId: 'placeholder-deck',
           slideIndex: 1,
           slideCount: 2,
@@ -357,8 +370,8 @@ describe('a .key’s saved media playback', () => {
         acrossLayer(start, { presentationId: 'placeholder-deck', slideIndex: 1 }, 15_000, audio, {}),
       ).toBeNull();
     } else {
-      expect(liveLayer(row.slide).seeks?.[media!.mediaId]).toMatchObject({ waiting: true });
-      expect(stepForward(liveLayer(row.slide), 12_000)?.seeks?.[media!.mediaId]).toEqual({
+      expect(liveLayer(row.slide).seeks?.[required(media).mediaId]).toMatchObject({ waiting: true });
+      expect(stepForward(liveLayer(row.slide), 12_000)?.seeks?.[required(media).mediaId]).toEqual({
         at: 12_000,
         toMs: 0,
       });
@@ -383,7 +396,7 @@ describe('a .key’s saved media playback', () => {
       },
       'as-drawn',
     );
-    const slide = doc!.groups[0]!.slides[1]!.slide;
+    const slide = required(savedRows(doc)[1]).slide;
     const media = slide.deck?.media[0];
     expect(media?.start).toEqual({ step: 4, offsetMs: 0 });
     expect(stepCount(slide.deck)).toBe(5);
@@ -391,10 +404,10 @@ describe('a .key’s saved media playback', () => {
     expect(slide.deck?.motion?.effects).toHaveLength(1);
     let layer = liveLayer(slide);
     for (let click = 1; click <= 4; click++) {
-      layer = stepForward(layer, 10_000 + click * 1000)!;
-      expect(layer.seeks?.[media!.mediaId]?.waiting === true).toBe(click < 4);
+      layer = required(stepForward(layer, 10_000 + click * 1000));
+      expect(layer.seeks?.[required(media).mediaId]?.waiting === true).toBe(click < 4);
     }
-    expect(layer.seeks?.[media!.mediaId]?.at).toBe(14_000);
+    expect(layer.seeks?.[required(media).mediaId]?.at).toBe(14_000);
   });
 
   it('keeps the delay within an automatic group rather than starting with the earlier build', async () => {
@@ -414,10 +427,13 @@ describe('a .key’s saved media playback', () => {
       },
       'as-drawn',
     );
-    const slide = doc!.groups[0]!.slides[0]!.slide;
+    const slide = required(savedRows(doc)[0]).slide;
     const media = slide.deck?.media[0];
     expect(media?.start).toEqual({ step: 1, offsetMs: 1250 });
-    expect(stepForward(liveLayer(slide), 12_000)?.seeks?.[media!.mediaId]).toEqual({ at: 13_250, toMs: 0 });
+    expect(stepForward(liveLayer(slide), 12_000)?.seeks?.[required(media).mediaId]).toEqual({
+      at: 13_250,
+      toMs: 0,
+    });
   });
 
   it('saves self-playing media at the automatic build delay with no click needed', async () => {
@@ -430,10 +446,13 @@ describe('a .key’s saved media playback', () => {
       },
       'as-drawn',
     );
-    const slide = doc!.groups[0]!.slides[0]!.slide;
+    const slide = required(savedRows(doc)[0]).slide;
     expect(slide.deck?.media[0]?.start).toEqual({ step: 0, offsetMs: 2000 });
     expect(stepCount(slide.deck)).toBe(1);
-    expect(liveLayer(slide).seeks?.[slide.deck!.media[0]!.mediaId]).toEqual({ at: 12_000, toMs: 0 });
+    expect(liveLayer(slide).seeks?.[required(required(slide.deck).media[0]).mediaId]).toEqual({
+      at: 12_000,
+      toMs: 0,
+    });
   });
 
   it('keeps the soundtrack cue while an automatic movie and across-slide sound retain their own timing', async () => {
@@ -462,7 +481,7 @@ describe('a .key’s saved media playback', () => {
       },
       'as-drawn',
     );
-    const row = doc!.groups[0]!.slides[0]!;
+    const row = required(savedRows(doc)[0]);
     expect(row.cues).toEqual([
       expect.objectContaining({
         kind: 'audio',
