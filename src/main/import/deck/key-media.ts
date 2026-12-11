@@ -5,7 +5,15 @@ import { addNativeDeckMedia } from './deck-import';
 import type { KeyDeck } from './key-deck';
 
 /** The soundtrack keeps its slide cue; the other media use the deck's playback clock. */
-export function keySoundtrackOnly(deck: KeyDeck): KeyDeck {
+export function keySoundtrackOnly(deck: KeyDeck, parsed: ParsedPresentation): KeyDeck {
+  const slides = parsed.groups.flatMap((group) => group.slides);
+  const shown = deck.slides.flatMap((slide, index) => (slide.hidden ? [] : [index]));
+  // Keep the original picture fallback and its missing-media report when the pages do not match.
+  if (
+    slides.length !== shown.length ||
+    slides.some((slide, place) => slide.documentPage?.page !== shown[place])
+  )
+    return deck;
   return {
     ...deck,
     slides: deck.slides.map((slide) => ({

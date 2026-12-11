@@ -1553,7 +1553,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       }
       // A .key keeps its soundtrack cue; its other media keep the deck's own playback clock below.
       const keyDeck = deckRead && isKeyDeck(deckRead.deck) ? deckRead.deck : null;
-      const pictureDeck = keyDeck ? keySoundtrackOnly(keyDeck) : deckRead?.deck;
+      const pictureDeck = keyDeck ? keySoundtrackOnly(keyDeck, parsed) : deckRead?.deck;
       // The deck's own videos on its pictures' slides, and a sound that starts with its slide (Session 54, C2).
       const added =
         deckRead && pictureDeck && drawn.pages.length === drawn.total
