@@ -145,8 +145,9 @@ for (const simple of [false, true])
         contentType: 'application/json',
       });
       // The bar whole in one row at every width (no sideways scroll), as before; and in Depth (the look a new install
-      // starts in) its first and last buttons at the outer edges of the panels above it (ui-live11's audit: 2 px
-      // inside them), its ends never under the 4 px a focus ring needs.
+      // starts in) its first button at the outer edge of the panels above it (ui-live11's audit: 2 px inside them), its
+      // start never under the 4 px a focus ring needs, and its last button the normal 12 px from the window's corner,
+      // as in every other look (alpha.28 P7's pr-3; the owner's "Yes, 12 px", 11 Dec 2026).
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
       // With Help on: the bar's ? in it too (ui-live11's pass 2: at 1008 px it pushed Wallpaper and Black-out 8 px past
       // the window's edge while Clear all's room held its key on both sides).
@@ -179,16 +180,20 @@ for (const simple of [false, true])
           };
         });
         expect(ends.panels, `${String(width)}: the panels above the bar`).toBeGreaterThan(0);
-        // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's ends sit its 4 px in from theirs.
+        // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's start sits its 4 px in from theirs, and
+        // its end its 12 px.
         soft(
           Math.abs(ends.first - 4),
           `${String(width)}: the first button 4 px in from the columns' left edge`,
         ).toBeLessThanOrEqual(0.5);
         soft(
-          Math.abs(ends.last - 4),
-          `${String(width)}: the last button 4 px in from the columns' right edge`,
+          Math.abs(ends.last - 12),
+          `${String(width)}: the last button 12 px in from the columns' right edge`,
         ).toBeLessThanOrEqual(0.5);
-        soft(ends.padding, `${String(width)}: 4 px ends, a focus ring's room`).toEqual(['4px', '4px']);
+        soft(ends.padding, `${String(width)}: a focus ring's 4 px at the start, 12 px at the end`).toEqual([
+          '4px',
+          '12px',
+        ]);
         spares.push({ width, spare: ends.spare });
       }
       console.log(`A27_BAR_CENTRE_SPARE ${JSON.stringify({ mode: simple ? 'simple' : 'pro', spares })}`);
