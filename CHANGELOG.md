@@ -6,7 +6,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
-- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next, with Space; Oops beside LIVE. Each tool's button shows its status; the open one has a bar. Under 700 px tall: the whole picture, levels on one row; opening a tool never moves it.
+- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next, with Space; Oops beside LIVE. Each tool's button shows its status, the open one a bar. Under 700 px tall: the whole picture, levels on one row; opening a tool never moves it.
 - Top bar: every button says its words from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti if wide enough, maroon behind a thin gold line where clear.
 - Colours: warnings in kesar, what goes next in bhagwa (LIVE stays red); the next slide in the running order has a bhagwa edge and NEXT. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade.
 - Picture in Picture ↗ opens its window: what goes small, where, how big, Go live or off, lit red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
@@ -20,8 +20,8 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and a still Morph play as PowerPoint's movie shows them; a deck video slow to start shows "Starting on the screen …" under LIVE.
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name has the whole row; Chat's Delete is always there, faint.
-- The lamp, drawn in Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
-- Each window starts with about half the code; a phone's first visit fetches half as much.
+- The lamp, from Blender with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
+- Each window starts with about half the code; a phone's first visit fetches a quarter as much.
 - Opening: the default photo slowly pushes in (2.5D), still under Reduce motion or Interface motion Off.
 - Mac with one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.
 - Words: no extra full stop after a menu name's "…".
