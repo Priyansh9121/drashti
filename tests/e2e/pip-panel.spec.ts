@@ -23,6 +23,7 @@ import {
 import { drawPicture, engineState, goLive, makeSlides, plain } from './placeholder-slides';
 import { smallestContent, sizeWindow } from './fit-sweep';
 import { cutOff, sizeOperatorWindow } from './window-size';
+import { selectLiveTool } from './live-tools';
 
 /*
  * Picture in Picture's panel beside LIVE (alpha.27, pipux10; the owner, 9 Dec 2026: "it was hard for users to figure
@@ -42,8 +43,8 @@ import { cutOff, sizeOperatorWindow } from './window-size';
  * the window the top bar opens instead, with the same checks on the engine, the hall and the window's own controls
  * (HANDOVER-owner-pipspecs.md maps each one). The panel's first-time hint, and the last thing put in coming first
  * next time, are the window's too since (HANDOVER-owner-pipgaps.md: the lead, 11 Dec ~20:2x, "removing PiP from the
- * tools mustn't cost the operator anything"). LIVE standing over the panel in its column is kept as it was, for the
- * owner (the lead, 11 Dec 19:0x).
+ * tools mustn't cost the operator anything"). LIVE standing over a tall open panel is checked with Chat since, the
+ * tallest panel under LIVE (the lead, 11 Dec ~20:2x: the same sizes and the same LIVE-stands checks).
  * Chromium's fake camera (DRASHTI_TEST_FAKE_DEVICES), placeholder names and generated pictures only. Quiet: the hall's
  * screen as a window.
  */
@@ -234,30 +235,46 @@ function rectOn(canvas: string, place: Pick<PipPlace, 'corner' | 'size'>): strin
   return `${String(r.x)},${String(r.y)},${String(r.width)},${String(r.height)}`;
 }
 
-const railButton = (win: Page) => win.getByTestId('tool-rail-picture-in-picture');
+/**
+ * Chat: the tallest panel that still opens under LIVE in Pro Mode since Picture in Picture left its tools (the owner, 11
+ * Dec 2026 ~18:27: "remove picture in picture from right side. only keep on top."; a28-ui-live-size.spec.ts TALL_PANELS),
+ * with its messages the part LIVE measures (data-live-whole, operator/live-stand.ts wholeNeeds). The checks of LIVE
+ * standing over a tall open panel are made with it since (the lead, 11 Dec ~20:2x: "the same sizes and the same
+ * LIVE-stands assertions"; HANDOVER-owner-pipgaps.md maps each).
+ */
+const CHAT_PART = '[data-testid="tool-slot-chat"] [data-live-whole]';
+const chatButton = (win: Page) => win.getByTestId('tool-rail-chat');
+const chatPart = (win: Page) => win.locator(CHAT_PART);
 
-/** The panel open beside LIVE, as an opener leaves it: no dialog over it, nothing modal, its tool chosen. */
-async function expectPanelOpen(win: Page, how: string): Promise<void> {
-  await expect(parts(win).panel, `${how} opens the panel`).toBeVisible();
-  await expect(win.getByTestId('pip-dialog'), `${how}: no dialog`).toHaveCount(0);
-  await expect(win.locator('[aria-modal="true"]'), `${how}: nothing modal`).toHaveCount(0);
-  await expect(railButton(win)).toHaveAttribute('aria-expanded', 'true');
-}
-
-/** The tool folded (its rail button pressed again), so the next opener opens it afresh. */
-async function closePanel(win: Page): Promise<void> {
-  if ((await railButton(win).getAttribute('aria-expanded')) === 'true') await railButton(win).click();
-  await expect(parts(win).panel).toHaveCount(0);
+/** Chat opened from Pro Mode's tools, its messages drawn. */
+async function openChat(win: Page): Promise<void> {
+  await selectLiveTool(win, 'chat');
+  await expect(chatPart(win)).toBeVisible();
 }
 
 /**
- * The rail's Picture in Picture tool: it opens the panel (the bottom strip's Picture in Picture did until alpha.28,
- * P7; the top bar and the Tools menu open its own window since, P8).
+ * Chat's messages brought into sight as an operator does, by scrolling the tools' box (the drawer) alone: Chat opens
+ * with its button and the top of its panel in sight (the accordion), where Picture in Picture's panel brought its first
+ * part into sight itself. LIVE stays as it was, and the column itself never scrolls (a28-ui-live-size.spec.ts).
  */
-async function openFromRail(win: Page): Promise<void> {
-  await expect(railButton(win)).toHaveAttribute('aria-expanded', 'false');
-  await railButton(win).click();
-  await expectPanelOpen(win, 'the rail');
+async function scrollToMessages(win: Page): Promise<void> {
+  const live = win.getByTestId('live-column');
+  const was = await live.getAttribute('data-still');
+  await chatPart(win).evaluate((el) => {
+    el.scrollIntoView({ block: 'nearest' });
+  });
+  await expect(live, 'LIVE as it was').toHaveAttribute('data-still', was ?? '');
+  expect(
+    await win.getByTestId('live-scroll').evaluate((el) => el.scrollTop),
+    'the column itself never scrolls',
+  ).toBe(0);
+}
+
+/** Chat folded (its button pressed again), so the next opening opens it afresh. */
+async function closeChat(win: Page): Promise<void> {
+  if ((await chatButton(win).getAttribute('aria-expanded')) === 'true') await chatButton(win).click();
+  await expect(chatButton(win)).toHaveAttribute('aria-expanded', 'false');
+  await expect(chatPart(win)).not.toBeVisible();
 }
 
 /** The Picture in Picture window's page (pip.html, alpha.28 P8), if one is open. */
@@ -917,6 +934,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   expect((await w.gotIt.boundingBox())?.height ?? 0, 'Got it: a 24 px target').toBeGreaterThanOrEqual(24);
   await w.gotIt.click();
   await expect(w.hint).toHaveCount(0);
+  await expect(w.goLive, 'Got it gone: the keyboard on the button it named').toBeFocused();
   await closeWindow(first.app);
   w = windowParts(await openWindow(first.app, win));
   await expect(w.hint, 'not again in this run').toHaveCount(0);
@@ -1195,34 +1213,33 @@ test('Simple Mode is unchanged: its Picture in Picture section opens the dialog,
   await app.close();
 });
 
-test('one width whether LIVE stands or the whole column scrolls, so the column never flips round and round with the panel open (Windows’ thin scrollbars)', async () => {
-  // While LIVE stands, the rail's drawer scrolls the panel and its scrollbar (thin: ~11 px on Windows, none where
-  // scrollbars float) takes from the panel's width; while the whole column scrolls, the drawer does not. The panel's
-  // first part is data-live-whole and wraps by its width, so a wider panel there would be a shorter one, and LIVE's
-  // verdict could change with itself (live-stand.ts). pipux10's fix keeps the scrollbar's room at the panel's right
-  // while LIVE does not stand (pip-panel.ts gutterWhileScrolling).
+test('one width whether LIVE stands or the whole column scrolls, so the column never flips round and round with the tallest panel open, Chat (Windows’ thin scrollbars)', async () => {
+  // While LIVE stands, the rail's drawer scrolls the open panel and its scrollbar (thin: ~11 px on Windows, none where
+  // scrollbars float) takes from the panel's width; while the whole column scrolls, the drawer does not. In a short
+  // window LIVE's verdict is judged by the open panel's part that must be seen whole (data-live-whole), so a wider panel
+  // there must not be a shorter one, or LIVE's verdict could change with itself (live-stand.ts). Picture in Picture's
+  // panel was checked here (pipux10's fix keeps the scrollbar's room at its right while LIVE does not stand, pip-panel.ts
+  // gutterWhileScrolling) until it left Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the
+  // tallest panel under LIVE since, is checked the same way, at the same sizes (the lead, 11 Dec ~20:2x).
   test.setTimeout(180_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const p = parts(win);
   const live = win.getByTestId('live-column');
-  /** The first part's width (its tiles span it), the column's inner width, and whether the drawer scrolls now. */
+  /** The measured part's width (Chat’s messages), the column's inner width, and whether the drawer scrolls now. */
   const widths = () =>
-    win.evaluate(() => {
-      const tiles = document.querySelector<HTMLElement>(
-        '[data-testid="pip-panel"] [data-testid="pip-panel-kind"]',
-      );
+    win.evaluate((selector) => {
+      const part = document.querySelector<HTMLElement>(selector);
       const column = document.querySelector<HTMLElement>('[data-testid="live-scroll"]');
       const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
       return {
-        tiles: tiles?.getBoundingClientRect().width ?? -1,
+        part: part?.getBoundingClientRect().width ?? -1,
         column: column?.clientWidth ?? -1,
         drawerScrolls: drawer !== null && drawer.scrollHeight > drawer.clientHeight + 1,
       };
-    });
+    }, CHAT_PART);
   /** How many times LIVE's verdict (data-still) changes in `ms`, nothing done meanwhile. */
   const flips = (ms: number) =>
     win.evaluate(
@@ -1243,18 +1260,15 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
     );
 
   // The whole column scrolls: 1024 × 720 with a long notice taking the room under LIVE (LiveColumn.tsx
-  // noticesMaxHeight). Until alpha.28 the first part alone did it in a short window (the hint up, in the line under
-  // Show since alpha.27 A), taller than the room under LIVE: CI's 1024 × 645, then from 700 px. Since then LIVE stands
-  // over an open panel in every short window, the panel scrolling in its own room (ui29 P4e below 700 px; the owner's
-  // "Yes, up to 740", 11 Dec 2026; live-stand.ts OWN_ROOM_WINDOW), so there the column scrolls whole only when the
-  // room under LIVE is taken, as here. 720 px, not 700: from 700 px up the video input chosen here has a row of its
-  // own in LIVE's block (36 px, an icon on the levels' row only below 700), which leaves under the 140 px LIVE's rest
-  // needs until about 706 px with nothing open at all (LiveColumn.tsx LIVE_REST_MIN_PX).
+  // noticesMaxHeight). LIVE stands over an open panel in every short window, the panel scrolling in its own room (ui29
+  // P4e below 700 px; the owner's "Yes, up to 740", 11 Dec 2026; live-stand.ts OWN_ROOM_WINDOW), so there the column
+  // scrolls whole only when the room under LIVE is taken, as here. 720 px, not 700: from 700 px up the video input
+  // chosen here has a row of its own in LIVE's block (36 px, an icon on the levels' row only below 700), which leaves
+  // under the 140 px LIVE's rest needs until about 706 px with nothing open at all (LiveColumn.tsx LIVE_REST_MIN_PX).
   await sizeOperatorWindow(app, win, { width: 1024, height: 720 });
-  await closePanel(win);
-  await openFromRail(win);
-  await expect(p.hint).toBeVisible();
-  await expect(live, '1024 × 720, the panel open: LIVE stands over it').toHaveAttribute('data-still', 'true');
+  await closeChat(win);
+  await openChat(win);
+  await expect(live, '1024 × 720, Chat open: LIVE stands over it').toHaveAttribute('data-still', 'true');
   await app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
     w?.webContents.send('app:notice', {
@@ -1279,8 +1293,8 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
     .toBe(true);
   expect((await widths()).column, '1024 × 720: the column is as wide either way').toBe(scrolling.column);
   expect(
-    Math.abs((await widths()).tiles - scrolling.tiles),
-    `1024 × 720: the panel's first part is as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.tiles)} px)`,
+    Math.abs((await widths()).part - scrolling.part),
+    `1024 × 720: Chat’s messages are as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.part)} px)`,
   ).toBeLessThanOrEqual(0.5);
 
   // LIVE stands: 1024 × 900, not a short window (live-stand.ts SHORT_WINDOW); the drawer scrolls the panel.
@@ -1292,40 +1306,41 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   await expect
     .poll(async () => (await widths()).column, { message: 'the column is as wide either way' })
     .toBe(scrolling.column);
-  // Without the fix, on Windows: the scrollbar's ~11 px narrower while LIVE stands.
   await expect
-    .poll(async () => Math.abs((await widths()).tiles - scrolling.tiles), {
-      message: `the panel's first part is as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.tiles)} px)`,
+    .poll(async () => Math.abs((await widths()).part - scrolling.part), {
+      message: `Chat’s messages are as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.part)} px)`,
     })
     .toBeLessThanOrEqual(0.5);
 
-  // Short windows from CI's height up to the last short one, the hint up, then with a box up: LIVE's verdict, once
-  // settled, holds.
+  // Short windows from CI's height up to the last short one, Chat open, then with a box up (its line in LIVE's block):
+  // LIVE's verdict, once settled, holds.
   const heights = [660, 680, 700, 720, 740];
   for (const height of heights) {
     await sizeOperatorWindow(app, win, { width: 1024, height });
     await flips(400);
-    expect(await flips(1000), `1024 × ${String(height)}, the hint up: LIVE's verdict holds`).toBe(0);
+    expect(await flips(1000), `1024 × ${String(height)}, Chat open: LIVE's verdict holds`).toBe(0);
   }
-  await p.show.click();
+  const pip = windowParts(await openWindow(app, win));
+  await pip.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
   for (const height of heights) {
     await sizeOperatorWindow(app, win, { width: 1024, height });
     await flips(400);
     expect(await flips(1000), `1024 × ${String(height)}, a box up: LIVE's verdict holds`).toBe(0);
   }
-  await p.takeOff.click();
+  await pip.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });
 
-test('in a tall window where LIVE gives way for another reason (long notices), the panel keeps no empty room at its right (review12 E1)', async () => {
-  // The room the panel keeps at its right while LIVE does not stand (pip-panel.ts gutterWhileScrolling: the drawer's
-  // thin scrollbar's, about 11 px on Windows, none where scrollbars float) is there so that LIVE's verdict, which in a
-  // short window is judged by the panel's first part, cannot change with itself. In a window that is not short
-  // (live-stand.ts SHORT_WINDOW) the verdict never depends on the panel, so where LIVE gives way there for another
-  // reason, here a long notice taking the room under it, that room was only empty: about 11 px at the panel's right on
-  // Windows, which the panel is narrower by than while LIVE stands, with the drawer's scrollbar beside it.
+test('in a tall window where LIVE gives way for another reason (long notices), the tallest open panel, Chat, keeps no empty room at its right (review12 E1)', async () => {
+  // A room kept at the open panel's right while LIVE does not stand (Picture in Picture's panel kept the drawer's thin
+  // scrollbar's, about 11 px on Windows, none where scrollbars float: pip-panel.ts gutterWhileScrolling) is there only so
+  // that LIVE's verdict, which in a short window is judged by the panel's part that must be seen whole, cannot change
+  // with itself. In a window that is not short (live-stand.ts SHORT_WINDOW) the verdict never depends on the panel, so
+  // where LIVE gives way there for another reason, here a long notice taking the room under it, such a room would only be
+  // empty. Checked with Chat, the tallest panel under LIVE since Picture in Picture left Pro Mode's tools (the owner, 11
+  // Dec 2026: "only keep on top"; the lead, 11 Dec ~20:2x).
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -1333,23 +1348,23 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
   await wordsUp(win);
   await addCamera(win);
   const live = win.getByTestId('live-column');
-  /** From the first part's right edge (its tiles span it) to the drawer's own right edge, inside its scrollbar if any. */
+  /** From the measured part's right edge (Chat’s messages) to the drawer's own right edge, inside its scrollbar if any. */
   const room = () =>
-    win.evaluate(() => {
-      const tiles = document.querySelector('[data-testid="pip-panel"] [data-testid="pip-panel-kind"]');
+    win.evaluate((selector) => {
+      const part = document.querySelector(selector);
       const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
-      if (!tiles || !drawer) return -1;
+      if (!part || !drawer) return -1;
       const box = drawer.getBoundingClientRect();
-      return box.left + drawer.clientLeft + drawer.clientWidth - tiles.getBoundingClientRect().right;
-    });
+      return box.left + drawer.clientLeft + drawer.clientWidth - part.getBoundingClientRect().right;
+    }, CHAT_PART);
 
   // 1024 × 900, not a short window: LIVE stands (as in the test above).
   await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
-  await closePanel(win);
-  await openFromRail(win);
+  await closeChat(win);
+  await openChat(win);
   await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
   const standing = await room();
-  expect(standing, 'the panel is in the drawer').toBeGreaterThanOrEqual(0);
+  expect(standing, 'Chat is in the drawer').toBeGreaterThanOrEqual(0);
 
   // A notice long enough to take all the room under LIVE (LiveColumn.tsx noticesMaxHeight): LIVE gives way, in a
   // window still not short, and the whole column scrolls.
@@ -1363,45 +1378,40 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
   await expect(live, '1024 × 900, a long notice: LIVE gives way').toHaveAttribute('data-still', 'false');
   await expect
     .poll(room, {
-      message: `1024 × 900, LIVE given way to a notice: the same room at the panel's right as while LIVE stands (${String(standing)} px)`,
+      message: `1024 × 900, LIVE given way to a notice: the same room at Chat’s right as while LIVE stands (${String(standing)} px)`,
     })
     .toBeLessThanOrEqual(standing + 0.5);
   await app.close();
 });
 
-test('in a short window the open panel never makes LIVE give way, and where its first part first fits the drawer under a standing LIVE it is seen whole there, the line under Show too: below 700 px over the compact LIVE block, and from 700 to 740 over the full one', async () => {
-  // In a short window LIVE stands only while the panel's first part fits the rail's drawer, judged by the part's own
-  // height (live-stand.ts wholeNeeds). At the lowest such window height it has a pixel or two to spare there. A scroll
-  // margin on it (scroll-mt-2, 8 px, until pipux10's fix) made the scrollIntoView that brings it into sight (PipPanel.tsx)
-  // cut its line under Show: CI's Windows at 1280 × 720, 5 px, runs 48214209560 and 48216644383. That height is found by
-  // halving, so this holds wherever the fonts and scrollbars put it.
+test('in a short window the tallest open panel, Chat, never makes LIVE give way, and where its messages first fit the drawer under a standing LIVE they are seen whole there, scrolled to: below 700 px over the compact LIVE block, and from 700 to 740 over the full one', async () => {
+  // In a short window LIVE stands only while the open panel's part that must be seen whole fits the rail's drawer,
+  // judged by the part's own height (live-stand.ts wholeNeeds). Picture in Picture's panel was checked here (its scroll
+  // margin cut its line under Show at the lowest such height: CI's Windows at 1280 × 720, runs 48214209560 and
+  // 48216644383) until it left Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the tallest panel
+  // under LIVE since, is checked the same way at the same sizes (the lead, 11 Dec ~20:2x), its messages the part.
   // Since alpha.28 LIVE stands whatever is open in every short window and the panel scrolls in its own room: below 700
   // px tall first (ui29 P4e, the owner's "Compact LIVE block" and the lead's ruling under his delegation), then up to
   // 740 (the owner's "Yes, up to 740", 11 Dec 2026, his own 1280 × 720 among them). So, with LIVE standing at every
-  // height tried, the same tightest fit is found by halving on the first part fitting the drawer, and checked the same,
-  // in each of the two ranges: the room under LIVE drops at 700 px as its block grows to full size (COMPACT_WINDOW),
-  // so each range is halved on its own. From 700 px up the video input chosen here has a row of its own in that block
-  // (36 px; below 700 an icon on the levels' row, P4e), which leaves the rest under its 140 px at the range's foot
-  // (LiveColumn.tsx LIVE_REST_MIN_PX): LIVE gives way there with nothing open at all. So where LIVE first stands with
-  // the panel open is found by halving too, and a pixel lower it is checked to give way with the panel closed as well:
-  // the 140 px rule, never the panel.
+  // height tried, the tightest fit is found by halving on the part fitting the drawer, and checked, in each of the two
+  // ranges: the room under LIVE drops at 700 px as its block grows to full size (COMPACT_WINDOW), so each range is
+  // halved on its own. From 700 px up the video input chosen here has a row of its own in that block (36 px; below 700
+  // an icon on the levels' row, P4e), which leaves the rest under its 140 px at the range's foot (LiveColumn.tsx
+  // LIVE_REST_MIN_PX): LIVE gives way there with nothing open at all. So where LIVE first stands with Chat open is found
+  // by halving too, and a pixel lower it is checked to give way with Chat closed as well: the 140 px rule, never Chat.
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const p = parts(win);
   const live = win.getByTestId('live-column');
   const width = 1280;
   await sizeOperatorWindow(app, win, { width, height: 740 });
-  await closePanel(win);
-  await openFromRail(win);
-  // The hint put away, as after a first box: the first part as it is seen from then on.
-  if ((await p.hint.count()) > 0) await p.gotIt.click();
-  await expect(p.hint).toHaveCount(0);
+  await closeChat(win);
+  await openChat(win);
 
-  /** LIVE's verdict at `height` and the drawer's room less the first part's height, once settled: the same twice. */
+  /** LIVE's verdict at `height` and the drawer's room less the part's height, once settled: the same twice. */
   const at = async (height: number): Promise<{ stands: boolean; spare: number }> => {
     await sizeOperatorWindow(app, win, { width, height });
     let was = '';
@@ -1409,8 +1419,8 @@ test('in a short window the open panel never makes LIVE give way, and where its 
       .poll(
         async () => {
           const now = JSON.stringify(
-            await win.evaluate(() => {
-              const part = document.querySelector<HTMLElement>('[data-testid="pip-panel"] [data-live-whole]');
+            await win.evaluate((selector) => {
+              const part = document.querySelector<HTMLElement>(selector);
               const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
               return {
                 stands:
@@ -1418,7 +1428,7 @@ test('in a short window the open panel never makes LIVE give way, and where its 
                   'true',
                 spare: part && drawer ? drawer.clientHeight - part.offsetHeight : -1,
               };
-            }),
+            }, CHAT_PART),
           );
           const same = now === was;
           was = now;
@@ -1429,24 +1439,23 @@ test('in a short window the open panel never makes LIVE give way, and where its 
       .toBe(true);
     return JSON.parse(was) as { stands: boolean; spare: number };
   };
-  /** At the tightest fit: LIVE stands, the first part fits with less than the old margin to spare, all of it seen. */
+  /** At the tightest fit: LIVE stands, the part fits with less than 8 px to spare, all of it seen. */
   const tightest = async (height: number, where: string) => {
     await sizeOperatorWindow(app, win, { width, height });
-    await closePanel(win);
-    await openFromRail(win);
-    await expect(live, `${where}: LIVE stands with the panel open`).toHaveAttribute('data-still', 'true');
+    await closeChat(win);
+    await openChat(win);
+    await expect(live, `${where}: LIVE stands with Chat open`).toHaveAttribute('data-still', 'true');
     const { spare } = await at(height);
-    expect(spare, `${where}: the first part fits the drawer`).toBeGreaterThanOrEqual(0);
+    expect(spare, `${where}: Chat’s messages fit the drawer`).toBeGreaterThanOrEqual(0);
     expect(spare, `${where}: with less than 8 px to spare`).toBeLessThan(8);
-    await seenWhole(p.tiles, `${where}: the tiles`);
-    await seenWhole(p.show, `${where}: Show on the screens`);
-    await seenWhole(p.status, `${where}: the line under it`);
+    await scrollToMessages(win);
+    await seenWhole(chatPart(win), `${where}: Chat’s messages`);
   };
 
-  /** LIVE's verdict at `height` with the panel closed, nothing open (the 140 px rule alone), once settled; reopened. */
+  /** LIVE's verdict at `height` with Chat closed, nothing open (the 140 px rule alone), once settled; reopened. */
   const standsClosed = async (height: number): Promise<boolean> => {
     await sizeOperatorWindow(app, win, { width, height });
-    await closePanel(win);
+    await closeChat(win);
     let was: string | null = '';
     await expect
       .poll(
@@ -1458,23 +1467,23 @@ test('in a short window the open panel never makes LIVE give way, and where its 
         },
         {
           intervals: [300],
-          message: `${String(width)} × ${String(height)}, the panel closed: LIVE's verdict settles`,
+          message: `${String(width)} × ${String(height)}, Chat closed: LIVE's verdict settles`,
         },
       )
       .toBe(true);
     const stands = (await live.getAttribute('data-still')) === 'true';
-    await openFromRail(win);
+    await openChat(win);
     return stands;
   };
 
-  // Each range: LIVE stands at the range's top; where it first stands with the panel open, a pixel lower it gives way
-  // with the panel closed too; from there up it stands at every height tried; the first part fits the drawer from some
-  // height on (there or higher), found by halving.
+  // Each range: LIVE stands at the range's top; where it first stands with Chat open, a pixel lower it gives way with
+  // Chat closed too; from there up it stands at every height tried; the messages fit the drawer from some height on
+  // (there or higher), found by halving.
   for (const [from, to] of [
     [700, 740],
     [645, 699],
   ] as const) {
-    expect((await at(to)).stands, `${String(width)} × ${String(to)}: LIVE stands, the panel open`).toBe(true);
+    expect((await at(to)).stands, `${String(width)} × ${String(to)}: LIVE stands, Chat open`).toBe(true);
     let first: number = from;
     if (!(await at(from)).stands) {
       let gives: number = from;
@@ -1487,99 +1496,88 @@ test('in a short window the open panel never makes LIVE give way, and where its 
       first = stands;
       expect(
         await standsClosed(gives),
-        `${String(width)} × ${String(gives)}: LIVE gives way with the panel closed too (its 140 px rest, never the panel)`,
+        `${String(width)} × ${String(gives)}: LIVE gives way with Chat closed too (its 140 px rest, never Chat)`,
       ).toBe(false);
     }
     let low = first;
     let high: number = to;
     expect(
       (await at(high)).spare,
-      `${String(width)} × ${String(high)}: the first part fits`,
+      `${String(width)} × ${String(high)}: Chat’s messages fit`,
     ).toBeGreaterThanOrEqual(0);
-    // Where LIVE first stands the first part may fit already (on the merged head, a smaller Pro block under the video
-    // input's row: 3 px to spare at 1280 × 704): there it first fits under a standing LIVE, and is checked there.
+    // Where LIVE first stands the messages may fit already: there they first fit under a standing LIVE, and are checked.
     if ((await at(low)).spare >= 0) high = low;
     while (high - low > 1) {
       const mid = Math.floor((low + high) / 2);
       const now = await at(mid);
-      expect(now.stands, `${String(width)} × ${String(mid)}: LIVE stands, the panel open`).toBe(true);
+      expect(now.stands, `${String(width)} × ${String(mid)}: LIVE stands, Chat open`).toBe(true);
       if (now.spare >= 0) high = mid;
       else low = mid;
     }
     await tightest(
       high,
-      `${String(width)} × ${String(high)}, where the first part first fits under a standing LIVE`,
+      `${String(width)} × ${String(high)}, where Chat’s messages first fit under a standing LIVE`,
     );
   }
   await app.close();
 });
 
-test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680, with a camera chosen and nothing up, LIVE stands over the panel and all of its first part is seen', async () => {
-  // A 1366 × 768 laptop's window maximised gives about 680 px of content (1920 × 1080 at 150 %: about 670). There the
-  // first part (the tiles, which camera, Show on the screens, the line under it) was about 180 px on CI's Windows
-  // against about 143 under a standing LIVE, so the whole column scrolled and LIVE's picture went out of sight while
-  // Picture in Picture was open (pip-panel:1146, run 48222345694). Compact: the tiles one short row and Show beside the
-  // camera's list, about 122 px (S/drafts/a28-pip-compact.md).
+test('in a laptop’s short window, 1280 × 680, with a camera chosen and nothing up, LIVE stands over the tallest open panel, Chat, and all of its messages are seen, scrolled to', async () => {
+  // A 1366 × 768 laptop's window maximised gives about 680 px of content (1920 × 1080 at 150 %: about 670). Picture in
+  // Picture's panel was checked here (its compact first part, alpha.27 A: pip-panel:1146, run 48222345694) until it left
+  // Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the tallest panel under LIVE since, is checked
+  // at the same size (the lead, 11 Dec ~20:2x): LIVE stands as it opens, and its messages, no taller than the tools' box
+  // in a short window (ChatSection.tsx), are seen whole there once scrolled to, LIVE unmoved.
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const p = parts(win);
   const live = win.getByTestId('live-column');
   const where = '1280 × 680, a camera chosen, nothing up';
   await sizeOperatorWindow(app, win, { width: 1280, height: 680 });
-  await closePanel(win);
-  await openFromRail(win);
-  // The hint put away, as after a first box.
-  if ((await p.hint.count()) > 0) await p.gotIt.click();
-  await expect(p.hint).toHaveCount(0);
-  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
-  await expect(p.show).toHaveText(WORDS.show);
+  await closeChat(win);
+  await openChat(win);
   await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await seenWhole(p.tiles, `${where}: the tiles`);
-  await seenWhole(p.camera, `${where}: which camera`);
-  await seenWhole(p.show, `${where}: Show on the screens`);
-  await seenWhole(p.status, `${where}: the line under it`);
+  await scrollToMessages(win);
+  await seenWhole(chatPart(win), `${where}: Chat’s messages`);
   // Opened afresh, the same: LIVE stands from the start.
-  await closePanel(win);
-  await openFromRail(win);
+  await closeChat(win);
+  await openChat(win);
   await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await seenWhole(p.show, `${where}, opened again: Show on the screens`);
+  await scrollToMessages(win);
+  await seenWhole(chatPart(win), `${where}, opened again: Chat’s messages`);
   await app.close();
 });
 
-test('compact first part with a box up (alpha.27 A, short words): in the shortest 1280-wide window where LIVE stands over it and all of it fits the room (about 780 px), On the screens now is one row with Swap and Take off', async () => {
-  // A box up and nothing new chosen, the first part was On the screens now in three rows (about 100 px) over the
-  // tiles, which camera and its line: about 230 px on CI's Windows, so the whole column scrolled on a laptop while a
-  // box was up. In one row, with short words (the owner's yes) and no line under the list, about 124. While a box is
-  // up, LIVE's own block also holds its Picture in Picture line (live-pip, about 40 px with its gap), so the room under
-  // LIVE is that much less than with nothing up.
-  // alpha.27 A checked this at 1280 × 740. Since alpha.28 LIVE keeps its whole 16:9 picture from 700 px tall (ui29
-  // P3), and the compact block and its rule are below 700 px only (P4e): at 1280 × 740 the full picture and the Picture
-  // in Picture line leave 134 px under LIVE, under the 140 it needs, so the whole column scrolls there while a box is
-  // up. The owner's "Yes, both" (11 Dec ~13:1x, via the lead) moved the check to the shortest 1280-wide window where
-  // LIVE stands with a box up and all of the first part fits the room under it, about 780 px: found by halving, as
-  // above, so it holds wherever the fonts and scrollbars put it, and no taller than 800. Since p4i (the lead's option A,
-  // 11 Dec ~16:5x) the LIVE block gives up to 25 px of its empty spacing where the room is short: at 1280 × 740 it gives
-  // the 6 px, so LIVE stands there with a box up, and the first part does not fit its room under it: the halving's foot.
+test('with a box up (its line in LIVE’s block), LIVE stands over the tallest open panel, Chat, in every 1280-wide window from 740 to 800 px, and at 740 its messages fit their room and are seen whole there, scrolled to', async () => {
+  // While a box is up, LIVE's own block also holds its Picture in Picture line (live-pip, about 40 px with its gap), so
+  // the room under LIVE is that much less than with nothing up. alpha.27 A checked this at 1280 × 740 with Picture in
+  // Picture's panel; the owner's "Yes, both" (11 Dec ~13:1x, via the lead) moved it to the shortest 1280-wide window
+  // where LIVE stands with a box up and all of that panel's first part fitted the room under it, about 780 px, no taller
+  // than 800. Since p4i (the lead's option A, 11 Dec ~16:5x) the LIVE block gives up to 25 px of its empty spacing where
+  // the room is short: at 1280 × 740 it gives the 6 px, so LIVE stands there with a box up. Since Picture in Picture
+  // left Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top") the box goes up from its window, and Chat, the
+  // tallest panel under LIVE, is the one open (the lead, 11 Dec ~20:2x): LIVE stands at every height of that range. In
+  // a short window (to 740 px) Chat's messages are no taller than the tools' box (ChatSection.tsx), so at 740 they fit it
+  // and are seen whole there once scrolled to; above 740 they are their own height and the box scrolls them, as every
+  // panel taller than its room (HANDOVER-owner-pipgaps.md §5).
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const p = parts(win);
   const live = win.getByTestId('live-column');
   await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
-  await closePanel(win);
-  await openFromRail(win);
-  await p.show.click();
+  const pip = windowParts(await openWindow(app, win));
+  await pip.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
-  await expect(p.now).toBeVisible();
+  await closeChat(win);
+  await openChat(win);
 
-  /** At `height`: LIVE stands and the first part fits the drawer, once settled (the same twice, 300 ms apart). */
+  /** At `height`: LIVE stands and Chat's messages fit the drawer, once settled (the same twice, 300 ms apart). */
   const fitsAt = async (height: number): Promise<{ stands: boolean; fits: boolean }> => {
     await sizeOperatorWindow(app, win, { width: 1280, height });
     let was = '';
@@ -1587,8 +1585,8 @@ test('compact first part with a box up (alpha.27 A, short words): in the shortes
       .poll(
         async () => {
           const now = JSON.stringify(
-            await win.evaluate(() => {
-              const part = document.querySelector<HTMLElement>('[data-testid="pip-panel"] [data-live-whole]');
+            await win.evaluate((selector) => {
+              const part = document.querySelector<HTMLElement>(selector);
               const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
               const stands =
                 document.querySelector('[data-testid="live-column"]')?.getAttribute('data-still') === 'true';
@@ -1596,7 +1594,7 @@ test('compact first part with a box up (alpha.27 A, short words): in the shortes
                 stands,
                 fits: stands && !!part && !!drawer && drawer.clientHeight >= part.offsetHeight,
               };
-            }),
+            }, CHAT_PART),
           );
           const same = now === was;
           was = now;
@@ -1607,43 +1605,22 @@ test('compact first part with a box up (alpha.27 A, short words): in the shortes
       .toBe(true);
     return JSON.parse(was) as { stands: boolean; fits: boolean };
   };
-  let [low, high] = [740, 800];
-  const foot = await fitsAt(low);
+  const foot = await fitsAt(740);
   expect(foot.stands, '1280 × 740, a box up: LIVE stands, its block giving the 6 px short (p4i)').toBe(true);
-  expect(foot.fits, '1280 × 740, a box up: the first part does not fit its room under LIVE').toBe(false);
-  expect(
-    (await fitsAt(high)).fits,
-    '1280 × 800, a box up: LIVE stands and the first part fits its room',
-  ).toBe(true);
-  while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2);
-    if ((await fitsAt(mid)).fits) high = mid;
-    else low = mid;
-  }
-  const where = `1280 × ${String(high)}, a box up`;
-  await sizeOperatorWindow(app, win, { width: 1280, height: high });
-  // Put up afresh there, as an operator does: the panel brings its first part into sight as a box comes up.
-  await p.takeOff.click();
-  await expect.poll(() => pipNow(win)).toBeNull();
-  await p.show.click();
-  await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
-  await expect(p.now).toBeVisible();
-  // One row: what is in the box, Swap and Take off side by side.
-  const middles = await p.now.evaluate((on) =>
-    ['pip-panel-on-line', 'pip-panel-swap', 'pip-section-take-off'].map((id) => {
-      const r = on.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-      return r ? r.top + r.height / 2 : -1;
-    }),
-  );
-  for (const middle of middles)
-    expect(Math.abs(middle - (middles[0] ?? 0)), JSON.stringify(middles)).toBeLessThanOrEqual(2);
-  await expect(p.status, `${where}: no line (On the screens now says it)`).toHaveCount(0);
+  expect(foot.fits, '1280 × 740, a box up: Chat’s messages fit their room under LIVE').toBe(true);
+  for (let height = 750; height <= 800; height += 10)
+    expect((await fitsAt(height)).stands, `1280 × ${String(height)}, a box up: LIVE stands, Chat open`).toBe(
+      true,
+    );
+  const where = '1280 × 740, a box up';
+  await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
+  // Opened afresh there, as an operator does.
+  await closeChat(win);
+  await openChat(win);
   await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await seenWhole(p.now, `${where}: On the screens now`);
-  await seenWhole(p.swap, `${where}: Swap`);
-  await seenWhole(p.takeOff, `${where}: Take off`);
-  await seenWhole(p.tiles, `${where}: the tiles`);
-  await p.takeOff.click();
+  await scrollToMessages(win);
+  await seenWhole(chatPart(win), `${where}: Chat’s messages`);
+  await pip.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });

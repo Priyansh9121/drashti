@@ -410,6 +410,8 @@ export function PipWindow() {
               aria-describedby={hintId}
               onClick={() => {
                 setHintDone(true);
+                // Got it goes with the hint: the keyboard on the button it named rather than lost.
+                top.current?.querySelector<HTMLElement>('[data-testid="pip-window-go-live"]')?.focus();
               }}
             >
               Got it
