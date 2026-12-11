@@ -255,10 +255,9 @@ for (const file of OWN_FILES) {
         expect(first && stepCount(first.deck)).toBe(selfPlaying ? 1 : 2);
         expect(movie(third)?.start).toMatchObject({ step: selfPlaying ? 0 : 4 });
         if (selfPlaying) {
-          expect(movie(third)?.start).toHaveProperty('offsetMs', expect.any(Number));
-          expect('offsetMs' in movie(third)!.start && movie(third)!.start.offsetMs).toBeGreaterThanOrEqual(
-            8000,
-          );
+          const start = movie(third)!.start;
+          expect(start).toHaveProperty('offsetMs', expect.any(Number));
+          expect('offsetMs' in start ? start.offsetMs : -1).toBeGreaterThanOrEqual(8000);
         } else expect(third && stepCount(third.deck)).toBe(6);
         expect(slides[0]?.cues).toContainEqual(
           expect.objectContaining({ kind: 'audio', acrossSlides: 999, loop: true }),
