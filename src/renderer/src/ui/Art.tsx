@@ -114,7 +114,7 @@ export function Art({
     if (!ready || done || !el) return;
     let live = true;
     // The drawing leaving and the picture arriving: the motion tokens for anything leaving (app.css).
-    const timing = { duration: duration('--dur-exit'), easing: easing('--ease-out'), fill: 'both' } as const;
+    const timing = { duration: duration('dur-exit'), easing: easing('ease-out'), fill: 'both' } as const;
     const fades = [...el.children].map((part) =>
       part.animate(
         part.matches('[data-art-drawing]')
