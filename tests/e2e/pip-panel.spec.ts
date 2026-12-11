@@ -800,7 +800,10 @@ test('by the keyboard alone: the window’s controls in order, each with its rin
   expect((await pipNow(win))?.place).toMatchObject({ corner: 'top-left', size: 'large' });
 
   // A corner, a size and a kind the MOUSE chose in the window keep the arrows and Space for the show: Next moves the
-  // slide, never the box.
+  // slide, never the box. The operator is back in LIVE's window by the mouse first, as a25-ui3-followups puts the mouse's
+  // focus there: its focus had stayed on the top bar's Picture in Picture ↗, where the keyboard put it, and Space on a
+  // button the keyboard focused presses it (a25 item 1). The panel's size click had moved it; the window's cannot.
+  await win.getByTestId('live-preview').click();
   await w.corner('bottom-left').click();
   await expect.poll(async () => (await pipNow(win))?.place.corner ?? null).toBe('bottom-left');
   await win.keyboard.press('ArrowRight');
