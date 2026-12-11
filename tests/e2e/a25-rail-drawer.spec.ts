@@ -407,23 +407,22 @@ test('rail keys keep Space as real Next and a running timer survives body switch
 });
 
 /*
- * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead). Its
- * messages scroll in the rail's drawer, under the status line (and Depth's gaps), not in the room under LIVE. So
- * wherever the drawer would be shorter than the messages, LIVE stops standing and the whole column scrolls
- * (live-stand.ts, wholeNeeds), and the operator's newest message is in sight, as chat-safety.spec.ts checks. The two
- * sizes are short windows where the room under LIVE holds the messages but the drawer does not: CI Windows' unsized
- * 1008 × 681, and 1280 × 690. 1280 × 720 was the second until alpha.27, when LIVE's levels came 6 px closer and the
- * drawer's status line went from 50 px to 24 (the owner's review of 8 Dec, item 1): there the drawer now holds the
- * messages with 3 px to spare, and LIVE stands. 1280 × 690 has 18 px either way (measured on a Mac at b87cc4a79: the
- * room 225 px for the messages' 207, the drawer 18 px short of them). The messages' box is one height, however many
- * messages it holds (ChatSection.tsx), so it is the window's height that decides, not their number. The operator may
- * send five messages at once (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
+ * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead), measured
+ * again for alpha.28's UI (ui29 P4e): below 700 px tall an open tool panel scrolls in its own room under LIVE, the
+ * column never scrolls and LIVE never moves (the owner's "Compact LIVE block" and the lead's ruling). Until then,
+ * wherever the drawer was shorter than the messages, LIVE stopped standing and the whole column scrolled (live-stand.ts,
+ * wholeNeeds). Now LIVE stands, its picture where it was, the messages are no taller than the drawer (ChatSection.tsx),
+ * so seen whole in it once scrolled to, and the operator's newest message is in sight without scrolling, as
+ * chat-safety.spec.ts checks. The two sizes are short windows where the drawer is shorter than the messages' own
+ * height: CI Windows' unsized 1008 × 681, and 1280 × 690. The messages' box is one height, however many messages it
+ * holds, so it is the window's height that decides, not their number. The operator may send five messages at once
+ * (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
  */
 for (const size of [
   { width: 1008, height: 681 },
   { width: 1280, height: 690 },
 ] as const)
-  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: the whole column scrolls, the newest own message in sight`, async () => {
+  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: LIVE stands still, the messages seen whole in the drawer, the newest own message in sight`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -432,6 +431,8 @@ for (const size of [
       await expect(win.getByTestId('simple-mode')).toHaveCount(0);
       const live = win.getByRole('complementary', { name: 'Live', exact: true });
       await expect(live, 'nothing chosen yet: LIVE stands').toHaveAttribute('data-still', 'true');
+      const picture = win.getByTestId('live-preview');
+      const before = await picture.boundingBox();
       const section = await openChatSection(win);
       for (let i = 1; i <= 5; i++)
         await operatorSays(
@@ -439,11 +440,30 @@ for (const size of [
           `Placeholder rail drawer message ${String(i)}, with words enough to wrap onto more lines in the drawer`,
         );
       await expect(section.getByTestId('chat-message')).toHaveCount(5);
-      await expect(live, 'the drawer is shorter than the messages: LIVE does not stand').toHaveAttribute(
+      await expect(live, 'the panel scrolls in its own room: LIVE stands').toHaveAttribute(
         'data-still',
-        'false',
+        'true',
       );
-      await expect(bubble(section, 'Placeholder rail drawer message 5')).toBeInViewport();
+      const newest = bubble(section, 'Placeholder rail drawer message 5');
+      await expect(newest).toBeInViewport();
+      expect(await picture.boundingBox(), 'LIVE never moves').toEqual(before);
+      // The messages, scrolled to in the drawer: whole inside it, the newest still in sight.
+      const messages = section.getByTestId('chat-messages-box');
+      await messages.scrollIntoViewIfNeeded();
+      const cut = await messages.evaluate((el) => {
+        const drawer = el.closest('[data-testid="tool-drawer-scroll"]');
+        if (!drawer) return null;
+        const r = el.getBoundingClientRect();
+        const d = drawer.getBoundingClientRect();
+        return {
+          above: Math.max(0, Math.round(d.top - r.top)),
+          below: Math.max(0, Math.round(r.bottom - d.bottom)),
+        };
+      });
+      expect(cut, 'the messages are seen whole in the drawer').toEqual({ above: 0, below: 0 });
+      await expect(newest).toBeInViewport();
+      await expect(live).toHaveAttribute('data-still', 'true');
+      expect(await picture.boundingBox(), 'LIVE never moves').toEqual(before);
     } finally {
       await app.close();
     }

@@ -31,6 +31,15 @@ export function blockAsItStands({
  */
 export const SHORT_WINDOW = '(max-height: 740px)';
 
+/**
+ * A window below 700 px tall (alpha.28's UI, ui29 P4e, the owner's "Compact LIVE block", 10 Dec 2026): the LIVE block is
+ * compact there (its whole 16:9 picture, the Audio and Video levels on one row: SoundLevels.tsx, the same line as its
+ * `[@media(max-height:699px)]`), and an open tool's panel scrolls in its own room under it, whatever it must show whole:
+ * the column never scrolls for it, so LIVE never moves as a tool opens (the lead's ruling under the owner's delegation,
+ * 10 Dec ~23:0x; his "LIVE must stand still when a tool opens at 1024×645 and 1008×681").
+ */
+export const COMPACT_WINDOW = '(max-height: 699px)';
+
 /** The room's own edges while the block stands (LiveColumn's live-rest): its top line, 1 px, and its foot, 12 px. */
 export const REST_EDGES_PX = 13;
 
@@ -43,12 +52,14 @@ export const REST_EDGES_PX = 13;
  * chat-safety.spec.ts). From 741 px up the block stands as it always has (the owner's alpha.20.2 rule;
  * live-column.spec.ts at 1410 × 900). `whole` must not depend on whether the block stands, or the judgement could flip
  * round and round: Chat's messages are clamp(10rem, 30vh, 20rem), the window's height only, and what stands around them
- * is laid out the same either way (wholeNeeds).
+ * is laid out the same either way (wholeNeeds). Below 700 px tall (COMPACT_WINDOW) nothing is judged: the part scrolls in
+ * its own room under the block, which stands (alpha.28, ui29 P4e).
  */
 export function wholeFitsUnderLive({
   room,
   whole,
   short,
+  compact,
 }: {
   /** The room under the block while it stands (px): the column, less the block and the notices. */
   room: number;
@@ -56,8 +67,10 @@ export function wholeFitsUnderLive({
   whole: number;
   /** The window is short (SHORT_WINDOW). */
   short: boolean;
+  /** The window is below 700 px tall (COMPACT_WINDOW). */
+  compact: boolean;
 }): boolean {
-  return !short || whole <= 0 || room - REST_EDGES_PX >= whole;
+  return compact || !short || whole <= 0 || room - REST_EDGES_PX >= whole;
 }
 
 /**

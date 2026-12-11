@@ -1105,15 +1105,16 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
       ms,
     );
 
-  // The whole column scrolls: CI's 1024 × 645, the first part (the hint up, in the line under Show since alpha.27 A)
-  // taller than the room under LIVE.
-  await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+  // The whole column scrolls: 1024 × 700, the first part (the hint up, in the line under Show since alpha.27 A)
+  // taller than the room under LIVE. CI's 1024 × 645 until alpha.28: below 700 px tall the LIVE block is compact and
+  // stands whatever is open (ui29 P4e, live-stand.ts COMPACT_WINDOW), so a short window scrolls whole only from 700 px.
+  await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
   await closePanel(win);
   await openFromStrip(win);
   await expect(p.hint).toBeVisible();
-  await expect(live, '1024 × 645: the whole column scrolls').toHaveAttribute('data-still', 'false');
+  await expect(live, '1024 × 700: the whole column scrolls').toHaveAttribute('data-still', 'false');
   const scrolling = await widths();
-  expect(scrolling.drawerScrolls, '1024 × 645: the drawer does not scroll the panel').toBe(false);
+  expect(scrolling.drawerScrolls, '1024 × 700: the drawer does not scroll the panel').toBe(false);
 
   // LIVE stands: 1024 × 900, not a short window (live-stand.ts SHORT_WINDOW); the drawer scrolls the panel.
   await sizeOperatorWindow(app, win, { width: 1024, height: 900 });

@@ -216,7 +216,9 @@ export function ToolDock({
       />
       {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools above, the open one's panel under them, scrolling as one
           box while LIVE stands: the grid of named tools is too tall to stay fixed above a panel that scrolls alone (it
-          left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). */}
+          left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). Below
+          700 px tall it is the size its parts measure against (alpha.28, ui29 P4e): there the open panel scrolls here
+          and LIVE stands whatever it holds, so Chat's messages are no taller than it (ChatSection.tsx). */}
       <div
         data-testid="tool-drawer-scroll"
         data-live-whole-box=""
@@ -224,7 +226,7 @@ export function ToolDock({
         role={drawerName === null ? undefined : 'group'}
         aria-label={drawerName ?? undefined}
         tabIndex={drawerName === null ? undefined : 0}
-        className={`flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
+        className={`flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2 [@media(max-height:699px)]:[container-type:size]' : ''}`}
       >
         <ToolRail
           eligible={eligible}

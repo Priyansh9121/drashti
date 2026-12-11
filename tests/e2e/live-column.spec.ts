@@ -112,20 +112,19 @@ for (const { mode, tool } of OWNER_TOOL_VIEWS)
     }
   });
 
-test('in CI’s 1024 × 645 window, all of the column can be reached: under a still LIVE block at least 140 px scroll, or else the whole column scrolls', async () => {
+test('in CI’s 1024 × 645 window, all of the column can be reached under a still LIVE block: at least 140 px scroll under it, and every tool’s panel scrolls in its own room while LIVE stands', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
   await fillUnderLive(win);
-  await expect(live).toHaveAttribute('data-still', /^(true|false)$/u);
-  const still = (await live.getAttribute('data-still')) === 'true';
+  // alpha.28's compact LIVE block (ui29 P4e, the owner's "Compact LIVE block", 10 Dec): below 700 px tall its whole
+  // picture stands, the levels on one row, where alpha.25-27 scrolled the whole column or squashed the picture.
+  await expect(live).toHaveAttribute('data-still', 'true');
   const rest = live.getByTestId('live-rest');
-  if (still) {
-    const room = await rest.evaluate((el) => el.clientHeight);
-    expect(room, 'the room under the still LIVE block').toBeGreaterThanOrEqual(140);
-  }
+  const room = await rest.evaluate((el) => el.clientHeight);
+  expect(room, 'the room under the still LIVE block').toBeGreaterThanOrEqual(140);
   expect(await scrollToEnd(live)).toBeGreaterThan(0);
   // Each real drawer is reachable independently; short tools need no fabricated overflow.
   const fixed = () =>
@@ -151,30 +150,16 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
       await control.scrollIntoViewIfNeeded();
       await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
     }
-    if (still) {
-      // Each tool's designed verdict, not Audio's: LIVE stands over a tool's drawer unless what that tool must show
-      // whole ([data-live-whole], Chat's messages) cannot stand under it at 1024 × 645; then the whole column scrolls
-      // (live-stand.ts; live-stand.test.ts, 645 Pro with Chat in the rail: not standing).
-      const whole = await live.getByTestId(`tool-slot-${tool.id}`).locator('[data-live-whole]').count();
-      if (whole === 0) {
-        await expect(live, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
-        expect(
-          await fixed(),
-          `${tool.name}: standing LIVE and levels remain in place while its drawer scrolls`,
-        ).toEqual(before);
-      } else if (tool.name === 'Picture in Picture')
-        // alpha.28 UI (Direction A): the live column's full 380 px at 1024 (1 px dividers) lets PiP's whole part stand
-        // under LIVE at 1024 × 645 (live-stand.ts's verdict); Chat's messages still cannot.
-        await expect(live, `${tool.name}: LIVE still stands, its whole part fits under it`).toHaveAttribute(
-          'data-still',
-          'true',
-        );
-      else
-        await expect(
-          live,
-          `${tool.name}: LIVE gives way, its whole part cannot stand under it at 1024 × 645`,
-        ).toHaveAttribute('data-still', 'false');
-    }
+    // Every tool's panel scrolls in its own room under the still LIVE block, what it must show whole
+    // ([data-live-whole]: Chat's messages, Picture in Picture's first part) too: below 700 px tall nothing is judged
+    // (live-stand.ts COMPACT_WINDOW; the lead's ruling under the owner's delegation, 10 Dec ~23:0x, and the owner's "LIVE
+    // must stand still when a tool opens at 1024×645 and 1008×681"). Until alpha.28 Chat's (and, with the full picture,
+    // PiP's) made the whole column scroll here; this measures the new design as strictly: LIVE stands and moves not at all.
+    await expect(live, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
+    expect(
+      await fixed(),
+      `${tool.name}: standing LIVE and levels remain in place while its panel scrolls in its own room`,
+    ).toEqual(before);
   }
   // OSC remains the final selected tool, with its actual last button in reach.
   await expect(live.getByTestId('section-osc').getByRole('button').last()).toBeInViewport();

@@ -43,8 +43,17 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
 
 export function SoundLevels() {
   const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
+  // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
+  // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
+  // under it (LiveColumn's LIVE_REST_MIN_PX). Each switch is then its icon and colour alone and each percent is said,
+  // not shown: both stay in the accessibility tree (a28-ui-live-size.spec.ts).
   return (
-    <div role="group" aria-label="Sound levels" className="space-y-1.5 px-3 py-2" data-testid="sound-levels">
+    <div
+      role="group"
+      aria-label="Sound levels"
+      className="space-y-1.5 px-3 py-2 [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0"
+      data-testid="sound-levels"
+    >
       {SOUND_KINDS.map((kind) => (
         <LevelLine key={kind} kind={kind} level={levels[kind]} />
       ))}
@@ -95,7 +104,10 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
         // the line; the track is drawn as before, in the middle (targets-24.spec.ts).
         className="h-6 min-w-16 flex-1 cursor-pointer accent-primary"
       />
-      <output htmlFor={`${id}-level`} className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">
+      <output
+        htmlFor={`${id}-level`}
+        className="w-10 shrink-0 text-right text-xs text-muted tabular-nums [@media(max-height:699px)]:sr-only"
+      >
         {`${String(shown)}%`}
       </output>
       <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />
@@ -121,12 +133,14 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
       data-muted={muted ? 'true' : 'false'}
       onClick={() => void setMuted(kind, !muted)}
       className={cx(
-        'inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs font-bold',
+        'inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs font-bold [@media(max-height:699px)]:w-7',
         muted ? 'border-danger bg-danger-bg text-danger-fg' : 'border-success bg-success-bg text-success-fg',
       )}
     >
       <Icon size={14} aria-hidden="true" className="shrink-0" />
-      <span id={wordsId}>{muted ? 'Muted' : 'Sound on'}</span>
+      <span id={wordsId} className="[@media(max-height:699px)]:sr-only">
+        {muted ? 'Muted' : 'Sound on'}
+      </span>
     </button>
   );
 }
