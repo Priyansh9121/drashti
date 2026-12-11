@@ -29,8 +29,8 @@ vi.mock('./playlist-store', async (importOriginal) => {
 /*
  * A Repeat Slides row's end room (a25's narrow "Repeat" name): the room Start, Rename, Delete and the mouse's ⋯ sit
  * over is the row's last part, not padding beside its name, so where the name would get less than 3rem the room wraps
- * to a line of its own under the name, and the buttons (at the row's foot) go with it. On one line the row is as it
- * was: the old end padding (8rem) is exactly the row's pr-2, one gap and the end part, so the name is as wide. Every
+ * to a line of its own under the name, and the buttons (at the row's foot) go with it. On one line the row's pr-2, one
+ * gap and the end part are exactly the buttons' reach (7.25rem since alpha.28; the old end padding, 8rem, before). Every
  * other row keeps alpha.25's end padding and its one line (the owner's ruling, 2 Dec 2026: Repeat rows only; a day
  * playlist's name may end in "…", QA23-STAGE8-5). The real layout in a narrow column, on both systems, is
  * tests/e2e/a25-narrow-playlist-names.spec.ts. Placeholder names only.
@@ -121,8 +121,20 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       const classes = classesOf(last);
       expect(classes).toEqual(expect.arrayContaining(['h-7', 'shrink-0']));
       const width = classes.find((c) => c.startsWith('w-[')) ?? '';
-      // The old end padding, exactly: pr-2 (0.5rem) + one gap-x-1.5 (0.375rem) + the end part.
-      expect(rem(width) + 0.5 + 0.375, id).toBe(8);
+      // Exactly the buttons' reach, as every other row's room since alpha.27 (the lead's D2, ROW_END_ROOM): Start, the
+      // furthest in, from 5.5rem and 28 px wide, reaches 7.25rem = pr-2 (0.5rem) + one gap-x-1.5 (0.375rem) + the end
+      // part. The old 8rem left 12 px no button took, and since the left column's even start (alpha.28, the owner's
+      // 11 Dec look) a Repeat Slides row in a folder lost its one line at the default 316 px (a25-narrow:335).
+      expect(rem(width) + 0.5 + 0.375, id).toBe(7.25);
+      // Start's place, which that reach is measured from (and a small IconButton is h-7 w-7, 28 px).
+      const item = itemOf(html, id);
+      const after = item.slice(item.indexOf('</button>') + '</button>'.length);
+      expect(after, id).toMatch(
+        /<span class="absolute right-\[5\.5rem\][^"]*">(?:<[^>]*>)*?<button\b[^>]*\bh-7 w-7\b[^>]*data-testid="repeat-row-start"/u,
+      );
+      // 4 px more in a contrast theme, where the buttons have edges (FORCED_END_GAP's rule for every other row).
+      const forced = classes.find((c) => c.startsWith('forced-colors:w-[')) ?? '';
+      expect(rem(forced.replace('forced-colors:', '')) - rem(width), `${id}: contrast theme`).toBe(0.25);
       // After the count, so the count stays beside the name.
       expect(row.indexOf('tabular-nums'), id).toBeLessThan(row.indexOf('data-row-end'));
     }

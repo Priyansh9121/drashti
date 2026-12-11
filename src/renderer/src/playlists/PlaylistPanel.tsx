@@ -487,8 +487,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       // (REPEAT_ROW_END), not as padding beside its name: where the name would have less than
                       // 3rem beside it (a narrow column, a folder's depth: a25's narrow "Repeat" name), the room
                       // wraps to a line of its own under the name and the buttons sit on it (bottom-0.5), so
-                      // the name keeps its line and nothing is ever over it. On one line it is as it was (32 px,
-                      // as wide a name): the 28 px room and the row's 1 px border fill its min-h-8, so it has no
+                      // the name keeps its line and nothing is ever over it. On one line it is 32 px: the 28 px
+                      // room and the row's 1 px border fill its min-h-8, so it has no
                       // padding of its own, and a wrapped room keeps a gap-y-0.5 from the name. Every other row
                       // keeps its end padding and its one line (the owner, 2 Dec 2026: Repeat rows only; a day
                       // playlist's name may end in "…", QA23-STAGE8-5). That padding is exactly the buttons' room
@@ -644,11 +644,14 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
 
 /**
  * A Repeat Slides row's last part: the room its end buttons sit over (Start, Rename, Delete and the mouse's ⋯),
- * as tall as they are. It is the old end padding (8rem) less the row's own pr-2 and one gap, so a row on one
- * line keeps its name exactly as wide as before. It wraps under the name when the name would get less than its
- * 3rem, and the buttons (at the row's foot) go with it.
+ * as tall as they are. With the row's own pr-2 and one gap it is exactly the buttons' reach, as every other row's
+ * room is since alpha.27 (ROW_END_ROOM): Start, the furthest in, from 5.5rem and 28 px wide, reaches 7.25rem. It was
+ * 8rem, 12 px that no button took; since the left column's even start (alpha.28, the owner's 11 Dec look: 24 px less
+ * room at his default 316 px) a Repeat Slides row in a folder wrapped there (a25-narrow:335). 4 px more in a contrast
+ * theme, where the buttons have edges (FORCED_END_GAP's rule). It wraps under the name when the name would get less
+ * than its 3rem, and the buttons (at the row's foot) go with it.
  */
-const REPEAT_ROW_END = 'h-7 w-[7.125rem] shrink-0';
+const REPEAT_ROW_END = 'h-7 w-[6.375rem] forced-colors:w-[6.625rem] shrink-0';
 
 /**
  * The room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem) take at a row's end, each a small
