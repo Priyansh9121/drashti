@@ -386,6 +386,16 @@ test('the window’s layouts (the pip/pipl join): one chosen there is the box’
     await expect.poll(chosenId).toBe('side-by-side');
     await expect(p.slot.getByRole('heading', { name: WORDS.where, exact: true })).toHaveCount(0);
     expect(await pipNow(win)).toBeNull();
+    // The preview draws it as the screens will (owner look, 11 Dec): the speaker's box at Side by side's place
+    // (66% from the left, 25% down, 32% x 50%), not the classic corner.
+    await expect
+      .poll(() =>
+        pip.getByTestId('pip-window-preview-box').evaluate((el) => {
+          const s = (el as HTMLElement).style;
+          return [s.left, s.top, s.width, s.height].map((v) => Math.round(Number.parseFloat(v) * 100) / 100);
+        }),
+      )
+      .toEqual([66, 25, 32, 50]);
 
     // Go live: the box comes up in it.
     await p.goLive.click();
