@@ -77,6 +77,13 @@ export const DEVICE_OPS = {
    * (Session 54, D1); a sound's only while a playlist shared with phones has it (D3), never another sound's.
    */
   'media.original': ['remote'],
+  /**
+   * The video on the screens, played on the device from its own file (alpha.28, a28-phone-4k: a 4K video at 4K): a link
+   * made for that device and that video (`GET /api/v1/media/{id}/live-link`), and its pieces as it plays
+   * (`GET /api/v1/media/{id}/live`), only while it is on the screens (shared/live-video.ts). A Stage device's picture box
+   * plays it too. Never another file: a video's own file and its link stay 'media.original'.
+   */
+  'media.live': ['remote', 'stage'],
   // The mirror of the operator window (Session 54, D5: shared/network-mirror.ts), read and put up, never changed.
   /** The keys the operator window answers now, so the phone's clears name them. */
   keys: ['remote'],

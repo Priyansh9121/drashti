@@ -335,6 +335,8 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   // Full quality (Session 54, D1): looking, as a preview is.
   'media.picture': null,
   'media.original': null,
+  // The video on the screens (alpha.28, a28-phone-4k): looking at what is live.
+  'media.live': null,
   // The mirror (Session 54, D5): the window's own reads, and what goes up as the window puts it up.
   keys: IPC.app.singleKeys,
   media: IPC.library.listMedia,
@@ -1822,6 +1824,7 @@ export class NetworkService implements EngineTransport {
       case 'upload.cancel':
       case 'media.picture':
       case 'media.original':
+      case 'media.live':
         return deny(400, 'The network server answers that itself.');
     }
   }

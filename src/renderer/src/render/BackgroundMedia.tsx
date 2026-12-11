@@ -40,6 +40,7 @@ import type { Movement } from '../../../shared/looks';
 import { Looked } from './picture-looks';
 import { backgroundShowing } from '../../../shared/picture-look';
 import { PreviewPicture, usePreviewsOnly } from './previews';
+import { LiveVideo } from './live-video';
 import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { KeptVideo } from './KeptVideo';
@@ -590,7 +591,8 @@ function BackgroundPreview({
   }, [onDrawn, key]);
   if (layer?.kind !== 'media') return null;
   // A picture with its look and, once ready, a preview of its sharpened copy (Session 26f), as a slide's
-  // picture is drawn on a phone; a video's still preview as it is.
+  // picture is drawn on a phone; a video's still at the width the phone draws it, and over it (alpha.28,
+  // a28-phone-4k) the video itself from its own file, in step with the screens, on a page that has links to it.
   return (
     <div data-layer="background" data-kind="media" style={{ position: 'absolute', inset: 0 }}>
       {layer.media === 'image' ? (
@@ -602,7 +604,10 @@ function BackgroundPreview({
           {(s, copy) => <PreviewPicture mediaId={copy?.id ?? layer.mediaId} style={s} />}
         </Looked>
       ) : (
-        <PreviewPicture mediaId={layer.mediaId} style={style(layer.fit, true)} />
+        <>
+          <PreviewPicture mediaId={layer.mediaId} style={style(layer.fit, true)} />
+          <LiveVideo layer={layer} style={style(layer.fit, true)} />
+        </>
       )}
     </div>
   );
