@@ -9,7 +9,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Phones and stage tablets play the live video itself, sharp at its own size (4K too), up to 3 at once.
 - LIVE: 420 px wide from 1400 px windows (380 below); a wider Next (Space); Oops beside it. Tools, with status, open under their button. Under 700 px tall: whole picture, levels on one row; up to 740 px, opening a tool never moves it.
 - Top bar: buttons labelled from 1280 px, Simple Mode too; દૃષ્ટિ when wide, maroon behind gold.
-- Colours: kesar warnings, bhagwa next, red LIVE with corners; gold marks choices. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade. White is warm white; Haldi more yellow.
+- Colours: kesar warnings, bhagwa next, red LIVE with corners; gold marks choices. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade. White is a light cream; Haldi more yellow.
 - Picture in Picture ↗ (top only): last kind, hint and ?. Go live or off, swap, place, size; Slides big, Side by side, Speaker big or your layout (Edit layouts…). Corner boxes dodge messages.
 - Messages and Timers open on the side; New and Edit open a small window, shut on Save.
 - Lower Thirds: 22 templates (Standard, Pro, Max), each with its entrance and exit; Max adds Blender light (graphics chip). Style › Logo adds your picture.
