@@ -530,10 +530,9 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     const pro = await drawnNow(win);
     expect(pro.ground, `${a.name}: native ground`).toBe(rgb(a.colours.ink));
     if (a.id === 'white')
-      expect(
-        pro.ground,
-        'White stays exactly its cream (alpha.28, the owner: “I want white like this colour”)',
-      ).toBe('rgb(232, 224, 204)');
+      expect(pro.ground, 'White stays exactly its warm white (alpha.28, the owner: “A, warm white”)').toBe(
+        'rgb(251, 248, 241)',
+      );
     expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground));
     // That style is each section's own: live-rest > div > * is every section under LIVE, with no box round them (the
     // review of s60-rows-ui2, M1: with one, the set above still matched, on one element; alpha.27 U6).

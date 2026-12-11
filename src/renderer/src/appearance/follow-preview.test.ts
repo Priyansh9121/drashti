@@ -61,8 +61,8 @@ describe('the Appearance window: Follow the computer’s picture', () => {
         'true',
       );
     }
-    // The owner's cream since alpha.28 (11 Dec: “I want white like this colour”; pure #FFFFFF before the rose-ivory).
-    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly its cream').toBe('#e8e0cc');
+    // The owner's warm white since alpha.28 (11 Dec: “A, warm white”; his cream and the rose-ivory before it).
+    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly its warm white').toBe('#fbf8f1');
   });
 
   it('draws rounded native-zone columns with static native edges and no layout border', () => {

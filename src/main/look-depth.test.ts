@@ -747,12 +747,12 @@ describe('B · Depth: styles/look-depth.css', () => {
             `${zone} ${surface}: control edge`,
           ).toBeGreaterThanOrEqual(3);
         if (a.id === WHITE.id) {
-          // One exact ground: the owner's cream since alpha.28 (11 Dec: “I want white like this colour”; the
-          // rose-ivory #fdf9f9 for a day, pure #FFFFFF before).
-          expect(ground).toBe('#e8e0cc');
-          expect(luminance(ground)).toBe(luminance('#e8e0cc'));
+          // One exact ground: the owner's warm white since alpha.28 (11 Dec: “A, warm white”; his cream #e8e0cc
+          // and the rose-ivory #fdf9f9 before it, pure #FFFFFF before them).
+          expect(ground).toBe('#fbf8f1');
+          expect(luminance(ground)).toBe(luminance('#fbf8f1'));
           for (const surface of SURFACES)
-            expect(zones[zone][surface], `${zone} ${surface}: White's one ground`).toBe('#e8e0cc');
+            expect(zones[zone][surface], `${zone} ${surface}: White's one ground`).toBe('#fbf8f1');
           expect(
             contrastRatio(a.zones[zone].line, zones[zone].panel),
             `${zone}: White's crisp column edge`,

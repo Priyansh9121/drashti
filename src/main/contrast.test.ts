@@ -14,7 +14,7 @@ import {
   AMBER_BEFORE,
   APPEARANCE_FAMILIES,
   familyOf,
-  LIGHT_FAMILY_SIGNALS,
+  LIGHT_STATES,
   plainDecoration,
   WHITE,
   withAmberFallback,
@@ -214,21 +214,22 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     });
   });
 
-  it('White is one exact ground (QA25-LIVELOOKS-1; the owner’s cream #e8e0cc since alpha.28 (11 Dec: “I want white like this colour”)), stays plain and keeps the panel words at 10–13:1', () => {
+  it('White is one exact ground (QA25-LIVELOOKS-1; the owner’s warm white #fbf8f1 since alpha.28 (11 Dec: “A, warm white”)), stays plain and keeps the panel words at 10–13:1', () => {
     expect(WHITE.decoration).toEqual(plainDecoration(WHITE.colours));
     for (const token of ['ink', 'panel', 'panel-2', 'panel-3'] as const)
-      expect(WHITE.colours[token], token).toBe('#e8e0cc');
+      expect(WHITE.colours[token], token).toBe('#fbf8f1');
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeGreaterThanOrEqual(WORDS_AIM.least);
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeLessThanOrEqual(WORDS_AIM.most);
-    // Its edges and words in the paper's own hue, barely tinted (neutral on the rose-ivory and pure white before).
-    const paper = hexToOklch('#e8e0cc').h;
+    // Its edges and words in the warm white's own hue, barely tinted (the paper's on the cream, neutral on the
+    // rose-ivory and pure white before).
+    const warm = hexToOklch('#fbf8f1').h;
     for (const token of ['line', 'line-strong', 'field', 'fg', 'muted', 'faint'] as const) {
       const step = hexToOklch(WHITE.colours[token]);
-      expect(Math.abs(step.h - paper), `${token}: the paper's hue`).toBeLessThan(5);
+      expect(Math.abs(step.h - warm), `${token}: the warm white's hue`).toBeLessThan(5);
       expect(step.c, `${token}: barely tinted`).toBeLessThan(0.02);
     }
-    // On paper this deep, the paper looks' dark bhagwa and darker kesar (LIGHT_STATES's would be 2.4:1).
-    expect(WHITE.colours).toMatchObject(LIGHT_FAMILY_SIGNALS);
+    // White's own signals again on the warm white (its bhagwa #df7212 at 3.0:1; on the cream it took the paper looks').
+    expect(WHITE.colours).toMatchObject(LIGHT_STATES);
   });
 
   it('Black and White draw no gradient and no band, and every zone their own surfaces', () => {
@@ -544,12 +545,12 @@ describe('colour difference (CIEDE2000)', () => {
 
 describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)', () => {
   it.each(BUILT_IN.filter((a) => a.id !== BLACK.id).map((a) => [a.name, a] as const))(
-    '%s: every panel a deep tint, soft paper or White’s one exact ground (the owner’s cream since alpha.28), and the words on it at 10–13:1',
+    '%s: every panel a deep tint, soft paper or White’s one exact ground (the owner’s warm white since alpha.28), and the words on it at 10–13:1',
     (_name, a) => {
       const panels = [a.colours.panel, ...ZONES.map((z) => a.zones[z].panel)];
       const white = luminance(WHITE.colours.panel);
       const [lo, hi] = a.id === WHITE.id ? [white, white] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
-      if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#e8e0cc');
+      if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#fbf8f1');
       for (const p of panels) {
         expect(luminance(p), `${a.name} panel ${p}`).toBeGreaterThanOrEqual(lo);
         expect(luminance(p), `${a.name} panel ${p}`).toBeLessThanOrEqual(hi);
@@ -588,10 +589,10 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     expect(lookApart(twin, { ...twin, id: 'twin', name: 'Twin' })).toBe(0);
   });
 
-  it('Haldi a bit more yellow, apart from White’s cream (alpha.28; the owner, 11 Dec: “Haldi a bit more yellow”)', () => {
-    // White keeps his exact cream; Haldi takes turmeric's yellow a little stronger on its surfaces, its middle and
-    // layer bar and its title strips, each at its own luminance (every word, mark and edge reads as before), just
-    // far enough to stand at least LOOKS_APART from White.
+  it('Haldi a bit more yellow, apart from White (alpha.28; the owner, 11 Dec: “Haldi a bit more yellow”)', () => {
+    // Chosen when White was his cream #e8e0cc, 5.97 from Haldi (his warm white since is far from it): Haldi takes
+    // turmeric's yellow a little stronger on its surfaces, its middle and layer bar and its title strips, each at its
+    // own luminance (every word, mark and edge reads as before), and stands at least LOOKS_APART from White.
     const haldi = BUILT_IN.find((a) => a.id === 'haldi') ?? WHITE;
     expect({
       ink: haldi.colours.ink,
@@ -610,7 +611,6 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
       strip: '#d2e3a7',
       'strip-2': '#eedba2',
     });
-    expect(WHITE.colours.ink).toBe('#e8e0cc');
     expect(lookApart(WHITE, haldi)).toBeGreaterThanOrEqual(LOOKS_APART);
   });
 

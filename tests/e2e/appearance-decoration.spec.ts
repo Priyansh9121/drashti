@@ -197,7 +197,7 @@ const AT_9ED5D00: Record<string, unknown> = {
     headingText: 'Stage screen',
   },
   // White's colours as at 9ed5d00, kept for the record only: its test reads White's own colours (WHITE.colours, the
-  // owner's cream #e8e0cc since alpha.28), so they are exact; only its places come from here.
+  // owner's warm white #fbf8f1 since alpha.28), so they are exact; only its places come from here.
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],

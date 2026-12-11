@@ -193,7 +193,7 @@ describe('the signals kept apart (alpha.28, Signature 3)', () => {
       'warning-fg': '#ffe39a',
     });
     expect(COMFORT_DARK_STATES['live-edge']).toBe('#ff5a60');
-    // Black meets every rule with them; White (its cream since alpha.28) with the paper looks' bhagwa and kesar over them.
+    // White and Black meet every rule with them (White on its warm white since alpha.28).
     expect(appearanceProblems(WHITE)).toEqual([]);
     expect(appearanceProblems(BLACK)).toEqual([]);
   });
