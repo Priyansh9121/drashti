@@ -251,11 +251,9 @@
   --dur-empty: 520ms; /* an empty place settling 14 px */
   --dur-light: 1400ms; /* the first start: the lamp lighting, once */
   --dur-breath: 2600ms; /* the lit lamp's one breath, then still for good */
-  --dur-wisp: 1600ms; /* the unlit lamp's one wisp of smoke */
   --dur-spin: 1000ms; /* the Loading spinner turning */
   --delay-dialog: 40ms; /* the dialog after its dim */
   --delay-empty: 80ms;
-  --delay-wisp: 520ms;
   --stagger: 45ms; /* between things arriving together, one-off arrivals only */
   --stagger-notice: 90ms;
   --stagger-empty: 70ms;
@@ -515,32 +513,6 @@ body.web {
 [data-focus-kept]:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
-}
-
-/*
- * The unlit lamp in an empty place (Session 26g): one wisp of smoke from its wick as the place arrives; then
- * nothing moves. No light falls anywhere since Sessions 39–40 (Drashti's windows) and Session 41 (the phones).
- */
-@layer components {
-  .lamp-wisp {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: lamp-wisp var(--dur-wisp) var(--ease-out) var(--delay-wisp) both;
-  }
-}
-
-@keyframes lamp-wisp {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scaleY(0.6);
-  }
-  30% {
-    opacity: 0.55;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-26px) scaleY(1.2);
-  }
 }
 
 /*

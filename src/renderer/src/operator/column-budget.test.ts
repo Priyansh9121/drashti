@@ -66,9 +66,12 @@ describe('the columns’ room (U03), Layout.tsx’s half', () => {
     expect(boxes).toEqual(WIDTHS.map((w) => BOXES[w]));
   });
 
-  it('keeps the left column’s and the middle’s last 24 px for the column divider; the chat card’s place reaches back over them', () => {
+  it('keeps the left column’s and the middle’s last 24 px for the column divider, and the left column’s first 24 px to match; the chat card’s place reaches back over the middle’s', () => {
     const markup = columns(1280);
-    expect(tag(markup, 'column-left').classes).toContain('pr-6');
+    // The left column's start matches its end, so what it holds runs evenly to both edges (the owner, 11 Dec 2026:
+    // "the space on the left side is uneven"; pr-6 until then).
+    expect(tag(markup, 'column-left').classes).toContain('px-6');
+    expect(tag(markup, 'column-left').classes).not.toContain('pr-6');
     expect(tag(markup, 'column-middle').classes).toContain('pr-6');
     expect(tag(markup, 'column-right').classes).not.toContain('pr-6');
     expect(tag(markup, 'pop-place').classes).toContain('-mr-6');

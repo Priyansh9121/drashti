@@ -67,7 +67,13 @@ test('Help › About Drashti: its Blender picture, name and version, in Pro Mode
   }
 });
 
-test('an empty playlist: the compact Blender lamp stands where the drawn one stood, its box unchanged', async () => {
+/*
+ * The empty places have no lamp since 11 Dec 2026 (the owner, of the diya there and before "Drashti" in the top bar:
+ * "Both of those"): an empty playlist list shows its own icon and its words, as the Wallpapers' beside it does, with no
+ * Blender picture, no drawing and no room pulled up for one. Its picture stays only in About (above), the Welcome and
+ * the opening.
+ */
+test('an empty playlist list: no lamp, its own icon and words, as the Wallpapers’ (the owner, 11 Dec 2026: “Both of those”)', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -75,15 +81,17 @@ test('an empty playlist: the compact Blender lamp stands where the drawn one sto
     const playlists = win.getByText('No playlists yet');
     await expect(playlists).toBeVisible();
     const empty = win.locator('.lamp-empty').filter({ has: playlists });
-    const lampBox = empty.locator('[data-art="empty-compact"]');
-    await expect(lampBox.locator('img')).toBeVisible();
-    // The box is the drawing's (44 × 44, pulled up 17 px over its wick's room), and the picture is drawn 8 px down it.
-    const box = await lampBox.boundingBox();
-    expect([box?.width, box?.height]).toEqual([44, 44]);
-    expect(await lampBox.evaluate((el) => getComputedStyle(el).marginTop)).toBe('-17px');
-    expect(await lampBox.locator('picture').evaluate((el) => getComputedStyle(el).transform)).toBe(
-      'matrix(1, 0, 0, 1, 0, 8)',
-    );
+    await expect(empty.locator('[data-art], img, picture, [data-testid="unlit-lamp"]')).toHaveCount(0);
+    // Its icon as an empty place draws one: 20 px, first, with no margin of its own.
+    const icon = empty.locator('svg');
+    await expect(icon).toHaveCount(1);
+    const box = await icon.boundingBox();
+    expect([box?.width, box?.height]).toEqual([20, 20]);
+    expect(await icon.evaluate((el) => getComputedStyle(el).marginTop)).toBe('0px');
+    expect(await empty.evaluate((el) => el.firstElementChild?.tagName.toLowerCase())).toBe('svg');
+    const wallpapers = win.getByTestId('wallpapers-empty');
+    await expect(wallpapers.locator('svg')).toHaveCount(1);
+    expect((await wallpapers.locator('svg').boundingBox())?.width).toBe(20);
   } finally {
     await app.close();
   }

@@ -4,7 +4,7 @@ import { LookMotion } from '../appearance/LookMotion';
 import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
-import { GujaratiName, WordMark } from '../ui/Mark';
+import { GujaratiName } from '../ui/Mark';
 import { ArrowUpRight, LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
@@ -94,11 +94,10 @@ export function Header({
         data-testid="app-header"
       >
         <LookMotion where="header" />
-        {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). */}
+        {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
+            11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). */}
         <div className="flex shrink-0 items-center gap-2.5">
-          <h1 className="shrink-0 text-base font-bold tracking-wide">
-            <WordMark art />
-          </h1>
+          <h1 className="shrink-0 text-base font-bold tracking-wide">Drashti</h1>
           <GujaratiName className={wordmarkClass(crowded)} />
         </div>
         <HeaderStates>

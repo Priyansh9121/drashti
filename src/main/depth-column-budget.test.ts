@@ -38,7 +38,12 @@ const classesOf = (id: string) => {
 };
 /** Tailwind's spacing step (--spacing, 0.25rem) in px, and the two utilities the columns use at the edge. */
 const STEP = 4;
-const reserveOf = (id: string) => (classesOf(id).includes('pr-6') ? 6 * STEP : 0);
+const reserveOf = (id: string) => (['pr-6', 'px-6'].some((c) => classesOf(id).includes(c)) ? 6 * STEP : 0);
+/**
+ * What a column keeps empty at its start: the left column's 24 px (px-6), matching its end, so what it holds runs evenly
+ * to both edges (the owner, 11 Dec 2026: "the space on the left side is uneven").
+ */
+const startOf = (id: string) => (['pl-6', 'px-6'].some((c) => classesOf(id).includes(c)) ? 6 * STEP : 0);
 const POP_MARGIN = classesOf('pop-place').includes('-mr-6') ? -6 * STEP : 0;
 
 /** The column splitter's target: its width, and how far it reaches back into the column before it (and forward). */
@@ -263,7 +268,14 @@ function room(width: (typeof WIDTHS)[number], zone: Zone, look: 'flat' | 'depth'
   const depthReserve = depthValue(z.column, ['padding-right', 'padding-inline-end']);
   const reserve = look === 'depth' && depthReserve !== undefined ? px(depthReserve) : own;
   const inset = look === 'depth' ? depthInset(z.viewport) : { start: 0, end: 0 };
-  return { box, reserve, content: box - reserve - inset.start - inset.end, emptyEnd: reserve + inset.end };
+  const start = startOf(z.id);
+  return {
+    box,
+    reserve,
+    start,
+    content: box - start - reserve - inset.start - inset.end,
+    emptyEnd: reserve + inset.end,
+  };
 }
 
 describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth’s inset', () => {
@@ -273,11 +285,13 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     expect([...BOXES.keys()], 'the widths column-budget.test.ts pins the boxes at').toEqual([...WIDTHS]);
   });
 
-  it('in a flat look the left column and the middle keep the divider’s 24 px, and nothing else', () => {
+  it('in a flat look the left column and the middle keep the divider’s 24 px, and nothing else but the left column’s matching 24 px at its start', () => {
     for (const w of WIDTHS) {
       for (const zone of ['left', 'middle'] as const) {
         const r = room(w, zone, 'flat');
-        expect(r.content, `${String(w)} ${zone}`).toBe(r.box - target.reach);
+        // The left column's start as wide as the divider's reach (the owner, 11 Dec 2026); the middle's none.
+        expect(r.start, `${String(w)} ${zone}: its start`).toBe(zone === 'left' ? target.reach : 0);
+        expect(r.content, `${String(w)} ${zone}`).toBe(r.box - r.start - target.reach);
         expect(
           r.emptyEnd,
           `${String(w)} ${zone}: the splitter's reach over its empty end`,
@@ -288,7 +302,7 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     }
   });
 
-  it('in Depth the divider’s 24 px are the only room taken, as in a flat look: no inset (full-bleed columns)', () => {
+  it('in Depth the divider’s 24 px (and the left column’s matching start) are the only room taken, as in a flat look: no inset (full-bleed columns)', () => {
     const lost = WIDTHS.map((w) =>
       (['left', 'middle', 'right'] as const).map((zone) => {
         const r = room(w, zone, 'depth');
@@ -300,8 +314,10 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
         return r.box - r.content;
       }),
     );
+    // The left column's twice: the divider's 24 px at its end, and as much at its start (the owner, 11 Dec 2026: "the
+    // space on the left side is uneven").
     expect(lost, 'what each column’s content loses to its edges, at 1280, 1024 and 1008').toEqual(
-      WIDTHS.map(() => [target.reach, target.reach, 0]),
+      WIDTHS.map(() => [2 * target.reach, target.reach, 0]),
     );
   });
 

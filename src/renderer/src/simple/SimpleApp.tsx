@@ -69,7 +69,6 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
 import { Band, HeaderStates } from '../ui/Decoration';
-import { WordMark } from '../ui/Mark';
 import { ListMusic } from '../ui/icons';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
 import { Tooltip } from '../ui/Tooltip';
@@ -299,9 +298,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         data-header=""
       >
         <LookMotion where="header" />
-        <h1 className="shrink-0 text-base font-bold tracking-wide">
-          <WordMark art />
-        </h1>
+        {/* As Pro Mode's top bar: the name alone, no diya before it (the owner, 11 Dec 2026: "Both of those"). */}
+        <h1 className="shrink-0 text-base font-bold tracking-wide">Drashti</h1>
         <HeaderStates>
           {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with
               their border), not a row's 18 px badge (alpha.27, ui-top11's pass 2, ui-live11's finding). Important, as

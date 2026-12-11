@@ -3,47 +3,30 @@ import { importWithDialog } from '../library/import-store';
 import { openLinkDialog } from '../links/link-store';
 import { createNode } from '../playlists/playlist-store';
 import { openSetup } from '../setup/setup-store';
-import { ART_SHIFT } from '../../../shared/art-places';
-import { Art } from '../ui/Art';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { FileText, FolderOpen, Import, Link2, ListPlus, Monitor } from '../ui/icons';
-import { UnlitLamp } from '../ui/Mark';
 import { MenuButton } from '../ui/Menu';
 import { useArrival } from '../ui/motion';
 import { CentredPlace } from '../ui/States';
 
 /*
  * The middle of the window with nothing chosen (Session 26g, "Skip for now" on the first start
- * leads here): the unlit lamp, and three steps to a sabha. Step 1's Import… is the one primary;
+ * leads here): three steps to a sabha. Step 1's Import… is the one primary;
  * the steps arrive one after another as the place does (a one-off arrival), then nothing moves.
  * Centred while it fits, and from its top, scrolling, when it does not (Session 51: in a 1024 × 645
- * window step 3 had run under the status bar, its Show on out of reach).
+ * window step 3 had run under the status bar, its Show on out of reach). No lamp above its words since
+ * 11 Dec 2026 (the owner, of the diya above "Nothing chosen yet" and in the empty places: "Both of those").
  */
 export function StartHere() {
   const arriving = useArrival('empty');
   return (
     <CentredPlace data-testid="start-here">
       <div className="flex flex-col items-center gap-2 px-6 py-8 text-center text-muted">
-        {/* Up by the room over its wick (alpha.27, ui-centre11): the 72 px lamp is drawn 28 px down its box (the wisp's
-            room) and 11 px up from its foot, so the steps sat 14 px under the middle's centre. Now what is drawn is
-            centred; the wisp rises into the padding above. Since alpha.28 (ui29 P13) Drashti's Blender lamp, with its two
-            leaves, takes the drawing's place once loaded, its foot where the drawing's was (ART_SHIFT). */}
-        <div data-motion={arriving} style={{ ['--i' as string]: 0 }} className="-mt-7">
-          <Art
-            slot="empty-start"
-            width={72}
-            height={72}
-            shift={ART_SHIFT['empty-start']}
-            over={arriving !== undefined && <UnlitLamp size={72} lamp={false} />}
-          >
-            <UnlitLamp size={72} wisp={arriving !== undefined} />
-          </Art>
-        </div>
-        <h2 data-motion={arriving} style={{ ['--i' as string]: 1 }} className="text-lg font-bold text-fg">
+        <h2 data-motion={arriving} style={{ ['--i' as string]: 0 }} className="text-lg font-bold text-fg">
           Nothing chosen yet
         </h2>
-        <p data-motion={arriving} style={{ ['--i' as string]: 2 }} className="max-w-sm text-sm">
+        <p data-motion={arriving} style={{ ['--i' as string]: 1 }} className="max-w-sm text-sm">
           Pick a presentation in the library, or an item in a playlist, to see its slides here. New to
           Drashti? Start here: three steps, and it is ready for a sabha.
         </p>
@@ -115,7 +98,7 @@ function Step({
   return (
     <li
       data-motion={arriving}
-      style={{ ['--i' as string]: n + 2 }}
+      style={{ ['--i' as string]: n + 1 }}
       data-testid="start-step"
       className={cx(
         'flex items-center gap-3 rounded-lg border bg-panel px-3 py-2.5 text-fg',
