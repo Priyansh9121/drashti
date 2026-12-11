@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { PipMotion, PipPlace } from '../../../shared/engine/state';
 import { PIP_MOTIONS } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
 import { useEngine } from '../engine/engine-store';
 import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
 import { pipRect } from '../render/pip';
@@ -58,8 +59,39 @@ const pct = (n: number, of: number) => `${String((n / of) * 100)}%`;
  * where it goes with what is in it named, the rest the main picture. Plain boxes and words, never a picture of the
  * library's (this window's page has none: pip.html's policy names no library media).
  */
-function Preview({ place, inBox, behind }: { place: PipPlace; inBox: string; behind: string }) {
-  const r = pipRect(place, CANVAS);
+function Preview({
+  place,
+  inBox,
+  behind,
+  swapped,
+  layout,
+}: {
+  place: PipPlace;
+  inBox: string;
+  behind: string;
+  swapped: boolean;
+  layout?: PipLayout;
+}) {
+  const arranged = layout ? pipLayoutBoxes(layout, swapped) : null;
+  const r = arranged
+    ? {
+        x: arranged.speaker.x * CANVAS.width,
+        y: arranged.speaker.y * CANVAS.height,
+        width: arranged.speaker.width * CANVAS.width,
+        height: arranged.speaker.height * CANVAS.height,
+      }
+    : pipRect(place, CANVAS);
+  const small = !layout && swapped ? behind : inBox;
+  const large = !layout && swapped ? inBox : behind;
+  const main: CSSProperties | undefined = arranged
+    ? {
+        left: `${String(arranged.slides.x * 100)}%`,
+        top: `${String(arranged.slides.y * 100)}%`,
+        width: `${String(arranged.slides.width * 100)}%`,
+        height: `${String(arranged.slides.height * 100)}%`,
+        zIndex: arranged.front === 'slides' ? 2 : 0,
+      }
+    : undefined;
   const box: CSSProperties = {
     left: pct(r.x, CANVAS.width),
     top: pct(r.y, CANVAS.height),
@@ -72,8 +104,11 @@ function Preview({ place, inBox, behind }: { place: PipPlace; inBox: string; beh
       data-a11y-picture=""
       className="relative aspect-video w-full overflow-hidden rounded-md bg-[#1c1f26] text-white forced-colors:border forced-colors:border-[CanvasText]"
     >
-      <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[#c9ccd3]">
-        {behind}
+      <span
+        className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[#c9ccd3]"
+        style={main}
+      >
+        {large}
       </span>
       <span
         className={cx(
@@ -84,7 +119,7 @@ function Preview({ place, inBox, behind }: { place: PipPlace; inBox: string; beh
         style={box}
         data-testid="pip-window-preview-box"
       >
-        <span className="truncate">{inBox}</span>
+        <span className="truncate">{small}</span>
       </span>
     </div>
   );
@@ -106,6 +141,8 @@ export function PipWindow() {
   const [draft, setDraft] = useState<Partial<PipPlace>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pending = useRef(0);
+  const desiredPlace = useRef<PipPlace | null>(null);
   const [more, setMore] = useState(false);
   const top = useRef<HTMLElement>(null);
   const kindsId = useId();
@@ -136,6 +173,9 @@ export function PipWindow() {
           ? (inputs?.find((i) => i.id === choice.inputId)?.name ?? 'A camera')
           : (media?.find((m) => m.id === choice.mediaId)?.name ?? 'A picture or video');
   const behind = choice?.kind === 'slides' ? 'The background' : 'The slides';
+  const swapped = box?.swapped === true;
+  const previewSmall = swapped && !box.layout ? behind : chosenName;
+  const previewLarge = swapped && !box.layout ? chosenName : behind;
 
   // Opened: the keyboard on the first choice (the chosen kind), as the panel's opening put it.
   useEffect(() => {
@@ -150,16 +190,23 @@ export function PipWindow() {
   }, []);
 
   const send = async (command: Parameters<typeof sendPip>[0]): Promise<boolean> => {
-    if (busy) return false;
+    pending.current += 1;
     setBusy(true);
     const wrong = await sendPip(command);
-    setBusy(false);
+    pending.current -= 1;
+    setBusy(pending.current > 0);
     setProblem(wrong);
     return wrong === null;
   };
   const change = (next: Partial<PipPlace>) => {
-    if (box) void send({ type: 'placePip', place: { ...box.place, ...next } });
-    else setDraft((d) => ({ ...d, ...next }));
+    if (box) {
+      const place = {
+        ...(pending.current === 0 ? box.place : (desiredPlace.current ?? box.place)),
+        ...next,
+      };
+      desiredPlace.current = place;
+      void send({ type: 'placePip', place });
+    } else setDraft((d) => ({ ...d, ...next }));
   };
   const goLiveNow = async () => {
     if (!action.enabled || choice === null) return;
@@ -261,17 +308,26 @@ export function PipWindow() {
 
         <div className="grid grid-cols-[minmax(0,1fr)_200px] items-start gap-4 max-[520px]:grid-cols-1">
           <div data-testid="pip-window-preview" className="space-y-1.5">
-            <Preview place={place} inBox={chosenName} behind={behind} />
+            <Preview
+              place={place}
+              inBox={chosenName}
+              behind={behind}
+              swapped={swapped}
+              layout={box?.layout}
+            />
             <p className="text-xs text-muted">
               {WINDOW_WORDS.preview}
               <span className="sr-only">
-                : {chosenName} small, over {behind.toLowerCase()}.
+                {box?.layout
+                  ? `: ${chosenName} in the speaker box, ${behind.toLowerCase()} in the slides box${swapped ? ', places swapped' : ''}.`
+                  : `: ${previewSmall} small, over ${previewLarge.toLowerCase()}.`}
               </span>
             </p>
           </div>
           <PipLayoutSlot
             place={place}
             up={up}
+            disabled={busy}
             onChange={change}
             layouts={layouts}
             onChooseLayout={choosePipLayout}
@@ -294,7 +350,7 @@ export function PipWindow() {
             size="lg"
             data-testid="pip-window-go-live"
             aria-describedby={lineId}
-            disabled={!action.enabled && !action.live}
+            disabled={busy || (!action.enabled && !action.live)}
             aria-disabled={action.live || busy ? true : undefined}
             icon={action.live ? Check : undefined}
             variant={action.live ? 'secondary' : 'live'}
@@ -318,7 +374,6 @@ export function PipWindow() {
             icon={X}
             variant="secondary"
             disabled={!up}
-            aria-disabled={busy || undefined}
             className={cx('h-13 text-base', up && 'border-2 border-fg! font-bold')}
             onClick={() => void send({ type: 'hidePip' })}
           >
@@ -335,7 +390,7 @@ export function PipWindow() {
             variant="ghost"
             icon={ArrowLeftRight}
             data-testid="pip-window-swap"
-            disabled={!up}
+            disabled={!up || busy}
             title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
             onClick={() => void send({ type: 'swapPip' })}
           >
@@ -368,6 +423,7 @@ export function PipWindow() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
+                  disabled={busy}
                   checked={place.border}
                   onChange={(e) => {
                     change({ border: e.target.checked });
@@ -379,6 +435,7 @@ export function PipWindow() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
+                  disabled={busy}
                   checked={place.rounded}
                   onChange={(e) => {
                     change({ rounded: e.target.checked });
@@ -397,6 +454,7 @@ export function PipWindow() {
                 label="How it comes on and goes off"
                 testId="pip-window-motion"
                 className="grid-cols-3 [&>button]:min-h-8"
+                disabled={busy}
                 value={place.motion}
                 onChoose={(motion) => {
                   change({ motion });

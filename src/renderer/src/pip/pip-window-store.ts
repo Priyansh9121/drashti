@@ -111,7 +111,7 @@ export function editPipLayouts(id: string | null): void {
 const NOT_SENT = 'Drashti’s main window did not answer. Try again.';
 
 /** One of the box's commands, sent as this window may (tools.command): what went wrong, in words, or null. */
-export async function sendPip(
+async function deliverPip(
   command: Extract<EngineCommand, { type: 'showPip' | 'hidePip' | 'swapPip' | 'placePip' }>,
 ): Promise<string | null> {
   let result: CommandResult;
@@ -121,4 +121,16 @@ export async function sendPip(
     return NOT_SENT;
   }
   return result.ok ? null : result.message;
+}
+
+let commandTurn: Promise<unknown> = Promise.resolve();
+
+/** Each accepted control action is delivered in order, even while an earlier one is pending. */
+export function sendPip(command: Parameters<typeof deliverPip>[0]): Promise<string | null> {
+  const result = commandTurn.then(() => deliverPip(command));
+  commandTurn = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
 }

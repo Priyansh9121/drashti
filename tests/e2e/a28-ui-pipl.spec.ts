@@ -114,6 +114,14 @@ test('the layout editor: built-in layouts read only, his own made by Duplicate, 
     await width.fill('30');
     await width.blur();
     await expect(width).toHaveValue('30');
+    // The advertised shortcut works from a layout control, outside a native text field.
+    await editor.getByTestId('pip-layout-box-speaker').focus();
+    await win.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await expect(width).toHaveValue('32');
+    await expect(editor.getByTestId('pip-layout-undo')).toHaveCount(0);
+    await width.fill('30');
+    await width.blur();
+    await expect(width).toHaveValue('30');
     await expectNoSeriousA11yIssues(
       win,
       'the PiP layout editor at his own layout',

@@ -44,6 +44,7 @@ export interface PipLayoutsStore {
   boxKind: PipLayoutBoxKind | null;
   problem: string | null;
   steps: PipLayoutStep[];
+  saving: boolean;
 }
 
 export const usePipLayouts = create<PipLayoutsStore>(() => ({
@@ -56,6 +57,7 @@ export const usePipLayouts = create<PipLayoutsStore>(() => ({
   boxKind: null,
   problem: null,
   steps: [],
+  saving: false,
 }));
 
 const KEEP_STEPS = 100;
@@ -101,7 +103,10 @@ export function showPipLayout(id: string): void {
 
 /** Open the editor at a layout, or at the one chosen. */
 export function openPipLayouts(id?: string | null): void {
-  const asked = id ?? usePipLayouts.getState().chosenId;
+  const before = usePipLayouts.getState();
+  // A second Edit layouts request brings the current draft forward, never discards it.
+  if (before.open && (isPipLayoutDirty(before) || before.saving)) return;
+  const asked = id ?? before.chosenId;
   usePipLayouts.setState({ open: true });
   showPipLayout(asked);
   const first = usePipLayouts.getState().shownId;
@@ -175,6 +180,25 @@ export function undoPipLayout(): boolean {
   return true;
 }
 
+/** Undo on the canvas or a control, while text fields keep their native undo. */
+export function undoPipLayoutKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & {
+    isComposing?: boolean;
+  },
+  editingText: boolean,
+): boolean {
+  if (
+    editingText ||
+    event.isComposing ||
+    event.altKey ||
+    event.shiftKey ||
+    !(event.ctrlKey || event.metaKey) ||
+    event.key.toLowerCase() !== 'z'
+  )
+    return false;
+  return undoPipLayout();
+}
+
 /** New: one of his own to place as he likes, starting as Side by side, not saved yet. */
 export function newPipLayoutShown(): void {
   const { own } = usePipLayouts.getState();
@@ -214,14 +238,48 @@ const settled = (r: PipLayoutsResult): r is Extract<PipLayoutsResult, { ok: true
   return false;
 };
 
-/** Save the layout shown (a new one gets its id); it is then shown as saved. */
-export async function savePipLayout(): Promise<boolean> {
-  const { editing } = usePipLayouts.getState();
-  if (!editing) return false;
-  const r = await window.drashti.pip.saveLayout(editing);
-  if (!settled(r)) return false;
-  showPipLayout(r.id ?? editing.id);
-  return true;
+let savingLayout: Promise<boolean> | null = null;
+
+/** One save at a time; its answer marks only the submitted revision as saved. */
+export function savePipLayout(): Promise<boolean> {
+  if (savingLayout) return savingLayout;
+  const { editing, steps } = usePipLayouts.getState();
+  if (!editing) return Promise.resolve(false);
+  const submittedSteps = new Set(steps);
+  usePipLayouts.setState({ saving: true, problem: null });
+  savingLayout = (async () => {
+    try {
+      const r = await window.drashti.pip.saveLayout(editing);
+      if (!settled(r)) return false;
+      const id = r.id ?? editing.id;
+      const now = usePipLayouts.getState();
+      if (now.editing === editing) showPipLayout(id);
+      else if (now.editing?.id === editing.id) {
+        const saved = r.state.own.find((l) => l.id === id) ?? { ...editing, id };
+        // Edits made while the answer was pending remain a dirty draft, with their own Undo steps.
+        usePipLayouts.setState({
+          shownId: id,
+          editing: { ...now.editing, id },
+          saved,
+          steps: now.steps
+            .filter((step) => !submittedSteps.has(step))
+            .map((step) => ({
+              ...step,
+              before: { ...step.before, id },
+            })),
+        });
+        if (dragFrom?.id === editing.id) dragFrom = { ...dragFrom, id };
+      }
+      return true;
+    } catch {
+      usePipLayouts.setState({ problem: 'The layout could not be saved. Try again.' });
+      return false;
+    } finally {
+      savingLayout = null;
+      usePipLayouts.setState({ saving: false });
+    }
+  })();
+  return savingLayout;
 }
 
 /** Delete one of his own; the editor then shows the chosen layout. */

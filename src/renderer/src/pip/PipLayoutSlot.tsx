@@ -37,6 +37,7 @@ function PlacePicture({ corner, size }: { corner: PipCorner; size: PipSize }) {
 export function PipLayoutSlot({
   place,
   up,
+  disabled = false,
   onChange,
   layouts,
   onChooseLayout,
@@ -45,6 +46,7 @@ export function PipLayoutSlot({
   /** The box's place while it is up; else where the next one goes. */
   place: PipPlace;
   up: boolean;
+  disabled?: boolean;
   /** A corner or a size chosen: moves a box that is up at once, else is where the next one goes. */
   onChange: (next: Partial<PipPlace>) => void;
   /** The layouts to choose from, the chosen one, and whether Edit layouts… can open (pip-layouts-seam.ts). */
@@ -65,6 +67,7 @@ export function PipLayoutSlot({
         labelledBy={headingId}
         testId="pip-window-layout-choice"
         className="grid-cols-1"
+        disabled={disabled}
         value={layouts.chosenId}
         onChoose={onChooseLayout}
         choices={layouts.options.map((o) => ({ id: o.id, label: o.name, picture: null }))}
@@ -73,7 +76,7 @@ export function PipLayoutSlot({
         size="sm"
         variant="ghost"
         data-testid="pip-window-edit-layouts"
-        disabled={!layouts.canEdit}
+        disabled={disabled || !layouts.canEdit}
         aria-describedby={layouts.canEdit ? undefined : noEditorId}
         onClick={onEditLayouts}
       >
@@ -96,6 +99,7 @@ export function PipLayoutSlot({
             label="Where"
             testId="pip-window-corner"
             className="grid-cols-2"
+            disabled={disabled}
             value={place.corner}
             onChoose={(corner) => {
               onChange({ corner });
@@ -110,6 +114,7 @@ export function PipLayoutSlot({
             label="Size"
             testId="pip-window-size"
             className="grid-cols-3"
+            disabled={disabled}
             value={place.size}
             onChoose={(size) => {
               onChange({ size });
