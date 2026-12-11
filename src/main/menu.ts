@@ -297,6 +297,28 @@ export function saveDiagnosticsMenu(
 }
 
 /**
+ * The Mac's app menu: Electron's own, in its own order, but its About Drashti opens Drashti's About dialog, the one
+ * Help › About Drashti opens, not Electron's panel (owner, 11 Dec 2026). With no dialog, Electron's own as it was.
+ */
+function appMenu(about: MenuActions['about']): MenuItemConstructorOptions {
+  if (!about) return { role: 'appMenu' };
+  return {
+    role: 'appMenu',
+    submenu: [
+      { id: 'app-about', label: 'About Drashti', click: about },
+      { type: 'separator' },
+      { role: 'services' },
+      { type: 'separator' },
+      { role: 'hide' },
+      { role: 'hideOthers' },
+      { role: 'unhide' },
+      { type: 'separator' },
+      { role: 'quit' },
+    ],
+  };
+}
+
+/**
  * A small application menu: backups, standard edit keys, reload, the mode,
  * and optional diagnostics. Built again when the mode changes.
  */
@@ -304,7 +326,7 @@ export function installMenu(actions: MenuActions): void {
   const isMac = process.platform === 'darwin';
   const simple = actions.mode === 'simple';
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
+    ...(isMac ? [appMenu(actions.about)] : []),
     // Simple Mode cannot back up or restore the library.
     ...(simple
       ? []
