@@ -22,7 +22,7 @@ import {
 import type { NativeStepTiming } from '../../../shared/deck-show';
 import type { Rect, RenderSlide, SlideElement, TextElement } from '../../../shared/model';
 import { clockHeld, engineFrameNow, engineNow, onClockJump } from './clock';
-import { deckTargetMaskedTwice, paintDeckColour, paintDeckTarget } from './deck-target-paint';
+import { deckTargetMaskedTwice, paintDeckColour, paintDeckPiece, paintDeckTarget } from './deck-target-paint';
 import { wakeAt } from './wake-at';
 
 interface Target {
@@ -39,10 +39,16 @@ interface Mounted {
   coloured: boolean;
 }
 
-/** One paragraph of a paragraph build: its own entrances and exits, and how much of it shows now. */
+/** One paragraph of a paragraph build: its own entrances and exits, and how much of it shows now and its move. */
 interface Paragraph {
   effects: readonly DeckEffect[];
   opacity: number;
+  /** Whether an effect of its moves it (a Fly by paragraph): then its box is measured (paragraphBox). */
+  moves: boolean;
+  /** Its box on the slide, in the slide's own px, as last laid out (NOWHERE until measured). */
+  bounds: Rect;
+  x: number;
+  y: number;
 }
 
 interface MotionContext {
@@ -53,6 +59,8 @@ interface MotionContext {
   paragraphs: ReadonlyMap<string, ReadonlyMap<number, Paragraph>>;
   /** Each drawn piece of a built paragraph (a run of its words, its list mark), with its paragraph. */
   pieces: RefObject<Map<HTMLElement, Paragraph>>;
+  /** The slide's own width, in its px. */
+  width: number;
 }
 
 const NOWHERE: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -74,8 +82,47 @@ function paint(element: HTMLDivElement, mounted: Mounted, frame: DeckMotionFrame
 }
 
 function paintPiece(node: HTMLElement, paragraph: Paragraph): void {
-  const opacity = paragraph.opacity >= 1 ? '' : String(paragraph.opacity);
-  if (node.style.opacity !== opacity) node.style.opacity = opacity;
+  paintDeckPiece(node.style, paragraph.opacity, paragraph.x, paragraph.y);
+}
+
+/**
+ * A moving paragraph's box on the slide (`slide`: the slide's own box on the screen, `width` px wide), in the slide's
+ * own px: its lines' boxes where it is a list's (they never move: its pieces do), without their space before and after,
+ * else its pieces' own, less the move already drawn on them. PowerPoint's own movie of lect82 (11 Dec 2026): a Fly by
+ * paragraph moves the paragraph's box, its top from the slide's bottom edge. Null where nothing is laid out.
+ */
+function paragraphBox(
+  nodes: readonly HTMLElement[],
+  paragraph: Paragraph,
+  slide: Element | null,
+  width: number,
+): Rect | null {
+  const origin = slide?.getBoundingClientRect();
+  if (!origin || !(origin.width > 0) || !(width > 0)) return null;
+  const scale = origin.width / width;
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const node of nodes) {
+    const line = node.closest<HTMLElement>('[data-line]');
+    const box = (line ?? node).getBoundingClientRect();
+    if (!(box.width > 0 || box.height > 0)) continue;
+    // A list's line: its lines only, without its space before and after (its padding).
+    const own = line ? getComputedStyle(line) : null;
+    const [above, below] = own
+      ? [own.paddingTop, own.paddingBottom].map((px) => (Number.parseFloat(px) || 0) * scale)
+      : [0, 0];
+    const [dx, dy] = line ? [0, 0] : [paragraph.x * scale, paragraph.y * scale];
+    left = Math.min(left, box.left - dx);
+    top = Math.min(top, box.top + (above ?? 0) - dy);
+    right = Math.max(right, box.right - dx);
+    bottom = Math.max(bottom, box.bottom - (below ?? 0) - dy);
+  }
+  if (!Number.isFinite(left)) return null;
+  return {
+    x: (left - origin.left) / scale,
+    y: (top - origin.top) / scale,
+    width: (right - left) / scale,
+    height: (bottom - top) / scale,
+  };
 }
 
 /** One engine-clock frame loop for a whole slide, sleeping until its next effect when nothing moves. */
@@ -115,6 +162,10 @@ export function NativeDeckMotion({
           built.set(index, {
             effects: list,
             opacity: list.find((effect) => effect.phase !== 'emphasis')?.phase === 'in' ? 0 : 1,
+            moves: list.some((effect) => effect.kind !== 'appear' && effect.kind !== 'fade'),
+            bounds: NOWHERE,
+            x: 0,
+            y: 0,
           });
       }
       found.set(shapeId, built);
@@ -144,8 +195,12 @@ export function NativeDeckMotion({
       }
       for (const own of paragraphs.values())
         for (const paragraph of own.values()) {
-          const frame = deckMotionFrame(paragraph.effects, timing.index, elapsed, NOWHERE, size);
+          const frame = deckMotionFrame(paragraph.effects, timing.index, elapsed, paragraph.bounds, size);
           paragraph.opacity = frame.opacity;
+          // Only a measured paragraph moves: its box is where it moves from and to.
+          const placed = paragraph.moves && paragraph.bounds !== NOWHERE;
+          paragraph.x = placed ? frame.x : 0;
+          paragraph.y = placed ? frame.y : 0;
           moving ||= frame.moving;
           nextAt = Math.min(nextAt, frame.nextAt ?? Infinity);
         }
@@ -171,7 +226,7 @@ export function NativeDeckMotion({
   }, [height, mounted, paragraphs, targets, timing, width]);
   if (!timing) return <>{children}</>;
   return (
-    <DeckMotionContext.Provider value={{ timing, targets, mounted, paragraphs, pieces }}>
+    <DeckMotionContext.Provider value={{ timing, targets, mounted, paragraphs, pieces, width }}>
       <div data-native-deck-step={timing.index} style={{ position: 'absolute', inset: 0 }}>
         {children}
       </div>
@@ -246,11 +301,13 @@ function ParagraphBuild({
   element,
   paragraphs,
   pieces,
+  width,
   children,
 }: {
   element: TextElement;
   paragraphs: ReadonlyMap<number, Paragraph>;
   pieces: RefObject<Map<HTMLElement, Paragraph>>;
+  width: number;
   children: (element: SlideElement) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -275,6 +332,14 @@ function ParagraphBuild({
       const paragraph = paragraphOf(mark.closest('[data-line]')?.querySelector('[data-run]'));
       if (paragraph) own.set(mark, paragraph);
     }
+    // A moving paragraph's box where it is laid out now, before the slide's frame loop draws it (its own layout
+    // effect runs after this one).
+    const moving = new Map<Paragraph, HTMLElement[]>();
+    for (const [node, paragraph] of own)
+      if (paragraph.moves) moving.set(paragraph, [...(moving.get(paragraph) ?? []), node]);
+    const slide = root.closest('[data-native-deck-step]');
+    for (const [paragraph, nodes] of moving)
+      paragraph.bounds = paragraphBox(nodes, paragraph, slide, width) ?? paragraph.bounds;
     const all = pieces.current;
     for (const [node, paragraph] of own) {
       all.set(node, paragraph);
@@ -307,7 +372,7 @@ export function NativeDeckElement({
       : undefined;
   const draw = (el: SlideElement): ReactNode =>
     built && el.kind === 'text' ? (
-      <ParagraphBuild element={el} paragraphs={built} pieces={motion.pieces}>
+      <ParagraphBuild element={el} paragraphs={built} pieces={motion.pieces} width={motion.width}>
         {children}
       </ParagraphBuild>
     ) : (

@@ -137,3 +137,29 @@ export function paintDeckColour<Run extends { style: DeckRunStyle }>(
     if (run.style.color !== mixed) run.style.color = mixed;
   }
 }
+
+/** What a drawn piece of a built paragraph (a run of its words, its list mark) writes of its style. */
+export type DeckPieceStyle = Pick<CSSStyleDeclaration, 'opacity' | 'position' | 'left' | 'top'>;
+
+/** Each moved piece's own position, as it was when its paragraph first moved. */
+const piecePositions = new WeakMap<object, string>();
+
+/**
+ * One frame of a built paragraph's piece (a run of its words, its list mark): how much of it shows, and its paragraph's
+ * move (a Fly by paragraph: lect82) as its own offset where it is laid out (`position: relative`), so the words keep
+ * their layout and the paragraph moves as one. Its own position again once in place. Only what changed is written.
+ */
+export function paintDeckPiece(style: DeckPieceStyle, opacity: number, x: number, y: number): void {
+  const shows = opacity >= 1 ? '' : String(opacity);
+  if (style.opacity !== shows) style.opacity = shows;
+  const moved = x !== 0 || y !== 0;
+  if (!moved && !piecePositions.has(style)) return;
+  if (moved && !piecePositions.has(style)) piecePositions.set(style, style.position);
+  const position = moved ? 'relative' : (piecePositions.get(style) ?? '');
+  const left = moved ? `${String(x)}px` : '';
+  const top = moved ? `${String(y)}px` : '';
+  if (style.position !== position) style.position = position;
+  if (style.left !== left) style.left = left;
+  if (style.top !== top) style.top = top;
+  if (!moved) piecePositions.delete(style);
+}
