@@ -22,7 +22,7 @@ import {
 import type { NativeStepTiming } from '../../../shared/deck-show';
 import type { Rect, RenderSlide, SlideElement, TextElement } from '../../../shared/model';
 import { clockHeld, engineFrameNow, engineNow, onClockJump } from './clock';
-import { deckTargetMaskedTwice, paintDeckTarget } from './deck-target-paint';
+import { deckTargetMaskedTwice, paintDeckColour, paintDeckTarget } from './deck-target-paint';
 import { wakeAt } from './wake-at';
 
 interface Target {
@@ -35,6 +35,8 @@ interface Mounted {
   element: Rect;
   /** The element within it for a second mask (a Shape's Box, Plus or Diamond: deckTargetMaskedTwice), if any. */
   inner: HTMLDivElement | null;
+  /** Whether an effect of its colours its words (p:animClr). */
+  coloured: boolean;
 }
 
 /** One paragraph of a paragraph build: its own entrances and exits, and how much of it shows now. */
@@ -61,8 +63,14 @@ export function useNativeDeckTiming(): NativeStepTiming | null {
   return useContext(DeckMotionContext)?.timing ?? null;
 }
 
+/** The colour each run of words is drawn in, as the screen draws it. */
+const drawnColour = (run: HTMLElement) => getComputedStyle(run).color;
+
 function paint(element: HTMLDivElement, mounted: Mounted, frame: DeckMotionFrame): void {
   paintDeckTarget(element.style, frame, mounted.target.bounds, mounted.element, mounted.inner?.style);
+  // The words' colour (p:animClr: the owner's Pulse), only on a shape with an effect that colours them.
+  if (mounted.coloured)
+    paintDeckColour(element.querySelectorAll<HTMLElement>('[data-run]'), frame.color, drawnColour);
 }
 
 function paintPiece(node: HTMLElement, paragraph: Paragraph): void {
@@ -197,6 +205,7 @@ function DeckTarget({
           target,
           element,
           inner: node.querySelector<HTMLDivElement>(':scope > [data-deck-motion-mask]'),
+          coloured: target.effects.some((effect) => effect.color !== undefined),
         });
       previous.current = node;
     },

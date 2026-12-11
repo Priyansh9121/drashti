@@ -72,6 +72,21 @@ const effectSchema = z.looseObject({
   distance: z.number().min(0).max(1).optional(),
   splitAxis: z.enum(['x', 'y']).optional(),
   scale: z.number().min(0).max(10).optional(),
+  scaleFrom: z.number().min(0).max(10).optional(),
+  path: z
+    .array(z.array(z.number().min(-100).max(100)))
+    .min(2)
+    .max(1000)
+    .refine(
+      ([first, ...rest]) =>
+        first?.length === 2 && rest.every((entry) => entry.length === 2 || entry.length === 6),
+      { message: 'A motion path starts at a point, then goes by lines and curves.' },
+    )
+    .optional(),
+  color: z
+    .string()
+    .regex(/^[0-9A-Fa-f]{6}$/u)
+    .optional(),
   zoomAway: z.object({ w: formula, h: formula, x: formula.optional(), y: formula.optional() }).optional(),
   shape: z.enum(['circle', 'box', 'diamond', 'plus']).optional(),
   inward: z.literal(true).optional(),

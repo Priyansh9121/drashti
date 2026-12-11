@@ -1,6 +1,7 @@
 import type { DeckEffect } from '../../../shared/deck';
 import {
   type DeckMotionFrame,
+  deckColourMix,
   deckHardClip,
   deckWipeClip,
   deckWipeInnerMask,
@@ -37,7 +38,7 @@ export function deckTargetMaskedTwice(effects: readonly DeckEffect[]): boolean {
 }
 
 /**
- * How far a Split's mask reaches past the shape on every side, in its own px (Q58-55): its tile (mask-size and
+ * How far a Wipe's or a Split's mask reaches past the shape on every side, in its own px (Q58-55): its tile (mask-size and
  * mask-position) with `mask-clip: no-clip`, over a clear outline as wide so the shape draws that far. A mask on a box
  * whose edge falls between pixels drew that edge's row at three quarters, with a graphics chip and without (CI's Mac and
  * Windows: C22's diagnostics, a box 150.996 px high); reaching past it, that row is drawn as the rows above. 8 px is a
@@ -72,8 +73,8 @@ export function paintDeckTarget(
     ('shape' in frame.wipe || 'bars' in frame.wipe || 'spokes' in frame.wipe) &&
     drawsWithoutChip();
   const clip = hard ? deckHardClip(frame.wipe, target, element) : deckWipeClip(frame.wipe, target, element);
-  // A Split's mask on a tile reaching MASK_PAST px past the shape: its edges where they fall on that tile.
-  const past = frame.wipe !== null && 'axis' in frame.wipe ? MASK_PAST : 0;
+  // A Wipe's or a Split's mask on a tile reaching MASK_PAST px past the shape: its edges where they fall on that tile.
+  const past = frame.wipe !== null && ('axis' in frame.wipe || 'edge' in frame.wipe) ? MASK_PAST : 0;
   const tile = past
     ? {
         x: element.x - past,
@@ -103,4 +104,36 @@ export function paintDeckTarget(
   const secondComposite = second ? deckWipeMaskComposite(frame.wipe) : '';
   if (inner.maskImage !== second) inner.maskImage = second;
   if (inner.maskComposite !== secondComposite) inner.maskComposite = secondComposite;
+}
+
+/** What a run of a moving shape's words writes of its style (a span's own, or a test's stand-in). */
+export type DeckRunStyle = Pick<CSSStyleDeclaration, 'color'>;
+
+/** Each run's own colour (its own style's, '' for none) and the colour it is drawn in, as first seen. */
+const runColours = new WeakMap<object, { own: string; drawn: string }>();
+
+/**
+ * The colour of a moving shape's words at one frame (p:animClr on style.color: the owner's Pulse): each run mixed from
+ * the colour it is drawn in toward the frame's, in sRGB, as its share says (deckColourMix); its own again once the
+ * frame has none. `drawn` reads a run's drawn colour (getComputedStyle's) the first time it is coloured, before
+ * anything is written over it. Only what changed is written.
+ */
+export function paintDeckColour<Run extends { style: DeckRunStyle }>(
+  runs: Iterable<Run>,
+  color: DeckMotionFrame['color'],
+  drawn: (run: Run) => string,
+): void {
+  for (const run of runs) {
+    let seen = runColours.get(run);
+    if (!color) {
+      if (seen && run.style.color !== seen.own) run.style.color = seen.own;
+      continue;
+    }
+    if (!seen) {
+      seen = { own: run.style.color, drawn: drawn(run) };
+      runColours.set(run, seen);
+    }
+    const mixed = deckColourMix(seen.drawn, color.to, color.share);
+    if (run.style.color !== mixed) run.style.color = mixed;
+  }
 }

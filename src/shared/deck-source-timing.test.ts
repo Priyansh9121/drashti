@@ -286,6 +286,13 @@ describe('a slide imported before alpha.17, and its kept PowerPoint file', () =>
       distance: 0.5,
       splitAxis: 'x',
       scale: 2,
+      scaleFrom: 0.5,
+      path: [
+        [0, 0],
+        [0.1, 0],
+        [0.1, 0, 0.2, 0.1, 0.2, 0.2],
+      ],
+      color: 'FFE3B0',
       zoomAway: { w: '2/3*#ppt_w', h: '2/3*#ppt_h', x: '0.5', y: '1+#ppt_h/2' },
       shape: 'circle',
       inward: true,
