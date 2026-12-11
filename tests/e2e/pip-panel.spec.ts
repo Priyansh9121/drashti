@@ -253,21 +253,28 @@ async function openChat(win: Page): Promise<void> {
 }
 
 /**
- * Chat's messages brought into sight as an operator does, by scrolling the tools' box (the drawer) alone: Chat opens
- * with its button and the top of its panel in sight (the accordion), where Picture in Picture's panel brought its first
- * part into sight itself. LIVE stays as it was, and the column itself never scrolls (a28-ui-live-size.spec.ts).
+ * Chat opened in a short window under a standing LIVE brings its newest messages into sight itself, as Picture in
+ * Picture's panel brought its first part (the lead, 12 Dec 2026 ~00:2x, with the owner's rule that a tool's panel opens
+ * under its button and is scrolled into view): the tools' box alone scrolls, so LIVE stands as it did and the column
+ * itself never scrolls (a28-ui-live-size.spec.ts), and the keyboard stays where the opening put it, on Chat's button.
+ * The test scrolls nothing.
  */
-async function scrollToMessages(win: Page): Promise<void> {
-  const live = win.getByTestId('live-column');
-  const was = await live.getAttribute('data-still');
-  await chatPart(win).evaluate((el) => {
-    el.scrollIntoView({ block: 'nearest' });
-  });
-  await expect(live, 'LIVE as it was').toHaveAttribute('data-still', was ?? '');
+async function cameIntoSight(win: Page, where: string): Promise<void> {
+  console.log(
+    'FOCUS',
+    where,
+    await win.evaluate(() => {
+      const el = document.activeElement;
+      return el?.getAttribute('data-testid') ?? el?.tagName ?? 'none';
+    }),
+  );
+  await seenWhole(chatPart(win), `${where}: Chat’s newest messages, in sight on opening`);
+  await expect(win.getByTestId('live-column'), `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
   expect(
     await win.getByTestId('live-scroll').evaluate((el) => el.scrollTop),
-    'the column itself never scrolls',
+    `${where}: the column itself never scrolls`,
   ).toBe(0);
+  await expect(chatButton(win), `${where}: the keyboard where the opening put it`).toBeFocused();
 }
 
 /** Chat folded (its button pressed again), so the next opening opens it afresh. */
@@ -297,6 +304,8 @@ const WINDOW = {
   name: 'Picture in Picture window',
   nothing: 'Nothing small on the screens',
   goLive: 'Go live in Picture in Picture',
+  // The panel's hint's second sentence, word for word, while the window shows the corners and sizes (the lead, 12 Dec).
+  hintPlace: 'A corner or a size below moves it.',
   isLive: 'Live in Picture in Picture',
   instead: 'Put this in instead',
   goOff: 'Go off',
@@ -929,6 +938,7 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   let w = windowParts(await openWindow(first.app, win));
   await expect(w.hint).toBeVisible();
   await expect(w.hint).toContainText(WINDOW.goLive);
+  await expect(w.hint, 'the classic box: its corners and sizes show').toContainText(WINDOW.hintPlace);
   await expect(w.gotIt).toBeVisible();
   await expect(w.gotIt).toHaveAccessibleName(WORDS.gotIt);
   expect((await w.gotIt.boundingBox())?.height ?? 0, 'Got it: a 24 px target').toBeGreaterThanOrEqual(24);
@@ -957,6 +967,17 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await addCamera(win);
   w = windowParts(await openWindow(fresh.app, win));
   await expect(w.hint).toBeVisible();
+  // Its second sentence only while the corners and sizes show: a layout has none (PipLayoutSlot.tsx showsPlace).
+  const layout = (name: string) =>
+    w.main.getByTestId('pip-window-layout').getByRole('radio', { name, exact: true });
+  await layout('Side by side').click();
+  await expect(layout('Side by side')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.main.getByTestId('pip-window-place'), 'Side by side: no corners or sizes').toHaveCount(0);
+  await expect(w.hint).toBeVisible();
+  await expect(w.hint, 'Side by side: no corners or sizes to name').not.toContainText(WINDOW.hintPlace);
+  await layout('Slides big, speaker small').click();
+  await expect(w.main.getByTestId('pip-window-place')).toBeVisible();
+  await expect(w.hint, 'the classic box again').toContainText(WINDOW.hintPlace);
   await w.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
   await expect(w.hint, 'gone once a box is up').toHaveCount(0);
@@ -1385,7 +1406,7 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
   await app.close();
 });
 
-test('in a short window the tallest open panel, Chat, never makes LIVE give way, and where its messages first fit the drawer under a standing LIVE they are seen whole there, scrolled to: below 700 px over the compact LIVE block, and from 700 to 740 over the full one', async () => {
+test('in a short window the tallest open panel, Chat, never makes LIVE give way, and where its messages first fit the drawer under a standing LIVE they are seen whole there on opening: below 700 px over the compact LIVE block, and from 700 to 740 over the full one', async () => {
   // In a short window LIVE stands only while the open panel's part that must be seen whole fits the rail's drawer,
   // judged by the part's own height (live-stand.ts wholeNeeds). Picture in Picture's panel was checked here (its scroll
   // margin cut its line under Show at the lowest such height: CI's Windows at 1280 × 720, runs 48214209560 and
@@ -1449,8 +1470,7 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
     const { spare } = await at(height);
     expect(spare, `${where}: Chat’s messages fit the drawer`).toBeGreaterThanOrEqual(0);
     expect(spare, `${where}: with less than 8 px to spare`).toBeLessThan(8);
-    await scrollToMessages(win);
-    await seenWhole(chatPart(win), `${where}: Chat’s messages`);
+    await cameIntoSight(win, where);
   };
 
   /** LIVE's verdict at `height` with Chat closed, nothing open (the 140 px rule alone), once settled; reopened. */
@@ -1523,12 +1543,12 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
   await app.close();
 });
 
-test('in a laptop’s short window, 1280 × 680, with a camera chosen and nothing up, LIVE stands over the tallest open panel, Chat, and all of its messages are seen, scrolled to', async () => {
+test('in a laptop’s short window, 1280 × 680, with a camera chosen and nothing up, LIVE stands over the tallest open panel, Chat, and all of its messages are seen on opening', async () => {
   // A 1366 × 768 laptop's window maximised gives about 680 px of content (1920 × 1080 at 150 %: about 670). Picture in
   // Picture's panel was checked here (its compact first part, alpha.27 A: pip-panel:1146, run 48222345694) until it left
   // Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the tallest panel under LIVE since, is checked
   // at the same size (the lead, 11 Dec ~20:2x): LIVE stands as it opens, and its messages, no taller than the tools' box
-  // in a short window (ChatSection.tsx), are seen whole there once scrolled to, LIVE unmoved.
+  // in a short window (ChatSection.tsx), are seen whole there as it opens, LIVE unmoved.
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -1541,18 +1561,16 @@ test('in a laptop’s short window, 1280 × 680, with a camera chosen and nothin
   await closeChat(win);
   await openChat(win);
   await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await scrollToMessages(win);
-  await seenWhole(chatPart(win), `${where}: Chat’s messages`);
+  await cameIntoSight(win, where);
   // Opened afresh, the same: LIVE stands from the start.
   await closeChat(win);
   await openChat(win);
   await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await scrollToMessages(win);
-  await seenWhole(chatPart(win), `${where}, opened again: Chat’s messages`);
+  await cameIntoSight(win, `${where}, opened again`);
   await app.close();
 });
 
-test('with a box up (its line in LIVE’s block), LIVE stands over the tallest open panel, Chat, in every 1280-wide window from 740 to 800 px, and at 740 its messages fit their room and are seen whole there, scrolled to', async () => {
+test('with a box up (its line in LIVE’s block), LIVE stands over the tallest open panel, Chat, in every 1280-wide window from 740 to 800 px, and at 740 its messages fit their room and are seen whole there on opening', async () => {
   // While a box is up, LIVE's own block also holds its Picture in Picture line (live-pip, about 40 px with its gap), so
   // the room under LIVE is that much less than with nothing up. alpha.27 A checked this at 1280 × 740 with Picture in
   // Picture's panel; the owner's "Yes, both" (11 Dec ~13:1x, via the lead) moved it to the shortest 1280-wide window
@@ -1562,7 +1580,7 @@ test('with a box up (its line in LIVE’s block), LIVE stands over the tallest o
   // left Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top") the box goes up from its window, and Chat, the
   // tallest panel under LIVE, is the one open (the lead, 11 Dec ~20:2x): LIVE stands at every height of that range. In
   // a short window (to 740 px) Chat's messages are no taller than the tools' box (ChatSection.tsx), so at 740 they fit it
-  // and are seen whole there once scrolled to; above 740 they are their own height and the box scrolls them, as every
+  // and are seen whole there as it opens; above 740 they are their own height and the box scrolls them, as every
   // panel taller than its room (HANDOVER-owner-pipgaps.md §5).
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
@@ -1619,8 +1637,7 @@ test('with a box up (its line in LIVE’s block), LIVE stands over the tallest o
   await closeChat(win);
   await openChat(win);
   await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await scrollToMessages(win);
-  await seenWhole(chatPart(win), `${where}: Chat’s messages`);
+  await cameIntoSight(win, where);
   await pip.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
