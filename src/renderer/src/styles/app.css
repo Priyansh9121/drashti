@@ -223,6 +223,10 @@
   /* The Gujarati name in the top bar (alpha.28, Signature 3: wordmark.ts): Black's, maroon behind a gold rule. */
   --wordmark: #cf6a77;
   --wordmark-rule: #c2a26c;
+  /* Signature 3's drawn details (alpha.28: flame.ts): Black's bhagwa flame for Next, inside it (--next-flame) or under
+     it (--next-flame-under). */
+  --next-flame: #7a3100;
+  --next-flame-under: transparent;
 
   /*
    * Motion (Session 26g, "Rising", from the design lab's table): every duration, delay,

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_CORNERS, LIVE_CORNERS_BOX, liveCornerClass } from './signature';
+import {
+  LIVE_CORNERS,
+  LIVE_CORNERS_BOX,
+  liveCornerClass,
+  NEXT_FLAME_INSIDE,
+  NEXT_FLAME_UNDER,
+} from './signature';
 
 /*
  * Signature 3's drawn details (alpha.28, P12; the owner's "viewfinder corners on LIVE", "a NEXT colour for next", the
@@ -66,5 +72,30 @@ describe('LIVE’s viewfinder corners (alpha.28, Signature 3)', () => {
     expect(live).toContain('liveCornerClass(corner, lit)');
     expect(live).toContain("lit ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card'");
     expect(live).toContain("import './live-corners.css';");
+  });
+});
+
+describe('Next’s flame (alpha.28, Signature 3)', () => {
+  it('the flame: 3 px of bhagwa along Next’s foot, inside it or just under it, taking no room and never moving', () => {
+    for (const flame of [NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER]) {
+      const c = classes(flame);
+      expect(c).toEqual(
+        expect.arrayContaining(['pointer-events-none', 'absolute', 'h-[3px]', 'forced-colors:hidden']),
+      );
+      expect(flame).not.toMatch(/transition|animate|duration/u);
+    }
+    expect(classes(NEXT_FLAME_INSIDE)).toEqual(expect.arrayContaining(['bottom-0.5', 'bg-(--next-flame)']));
+    // Under it: 1 to 4 px below Next's edge, inside the 6 px before Up next's line.
+    expect(classes(NEXT_FLAME_UNDER)).toEqual(
+      expect.arrayContaining(['-bottom-[5px]', 'bg-(--next-flame-under)']),
+    );
+  });
+
+  it('NextBack draws both flames in Next only while something goes next', () => {
+    const nb = source('operator/NextBack.tsx');
+    expect(nb).toContain("className={cx('relative', NEXT_CENTRED)}");
+    expect(nb).toMatch(
+      /\{next !== null && \(\s*<>\s*<span aria-hidden="true" data-next-flame="inside" className=\{NEXT_FLAME_INSIDE\} \/>\s*<span aria-hidden="true" data-next-flame="under" className=\{NEXT_FLAME_UNDER\} \/>/u,
+    );
   });
 });

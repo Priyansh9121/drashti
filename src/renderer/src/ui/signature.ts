@@ -38,3 +38,13 @@ export function liveCornerClass(corner: LiveCorner, lit: boolean): string {
     lit ? 'border-live-edge' : 'border-line-strong',
   );
 }
+
+/**
+ * Next's flame (flame.ts): a 3 px bhagwa line along its foot, inside its edge where a bhagwa reads on the primary's
+ * fill (--next-flame), else just under it on the panel in the look's own `next` (--next-flame-under), in the 6 px
+ * before Up next. The other is transparent; neither takes room, so Next keeps its size and LIVE its height.
+ */
+export const NEXT_FLAME_INSIDE =
+  'pointer-events-none absolute inset-x-1.5 bottom-0.5 h-[3px] rounded-full bg-(--next-flame) forced-colors:hidden';
+export const NEXT_FLAME_UNDER =
+  'pointer-events-none absolute inset-x-0 -bottom-[5px] h-[3px] rounded-full bg-(--next-flame-under) forced-colors:hidden';
