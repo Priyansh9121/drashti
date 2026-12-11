@@ -92,8 +92,9 @@ export async function prepareNativePptx(
       continue;
     const transition = deck.transition;
     const motion = nativeMotion(deck, page);
-    // A Morph that pairs a shape of the slide shown before with one of this (moving it from one to the other) is not
-    // yet drawn as PowerPoint draws it (alpha.28: shared/deck-morph.ts): the slide keeps PowerPoint's own video.
+    // A Morph that pairs a shape of the slide shown before with one of this (moving it from one to the other) is drawn
+    // as PowerPoint draws it only for plain filled rectangles and ellipses (alpha.28, run 8's movie: shared/deck-morph.ts
+    // morphPairsExact); any other pair keeps the slide's PowerPoint video.
     if (transition?.native?.transition.deckEffect === 'morph') {
       const before = indices[indices.indexOf(page.sourceIndex) - 1];
       const previous = editable.slides.find((p) => p.sourceIndex === before);
