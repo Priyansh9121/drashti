@@ -11,7 +11,7 @@ import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
 
 /*
  * The Tools under LIVE (alpha.28, Direction A, ui29 P4): named buttons in a grid, 2 a row below 1360 px wide and 1 a
- * row above, one toolbar with one Tab stop (roving, the arrow keys, Home and End). They never scroll on their own: the
+ * row above (and in a live column dragged too narrow for two names: below), one toolbar with one Tab stop (roving, the arrow keys, Home and End). They never scroll on their own: the
  * dock's one box holds them and the open tool's panel (ToolDock), so alpha.27's rail steps went with the icon rail
  * (P4d, the owner's yes of 10 Dec). Each shows its own status (P4c, ToolStatusMark), where alpha.27's line of rooms
  * above the tools showed it.
@@ -70,85 +70,91 @@ export function ToolRail({
     if (button) reveal(button);
   };
   return (
-    <div
-      role="toolbar"
-      aria-label="Tools"
-      aria-orientation="vertical"
-      data-testid="tool-rail-scroll"
-      data-space-next=""
-      className="grid shrink-0 grid-cols-2 gap-1 px-3 py-1 min-[1360px]:grid-cols-1"
-      onKeyDown={keys}
-    >
-      {eligible.map((id) => {
-        const tool = TOOL_BY_ID[id];
-        const open = selected === id;
-        const status = byTool.get(id);
-        const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
-        const statusId = `${bodyId(id)}-status`;
-        const press = `${open ? 'Close' : 'Open'} ${tool.name} tool`;
-        // Its tip says what pressing it does, as the icon rail's did, after a running tool's whole status (its words
-        // shown in the button only one a row); hidden from the accessibility tree (its name is the tool's name, its
-        // state aria-expanded, its description the status).
-        return (
-          <Tooltip
-            key={id}
-            content={
-              status ? (
-                <span {...privatePart}>
-                  {status.label}. {press}
-                </span>
-              ) : (
-                press
-              )
-            }
-            side="top"
-            describes={false}
-          >
-            <Button
-              icon={tool.icon}
-              aria-label={tool.name}
-              size="sm"
-              variant={open ? 'secondary' : 'ghost'}
-              className="relative w-full min-w-0 justify-start"
-              data-testid={`tool-rail-${id}`}
-              aria-expanded={open}
-              aria-controls={open ? bodyId(id) : undefined}
-              aria-describedby={status ? statusId : undefined}
-              tabIndex={roving === id ? 0 : -1}
-              ref={(node) => {
-                if (node) triggers.current.set(id, node);
-                else triggers.current.delete(id);
-                registerTrigger(id, node);
-              }}
-              onFocus={(event) => {
-                onFocusTool(id);
-                reveal(event.currentTarget);
-              }}
-              onClick={() => onSelect(id)}
-            >
-              <span className="min-w-0 truncate">{tool.name}</span>
-              {status && (
-                <>
-                  <ToolStatusMark status={status} />
-                  <span id={statusId} hidden {...privatePart}>
-                    {status.label}
+    // Two a row only where every name keeps its words beside its status mark (alpha.28, a28-e2e-base): each button's
+    // icon and padding take 36 px, the longest name ("Picture in Picture") 98 and the mark 20, so 154 a button and a
+    // box (the tools' box, ToolDock) of 336 px (21rem). The live column's defaults (364, 380 and 420) keep two a row; one
+    // dragged narrower (to its least, 300) has one a row, where two left Picture in Picture's name 88 px of its 98.
+    <div className="@container/tools shrink-0">
+      <div
+        role="toolbar"
+        aria-label="Tools"
+        aria-orientation="vertical"
+        data-testid="tool-rail-scroll"
+        data-space-next=""
+        className="grid grid-cols-2 gap-1 px-3 py-1 @max-[21rem]/tools:grid-cols-1 min-[1360px]:grid-cols-1"
+        onKeyDown={keys}
+      >
+        {eligible.map((id) => {
+          const tool = TOOL_BY_ID[id];
+          const open = selected === id;
+          const status = byTool.get(id);
+          const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
+          const statusId = `${bodyId(id)}-status`;
+          const press = `${open ? 'Close' : 'Open'} ${tool.name} tool`;
+          // Its tip says what pressing it does, as the icon rail's did, after a running tool's whole status (its words
+          // shown in the button only one a row); hidden from the accessibility tree (its name is the tool's name, its
+          // state aria-expanded, its description the status).
+          return (
+            <Tooltip
+              key={id}
+              content={
+                status ? (
+                  <span {...privatePart}>
+                    {status.label}. {press}
                   </span>
-                </>
-              )}
-              {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies under the grid, outside the
+                ) : (
+                  press
+                )
+              }
+              side="top"
+              describes={false}
+            >
+              <Button
+                icon={tool.icon}
+                aria-label={tool.name}
+                size="sm"
+                variant={open ? 'secondary' : 'ghost'}
+                className="relative w-full min-w-0 justify-start"
+                data-testid={`tool-rail-${id}`}
+                aria-expanded={open}
+                aria-controls={open ? bodyId(id) : undefined}
+                aria-describedby={status ? statusId : undefined}
+                tabIndex={roving === id ? 0 : -1}
+                ref={(node) => {
+                  if (node) triggers.current.set(id, node);
+                  else triggers.current.delete(id);
+                  registerTrigger(id, node);
+                }}
+                onFocus={(event) => {
+                  onFocusTool(id);
+                  reveal(event.currentTarget);
+                }}
+                onClick={() => onSelect(id)}
+              >
+                <span className="min-w-0 truncate">{tool.name}</span>
+                {status && (
+                  <>
+                    <ToolStatusMark status={status} />
+                    <span id={statusId} hidden {...privatePart}>
+                      {status.label}
+                    </span>
+                  </>
+                )}
+                {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies under the grid, outside the
                   toolbar (ARIA allows only its items in it), so the open button draws the tie, a bar along its bottom
                   edge, inside its border. A box of its own, not a shadow, so forced colours draw it too (Highlight). */}
-              {open && (
-                <span
-                  aria-hidden="true"
-                  data-tool-open-bar=""
-                  className="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-accent forced-colors:bg-[Highlight]"
-                />
-              )}
-            </Button>
-          </Tooltip>
-        );
-      })}
+                {open && (
+                  <span
+                    aria-hidden="true"
+                    data-tool-open-bar=""
+                    className="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-accent forced-colors:bg-[Highlight]"
+                  />
+                )}
+              </Button>
+            </Tooltip>
+          );
+        })}
+      </div>
     </div>
   );
 }
