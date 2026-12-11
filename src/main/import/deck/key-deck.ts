@@ -16,7 +16,6 @@ import {
   protoRef,
   protoRefs,
   protoString,
-  protoStrings,
   readProto,
 } from './iwa';
 import type { PptxGroup, PptxMedia, PptxTransition } from './pptx-deck';
@@ -52,6 +51,17 @@ const MAX_DOCUMENT_BYTES = 512 * 1024 * 1024;
 const MAX_SLIDES = 10_000;
 const MAX_DRAWABLES = 5_000;
 const MAX_GROUP_DEPTH = 16;
+/**
+ * At most this many things read from one document, all kinds together (the names of its slides, builds, chunks, videos,
+ * groups' objects, songs and files, and KiB of notes): far more than any deck holds (400 slides with three builds each
+ * come to under 5,000). A document that holds more is a hostile file, read no further: it comes in as its pictures
+ * (alpha.28 security review: the reading is one synchronous run in the import worker, which Cancel cannot stop).
+ */
+const MAX_READ_ITEMS = 200_000;
+/** At most this much of a slide's notes is read: the notes keep 4,000 characters (tidyNotes). */
+const MAX_NOTES_BYTES = 32 * 1024;
+/** At most this many of the soundtrack's songs (joined into one sound, ./key-soundtrack.ts). */
+const MAX_SOUNDTRACK_SONGS = 50;
 
 /** One chunk of a slide's builds, in the order they play (alpha.28, #8: ./key-builds.ts draws each click). */
 export interface KeyBuildChunk {
@@ -132,6 +142,10 @@ class Document {
   private readonly objects = new Map<number, IwaObject>();
   private readonly parsed = new Map<number, Proto>();
   readonly files = new Map<number, string>();
+  /** Each build's kind, once read (buildKind). */
+  readonly kinds = new Map<number, { type: string; effect: string }>();
+  /** What has been read so far, against MAX_READ_ITEMS. */
+  private items = 0;
 
   constructor(parts: ReadonlyMap<string, Buffer>) {
     let total = 0;
@@ -145,8 +159,26 @@ class Document {
     }
   }
 
+  /** `count` more things read: past MAX_READ_ITEMS, the document is read no further. */
+  spend(count: number): void {
+    this.items += count;
+    if (this.items > MAX_READ_ITEMS) throw new KeyReadError('it names more than a Keynote deck holds');
+  }
+
+  /** A repeated reference field's identifiers, each counted as read before any is. */
+  refs(m: Proto, n: number): number[] {
+    this.spend(m.get(n)?.length ?? 0);
+    return protoRefs(m, n);
+  }
+
+  /** A repeated message field's messages, each counted as read before any is. */
+  messages(m: Proto, n: number): Proto[] {
+    this.spend(m.get(n)?.length ?? 0);
+    return protoMessages(m, n);
+  }
+
   private readFiles(object: IwaObject): void {
-    for (const info of protoMessages(readProto(object.message), 4)) {
+    for (const info of this.messages(readProto(object.message), 4)) {
       const id = protoNumber(info, 1);
       const part = dataPart(protoString(info, 4) ?? protoString(info, 3));
       if (id !== undefined && part) this.files.set(id, part);
@@ -188,10 +220,11 @@ class Document {
 function slideNodes(doc: Document, show: Proto): { id: number; node: Proto }[] {
   const tree = protoMessage(show, 3);
   if (!tree) return [];
-  const listed = protoRefs(tree, 2);
+  const listed = doc.refs(tree, 2);
   const out: { id: number; node: Proto }[] = [];
   if (listed.length > 0) {
-    for (const id of listed.slice(0, MAX_SLIDES)) {
+    // Each slide once: a show names each of its slides once.
+    for (const id of [...new Set(listed)].slice(0, MAX_SLIDES)) {
       const node = doc.get(id);
       if (node) out.push({ id, node });
     }
@@ -205,11 +238,11 @@ function slideNodes(doc: Document, show: Proto): { id: number; node: Proto }[] {
       const node = doc.get(id);
       if (!node) continue;
       if (protoRef(node, 2) !== undefined) out.push({ id, node });
-      walk(protoRefs(node, 1), depth + 1);
+      walk(doc.refs(node, 1), depth + 1);
     }
   };
   const root = doc.get(protoRef(tree, 1));
-  if (root) walk(protoRefs(root, 1), 0);
+  if (root) walk(doc.refs(root, 1), 0);
   return out;
 }
 
@@ -217,7 +250,22 @@ function slideNodes(doc: Document, show: Proto): { id: number; node: Proto }[] {
 function notesOf(doc: Document, slide: Proto): string {
   const note = doc.get(protoRef(slide, 27));
   const storage = note ? doc.get(protoRef(note, 1)) : undefined;
-  return storage ? tidyNotes(plainText(protoStrings(storage, 3).join(''))) : '';
+  if (!storage) return '';
+  // Its first MAX_NOTES_BYTES only, counted as read by the KiB (a hostile file's notes may run to 64 MB a slide).
+  const runs = storage.get(3) ?? [];
+  doc.spend(runs.length);
+  const pieces: Buffer[] = [];
+  let left = MAX_NOTES_BYTES;
+  for (const run of runs) {
+    if (left <= 0) break;
+    if (run.wire !== 2) continue;
+    const piece = run.bytes.subarray(0, left);
+    pieces.push(piece);
+    left -= piece.length;
+  }
+  const bytes = Buffer.concat(pieces);
+  doc.spend(Math.ceil(bytes.length / 1024));
+  return tidyNotes(plainText(bytes.toString('utf8')));
 }
 
 /** The animation attributes of a transition or a build: Keynote 6's own, or the older fields beside them. */
@@ -254,8 +302,8 @@ interface Chunk {
 
 /** A slide's builds in the order they play: its chunks (Keynote 6's objects, or the older list kept in the slide). */
 function chunksOf(doc: Document, slide: Proto): Chunk[] {
-  const inline = protoMessages(slide, 3);
-  const chunks = inline.length > 0 ? inline : protoRefs(slide, 43).flatMap((id) => doc.get(id) ?? []);
+  const inline = doc.messages(slide, 3);
+  const chunks = inline.length > 0 ? inline : doc.refs(slide, 43).flatMap((id) => doc.get(id) ?? []);
   return chunks.flatMap((c) => {
     const build = protoRef(c, 1);
     return build === undefined
@@ -372,14 +420,20 @@ function buildsOf(
 
 /** A build's kind (BuildIn, BuildOut, Action) and effect (`apple:dissolve`, `apple:movie-start` …). */
 function buildKind(doc: Document, buildId: number): { type: string; effect: string } {
+  const known = doc.kinds.get(buildId);
+  if (known) return known;
   const build = doc.get(buildId);
   const attributes = build ? protoMessage(build, 4) : undefined;
-  if (!attributes) return { type: '', effect: '' };
-  const a = animation(attributes, 18);
-  return {
-    type: protoString(a, 1) ?? protoString(attributes, 1) ?? '',
-    effect: protoString(a, 2) ?? protoString(attributes, 2) ?? '',
-  };
+  let kind = { type: '', effect: '' };
+  if (attributes) {
+    const a = animation(attributes, 18);
+    kind = {
+      type: protoString(a, 1) ?? protoString(attributes, 1) ?? '',
+      effect: protoString(a, 2) ?? protoString(attributes, 2) ?? '',
+    };
+  }
+  doc.kinds.set(buildId, kind);
+  return kind;
 }
 
 /** A build that takes its object away. */
@@ -398,12 +452,15 @@ interface Placed {
 /** A slide's videos and sounds, inside its groups too, each with where its group puts it. */
 function moviesOf(doc: Document, slide: Proto): Placed[] {
   const out: Placed[] = [];
-  const order = protoRefs(slide, 42);
-  const ids = order.length > 0 ? order : protoRefs(slide, 7);
-  let seen = 0;
+  const order = doc.refs(slide, 42);
+  const ids = order.length > 0 ? order : doc.refs(slide, 7);
+  // Each object once: a slide (or a group) names each of its objects once.
+  const seen = new Set<number>();
   const walk = (list: readonly number[], dx: number, dy: number, depth: number) => {
     for (const id of list) {
-      if (++seen > MAX_DRAWABLES || depth > MAX_GROUP_DEPTH) return;
+      if (seen.size >= MAX_DRAWABLES || depth > MAX_GROUP_DEPTH) return;
+      if (seen.has(id)) continue;
+      seen.add(id);
       const type = doc.typeOf(id);
       if (type === TYPE.movie) {
         const movie = doc.get(id);
@@ -411,7 +468,7 @@ function moviesOf(doc: Document, slide: Proto): Placed[] {
       } else if (type === TYPE.group) {
         const group = doc.get(id);
         const at = geometry(group);
-        if (group) walk(protoRefs(group, 2), dx + at.x, dy + at.y, depth + 1);
+        if (group) walk(doc.refs(group, 2), dx + at.x, dy + at.y, depth + 1);
       }
     }
   };
@@ -443,8 +500,9 @@ function mediaOf(
   placed: Placed,
   size: { w: number; h: number },
   groupOf: ReadonlyMap<number, number>,
-  builds: readonly { id: number; target: number }[],
-  chunks: readonly KeyBuildChunk[],
+  /** The slide's builds by the object each works on. */
+  builds: ReadonlyMap<number, readonly { id: number; target: number }[]>,
+  startOffsets: ReadonlyMap<number, number>,
 ): PptxMedia | null {
   const { movie } = placed;
   const part = doc.file(movie, 14) ?? doc.file(movie, 22);
@@ -455,7 +513,7 @@ function mediaOf(
   const startMs = ms(protoReal(movie, 3));
   const endAtMs = ms(protoReal(movie, 4));
   const volume = protoReal(movie, 7);
-  const mine = builds.filter((b) => b.target === placed.id);
+  const mine = builds.get(placed.id) ?? [];
   const enter = mine.find((b) => !buildsOut(doc, b.id) && !startsPlaying(doc, b.id));
   const exit = mine.find((b) => buildsOut(doc, b.id));
   const play = mine.find((b) => startsPlaying(doc, b.id));
@@ -463,7 +521,7 @@ function mediaOf(
   const exitGroup = exit ? (groupOf.get(exit.id) ?? null) : null;
   const playGroup = play ? (groupOf.get(play.id) ?? null) : null;
   const startBuild = playGroup !== null ? play : enter;
-  const offsetMs = startBuild ? (chunks.find((chunk) => chunk.build === startBuild.id)?.delayMs ?? 0) : 0;
+  const offsetMs = startBuild ? (startOffsets.get(startBuild.id) ?? 0) : 0;
   const poster = audio ? null : doc.file(movie, 15);
   return {
     kind: audio ? 'audio' : 'video',
@@ -508,12 +566,16 @@ function soundtrackOf(doc: Document, show: Proto): KeyDeck['soundtrack'] {
   if (!track) return null;
   const mode = protoNumber(track, 2) ?? 0;
   if (mode !== 0 && mode !== 1) return null;
-  const parts = (track.get(3) ?? []).flatMap((v) => {
-    if (v.wire !== 2) return [];
-    const id = protoNumber(readProto(v.bytes), 1);
-    const part = id === undefined ? undefined : doc.files.get(id);
-    return part ? [part] : [];
-  });
+  const songs = track.get(3) ?? [];
+  doc.spend(songs.length);
+  const parts = songs
+    .flatMap((v) => {
+      if (v.wire !== 2) return [];
+      const id = protoNumber(readProto(v.bytes), 1);
+      const part = id === undefined ? undefined : doc.files.get(id);
+      return part ? [part] : [];
+    })
+    .slice(0, MAX_SOUNDTRACK_SONGS);
   if (parts.length === 0) return null;
   const volume = protoReal(track, 1);
   return { parts, loop: mode === 1, volume: volume === undefined ? 1 : clamp01(volume) };
@@ -594,12 +656,19 @@ export function keyDeckOf(parts: ReadonlyMap<string, Buffer>): KeyDeck {
     const played = buildsOf(doc, id, slideId, chunks);
     slideBuilds.push(played);
     const { groups, groupOf } = groupsOf(chunks);
-    const builds = protoRefs(slide, 2).flatMap((id) => {
-      const target = protoRef(doc.get(id) ?? NONE, 1);
-      return target === undefined ? [] : [{ id, target }];
-    });
+    const builds = new Map<number, { id: number; target: number }[]>();
+    for (const build of doc.refs(slide, 2)) {
+      const target = protoRef(doc.get(build) ?? NONE, 1);
+      if (target === undefined) continue;
+      const list = builds.get(target);
+      if (list) list.push({ id: build, target });
+      else builds.set(target, [{ id: build, target }]);
+    }
+    const startOffsets = new Map<number, number>();
+    for (const chunk of played?.chunks ?? [])
+      if (!startOffsets.has(chunk.build)) startOffsets.set(chunk.build, chunk.delayMs);
     const media = moviesOf(doc, slide).flatMap(
-      (placed) => mediaOf(doc, placed, size, groupOf, builds, played?.chunks ?? []) ?? [],
+      (placed) => mediaOf(doc, placed, size, groupOf, builds, startOffsets) ?? [],
     );
     return {
       hidden,
