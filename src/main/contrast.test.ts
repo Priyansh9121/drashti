@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, deltaE00, deltaE00Lab, luminance } from '../shared/contrast';
@@ -521,6 +521,23 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
       ),
     );
     expect(web).not.toMatch(/--lamp-/u);
+  });
+
+  it('the phone pages’ theme-color is Black’s ink, so the phone’s own bar matches the page (alpha.28: Signature 3 moved the ink)', () => {
+    // Every page drawn as a phone page (body.web), read from its HTML: one theme-color each, Black's ink exactly.
+    const pages = join(__dirname, '..', 'renderer');
+    const html = (name: string) => readFileSync(join(pages, name), 'utf8');
+    const phones = readdirSync(pages)
+      .filter((name) => name.endsWith('.html'))
+      .filter((name) => /<body\b[^>]*\bclass="(?:[^"]*\s)?web(?:\s[^"]*)?"/u.test(html(name)))
+      .sort();
+    expect(phones).toEqual(['camera.html', 'chat.html', 'pair.html', 'remote.html']);
+    for (const name of phones) {
+      const colours = [...html(name).matchAll(/<meta\s+name="theme-color"[^>]*\bcontent="([^"]*)"/giu)].map(
+        (m) => m[1],
+      );
+      expect(colours, name).toEqual([BLACK.colours.ink]);
+    }
   });
 
   it('each button variant’s edge is the solid colour the rules measure, and the primary draws -hi to -lo with its own words', () => {
