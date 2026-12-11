@@ -112,7 +112,8 @@ describe('the live appearances (Q60-45: the 28 marked live move)', () => {
     // The families in the window's order: Plain, the colour combos and Flags first, and each family's together.
     const order = BUILT_IN.map(familyOf);
     const combos = order.filter((f) => f === COMBO_FAMILY).length;
-    expect(combos).toBe(8);
+    // White's eight colour combos and Black's eight twins (alpha.28).
+    expect(combos).toBe(16);
     expect(order.slice(0, 2 + combos + 2)).toEqual([
       'Plain',
       'Plain',

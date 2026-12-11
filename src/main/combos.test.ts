@@ -15,6 +15,7 @@ import {
   WHITE,
 } from '../shared/appearance/appearances';
 import { COMBOS } from '../shared/appearance/combos';
+import { deltaE00 } from '../shared/contrast';
 import { appearanceProblems, LOOKS_APART, lookApart, lookApartColoured } from '../shared/appearance/rules';
 import { depthStateVars } from './appearance/appearance-service';
 
@@ -27,6 +28,9 @@ import { depthStateVars } from './appearance/appearance-service';
 
 /** White's eight, in the window's order. */
 const WHITE_COMBOS = ['sinhasan', 'mayur', 'galgota', 'parijat', 'diya', 'gulab', 'jambu', 'sindoor'];
+/** Black's eight, in the window's order: each the twin of White's at the same place, its colours and detail. */
+const BLACK_COMBOS = ['darbar', 'neelkanth', 'genda', 'raat-rani', 'jyot', 'gulkand', 'jamun', 'kumkum'];
+const TWINS = BLACK_COMBOS.map((id, i) => [id, WHITE_COMBOS[i] ?? ''] as const);
 
 const baseOf = (a: Appearance): Appearance => (a.base === 'dark' ? BLACK : WHITE);
 /** The colours a combo makes its own: Next's (every primary button's) and the words on it. */
@@ -44,6 +48,26 @@ const OWN_DECORATION = new Set([
 ]);
 const CSS = readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', 'looks-combos.css'), 'utf8');
 const OPERATOR = readFileSync(join(__dirname, '..', 'renderer', 'src', 'operator', 'main.tsx'), 'utf8');
+const combo = (id: string): Appearance => {
+  const found = COMBOS.find((a) => a.id === id);
+  if (!found) throw new Error(`no colour combo ${id}`);
+  return found;
+};
+/** A combo's own block in looks-combos.css (its detail), its colours left out: what a twin shares with its twin. */
+const detailOf = (id: string): string => {
+  const head = `:root[data-window-look='depth'][data-appearance='${id}'] {`;
+  const start = CSS.indexOf(head);
+  if (start < 0) throw new Error(`no detail block for ${id}`);
+  let depth = 0;
+  for (let i = start + head.length - 1; i < CSS.length; i += 1) {
+    if (CSS[i] === '{') depth += 1;
+    else if (CSS[i] === '}' && --depth === 0)
+      return CSS.slice(start + head.length, i)
+        .replace(/#[0-9a-f]{6}\b/giu, '#colour')
+        .replace(/\s+/gu, ' ');
+  }
+  throw new Error(`an open detail block for ${id}`);
+};
 
 describe('colour combos (alpha.28, the owner: “add more colour combinations to white and black”)', () => {
   it('White’s eight are in the Colour combos family, right after Black and White, on their base’s own ground', () => {
@@ -111,5 +135,44 @@ describe('colour combos (alpha.28, the owner: “add more colour combinations to
     // A coloured place apart counts: the top bar alone moves it.
     const other = { ...sinhasan, decoration: { ...sinhasan.decoration, header: '#000000' } };
     expect(lookApartColoured(sinhasan, other)).toBeGreaterThan(0);
+  });
+
+  it('Black’s eight follow White’s, twin for twin, in the Colour combos family on Black’s own ground', () => {
+    expect(COMBOS.map((a) => a.id)).toEqual([...WHITE_COMBOS, ...BLACK_COMBOS]);
+    expect(
+      BUILT_IN.slice(2)
+        .filter((a) => a.base === 'dark' && familyOf(a) === COMBO_FAMILY)
+        .map((a) => a.id),
+    ).toEqual(BLACK_COMBOS);
+    for (const id of BLACK_COMBOS) {
+      const a = combo(id);
+      expect(a.base, id).toBe('dark');
+      expect(onOwnGround(a), id).toBe(true);
+      // LIVE's own red frame on Black's ground, as Black's (not the comfortable dark looks' lighter one).
+      expect(a.colours['live-edge'], id).toBe(BLACK.colours['live-edge']);
+    }
+  });
+
+  it.each(TWINS)(
+    '%s, %s’s twin on Black: the same detail (styles/looks-combos.css), and its top bar or Next at least 10 from its twin’s',
+    (id, twin) => {
+      const [a, b] = [combo(id), combo(twin)];
+      expect(CSS.split(`[data-appearance='${id}']`).length - 1, id).toBe(2);
+      expect(detailOf(id)).toBe(detailOf(twin));
+      // Two of window, top bar and Next at least 10 apart across bases too: the windows differ, and so must one more.
+      const apart = Math.max(
+        deltaE00(a.decoration.header, b.decoration.header),
+        deltaE00(a.colours.primary, b.colours.primary),
+      );
+      expect(apart, `${id} and ${twin}`).toBeGreaterThanOrEqual(10);
+    },
+  );
+
+  it('Darbar turns Sinhasan round: a gold top bar with a maroon Next, an ivory double rule under it', () => {
+    const [darbar, sinhasan] = [combo('darbar'), combo('sinhasan')];
+    expect(darbar.decoration.header).toBe('#c9a227');
+    expect(darbar.colours.primary).toBe('#7a1d3a');
+    expect(deltaE00(darbar.decoration.header, sinhasan.decoration.header)).toBeGreaterThanOrEqual(10);
+    expect(CSS).toContain('--k-rule: 6px double #e8d9a8;');
   });
 });

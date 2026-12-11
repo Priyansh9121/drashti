@@ -674,8 +674,8 @@ describe('B · Depth: styles/look-depth.css', () => {
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
-    // 68, and White's eight colour combos (alpha.28).
-    expect(BUILT_IN).toHaveLength(76);
+    // 68, and the sixteen colour combos: White's eight and Black's eight (alpha.28).
+    expect(BUILT_IN).toHaveLength(84);
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
     expect(CUSTOM_CANDIDATES).toHaveLength(24);
     for (const base of ['dark', 'light'] as const)
