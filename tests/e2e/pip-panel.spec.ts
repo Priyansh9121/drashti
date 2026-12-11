@@ -1346,8 +1346,8 @@ test('in a short window the open panel never makes LIVE give way, and where its 
   };
 
   // Each range: LIVE stands at the range's top; where it first stands with the panel open, a pixel lower it gives way
-  // with the panel closed too; from there up it stands at every height tried; the first part scrolls in its room
-  // there and fits the drawer from some height on, found by halving.
+  // with the panel closed too; from there up it stands at every height tried; the first part fits the drawer from some
+  // height on (there or higher), found by halving.
   for (const [from, to] of [
     [700, 740],
     [645, 699],
@@ -1371,13 +1371,12 @@ test('in a short window the open panel never makes LIVE give way, and where its 
     let low = first;
     let high: number = to;
     expect(
-      (await at(low)).spare,
-      `${String(width)} × ${String(low)}: the first part scrolls in its room`,
-    ).toBeLessThan(0);
-    expect(
       (await at(high)).spare,
       `${String(width)} × ${String(high)}: the first part fits`,
     ).toBeGreaterThanOrEqual(0);
+    // Where LIVE first stands the first part may fit already (on the merged head, a smaller Pro block under the video
+    // input's row: 3 px to spare at 1280 × 704): there it first fits under a standing LIVE, and is checked there.
+    if ((await at(low)).spare >= 0) high = low;
     while (high - low > 1) {
       const mid = Math.floor((low + high) / 2);
       const now = await at(mid);
