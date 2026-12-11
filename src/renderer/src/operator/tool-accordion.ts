@@ -119,13 +119,16 @@ export function followOpenTool(
   events: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
 ): () => void {
   if (typeof ResizeObserver !== 'function') return () => undefined;
+  // Once stopped, never again: not even a size change already heard when the operator acted.
+  let following = true;
   const seen = new ResizeObserver(() => {
-    reveal();
+    if (following) reveal();
   });
   seen.observe(panel);
   const box = panel.closest(`[${WHOLE_BOX}]`);
   if (box) seen.observe(box);
   const stop = () => {
+    following = false;
     seen.disconnect();
     for (const act of OPERATOR_ACTS) events.removeEventListener(act, stop, true);
   };

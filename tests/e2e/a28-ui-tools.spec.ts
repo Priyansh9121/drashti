@@ -435,6 +435,12 @@ test('an opened tool stays in view with its button as its panel grows after open
     await osc.click();
     await expect(osc).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(async () => (await accordion(win)).panel?.tool).toBe('osc');
+    // Read only after the page has drawn: a size change is heard as a frame is drawn, so two reads with no frame between
+    // are alike whatever follows (the first run of this test read 8 ms after the content arrived, no frame drawn).
+    const frames = () =>
+      win.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
     const settled = async () => {
       await expect
         .poll(() =>
@@ -445,9 +451,11 @@ test('an opened tool stays in view with its button as its panel grows after open
           ),
         )
         .toBe(0);
+      await frames();
       let now = JSON.stringify(await accordion(win));
       await expect
         .poll(async () => {
+          await frames();
           const last = now;
           now = JSON.stringify(await accordion(win));
           return now === last;
@@ -499,6 +507,7 @@ test('an opened tool stays in view with its button as its panel grows after open
     let theirs = await scrolled();
     await expect
       .poll(async () => {
+        await frames();
         const last = theirs;
         theirs = await scrolled();
         return theirs === last;
