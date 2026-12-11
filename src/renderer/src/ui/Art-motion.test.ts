@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement, type EffectCallback } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,8 +28,11 @@ vi.mock('react', async (original) => ({
   useLayoutEffect: (effect: EffectCallback) => hooks.layouts.push(effect),
 }));
 
-const css = readFileSync(join(__dirname, '..', 'styles', 'app.css'), 'utf8');
-const token = (name: string) => new RegExp(`--${name}:\\s*([^;]+);`, 'u').exec(css)?.[1]?.trim() ?? '';
+// The default table is independently checked against app.css in src/main/motion.test.ts.
+const pageTokens = {
+  '--dur-exit': '150ms',
+  '--ease-out': 'cubic-bezier(0.23, 1, 0.32, 1)',
+};
 let values: Record<string, string>;
 let reduced = false;
 let frames: FrameRequestCallback[];
@@ -87,7 +88,7 @@ beforeEach(() => {
   nextFrame = 0;
   cleanups = [];
   root.dataset.interfaceMotion = 'lively';
-  values = { '--dur-exit': token('dur-exit'), '--ease-out': token('ease-out') };
+  values = { ...pageTokens };
   drawing = part(true);
   picture = part(false);
   hooks.box = { children: [drawing, picture] };
