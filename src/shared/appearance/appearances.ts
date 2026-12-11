@@ -357,7 +357,7 @@ export const LIGHT_STATES = {
 /**
  * The light families' signals under option A (alpha.28, P12): on soft paper a bhagwa or kesar mark at 3:1 is dark,
  * so the marks are dark shades of their hues and the fills carry the hues. One's own light appearance takes them
- * too (derive.ts): its palest panels need a darker next than LIGHT_STATES's.
+ * too (derive.ts): its palest panels need a darker next than LIGHT_STATES's. So does White on its cream.
  */
 export const LIGHT_FAMILY_SIGNALS = {
   next: '#7a3100',
@@ -436,16 +436,16 @@ export const BLACK: Appearance = {
 };
 
 const WHITE_COLOURS: Colours = {
-  ink: '#fbf8f1',
-  panel: '#fbf8f1',
-  'panel-2': '#fbf8f1',
-  'panel-3': '#fbf8f1',
-  line: '#89867f',
-  'line-strong': '#6f6c64',
-  field: '#79766f',
-  fg: '#3a3730',
-  muted: '#47443d',
-  faint: '#5b5851',
+  ink: '#f3eee3',
+  panel: '#f3eee3',
+  'panel-2': '#f3eee3',
+  'panel-3': '#f3eee3',
+  line: '#848077',
+  'line-strong': '#6a665d',
+  field: '#747067',
+  fg: '#34312a',
+  muted: '#413e38',
+  faint: '#55524b',
   accent: '#1b47c9',
   'primary-hi': '#24252a',
   primary: '#1c1d22',
@@ -453,15 +453,21 @@ const WHITE_COLOURS: Colours = {
   'on-primary': '#ffffff',
   'primary-edge': '#24252a',
   ...LIGHT_STATES,
+  ...LIGHT_FAMILY_SIGNALS,
+  // Read at 4.5:1 on Depth's section pills too (look-depth.css: the cream under 6-14% of its words, down to #d8d4c9).
+  danger: '#b41b1b',
+  'danger-strong': '#b41b1b',
+  rec: '#b12020',
 };
 /**
  * White: one ground for the window and every panel, crisp edges and dark words (QA25-LIVELOOKS-1). Since alpha.28 that
- * ground is the owner's warm white, #fbf8f1 (11 Dec: his banner's cream #e8e0cc read beige on a whole screen, and he
- * chose "A, warm white": almost white, with just a hint of the banner's warmth; Signature 3's rose-ivory #fdf9f9 before
- * the cream, pure #FFFFFF before that). Its edges and words are the steps they were on the rose-ivory, each at the
- * same contrast on the warm white, in its own hue (OKLCH chroma 0.012, hue 87). Its signals, accent, danger and REC are
- * White's own again (LIGHT_STATES: the bhagwa #df7212 reads 3.0:1 on it), at 4.5:1 on Depth's pills as well. One
- * ground still.
+ * ground is a light cream, #f3eee3: the owner's option C, "lighter than now, but still clearly cream" (12 Dec, between
+ * his banner's cream #e8e0cc, not white on a whole screen, and the warm white #fbf8f1: "this is tooo white";
+ * Signature 3's rose-ivory #fdf9f9 before them, pure #FFFFFF before that). Its edges and words are the steps they were
+ * on the rose-ivory, each at the same contrast on the cream, in its own hue (OKLCH chroma about 0.013, hue 87). On it
+ * LIGHT_STATES's bhagwa is 2.8:1, so White takes the paper looks' signals (LIGHT_FAMILY_SIGNALS: the dark bhagwa, and
+ * the darker kesar that keeps 10 from it), as Sandalwood and the rest do. Its danger and REC are its own a hair darker
+ * (#b91c1c, #b42020), so they read at 4.5:1 on Depth's pressed pill as well. One ground still.
  */
 export const WHITE: Appearance = {
   id: 'white',

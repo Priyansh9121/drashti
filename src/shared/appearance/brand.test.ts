@@ -32,9 +32,9 @@ describe('the brand’s gold (alpha.28, Signature 3)', () => {
     }
   });
 
-  it('Black and White: the throne’s gold (on White’s warm white its next shade), its hairlines half of it, a black ✓ on it', () => {
+  it('Black and White: the throne’s gold (on White’s cream its next shade), its hairlines half of it, a black ✓ on it', () => {
     expect(brandGold(BLACK)).toEqual({ tick: '#c2a26c', gold: true, on: '#000000', line: '#c2a26c80' });
-    // The throne's own #ab8d5c is 2.96:1 on White's warm white (alpha.28, the owner's “A, warm white”; 2.4:1 on the cream).
+    // The throne's own #ab8d5c is 2.71:1 on White's light cream (alpha.28; the owner: “this is tooo white”).
     expect(brandGold(WHITE)).toEqual({ tick: '#8c7759', gold: true, on: '#000000', line: '#8c775980' });
     expect(HAIRLINE_ALPHA).toBe(0.5);
   });
