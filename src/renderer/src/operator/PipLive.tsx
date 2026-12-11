@@ -101,7 +101,7 @@ export function PipLiveStrip() {
         <Button
           size="sm"
           data-testid="live-pip-change"
-          title="Change Picture in Picture: its corner, its size or what is in it, in its panel beside LIVE"
+          title="Change Picture in Picture: its corner, its size or what is in it, in its own window"
           onClick={() => {
             openPip();
           }}

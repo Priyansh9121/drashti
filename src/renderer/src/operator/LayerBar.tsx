@@ -4,26 +4,24 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { isLayerEmpty } from '../../../shared/engine/state';
 import type { OperatorAction } from '../../../shared/keymap';
 import { shortcutText, SIMPLE_KEYMAP } from '../../../shared/keymap';
-import { practiceKey, usePractice, useShowState } from '../practice/practice-store';
+import { practiceKey, useShowState } from '../practice/practice-store';
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { useKeymapNow } from './single-keys-store';
 import { dispatch } from './actions';
-import { openPip } from './pip-open';
-import { takeOffPip, usePipBox } from './pip-store';
 import type { OfferClock } from './put-back-offer';
 import { offerClock, offerShown, windowTimers } from './put-back-offer';
 import type { ClearedLayer, ClearLook } from './layer-clears';
-import { ariaKeys, clearLook, LAYER_CLEARS, pipTakesOff, putBackKeys } from './layer-clears';
+import { ariaKeys, clearLook, LAYER_CLEARS, putBackKeys } from './layer-clears';
 import { cx } from '../ui/cx';
 import type { Icon } from '../ui/icons';
 import {
+  ArrowUpRight,
   BlackOut,
   Captions,
   Eraser,
   Image,
   MessageSquare,
   Music,
-  PictureInPicture2,
   RotateCcw,
   Type,
   Wallpaper,
@@ -67,27 +65,25 @@ import { Tooltip } from '../ui/Tooltip';
  * their words take while on ("Wallpaper is on", "Black-out is on"), their words in the middle of it while off. So the
  * bar is one row from 1008 px in every state as before, and its width never changes with what is up.
  *
- * Picture in Picture and Lower Thirds beside the clears (alpha.27, the owner's review of 8 Dec, items 11 and 12: "Put
- * Picture in Picture" and Lower Thirds in the bottom strip with Text, Background, Audio and Messages), Pro Mode's
- * only: Simple Mode has neither. Picture in Picture opens its panel beside LIVE (alpha.27, pipux10: PipPanel.tsx, the
- * dialog before), where the operator chooses what goes in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
- * takes the box off (hidePip: the box alone, never the picture, the background or the sound), its name saying so.
- * Lower Thirds opens their studio, its one window (Session 55, Part 16), where they are made, shown and hidden. Each
- * shows its words at every width (alpha.27, the owner on 9 Dec: "give full name rather than just symbols"): below
- * 1280 px on two lines in small type, with no icon ("Picture in / Picture", "Lower / Thirds"; one line in a row would
- * not fit from 1008 px), and its icon and words in one line from 1280 px, as the bar's other buttons take their icons
- * (its icon alone below 1440 px before; from 1440 until a-opener1280, when at 1280 to 1439 px they stood on two lines
- * beside ~190 px of empty bar: one line takes 176 px more, so at 1280 with Help on the bar keeps ~20 px, more than
- * 1008's 15; a25-ui2-bar-spacing.spec.ts). At 1024 px and narrower (alpha.28, the owner on 10 Dec: one line there,
- * not two) each shows a short name on one line instead, a word of its name ("Picture", "Thirds": its name still starts
- * its tooltip and is its name for screen readers, and the word seen is in it, WCAG 2.5.3); one line of the whole name
- * would take ~120 px the bar has not got there (CI measured 27 px spare at 1024, 11 at 1008, Help on), and each short
- * name is no wider than its two lines were (Picture in Picture's room is Take off's then, 1 px less), so nothing
- * grows. From 1025 to 1279 px, the two lines as before.
- * Picture in Picture's room holds the wider of its two looks, so going up or coming off moves nothing (clearroom). The
- * practice show leaves the real box alone: there it only opens the window, as the Tools menu does, where nothing that
- * reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and says why (lower-thirds-store
- * openStudio): the studio's Show and Hide work the hall's screens.
+ * Lower Thirds after the clears (alpha.27, the owner's review of 8 Dec, item 12: Lower Thirds in the bottom strip with
+ * Text, Background, Audio and Messages), Pro Mode's only: Simple Mode has it not. It opens their studio, its one window
+ * (Session 55, Part 16), where they are made, shown and hidden, and is marked as an opener (alpha.28, P7 of the ui29
+ * audit, R9: it had looked exactly like the clears beside it, though they take something off the screens and it opens
+ * a window): a divider before it, plain (no edge, no fill, the muted words, as the top bar's ghost buttons) and ↗ after
+ * its words, as the top bar marks a window of its own. Picture in Picture sat beside it in alpha.27 (opening its panel,
+ * or taking the box off while one was up); since alpha.28 it lives in the top bar alone, opening its own window (the
+ * owner on 10 Dec: "a button in the top bar only"; P6, P8), so the bar keeps only what clears the screens, and Lower
+ * Thirds. It shows its words at every width (alpha.27, the owner on 9 Dec: "give full name rather than just
+ * symbols"): below 1280 px on two lines in small type, with no icon ("Lower / Thirds"; one line in a row would not fit
+ * from 1008 px), and its icon and words in one line from 1280 px, as the bar's other buttons take their icons (its icon
+ * alone below 1440 px before; a25-ui2-bar-spacing.spec.ts). At 1024 px and narrower (alpha.28, the owner on 10 Dec:
+ * one line there, not two) it shows a short name on one line instead, a word of its name ("Thirds": its name still
+ * starts its tooltip and is its name for screen readers, and the word seen is in it, WCAG 2.5.3). From 1025 to 1279
+ * px, the two lines as before. Its ↗ at every width. In the practice show it opens no studio and says why
+ * (lower-thirds-store openStudio): the studio's Show and Hide work the hall's screens.
+ *
+ * The bar keeps 6 px at its start and 12 px at its end (alpha.28 P7: Black-out had sat flush against the window's
+ * corner, R10 of the audit; 6 px at each end from alpha.27, when the openers' words needed the room at 1008 px).
  */
 
 /**
@@ -377,102 +373,37 @@ function OpenerLook({ icon, lines, short }: { icon: Icon; lines: readonly string
   );
 }
 
-/** Picture in Picture's words, Take off's, and Lower Thirds': the lines each takes below 1280 px. */
-const PIP_LINES = ['Picture in', 'Picture'] as const;
-const TAKE_OFF_LINES = ['Take off'] as const;
+/** Lower Thirds' words: the lines they take below 1280 px. */
 const LOWER_THIRDS_LINES = ['Lower', 'Thirds'] as const;
 /**
- * Their short names at 1024 px and narrower (alpha.28, the owner on 10 Dec): a word of each name, so the word seen is
- * in the name a screen reader or voice control has (WCAG 2.5.3). Take off is one line already.
+ * Its short name at 1024 px and narrower (alpha.28, the owner on 10 Dec): a word of its name, so the word seen is in
+ * the name a screen reader or voice control has (WCAG 2.5.3).
  */
-export const PIP_SHORT = 'Picture';
 export const LOWER_THIRDS_SHORT = 'Thirds';
 /**
- * Take off's room for its dot, beside its words at every width: 14 px from 1280 px, 12 px below it (its words in
- * small type there; a width's rule, as the opener's own px-1 there is one and would win over a plain pr).
+ * An opener's look (alpha.28 P7): plain, no edge and no fill, its words muted, as the top bar's ghost buttons, so it is
+ * not taken for a clear (lit or dimmed, edged) or a cover (edged); nothing changes while the pointer rests on it, as on
+ * the bar's other buttons. Its ↗ (OPENS_WINDOW) says it opens a window.
  */
-const DOT_ROOM = 'pr-3.5 max-[1280px]:pr-3';
-/**
- * Take off lit, its icon and words in the middle from 1280 px (alpha.27, ui-live11's pass 2: 2 px left of the middle at
- * 1920, padded 10 at the start and 14 at the dot's end): its start padding the dot's room too, on the shown button
- * alone, so the room's unseen copies keep theirs and nothing beside it moves. Below 1280 px it keeps 4 at the start:
- * there its words centred would meet the dot (at 1008 px they would end where it begins), so they stand beside it.
- */
-const LIT_EVEN = 'pl-3.5 max-[1280px]:pl-1';
+const OPENER_PLAIN = 'border-transparent bg-transparent text-muted';
 
 /**
- * Picture in Picture (alpha.27, items 11 and 4): with no box up, opens its window to choose and put one up; with the
- * box up (the show's, never the practice show's), lit as a clear is, and takes the box off. Its room is the wider of
- * the two looks (unseen copies), so neither moves what is beside it.
+ * Lower Thirds (alpha.27, item 12): their studio, the one window they are made, shown and hidden in. Marked as an
+ * opener (alpha.28 P7): plain, with ↗ after its words at every width (the top bar's mark for a window of its own).
  */
-function PipOpener() {
-  const practising = usePractice((s) => s.on);
-  // The box every Take off and "on" sign reads (pip-store usePipBox, rev8-pip-library's item 4).
-  const box = usePipBox();
-  return <PipOpenerButton takeOff={pipTakesOff(box, practising)} />;
-}
-
-/** Picture in Picture's button, as the box is (its look and what it does): its own for a test to draw. */
-export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
-  const name = takeOff ? 'Take off Picture in Picture' : 'Put Picture in Picture';
-  return (
-    <Tooltip
-      content={
-        takeOff
-          ? 'Take off Picture in Picture: the small box only; the picture, background and sound stay'
-          : 'Put Picture in Picture: choose what goes in the small box, then put it up'
-      }
-      describes={false}
-    >
-      <span className={ROOM} data-bar-room="pip">
-        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1')}>
-          <OpenerLook icon={PictureInPicture2} lines={PIP_LINES} short={PIP_SHORT} />
-        </span>
-        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1', DOT_ROOM)}>
-          <OpenerLook icon={PictureInPicture2} lines={TAKE_OFF_LINES} />
-        </span>
-        <button
-          type="button"
-          data-testid="bar-pip"
-          data-lit={takeOff ? 'true' : undefined}
-          aria-label={name}
-          onClick={() => {
-            // Its panel beside LIVE chooses and puts up (alpha.27, pipux10); this never picks a source (the owner's item 11).
-            // The one Take off (pip-store takeOffPip: the engine's hidePip alone), as the tool, its window and LIVE's line.
-            if (takeOff) void takeOffPip();
-            else openPip();
-          }}
-          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM, LIT_EVEN) : COVER_OFF)}
-        >
-          <OpenerLook
-            icon={PictureInPicture2}
-            lines={takeOff ? TAKE_OFF_LINES : PIP_LINES}
-            short={takeOff ? undefined : PIP_SHORT}
-          />
-          {takeOff && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-live-edge"
-            />
-          )}
-        </button>
-      </span>
-    </Tooltip>
-  );
-}
-
-/** Lower Thirds (alpha.27, item 12): their studio, the one window they are made, shown and hidden in. */
 function LowerThirdsOpener() {
   return (
     <Tooltip content="Lower Thirds: make, show and hide them in their studio" describes={false}>
       <button
         type="button"
         data-testid="bar-lower-thirds"
+        data-opener=""
         aria-label="Lower Thirds"
         onClick={() => void openStudio(null)}
-        className={cx(OPENER, COVER_OFF)}
+        className={cx(OPENER, OPENER_PLAIN)}
       >
         <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
+        <ArrowUpRight size={14} aria-hidden="true" data-opens-window="" className="shrink-0" />
       </button>
     </Tooltip>
   );
@@ -600,7 +531,7 @@ export function LayerBar({
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel px-1.5 py-1 min-[1280px]:gap-1.5"
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel py-1 pr-3 pl-1.5 min-[1280px]:gap-1.5"
         data-testid={simple ? 'simple-buttons' : 'layer-bar'}
         data-zone="bar"
       >
@@ -635,16 +566,13 @@ export function LayerBar({
             />
           ))}
         </div>
-        {/* Picture in Picture and Lower Thirds beside the clears (alpha.27, items 11 and 12): Pro Mode's. */}
+        {/* Lower Thirds after the clears and a divider (alpha.27, item 12; marked as an opener, alpha.28 P7): Pro
+            Mode's. Picture in Picture is the top bar's alone (alpha.28 P6, P8). */}
         {!simple && (
-          <div
-            role="group"
-            aria-label="Picture in Picture and Lower Thirds"
-            className="flex items-center gap-1 min-[1280px]:gap-1.5"
-          >
-            <PipOpener />
+          <>
+            <span aria-hidden="true" data-bar-divider="" className="mx-1 h-5.5 w-px shrink-0 bg-line" />
             <LowerThirdsOpener />
-          </div>
+          </>
         )}
         {/* The ? and the two covers at the far end. */}
         <span className="ml-auto flex">{help.button}</span>

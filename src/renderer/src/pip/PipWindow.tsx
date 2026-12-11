@@ -1,0 +1,416 @@
+import type { CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { PipMotion, PipPlace } from '../../../shared/engine/state';
+import { PIP_MOTIONS } from '../../../shared/engine/state';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { useEngine } from '../engine/engine-store';
+import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
+import { pipRect } from '../render/pip';
+import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
+import type { Icon } from '../ui/icons';
+import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/icons';
+import { Choices } from './Choices';
+import { PipLayoutSlot } from './PipLayoutSlot';
+import {
+  boxMedia,
+  boxName,
+  chosenSource,
+  goLive,
+  type PipChoice,
+  showCommand,
+  stateLine,
+  WINDOW_WORDS,
+} from './pip-window';
+import { choosePipLayout, editPipLayouts, sendPip, usePipWindow } from './pip-window-store';
+
+/*
+ * Picture in Picture's own window (alpha.28 P8; the owner, 10 Dec 2026: "i click and a new window opens, simple way to
+ * go live in picture in picture and go off live"; mockup N/reports/ui29/mockups/pip-window.html). Opened from the top
+ * bar's Picture in Picture ↗ (and Tools › Picture in Picture…). Top to bottom:
+ * - the state line: OFF, nothing small on the screens; or LIVE, in the live colour, what is in the box, where, how big;
+ * - What to show small: Camera, Picture or video, The slides, then which one (the camera first, never the slides by
+ *   itself: operator/pip-panel.ts startKind);
+ * - the preview of the audience screen, and beside it the layout slot (PipLayoutSlot.tsx: P10's layouts and Edit
+ *   layouts…, through pip-layouts-seam.ts; for the classic box, where and how big);
+ * - the big Go live in Picture in Picture (Put this in instead while another box is up; Live in Picture in Picture,
+ *   pressing nothing, while what is chosen is up) and a clear Go off, with the line under them saying what they do or
+ *   why they cannot be pressed;
+ * - Swap big and small, and Border and motion… (a thin border, rounded corners, how it comes on and goes off).
+ * What goes in the box waits for the big button; where, how big, the border and the motion move a box that is up at
+ * once (placePip), and with none up are where the next one goes, sent with it.
+ */
+
+const KIND_ICONS: Record<PanelKind, Icon> = { input: Video, media: Image, slides: Presentation };
+
+const MOTION_NAMES: Record<PipMotion, string> = {
+  fade: 'Fade',
+  scale: 'Scale',
+  slide: 'Slide in',
+};
+
+/** The preview's screen: 16:9, the box placed as the screens place it (render/pip.ts pipRect). */
+const CANVAS = { width: 1920, height: 1080 };
+const pct = (n: number, of: number) => `${String((n / of) * 100)}%`;
+
+/**
+ * The audience screen in small, for the eyes (hidden from screen readers; its words are in the caption): the box
+ * where it goes with what is in it named, the rest the main picture. Plain boxes and words, never a picture of the
+ * library's (this window's page has none: pip.html's policy names no library media).
+ */
+function Preview({ place, inBox, behind }: { place: PipPlace; inBox: string; behind: string }) {
+  const r = pipRect(place, CANVAS);
+  const box: CSSProperties = {
+    left: pct(r.x, CANVAS.width),
+    top: pct(r.y, CANVAS.height),
+    width: pct(r.width, CANVAS.width),
+    height: pct(r.height, CANVAS.height),
+  };
+  return (
+    <div
+      aria-hidden="true"
+      data-a11y-picture=""
+      className="relative aspect-video w-full overflow-hidden rounded-md bg-[#1c1f26] text-white forced-colors:border forced-colors:border-[CanvasText]"
+    >
+      <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[#c9ccd3]">
+        {behind}
+      </span>
+      <span
+        className={cx(
+          'absolute flex items-end overflow-hidden bg-[#3b4a63] p-1 text-[10px] leading-tight font-semibold',
+          place.border && 'outline-[1.5px] outline-white/85 outline-solid',
+          place.rounded && 'rounded-[3px]',
+        )}
+        style={box}
+        data-testid="pip-window-preview-box"
+      >
+        <span className="truncate">{inBox}</span>
+      </span>
+    </div>
+  );
+}
+
+export function PipWindow() {
+  const box = useEngine((s) => s.state?.layers.pip ?? null);
+  const ready = useEngine((s) => s.state !== null);
+  const inputs = usePipWindow((s) => s.inputs);
+  const chosenInput = usePipWindow((s) => s.chosenInput);
+  const media = boxMedia(usePipWindow((s) => s.media));
+  const allMedia = usePipWindow((s) => s.media);
+  const remembered = usePipWindow((s) => s.remembered);
+  const layouts = usePipWindow((s) => s.layouts);
+  const [picked, setPicked] = useState<PanelKind | null>(null);
+  const [inputId, setInputId] = useState<string | null>(null);
+  const [mediaId, setMediaId] = useState<string | null>(null);
+  // Where the next box goes, as changed here with none up (sent with Go live; the main process remembers it then).
+  const [draft, setDraft] = useState<Partial<PipPlace>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  const top = useRef<HTMLElement>(null);
+  const kindsId = useId();
+  const lineId = useId();
+  const lookId = useId();
+  const motionId = useId();
+
+  const up = box !== null;
+  const counts = { inputs: inputs?.length ?? null, media: media?.length ?? null };
+  const kind = picked ?? box?.source.kind ?? startKind({ last: null, ...counts });
+  const choice: PipChoice | null = chosenSource(kind, {
+    inputs,
+    chosenInput,
+    media,
+    inputId,
+    mediaId,
+    box: box?.source ?? null,
+  });
+  const action = goLive({ ready, box, kind, choice, ...counts });
+  const place: PipPlace = box?.place ?? { ...(remembered ?? DEFAULT_PIP_PLACE), ...draft };
+  const state = stateLine(box, box ? boxName(box.source, allMedia) : '');
+  const chosenName =
+    choice === null
+      ? 'Nothing chosen'
+      : choice.kind === 'slides'
+        ? 'The slides'
+        : choice.kind === 'input'
+          ? (inputs?.find((i) => i.id === choice.inputId)?.name ?? 'A camera')
+          : (media?.find((m) => m.id === choice.mediaId)?.name ?? 'A picture or video');
+  const behind = choice?.kind === 'slides' ? 'The background' : 'The slides';
+
+  // Opened: the keyboard on the first choice (the chosen kind), as the panel's opening put it.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      top.current
+        ?.querySelector<HTMLElement>('[data-testid="pip-window-kind"] [tabindex="0"]')
+        ?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const send = async (command: Parameters<typeof sendPip>[0]): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    const wrong = await sendPip(command);
+    setBusy(false);
+    setProblem(wrong);
+    return wrong === null;
+  };
+  const change = (next: Partial<PipPlace>) => {
+    if (box) void send({ type: 'placePip', place: { ...box.place, ...next } });
+    else setDraft((d) => ({ ...d, ...next }));
+  };
+  const goLiveNow = async () => {
+    if (!action.enabled || choice === null) return;
+    if (await send(showCommand(choice, place))) setDraft({});
+  };
+
+  return (
+    <main
+      ref={top}
+      aria-label="Picture in Picture window"
+      className="flex h-screen min-h-0 flex-col bg-panel text-sm text-fg"
+    >
+      <div
+        role="status"
+        data-testid="pip-window-state"
+        data-live={state.live ? 'true' : undefined}
+        className={cx(
+          'flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5',
+          state.live ? 'border-b-2 border-live-edge bg-panel-2' : 'border-line',
+        )}
+      >
+        <span
+          className={cx(
+            'shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-bold tracking-wide',
+            state.live
+              ? 'border-live bg-live text-white forced-colors:border-[Highlight]'
+              : 'border-field text-muted',
+          )}
+        >
+          {state.chip}
+        </span>
+        <span className="min-w-0 truncate font-medium" title={state.words}>
+          {state.words}
+        </span>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <section aria-labelledby={kindsId} className="space-y-2">
+          <h2 id={kindsId} className="text-sm font-semibold">
+            What to show small
+          </h2>
+          <Choices
+            label="What to show small"
+            testId="pip-window-kind"
+            className="grid-cols-3"
+            value={kind}
+            onChoose={(next) => {
+              setPicked(next);
+              setProblem(null);
+            }}
+            choices={PANEL_KINDS.map((k) => {
+              const KindIcon = KIND_ICONS[k.id];
+              return {
+                id: k.id,
+                label: k.label,
+                description: k.line,
+                picture: <KindIcon size={16} aria-hidden="true" className="shrink-0" />,
+              };
+            })}
+          />
+          <div className="flex min-h-8 items-center text-xs text-muted">
+            {kind === 'input' && inputs !== null && inputs.length > 0 && choice?.kind === 'input' && (
+              <select
+                aria-label="Camera"
+                data-testid="pip-window-input"
+                value={choice.inputId}
+                onChange={(e) => {
+                  setInputId(e.target.value);
+                }}
+                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+              >
+                {inputs.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {kind === 'media' && media !== null && media.length > 0 && choice?.kind === 'media' && (
+              <select
+                aria-label="Picture or video"
+                data-testid="pip-window-media"
+                value={choice.mediaId}
+                onChange={(e) => {
+                  setMediaId(e.target.value);
+                }}
+                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+              >
+                {media.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {kind === 'slides' && <span>{PANEL_KINDS.find((k) => k.id === 'slides')?.line}</span>}
+          </div>
+        </section>
+
+        <div className="grid grid-cols-[minmax(0,1fr)_200px] items-start gap-4 max-[520px]:grid-cols-1">
+          <div data-testid="pip-window-preview" className="space-y-1.5">
+            <Preview place={place} inBox={chosenName} behind={behind} />
+            <p className="text-xs text-muted">
+              {WINDOW_WORDS.preview}
+              <span className="sr-only">
+                : {chosenName} small, over {behind.toLowerCase()}.
+              </span>
+            </p>
+          </div>
+          <PipLayoutSlot
+            place={place}
+            up={up}
+            onChange={change}
+            layouts={layouts}
+            onChooseLayout={choosePipLayout}
+            onEditLayouts={() => {
+              editPipLayouts(layouts.chosenId);
+            }}
+          />
+        </div>
+
+        {problem && (
+          <p role="alert" data-testid="pip-window-problem" className="text-xs text-danger">
+            {problem}
+          </p>
+        )}
+      </div>
+
+      <div className="shrink-0 space-y-2 border-t border-line px-4 pt-3 pb-3">
+        <div className="grid grid-cols-[1.6fr_1fr] gap-2.5">
+          <Button
+            size="lg"
+            data-testid="pip-window-go-live"
+            aria-describedby={lineId}
+            disabled={!action.enabled && !action.live}
+            aria-disabled={action.live || busy ? true : undefined}
+            icon={action.live ? Check : undefined}
+            variant={action.live ? 'secondary' : 'live'}
+            className={cx(
+              'h-13 text-base font-bold',
+              action.live && 'border-2 border-live-edge! hover:border-live-edge! hover:bg-panel-2',
+            )}
+            onClick={() => void goLiveNow()}
+          >
+            {!action.live && (
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rounded-full bg-white forced-colors:bg-[ButtonText]"
+              />
+            )}
+            {action.words}
+          </Button>
+          <Button
+            size="lg"
+            data-testid="pip-window-go-off"
+            icon={X}
+            variant="secondary"
+            disabled={!up}
+            aria-disabled={busy || undefined}
+            className={cx('h-13 text-base', up && 'border-2 border-fg! font-bold')}
+            onClick={() => void send({ type: 'hidePip' })}
+          >
+            {WINDOW_WORDS.goOff}
+          </Button>
+        </div>
+        <p id={lineId} data-testid="pip-window-line" className="min-h-4 text-xs text-muted" role="status">
+          {action.line ??
+            (up ? 'Go off takes only the box off: the picture, background and sound stay.' : '')}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ArrowLeftRight}
+            data-testid="pip-window-swap"
+            disabled={!up}
+            title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
+            onClick={() => void send({ type: 'swapPip' })}
+          >
+            {WINDOW_WORDS.swap}
+          </Button>
+          <span className="flex-1" />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={SlidersHorizontal}
+            data-testid="pip-window-more"
+            aria-expanded={more}
+            aria-controls={lookId}
+            onClick={() => {
+              setMore((m) => !m);
+            }}
+          >
+            {WINDOW_WORDS.more}
+          </Button>
+        </div>
+        {more && (
+          <div
+            id={lookId}
+            role="group"
+            aria-label="Border and motion"
+            data-testid="pip-window-look"
+            className="space-y-2 rounded-md border border-line bg-panel-2 px-3 py-2"
+          >
+            <div className="flex flex-wrap gap-x-6 gap-y-1">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={place.border}
+                  onChange={(e) => {
+                    change({ border: e.target.checked });
+                  }}
+                  className="h-4 w-4 accent-accent"
+                />
+                Border
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={place.rounded}
+                  onChange={(e) => {
+                    change({ rounded: e.target.checked });
+                  }}
+                  className="h-4 w-4 accent-accent"
+                />
+                Rounded corners
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span id={motionId} className="text-xs text-muted">
+                How it comes on and goes off
+              </span>
+              <Choices
+                labelledBy={motionId}
+                label="How it comes on and goes off"
+                testId="pip-window-motion"
+                className="grid-cols-3 [&>button]:min-h-8"
+                value={place.motion}
+                onChoose={(motion) => {
+                  change({ motion });
+                }}
+                choices={PIP_MOTIONS.map((motion) => ({
+                  id: motion,
+                  label: MOTION_NAMES[motion],
+                  picture: null,
+                }))}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

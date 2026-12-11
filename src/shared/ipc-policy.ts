@@ -1404,6 +1404,21 @@ export const PAGE_METHODS = {
     'tools.calendar',
     'tools.command',
   ],
+  // Picture in Picture's own window (alpha.28 P8): read the show, the cameras, Media and the remembered place; send
+  // only the box's commands (tools.command, scoped by main/windows/operator-tool-windows.ts). It saves no place (a
+  // box up is remembered by the main process as it moves), changes no camera, and opens or closes no window.
+  pip: [
+    'app.renderError',
+    'engine.onMessage',
+    'engine.snapshot',
+    'engine.subscribe',
+    'library.listMedia',
+    'library.onChanged',
+    'pip.place',
+    'tools.command',
+    'videoInputs.list',
+    'videoInputs.onChanged',
+  ],
   'lower-thirds': [
     'app.renderError',
     'engine.onMessage',

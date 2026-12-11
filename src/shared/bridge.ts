@@ -1,6 +1,7 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
+import type { ToolWindowKind } from './tool-windows';
 
 import type {
   ClipExportRequest,
@@ -863,9 +864,9 @@ export interface DrashtiBridge {
     pinMessage(templateId: string, on: boolean): Promise<QuickBarResult>;
     calendar(): Promise<boolean>;
     onCalendar(listener: () => void): () => void;
-    open(kind: 'messages' | 'timers'): Promise<{ ok: true } | { ok: false; message: string }>;
+    open(kind: ToolWindowKind): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
-    /** Close the Messages and Timers windows at once (the operator window, as the practice show begins). */
+    /** Close the tool windows at once, Picture in Picture's too (the operator window, as the practice show begins). */
     close(): Promise<null>;
   };
   messages: {

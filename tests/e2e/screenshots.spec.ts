@@ -3498,11 +3498,11 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await part(win, 'manual-more-tools', [dock]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
-  // Picture in Picture's panel beside LIVE (alpha.27, pipux10), as a newcomer meets it: opened along the bottom, with
-  // a picture chosen under What to show small, Show on the screens and its line, then Where and Size. Nothing is put
-  // up, so the hall is never touched and the first-time hint shows.
+  // Picture in Picture's panel beside LIVE (alpha.27, pipux10), as a newcomer meets it: opened from its tool in the
+  // rail (along the bottom until alpha.28, P7), with a picture chosen under What to show small, Show on the screens and
+  // its line, then Where and Size. Nothing is put up, so the hall is never touched and the first-time hint shows.
   await win.setViewportSize({ width: 1280, height: 1100 });
-  await win.getByTestId('bar-pip').click();
+  await win.getByTestId('tool-rail-picture-in-picture').click();
   const pipPanel = win.getByTestId('pip-panel');
   await expect(pipPanel).toBeVisible();
   await pipPanel.getByTestId('pip-panel-kind-media').click();
@@ -3949,7 +3949,8 @@ test('From a Link: explicit MP3 format and quality in an ordinary playlist (alph
  * alpha.27's new layout for the manual (shots10, 9 Dec 2026; the release gate's "fresh screenshots"). The existing cases
  * retake the operator window whole, so its new top bar and bottom strip come with them; these show close up what the
  * manual names but no picture shows yet. In the placeholder sabha running (`running`), at 1280 x 720:
- *   - bottom-strip: the clears, then Picture in Picture and Lower Thirds (Pro Mode's), the status bar under them;
+ *   - bottom-strip: the clears, then Lower Thirds (Pro Mode's; Picture in Picture beside it until alpha.28, P7), the
+ *     status bar under them;
  *   - playlist-view-menu: View, the small icon beside the open playlist's name, its menu open on a thumbnail grid (the
  *     views, then the preview sizes, which only the grid and cards have);
  *   - playlist-view-grid: the open playlist as a thumbnail grid at Medium;
@@ -3977,9 +3978,10 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
     await running(app, win);
     await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
 
-    // The bottom strip, Pro Mode's: the clears, then Picture in Picture and Lower Thirds beside them.
+    // The bottom strip, Pro Mode's: the clears, then Lower Thirds beside them (Picture in Picture too until alpha.28,
+    // P7: the top bar's alone since).
     await expect(win.getByTestId('layer-bar')).toBeVisible();
-    await expect(win.getByTestId('bar-pip')).toBeVisible();
+    await expect(win.getByTestId('bar-pip')).toHaveCount(0);
     await expect(win.getByTestId('bar-lower-thirds')).toBeVisible();
     await barAndStatus(win, 'bottom-strip');
 

@@ -29,13 +29,14 @@ export type IconAloneButton = (typeof MAY_SHOW_ICON_ALONE)[number];
  * wider) came into its place (before: Simple Mode 1280 and 1472, Ready? 1184 and 1376, Phones and Stream as then), and
  * again in alpha.27 (ui-top11, the lead's call A) when the ? beside Stream and Phones went to their panels' headers,
  * 44 px narrower, so each comes back sooner (before: Simple Mode 1360 and 1552, Picture in Picture 1248 and 1440,
- * Phones 1120 and 1312, Stream 1056).
+ * Phones 1120 and 1312, Stream 1056); and again in alpha.28 (P6) when Picture in Picture took its ↗ (it opens a window
+ * of its own), 20 px wider (before: Simple Mode 1312 and 1504, Picture in Picture 1200 and 1408).
  */
 export const WORDS_FROM: Readonly<
   Record<IconAloneButton, { readonly quiet: number; readonly crowded: number }>
 > = {
-  simple: { quiet: 1312, crowded: 1504 },
-  pip: { quiet: 1200, crowded: 1408 },
+  simple: { quiet: 1328, crowded: 1520 },
+  pip: { quiet: 1232, crowded: 1424 },
   phones: { quiet: 1072, crowded: 1120 },
   stream: { quiet: 1024, crowded: 1056 },
 };
@@ -45,12 +46,12 @@ const BELOW: Readonly<
   Record<IconAloneButton, Readonly<Record<'quiet' | 'crowded', { words: string; icon: string }>>>
 > = {
   simple: {
-    quiet: { words: 'max-[1312px]:sr-only', icon: 'max-[1312px]:w-8 max-[1312px]:px-0' },
-    crowded: { words: 'max-[1504px]:sr-only', icon: 'max-[1504px]:w-8 max-[1504px]:px-0' },
+    quiet: { words: 'max-[1328px]:sr-only', icon: 'max-[1328px]:w-8 max-[1328px]:px-0' },
+    crowded: { words: 'max-[1520px]:sr-only', icon: 'max-[1520px]:w-8 max-[1520px]:px-0' },
   },
   pip: {
-    quiet: { words: 'max-[1200px]:sr-only', icon: 'max-[1200px]:w-8 max-[1200px]:px-0' },
-    crowded: { words: 'max-[1408px]:sr-only', icon: 'max-[1408px]:w-8 max-[1408px]:px-0' },
+    quiet: { words: 'max-[1232px]:sr-only', icon: 'max-[1232px]:w-8 max-[1232px]:px-0' },
+    crowded: { words: 'max-[1424px]:sr-only', icon: 'max-[1424px]:w-8 max-[1424px]:px-0' },
   },
   phones: {
     quiet: { words: 'max-[1072px]:sr-only', icon: 'max-[1072px]:w-8 max-[1072px]:px-0' },

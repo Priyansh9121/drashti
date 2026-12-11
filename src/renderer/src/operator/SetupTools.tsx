@@ -53,7 +53,7 @@ export function openTool(item: ToolsMenuItem): void {
   else if (item === 'lower-thirds-studio') void openStudio(null);
   else if (item === 'midi') openMidiDialog();
   else if (item === 'osc') openOsc();
-  // Its panel beside LIVE (alpha.27, pipux10: the lead's answer 3), not the dialog.
+  // Its own window (alpha.28 P8; its panel beside LIVE in alpha.27), not the dialog.
   else if (item === 'picture-in-picture') openPip();
   else TOOL_PARTS[item].open();
 }

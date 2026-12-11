@@ -6,13 +6,14 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
+- Picture in Picture ↗ in the top bar opens its own window: choose what goes small, where and how big, then Go live or Go off. It is lit red while the box is up. The bar along the bottom keeps its clears and Lower Thirds ↗, a little in from the window's corner.
 - Picture in Picture: a box in a corner moves clear of messages, up as one crosses the bottom and back as it goes, and down clear of those along the top over a lower third. A box you dragged stays put.
 - Stage screens: in a video's last seconds, top captions start below "Video ends in".
 - End stream waits up to 30 s for the last seconds to reach each place, saying "Finishing the recording…" with Stop waiting; before, a slow place could lose the end of the sabha.
 - Hall screens: a cut to a video held still keeps the picture before until the new one is on screen (2 s at most), so no black between. A screen whose drawing pauses on a slow computer while its video plays is restarted only if still behind at a second check, about 5 s on; a crashed or silent one restarts at once, as before.
 - Decks: when a deck's video is slow to start on a screen, LIVE says "Starting on the screen …" under it until that screen really shows it.
 - Videos Drashti makes (trims, edits, joins, MP4 copies) have a keyframe every 2 s, so a 15 s jump in one stands still far less on a slower computer.
-- LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Picture in Picture and Lower Thirds along the bottom read "Picture" and "Thirds", on one line.
+- LIVE: while a tool runs, empty places show their tools' icons, faint, and nothing moves as one starts or stops. In a 1024 px window, Lower Thirds along the bottom reads "Thirds", on one line.
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or the keyboard, so screen readers read only what is seen.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until it is uncovered (a minute at most); its sound no longer waits on the computer's video and sound players.

@@ -20,6 +20,8 @@ export const PAGES = [
   'lower-thirds',
   'tools',
   'slide-editor',
+  // Picture in Picture's own window (alpha.28 P8): opened from the top bar.
+  'pip',
 ] as const;
 
 export type BridgePage = (typeof PAGES)[number];

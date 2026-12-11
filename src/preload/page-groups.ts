@@ -139,6 +139,10 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'tools',
   ],
   'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
+  // Picture in Picture's own window (alpha.28 P8, from the top bar): the show (what is up), the cameras and Media's
+  // pictures and videos to choose from (read only), the remembered place of the next box, and the box's four engine
+  // commands through tools.command (shared/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
+  pip: ['app', 'engine', 'library', 'pip', 'tools', 'videoInputs'],
   // The slide editor's window (Session 55, Part 17a): a presentation's slides read and saved, the library's pictures,
   // videos and sounds to put on them (and their looks), the screens (their safe areas), video inputs, timers, and what
   // is up; a picture's file arriving again (output, as every page drawing slides). The video inputs' store reaches the

@@ -125,6 +125,65 @@ describe('alpha.24 explicit window/channel policy', () => {
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });
 
+  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media and the remembered place, nothing else', () => {
+    for (const channel of [
+      IPC.tools.command,
+      IPC.engine.subscribe,
+      IPC.engine.snapshot,
+      IPC.videoInputs.list,
+      IPC.library.listMedia,
+      IPC.pip.place,
+      IPC.app.renderError,
+      IPC.appearance.now,
+    ])
+      expect(ipcChannelAllowed('pip', channel), channel).toBe(true);
+    for (const channel of [
+      IPC.tools.open,
+      IPC.tools.close,
+      IPC.tools.pinMessage,
+      IPC.tools.calendar,
+      IPC.pip.savePlace,
+      IPC.engine.command,
+      IPC.videoInputs.add,
+      IPC.videoInputs.update,
+      IPC.videoInputs.remove,
+      IPC.videoInputs.choose,
+      IPC.videoInputs.askAccess,
+      IPC.videoInputs.openSettings,
+      IPC.messages.list,
+      IPC.messages.create,
+      IPC.timers.create,
+      IPC.quickBar.view,
+      IPC.media.remove,
+      IPC.library.importPaths,
+      IPC.app.setMode,
+      IPC.app.getInfo,
+      IPC.manual.read,
+      IPC.stream.goLive,
+      IPC.access.quit,
+    ])
+      expect(ipcChannelAllowed('pip', channel), channel).toBe(false);
+    // Its bridge is its own groups, method by method: no Messages, Timers or quick bar of the Tools page.
+    expect([...PAGE_GROUPS.pip].sort()).toEqual(['app', 'engine', 'library', 'pip', 'tools', 'videoInputs']);
+    expect([...PAGE_METHODS.pip].sort()).toEqual(
+      [
+        'app.renderError',
+        'engine.onMessage',
+        'engine.snapshot',
+        'engine.subscribe',
+        'library.listMedia',
+        'library.onChanged',
+        'pip.place',
+        'tools.command',
+        'videoInputs.list',
+        'videoInputs.onChanged',
+      ].sort(),
+    );
+    // And the Tools page gains nothing of Picture in Picture's.
+    for (const channel of [IPC.pip.place, IPC.videoInputs.list, IPC.library.listMedia])
+      expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
+  });
+
   it('keeps quit at the operator and access lock, and every worker at its own service', () => {
     for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
       expect(ipcChannelAllowed(page, IPC.access.quit), page).toBe(page === 'index' || page === 'lock');

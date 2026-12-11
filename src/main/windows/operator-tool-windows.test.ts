@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import { messagePinChange, toolCommandAllowed } from '../../shared/tool-windows';
+import { IPC } from '../../shared/ipc';
+import {
+  isToolWindowKind,
+  messagePinChange,
+  toolCommandAllowed,
+  toolWindowPage,
+} from '../../shared/tool-windows';
 
 const fakes = vi.hoisted(() => {
   const windows: FakeWindow[] = [];
@@ -8,7 +14,13 @@ const fakes = vi.hoisted(() => {
     destroyed = false;
     minimized = false;
     events = new Map<string, () => void>();
-    webContents = { isDestroyed: () => this.destroyed, on: vi.fn(), undo: vi.fn(), redo: vi.fn() };
+    webContents = {
+      isDestroyed: () => this.destroyed,
+      on: vi.fn(),
+      undo: vi.fn(),
+      redo: vi.fn(),
+      send: vi.fn(),
+    };
     show = vi.fn();
     focus = vi.fn();
     restore = vi.fn();
@@ -105,6 +117,109 @@ describe('independent operator tool windows', () => {
     expect(toolCommandAllowed('timers', { type: 'showTimer' })).toBe(false);
     expect(toolCommandAllowed('timers', { type: 'hideAudienceTimer' })).toBe(true);
     expect(toolCommandAllowed('messages', 'showMessage')).toBe(false);
+  });
+});
+
+/*
+ * Picture in Picture's own window (alpha.28 P8, the owner: "a button in the top bar only, opening a simple window to
+ * go live or off"): a tool window of its own kind, on a page of its own (pip.html: its own narrow bridge), that may send
+ * the box's four engine commands and nothing else, and none of them from the Messages or Timers window.
+ */
+describe('the Picture in Picture window', () => {
+  it('is a tool window of its own kind, on its own page, never the Messages and Timers page', () => {
+    expect(isToolWindowKind('pip')).toBe(true);
+    expect(toolWindowPage('pip')).toBe('pip');
+    expect(toolWindowPage('messages')).toBe('tools');
+    expect(toolWindowPage('timers')).toBe('tools');
+    for (const kind of ['picture-in-picture', 'PIP', 'pip ', 'lower-thirds', '', null, 1])
+      expect(isToolWindowKind(kind), String(kind)).toBe(false);
+  });
+
+  it('opens about 600 × 640 in the middle of the work area, named, sandboxed, with nothing but its page', () => {
+    const tools = setup();
+    tools.open('pip');
+    const win = fakes.windows[0];
+    if (!win) throw new Error('No window');
+    expect(fakes.loadPage).toHaveBeenCalledOnce();
+    expect(fakes.loadPage).toHaveBeenCalledWith(win, 'pip');
+    expect(win.options).toMatchObject({
+      x: 300,
+      y: 80,
+      width: 600,
+      height: 640,
+      minWidth: 480,
+      minHeight: 520,
+      show: false,
+      title: 'Drashti Picture in Picture',
+      fullscreenable: false,
+      autoHideMenuBar: true,
+      webPreferences: { sandbox: true, nodeIntegration: false },
+    });
+    // Opened again: the same window, brought forward.
+    tools.open('pip');
+    expect(fakes.windows).toHaveLength(1);
+    expect(win.focus).toHaveBeenCalledOnce();
+  });
+
+  it('fits a small work area', () => {
+    const tools = new OperatorToolWindows({
+      workArea: () => ({ x: 0, y: 0, width: 500, height: 480 }),
+      background: () => '#000000',
+      track: vi.fn(),
+    });
+    tools.open('pip');
+    expect(fakes.windows[0]?.options).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 500,
+      height: 480,
+      minWidth: 480,
+      minHeight: 480,
+    });
+  });
+
+  it('may send only showPip, hidePip, swapPip and placePip; Messages and Timers may send none of them', () => {
+    const tools = setup();
+    tools.open('pip');
+    tools.open('messages');
+    tools.open('timers');
+    expect(tools.isPage(sender(0), 'pip')).toBe(true);
+    expect(tools.isPage(sender(0), 'messages')).toBe(false);
+    expect(tools.isPage(sender(1), 'pip')).toBe(false);
+    for (const type of ['showPip', 'hidePip', 'swapPip', 'placePip']) {
+      expect(tools.allows(sender(0), { type }), type).toBe(true);
+      expect(tools.allows(sender(1), { type }), `messages: ${type}`).toBe(false);
+      expect(tools.allows(sender(2), { type }), `timers: ${type}`).toBe(false);
+    }
+    for (const command of [
+      null,
+      {},
+      'showPip',
+      { type: 'clearLayer', layer: 'pip' },
+      { type: 'clearAll' },
+      { type: 'next' },
+      { type: 'showSlide' },
+      { type: 'showMessage' },
+      { type: 'startTimer' },
+      { type: 'toggleBlackout' },
+      { type: 'showPipLayout' },
+      { type: ['showPip'] },
+    ])
+      expect(tools.allows(sender(0), command), JSON.stringify(command)).toBe(false);
+    expect(tools.allows(Object.create(sender(0)) as WebContents, { type: 'showPip' })).toBe(false);
+    tools.close();
+    expect(tools.allows(sender(0), { type: 'showPip' })).toBe(false);
+  });
+
+  it('hears what only it needs: a message for one kind of window reaches that window alone', () => {
+    const tools = setup();
+    tools.open('pip');
+    tools.open('messages');
+    tools.sendTo('pip', IPC.videoInputs.changed, { inputs: [] });
+    expect(fakes.windows[0]?.webContents.send).toHaveBeenCalledWith(IPC.videoInputs.changed, { inputs: [] });
+    expect(fakes.windows[1]?.webContents.send).not.toHaveBeenCalled();
+    tools.sendTo('timers', IPC.videoInputs.changed, { inputs: [] });
+    expect(fakes.windows[0]?.webContents.send).toHaveBeenCalledOnce();
   });
 });
 

@@ -5,7 +5,7 @@ import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { WordMark } from '../ui/Mark';
-import { LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
+import { ArrowUpRight, LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
@@ -14,6 +14,8 @@ import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
 import { openPip } from './pip-open';
+import { usePipOn } from './pip-store';
+import { usePractice } from '../practice/practice-store';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
@@ -32,6 +34,12 @@ function Words({
 }) {
   return <span className={wordsClass(button, crowded)}>{children}</span>;
 }
+
+/**
+ * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. Its words keep
+ * the header's own colour (styles/app.css), measured on the header; the tint is light enough to keep them so.
+ */
+const PIP_LIT = 'bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
 
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
@@ -63,6 +71,11 @@ export function Header({
   const crowded = useNetwork((s) => s.status?.on ?? false);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
+  // The box on the screens now (the show's): Picture in Picture lit, red with a dot (alpha.28 P6).
+  // Lit for the show's box alone: the practice show never has one (it leaves the hall's alone), as the bottom
+  // strip's Take off was unlit there until alpha.28.
+  const practising = usePractice((s) => s.on);
+  const pipOn = usePipOn() && !practising;
   return (
     <>
       <header
@@ -121,26 +134,44 @@ export function Header({
           </Tooltip>
           <Divider />
           {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
-              header near Screens/Stream/Phones"), where Ready? was until then (item 10: its checks are in the Tools
-              menu, Ready? Check Before the Sabha…). It opens Picture in Picture's panel beside LIVE (alpha.27,
-              pipux10), as Tools › Picture in Picture… does: the source is chosen there, never here. Its tooltip names it, as
-              it may show its icon alone (top-bar.ts). */}
+              header near Screens/Stream/Phones"), where Ready? was until then. Since alpha.28 (P6, P8; the owner: "only
+              on top, i click and a new window opens") it opens Picture in Picture's own window, marked ↗ as a window
+              of its own, as Tools › Picture in Picture… does: the source is chosen there, never here. While the box is
+              up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
+              same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
+              its ↗ goes with its words. */}
           <Tooltip
-            content="Picture in Picture: something small in a corner of the screens while the main picture carries on"
+            content={
+              pipOn
+                ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
+                : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
+            }
             side="bottom"
           >
             <Button
               variant="ghost"
-              icon={PictureInPicture2}
+              icon={pipOn ? undefined : PictureInPicture2}
               onClick={() => {
                 openPip();
               }}
               data-testid="open-pip"
-              className={iconClass('pip', crowded)}
+              data-live={pipOn ? 'true' : undefined}
+              className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
             >
+              {pipOn && (
+                <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
+                </span>
+              )}
               <Words button="pip" crowded={crowded}>
                 Picture in Picture
               </Words>
+              <ArrowUpRight
+                size={14}
+                aria-hidden="true"
+                data-opens-window=""
+                className={cx('shrink-0', wordsClass('pip', crowded))}
+              />
             </Button>
           </Tooltip>
           <Divider />

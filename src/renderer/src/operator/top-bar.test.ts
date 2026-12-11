@@ -48,9 +48,10 @@ const PX = {
   /**
    * Each ghost button with its words; any of them with its icon alone (square). Picture in Picture's (alpha.27): 16 px
    * icon, 6 px gap, 24 px padding and 2 px edge, and its words at 14 px in Noto Sans 500 (114.4 px from the bundled
-   * font's advance widths), rounded up with a pixel to spare.
+   * font's advance widths), rounded up with a pixel to spare; since alpha.28 (P6) its ↗ after them too, 14 px and its
+   * 6 px gap (the red dot that takes its icon's place while the box is up is the icon's 16 px room).
    */
-  words: { simple: 134, pip: 164, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
+  words: { simple: 134, pip: 184, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
   icon: 32,
   screens: 100,
   /** Audience On and Stage On, each with its dot, and the gap between them. */
