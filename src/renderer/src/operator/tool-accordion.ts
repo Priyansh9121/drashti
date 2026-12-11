@@ -1,0 +1,90 @@
+import type { CSSProperties } from 'react';
+
+/*
+ * A tool's panel opens right under its own button (alpha.28; the owner, 11 Dec 2026 ~18:27: "opening audio, and all
+ * features are as it is, but then i realised audio tab opened underneath. why this logic? doesnt make sense."; his card
+ * answer: "Right under its button (Recommended): Audio's panel opens directly below the Audio button and the buttons
+ * under it move down. One open at a time; click again to close."). Until then it opened at the foot of the whole list.
+ *
+ * One grid holds the Tools toolbar and the drawer (ToolRail.tsx). The toolbar is a subgrid over the button rows and,
+ * with a tool open, one row more: the room it keeps empty after the open button's row (aria-hidden), which pushes the
+ * buttons after it down a row. The drawer, the toolbar's next sibling, lies in that row across every column, so the row
+ * is as tall as the open panel: no measuring, the same frame. The toolbar still holds only its buttons (ARIA allows only
+ * its items in it), one Tab stop; the panel follows it in the page, as before. Two a row below 1360 px wide and one a row
+ * from 1360 and in a column too narrow for two names (ToolRail.tsx): the rows are given for both, as CSS variables, and
+ * the grid's own classes pick by the same conditions as its columns.
+ */
+
+/** The Tools grid: two a row, one a row from 1360 px wide or in a tools box under 21 rem (ToolRail.tsx). */
+export const TOOL_GRID =
+  'grid grid-cols-2 gap-1 px-3 py-1 @max-[21rem]/tools:grid-cols-1 min-[1360px]:grid-cols-1';
+
+/** The toolbar: a subgrid over the grid's first rows (the buttons', and the room kept for the open panel). */
+export const TOOL_BAR_ROWS =
+  'col-span-full row-start-1 grid grid-cols-subgrid grid-rows-subgrid [grid-row-end:span_var(--tools-span-2)] @max-[21rem]/tools:[grid-row-end:span_var(--tools-span-1)] min-[1360px]:[grid-row-end:span_var(--tools-span-1)]';
+
+/** The open panel's row: the drawer in the grid, and the room the toolbar keeps empty for it. */
+export const TOOL_PANEL_ROW =
+  'col-span-full [grid-row:var(--tools-row-2)] @max-[21rem]/tools:[grid-row:var(--tools-row-1)] min-[1360px]:[grid-row:var(--tools-row-1)]';
+
+/** Where things go for `columns` a row: the toolbar's rows, and the drawer's row (1-based grid lines). */
+export interface ToolGridPlace {
+  /** The rows the toolbar spans: the buttons', and one more (the room) with a tool open. */
+  readonly span: number;
+  /** The drawer's row: right after the open tool's row, or after the last row with none open (its line). */
+  readonly panelRow: number;
+}
+
+/** `count` tools, `columns` a row, the tool at `open` (its place in the list) open, or none (-1). */
+export function toolGridPlace(count: number, open: number, columns: number): ToolGridPlace {
+  const rows = Math.ceil(Math.max(0, count) / columns);
+  if (open < 0 || open >= count) return { span: rows, panelRow: rows + 1 };
+  return { span: rows + 1, panelRow: Math.floor(open / columns) + 2 };
+}
+
+/** The grid's variables for two a row and one a row (TOOL_BAR_ROWS and TOOL_PANEL_ROW read them). */
+export function toolGridVars(count: number, open: number): CSSProperties {
+  const two = toolGridPlace(count, open, 2);
+  const one = toolGridPlace(count, open, 1);
+  return {
+    '--tools-row-2': two.panelRow,
+    '--tools-span-2': two.span,
+    '--tools-row-1': one.panelRow,
+    '--tools-span-1': one.span,
+  } as CSSProperties;
+}
+
+/**
+ * How far to scroll a box (its top and bottom in view) so an opened tool is in view: its button whole and as much of
+ * its panel under it as the box holds, the button never scrolled above the box's top. 0: it is already.
+ */
+export function revealDelta(
+  shown: { top: number; bottom: number },
+  box: { top: number; bottom: number },
+): number {
+  if (shown.top < box.top) return shown.top - box.top;
+  if (shown.bottom > box.bottom) return Math.min(shown.bottom - box.bottom, shown.top - box.top);
+  return 0;
+}
+
+/** The nearest box round `node` that scrolls up and down now, or null. */
+export function scrollingBox(node: HTMLElement): HTMLElement | null {
+  for (let box = node.parentElement; box; box = box.parentElement) {
+    const { overflowY } = getComputedStyle(box);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && box.scrollHeight > box.clientHeight) return box;
+  }
+  return null;
+}
+
+/** Scroll the box an opened tool is in so its button and the top of its panel are in view (revealDelta). */
+export function revealOpenTool(button: HTMLElement, panel: HTMLElement): void {
+  const box = scrollingBox(panel);
+  if (!box) return;
+  const b = box.getBoundingClientRect();
+  const top = b.top + box.clientTop;
+  const delta = revealDelta(
+    { top: button.getBoundingClientRect().top, bottom: panel.getBoundingClientRect().bottom },
+    { top, bottom: top + box.clientHeight },
+  );
+  if (delta !== 0) box.scrollTop += delta;
+}

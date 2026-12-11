@@ -54,8 +54,9 @@ export function PipSectionNow() {
 
 /**
  * What is in the box, with Swap and Take off, while one is up. In Pro Mode, Change… (alpha.27, pipux10: an icon-only
- * gear opening the dialog before) opens Picture in Picture's panel beside LIVE, where the corner, the size and what is
- * in the box change; Simple Mode's keeps its gear, opening the dialog, as before.
+ * gear opening the dialog before) opens Picture in Picture's own window (pip-open.ts), where the corner, the size and
+ * what is in the box change; Pro Mode has no Picture in Picture panel since the owner's 11 Dec 2026 "only keep on top".
+ * Simple Mode's keeps its gear, opening the dialog, as before.
  */
 export function PipLiveStrip() {
   const box = usePipBox();

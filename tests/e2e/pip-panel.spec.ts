@@ -942,7 +942,11 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   await app.close();
 });
 
-test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… and LIVE’s Change… open Picture in Picture’s own window, never the panel or the dialog; the panel from the rail; More choices… opens the dialog, which still puts a box up', async () => {
+// No Picture in Picture among Pro Mode's tools since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture
+// from right side. only keep on top."; it replaced his "Keep both for 28"): the panel and its More choices… went with the
+// rail's tool, whose every job the window does (HANDOVER-owner-tools.md). The dialog still puts a box up from Simple Mode's
+// section (the Simple Mode test below) and only chooses and previews while practising.
+test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… and LIVE’s Change… open Picture in Picture’s own window, never a panel or the dialog; none among the tools, only on top', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -972,28 +976,35 @@ test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… an
   });
   await expect.poll(() => pipWindows(app).length).toBe(0);
 
-  // The rail's tool: the panel, the focus left where it was.
-  await openFromRail(win);
-  await expect(win.getByTestId('pip-panel')).toHaveCount(1);
+  // Only on top: no Picture in Picture among the tools, so no panel and no More choices… in this window.
+  const tools = win.getByRole('toolbar', { name: 'Tools', exact: true });
+  await expect(tools).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Audio', exact: true })).toBeVisible();
+  await expect(win.getByTestId('tool-rail-picture-in-picture')).toHaveCount(0);
+  await expect(win.getByTestId('tool-slot-picture-in-picture')).toHaveCount(0);
+  await expect(p.panel).toHaveCount(0);
+  await expect(p.more).toHaveCount(0);
 
-  // More choices…: the dialog (border, corners, how it comes on), which still works as before.
-  await expect(p.more).toContainText(WORDS.more);
-  await p.more.click();
-  const dialog = win.getByTestId('pip-dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId('pip-border')).toBeVisible();
-  // It starts as the panel does (nothing put in yet: the camera), never on The slides.
-  await expect(dialog.getByTestId('pip-kind-input')).toHaveAttribute('aria-checked', 'true');
-  await expect(dialog.getByTestId('pip-kind-slides')).toHaveAttribute('aria-checked', 'false');
-  await dialog.getByTestId('pip-kind-slides').click();
-  await dialog.getByTestId('pip-show').click();
-  await expect(dialog).toHaveCount(0);
+  // A box put up from the window the top bar opens: The slides, Go live in Picture in Picture.
+  await opened('the top bar again', () => win.getByTestId('open-pip').click());
+  const pip = pipWindows(app)[0];
+  if (!pip) throw new Error('No Picture in Picture window');
+  // It starts on the camera, never on The slides.
+  await expect(pip.getByTestId('pip-window-kind-input')).toHaveAttribute('aria-checked', 'true');
+  await expect(pip.getByTestId('pip-window-kind-slides')).toHaveAttribute('aria-checked', 'false');
+  await pip.getByTestId('pip-window-kind-slides').click();
+  await pip.getByTestId('pip-window-go-live').click();
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
-  // The panel shows what the dialog put up.
-  await expect(p.now).toContainText(WORDS.onNow);
+  await expect(p.panel).toHaveCount(0);
+  await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('/pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => pipWindows(app).length).toBe(0);
 
   // LIVE's line while it is up: Change… (no gear) opens the window (the panel until alpha.28, P8), never the dialog.
-  await closePanel(win);
   const change = win.getByTestId('live-pip-change');
   await expect(change).toHaveText('Change…');
   await expect(win.getByTestId('live-pip-settings')).toHaveCount(0);

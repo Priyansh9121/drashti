@@ -224,6 +224,8 @@ export function PipWindow() {
     setProblem(wrong);
     return wrong === null;
   };
+  // Where, Size, Border, Rounded corners and How it comes on stay live while a change is on its way (as the panel's
+  // were): each change builds on the one still on its way, so quick keys are all kept.
   const change = (next: Partial<PipPlace>) => {
     if (box) {
       const place = {
@@ -443,7 +445,6 @@ export function PipWindow() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  disabled={busy}
                   checked={place.border}
                   onChange={(e) => {
                     change({ border: e.target.checked });
@@ -455,7 +456,6 @@ export function PipWindow() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  disabled={busy}
                   checked={place.rounded}
                   onChange={(e) => {
                     change({ rounded: e.target.checked });
@@ -474,7 +474,6 @@ export function PipWindow() {
                 label="How it comes on and goes off"
                 testId="pip-window-motion"
                 className="grid-cols-3 [&>button]:min-h-8"
-                disabled={busy}
                 value={place.motion}
                 onChoose={(motion) => {
                   change({ motion });

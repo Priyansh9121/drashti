@@ -19,7 +19,13 @@ import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
-import { EXPECTED_LIVE_TOOLS, selectLiveTool, visitEachLiveTool, mountLegacyLiveTools } from './live-tools';
+import {
+  EXPECTED_LIVE_TOOLS,
+  SIMPLE_ONLY_LIVE_TOOLS,
+  selectLiveTool,
+  visitEachLiveTool,
+  mountLegacyLiveTools,
+} from './live-tools';
 
 /*
  * "What is this?" on the operator panels (Session 25): the ? on a panel's heading opens its two or
@@ -65,7 +71,13 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'phones',
     'statusbar',
   ] as const;
-  const expectedTopics = [...globalTopics, ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help)].sort();
+  // Picture in Picture's topic is Simple Mode's chosen section's since the owner's "only keep on top" (11 Dec 2026):
+  // still one of the union, visited there below.
+  const expectedTopics = [
+    ...globalTopics,
+    ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help),
+    ...SIMPLE_ONLY_LIVE_TOOLS.map((tool) => tool.help),
+  ].sort();
   // Stream's and Phones' ? are in their panels' headers since alpha.27 (ui-top11, the lead's call A), not the window's.
   const inPanels = ['stream', 'phones'] as const;
   const inWindow = globalTopics.filter((id) => !(inPanels as readonly string[]).includes(id));
@@ -120,8 +132,20 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     await dialog.getByRole('button', { name: close }).click();
     await expect(dialog).toHaveCount(0);
   }
+  // Picture in Picture's ? was on Pro Mode's panel heading. Since the owner's "only keep on top" (11 Dec 2026) Pro Mode
+  // has no such panel and Simple Mode shows no ? (WhatIsThis.tsx), so its topic has no ? anywhere: listed for the owner
+  // (reports/ui29/HANDOVER-owner-tools.md). Soft, so the rest of this test still runs; the test stays failed until the
+  // topic has its ? again.
+  for (const tool of SIMPLE_ONLY_LIVE_TOOLS)
+    expect
+      .soft(
+        await win.getByTestId(`what-is-this-${tool.help}`).count(),
+        `${tool.name}: its ? somewhere in the window`,
+      )
+      .toBe(1);
+  const simpleOnly = new Set<string>(SIMPLE_ONLY_LIVE_TOOLS.map((tool) => tool.help));
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
-    expectedTopics,
+    expectedTopics.filter((id) => !simpleOnly.has(id)),
   );
   // Restore the original Library-open base for the panel card and accessibility checks that follow.
   await openLibrary(win);

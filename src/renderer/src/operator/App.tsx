@@ -95,14 +95,7 @@ import { SoundLevels } from '../sound/SoundLevels';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
 import { MidiDialogHost } from '../midi/MidiTool';
-import {
-  MidiSection,
-  OscSection,
-  openTool,
-  PipPanelSection,
-  QrCodeSection,
-  VideoInputsSection,
-} from './SetupTools';
+import { MidiSection, OscSection, openTool, QrCodeSection, VideoInputsSection } from './SetupTools';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
 import { OscControl } from '../osc/OscControl';
 import { connectOsc } from '../osc/osc-store';
@@ -524,8 +517,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
                         return <LowerThirdsPanel platform={platform} />;
                       case 'video-inputs':
                         return <VideoInputsSection />;
+                      // Not a Pro tool: Picture in Picture is the top bar's alone (the owner, 11 Dec 2026: "only
+                      // keep on top"; tool-dock-state.ts PRO_TOOL_IDS).
                       case 'picture-in-picture':
-                        return <PipPanelSection />;
+                        return null;
                       case 'qr-code':
                         return <QrCodeSection />;
                       case 'midi':

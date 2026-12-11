@@ -7,10 +7,10 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Not yet tried on real show hardware; please test before a live event.
 - Phones: Remote and Stage pair at Drashti's secure address (HTTPS), once each phone trusts Drashti's certificate (First time on this phone? shows how). Phones paired before keep working and say Move this phone to the secure address.
 - Phones and stage tablets play the live video itself, sharp at its own size (4K too), up to 3 at once.
-- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next (Space); Oops beside it. Tool buttons show status, the open one a bar. Under 700 px tall: whole picture, levels on one row; up to 740 px, opening a tool never moves it.
+- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next (Space); Oops beside it. Tools, with status, open under their button. Under 700 px tall: whole picture, levels on one row; up to 740 px, opening a tool never moves it.
 - Top bar: every button labelled from 1280 px, Simple Mode too; દૃષ્ટિ beside Drashti when wide, maroon behind a gold line where clear.
 - Colours: warnings in kesar, what goes next in bhagwa: Next, Up next, the next row; LIVE red, with corners. Gold marks what's chosen. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade.
-- Picture in Picture ↗ opens its window: what goes small, where, how big, Go live or off, red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
+- Picture in Picture ↗ (top only) opens a window: what goes small, where, how big, Go live or off, red while up; layouts Slides big, Side by side, Speaker big or yours (Edit layouts…). A corner box dodges messages.
 - Messages and Timers open on the side; New and Edit open a small window, shut on Save.
 - Lower Thirds: 22 new templates (Standard, Pro, Max), each its own entrance and exit; Max adds Blender light (with a graphics chip). Style › Logo adds your picture.
 - Stage screens: in a video's last seconds, top captions sit below "Video ends in".
@@ -22,7 +22,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
 - Playlists: the chosen name fills its row; Chat's Delete is always there, faint.
 - The Blender lamp with a gold bowl: first start, empty places, Start here, the opening. New: Help › About Drashti.
-- Each window starts with about half the code; a phone's first visit fetches a quarter as much.
+- Windows start with about half the code; a phone's first visit fetches a quarter as much.
 - Opening: the default photo slowly pushes in (2.5D), still under Reduce motion or Interface motion Off.
 - Mac, one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.
 - Words: no full stop after a menu name's "…".

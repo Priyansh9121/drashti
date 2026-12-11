@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
@@ -9,13 +9,16 @@ import type { ToolDockStatus } from './tool-dock-status';
 import { TOOL_BY_ID } from './live-tools';
 import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
 import { GOLD_BAR } from '../ui/signature';
+import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW, toolGridVars } from './tool-accordion';
 
 /*
  * The Tools under LIVE (alpha.28, Direction A, ui29 P4): named buttons in a grid, 2 a row below 1360 px wide and 1 a
  * row above (and in a live column dragged too narrow for two names: below), one toolbar with one Tab stop (roving, the arrow keys, Home and End). They never scroll on their own: the
  * dock's one box holds them and the open tool's panel (ToolDock), so alpha.27's rail steps went with the icon rail
  * (P4d, the owner's yes of 10 Dec). Each shows its own status (P4c, ToolStatusMark), where alpha.27's line of rooms
- * above the tools showed it.
+ * above the tools showed it. The open tool's panel (the drawer, ToolDock's) lies right under its own button's row, the
+ * buttons after it moved down (the owner, 11 Dec 2026: "Right under its button"; tool-accordion.ts): the drawer is the
+ * grid's, after the toolbar, never in it.
  */
 
 export function ToolRail({
@@ -27,6 +30,7 @@ export function ToolRail({
   onFocusTool,
   onSelect,
   registerTrigger,
+  drawer,
 }: {
   eligible: readonly ToolId[];
   selected: ToolId | null;
@@ -37,6 +41,8 @@ export function ToolRail({
   onFocusTool: (id: ToolId) => void;
   onSelect: (id: ToolId) => void;
   registerTrigger: (id: ToolId, node: HTMLButtonElement | null) => void;
+  /** The drawer (ToolDock's): laid in the grid's row after the open tool's (tool-accordion.ts TOOL_PANEL_ROW). */
+  drawer?: ReactNode;
 }) {
   const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
   // Each running tool's status, shown in its own button (alpha.28, ui29 P4c), read here and not in the dock, so a change
@@ -75,14 +81,20 @@ export function ToolRail({
     // icon and padding take 36 px, the longest name ("Picture in Picture") 98 and the mark 20, so 154 a button and a
     // box (the tools' box, ToolDock) of 336 px (21rem). The live column's defaults (364, 380 and 420) keep two a row; one
     // dragged narrower (to its least, 300) has one a row, where two left Picture in Picture's name 88 px of its 98.
-    <div className="@container/tools shrink-0">
+    // The grid in the tools' box (ToolDock's @container/tools): the toolbar, then the drawer in the row after the open
+    // tool's (tool-accordion.ts).
+    <div
+      data-testid="tool-grid"
+      className={TOOL_GRID}
+      style={toolGridVars(eligible.length, selected === null ? -1 : eligible.indexOf(selected))}
+    >
       <div
         role="toolbar"
         aria-label="Tools"
         aria-orientation="vertical"
         data-testid="tool-rail-scroll"
         data-space-next=""
-        className="grid grid-cols-2 gap-1 px-3 py-1 @max-[21rem]/tools:grid-cols-1 min-[1360px]:grid-cols-1"
+        className={TOOL_BAR_ROWS}
         onKeyDown={keys}
       >
         {eligible.map((id) => {
@@ -141,9 +153,10 @@ export function ToolRail({
                     </span>
                   </>
                 )}
-                {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies under the grid, outside the
-                  toolbar (ARIA allows only its items in it), so the open button draws the tie, a bar along its bottom
-                  edge, inside its border. A box of its own, not a shadow, so forced colours draw it too (Highlight). */}
+                {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies right under its row (the owner,
+                  11 Dec 2026), outside the toolbar (ARIA allows only its items in it), so the open button draws the tie,
+                  a bar along its bottom edge, inside its border. A box of its own, not a shadow, so forced colours draw
+                  it too (Highlight). */}
                 {open && (
                   <span
                     aria-hidden="true"
@@ -156,7 +169,12 @@ export function ToolRail({
             </Tooltip>
           );
         })}
+        {/* The room the open panel takes, kept empty here so the buttons after its row move down under it. */}
+        {selected !== null && eligible.includes(selected) && (
+          <div aria-hidden="true" data-tool-room="" className={TOOL_PANEL_ROW} />
+        )}
       </div>
+      {drawer}
     </div>
   );
 }

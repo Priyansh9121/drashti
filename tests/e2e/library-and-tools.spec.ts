@@ -34,8 +34,9 @@ const TOOLS: readonly { testId: string; name: string; dialog: string; section: L
     dialog: 'video-input-dialog',
     section: 'video-inputs',
   },
-  // Picture in Picture's panel (alpha.27, pipux10): its dialog is the panel's More choices….
-  { testId: 'pip-open', name: 'More choices…', dialog: 'pip-dialog', section: 'picture-in-picture' },
+  // No Picture in Picture: the top bar's alone in Pro Mode since the owner's look of 11 Dec 2026 ~18:27 ("remove picture
+  // in picture from right side. only keep on top."), its panel and More choices… gone with its tool (Tools › Picture in
+  // Picture… still opens its window, below).
   { testId: 'qr-code-open', name: 'QR code…', dialog: 'qr-dialog', section: 'qr-code' },
 ];
 
@@ -117,6 +118,7 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   await sheet.getByTestId('library-tab-media').click();
   await expect(rowOf.getByRole('button')).toHaveText(['Import…', 'New…']);
   for (const tool of TOOLS) await expect(win.getByTestId(tool.testId)).toHaveCount(0);
+  await expect(win.getByTestId('pip-open')).toHaveCount(0);
   await closeLibrary(win);
 
   // Each setup tool in its own section under LIVE (alpha.22; More tools' from alpha.20), after Lower Thirds and before
@@ -152,6 +154,9 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await expectNoSeriousA11yIssues(win, `${tool.name}'s selected section`, '[data-testid="live-rest"]');
   }
   await expectNoSeriousA11yIssues(win, 'the setup tools’ sections, open', '[data-testid="live-rest"]');
+  // Picture in Picture only on top: no tool, no section, no More choices….
+  await expect(win.getByTestId('tool-rail-picture-in-picture')).toHaveCount(0);
+  await expect(live.getByTestId('section-picture-in-picture')).toHaveCount(0);
 
   // The Tools menu, after View and before Window (Mac and Windows): the setup tools, then Lower Thirds, MIDI and OSC,
   // then Ready? (out of the top bar since alpha.27, the owner's review of 8 Dec, item 10; Pro Mode's, as it was).
@@ -208,5 +213,6 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   await expect.poll(async () => (await menus(app)).bar.includes('Tools')).toBe(false);
   for (const tool of TOOLS) await expect(win.getByTestId(tool.testId)).toHaveCount(0);
+  await expect(win.getByTestId('pip-open')).toHaveCount(0);
   await app.close();
 });

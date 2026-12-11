@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
-import { selectLiveTool } from './live-tools';
+import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
 
 /*
  * The sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features with
@@ -18,7 +18,14 @@ import { selectLiveTool } from './live-tools';
  * The sections in their order: each heading's words, its fold button's id, and what shows only while it is open (and
  * `also`, more of it held to the same).
  */
-const SECTIONS = [
+interface Section {
+  title: string;
+  id: ExpectedLiveTool;
+  shows: (s: Locator) => Locator;
+  also?: (s: Locator) => Locator;
+}
+
+const SECTIONS: readonly Section[] = [
   { title: 'Audio', id: 'audio', shows: (s: Locator) => s.getByTestId('music-panel') },
   { title: 'Stage screen', id: 'stage', shows: (s: Locator) => s.getByTestId('stage-preview') },
   {
@@ -31,13 +38,8 @@ const SECTIONS = [
   { title: 'Timers', id: 'timers', shows: (s: Locator) => s.getByTestId('open-calendar') },
   { title: 'Lower Thirds', id: 'lower-thirds', shows: (s: Locator) => s.getByTestId('lower-third-new') },
   { title: 'Video inputs', id: 'video-inputs', shows: (s: Locator) => s.getByTestId('add-video-input') },
-  {
-    title: 'Picture in Picture',
-    id: 'picture-in-picture',
-    shows: (s: Locator) => s.getByTestId('pip-open'),
-    // Its preview of the box (QA24-PIPPREVIEW-1): folded away and shown with the rest of the section.
-    also: (s: Locator) => s.getByTestId('pip-section-preview'),
-  },
+  // No Picture in Picture: the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
+  // from right side. only keep on top."), a28-ui-pip-window.spec.ts.
   { title: 'QR code', id: 'qr-code', shows: (s: Locator) => s.getByTestId('qr-code-open') },
   { title: 'MIDI controller', id: 'midi', shows: (s: Locator) => s.getByTestId('open-midi') },
   { title: 'OSC control', id: 'osc', shows: (s: Locator) => s.getByTestId('open-osc') },
@@ -57,7 +59,7 @@ async function expectAllFolded(live: Locator): Promise<void> {
   for (const s of SECTIONS) {
     await expect(toggleOf(live, s.id), `${s.title} starts closed`).toHaveAttribute('aria-expanded', 'false');
     await expect(s.shows(live), `${s.title}'s body is absent`).toHaveCount(0);
-    if ('also' in s) await expect(s.also(live), `${s.title}'s complete body is absent`).toHaveCount(0);
+    if (s.also) await expect(s.also(live), `${s.title}'s complete body is absent`).toHaveCount(0);
   }
 }
 
@@ -69,11 +71,11 @@ async function expectSelected(live: Locator, id: (typeof SECTIONS)[number]['id']
       await expect(live.getByTestId(`group-${s.id}-toggle`)).toHaveAttribute('aria-expanded', 'true');
       await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(1);
       await expect(s.shows(live), `${s.title} shows its real tool`).toBeVisible();
-      if ('also' in s) await expect(s.also(live), `${s.title} shows all of it`).toBeVisible();
+      if (s.also) await expect(s.also(live), `${s.title} shows all of it`).toBeVisible();
     } else {
       await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(0);
       await expect(s.shows(live), `${s.title}'s inactive body is absent`).toHaveCount(0);
-      if ('also' in s) await expect(s.also(live)).toHaveCount(0);
+      if (s.also) await expect(s.also(live)).toHaveCount(0);
     }
   }
 }
@@ -82,7 +84,7 @@ async function setMode(win: Page, mode: 'pro' | 'simple'): Promise<void> {
   await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
 }
 
-test('under LIVE: no More tools, eleven named tools in one toolbar, Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
+test('under LIVE: no More tools, ten named tools in one toolbar, Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -110,7 +112,9 @@ test('under LIVE: no More tools, eleven named tools in one toolbar, Pro starts c
   }
 
   // One Tab stop, complete Arrow traversal, Enter on every real tool. Space keeps Next in the show keymap.
-  await toggleOf(live, SECTIONS[0].id).focus();
+  const [firstSection] = SECTIONS;
+  if (!firstSection) throw new Error('No tools under LIVE');
+  await toggleOf(live, firstSection.id).focus();
   const reached: string[] = [];
   for (const [index, s] of SECTIONS.entries()) {
     const trigger = toggleOf(live, s.id);

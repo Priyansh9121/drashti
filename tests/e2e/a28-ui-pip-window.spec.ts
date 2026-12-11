@@ -126,6 +126,11 @@ test('the top bar opens Picture in Picture’s own window; Go live in Picture in
     // Nothing went to the operator window: no panel beside LIVE, no dialog over it.
     await expect(win.getByTestId('pip-panel')).toHaveCount(0);
     await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
+    // Only on top (the owner, 11 Dec 2026 ~18:27: "remove picture in picture from right side. only keep on top."; it
+    // replaced his "Keep both for 28"): no Picture in Picture among Pro Mode's tools, nor its panel.
+    await expect(win.getByRole('toolbar', { name: 'Tools', exact: true })).toBeVisible();
+    await expect(win.getByTestId('tool-rail-picture-in-picture')).toHaveCount(0);
+    await expect(win.getByTestId('tool-slot-picture-in-picture')).toHaveCount(0);
 
     // Off: said in words, with OFF; Go off cannot be pressed, nor Swap.
     await expect(p.state).toContainText(WORDS.off);

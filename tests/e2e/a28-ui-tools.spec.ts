@@ -7,8 +7,10 @@ import { sizeOperatorWindow } from './window-size';
 
 /*
  * The tools under LIVE are labelled (alpha.28 UI, Direction A; ui29 R2): each shows its name, not an icon alone, in two
- * columns below 1360 px wide and one from 1360 up, and an open tool's panel lies under them at the column's width (no
- * 40 px icon rail beside it).
+ * columns below 1360 px wide and one from 1360 up, and an open tool's panel lies right under its own button, across the
+ * column's width (no 40 px icon rail beside it). Until the owner's look at 11 Dec 2026 ~18:27 it lay under all of them
+ * ("opening audio, and all features are as it is, but then i realised audio tab opened underneath. why this logic?
+ * doesnt make sense."; his card answer: "Right under its button (Recommended)").
  */
 
 for (const size of [
@@ -33,11 +35,19 @@ for (const size of [
         });
       await expect.poll(layout).toEqual({ firstRow: size.columns, labelled: true });
       await audio.click();
+      // Right under Audio's own row (the owner, 11 Dec 2026), at the tools' own left edge (their grid's).
       const drawer = win.getByTestId('tool-drawer');
-      const [bar, body] = await Promise.all([tools.boundingBox(), drawer.boundingBox()]);
-      if (!bar || !body) throw new Error('No tools or drawer');
-      expect(body.y, 'the open tool lies under the tools').toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-      expect(Math.abs(body.x - bar.x), 'at the same left edge').toBeLessThanOrEqual(1);
+      const [grid, row, body] = await Promise.all([
+        win.getByTestId('tool-grid').boundingBox(),
+        audio.boundingBox(),
+        drawer.boundingBox(),
+      ]);
+      if (!grid || !row || !body) throw new Error('No tools or drawer');
+      expect(body.y, 'the open tool lies under its own button').toBeGreaterThanOrEqual(
+        row.y + row.height - 1,
+      );
+      expect(body.y, 'right under it').toBeLessThanOrEqual(row.y + row.height + 5);
+      expect(Math.abs(body.x - grid.x), 'at the same left edge').toBeLessThanOrEqual(1);
     } finally {
       await app.close();
     }
@@ -45,8 +55,9 @@ for (const size of [
 }
 
 /*
- * P4b (alpha.28 UI): the open tool tied to its panel. The panel stays under the grid and outside the toolbar (ARIA
- * allows only the toolbar's items inside it), so the open button draws the tie: a bar along its own bottom edge, inside
+ * P4b (alpha.28 UI): the open tool tied to its panel. The panel lies right under its button's row (the owner, 11 Dec
+ * 2026) and outside the toolbar (ARIA allows only the toolbar's items inside it), so the open button draws the tie: a
+ * bar along its own bottom edge, inside
  * its border, in the brand's gold since Signature 3 (alpha.28 P12, brand.ts: the look's accent where no gold holds;
  * Highlight in forced colours), and no closed button has one. Its aria-controls names
  * the panel, and the drawer keeps its named stop while LIVE stands.
@@ -108,17 +119,19 @@ for (const size of [
       for (const id of ids.filter((i) => i !== 'audio'))
         expect(await bars(win, id), `${id}: closed, no bar`).toEqual([]);
 
-      // The panel its aria-controls names: there, shown, under the grid and outside the toolbar.
+      // The panel its aria-controls names: there, shown, right under its button's row and outside the toolbar.
       const panelId = await audio.getAttribute('aria-controls');
       expect(panelId).toBeTruthy();
       const where = await win.evaluate((id) => {
         const panel = document.getElementById(id);
         const bar = document.querySelector('[role="toolbar"][aria-label="Tools"]');
-        if (!panel || !bar) return null;
+        const button = document.querySelector('[data-testid="tool-rail-audio"]');
+        if (!panel || !bar || !button) return null;
+        const gap = panel.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
         return {
           outside: !bar.contains(panel),
           shown: !panel.hidden && panel.getBoundingClientRect().height > 0,
-          under: panel.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom - 1,
+          under: gap >= -0.5 && gap <= 5,
         };
       }, panelId ?? '');
       expect(where).toEqual({ outside: true, shown: true, under: true });
@@ -274,6 +287,129 @@ for (const size of [
       await expect(region).toHaveText('Timers: 1 running');
       await expect(region).toHaveAttribute('role', 'status');
       expect(await region.evaluate((r) => r.closest('[role="toolbar"]') === null)).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+/*
+ * A tool's panel opens right under its own button (the owner, 11 Dec 2026 ~18:27: "opening audio, and all features are
+ * as it is, but then i realised audio tab opened underneath. why this logic? doesnt make sense."; his card answer:
+ * "Right under its button (Recommended): Audio's panel opens directly below the Audio button and the buttons under it
+ * move down. One open at a time; click again to close."). Two a row, the panel spans both columns under its button's
+ * row; the buttons after that row move down under it. The opened panel is scrolled into view with its button.
+ */
+
+/** Each tool's button box, by row (tops within a pixel), the open panel's box, and the box it scrolls in. */
+const accordion = (win: Page) =>
+  win.evaluate(() => {
+    const bar = document.querySelector('[role="toolbar"][aria-label="Tools"]');
+    if (!bar) throw new Error('No Tools grid');
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { id: '', top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+    };
+    const buttons = [...bar.querySelectorAll<HTMLElement>('button[data-testid^="tool-rail-"]')].map((b) => ({
+      ...box(b),
+      id: (b.dataset['testid'] ?? '').replace('tool-rail-', ''),
+      open: b.getAttribute('aria-expanded') === 'true',
+      controls: b.getAttribute('aria-controls'),
+    }));
+    const shown = [...document.querySelectorAll<HTMLElement>('[data-tool-slot]:not([hidden])')];
+    const panel = shown[0]
+      ? { ...box(shown[0]), id: shown[0].id, tool: shown[0].dataset['toolSlot'] ?? '' }
+      : null;
+    let scroller: HTMLElement | null = shown[0]?.parentElement ?? null;
+    while (scroller) {
+      const style = getComputedStyle(scroller);
+      if (/(auto|scroll)/u.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight) break;
+      scroller = scroller.parentElement;
+    }
+    const s = scroller?.getBoundingClientRect();
+    const view =
+      s && scroller
+        ? { top: s.top + scroller.clientTop, bottom: s.top + scroller.clientTop + scroller.clientHeight }
+        : { top: 0, bottom: window.innerHeight };
+    return { buttons, panels: shown.length, panel, view };
+  });
+
+for (const size of [
+  { width: 1280, height: 720, columns: 2 },
+  { width: 1512, height: 982, columns: 1 },
+  // CI's window: the live column's width there says how many a row (ToolRail.tsx), so the count is read, not pinned.
+  { width: 1024, height: 645, columns: null },
+]) {
+  test(`a tool's panel opens right under its own button, one at a time, at ${String(size.width)} × ${String(size.height)}`, async () => {
+    test.setTimeout(150_000);
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, size);
+      await win.evaluate(() => document.fonts.ready.then(() => undefined));
+      for (const id of ['audio', 'timers', 'lower-thirds', 'osc']) {
+        const trigger = win.getByTestId(`tool-rail-${id}`);
+        await trigger.click();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await expect(trigger, `${id}: the focus stays on its button`).toBeFocused();
+        await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
+        await expect.poll(async () => (await accordion(win)).panel?.tool, `${id}: its panel shown`).toBe(id);
+        // Settled: two reads alike.
+        let now = JSON.stringify(await accordion(win));
+        await expect
+          .poll(async () => {
+            const last = now;
+            now = JSON.stringify(await accordion(win));
+            return now === last;
+          })
+          .toBe(true);
+        const got = JSON.parse(now) as Awaited<ReturnType<typeof accordion>>;
+        const panel = got.panel;
+        if (!panel) throw new Error(`${id}: no panel`);
+        const own = got.buttons.find((b) => b.id === id);
+        if (!own) throw new Error(`${id}: no button`);
+        // One open at a time: its button alone says so, and names this panel.
+        expect(got.buttons.filter((b) => b.open).map((b) => b.id)).toEqual([id]);
+        expect(own.controls).toBe(panel.id);
+        const rowTops = [...new Set(got.buttons.map((b) => Math.round(b.top)))];
+        const firstTop = got.buttons[0]?.top ?? Number.NaN;
+        const perRow = got.buttons.filter((b) => Math.abs(b.top - firstTop) < 1).length;
+        if (size.columns === null) expect([1, 2], 'one or two a row').toContain(perRow);
+        else expect(perRow, `${String(size.columns)} a row`).toBe(size.columns);
+        expect(rowTops.length).toBeGreaterThan(1);
+        const ownRow = got.buttons.filter((b) => Math.abs(b.top - own.top) < 1);
+        // Right under its button's row: the grid's 4 px gap, across the whole row (both columns two a row).
+        expect(panel.top - own.bottom, `${id}: right under its button`).toBeGreaterThanOrEqual(3);
+        expect(panel.top - own.bottom, `${id}: right under its button`).toBeLessThanOrEqual(5);
+        expect(panel.left, `${id}: from the row's left`).toBeLessThanOrEqual(
+          Math.min(...ownRow.map((b) => b.left)) + 0.5,
+        );
+        expect(panel.right, `${id}: to the row's right`).toBeGreaterThanOrEqual(
+          Math.max(...ownRow.map((b) => b.right)) - 0.5,
+        );
+        // Its row and those before above it, every button after its row moved down under it.
+        for (const b of got.buttons) {
+          if (b.top <= own.top + 0.5)
+            expect(b.bottom, `${b.id} above ${id}'s panel`).toBeLessThanOrEqual(panel.top + 0.5);
+          else expect(b.top, `${b.id} under ${id}'s panel`).toBeGreaterThanOrEqual(panel.bottom - 0.5);
+        }
+        // Scrolled into view with its button: the button whole, and the panel's top; all of it where the room allows.
+        expect(own.top, `${id}: its button in view`).toBeGreaterThanOrEqual(got.view.top - 0.5);
+        expect(own.bottom, `${id}: its button in view`).toBeLessThanOrEqual(got.view.bottom + 0.5);
+        expect(panel.top, `${id}: its panel's top in view`).toBeLessThan(got.view.bottom - 24);
+        if (panel.bottom - own.top <= got.view.bottom - got.view.top)
+          expect(panel.bottom, `${id}: all of its panel in view`).toBeLessThanOrEqual(got.view.bottom + 0.5);
+      }
+      // Pressed again, the open one closes: no panel, the line back under the last row.
+      const osc = win.getByTestId('tool-rail-osc');
+      await osc.click();
+      await expect(osc).toHaveAttribute('aria-expanded', 'false');
+      await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+      const line = await win.getByTestId('tool-drawer-empty').boundingBox();
+      const last = await osc.boundingBox();
+      if (!line || !last) throw new Error('No line or OSC');
+      expect(line.y, 'the line under the last row').toBeGreaterThanOrEqual(last.y + last.height);
     } finally {
       await app.close();
     }

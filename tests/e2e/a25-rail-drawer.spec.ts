@@ -15,7 +15,8 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 
 // Current-product red: these assertions target the production operator window, never an injected fixture UI.
-test('Pro has eleven real tools beside LIVE with one dock body or a separate native window after every switch', async () => {
+// Ten since Picture in Picture became the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture from right side. only keep on top.").
+test('Pro has ten real tools beside LIVE with one dock body or a separate native window after every switch', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -59,9 +60,9 @@ for (const motion of ['calm', 'lively'] as const)
       // The inert pop/dialog/other-fold nodes are ownership negative controls, not native popup-animation evidence.
       const race = await win.evaluate(() => {
         const header = document.querySelector<HTMLButtonElement>('[data-testid="group-video-inputs-toggle"]');
-        const next = document.querySelector<HTMLButtonElement>(
-          '[data-testid="tool-rail-picture-in-picture"]',
-        );
+        // The tool after Video inputs: QR code since Picture in Picture became the top bar's alone in Pro Mode (the
+        // owner, 11 Dec 2026: "only keep on top"), a panel root as Picture in Picture's was.
+        const next = document.querySelector<HTMLButtonElement>('[data-testid="tool-rail-qr-code"]');
         if (!header || !next) throw new Error('Both production controls are required for the race');
         const unrelated = ['pop', 'dialog', 'fold'].map((kind) => {
           const node = document.createElement('div');
@@ -98,7 +99,7 @@ for (const motion of ['calm', 'lively'] as const)
       expect(race.aliveBeforeNavigation).toBe(true);
       expect(race.ownedRemaining).toBe(0);
       expect(race.unrelatedPreserved).toEqual([true, true, true]);
-      await selectLiveTool(win, 'picture-in-picture');
+      await selectLiveTool(win, 'qr-code');
       for (const id of ['show-next', 'show-back']) {
         const control = win.getByTestId(id);
         await expect(control).toBeInViewport({ ratio: 1 });

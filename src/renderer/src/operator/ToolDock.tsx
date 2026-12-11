@@ -18,6 +18,7 @@ import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
 import { toolDockStore } from './tool-dock-store';
 import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
+import { revealOpenTool, TOOL_PANEL_ROW } from './tool-accordion';
 
 type NavigationListener = (reason: ToolNavigationBoundary) => void;
 
@@ -86,6 +87,34 @@ export function ToolDock({
   // a-drawerfocus): this asks nothing of the page, so the stop is there whenever it can scroll.
   const drawerName = drawerStopName(standing, selected);
   const chosen = useSimpleFeatures((s) => s.chosen);
+  // A tool opened in this mode comes into view with its button, its panel right under it (the owner, 11 Dec 2026:
+  // "Right under its button"; tool-accordion.ts): now, in the next frame (LIVE may stand or give way as it opens, and
+  // what scrolls with it), and once its opening motion ends. A mode's change opens nothing to bring into view.
+  const shown = useRef({ mode: state.mode, selected });
+  useLayoutEffect(() => {
+    const last = shown.current;
+    shown.current = { mode: state.mode, selected };
+    if (selected === null || last.mode !== state.mode || last.selected === selected) return;
+    const button = triggers.current.get(selected);
+    const panel = slots.current.get(selected);
+    if (!button || !panel) return;
+    let live = true;
+    const reveal = () => {
+      const now = controller.getSnapshot().state;
+      if (live && now.selected[now.mode] === selected && button.isConnected && !panel.hidden)
+        revealOpenTool(button, panel);
+    };
+    reveal();
+    const frame = requestAnimationFrame(reveal);
+    const motions = panel
+      .getAnimations({ subtree: true })
+      .filter((motion) => motion.effect?.getComputedTiming().iterations !== Infinity);
+    if (motions.length > 0) void Promise.allSettled(motions.map((motion) => motion.finished)).then(reveal);
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [controller, selected, state.mode]);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
   const registerNavigation = useCallback(
@@ -207,7 +236,8 @@ export function ToolDock({
       className={`group/dock flex min-w-0 flex-col ${standing ? 'h-full min-h-0' : ''}`}
     >
       <ToolStatusRegion eligible={eligible} statuses={statuses} />
-      {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools above, the open one's panel under them, scrolling as one
+      {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools, the open one's panel right under its button (the owner,
+          11 Dec 2026; tool-accordion.ts), scrolling as one
           box while LIVE stands: the grid of named tools is too tall to stay fixed above a panel that scrolls alone (it
           left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). Below
           700 px tall at first (alpha.28, ui29 P4e), and up to 740 since the owner's "Yes, up to 740" (11 Dec 2026), it
@@ -222,47 +252,55 @@ export function ToolDock({
         tabIndex={drawerName === null ? undefined : 0}
         className={`flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`}
       >
-        <ToolRail
-          eligible={eligible}
-          selected={selected}
-          statuses={statuses}
-          roving={state.roving[state.mode]}
-          bodyId={bodyId}
-          onFocusTool={controller.focus}
-          onSelect={(id) => {
-            if (openWindow?.(id)) controller.request(null, 'rail');
-            else controller.request(id, 'rail', true);
-          }}
-          registerTrigger={(id, node) => {
-            if (node) triggers.current.set(id, node);
-            else triggers.current.delete(id);
-          }}
-        />
-        <div data-testid="tool-drawer" className="min-w-0 flex-1">
-          {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
-            eligible.includes(id) ? (
-              <ToolSlot
-                key={id}
-                id={id}
-                bodyId={bodyId(id)}
-                snapshot={snapshot}
-                controller={controller}
-                registerNavigation={registerNavigation}
-                registerSlot={registerSlot}
-                rememberPortal={rememberPortal}
-              >
-                {child}
-              </ToolSlot>
-            ) : null,
-          )}
-          {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review of 8
-              Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes it.
-              Just under the tools (alpha.28, a27-drawer-line). */}
-          {selected === null && (
-            <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
-              Choose a tool above.
-            </p>
-          )}
+        {/* The tools' box (alpha.28, a28-e2e-base): two a row only where every name keeps its words beside its status
+            mark, as ToolRail.tsx says; its grid holds the drawer too (tool-accordion.ts). */}
+        <div className="@container/tools shrink-0">
+          <ToolRail
+            eligible={eligible}
+            selected={selected}
+            statuses={statuses}
+            roving={state.roving[state.mode]}
+            bodyId={bodyId}
+            onFocusTool={controller.focus}
+            onSelect={(id) => {
+              if (openWindow?.(id)) controller.request(null, 'rail');
+              else controller.request(id, 'rail', true);
+            }}
+            registerTrigger={(id, node) => {
+              if (node) triggers.current.set(id, node);
+              else triggers.current.delete(id);
+            }}
+            drawer={
+              // In the tools' grid, in the row right under the open tool's button (tool-accordion.ts), across the grid's
+              // whole width (-mx-3 undoes its padding, as when the drawer lay under the grid).
+              <div data-testid="tool-drawer" className={`-mx-3 min-w-0 ${TOOL_PANEL_ROW}`}>
+                {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
+                  eligible.includes(id) ? (
+                    <ToolSlot
+                      key={id}
+                      id={id}
+                      bodyId={bodyId(id)}
+                      snapshot={snapshot}
+                      controller={controller}
+                      registerNavigation={registerNavigation}
+                      registerSlot={registerSlot}
+                      rememberPortal={rememberPortal}
+                    >
+                      {child}
+                    </ToolSlot>
+                  ) : null,
+                )}
+                {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review
+                    of 8 Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes
+                    it. Just under the tools (alpha.28, a27-drawer-line): the grid's row after the last. */}
+                {selected === null && (
+                  <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
+                    Choose a tool above.
+                  </p>
+                )}
+              </div>
+            }
+          />
         </div>
       </div>
     </div>

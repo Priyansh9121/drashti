@@ -17,6 +17,13 @@ export const TOOL_IDS = [
 ] as const;
 
 export type ToolId = (typeof TOOL_IDS)[number];
+
+/**
+ * Pro Mode's tools: every one but Picture in Picture, which is the top bar's alone there (the owner, 11 Dec 2026 ~18:27:
+ * "remove picture in picture from right side. only keep on top."; it replaced his "Keep both for 28"). Its own window
+ * (pip/PipWindow.tsx) does all its panel did. Simple Mode's chosen Picture in Picture keeps its section.
+ */
+export const PRO_TOOL_IDS: readonly ToolId[] = TOOL_IDS.filter((id) => id !== 'picture-in-picture');
 export type ToolDockMode = 'pro' | 'simple';
 export type RovingToolKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
 
@@ -68,7 +75,7 @@ export function initialToolDockState(
 
 /** Reuse saved-choice normalization, including Sabha flow's share of the existing three-feature limit. */
 export function eligibleToolIds(state: ToolDockState, mode = state.mode): readonly ToolId[] {
-  if (mode === 'pro') return TOOL_IDS;
+  if (mode === 'pro') return PRO_TOOL_IDS;
   return TOOL_IDS.filter((id) => id === 'audio' || state.chosen.some((feature) => feature === id));
 }
 
