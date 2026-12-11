@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GOLD_BAR,
+  GOLD_EDGE,
+  GOLD_LINE_BG,
+  GOLD_LINE_BORDER,
+  GOLD_SIGN,
+  GOLD_TICK,
   LIVE_CORNERS,
   LIVE_CORNERS_BOX,
   liveCornerClass,
@@ -107,5 +113,33 @@ describe('Next’s flame and Up next’s dot (alpha.28, Signature 3)', () => {
     expect(nb).toMatch(
       /<span className=\{UP_NEXT_DOT\} data-testid="up-next-dot" \/>\s*<span className="font-semibold tracking-wide text-faint uppercase">Up next<\/span>/u,
     );
+  });
+});
+
+describe('the brand’s gold (alpha.28, Signature 3)', () => {
+  it('ticks, the open tool’s bar, the wallpaper’s edge and ✓, and the hairlines take brand.ts’s colours', () => {
+    expect(GOLD_TICK).toBe('shadow-[inset_3px_0_0_var(--brand-gold)]');
+    expect(classes(GOLD_BAR)).toEqual(['bg-(--brand-gold)', 'forced-colors:bg-[Highlight]']);
+    expect(GOLD_EDGE).toBe('border-(--brand-gold)');
+    expect(classes(GOLD_SIGN)).toEqual(['bg-(--brand-gold)', 'text-(--brand-gold-on)']);
+    expect(GOLD_LINE_BG).toBe('bg-(--brand-gold-line)');
+    expect(GOLD_LINE_BORDER).toBe('border-(--brand-gold-line)');
+  });
+
+  it('are drawn on the chosen playlist, the open tool, the chosen wallpaper, the groups and the status bar', () => {
+    expect(source('playlists/PlaylistPanel.tsx')).toContain('selectedNodeId === node.id && GOLD_TICK,');
+    const rail = source('operator/ToolRail.tsx');
+    expect(rail).toContain('${GOLD_BAR}');
+    expect(rail).not.toContain('bg-accent forced-colors:bg-[Highlight]');
+    const wall = source('wallpapers/WallpapersPanel.tsx');
+    expect(wall).toContain("cx(GOLD_EDGE, 'bg-panel-3')");
+    expect(wall).toContain('GOLD_SIGN,');
+    expect(wall).not.toContain('bg-accent text-white');
+    expect(source('playlists/OpenPlaylist.tsx')).toContain(
+      `<span aria-hidden="true" data-group-line="" className={cx('h-px min-w-4 flex-1', GOLD_LINE_BG)} />`,
+    );
+    const bar = source('operator/StatusBar.tsx');
+    expect(bar).toContain('GOLD_LINE_BORDER,');
+    expect(bar).not.toContain('border-t border-line bg-ink');
   });
 });

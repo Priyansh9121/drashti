@@ -8,6 +8,7 @@ import { nextRovingTool } from './tool-dock-state';
 import type { ToolDockStatus } from './tool-dock-status';
 import { TOOL_BY_ID } from './live-tools';
 import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
+import { GOLD_BAR } from '../ui/signature';
 
 /*
  * The Tools under LIVE (alpha.28, Direction A, ui29 P4): named buttons in a grid, 2 a row below 1360 px wide and 1 a
@@ -142,7 +143,8 @@ export function ToolRail({
                 <span
                   aria-hidden="true"
                   data-tool-open-bar=""
-                  className="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-accent forced-colors:bg-[Highlight]"
+                  // In the brand's gold (alpha.28, P12 Signature 3: brand.ts), the look's accent where no gold holds.
+                  className={`pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
                 />
               )}
             </Button>

@@ -44,6 +44,7 @@ import { CaptionsWarning } from '../captions/CaptionsWarning';
 import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
 import { focusDisplay } from '../screens/screens-store';
 import { ScreensSaidNotice } from '../screens/ScreensSaid';
+import { GOLD_LINE_BORDER } from '../ui/signature';
 
 /*
  * The status bar along the very bottom: the screens connected, where the
@@ -335,7 +336,11 @@ export function StatusBar({
   return (
     <>
       <footer
-        className="flex h-7 shrink-0 items-center gap-3 border-t border-line bg-ink px-2 text-xs text-muted max-[1280px]:gap-2"
+        // Its top edge a gold hairline (alpha.28, P12 Signature 3: brand.ts), the look's own line where no gold holds.
+        className={cx(
+          'flex h-7 shrink-0 items-center gap-3 border-t bg-ink px-2 text-xs text-muted max-[1280px]:gap-2',
+          GOLD_LINE_BORDER,
+        )}
         aria-label="Status"
       >
         {/* Fixed slots reserve the compact budget before any warning arrives. Their words collapse within the

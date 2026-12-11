@@ -5,6 +5,7 @@ import type { PlaylistNode } from '../../../shared/playlists';
 import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { GOLD_TICK } from '../ui/signature';
 import {
   BookTemplate,
   ChevronDown,
@@ -503,6 +504,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       // owner's 10 Dec answer, alpha.28: its name has the whole row; CHOSEN_SHOWN_ROOM).
                       node.kind !== 'repeat' &&
                         cx(MORE_ROOM, FORCED_END_GAP.other, selectedNodeId === node.id && CHOSEN_SHOWN_ROOM),
+                      // The chosen playlist's gold tick (alpha.28, P12 Signature 3: brand, never a signal).
+                      selectedNodeId === node.id && GOLD_TICK,
                     )}
                   >
                     <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">

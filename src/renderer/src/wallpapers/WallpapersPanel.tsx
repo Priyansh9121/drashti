@@ -35,6 +35,7 @@ import {
   watchWallpapers,
 } from './wallpaper-store';
 import { addWhenEndsToMenu } from './when-ends';
+import { GOLD_EDGE, GOLD_SIGN } from '../ui/signature';
 
 /*
  * The wallpapers (Session 55, Part 6), in the Playlists panel itself: under the playlists (and the open folder
@@ -118,7 +119,8 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
           over
             ? 'border-accent bg-panel-3'
             : chosen
-              ? 'border-accent bg-panel-3'
+              ? // Its edge in the brand's gold (alpha.28, P12 Signature 3: brand.ts), its ✓ on gold below.
+                cx(GOLD_EDGE, 'bg-panel-3')
               : 'border-transparent hover:bg-panel-2',
         )}
         onClick={() => void chooseWallpaper(chosen ? null : wallpaper.id)}
@@ -172,7 +174,10 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
           {chosen && (
             <span
               data-testid="wallpaper-chosen"
-              className="absolute top-px left-px flex size-3 items-center justify-center rounded-full bg-accent text-white @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4"
+              className={cx(
+                'absolute top-px left-px flex size-3 items-center justify-center rounded-full @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4',
+                GOLD_SIGN,
+              )}
               aria-hidden="true"
             >
               <Check size={11} strokeWidth={3} className="size-2 @[15rem]/wallpaper-list:size-[11px]" />

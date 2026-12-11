@@ -52,3 +52,17 @@ export const NEXT_FLAME_UNDER =
 /** Up next's bhagwa dot, before its words (6 px, the NEXT row's colour: `next`, 3:1 on every surface). */
 export const UP_NEXT_DOT =
   'mr-1.5 inline-block size-1.5 rounded-full bg-next align-middle forced-colors:hidden';
+
+/** The brand's gold tick (brand.ts) on a chosen row: 3 px along its start, inside it (a shadow takes no room). */
+export const GOLD_TICK = 'shadow-[inset_3px_0_0_var(--brand-gold)]';
+
+/** The open tool's bar in the brand's gold (alpha.28 P4b's tie, the accent until Signature 3). */
+export const GOLD_BAR = 'bg-(--brand-gold) forced-colors:bg-[Highlight]';
+
+/** The chosen wallpaper: its edge in gold, its ✓ on gold in the sign's colour that reads there. */
+export const GOLD_EDGE = 'border-(--brand-gold)';
+export const GOLD_SIGN = 'bg-(--brand-gold) text-(--brand-gold-on)';
+
+/** A gold hairline (brand.ts, see-through): a group's line in the running order, the status bar's top edge. */
+export const GOLD_LINE_BG = 'bg-(--brand-gold-line)';
+export const GOLD_LINE_BORDER = 'border-(--brand-gold-line)';

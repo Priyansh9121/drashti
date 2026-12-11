@@ -465,10 +465,16 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
     expect(root).toMatch(new RegExp(`--wordmark-rule:\\s*${black.rule};`, 'u'));
   });
 
-  it('app.css’s :root holds Black’s flame for Next (alpha.28, Signature 3: flame.ts): what a window shows before its appearance is set', () => {
+  it('app.css’s :root holds Black’s brand gold and Next’s flame (alpha.28, Signature 3: brand.ts, flame.ts): what a window shows before its appearance is set', () => {
     const root = block(/^:root\s*\{/mu);
     const vars = appearanceVars(BLACK);
-    for (const name of ['--next-flame', '--next-flame-under'])
+    for (const name of [
+      '--brand-gold',
+      '--brand-gold-on',
+      '--brand-gold-line',
+      '--next-flame',
+      '--next-flame-under',
+    ])
       expect(root, name).toMatch(new RegExp(`${name}:\\s*${vars[name] ?? ''};`, 'u'));
   });
 

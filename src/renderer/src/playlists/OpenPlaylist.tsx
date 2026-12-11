@@ -137,6 +137,7 @@ import {
   templateOpen,
   usePlaylists,
 } from './playlist-store';
+import { GOLD_LINE_BG } from '../ui/signature';
 
 /*
  * The open playlist in the centre of the operator window (Session 26a; it
@@ -301,10 +302,13 @@ export function ItemBody({
           data-label
           title={item.label}
           // A name the operator typed, perhaps in Gujarati or Hindi: as typed, never capitals or spaced letters.
-          className="min-w-0 flex-1 truncate text-xs font-bold text-muted"
+          className="min-w-0 truncate text-xs font-bold text-muted"
         >
           {item.label}
         </span>
+        {/* The group's gold hairline to the row's end (alpha.28, P12 Signature 3: brand.ts), the look's own line where
+            no gold holds: it only divides, so it is drawn, never read. */}
+        <span aria-hidden="true" data-group-line="" className={cx('h-px min-w-4 flex-1', GOLD_LINE_BG)} />
       </span>
     );
   const name = item.kind === 'presentation' ? (item.presentationName ?? item.label) : item.label;
