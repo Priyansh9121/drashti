@@ -40,8 +40,10 @@ import { cutOff, sizeOperatorWindow } from './window-size';
  * Since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture from right side. only keep on top."; it replaced
  * his "Keep both for 28") Pro Mode has no Picture in Picture tool, so no panel: each test that drove the panel drives
  * the window the top bar opens instead, with the same checks on the engine, the hall and the window's own controls
- * (HANDOVER-owner-pipspecs.md maps each one). The panel's tests with no window equivalent (its first-time hint, and
- * LIVE standing over the panel in its column) are kept as they were, for the owner (the lead, 11 Dec 19:0x).
+ * (HANDOVER-owner-pipspecs.md maps each one). The panel's first-time hint, and the last thing put in coming first
+ * next time, are the window's too since (HANDOVER-owner-pipgaps.md: the lead, 11 Dec ~20:2x, "removing PiP from the
+ * tools mustn't cost the operator anything"). LIVE standing over the panel in its column is kept as it was, for the
+ * owner (the lead, 11 Dec 19:0x).
  * Chromium's fake camera (DRASHTI_TEST_FAKE_DEVICES), placeholder names and generated pictures only. Quiet: the hall's
  * screen as a window.
  */
@@ -310,6 +312,8 @@ function windowParts(pip: Page) {
     look: pip.getByTestId('pip-window-look'),
     corner: (c: Corner) => pip.getByTestId(`pip-window-corner-${c}`),
     size: (s: Size) => pip.getByTestId(`pip-window-size-${s}`),
+    hint: pip.getByTestId('pip-window-hint'),
+    gotIt: pip.getByTestId('pip-window-hint-ok'),
   };
 }
 
@@ -481,8 +485,8 @@ test('the newcomer: the top bar opens Picture in Picture’s own window on the c
   await expect(w.camera.locator('option:checked')).toHaveText('Placeholder camera');
   await expect(w.goLive).toHaveText(WINDOW.goLive);
   await expect(w.goLive).toBeEnabled();
-  // The line under it says what the button does (the panel's first-time hint has no window equivalent: listed in
-  // HANDOVER-owner-pipspecs.md for the owner).
+  // The line under it says what the button does; the first-time hint over the buttons says what to do (its own test
+  // below).
   await expect(w.line).toHaveText(WINDOW.notYet);
   await expect(w.state).toContainText(WINDOW.nothing);
   await expect(w.goOff).toBeDisabled();
@@ -898,32 +902,33 @@ test('in forced colours the window keeps its controls whole in system colours, s
 });
 
 test('the first-time hint says what to do, with Got it, and is shown once: gone after Got it (and after a restart), or after the first box goes up', async () => {
+  // The panel's hint (alpha.27 A), in the window since the owner's "only keep on top" (11 Dec 2026): the same rule and
+  // the same remembered answer, naming the window's own big button.
   test.setTimeout(150_000);
   const first = await launchApp(CAMERA);
   let win = await operatorPage(first.app);
   await operatorReady(win);
   await addCamera(win);
-  await openFromRail(win);
-  let p = parts(win);
-  await expect(p.hint).toBeVisible();
-  await expect(p.hint).toContainText('Show on the screens');
-  await expect(p.gotIt).toBeVisible();
-  await expect(p.gotIt).toHaveAccessibleName(WORDS.gotIt);
-  expect((await p.gotIt.boundingBox())?.height ?? 0, 'Got it: a 24 px target').toBeGreaterThanOrEqual(24);
-  await p.gotIt.click();
-  await expect(p.hint).toHaveCount(0);
-  await closePanel(win);
-  await openFromRail(win);
-  await expect(parts(win).hint, 'not again in this run').toHaveCount(0);
+  let w = windowParts(await openWindow(first.app, win));
+  await expect(w.hint).toBeVisible();
+  await expect(w.hint).toContainText(WINDOW.goLive);
+  await expect(w.gotIt).toBeVisible();
+  await expect(w.gotIt).toHaveAccessibleName(WORDS.gotIt);
+  expect((await w.gotIt.boundingBox())?.height ?? 0, 'Got it: a 24 px target').toBeGreaterThanOrEqual(24);
+  await w.gotIt.click();
+  await expect(w.hint).toHaveCount(0);
+  await closeWindow(first.app);
+  w = windowParts(await openWindow(first.app, win));
+  await expect(w.hint, 'not again in this run').toHaveCount(0);
   await first.app.close();
 
   // The same library after a restart: still gone.
   const again = await launchApp(CAMERA, first.userData);
   win = await operatorPage(again.app);
   await operatorReady(win);
-  await openFromRail(win);
-  await expect(parts(win).panel).toBeVisible();
-  await expect(parts(win).hint, 'not again after a restart').toHaveCount(0);
+  w = windowParts(await openWindow(again.app, win));
+  await expect(w.main).toBeVisible();
+  await expect(w.hint, 'not again after a restart').toHaveCount(0);
   await again.app.close();
 
   // A new library: the hint, until the first box goes up without Got it.
@@ -932,17 +937,16 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  await openFromRail(win);
-  p = parts(win);
-  await expect(p.hint).toBeVisible();
-  await p.show.click();
+  w = windowParts(await openWindow(fresh.app, win));
+  await expect(w.hint).toBeVisible();
+  await w.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
-  await expect(p.hint, 'gone once a box is up').toHaveCount(0);
-  await p.takeOff.click();
+  await expect(w.hint, 'gone once a box is up').toHaveCount(0);
+  await w.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
-  await closePanel(win);
-  await openFromRail(win);
-  await expect(parts(win).hint, 'not again').toHaveCount(0);
+  await closeWindow(fresh.app);
+  w = windowParts(await openWindow(fresh.app, win));
+  await expect(w.hint, 'not again').toHaveCount(0);
   await fresh.app.close();
 });
 

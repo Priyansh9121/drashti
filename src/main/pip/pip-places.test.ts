@@ -92,4 +92,36 @@ describe('the picture-in-picture box’s remembered place', () => {
     expect(places.place()).toEqual(CORNER);
     expect(written.map((w) => w.value)).toEqual([DRAGGED, CORNER]);
   });
+
+  it('remembers the kind last put in while Drashti runs (the window starts on it next time), never in the library', () => {
+    const { places, written } = setup();
+    const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 1000, undefined, {
+      pipPlace: () => places.place(),
+      videoInput: (inputId) =>
+        inputId === 'camera' ? { id: 'camera', name: 'Placeholder camera', device: 'fake', fit: 'fit' } : null,
+    });
+    engine.onChange((state) => {
+      places.follow(state);
+    });
+    expect(places.lastKind(), 'nothing put in yet').toBeNull();
+    expect(engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }).ok).toBe(true);
+    expect(places.lastKind()).toBe('slides');
+    // Moved, swapped and taken off: still the slides, the last thing put in.
+    engine.dispatch({ type: 'placePip', place: DRAGGED });
+    engine.dispatch({ type: 'swapPip' });
+    engine.dispatch({ type: 'hidePip' });
+    expect(places.lastKind()).toBe('slides');
+    // Put this in instead: the camera in the box up.
+    expect(engine.dispatch({ type: 'showPip', source: { kind: 'input', inputId: 'camera' } }).ok).toBe(true);
+    expect(places.lastKind()).toBe('input');
+    engine.dispatch({ type: 'hidePip' });
+    expect(engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }).ok).toBe(true);
+    expect(places.lastKind()).toBe('slides');
+    // A refused showPip (a camera no longer in the list) changes nothing.
+    expect(engine.dispatch({ type: 'showPip', source: { kind: 'input', inputId: 'gone' } }).ok).toBe(false);
+    expect(places.lastKind()).toBe('slides');
+    // Only the place is kept in the library: a new start has no last kind.
+    expect(written.every((w) => w.name === PIP_PLACE_SETTING)).toBe(true);
+    expect(new PipPlaces({ settings: setup().settings }).lastKind()).toBeNull();
+  });
 });

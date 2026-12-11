@@ -38,6 +38,11 @@ export class OperatorToolWindows {
       workArea(): Rectangle;
       background(): string;
       track(win: BrowserWindow): void;
+      /**
+       * The kind last put in Picture in Picture's box while Drashti runs (main/pip/pip-places.ts lastKind): its window
+       * opens on it, told in its page's address, as Messages and Timers are told which.
+       */
+      pipLast?: () => 'input' | 'media' | 'slides' | null;
     },
   ) {}
 

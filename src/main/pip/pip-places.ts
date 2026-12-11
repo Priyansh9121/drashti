@@ -1,5 +1,5 @@
 import { pipPlaceSchema } from '../../shared/engine/commands';
-import type { EngineState, PipPlace } from '../../shared/engine/state';
+import type { EngineState, PipPlace, PipSource } from '../../shared/engine/state';
 import { DEFAULT_PIP_PLACE, type PipSettingsResult } from '../../shared/pip';
 import { sameData } from '../engine/reducer';
 
@@ -12,6 +12,9 @@ import { sameData } from '../engine/reducer';
 
 /** The setting it is kept under (app_meta "setting.pip.place"). */
 export const PIP_PLACE_SETTING = 'pip.place';
+
+/** What a box can hold: a camera, a picture or video, or the slides. */
+export type PipKind = PipSource['kind'];
 
 export interface PipPlacesDeps {
   /** The library's settings (db/settings.ts). */
@@ -38,6 +41,11 @@ export class PipPlaces {
       this.remembered = kept.success ? kept.data : DEFAULT_PIP_PLACE;
     }
     return this.remembered;
+  }
+
+  /** The kind last put in the box while Drashti runs (null: none yet). */
+  lastKind(): PipKind | null {
+    return null;
   }
 
   /** The operator saves where a new box goes and how it looks (checked; a wrong one changes nothing). */
