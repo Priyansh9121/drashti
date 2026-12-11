@@ -6,7 +6,7 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
 /*
  * A Remote phone's Chat tab with the on-screen keyboard up (owner, 11 Dec 2026, alpha.28, on his iPhone: "when
  * connected a remote device, i cant type name in chat to start"). Some browsers make the page shorter under the
- * keyboard (an app's own browser, Samsung Internet, Firefox on Android): an upright phone's page about 330 px high,
+ * keyboard (some apps' own browsers, older Android browsers): an upright phone's page about 330 px high,
  * which the Remote took for a phone held sideways and laid out again under the finger, so the name field, its words
  * and the keyboard went at each try. Here the keyboard is the page made that short while a field has the focus. The
  * chat page (/chat) has no such layouts. Typed key by key, as a person does (fill() sets a value at once and never
