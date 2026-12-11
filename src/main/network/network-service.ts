@@ -73,7 +73,7 @@ import type { PassageResult } from '../../shared/shastra';
 import { referenceInputSchema } from '../../shared/shastra';
 import { type HallGroup, hallPicture } from '../../shared/stage-layouts';
 import type { DeviceRepo, DeviceRow } from '../db/devices';
-import { localInterfaceAddresses } from './addresses';
+import { isPhoneHotspot, localInterfaceAddresses } from './addresses';
 import { RateLimiter } from './limits';
 import type { NetworkWorker } from './network-worker';
 import type { PreviewSource } from './previews';
@@ -488,6 +488,15 @@ const nameSchema = cleanNameSchema(DEVICE_NAME_MAX);
 /** After the secure address answers, how long a waiting code holds back so Phones' new lines show first (alpha.28). */
 export const OFFER_SETTLE_MS = 150;
 
+/**
+ * How often Phones looks at this computer's addresses while it listens (alpha.28; the owner, 11 Dec 2026: "phone
+ * connection isnt easy. says unreachable. we on same wifi", after his Mac moved to his iPhone's hotspot). A move
+ * redraws Phones and its codes, and the secure address follows; reading the addresses costs well under a millisecond.
+ */
+export const ADDRESS_LOOK_MS = 2_000;
+/** How long Phones says this computer moved to another network, unless a phone pairs first. */
+export const MOVED_SAID_MS = 10 * 60_000;
+
 const kindSchema = z.enum(DEVICE_KINDS);
 const showSchema = z
   .object({
@@ -528,6 +537,14 @@ export class NetworkService implements EngineTransport {
   private secureWaitTimer: ReturnType<typeof setTimeout> | null = null;
   /** The secure address has answered; the code waits OFFER_SETTLE_MS more, so Phones' new lines show first. */
   private offerHeld = false;
+  /** While listening (alpha.28): this computer's addresses as last looked at, and the look's timer. */
+  private addressKey: string | null = null;
+  private addressTimer: ReturnType<typeof setInterval> | null = null;
+  /** Its last first address on a network (never none): a different one is a move to another network. */
+  private lastFirst: string | null = null;
+  /** It moved to another network, while Phones says so (MOVED_SAID_MS, or until a phone pairs). */
+  private moved = false;
+  private movedTimer: ReturnType<typeof setTimeout> | null = null;
   private connected = new Set<string>();
   private readonly lastSeen = new Map<string, string>();
   private seenSaves = 0;
@@ -612,9 +629,8 @@ export class NetworkService implements EngineTransport {
   status(): NetworkStatus {
     const port = this.boundPort ?? this.port;
     const localName = this.deps.localName();
-    const addresses = (this.deps.interfaceAddresses?.() ?? localInterfaceAddresses())
-      .filter((a) => !a.includes(':'))
-      .map((a) => `http://${a}:${port}`);
+    const ipv4 = this.ipv4Now();
+    const addresses = ipv4.map((a) => `http://${a}:${port}`);
     const devices: DeviceInfo[] = this.deps.devices.list().map((d) => ({
       id: d.id,
       name: d.name,
@@ -662,16 +678,84 @@ export class NetworkService implements EngineTransport {
       ...(this.deps.files ? { addFiles: this.deps.files.view() } : {}),
       ...(this.deps.chat ? { chatInvite } : {}),
       ...(secure ? { secure } : {}),
+      here: {
+        address: ipv4[0] ?? null,
+        moved: this.moved && ipv4.length > 0,
+        hotspot: ipv4[0] !== undefined && isPhoneHotspot(ipv4[0]),
+      },
     };
+  }
+
+  /** This computer's IPv4 addresses on its networks now, as Phones shows them: the first is the codes' address. */
+  private ipv4Now(): string[] {
+    return (this.deps.interfaceAddresses?.() ?? localInterfaceAddresses()).filter((a) => !a.includes(':'));
+  }
+
+  /**
+   * While Phones listens (alpha.28, the owner's 11 Dec "says unreachable"): this computer's addresses, looked at every
+   * ADDRESS_LOOK_MS. A change redraws Phones, so every code on show (Remote and Stage, the Chat QR, the trust guide)
+   * is drawn again at the new address. A move to another network is said in Phones, and the secure address's
+   * certificate is made for the new address while a code is on offer: the system's secure storage is asked only while
+   * the operator pairs, never by itself (else at the next pairing, as before). The network worker reads the addresses
+   * itself for its Host check (server.ts, allowedNames).
+   */
+  private watchAddresses(): void {
+    this.stopWatchingAddresses();
+    const now = this.ipv4Now();
+    this.addressKey = now.join(' ');
+    this.lastFirst = now[0] ?? this.lastFirst;
+    this.addressTimer = setInterval(() => {
+      this.lookAtAddresses();
+    }, ADDRESS_LOOK_MS);
+  }
+
+  private stopWatchingAddresses(): void {
+    if (this.addressTimer) clearInterval(this.addressTimer);
+    this.addressTimer = null;
+    this.addressKey = null;
+    this.saidHere();
+  }
+
+  /** Phones no longer says this computer moved (a phone paired since, Phones stopped, or MOVED_SAID_MS passed). */
+  private saidHere(): void {
+    if (this.movedTimer) clearTimeout(this.movedTimer);
+    this.movedTimer = null;
+    this.moved = false;
+  }
+
+  private lookAtAddresses(): void {
+    if (this.serverState !== 'listening') return;
+    const now = this.ipv4Now();
+    const key = now.join(' ');
+    if (key === this.addressKey) return;
+    this.addressKey = key;
+    const first = now[0];
+    if (first === undefined) this.deps.log('info', 'Network: this computer is on no network now');
+    else if (first !== this.lastFirst) {
+      this.deps.log(
+        'info',
+        `Network: this computer moved to another network, now at ${first}${this.lastFirst ? ` (was ${this.lastFirst})` : ''}: Phones and its codes follow`,
+      );
+      if (this.lastFirst !== null) {
+        this.saidHere();
+        this.moved = true;
+        this.movedTimer = setTimeout(() => {
+          this.movedTimer = null;
+          this.moved = false;
+          this.changed();
+        }, MOVED_SAID_MS);
+      }
+      this.lastFirst = first;
+      if (this.pairing && this.pairing.expiresAt > this.deps.now()) this.readySecure();
+    }
+    this.changed();
   }
 
   /** The secure address as the Phones panel shows it (alpha.28), or null where Drashti offers none. */
   private secureView(port: number): SecureAddressView | null {
     if (!this.deps.phoneTls) return null;
     const securePort = this.secureBound ?? securePortFor(port);
-    const first = (this.deps.interfaceAddresses?.() ?? localInterfaceAddresses()).find(
-      (a) => !a.includes(':'),
-    );
+    const first = this.ipv4Now()[0];
     const on = this.serverState === 'listening' && this.secureState === 'on' && this.secureFiles !== null;
     const files = on ? this.secureFiles : null;
     return {
@@ -881,6 +965,7 @@ export class NetworkService implements EngineTransport {
       this.worker = null;
       this.boundPort = null;
       this.secureClosed();
+      this.stopWatchingAddresses();
       this.connected = new Set();
       this.serverState = this.on ? 'failed' : 'off';
       if (this.on) {
@@ -938,6 +1023,7 @@ export class NetworkService implements EngineTransport {
     this.message = null;
     this.boundPort = null;
     this.secureClosed();
+    this.stopWatchingAddresses();
     this.connected = new Set();
     this.changed();
     return this.stopping;
@@ -950,6 +1036,7 @@ export class NetworkService implements EngineTransport {
           this.serverState = 'listening';
           this.boundPort = m.result.port;
           this.message = null;
+          this.watchAddresses();
           this.secureStarted(m.result.secure);
           // Again, in case either changed while it started.
           this.pushDevices();
@@ -1288,6 +1375,8 @@ export class NetworkService implements EngineTransport {
     );
     this.noteSeen(device.id, new Date(this.deps.now()).toISOString());
     this.pushDevices();
+    // A phone found this computer at its new address: Phones no longer says it moved.
+    this.saidHere();
     this.changed();
     return {
       ok: true,
@@ -1942,6 +2031,7 @@ export class NetworkService implements EngineTransport {
     if (!phone) return { ok: false, status: 409, message: CHAT_REFUSAL.full };
     this.deps.log('info', `Network: paired a chat phone from ${address}`);
     this.pushDevices();
+    this.saidHere();
     this.changed();
     return {
       ok: true,

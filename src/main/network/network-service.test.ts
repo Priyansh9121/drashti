@@ -1998,7 +1998,9 @@ describe('this computer moves to another network while Phones listens (the owner
       expect(sent.filter((m) => m.type === 'secure')).toEqual([]);
       const offered = service.startPairing('stage', 'Placeholder tablet');
       expect(prepare).toHaveBeenCalledTimes(1);
-      expect(sent.filter((m) => m.type === 'secure').at(-1)).toMatchObject({ secure: { cert: renewed.cert } });
+      expect(sent.filter((m) => m.type === 'secure').at(-1)).toMatchObject({
+        secure: { cert: renewed.cert },
+      });
       expect(offered.ok).toBe(true);
     } finally {
       vi.useRealTimers();

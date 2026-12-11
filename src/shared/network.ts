@@ -93,7 +93,26 @@ export interface NetworkStatus {
   chatInvite?: ChatInvite | null;
   /** The secure address for Remote and Stage phones (alpha.28); left out where Drashti has none to offer. */
   secure?: SecureAddressView;
+  /** Where this computer is on the network now (alpha.28, the owner's 11 Dec "says unreachable"). */
+  here?: NetworkHere;
 }
+
+/**
+ * Where this computer is on the network now, as Phones says it (alpha.28): it follows a move while Phones listens
+ * (the home Wi-Fi to a phone's hotspot, say), so the codes on show and the secure address follow too.
+ */
+export interface NetworkHere {
+  /** Its first address on its network now (IPv4), or null when it is on none. */
+  address: string | null;
+  /** It moved to another network a short while ago: phones paired at its old address scan the new code. */
+  moved: boolean;
+  /** Its address is one an iPhone's Personal Hotspot gives (172.20.10.x): phones must join that same hotspot. */
+  hotspot: boolean;
+}
+
+/** What a phone's page says when it cannot reach Drashti at all (alpha.28, the owner's 11 Dec "says unreachable"). */
+export const PHONE_UNREACHABLE =
+  'Drashti cannot be reached. Join the same Wi-Fi as the computer, then scan its new code.';
 
 /**
  * The secure address (alpha.28, src/main/network/phone-tls.ts): HTTPS and WSS on the port after Drashti's own, with a
