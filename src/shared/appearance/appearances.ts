@@ -401,16 +401,16 @@ export function withAmberFallback(a: Appearance, fallback: ReadonlySet<string> =
 }
 
 const BLACK_COLOURS: Colours = {
-  ink: '#09090b',
-  panel: '#121215',
-  'panel-2': '#1b1b1f',
-  'panel-3': '#26262b',
-  line: '#2c2c32',
-  'line-strong': '#42424a',
-  field: '#82828d',
-  fg: '#f5f5f7',
-  muted: '#c8c8cf',
-  faint: '#a1a1ab',
+  ink: '#110a0c',
+  panel: '#190f12',
+  'panel-2': '#211418',
+  'panel-3': '#311e24',
+  line: '#3b272d',
+  'line-strong': '#5b4148',
+  field: '#8a8083',
+  fg: '#f7eeee',
+  muted: '#dccbcd',
+  faint: '#b5a1a4',
   accent: '#8ab4f8',
   'primary-hi': '#ffffff',
   primary: '#ededf0',
@@ -421,7 +421,9 @@ const BLACK_COLOURS: Colours = {
 };
 /**
  * Black: near-black and neutral, with nothing coloured but the states; the next thing to do is the one white
- * button, the clearest thing there can be on black.
+ * button, the clearest thing there can be on black. Its neutrals since alpha.28 are Signature 3's maroon-black (the
+ * owner's P12, "mahant swami colours": sig-swami.css's panel #190f12, its ground, raised and pressed, its lines and
+ * words); before, the same steps in a plain grey-black (#121215; Q60-36).
  */
 export const BLACK: Appearance = {
   id: 'black',
@@ -434,16 +436,16 @@ export const BLACK: Appearance = {
 };
 
 const WHITE_COLOURS: Colours = {
-  ink: '#ffffff',
-  panel: '#ffffff',
-  'panel-2': '#ffffff',
-  'panel-3': '#ffffff',
-  line: '#85898f',
-  'line-strong': '#696e75',
-  field: '#78797a',
-  fg: '#37393c',
-  muted: '#43464b',
-  faint: '#565a61',
+  ink: '#fdf9f9',
+  panel: '#fdf9f9',
+  'panel-2': '#fdf9f9',
+  'panel-3': '#fdf9f9',
+  line: '#8f8688',
+  'line-strong': '#746b6d',
+  field: '#7f7679',
+  fg: '#3f3639',
+  muted: '#4c4345',
+  faint: '#605759',
   accent: '#1b47c9',
   'primary-hi': '#24252a',
   primary: '#1c1d22',
@@ -452,7 +454,12 @@ const WHITE_COLOURS: Colours = {
   'primary-edge': '#24252a',
   ...LIGHT_STATES,
 };
-/** White: pure #FFFFFF ground and panels, crisp edges and dark words (QA25-LIVELOOKS-1). */
+/**
+ * White: one ground for the window and every panel, crisp edges and dark words (QA25-LIVELOOKS-1). Since alpha.28 that
+ * ground is Signature 3's rose-ivory (#fdf9f9, sig-swami.css's panel; pure #FFFFFF before), and its edges and words
+ * White's own lightness with the brand's maroon in them: one ground still, because NEXT's bhagwa holds 3:1 on it and on
+ * nothing darker.
+ */
 export const WHITE: Appearance = {
   id: 'white',
   name: 'White',

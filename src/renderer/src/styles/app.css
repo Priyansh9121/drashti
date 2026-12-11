@@ -21,18 +21,18 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Surfaces: the window behind and between panels, panels, raised things, pressed and selected. */
-  --color-ink: #09090b;
-  --color-panel: #121215;
-  --color-panel-2: #1b1b1f; /* raised: cards, fields, rows on hover */
-  --color-panel-3: #26262b; /* pressed and selected */
-  --color-line: #2c2c32; /* dividers */
-  --color-line-strong: #42424a; /* dividers that must be seen */
-  --color-field: #82828d; /* the edge of a control (3:1 wherever controls sit) */
+  --color-ink: #110a0c;
+  --color-panel: #190f12;
+  --color-panel-2: #211418; /* raised: cards, fields, rows on hover */
+  --color-panel-3: #311e24; /* pressed and selected */
+  --color-line: #3b272d; /* dividers */
+  --color-line-strong: #5b4148; /* dividers that must be seen */
+  --color-field: #8a8083; /* the edge of a control (3:1 wherever controls sit) */
 
   /* Text. */
-  --color-fg: #f5f5f7; /* at least 10:1 on panels (Black's own: 17.2:1) */
-  --color-muted: #c8c8cf; /* 7:1 on panels: secondary text */
-  --color-faint: #a1a1ab; /* 4.5:1 on every surface: the quietest text allowed */
+  --color-fg: #f7eeee; /* at least 10:1 on panels (Black's own: 16.5:1) */
+  --color-muted: #dccbcd; /* 7:1 on panels: secondary text */
+  --color-faint: #b5a1a4; /* 4.5:1 on every surface: the quietest text allowed */
 
   /* Jobs. */
   --color-accent: #8ab4f8; /* focus ring, selection, links */
@@ -77,19 +77,19 @@
    * before; every other appearance has colours of its own here (src/shared/appearance/appearances.ts). Only
    * Drashti's own windows draw these: the audience screens and the phone pages never do.
    */
-  --color-header: #121215; /* the top bar */
-  --color-on-header: #f5f5f7; /* the name on it: 4.5:1 */
-  --color-on-header-muted: #c8c8cf; /* its buttons' words: 4.5:1 */
+  --color-header: #190f12; /* the top bar */
+  --color-on-header: #f7eeee; /* the name on it: 4.5:1 */
+  --color-on-header-muted: #dccbcd; /* its buttons' words: 4.5:1 */
   --color-header-ring: #8ab4f8; /* the focus ring on it: 3:1 */
-  --color-header-field: #82828d; /* the edges of controls on it: 3:1 */
+  --color-header-field: #8a8083; /* the edges of controls on it: 3:1 */
   --color-second: #8ab4f8; /* what marks: the chosen tab's underline, the chosen row's edge (3:1) */
-  --color-heading: #c8c8cf; /* section headings' words: 4.5:1 */
+  --color-heading: #dccbcd; /* section headings' words: 4.5:1 */
   /*
    * Session 44: the layer buttons, a lit one's fill and an unlit one's edge; and (below) the header's far end and
    * the panels' title strips. Black's are exactly what it drew before.
    */
-  --color-layer: #1b1b1f;
-  --color-layer-edge: #2c2c32;
+  --color-layer: #211418;
+  --color-layer-edge: #3b272d;
 
   /* Type: 14px body; 11px is the smallest text there is. */
   --text-2xs: 0.6875rem;
@@ -140,9 +140,9 @@
  * (vars.ts), never a utility, so they are kept in every page's theme (static), as every other colour is.
  */
 @theme static {
-  --color-header-2: #121215;
-  --color-strip: #121215;
-  --color-strip-2: #121215;
+  --color-header-2: #190f12;
+  --color-strip: #190f12;
+  --color-strip-2: #190f12;
 }
 
 /*
@@ -190,34 +190,34 @@
    * ([data-zone], below), in a colour of their own. Black's are its own, so nothing is drawn differently; and the
    * header's and the title strips' gradients are none.
    */
-  --zone-left-ink: #09090b;
-  --zone-left-panel: #121215;
-  --zone-left-panel-2: #1b1b1f;
-  --zone-left-panel-3: #26262b;
-  --zone-left-line: #2c2c32;
-  --zone-left-line-strong: #42424a;
-  --zone-left-field: #82828d;
-  --zone-middle-ink: #09090b;
-  --zone-middle-panel: #121215;
-  --zone-middle-panel-2: #1b1b1f;
-  --zone-middle-panel-3: #26262b;
-  --zone-middle-line: #2c2c32;
-  --zone-middle-line-strong: #42424a;
-  --zone-middle-field: #82828d;
-  --zone-right-ink: #09090b;
-  --zone-right-panel: #121215;
-  --zone-right-panel-2: #1b1b1f;
-  --zone-right-panel-3: #26262b;
-  --zone-right-line: #2c2c32;
-  --zone-right-line-strong: #42424a;
-  --zone-right-field: #82828d;
-  --zone-bar-ink: #09090b;
-  --zone-bar-panel: #121215;
-  --zone-bar-panel-2: #1b1b1f;
-  --zone-bar-panel-3: #26262b;
-  --zone-bar-line: #2c2c32;
-  --zone-bar-line-strong: #42424a;
-  --zone-bar-field: #82828d;
+  --zone-left-ink: #110a0c;
+  --zone-left-panel: #190f12;
+  --zone-left-panel-2: #211418;
+  --zone-left-panel-3: #311e24;
+  --zone-left-line: #3b272d;
+  --zone-left-line-strong: #5b4148;
+  --zone-left-field: #8a8083;
+  --zone-middle-ink: #110a0c;
+  --zone-middle-panel: #190f12;
+  --zone-middle-panel-2: #211418;
+  --zone-middle-panel-3: #311e24;
+  --zone-middle-line: #3b272d;
+  --zone-middle-line-strong: #5b4148;
+  --zone-middle-field: #8a8083;
+  --zone-right-ink: #110a0c;
+  --zone-right-panel: #190f12;
+  --zone-right-panel-2: #211418;
+  --zone-right-panel-3: #311e24;
+  --zone-right-line: #3b272d;
+  --zone-right-line-strong: #5b4148;
+  --zone-right-field: #8a8083;
+  --zone-bar-ink: #110a0c;
+  --zone-bar-panel: #190f12;
+  --zone-bar-panel-2: #211418;
+  --zone-bar-panel-3: #311e24;
+  --zone-bar-line: #3b272d;
+  --zone-bar-line-strong: #5b4148;
+  --zone-bar-field: #8a8083;
   --header-image: none;
   --strip-image: none;
   /* The Gujarati name in the top bar (alpha.28, Signature 3: wordmark.ts): Black's, maroon behind a gold rule. */
@@ -407,16 +407,16 @@ body.output {
  * this computer, so they never follow Main's appearance; src/main/contrast.test.ts keeps these Black's.
  */
 body.web {
-  --color-ink: #09090b;
-  --color-panel: #121215;
-  --color-panel-2: #1b1b1f;
-  --color-panel-3: #26262b;
-  --color-line: #2c2c32;
-  --color-line-strong: #42424a;
-  --color-field: #82828d;
-  --color-fg: #f5f5f7;
-  --color-muted: #c8c8cf;
-  --color-faint: #a1a1ab;
+  --color-ink: #110a0c;
+  --color-panel: #190f12;
+  --color-panel-2: #211418;
+  --color-panel-3: #311e24;
+  --color-line: #3b272d;
+  --color-line-strong: #5b4148;
+  --color-field: #8a8083;
+  --color-fg: #f7eeee;
+  --color-muted: #dccbcd;
+  --color-faint: #b5a1a4;
   --color-accent: #8ab4f8;
   --color-primary-hi: #ffffff;
   --color-primary: #ededf0;

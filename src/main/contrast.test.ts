@@ -173,18 +173,18 @@ const ALPHA_8 = [
 ];
 
 describe('more colourful appearances (Session 42): more places for colour', () => {
-  it('Black is kept exactly as it was (Q60-36, Q2 A): its colours, its panel for a header, no band, the focus ring’s colour to mark', () => {
+  it('Black is kept exactly as it was (Q60-36, Q2 A), but for Signature 3’s maroon-black neutrals (alpha.28, P12): its colours, its panel for a header, no band, the focus ring’s colour to mark', () => {
     expect(BLACK.colours).toEqual({
-      ink: '#09090b',
-      panel: '#121215',
-      'panel-2': '#1b1b1f',
-      'panel-3': '#26262b',
-      line: '#2c2c32',
-      'line-strong': '#42424a',
-      field: '#82828d',
-      fg: '#f5f5f7',
-      muted: '#c8c8cf',
-      faint: '#a1a1ab',
+      ink: '#110a0c',
+      panel: '#190f12',
+      'panel-2': '#211418',
+      'panel-3': '#311e24',
+      line: '#3b272d',
+      'line-strong': '#5b4148',
+      field: '#8a8083',
+      fg: '#f7eeee',
+      muted: '#dccbcd',
+      faint: '#b5a1a4',
       accent: '#8ab4f8',
       'primary-hi': '#ffffff',
       primary: '#ededf0',
@@ -196,27 +196,27 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     // LIVE's frame is LIVE's own red in Black: it reads 3.7:1 on Black's panels.
     expect(BLACK.colours['live-edge']).toBe(BLACK.colours.live);
     expect(BLACK.decoration).toEqual({
-      header: '#121215',
-      'on-header': '#f5f5f7',
-      'on-header-muted': '#c8c8cf',
+      header: '#190f12',
+      'on-header': '#f7eeee',
+      'on-header-muted': '#dccbcd',
       'header-ring': '#8ab4f8',
-      'header-field': '#82828d',
+      'header-field': '#8a8083',
       second: '#8ab4f8',
-      heading: '#c8c8cf',
+      heading: '#dccbcd',
       // Session 44: a flat header, no title strips, and the layer buttons as before.
-      'header-2': '#121215',
-      strip: '#121215',
-      'strip-2': '#121215',
-      layer: '#1b1b1f',
-      'layer-edge': '#2c2c32',
+      'header-2': '#190f12',
+      strip: '#190f12',
+      'strip-2': '#190f12',
+      layer: '#211418',
+      'layer-edge': '#3b272d',
       band: [],
     });
   });
 
-  it('White is exact white (QA25-LIVELOOKS-1), stays plain and keeps the panel words at 10–13:1', () => {
+  it('White is one exact ground (QA25-LIVELOOKS-1; Signature 3’s rose-ivory #fdf9f9 since alpha.28), stays plain and keeps the panel words at 10–13:1', () => {
     expect(WHITE.decoration).toEqual(plainDecoration(WHITE.colours));
     for (const token of ['ink', 'panel', 'panel-2', 'panel-3'] as const)
-      expect(WHITE.colours[token], token).toBe('#ffffff');
+      expect(WHITE.colours[token], token).toBe('#fdf9f9');
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeGreaterThanOrEqual(WORDS_AIM.least);
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeLessThanOrEqual(WORDS_AIM.most);
     expect(hexToOklch(WHITE.colours.panel).c).toBeLessThan(0.01);
@@ -535,10 +535,12 @@ describe('colour difference (CIEDE2000)', () => {
 
 describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)', () => {
   it.each(BUILT_IN.filter((a) => a.id !== BLACK.id).map((a) => [a.name, a] as const))(
-    '%s: every panel a deep tint, soft paper or exact White, and the words on it at 10–13:1',
+    '%s: every panel a deep tint, soft paper or White’s one exact ground (Signature 3’s rose-ivory since alpha.28), and the words on it at 10–13:1',
     (_name, a) => {
       const panels = [a.colours.panel, ...ZONES.map((z) => a.zones[z].panel)];
-      const [lo, hi] = a.id === WHITE.id ? [1, 1] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
+      const white = luminance(WHITE.colours.panel);
+      const [lo, hi] = a.id === WHITE.id ? [white, white] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
+      if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#fdf9f9');
       for (const p of panels) {
         expect(luminance(p), `${a.name} panel ${p}`).toBeGreaterThanOrEqual(lo);
         expect(luminance(p), `${a.name} panel ${p}`).toBeLessThanOrEqual(hi);

@@ -745,10 +745,11 @@ describe('B · Depth: styles/look-depth.css', () => {
             `${zone} ${surface}: control edge`,
           ).toBeGreaterThanOrEqual(3);
         if (a.id === WHITE.id) {
-          expect(ground).toBe('#ffffff');
-          expect(luminance(ground)).toBe(1);
+          // One exact ground: Signature 3's rose-ivory since alpha.28 (the owner's yes, 11 Dec; pure #FFFFFF before).
+          expect(ground).toBe('#fdf9f9');
+          expect(luminance(ground)).toBe(luminance('#fdf9f9'));
           for (const surface of SURFACES)
-            expect(zones[zone][surface], `${zone} ${surface}: pure White`).toBe('#ffffff');
+            expect(zones[zone][surface], `${zone} ${surface}: White's one ground`).toBe('#fdf9f9');
           expect(
             contrastRatio(a.zones[zone].line, zones[zone].panel),
             `${zone}: White's crisp column edge`,
