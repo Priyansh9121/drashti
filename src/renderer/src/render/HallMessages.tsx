@@ -331,8 +331,9 @@ export function HallMessages({
     const key = messageGroupKey(s.look);
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
-  // The bands along the top and the bottom as drawn, which the boxes in their rows keep clear of.
-  const drawn = [...groups.keys()].join('|');
+  // The bands along the top and the bottom as drawn, which the boxes in their rows keep clear of: measured again as the
+  // canvas changes, before it is drawn (alpha.28, fix-output-places), as the standard band is in Scene.
+  const drawn = `${String(canvas.width)}x${String(canvas.height)}|${[...groups.keys()].join('|')}`;
   const bands = {
     top: useHeightOf(root, '[data-message-group="top-band"]', drawn),
     bottom: useHeightOf(root, '[data-message-group="bottom-band"]', drawn),
