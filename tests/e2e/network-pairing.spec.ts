@@ -178,6 +178,13 @@ test('a new pairing code comes into view whole, at once and the least way, with 
     });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');
+    // Phones slides in as it opens (180 ms, ui/transient-motion.css), here ten times as slowly: Remote below is then
+    // pressed while it still moves unless this test waits for the arrival. Playwright's click retries a control that
+    // moves, scrolling it a new way each time (its third try: to the box's middle), so the panel had moved before the
+    // code came, and the offer came in whole 126 px over the foot (12 Dec, preci1 at 2febdac98; 10 Dec, a28-rc1).
+    await panel.evaluate((p) => {
+      for (const a of p.getAnimations()) a.playbackRate = 0.1;
+    });
     await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();
     await networkOn(win);
     await panel.getByTestId('pair-name').fill('Placeholder phone');
@@ -196,6 +203,11 @@ test('a new pairing code comes into view whole, at once and the least way, with 
       };
     });
     await watchSights(panel);
+    // Phones has arrived, so nothing moves Remote as it is pressed, and Playwright presses it where it is.
+    expect(
+      await panel.evaluate((p) => p.getAnimations().filter((a) => a.playState === 'running').length),
+      'Phones still sliding in as Remote is pressed',
+    ).toBe(0);
     await remote.click();
 
     // As it first shows, before a frame is drawn: the code whole in the panel's scroll box. Brought in the least
