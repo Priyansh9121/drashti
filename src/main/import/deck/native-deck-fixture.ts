@@ -1,7 +1,10 @@
 import { editablePptxFixture, slideXml, wordsShape } from '../testing/editable-pptx-fixture';
 
-/** Generated PowerPoint slides exercising each imported click effect without Office. */
-export function nativeDeckFixture(unsupported = false): Buffer {
+/**
+ * Generated PowerPoint slides exercising each imported click effect without Office. With `morph`, the last slide comes
+ * in by a Morph as PowerPoint writes one (alpha.28), its words named `morph.name` when given (else as all the others).
+ */
+export function nativeDeckFixture(unsupported = false, morph?: { name?: string }): Buffer {
   const words = (id: number, text: string, x: number, y: number) =>
     wordsShape(
       `<a:p><a:r><a:rPr sz="2700"/><a:t>${text}</a:t></a:r></a:p>`,
@@ -76,9 +79,17 @@ export function nativeDeckFixture(unsupported = false): Buffer {
       words(6, 'Placeholder fade', 914_400, 4_572_000),
   ).replace('</p:sld>', `${timing}</p:sld>`);
   const transition = unsupported ? 'checkerboard dir="horz"' : 'wipe dir="u"';
-  const last = slideXml(words(2, 'Placeholder next slide', 914_400, 1_828_800)).replace(
-    '</p:sld>',
-    `<p:transition dur="650"><p:${transition}/></p:transition></p:sld>`,
-  );
+  const lastWords = words(2, 'Placeholder next slide', 914_400, 1_828_800);
+  const last = morph
+    ? slideXml(
+        morph.name ? lastWords.replace('name="Placeholder words"', `name="${morph.name}"`) : lastWords,
+      ).replace(
+        '</p:sld>',
+        '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159"><p:transition spd="med"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="med"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent></p:sld>',
+      )
+    : slideXml(lastWords).replace(
+        '</p:sld>',
+        `<p:transition dur="650"><p:${transition}/></p:transition></p:sld>`,
+      );
   return editablePptxFixture({ slides: [animated, last] });
 }

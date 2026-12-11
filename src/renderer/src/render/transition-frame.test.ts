@@ -807,3 +807,28 @@ describe('Drashti’s own transitions are not PowerPoint’s', () => {
         }
   });
 });
+
+describe('a deck’s own Morph (alpha.28, 11 Dec 2026)', () => {
+  const morph: DeckNativeTransition = {
+    kind: 'dissolve',
+    deckEffect: 'morph',
+    durationMs: 750,
+    morph: 'object',
+  };
+
+  it('both slides whole where they stand all the way: what each part shows is painted on them (render/morph-paint.ts)', () => {
+    for (const p of [0, 0.1, 0.3, 0.5, 0.9, 1])
+      expect(deckTransitionFrame(morph, p)).toEqual({
+        in: { opacity: 1, transform: '' },
+        out: { opacity: 1, transform: '' },
+        black: 0,
+        add: false,
+      });
+  });
+
+  it('under a transition of Drashti’s own over it, a dissolve', () => {
+    const over: DeckNativeTransition = { ...morph, over: { kind: 'cut', durationMs: 0 } };
+    for (const p of [0.25, 0.5, 0.75])
+      expect(deckTransitionFrame(over, p)).toEqual(transitionFrame('dissolve', p));
+  });
+});

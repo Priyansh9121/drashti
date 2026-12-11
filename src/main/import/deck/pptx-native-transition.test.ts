@@ -85,6 +85,28 @@ describe('a deck’s PowerPoint transition, drawn by Drashti', () => {
     expect(read('<p:split orient="diagonal"/>')).toMatchObject({ approximate: true });
   });
 
+  it('Morph, object by object: PowerPoint’s own where nothing pairs (deck13’s own movie, 11 Dec 2026); by word or by letter, the closest', () => {
+    // PowerPoint writes it inside mc:AlternateContent (p159), a Fade its fallback; "byObject" when not written. A slide
+    // where it pairs a shape is marked approximate on import (native-deck-import.ts), not here.
+    const morph = (option: 'object' | 'word' | 'char') => ({
+      kind: 'dissolve',
+      deckEffect: 'morph',
+      durationMs: 700,
+      morph: option,
+    });
+    expect(read('<p159:morph option="byObject"/>')).toEqual({
+      transition: morph('object'),
+      approximate: false,
+    });
+    expect(read('<p159:morph/>')).toEqual({ transition: morph('object'), approximate: false });
+    expect(read('<p159:morph option="byWord"/>')).toEqual({ transition: morph('word'), approximate: true });
+    expect(read('<p159:morph option="byChar"/>')).toEqual({ transition: morph('char'), approximate: true });
+    expect(read('<p159:morph option="sideways"/>')).toEqual({
+      transition: { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 700 },
+      approximate: true,
+    });
+  });
+
   it('anything else, or a direction Drashti cannot draw, is the closest it can: a dissolve; a cut is none', () => {
     const dissolve = {
       transition: { kind: 'dissolve', deckEffect: 'dissolve', durationMs: 700 },

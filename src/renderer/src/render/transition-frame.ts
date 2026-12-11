@@ -278,6 +278,8 @@ function powerPointFrame(
         black: 0,
         add: false,
       };
+    case 'morph':
+      return transitionFrame('dissolve', p);
     case 'fade-black':
     case 'dissolve':
       return transitionFrame(transition.deckEffect, p);
