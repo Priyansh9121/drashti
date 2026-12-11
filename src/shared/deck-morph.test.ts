@@ -135,7 +135,7 @@ describe('Morph’s layers: every pixel is a shape over the two backgrounds blen
 });
 
 describe('Morph’s pairs, by PowerPoint’s own rules', () => {
-  it('pairs "!!" names first, whatever the shapes, then the same name and kind, then the same content', () => {
+  it('pairs "!!" names first, whatever the shapes, then the same content', () => {
     const from: SlideElement[] = [
       shape('a', { name: '!!Hero', shape: 'ellipse' }),
       shape('b', { name: 'Rectangle 3' }),
@@ -152,14 +152,46 @@ describe('Morph’s pairs, by PowerPoint’s own rules', () => {
     ];
     expect(morphPairs(from, to)).toEqual([
       { from: 'a', to: 'A' },
-      { from: 'b', to: 'B' },
       { from: 'd', to: 'D' },
       { from: 'c', to: 'C' },
+      { from: 'b', to: 'B' },
+    ]);
+  });
+
+  it('never pairs by an ordinary name alone: deck13’s titles of one name with other words fade in its own movie (11 Dec 2026)', () => {
+    // deck13's slide 4 to 5 (Morph): "slide-title" on both, other words, moved across the slide; PowerPoint's movie
+    // fades one out where it stood and the other in, nothing moving. So, too, its slide numbers.
+    expect(
+      morphPairs(
+        [
+          text('a', 'AI today: doing the work', { name: 'slide-title', frame: box(4953, 724) }),
+          text('b', '04', { name: 'slide-number' }),
+        ],
+        [
+          text('A', 'One task, shared work', { name: 'slide-title', frame: box(686, 686) }),
+          text('B', '05', { name: 'slide-number' }),
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  it('a shape holding words pairs only with one holding the same words, its words with it', () => {
+    const boxed = (id: string, words: string, source: string): SlideElement[] => [
+      shape(id, { sourceShapeId: source }),
+      text(`${id}-words`, words, { sourceShapeId: source }),
+    ];
+    expect(morphPairs(boxed('a', 'One', '7'), boxed('A', 'Two', '9'))).toEqual([]);
+    expect(morphPairs(boxed('a', 'One', '7'), boxed('A', 'One', '9'))).toEqual([
+      { from: 'a', to: 'A' },
+      { from: 'a-words', to: 'A-words' },
     ]);
   });
 
   it('never pairs across kinds by name, a "!!" name with an ordinary one, a hidden shape, or one shape twice', () => {
     expect(morphPairs([text('a', 'x', { name: 'Box' })], [shape('A', { name: 'Box' })])).toEqual([]);
+    expect(
+      morphPairs([shape('a', { name: 'Box', shape: 'ellipse' })], [shape('A', { name: 'Box' })]),
+    ).toEqual([]);
     expect(morphPairs([shape('a', { name: '!!Box' })], [shape('A', { name: 'Box' })])).toEqual([]);
     expect(morphPairs([shape('a', { hidden: true })], [shape('A')])).toEqual([]);
     expect(morphPairs([shape('a')], [shape('A'), shape('B')])).toEqual([{ from: 'a', to: 'A' }]);

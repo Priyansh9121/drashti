@@ -9,7 +9,7 @@ import { MediaStore } from '../media-store';
 import { runImport } from '../pipeline';
 import { nativeDeckFixture } from './native-deck-fixture';
 
-async function importPlaceholder(unsupported: boolean, morph?: { name?: string }) {
+async function importPlaceholder(unsupported: boolean, morph?: { name?: string; words?: string }) {
   const root = await mkdtemp(join(tmpdir(), 'drashti-native-deck-'));
   const db = openDatabase(join(root, 'drashti.sqlite'));
   try {
@@ -74,7 +74,8 @@ describe('native PowerPoint import without Office', () => {
   });
 
   it('a Morph is PowerPoint’s own where nothing on the two slides pairs (deck13’s own movie, alpha.28); with a pair, the closest so far', async () => {
-    const alone = await importPlaceholder(false, { name: 'Placeholder morph' });
+    // Words of the same name as the first slide's, other words: nothing pairs (deck13's own movie, 11 Dec 2026).
+    const alone = await importPlaceholder(false, {});
     expect(alone.summary.totals).toMatchObject({ imported: 1, failed: 0, slides: 2 });
     expect(alone.slides[1]?.slide.deck).toMatchObject({
       transition: {
@@ -84,9 +85,9 @@ describe('native PowerPoint import without Office', () => {
       },
       motion: { approximate: false, stepsMs: [0] },
     });
-    // The same name on both slides pairs the two words (a shape moving from one to the other), not yet drawn by
-    // Drashti: the slide keeps PowerPoint's own video wherever one can be made.
-    const paired = await importPlaceholder(false, {});
+    // The same words on both slides pair (a shape moving from one place to the other), not yet measured against
+    // PowerPoint's own movie: the slide keeps PowerPoint's own video wherever one can be made.
+    const paired = await importPlaceholder(false, { name: 'Placeholder morph', words: 'Placeholder appear' });
     expect(paired.slides[1]?.slide.deck).toMatchObject({
       transition: { name: 'p159:morph', nativeTransition: { deckEffect: 'morph' } },
       motion: { approximate: true },

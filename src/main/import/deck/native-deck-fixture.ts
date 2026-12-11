@@ -2,9 +2,10 @@ import { editablePptxFixture, slideXml, wordsShape } from '../testing/editable-p
 
 /**
  * Generated PowerPoint slides exercising each imported click effect without Office. With `morph`, the last slide comes
- * in by a Morph as PowerPoint writes one (alpha.28), its words named `morph.name` when given (else as all the others).
+ * in by a Morph as PowerPoint writes one (alpha.28), its words `morph.words` and named `morph.name` when given (else
+ * "Placeholder next slide", named as all the others).
  */
-export function nativeDeckFixture(unsupported = false, morph?: { name?: string }): Buffer {
+export function nativeDeckFixture(unsupported = false, morph?: { name?: string; words?: string }): Buffer {
   const words = (id: number, text: string, x: number, y: number) =>
     wordsShape(
       `<a:p><a:r><a:rPr sz="2700"/><a:t>${text}</a:t></a:r></a:p>`,
@@ -79,7 +80,7 @@ export function nativeDeckFixture(unsupported = false, morph?: { name?: string }
       words(6, 'Placeholder fade', 914_400, 4_572_000),
   ).replace('</p:sld>', `${timing}</p:sld>`);
   const transition = unsupported ? 'checkerboard dir="horz"' : 'wipe dir="u"';
-  const lastWords = words(2, 'Placeholder next slide', 914_400, 1_828_800);
+  const lastWords = words(2, morph?.words ?? 'Placeholder next slide', 914_400, 1_828_800);
   const last = morph
     ? slideXml(
         morph.name ? lastWords.replace('name="Placeholder words"', `name="${morph.name}"`) : lastWords,
