@@ -173,15 +173,19 @@ for (const id of ['dhaja', 'tiranga']) {
  * 1041. Read on this Mac's joined alpha.28 head (22c914574), Black and White alike.
  */
 const AT_9ED5D00: Record<string, unknown> = {
+  // alpha.28: Black's neutrals are Signature 3's maroon-black (the owner, 11 Dec ~16:1x, after the before/after pictures:
+  // "Yes, take them"; Q60-36's grey-black before): its top bar #190f12, words #f7eeee, line #3b272d, muted #dccbcd and
+  // pressed #311e24, exactly as drawn on the joined alpha.28 head (checks6, 094496e0f). The accent, its 70% edge on the
+  // chosen row and every place are as they were.
   black: {
-    header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
-    name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
-    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 540, 21]],
+    header: ['rgb(25, 15, 18)', 'rgb(247, 238, 238)', 'rgb(59, 39, 45)', [0, 0, 1280, 48]],
+    name: ['rgb(247, 238, 238)', [16, 12, 95, 24]],
+    stream: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
+    screens: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
+    live: ['rgb(247, 238, 238)', [127, 13, 540, 21]],
     underline: ['rgb(138, 180, 248)'],
-    row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
-    heading: ['rgb(200, 200, 207)'],
+    row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(49, 30, 36)'],
+    heading: ['rgb(220, 203, 205)'],
     // alpha.24 (the owner's QA24-ACCESS-STRIP A, 27 Nov 2026): the access line is said in the status bar, in place of
     // the version, and its strip under the top bar went, so the column is 24 px higher and taller again, 603 px.
     // alpha.25 (UI1): the left column keeps its last 4 px (pr-1) for the splitter's 24 px target, so its first section
@@ -192,6 +196,8 @@ const AT_9ED5D00: Record<string, unknown> = {
     under: [0, 48, 292, 603],
     headingText: 'Stage screen',
   },
+  // White's colours as at 9ed5d00, kept for the record only: its test reads White's own colours (WHITE.colours, the
+  // owner's cream #e8e0cc since alpha.28), so they are exact; only its places come from here.
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
@@ -282,7 +288,7 @@ async function fingerprint(win: Page) {
   }, panelHeading);
 }
 
-test('Black draws exactly as at 9ed5d00: header, chosen tab and row, headings, and where everything sits', async () => {
+test('Black draws exactly as at 9ed5d00, in Signature 3’s maroon-black since alpha.28: header, chosen tab and row, headings, and where everything sits', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
