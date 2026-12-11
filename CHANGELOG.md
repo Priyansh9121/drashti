@@ -19,6 +19,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Playlists: the chosen playlist's name has the whole row; Rename and Delete show under the pointer or the keyboard.
 - Chat: a message's Delete is always there, faint, brighter under the pointer or keyboard, so screen readers read only what is seen.
 - Drashti's lamp is drawn in Blender, its bowl in gold: on the first start, empty places, Start here and the opening. New: Help › About Drashti.
+- Each window starts with about half the code to read, and a phone's first visit fetches about half as much.
 - Opening: Drashti's default photo plays a slow 2.5D push-in made from the photo itself; still under Reduce motion or Interface motion Off.
 - Mac with one display: if a show screen covers Drashti's window at start, the opening waits until uncovered (a minute at most); its sound no longer waits on the video and sound players.
 - Words: a sentence ending on a menu's name ends with its "…", no extra full stop, in the window, the manual and the guides. The access list's setup page changes too (access-setup.md, section 11).

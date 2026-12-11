@@ -140,7 +140,12 @@ export default defineConfig({
   renderer: {
     root: resolve('src/renderer'),
     plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData()],
+    // Functions and classes keep their names when minified, so an error's stack still names where it happened.
+    esbuild: { keepNames: true },
     build: {
+      // Minified (alpha.28, perf28): each window starts with about half the JavaScript to read, and phones fetch less
+      // over the mandir's Wi-Fi (tests/e2e/page-weight.spec.ts). electron-vite leaves the renderer unminified.
+      minify: 'esbuild',
       // The network's pages run in phones' browsers too: Safari 16.4 on an iPhone is the oldest
       // (Tailwind's styles need it), so the code is built for that as well as Electron's Chromium.
       target: ['chrome140', 'safari16', 'firefox128'],
