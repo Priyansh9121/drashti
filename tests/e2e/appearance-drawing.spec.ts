@@ -50,7 +50,9 @@ async function artIn(place: Locator, slot: string, size: { width: number; height
     });
   await expect.poll(got, { message: slot }).toEqual({ loaded: true, base: a.base });
   const box = await img.boundingBox();
-  expect([box?.width, box?.height], slot).toEqual([size.width, size.height]);
+  // In the layout's own unit, 1/64 px: About's 480 × 270 lays out as 270.000015 read back as a float.
+  const unit = (v: number | undefined) => Math.round((v ?? Number.NaN) * 64) / 64;
+  expect([unit(box?.width), unit(box?.height)], slot).toEqual([size.width, size.height]);
 }
 
 /** Drawn pictures: the Blender art's box or picture, the vector mark, the unlit lamp. */

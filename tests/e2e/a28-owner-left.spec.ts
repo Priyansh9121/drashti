@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, NO_PLACEHOLDERS, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { settledRead } from './help';
 import { sizeOperatorWindow } from './window-size';
 
@@ -132,7 +132,8 @@ const PICTURES = '[data-art], img, picture, svg[data-mark], [data-testid="unlit-
 
 test('no diya before “Drashti” in the top bar nor in the empty places, in Pro and Simple Mode; the Gujarati name stays on the name’s line, and the empty places keep their words and their icon (the owner, 11 Dec 2026: “Both of those”)', async () => {
   test.setTimeout(120_000);
-  const { app } = await launchApp();
+  // Nothing chosen in the middle, so its Start here shows (no placeholder presentation to open).
+  const { app } = await launchApp(NO_PLACEHOLDERS);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);

@@ -19,11 +19,19 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 /** The live column's stored width, or null: "the default", which follows the window's width (P3b). */
 const isWidthOrDefault = (v: unknown): v is number | null => v === null || isNumber(v);
 
-// alpha.28 UI (Direction A): 316 and at least 242, the playlists' content between the divider's empty 24 px and as
-// much at the window's edge (px-6, the owner's 11 Dec 2026: 268 px, and 194 at its least; 292 and 218 before). The
-// live column is sized first: at 1024 the playlists give way, never LIVE (its 380 still fits there,
-// a28-ui-frame.spec.ts).
+// alpha.28 UI (Direction A): 316 and at least 242, so the playlists keep 218 px of content at their least beside the
+// divider's empty 24 px (pr-6), and 268 at 316 with as much again at their start (leftColumnStart). The live column is
+// sized first: at 1024 the playlists give way, never LIVE (its 380 still fits there, a28-ui-frame.spec.ts).
 const LEFT = { initial: 316, min: 242, max: 520 };
+/**
+ * The left column's start: as wide as the divider's reach at its end (24 px), so what it holds runs evenly to both
+ * edges, 32 px from each (the owner, 11 Dec 2026: "the space on the left side is uneven"; 8 and 32 before). Given back
+ * to what it holds as the column narrows to its least, none there, so its content is never under the 218 px it had at
+ * 242 (every fit rule at 1024 × 645 as before: the Playlists heading whole, the day playlist's name and its title):
+ * 0 at 242, 24 from 266.
+ */
+export const LEFT_START = 24;
+export const leftColumnStart = (width: number): number => clamp(width - LEFT.min, 0, LEFT_START);
 // P3b (Direction A): the live column's default is 420 in a window 1400 px wide or more, 380 below (liveColumnDefault).
 const RIGHT = { initial: 380, wide: 420, wideFrom: 1400, min: 300, max: 620 };
 const MIDDLE_MIN = 400;
@@ -74,14 +82,14 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
       {/* Nothing in it draws outside it, over the layer bar (Session 44): its parts scroll their own, and
           the column clips whatever is left as a last guard. */}
       <div
-        style={{ width: leftWidth }}
-        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel px-6"
+        style={{ width: leftWidth, paddingLeft: leftColumnStart(leftWidth) }}
+        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel pr-6"
         data-testid="column-left"
         data-zone="left"
       >
-        {/* Its last 24 px are kept for the column divider's reach, never a row's or a scrollbar's (alpha.28 UI,
-            Direction A: ui/splitter-targets.css), and its first 24 px match them, so what it holds runs evenly to both
-            edges (the owner, 11 Dec 2026: "the space on the left side is uneven"; px-6, was pr-6). */}
+        {/* Its last 24 px (pr-6) are kept for the column divider's reach, never a row's or a scrollbar's (alpha.28 UI,
+            Direction A: ui/splitter-targets.css); its start matches them where it has the room (leftColumnStart), so
+            what it holds runs evenly to both edges (the owner, 11 Dec 2026: "the space on the left side is uneven"). */}
         <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
           {left}
         </div>

@@ -15,8 +15,11 @@ it('preserves the entire old warm-up source outside the single four-command bord
   const pattern = /^[\t ]*\/\/ INVCOVER6 BEGIN paint\n([\s\S]*?)^[\t ]*\/\/ INVCOVER6 END paint\n/gmu;
   const blocks = [...source.matchAll(pattern)];
   expect(blocks).toHaveLength(1);
+  // Re-pinned 11 Dec 2026 (was 5c3c030e…): the lamp left the empty places (the owner, of the diya above "Nothing chosen
+  // yet" and in the empty places: "Both of those"), so the warm-up's empty surface and dashed empty playlist draw their
+  // icons, and its wisp's style pulses went with the wisp. Nothing else in the source changed.
   expect(hash(source.replace(pattern, ''))).toBe(
-    '5c3c030ec1dadaebae52a54f998f792d4897901e64b68c9c85561a264308e4d0',
+    'd45a60a5cea555a4e5ffcc292a0e6a9acd29b67f4b357e58ccd70194997290be',
   );
   const file = ts.createSourceFile('paint.ts', blocks[0]?.[1] ?? '', ts.ScriptTarget.Latest, true);
   expect(file.statements).toHaveLength(4);
@@ -34,7 +37,11 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
     "'RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] + SolidColor SrcOver ',";
   const lines = source.split('\n');
   expect(lines.filter((line) => line.trim() === added)).toHaveLength(2);
+  // Re-pinned 11 Dec 2026 (was 38120e34…, which alpha.28 P13's c394e369b had already left behind): the empty state's
+  // arrival is copied as the window draws it with no lamp, nor its wisp (the owner: "Both of those"); without startup
+  // warming it creates no nested-opacity kind (it did with the wisp); and the warm-up's copy is checked for one
+  // translucent surface over its icon, the wisp's nested one gone with it. The two warm lists above unchanged.
   expect(hash(lines.filter((line) => line.trim() !== added).join('\n'))).toBe(
-    '38120e3482939e9330f88469d6f28bebdcbc9cb7a4532565e96e849fa22e87fd',
+    'e812b8390e3cc41e6279a8a8ecf8657778333f4862ca32b78171f775897e3358',
   );
 });

@@ -447,7 +447,7 @@ test('the native empty-playlist border and column corners reuse warmed drawings'
 });
 
 for (const cold of [false, true]) {
-  test(`native structural paint ${cold ? 'identifies the nested empty-state opacity pipeline without startup warming' : 'reuses warmed pipelines at ordinary display density'}`, async () => {
+  test(`native structural paint ${cold ? 'finds no nested empty-state opacity pipeline without startup warming, the lamp gone (the owner, 11 Dec 2026: “Both of those”)' : 'reuses warmed pipelines at ordinary display density'}`, async () => {
     // CI's ordinary-density native raster differs from this Mac's Retina raster.
     const { app } = await launchApp(
       { DRASHTI_TEST_MOTION_AT_START: 'lively', ...(cold ? { DRASHTI_TEST_SKIP_WARM_UP: '1' } : {}) },
@@ -594,18 +594,20 @@ for (const cold of [false, true]) {
           expect(pipelines(warm), `ordinary-density warm-up covers ${description}`).toContain(description);
       }
       if (cold && process.platform === 'darwin') {
+        // Until 11 Dec 2026 the isolated arrival created this nested-opacity kind: the lamp's wisp, translucent inside
+        // the arriving place (alpha.28 P13's c394e369b measured it). With no lamp in the empty places (the owner: "Both
+        // of those") the arrival is one translucent surface, and creates none of it.
         expect(
           paints.find((paint) => paint.operation === 'native-empty')?.pipelines,
-          'the isolated complete native empty-state arrival creates the observed alpha kind',
-        ).toContain(
+          'the isolated complete native empty-state arrival, with no lamp, creates no nested alpha kind',
+        ).not.toContain(
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
         );
+        // The cold run still sees what it paints (a warmed run, none: below).
         expect(
-          paints.filter((paint) => paint.operation !== 'background').flatMap((paint) => paint.pipelines),
-          'the isolated native painting creates the observed partial-opacity kind',
-        ).toContain(
-          'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
-        );
+          paints.flatMap((paint) => paint.pipelines).length,
+          'the isolated native painting without startup warming creates pipelines of its own',
+        ).toBeGreaterThan(0);
       } else {
         expect(
           paints.flatMap((paint) => paint.pipelines),

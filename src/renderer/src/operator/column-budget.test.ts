@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COLUMN_SPLITTER_SPACE, Splitter } from '../ui/Splitter';
-import { Columns } from './Layout';
+import { Columns, leftColumnStart } from './Layout';
 
 /*
  * The columns' room (alpha.27, U03 and N19: the ui1-depth review's F4 and F6), Layout.tsx's half: the widths its
@@ -34,10 +34,13 @@ function tag(markup: string, id: string) {
   const all = [...markup.matchAll(new RegExp(`<div([^>]*data-testid="${id}"[^>]*)>`, 'gu'))];
   expect(all, id).toHaveLength(1);
   const attributes = all[0]?.[1] ?? '';
-  const width = /style="width:(\d+)px"/u.exec(attributes)?.[1];
+  // Its width first in its style, and the left column's start after it (leftColumnStart).
+  const width = /style="width:(\d+)px[;"]/u.exec(attributes)?.[1];
+  const start = /style="width:\d+px;padding-left:(\d+)(?:px)?"/u.exec(attributes)?.[1];
   return {
     classes: (/class="([^"]*)"/u.exec(attributes)?.[1] ?? '').split(' '),
     width: width === undefined ? null : Number(width),
+    start: start === undefined ? 0 : Number(start),
   };
 }
 
@@ -66,16 +69,31 @@ describe('the columns’ room (U03), Layout.tsx’s half', () => {
     expect(boxes).toEqual(WIDTHS.map((w) => BOXES[w]));
   });
 
-  it('keeps the left column’s and the middle’s last 24 px for the column divider, and the left column’s first 24 px to match; the chat card’s place reaches back over the middle’s', () => {
+  it('keeps the left column’s and the middle’s last 24 px for the column divider, and the left column’s start as wide where it has the room; the chat card’s place reaches back over them', () => {
     const markup = columns(1280);
-    // The left column's start matches its end, so what it holds runs evenly to both edges (the owner, 11 Dec 2026:
-    // "the space on the left side is uneven"; pr-6 until then).
-    expect(tag(markup, 'column-left').classes).toContain('px-6');
-    expect(tag(markup, 'column-left').classes).not.toContain('pr-6');
+    expect(tag(markup, 'column-left').classes).toContain('pr-6');
+    expect(tag(markup, 'column-left').classes).not.toContain('pl-6');
+    expect(tag(markup, 'column-left').classes).not.toContain('px-6');
     expect(tag(markup, 'column-middle').classes).toContain('pr-6');
     expect(tag(markup, 'column-right').classes).not.toContain('pr-6');
     expect(tag(markup, 'pop-place').classes).toContain('-mr-6');
     expect(markup).toMatch(/data-testid="column-middle"[^>]*><main>/u);
+  });
+
+  it('gives the left column a start as wide as the divider’s 24 px where it has the room, so what it holds runs evenly to both edges, and none at its least, so its content keeps the 218 px it had there (the owner, 11 Dec 2026: “the space on the left side is uneven”)', () => {
+    // At 1280 (316): 24 px each side; at 1024 and 1008 (242, the least): none at its start, 218 px of content as before.
+    expect(WIDTHS.map((w) => tag(columns(w), 'column-left').start)).toEqual([24, 0, 0]);
+    for (const w of WIDTHS) {
+      const left = tag(columns(w), 'column-left');
+      expect(
+        (left.width ?? 0) - left.start - 24,
+        `${String(w)}: the left column's content`,
+      ).toBeGreaterThanOrEqual(218);
+    }
+    // Between: given back a pixel at a time, never under 218 px of content, even (24 px) from 266.
+    expect([242, 243, 254, 265, 266, 316, 520].map(leftColumnStart)).toEqual([0, 1, 12, 23, 24, 24, 24]);
+    for (let w = 242; w <= 520; w++)
+      expect(w - leftColumnStart(w) - 24, String(w)).toBeGreaterThanOrEqual(218);
   });
 });
 

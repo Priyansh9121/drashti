@@ -220,10 +220,17 @@ describe('structural warm-up draws native operator pixels instead of scaled slid
   });
 });
 
-it('warms the empty playlist’s native dashed rounded border and compact lamp before its first selection', () => {
+// Its icon, as "This playlist is empty" draws it (ListPlus, 20 px, 1.5 stroke): no lamp there since 11 Dec 2026 (the
+// owner, of the diya above "Nothing chosen yet" and in the empty places: "Both of those"); until then the compact lamp
+// (viewBox 240 470 544 410) with its wisp.
+it('warms the empty playlist’s native dashed rounded border and its icon, no lamp, before its first selection', () => {
   const html = renderToStaticMarkup(createElement(StructuralWarmUp));
   expect(html).toContain('border-dashed');
-  expect(html).toContain('viewBox="240 470 544 410"');
+  expect(html).toMatch(
+    /border-dashed[^"]*"><svg [^>]*width="20" height="20"[^>]*stroke-width="1\.5"[^>]*class="lucide lucide-list-plus /,
+  );
+  expect(html).not.toContain('viewBox="240 470 544 410"');
+  expect(html).not.toContain('lamp-wisp');
 });
 
 it('warms the Library’s editable native search decoration without making it reachable', () => {

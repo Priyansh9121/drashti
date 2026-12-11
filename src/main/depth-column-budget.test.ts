@@ -38,12 +38,14 @@ const classesOf = (id: string) => {
 };
 /** Tailwind's spacing step (--spacing, 0.25rem) in px, and the two utilities the columns use at the edge. */
 const STEP = 4;
-const reserveOf = (id: string) => (['pr-6', 'px-6'].some((c) => classesOf(id).includes(c)) ? 6 * STEP : 0);
+const reserveOf = (id: string) => (classesOf(id).includes('pr-6') ? 6 * STEP : 0);
 /**
- * What a column keeps empty at its start: the left column's 24 px (px-6), matching its end, so what it holds runs evenly
- * to both edges (the owner, 11 Dec 2026: "the space on the left side is uneven").
+ * What the left column keeps at its start (Layout.tsx's leftColumnStart, its style): as much as the divider's 24 px at
+ * its end where it has the room, so what it holds runs evenly to both edges (the owner, 11 Dec 2026: "the space on the
+ * left side is uneven"), and none at its least (242, at 1024 and 1008), its content as before. The middle's none.
  */
-const startOf = (id: string) => (['pl-6', 'px-6'].some((c) => classesOf(id).includes(c)) ? 6 * STEP : 0);
+const startOf = (zone: Zone, box: number) =>
+  zone === 'left' ? Math.min(6 * STEP, Math.max(0, box - (BOXES.get(1024)?.[0] ?? Number.NaN))) : 0;
 const POP_MARGIN = classesOf('pop-place').includes('-mr-6') ? -6 * STEP : 0;
 
 /** The column splitter's target: its width, and how far it reaches back into the column before it (and forward). */
@@ -268,7 +270,7 @@ function room(width: (typeof WIDTHS)[number], zone: Zone, look: 'flat' | 'depth'
   const depthReserve = depthValue(z.column, ['padding-right', 'padding-inline-end']);
   const reserve = look === 'depth' && depthReserve !== undefined ? px(depthReserve) : own;
   const inset = look === 'depth' ? depthInset(z.viewport) : { start: 0, end: 0 };
-  const start = startOf(z.id);
+  const start = startOf(zone, box);
   return {
     box,
     reserve,
@@ -285,12 +287,18 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     expect([...BOXES.keys()], 'the widths column-budget.test.ts pins the boxes at').toEqual([...WIDTHS]);
   });
 
-  it('in a flat look the left column and the middle keep the divider’s 24 px, and nothing else but the left column’s matching 24 px at its start', () => {
+  it('in a flat look the left column and the middle keep the divider’s 24 px, and nothing else but the left column’s matching start where it has the room', () => {
+    expect(layout, 'the left column’s start, by its width').toContain(
+      'paddingLeft: leftColumnStart(leftWidth)',
+    );
     for (const w of WIDTHS) {
       for (const zone of ['left', 'middle'] as const) {
         const r = room(w, zone, 'flat');
-        // The left column's start as wide as the divider's reach (the owner, 11 Dec 2026); the middle's none.
-        expect(r.start, `${String(w)} ${zone}: its start`).toBe(zone === 'left' ? target.reach : 0);
+        // The left column's start as wide as the divider's reach at 1280 (316), none at its least (the owner, 11 Dec
+        // 2026: "the space on the left side is uneven"); the middle's none.
+        expect(r.start, `${String(w)} ${zone}: its start`).toBe(
+          zone === 'left' && w === 1280 ? target.reach : 0,
+        );
         expect(r.content, `${String(w)} ${zone}`).toBe(r.box - r.start - target.reach);
         expect(
           r.emptyEnd,
@@ -314,10 +322,10 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
         return r.box - r.content;
       }),
     );
-    // The left column's twice: the divider's 24 px at its end, and as much at its start (the owner, 11 Dec 2026: "the
-    // space on the left side is uneven").
+    // At 1280 the left column's twice: the divider's 24 px at its end, and as much at its start (the owner, 11 Dec
+    // 2026: "the space on the left side is uneven"); at its least (1024, 1008) the divider's alone, as before.
     expect(lost, 'what each column’s content loses to its edges, at 1280, 1024 and 1008').toEqual(
-      WIDTHS.map(() => [2 * target.reach, target.reach, 0]),
+      WIDTHS.map((w) => [(w === 1280 ? 2 : 1) * target.reach, target.reach, 0]),
     );
   });
 
