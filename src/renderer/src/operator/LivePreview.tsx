@@ -21,6 +21,8 @@ import { stopRepeat } from '../playlists/repeat-actions';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { LIVE_CORNERS, LIVE_CORNERS_BOX, liveCornerClass } from '../ui/signature';
+import './live-corners.css';
 import { Eraser, Repeat2, Square, Timer } from '../ui/icons';
 import { dispatch } from './actions';
 import { connectDrawingMode, useDrawingMode } from './drawing-mode';
@@ -101,6 +103,8 @@ export function LivePreview({
   const somethingUp = state
     ? state.layers.slide !== null || state.layers.background !== null || state.layers.pip !== null
     : false;
+  // LIVE's frame red (and its viewfinder's corners): something on the screens, and not Black-out.
+  const lit = somethingUp && !blackout;
   // The GPU warmed up, unseen, in the LIVE picture while it would be black (Session 27, render/WarmUp.tsx):
   // anything up, or put back after a restart, shows at once instead.
   const drawsSomething =
@@ -211,29 +215,45 @@ export function LivePreview({
       {/* LIVE's own rows (Repeat Slides, a timer alone, the audience's timer) and lines are under the show controls
           since alpha.24 (lead 2's liverows: LiveLines below), as the cued video's card and the live zoom's buttons are
           (cuestill), so the picture, Back, Next and Oops never move as one comes or goes. */}
-      <div
-        className={cx(
-          // The live border and its red underglow come and go in the same frame as the screens: no fade.
-          // Its full-width frame stays aligned with Back and Next, and Up next's line under them, in every window.
-          'relative overflow-hidden rounded-lg border-2 bg-black',
-          somethingUp && !blackout ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
-        )}
-        data-testid="live-preview"
-        data-show-control
-        data-a11y-picture
-        aria-hidden="true"
-      >
-        {practising ? (
-          picture
-        ) : (
-          <ZoomablePreview canvas={canvas} scaling={scaling}>
-            {picture}
-          </ZoomablePreview>
-        )}
-        {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
+      {/* The frame and its viewfinder's four corners (alpha.28, P12 Signature 3, the owner's "viewfinder corners on
+          LIVE"): just outside the frame's edge, never over the picture, LIVE's red while something is on the screens
+          and the frame's quiet edge while nothing is, changing in the same frame as the screens (ui/signature.ts).
+          The same in the compact LIVE block below 700 px tall: the frame is the same there. */}
+      <div className="relative">
+        <div
+          className={cx(
+            // The live border and its red underglow come and go in the same frame as the screens: no fade.
+            // Its full-width frame stays aligned with Back and Next, and Up next's line under them, in every window.
+            'relative overflow-hidden rounded-lg border-2 bg-black',
+            lit ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
+          )}
+          data-testid="live-preview"
+          data-show-control
+          data-a11y-picture
+          aria-hidden="true"
+        >
+          {practising ? (
+            picture
+          ) : (
+            <ZoomablePreview canvas={canvas} scaling={scaling}>
+              {picture}
+            </ZoomablePreview>
+          )}
+          {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
             60, X21: operator/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip (nothing to
             warm: the warm-up's last step there draws nothing but black). */}
-        {warming && !chipless && <PanelWarmUp />}
+          {warming && !chipless && <PanelWarmUp />}
+        </div>
+        <span
+          aria-hidden="true"
+          data-testid="live-corners"
+          data-lit={lit ? 'true' : 'false'}
+          className={LIVE_CORNERS_BOX}
+        >
+          {LIVE_CORNERS.map((corner) => (
+            <span key={corner} data-corner={corner} className={liveCornerClass(corner, lit)} />
+          ))}
+        </span>
       </div>
       {/* The time bar for what plays (Session 54), where a page asks for it under the picture. */}
       {bars && <PlayingBars />}

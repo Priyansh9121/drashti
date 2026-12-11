@@ -1,0 +1,40 @@
+/*
+ * Signature 3's drawn details (alpha.28, P12; the owner, 10 Dec: red = now, a NEXT colour for next, viewfinder corners
+ * on LIVE, the wordmark, light and dark alike, Reduce motion respected; his "mahant swami colours"). Their class names
+ * live here so the unit tests can pin them (signature.test.ts) and every place draws them the same way. Nothing here
+ * moves: no transition and no animation, so Reduce motion has nothing to stop, and a show control's colour changes in
+ * the same frame as the screens. Each is decoration beside words or a state that is said otherwise (aria-hidden, gone
+ * in forced colours), except the open tool's bar, which forced colours draw in Highlight as before.
+ */
+import { cx } from './cx';
+
+/** LIVE's four viewfinder corners, clockwise from the top left. */
+export const LIVE_CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
+export type LiveCorner = (typeof LIVE_CORNERS)[number];
+
+/**
+ * Each corner's place: an L, 14 px each way and 2 px thick, 2 px outside the frame's edge (-4 px from the frame's box,
+ * which its own 2 px border fills), so it never lies over the picture. The frame's padding and Up next's 6 px gap
+ * under it leave the room: nothing round LIVE moves (a28-sig4.spec.ts measures it).
+ */
+const CORNER_PLACE: Readonly<Record<LiveCorner, string>> = {
+  'top-left': '-top-1 -left-1 border-t-2 border-l-2 rounded-tl-sm',
+  'top-right': '-top-1 -right-1 border-t-2 border-r-2 rounded-tr-sm',
+  'bottom-right': '-right-1 -bottom-1 border-r-2 border-b-2 rounded-br-sm',
+  'bottom-left': '-bottom-1 -left-1 border-b-2 border-l-2 rounded-bl-sm',
+};
+
+/**
+ * The corners' box: the frame's own (its wrapper's), reaching out with it in Depth, where the frame takes the inset's
+ * room back (look-depth.css; operator/live-corners.css does the same for the corners).
+ */
+export const LIVE_CORNERS_BOX = 'pointer-events-none absolute inset-0';
+
+/** A viewfinder corner: LIVE's frame's red while something is on the screens, its quiet edge while nothing is. */
+export function liveCornerClass(corner: LiveCorner, lit: boolean): string {
+  return cx(
+    'pointer-events-none absolute size-3.5 forced-colors:hidden',
+    CORNER_PLACE[corner],
+    lit ? 'border-live-edge' : 'border-line-strong',
+  );
+}
