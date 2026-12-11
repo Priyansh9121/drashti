@@ -118,37 +118,38 @@ test('with reduced motion the lamp is simply lit', async () => {
   const { app } = await launchApp(FIRST);
   const { win, welcome } = await welcomeOf(app);
   await win.emulateMedia({ reducedMotion: 'reduce' });
-  // With nothing to wait for, Drashti's Blender lamp takes the drawn lamp's place at once, with no fade (alpha.28, ui29
-  // P13), so the drawn lamp's parts are read on a copy in a [data-lighting] place, as the welcome draws them.
-  await expect(welcome.locator('[data-art="emblem-welcome"] img')).toBeVisible();
-  await expect(welcome.getByTestId('lit-lamp')).toHaveCount(0);
-  const parts = await welcome.evaluate((panel) => {
-    const svg = 'http://www.w3.org/2000/svg';
-    const host = document.createElement('div');
-    host.setAttribute('data-lighting', '');
-    const drawing = document.createElementNS(svg, 'svg');
-    drawing.setAttribute('class', 'lamp-lit');
-    for (const [tag, part] of [
-      ['path', 'lamp-flame'],
-      ['path', 'lamp-core'],
-      ['circle', 'lamp-halo'],
-      ['rect', 'lamp-bowl'],
-    ] as const) {
-      const el = document.createElementNS(svg, tag);
-      el.setAttribute('class', part);
-      drawing.append(el);
-    }
-    host.append(drawing);
-    panel.append(host);
-    const read = ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
+  // Keep only the welcome picture's decode pending across reload. The actual first drawing then stays mounted while
+  // Reduce motion is already on; no test-built drawing or guessed classes can stand in for its rendered parts.
+  await win.addInitScript(() => {
+    const decode = Reflect.get(HTMLImageElement.prototype, 'decode');
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    Object.defineProperty(window, '__releaseWelcomeArt', { value: release });
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.srcset.includes('emblem-welcome')) await held;
+    };
+  });
+  await win.reload();
+  await expect(welcome).toBeVisible();
+  const lamp = welcome.getByTestId('lit-lamp');
+  await expect(lamp).toBeVisible();
+  const parts = await lamp.evaluate((drawing) =>
+    ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
       const el = drawing.querySelector(sel);
       const st = el ? getComputedStyle(el) : null;
       return { sel, animation: st?.animationName, opacity: st?.opacity };
-    });
-    host.remove();
-    return read;
-  });
+    }),
+  );
   for (const p of parts) expect(p, p.sel).toEqual({ sel: p.sel, animation: 'none', opacity: '1' });
+  await win.evaluate(() => {
+    const release = Reflect.get(window, '__releaseWelcomeArt') as () => void;
+    release();
+  });
+  await expect(welcome.locator('[data-art="emblem-welcome"] img')).toBeVisible();
+  await expect(lamp).toHaveCount(0);
   expect(await win.evaluate(() => document.getAnimations().length)).toBe(0);
   await app.close();
 });
