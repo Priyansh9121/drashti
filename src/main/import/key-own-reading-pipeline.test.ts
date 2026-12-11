@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PicturesResult } from '../../shared/pictures';
+import { stepCount } from '../../shared/deck';
+import type { SlideLayer } from '../../shared/engine/state';
+import { deckShow, stepForward, stepBack } from '../engine/deck-steps';
+import { startsAt, acrossLayer, playsOn } from '../engine/across-slides';
 import { openDatabase } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { PresentationRepo } from '../db/presentations';
@@ -244,5 +248,225 @@ describe('a .key on a Mac, read by Drashti itself beside Quick Look’s pictures
       2,
     );
     expect(off.doc?.groups.flatMap((g) => g.slides).flatMap((s) => s.cues)).toEqual([]);
+  });
+});
+
+const clipMovie = { file: 'Placeholder clip-9001.mov', x: 480, y: 270, w: 960, h: 540 };
+const playMovie = { movie: 0, type: 'BuildIn', effect: 'apple:movie-start', duration: 0 };
+const clipData = { 'Placeholder clip-9001.mov': sound };
+
+/** The engine's layer, built from the saved presentation rather than the reader's groups. */
+function liveLayer(slide: SlideLayer['slide']): SlideLayer {
+  const shown = deckShow(slide.deck!, 'jump', false, undefined, 10_000);
+  return {
+    presentationId: 'placeholder-deck',
+    slideIndex: 0,
+    slide,
+    notes: '',
+    shownAt: 10_000,
+    step: shown.step,
+    stepAt: shown.startsAt ?? 10_000,
+    seeks: shown.seeks,
+  };
+}
+
+describe('a .key’s saved media playback', () => {
+  it('keeps a Start Movie-only click and the player waits, plays, then waits again on Back', async () => {
+    const { doc } = await importKey(
+      {
+        slides: [
+          { movies: [{ ...clipMovie, start: 1.5, end: 9, loop: 1, volume: 0.5 }], builds: [playMovie] },
+        ],
+        data: clipData,
+      },
+      'as-drawn',
+    );
+    const slide = doc!.groups[0]!.slides[0]!.slide;
+    expect(stepCount(slide.deck)).toBe(2);
+    const media = slide.deck?.media[0];
+    expect(media).toMatchObject({
+      kind: 'video',
+      start: { step: 1, offsetMs: 0 },
+      clip: { startMs: 1500, endMs: 9000 },
+      loop: true,
+      volume: 0.5,
+    });
+    expect(slide.elements.find((e) => e.kind === 'video')?.mediaId).toBe(media?.mediaId);
+    const waiting = liveLayer(slide);
+    expect(waiting.seeks?.[media!.mediaId]).toMatchObject({ toMs: 1500, paused: true, waiting: true });
+    const playing = stepForward(waiting, 12_000)!;
+    expect(playing.seeks?.[media!.mediaId]).toEqual({ at: 12_000, toMs: 1500 });
+    expect(stepBack(playing, 13_000)?.seeks?.[media!.mediaId]).toMatchObject({ paused: true, waiting: true });
+  });
+
+  it('saves an automatic movie with its slide, without adding a click or playing it twice', async () => {
+    const { doc } = await importKey(
+      { slides: [{ movies: [{ ...clipMovie, autoPlay: true }] }], data: clipData },
+      'as-drawn',
+    );
+    const slide = doc!.groups[0]!.slides[0]!.slide;
+    expect(slide.deck?.media).toHaveLength(1);
+    const media = slide.deck!.media[0]!;
+    expect(media.start).toEqual({ step: 0, offsetMs: 0 });
+    expect(stepCount(slide.deck)).toBe(1);
+    expect(slide.elements.filter((e) => e.kind === 'video')).toHaveLength(1);
+    expect(liveLayer(slide).seeks?.[media.mediaId]).toEqual({ at: 10_000, toMs: 0 });
+  });
+
+  it.each([false, true])('saves a click sound at its own step (across slides: %s)', async (acrossSlides) => {
+    const { item, doc } = await importKey(
+      {
+        slides: [
+          {
+            movies: [{ ...clipMovie, audio: true, acrossSlides }],
+            builds: [{ ...playMovie, effect: 'apple:audio-start' }],
+          },
+          {},
+        ],
+        data: clipData,
+      },
+      'as-drawn',
+    );
+    const row = doc!.groups[0]!.slides[0]!;
+    const media = row.slide.deck?.media[0];
+    expect(media).toMatchObject({ kind: 'audio', start: { step: 1, offsetMs: 0 } });
+    expect(stepCount(row.slide.deck)).toBe(2);
+    expect(row.cues).toEqual([]);
+    expect(item?.issues.some((issue) => issue.code === 'deck-sounds-left')).toBe(false);
+    if (acrossSlides) {
+      const start = startsAt(row.slide.deck, 1)!;
+      expect(start).toMatchObject({ mediaId: media!.mediaId, slides: 999, offsetMs: 0 });
+      const audio = acrossLayer(
+        start,
+        { presentationId: 'placeholder-deck', slideIndex: 0 },
+        12_000,
+        null,
+        {},
+      )!;
+      expect(playsOn(audio.across!, { presentationId: 'placeholder-deck', slideIndex: 1, slideCount: 2, arrangementId: null, playlist: null })).toBe(true);
+      expect(
+        acrossLayer(start, { presentationId: 'placeholder-deck', slideIndex: 1 }, 15_000, audio, {}),
+      ).toBeNull();
+    } else {
+      expect(liveLayer(row.slide).seeks?.[media!.mediaId]).toMatchObject({ waiting: true });
+      expect(stepForward(liveLayer(row.slide), 12_000)?.seeks?.[media!.mediaId]).toEqual({
+        at: 12_000,
+        toMs: 0,
+      });
+    }
+  });
+
+  it('keeps click four for a movie beside drawn builds and a transition', async () => {
+    const { doc } = await importKey(
+      {
+        slides: [
+          { transition: { effect: 'apple:dissolve', duration: 1 } },
+          {
+            shapes: 1,
+            movies: [clipMovie],
+            builds: [
+              { shape: 0, chunks: 3, type: 'BuildIn', effect: 'apple:dissolve', duration: 0.5 },
+              playMovie,
+            ],
+          },
+        ],
+        data: clipData,
+      },
+      'as-drawn',
+    );
+    const slide = doc!.groups[0]!.slides[1]!.slide;
+    const media = slide.deck?.media[0];
+    expect(media?.start).toEqual({ step: 4, offsetMs: 0 });
+    expect(stepCount(slide.deck)).toBe(5);
+    expect(slide.deck?.transition?.name).toBe('dissolve');
+    expect(slide.deck?.motion?.effects).toHaveLength(1);
+    let layer = liveLayer(slide);
+    for (let click = 1; click <= 4; click++) {
+      layer = stepForward(layer, 10_000 + click * 1000)!;
+      expect(layer.seeks?.[media!.mediaId]?.waiting === true).toBe(click < 4);
+    }
+    expect(layer.seeks?.[media!.mediaId]?.at).toBe(14_000);
+  });
+
+  it('keeps the delay within an automatic group rather than starting with the earlier build', async () => {
+    const { doc } = await importKey(
+      {
+        slides: [
+          {
+            shapes: 1,
+            movies: [clipMovie],
+            builds: [
+              { shape: 0, type: 'BuildIn', effect: 'apple:dissolve', duration: 1 },
+              { ...playMovie, automatic: true, delay: 0.25 },
+            ],
+          },
+        ],
+        data: clipData,
+      },
+      'as-drawn',
+    );
+    const slide = doc!.groups[0]!.slides[0]!.slide;
+    const media = slide.deck?.media[0];
+    expect(media?.start).toEqual({ step: 1, offsetMs: 1250 });
+    expect(stepForward(liveLayer(slide), 12_000)?.seeks?.[media!.mediaId]).toEqual({ at: 13_250, toMs: 0 });
+  });
+
+  it('saves self-playing media at the automatic build delay with no click needed', async () => {
+    const { doc } = await importKey(
+      {
+        selfPlaying: 5,
+        buildDelay: 2,
+        slides: [{ movies: [clipMovie], builds: [playMovie] }],
+        data: clipData,
+      },
+      'as-drawn',
+    );
+    const slide = doc!.groups[0]!.slides[0]!.slide;
+    expect(slide.deck?.media[0]?.start).toEqual({ step: 0, offsetMs: 2000 });
+    expect(stepCount(slide.deck)).toBe(1);
+    expect(liveLayer(slide).seeks?.[slide.deck!.media[0]!.mediaId]).toEqual({ at: 12_000, toMs: 0 });
+  });
+
+  it('keeps the soundtrack cue while an automatic movie and across-slide sound retain their own timing', async () => {
+    const { item, doc } = await importKey(
+      {
+        soundtrack: { files: ['Placeholder song-9010.m4a'], mode: 1, volume: 0.6 },
+        slides: [
+          {
+            movies: [
+              { ...clipMovie, autoPlay: true },
+              {
+                file: 'Placeholder sound-9002.m4a',
+                audio: true,
+                x: 0,
+                y: 0,
+                w: 10,
+                h: 10,
+                autoPlay: true,
+                acrossSlides: true,
+              },
+            ],
+          },
+          {},
+        ],
+        data: { ...clipData, 'Placeholder sound-9002.m4a': sound, 'Placeholder song-9010.m4a': sound },
+      },
+      'as-drawn',
+    );
+    const row = doc!.groups[0]!.slides[0]!;
+    expect(row.cues).toEqual([
+      expect.objectContaining({
+        kind: 'audio',
+        label: 'Placeholder song',
+        loop: true,
+        volume: 0.6,
+        acrossSlides: 999,
+      }),
+    ]);
+    expect(row.slide.deck?.media.map((m) => [m.kind, m.start, m.acrossSlides])).toEqual([
+      ['video', { step: 0, offsetMs: 0 }, undefined],
+      ['audio', { step: 0, offsetMs: 0 }, 999],
+    ]);
+    expect(item?.issues.some((issue) => issue.code === 'deck-sounds-left')).toBe(false);
   });
 });

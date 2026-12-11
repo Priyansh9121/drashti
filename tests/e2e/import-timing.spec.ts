@@ -9,6 +9,7 @@ import {
   placeholderJpegs,
   placeholderPdf,
 } from '../../src/main/import/testing/timing-placeholders';
+import { stepCount } from '../../src/shared/deck';
 import { STEPS_LINE } from '../../src/main/import/step-times';
 import {
   importAndGetIds,
@@ -234,6 +235,58 @@ for (const file of OWN_FILES) {
         'PowerPoint or Keynote started',
       ).toEqual([]);
       expect(item.id, `${fileName} came in: ${item.said}`).not.toBe('');
+      if (['fixture-key-motion.key', 'fixture-key-selfplay.key'].includes(fileName)) {
+        const doc = await win.evaluate(
+          (id) => (globalThis as PageGlobals).drashti.library.getPresentation(id),
+          item.id,
+        );
+        const slides = doc!.groups.flatMap((group) => group.slides);
+        expect(slides).toHaveLength(5);
+        const [first, second, third] = slides.map((row) => row.slide);
+        const movie = (slide: typeof first) => slide?.deck?.media.find((media) => media.kind === 'video');
+        const selfPlaying = fileName === 'fixture-key-selfplay.key';
+        expect(movie(first)?.start).toEqual(
+          selfPlaying ? { step: 0, offsetMs: 2000 } : { step: 1, offsetMs: 0 },
+        );
+        expect(movie(second)?.start).toEqual({ step: 0, offsetMs: 0 });
+        expect(second?.deck?.media).toContainEqual(
+          expect.objectContaining({ kind: 'audio', acrossSlides: 999, start: { step: 0, offsetMs: 0 } }),
+        );
+        expect(first && stepCount(first.deck)).toBe(selfPlaying ? 1 : 2);
+        expect(movie(third)?.start).toMatchObject({ step: selfPlaying ? 0 : 4 });
+        if (selfPlaying) {
+          expect(movie(third)?.start).toHaveProperty('offsetMs', expect.any(Number));
+          expect('offsetMs' in movie(third)!.start && movie(third)!.start.offsetMs).toBeGreaterThanOrEqual(
+            8000,
+          );
+        } else expect(third && stepCount(third.deck)).toBe(6);
+        expect(slides[0]?.cues).toContainEqual(
+          expect.objectContaining({ kind: 'audio', acrossSlides: 999, loop: true }),
+        );
+        const playback = await win.evaluate(
+          async ({ id, clicks, mediaId }) => {
+            const d = (globalThis as PageGlobals).drashti;
+            const result = await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
+            if (!result.ok) throw new Error(JSON.stringify(result));
+            const before = (await d.engine.snapshot()).state.layers.slide;
+            const seeks = [before?.seeks?.[mediaId]];
+            for (let k = 0; k < clicks; k++) {
+              const next = await d.engine.dispatch({ type: 'next' });
+              if (!next.ok) throw new Error(JSON.stringify(next));
+              seeks.push((await d.engine.snapshot()).state.layers.slide?.seeks?.[mediaId]);
+            }
+            await d.engine.dispatch({ type: 'clearAll' });
+            return seeks;
+          },
+          { id: item.id, clicks: selfPlaying ? 0 : 1, mediaId: movie(first)!.mediaId },
+        );
+        if (selfPlaying) expect(playback[0]?.waiting).not.toBe(true);
+        else {
+          expect(playback[0]).toMatchObject({ paused: true, waiting: true });
+          expect(playback[1]?.waiting).not.toBe(true);
+          expect(playback[1]?.paused).not.toBe(true);
+        }
+      }
       const steps = stepsOf(userData, fileName);
       const row: Row = { ...steps, importMs };
       rows.push(row);
