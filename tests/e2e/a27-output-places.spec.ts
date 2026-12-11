@@ -87,6 +87,48 @@ function placesOn(output: Page, selectors: Record<string, string>) {
   }, selectors);
 }
 
+/**
+ * Watch for the moment the output takes `canvas`, and keep the places then (alpha.28, fix-output-places): read in a
+ * mutation observer as the scene's size changes, before any later frame or task, where the settled read below may come
+ * after the measure that put the bands right. True when a change is coming (the scene is not at `canvas` already).
+ */
+function watchFirstPlaces(output: Page, canvas: string, selectors: Record<string, string>) {
+  return output.evaluate(
+    ({ canvas, selectors }) => {
+      const g = globalThis as { firstPlaces?: Record<string, Box | null> | null };
+      g.firstPlaces = null;
+      const scene = document.querySelector('[data-testid="scene"]');
+      if (!scene) return false;
+      const watch = new MutationObserver(() => {
+        if (scene.getAttribute('data-canvas') !== canvas) return;
+        watch.disconnect();
+        const found: Record<string, Box | null> = {};
+        for (const [name, selector] of Object.entries(selectors)) {
+          const el = document.querySelector<HTMLElement>(selector);
+          if (!el) {
+            found[name] = null;
+            continue;
+          }
+          // As placesOn reads them: offsets up to the scene.
+          let top = 0;
+          let left = 0;
+          let at: HTMLElement | null = el;
+          while (at && at !== scene) {
+            top += at.offsetTop;
+            left += at.offsetLeft;
+            at = at.offsetParent as HTMLElement | null;
+          }
+          found[name] = { top, left, bottom: top + el.offsetHeight, right: left + el.offsetWidth };
+        }
+        g.firstPlaces = found;
+      });
+      watch.observe(scene, { attributes: true, attributeFilter: ['data-canvas'] });
+      return scene.getAttribute('data-canvas') !== canvas;
+    },
+    { canvas, selectors },
+  );
+}
+
 test('message bands keep their words inside title-safe, and nothing sits over a band of two lines or more', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
@@ -107,8 +149,20 @@ test('message bands keep their words inside title-safe, and nothing sits over a 
       for (const message of messages) await d.engine.dispatch({ type: 'showMessage', message });
     }, messages);
 
+    const selectors = {
+      standard: '[data-layer="messages"]',
+      band: '[data-message-group="bottom-band"]',
+      box: '[data-message-group="bottom-centre-box"]',
+      corner: '[data-message-group="bottom-right-box"]',
+    };
+    let firstChecked = 0;
     for (const size of SCREENS) {
       const at = `at ${String(size.width)} x ${String(size.height)}`;
+      const changing = await watchFirstPlaces(
+        output,
+        `${String(size.width)}x${String(size.height)}`,
+        selectors,
+      );
       await win.evaluate(
         ({ id, size }) =>
           (globalThis as PageGlobals).drashti.screens.updateScreen(id, {
@@ -122,13 +176,22 @@ test('message bands keep their words inside title-safe, and nothing sits over a 
         `${String(size.width)}x${String(size.height)}`,
       );
       await expect(output.locator('[data-message-group]')).toHaveCount(3);
-      const read = () =>
-        placesOn(output, {
-          standard: '[data-layer="messages"]',
-          band: '[data-message-group="bottom-band"]',
-          box: '[data-message-group="bottom-centre-box"]',
-          corner: '[data-message-group="bottom-right-box"]',
-        });
+      // Clear from the first moment the canvas is new: the bands' heights are measured as it changes, before it is
+      // drawn (alpha.28, fix-output-places: at 1024 x 768 the row's band sat over the standard band's new fourth line
+      // until a ResizeObserver's measure was rendered, a frame or more later).
+      if (changing) {
+        const first = await output.evaluate(
+          () => (globalThis as { firstPlaces?: Record<string, Box | null> | null }).firstPlaces ?? null,
+        );
+        const when = `${at}, the first moment`;
+        if (!first?.['standard'] || !first['band'] || !first['box'] || !first['corner'])
+          throw new Error(`not all drawn ${when}`);
+        expect(first['band'].bottom, when).toBeLessThanOrEqual(first['standard'].top + 0.5);
+        expect(first['box'].bottom, when).toBeLessThanOrEqual(first['band'].top + 0.5);
+        expect(first['corner'].bottom, when).toBeLessThanOrEqual(first['band'].top + 0.5);
+        firstChecked += 1;
+      }
+      const read = () => placesOn(output, selectors);
       // Settled: the places as the band's last measure left them (a font arriving re-measures it).
       let places = await read();
       await expect
@@ -152,6 +215,8 @@ test('message bands keep their words inside title-safe, and nothing sits over a 
       expect(box.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
       expect(corner.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
     }
+    // The canvas changed at least twice (to 1280 x 720 and to 1024 x 768): each first moment was checked.
+    expect(firstChecked).toBeGreaterThanOrEqual(2);
   } finally {
     await app.close();
   }

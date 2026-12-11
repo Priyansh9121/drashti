@@ -455,11 +455,13 @@ const SceneBody = memo(function SceneBody({
   }, [endHold, holdN]);
   // The band of standard messages as tall as it is drawn (alpha.27, ui-output12): a long message takes two lines, and a
   // message with its own look in the same row keeps clear of all of it. One line's guess until it is measured.
+  // Measured again as the canvas changes, before it is drawn (alpha.28, fix-output-places): its lines change with it,
+  // and a ResizeObserver's measure came a frame or more later, the row's band over the band's new line till then.
   const standard = shown('messages') ? layers.messages.filter((m) => !m.look) : [];
   const standardDrawn = useHeightOf(
     captionRoot,
     '[data-layer="messages"]',
-    standard.map((m) => `${m.id}:${m.text}`).join('|'),
+    `${String(canvas.width)}x${String(canvas.height)}|${standard.map((m) => `${m.id}:${m.text}`).join('|')}`,
   );
   const standardBand =
     standard.length === 0 ? 0 : standardDrawn > 0 ? standardDrawn : Math.round(canvas.height * MESSAGE_BAND);
