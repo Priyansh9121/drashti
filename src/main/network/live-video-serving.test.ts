@@ -157,8 +157,11 @@ const refusedNotLive = (r: { status: number; body: string }, what: string) => {
 interface Held {
   status: number;
   body: string;
-  /** Whether its answer has ended (read to its end, refused, or cut off by the server). */
-  closed: () => boolean;
+  /**
+   * Reads on to its close: 'cut' when the server cut it off before its end, 'ended' when it was read to its end. (A
+   * phone holding its read sees no cut until it reads on: cut test above.)
+   */
+  settle: () => Promise<'cut' | 'ended'>;
   /** The phone lets go: its connection dropped (its page closed, the phone off the Wi-Fi). */
   drop: () => void;
 }
@@ -166,19 +169,29 @@ interface Held {
 function hold(port: number, url: string): Promise<Held> {
   return new Promise((resolve, reject) => {
     let ended = false;
+    let gone: (how: 'cut' | 'ended') => void = () => undefined;
+    const settled = new Promise<'cut' | 'ended'>((done) => {
+      gone = done;
+    });
     const req = request(
       { host: '127.0.0.1', port, path: url, headers: { Host: `127.0.0.1:${port}`, Range: 'bytes=0-' } },
       (res) => {
         const status = res.statusCode ?? 0;
         res.on('error', () => undefined);
-        res.on('close', () => {
+        res.on('end', () => {
           ended = true;
+        });
+        res.on('close', () => {
+          gone(ended ? 'ended' : 'cut');
         });
         const answer = (body: string) => {
           resolve({
             status,
             body,
-            closed: () => ended,
+            settle: () => {
+              res.resume();
+              return settled;
+            },
             drop: () => {
               req.destroy();
             },
@@ -197,8 +210,8 @@ function hold(port: number, url: string): Promise<Held> {
       },
     );
     req.on('error', (e: NodeJS.ErrnoException) => {
-      ended = true;
-      if (e.code !== 'ECONNRESET') reject(e);
+      if (e.code === 'ECONNRESET') gone('cut');
+      else reject(e);
     });
     req.end();
   });
@@ -371,7 +384,7 @@ describe('the video on the screens, played on a phone or tablet from its own fil
     // Large enough that each answer is still being sent while held (a phone reads it as it plays).
     const { port, server: s } = await start(Buffer.alloc(32 * 1024 * 1024, 7));
     s.engine(showing(video('m-video')));
-    const [first = '', second = '', tablet = '', fourth = ''] = [
+    const [first, second, tablet, fourth] = [
       await liveLink(port, REMOTE_TOKEN),
       await liveLink(port, PHONE2_TOKEN),
       await liveLink(port, STAGE_TOKEN),
@@ -389,9 +402,8 @@ describe('the video on the screens, played on a phone or tablet from its own fil
       expect(JSON.parse(refused.body)).toEqual({ ok: false, message: LIVE_FULL });
       // Its link is still made (a link is no place): its page keeps the still and asks again.
       expect((await call(port, '/api/v1/media/m-video/live-link', bearer(PHONE3_TOKEN))).status).toBe(200);
-      // A refusal takes no place: refused again and again, the three still play and the fourth is still refused.
+      // A refusal takes no place: refused again and again, the fourth is still refused while the three play.
       for (let i = 0; i < 3; i++) expect(await piece(port, fourth)).toBe(503);
-      expect(held.map((h) => h.closed())).toEqual([false, false, false]);
       // One lets go, its connection dropped: the fourth plays, and holds the place it took.
       held[1]?.drop();
       await expect.poll(() => piece(port, fourth), { timeout: 5_000 }).toBe(206);
@@ -425,15 +437,19 @@ describe('the video on the screens, played on a phone or tablet from its own fil
         for (let i = 0; i < 4; i++) expect(await piece(port, at(i))).toBe(206);
       held = await holding([0, 1, 2]);
       expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
-      // Cut off when the video comes off: up again, three others play it.
+      // Cut off when the video comes off: up again, three others play it (the fourth device among them).
       s.engine(showing(null));
-      await expect.poll(() => held.every((h) => h.closed()), { timeout: 5_000 }).toBe(true);
+      expect(await Promise.all(held.map((h) => h.settle()))).toEqual(['cut', 'cut', 'cut']);
       s.engine(showing(video('m-video')));
       held = await holding([1, 2, 3]);
       expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
       // Cut off when Black-out goes on over it (the video kept under it, as an older state may have it).
       s.engine(showing(video('m-video'), { blackout: true }));
-      await expect.poll(() => held.every((h) => h.closed()), { timeout: 5_000 }).toBe(true);
+      expect(await Promise.all(held.map((h) => h.settle())), 'under Black-out').toEqual([
+        'cut',
+        'cut',
+        'cut',
+      ]);
       s.engine(showing(video('m-video')));
       held = await holding([0, 2, 3]);
       expect(held.map((h) => h.status)).toEqual([206, 206, 206]);
