@@ -707,7 +707,8 @@ describe('PowerPoint slide animation timing', () => {
             step: 1,
             phase: 'in',
             kind: 'wipe',
-            direction: 'left',
+            // wipe(left) comes in from the left side, travelling right (PowerPoint's own movie of run 7, 11 Dec 2026).
+            direction: 'right',
             delayMs: 600,
             durationMs: 300,
           },

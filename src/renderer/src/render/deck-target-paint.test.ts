@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { DeckEffect } from '../../../shared/deck';
-import { deckMotionFrame, deckShapeShows, deckSplitShows } from '../../../shared/deck-motion';
+import { deckEdgeShows, deckMotionFrame, deckShapeShows, deckSplitShows } from '../../../shared/deck-motion';
 import type { Rect } from '../../../shared/model';
 import { setDrawsWithoutChip } from './chipless';
 import { deckTargetMaskedTwice, paintDeckTarget } from './deck-target-paint';
@@ -91,11 +91,49 @@ it('draws a Split’s soft edges as a mask on the moving shape, never a clip, on
   });
 });
 
-it('leaves a Wipe and the other reveals to their clip, with no mask', () => {
+it('draws a Wipe’s soft edge as PowerPoint’s, a mask on a tile 8 px past the shape and never a clip, and takes it off when the Wipe ends', () => {
+  // PowerPoint's own movie of run 7 (11 Dec 2026): a Wipe's edge is a soft band, as a Split's, so it is drawn the same way.
   const { style } = drawing();
   const wipe = effect('wipe', { direction: 'left' });
-  paintDeckTarget(style, deckMotionFrame([wipe], 1, 200, bounds, slide), bounds, bounds);
-  expect(style).toMatchObject({ clipPath: 'inset(0% 0% 0% 50%)', maskImage: '' });
+  const frame = (ms: number) => deckMotionFrame([wipe], 1, ms, bounds, slide);
+  const paint = (ms: number, part = bounds) => paintDeckTarget(style, frame(ms), bounds, part);
+  paint(200);
+  expect(style).toMatchObject({
+    clipPath: '',
+    maskSize: 'calc(100% + 16px) calc(100% + 16px)',
+    maskPosition: '-8px -8px',
+    maskClip: 'no-clip',
+    outline: '8px solid transparent',
+  });
+  // Half-way, the whole box and one part of a group (its left half): what shows, every 9 px and at each edge pixel,
+  // PowerPoint's (deckEdgeShows) where the edge falls across the whole group.
+  const half = frame(200).wipe;
+  for (const part of [bounds, { ...bounds, width: 300 }]) {
+    paint(200, part);
+    const at = maskOf(style.maskImage, part, style.maskComposite, style);
+    const off: string[] = [];
+    for (const x of [
+      0.5,
+      ...Array.from({ length: Math.floor(part.width / 9) }, (_, i) => 9 * i + 4.5),
+      part.width - 0.5,
+    ]) {
+      const u = (part.x + x - (bounds.x + bounds.width / 2)) / (bounds.width / 2);
+      const wanted = deckEdgeShows(half, u, 0);
+      for (const y of [0.5, part.height / 2, part.height - 0.5])
+        if (Math.abs(at(x, y) - wanted) > 0.002)
+          off.push(`(${String(x)}, ${String(y)}): ${String(at(x, y))}, not ${String(wanted)}`);
+    }
+    expect(off.slice(0, 5), JSON.stringify(part)).toEqual([]);
+  }
+  paint(400);
+  expect(style).toMatchObject({
+    clipPath: '',
+    maskImage: '',
+    maskSize: '',
+    maskPosition: '',
+    maskClip: '',
+    outline: '',
+  });
 });
 
 /*
