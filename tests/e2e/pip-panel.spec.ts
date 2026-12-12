@@ -19,6 +19,7 @@ import {
   outputReady,
   type PageGlobals,
   setUpScreen,
+  windowShowing,
 } from './helpers';
 import { drawPicture, engineState, goLive, makeSlides, plain } from './placeholder-slides';
 import { smallestContent, sizeWindow } from './fit-sweep';
@@ -284,16 +285,27 @@ async function closeChat(win: Page): Promise<void> {
   await expect(chatPart(win)).not.toBeVisible();
 }
 
-/** The Picture in Picture window's page (pip.html, alpha.28 P8), if one is open. */
-function pipWindows(app: ElectronApplication): Page[] {
-  return app.windows().filter((page) => {
-    try {
-      return new URL(page.url()).pathname.endsWith('/pip.html');
-    } catch {
-      return false;
-    }
-  });
+/** Whether a page is the Picture in Picture window's (pip.html, alpha.28 P8). */
+function isPip(page: Page): boolean {
+  try {
+    return new URL(page.url()).pathname.endsWith('/pip.html');
+  } catch {
+    return false;
+  }
 }
+
+/** The Picture in Picture window's page, if one is open. */
+function pipWindows(app: ElectronApplication): Page[] {
+  return app.windows().filter(isPip);
+}
+
+/**
+ * The Picture in Picture window, found by its page (helpers.ts windowShowing, 30 s), never taken as the next "window"
+ * event: another page can open first (the HEVC check's own, 2 s late in a restarted app under load, a28-prefinal s07),
+ * and the event then names that page, which closes.
+ */
+const pipShowing = (app: ElectronApplication): Promise<Page> =>
+  windowShowing(app, isPip, 'Picture in Picture');
 
 /**
  * The Picture in Picture window's words (alpha.28 P8, pip/pip-window.ts; test-owned: never read from the product). Since
@@ -345,18 +357,8 @@ function windowParts(pip: Page) {
 
 /** The top bar's Picture in Picture pressed: its one window (opened, or brought forward), nothing over LIVE. */
 async function openWindow(app: ElectronApplication, win: Page): Promise<Page> {
-  const opening = pipWindows(app).length === 0 ? app.waitForEvent('window') : null;
-  // RED (a28-fix-pip-window): another page opens just before Picture in Picture's and closes again, as the HEVC
-  // check's own did 2 s late in a restarted app under load (a28-prefinal s07).
-  await app.evaluate(({ BrowserWindow }) => {
-    const other = new BrowserWindow({ show: false });
-    void other.loadURL('about:blank');
-    setTimeout(() => {
-      other.destroy();
-    }, 500);
-  });
   await win.getByTestId('open-pip').click();
-  if (opening) await (await opening).waitForURL(/pip\.html/u);
+  await pipShowing(app);
   await expect.poll(() => pipWindows(app).length, { message: 'one Picture in Picture window' }).toBe(1);
   const pip = pipWindows(app)[0];
   if (!pip) throw new Error('No Picture in Picture window');
@@ -762,10 +764,9 @@ test('by the keyboard alone: the window’s controls in order, each with its rin
   await win.keyboard.press('Shift+Tab');
   await win.keyboard.press('Tab');
   await expect(topBar).toBeFocused();
-  const opening = app.waitForEvent('window');
+  expect(pipWindows(app), 'no window before Enter').toHaveLength(0);
   await win.keyboard.press('Enter');
-  const pip = await opening;
-  await pip.waitForURL(/pip\.html/u);
+  const pip = await pipShowing(app);
   const w = windowParts(pip);
   await expect(w.main).toBeVisible();
   await expect(w.kind('Camera'), 'the focus on the first choice').toBeFocused();
@@ -1090,9 +1091,8 @@ test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… an
 
   // The top bar and the Tools menu: the one window, nothing beside LIVE or over it in this one.
   const opened = async (how: string, open: () => Promise<void>) => {
-    const opening = pipWindows(app).length === 0 ? app.waitForEvent('window') : null;
     await open();
-    if (opening) await (await opening).waitForURL(/pip\.html/u);
+    await pipShowing(app);
     await expect.poll(() => pipWindows(app).length, { message: `${how}: one window` }).toBe(1);
     await expect(p.panel, `${how}: no panel`).toHaveCount(0);
     await expect(win.getByTestId('pip-dialog'), `${how}: no dialog`).toHaveCount(0);
