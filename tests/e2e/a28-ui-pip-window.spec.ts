@@ -429,3 +429,49 @@ test('the window’s layouts (the pip/pipl join): one chosen there is the box’
     await app.close();
   }
 });
+
+/** The header's height, the state chip's place and width, its words' start, and where the window's body begins. */
+const headerPlaces = (pip: Page) =>
+  pip.getByTestId('pip-window-state').evaluate((state) => {
+    const box = (el: Element | null | undefined) => {
+      const r = el?.getBoundingClientRect();
+      return r ? [r.x, r.y, r.width, r.height].map((n) => Number(n.toFixed(2))) : null;
+    };
+    const status = state.querySelector('[role="status"]');
+    return {
+      header: box(state),
+      chip: box(status?.children[0]),
+      words: box(status?.children[1])?.slice(0, 2) ?? null,
+      body: box(document.querySelector('[data-testid="pip-window-kind"]'))?.slice(0, 2) ?? null,
+    };
+  });
+
+test('the window is steady as the box goes live and off (a28-live-steady, L2 and L3): the header keeps its height, the state’s chip its width and its words their place, and Go live, Go off and Swap are show controls', async () => {
+  const { app } = await launchApp(CAMERA);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const pip = await openFromTopBar(app, win);
+    const p = parts(pip);
+    for (const button of [p.goLive, p.goOff, p.swap])
+      await expect(button).toHaveAttribute('data-show-control', '');
+    await expect(p.state).toContainText(WORDS.nothing);
+    const off = await headerPlaces(pip);
+    expect(off.chip, 'the chip is drawn').not.toBeNull();
+    expect((await dispatch(win, { type: 'showPip', source: { kind: 'slides' } })).ok).toBe(true);
+    await expect(p.state).toHaveAttribute('data-live', 'true');
+    const live = await headerPlaces(pip);
+    expect(live.header, 'the header keeps its box').toEqual(off.header);
+    expect(live.chip, 'the chip keeps its place and width').toEqual(off.chip);
+    expect(live.words?.[0], 'the words start where they did').toBe(off.words?.[0]);
+    expect(live.body, 'nothing under the header moves').toEqual(off.body);
+    for (const button of [p.goLive, p.goOff, p.swap])
+      await expect(button).toHaveAttribute('data-show-control', '');
+    await p.goOff.click();
+    await expect.poll(() => pipNow(win)).toBeNull();
+    await expect(p.state).not.toHaveAttribute('data-live', 'true');
+    expect(await headerPlaces(pip), 'off again').toEqual(off);
+  } finally {
+    await app.close();
+  }
+});

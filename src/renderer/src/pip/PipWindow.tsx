@@ -272,19 +272,24 @@ export function PipWindow() {
       aria-label="Picture in Picture window"
       className="relative flex h-screen min-h-0 flex-col bg-panel text-sm text-fg"
     >
-      {/* Its header: the state line, and Picture in Picture's ? (PipAsk.tsx) at its end, the window being its panel. */}
+      {/* Its header: the state line, and Picture in Picture's ? (PipAsk.tsx) at its end, the window being its panel.
+          Steady as the box goes live (a28-live-steady, the LIVE column audit's L3): its edge is 1 px either way, the
+          live red's second pixel drawn inside it as a shadow, which takes no room (it went 1 to 2 px, moving all under
+          it); and the chip is as wide for OFF as for LIVE, so its words never slide. */}
       <div
         data-testid="pip-window-state"
         data-live={state.live ? 'true' : undefined}
         className={cx(
           'flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5',
-          state.live ? 'border-b-2 border-live-edge bg-panel-2' : 'border-line',
+          state.live
+            ? 'border-live-edge bg-panel-2 shadow-[inset_0_-1px_0_var(--color-live-edge)]'
+            : 'border-line',
         )}
       >
         <span role="status" className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
             className={cx(
-              'shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-bold tracking-wide',
+              'min-w-12 shrink-0 rounded-md border px-1.5 py-0.5 text-center text-xs font-bold tracking-wide',
               state.live
                 ? 'border-live bg-live text-white forced-colors:border-[Highlight]'
                 : 'border-field text-muted',
@@ -420,9 +425,13 @@ export function PipWindow() {
             </Button>
           </div>
         )}
+        {/* Go live, Go off and Swap change the screens at once: show controls, as Swap and Take off are in LIVE's strip
+            (a28-live-steady, the LIVE column audit's L2), so no colour fade and no lift, edge or dim of the interface
+            motion (ui/motion.css leaves data-show-control out). */}
         <div className="grid grid-cols-[1.6fr_1fr] gap-2.5">
           <Button
             size="lg"
+            instant
             data-testid="pip-window-go-live"
             aria-describedby={lineId}
             disabled={busy || (!action.enabled && !action.live)}
@@ -445,6 +454,7 @@ export function PipWindow() {
           </Button>
           <Button
             size="lg"
+            instant
             data-testid="pip-window-go-off"
             icon={X}
             variant="secondary"
@@ -464,6 +474,7 @@ export function PipWindow() {
             size="sm"
             variant="ghost"
             icon={ArrowLeftRight}
+            instant
             data-testid="pip-window-swap"
             disabled={!up || busy}
             title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
