@@ -188,6 +188,8 @@ describe('the data folder alpha.25 left', () => {
     expect(readAppearance(dir, (line) => said.push(line))).toEqual({
       choice: 'own-a25place',
       motion: 'lively',
+      // alpha.25 knew no Layout: its folder reads as the first, Saral (alpha.28 UI pass, P0).
+      layout: 'saral',
       moving: false,
       favourites: ['sandalwood', 'own-a25place'],
       own: [
