@@ -3,7 +3,13 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { makeTestVideo, webmDurationMs, webmLastFrameMs, webmVideoFrameTimes } from './test-media';
+import {
+  makeTestVideo,
+  testVideoArgs,
+  webmDurationMs,
+  webmLastFrameMs,
+  webmVideoFrameTimes,
+} from './test-media';
 
 /*
  * The generated test video itself (alpha.14's gate on CI's Mac, 3 Nov 2026): the page's recorder there began only
@@ -165,4 +171,21 @@ test('a page held up for seconds at a time still gets a whole test video, the le
     (globalThis as { drashtiTestHeldUp?: boolean }).drashtiTestHeldUp = false;
   });
   await app.close();
+});
+
+/*
+ * The test videos are encoded on one thread. libvpx's VP8 encoder takes a thread for each processor unless told
+ * otherwise, and its threads wait for one another by spinning, so on a busy computer they mostly wait. On this Mac
+ * with four heavy lanes (12 Dec 2026), one 8 s 1080p test video took 30–55 s (134–155 s of processor time). It took
+ * 4 s on one thread. setupVideoCue(true) makes two, which used up all 90 s of video-cue-audio-queue.spec.ts:101 and
+ * :286 before either test began (a28-prefinal s10: the app log ends before the import). The app's own clip exports
+ * already run FFmpeg on one thread (src/main/convert/clip-export-plan.ts).
+ */
+test('a test video is encoded on one thread, so a busy computer cannot hold it up', () => {
+  const args = testVideoArgs({ seconds: 8, width: 1920, height: 1080, tone: 440 }, 'pipe:1');
+  const threads = args.indexOf('-threads');
+  expect(args.slice(threads, threads + 2)).toEqual(['-threads', '1']);
+  // An option of the output: after the input (the filter graph), before the output.
+  expect(threads).toBeGreaterThan(args.indexOf('-filter_complex'));
+  expect(threads).toBeLessThan(args.length - 1);
 });
