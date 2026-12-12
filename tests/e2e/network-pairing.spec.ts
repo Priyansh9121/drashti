@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { device, type Engine, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
 import { expectFits } from './fit';
@@ -473,3 +475,27 @@ for (const engine of ['chromium', 'webkit'] as Engine[]) {
     await app.close();
   });
 }
+
+test('each phone page asks for its recover script before anything else it loads, after its policy; the windows on the computer do not', () => {
+  const built = (page: string) => readFileSync(resolve('out/renderer', page), 'utf8');
+  for (const page of ['pair.html', 'remote.html', 'stage-display.html', 'chat.html']) {
+    const html = built(page);
+    const recover = html.search(/<script src="\.\/assets\/recover-[0-9a-f]{10}\.js"><\/script>/u);
+    expect(recover, `${page}: its recover script`).toBeGreaterThan(
+      html.indexOf('http-equiv="Content-Security-Policy"'),
+    );
+    expect(html.indexOf('http-equiv="Content-Security-Policy"'), `${page}: its policy`).toBeGreaterThan(0);
+    expect(
+      html.indexOf('<script type="module"'),
+      `${page}: its own script after the recover script`,
+    ).toBeGreaterThan(recover);
+    for (const part of ['rel="modulepreload"', 'rel="stylesheet"']) {
+      const at = html.indexOf(part);
+      if (at >= 0) expect(at, `${page}: ${part} after the recover script`).toBeGreaterThan(recover);
+    }
+    // A classic script of its own: the policy still allows no inline script.
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/u);
+  }
+  for (const page of ['index.html', 'output.html', 'tools.html'])
+    expect(built(page)).not.toContain('assets/recover-');
+});
