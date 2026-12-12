@@ -80,10 +80,11 @@ function useField(own: { id?: string | undefined; 'aria-describedby'?: string | 
 
 /**
  * A control's look, its height apart. Its edge eases as a button's does (alpha.28 UI pass, audit/tools.md X6: a field's
- * changed at once beside a button's 120 ms), and it fades as far as a button or a switch when it cannot be used.
+ * changed at once beside a button's 120 ms), only once the window has opened with a graphics chip, as a button's
+ * (ui/motion.css; a28-review-ui), and it fades as far as a button or a switch when it cannot be used.
  */
 const controlLook =
-  'rounded-md border border-field bg-panel-2 px-2 text-sm text-fg transition-[border-color] placeholder:text-faint hover:border-muted aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-40';
+  'rounded-md border border-field bg-panel-2 px-2 text-sm text-fg [:root[data-opened][data-chip=yes]_&]:transition-[border-color] placeholder:text-faint hover:border-muted aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-40';
 
 export const controlClass = `h-8 ${controlLook}`;
 
