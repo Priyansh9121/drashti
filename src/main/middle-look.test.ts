@@ -79,3 +79,29 @@ describe('the slide editor’s canvas (audit middle E1, E2)', () => {
     expect(canvas).toContain('var(--color-selection)');
   });
 });
+
+/*
+ * Forced colours (Windows' contrast themes; codex-lead's Windows review of 8535a9a72): a mark drawn by its background
+ * alone is repainted in the window's Canvas there and goes, unless it is taken out of the system's colouring. So each
+ * mark P3 draws by a background (the editor's current-slide rail, the one drop line) keeps the system's Highlight
+ * with forced-color-adjust: none, as ui/list-row-forced-colors.css does for a row's frame.
+ */
+describe('P3’s background-drawn marks in forced colours', () => {
+  /** The declarations of the rule for this selector inside the sheet's forced-colours block. */
+  const forced = (path: string, selector: string): string => {
+    const sheet = read(path).replace(/\/\*[\s\S]*?\*\//gu, '');
+    const block = sheet.slice(sheet.indexOf('@media (forced-colors: active)'));
+    const at = block.indexOf(`${selector} {`);
+    return at < 0 ? '' : block.slice(at, block.indexOf('}', at));
+  };
+
+  for (const [path, selector] of [
+    ['editor/editor-looks.css', '[data-editor-slide][data-current]::before'],
+    ['ui/drop-line.css', '[data-drop]::after'],
+  ] as const)
+    it(`keeps ${selector} in the system’s highlight (${path})`, () => {
+      const rule = forced(path, selector);
+      expect(rule).toMatch(/forced-color-adjust:\s*none;/u);
+      expect(rule).toMatch(/background-color:\s*Highlight;/u);
+    });
+});
