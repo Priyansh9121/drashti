@@ -220,7 +220,9 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       >
         {/* Its name gives way down to 6rem, ending in "…" (alpha.24, middlehelp, as the open playlist's does): from
             10rem, with the ? beside it, the presentation's menu (⋯) had gone to a second row in CI's 1024 × 645. */}
-        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold">
+        {/* The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
+            ART-DIRECTION.md §7): one face for the centre's title, a playlist or a presentation open. */}
+        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold rekha:font-sans">
           <Truncate text={doc.name} />
         </h2>
         {help.button}

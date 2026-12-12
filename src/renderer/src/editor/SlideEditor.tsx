@@ -716,7 +716,8 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         ref={header}
         className="@container/editor-top flex shrink-0 items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 max-xl:flex-wrap"
       >
-        <h1 id={titleId} className="min-w-20 flex-[1_1_5rem] font-display text-sm font-bold">
+        {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
+        <h1 id={titleId} className="min-w-20 flex-[1_1_5rem] font-display text-sm font-bold rekha:font-sans">
           <Truncate text={`Slides of “${name}”`} />
         </h1>
         <Tabs

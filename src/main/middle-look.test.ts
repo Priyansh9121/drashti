@@ -124,3 +124,19 @@ describe('P3’s background-drawn marks in forced colours', () => {
       expect(rule).toMatch(/background-color:\s*Highlight;/u);
     });
 });
+
+// The art director (ART-DIRECTION.md §7, 12 Dec 23:1x): in Rekha a title showing a name the operator typed is set in
+// the words' face (Hind), not Montserrat, keeping its size, weight and Rekha's display tracking: the open playlist's
+// (operator-fit.spec.ts:587 cut it by 3 px), the open presentation's and the slide editor's "Slides of “…”".
+describe('a title that shows a typed name, in Rekha', () => {
+  it.each([
+    [
+      'playlists/OpenPlaylist.tsx',
+      'min-w-24 flex-1 truncate font-display text-base font-bold rekha:font-sans',
+    ],
+    ['operator/Middle.tsx', 'min-w-24 flex-[1_1_6rem] font-display text-base font-bold rekha:font-sans'],
+    ['editor/SlideEditor.tsx', 'min-w-20 flex-[1_1_5rem] font-display text-sm font-bold rekha:font-sans'],
+  ])('%s keeps the title face and its tracking, in Rekha the words’ face', (path, classes) => {
+    expect(read(path)).toContain(`className="${classes}"`);
+  });
+});
