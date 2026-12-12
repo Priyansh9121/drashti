@@ -294,13 +294,48 @@ export function OpeningPlayer({
     // and goes on once nothing holds it (a test that pauses it pauses each part itself, and is never resumed here).
     const handOff = OPENING_TIMES.fadeOut.start;
     let waiting = false;
+    let endedHeld = false;
     // Once nothing holds it, it never waits again, should something hold for a moment after.
     let letGo = false;
     let handFrame = 0;
+    // While it holds, no part can pass its hand-off however late a frame comes: each part's own timing ends there, and
+    // the whole's fade, which starts there, stays on its first frame (its end time kept). A frame stops them there, but
+    // a page busy across that point let the fade begin before that frame on the compositor, and a page busy longer let
+    // it end while held (rehearsal 2, CI's Mac, 13 Dec). At any speed that frame comes in time, each part already where
+    // its own timing ends, so it looks and times the same; let go, each part's own timing again, from where it waited.
+    const kept = new Map<Animation, { iterations: number; endDelay: number }>();
+    const keep = () => {
+      for (const animation of playing.out) {
+        const effect = animation.effect;
+        if (!effect || kept.has(animation)) continue;
+        const { delay = 0, duration, iterations = 1, endDelay = 0 } = effect.getTiming();
+        const length = typeof duration === 'number' ? duration : 0;
+        if (length <= 0 || delay + length * iterations <= handOff) continue;
+        kept.set(animation, { iterations, endDelay });
+        effect.updateTiming(
+          delay >= handOff
+            ? { iterations: 0, endDelay: endDelay + length * iterations }
+            : { iterations: (handOff - delay) / length },
+        );
+      }
+    };
+    const unkeep = (at: number) => {
+      for (const [animation, timing] of kept) animation.effect?.updateTiming(timing);
+      kept.clear();
+      // Let go after its hand-off without having waited (the page busy across it): its hand-off starts now.
+      if (at > handOff)
+        for (const animation of playing.out)
+          if (animation.playState !== 'idle') animation.currentTime = handOff;
+      if (endedHeld) {
+        endedHeld = false;
+        whenEnded();
+      }
+    };
     const watchHandOff = () => {
       const t = playing.fade.currentTime;
       const at = typeof t === 'number' ? t : 0;
       if (!holding.current) letGo = true;
+      if (!letGo && kept.size === 0) keep();
       if (!waiting && !letGo && at >= handOff - HAND_OFF_EARLY) {
         waiting = true;
         for (const animation of playing.out) {
@@ -310,11 +345,13 @@ export function OpeningPlayer({
         playing.clip?.pause();
       } else if (waiting && !holding.current) {
         waiting = false;
+        unkeep(handOff);
         for (const animation of playing.out) animation.play();
         if (playing.clip) void playing.clip.play().catch(() => undefined);
-      }
+      } else if (letGo && kept.size > 0) unkeep(at);
       if (waiting || (!letGo && at < handOff)) handFrame = requestAnimationFrame(watchHandOff);
     };
+    if (holding.current) keep();
     handFrame = requestAnimationFrame(watchHandOff);
     // Its figures: at every frame from here, how far into its two seconds it is, until its end (a few seconds of
     // frames at most: a test that pauses it keeps it from its end).
@@ -336,15 +373,24 @@ export function OpeningPlayer({
         if (!cancelled && showPhoto) sound.current?.start();
       })
       .catch(() => undefined);
-    void playing.fade.finished
-      .then(() => {
-        if (cancelled) return;
-        // The frame it ended at, for its figures: its end is said before that frame's own callbacks run.
-        const at = document.timeline.currentTime;
-        if (typeof at === 'number') framed.current?.({ at, progress: OPENING_TIMES.end });
-        done.current?.();
-      })
-      .catch(() => undefined);
+    // Its end, once let go: should a page busy past its whole two seconds bring the fade to its end time while it holds
+    // (staying on its first frame then), it ends only after its hand-off once let go.
+    function whenEnded() {
+      void playing.fade.finished
+        .then(() => {
+          if (cancelled) return;
+          if (kept.size > 0) {
+            endedHeld = true;
+            return;
+          }
+          // The frame it ended at, for its figures: its end is said before that frame's own callbacks run.
+          const at = document.timeline.currentTime;
+          if (typeof at === 'number') framed.current?.({ at, progress: OPENING_TIMES.end });
+          done.current?.();
+        })
+        .catch(() => undefined);
+    }
+    whenEnded();
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
