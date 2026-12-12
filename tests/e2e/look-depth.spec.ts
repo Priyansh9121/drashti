@@ -190,11 +190,11 @@ function drawnNow(win: Page) {
 
 /**
  * The side columns in Depth as Saral, the default Layout, warms them (saralSide): re-pinned 12 Dec 2026 (alpha.28 UI P2,
- * with P0's Layouts; was each its zone's panel-2 as it is).
+ * with P0's Layouts; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
  */
 const sidesOf = async (win: Page, a: Appearance) => ({
-  left: await saralSide(win, a.zones.left['panel-2'], a.colours.next),
-  right: await saralSide(win, a.zones.right['panel-2'], a.colours.next),
+  left: await saralSide(win, a.id, a.zones.left['panel-2'], a.colours.next),
+  right: await saralSide(win, a.id, a.zones.right['panel-2'], a.colours.next),
 });
 
 /** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
