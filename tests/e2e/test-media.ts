@@ -73,17 +73,8 @@ function background(hue: number): string {
 
 const run = promisify(execFile);
 
-/**
- * A short test video, made by the bundled FFmpeg: a flat colour with a white bar that crosses it once over the clip,
- * a keyframe every 250 ms (so seeking a test video is quick), and a tone as its sound when asked. A WebM (VP8, and
- * Opus) written live, as a page's recorder writes one, with its duration written in; or, with `h264`, an MP4.
- * Recorded in the page in real time before, it came out short or long on a busy CI Mac in three of alpha.14's gates
- * (3–5 Nov 2026: a page held up records frames for only part of the time, five tries in a row); made by FFmpeg it is
- * the length asked whatever the page is doing. The page is no longer used: `_page` stays for the tests that pass it.
- */
-export async function makeTestVideo(_page: Page, file: string, options: TestVideoOptions): Promise<string> {
-  const ffmpeg = testFfmpeg();
-  if (!ffmpeg) throw new Error('A test video needs the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).');
+/** FFmpeg's arguments for a test video, written to `output`: an MP4's file, or `pipe:1` for a WebM. */
+export function testVideoArgs(options: TestVideoOptions, output: string): string[] {
   const { seconds, width = 320, height = 180, fps = 30, tone = 0, hue = 210, h264 = false, sweep } = options;
   const sound = tone > 0 && !h264;
   const channel = sweep
@@ -109,8 +100,7 @@ export async function makeTestVideo(_page: Page, file: string, options: TestVide
       '-movflags',
       '+faststart',
     ];
-    await run(ffmpeg, [...args, ...mp4, ...keyframes, '-y', file]);
-    return file;
+    return [...args, ...mp4, ...keyframes, '-y', output];
   }
   const vp8 = [
     '-c:v',
@@ -123,17 +113,36 @@ export async function makeTestVideo(_page: Page, file: string, options: TestVide
     '0',
     '-lag-in-frames',
     '0',
+    // One thread (tests/e2e/test-media.spec.ts): libvpx's threads spin while they wait for one another, so on a busy
+    // computer a thread per processor made a 1080p test video take 30–55 s instead of 4 s.
+    '-threads',
+    '1',
   ];
   const opus = sound ? ['-map', '[a]', '-c:a', 'libopus', '-b:a', '128k'] : [];
+  return [...args, ...vp8, ...keyframes, ...opus, '-write_crc32', '0', '-f', 'webm', output];
+}
+
+/**
+ * A short test video, made by the bundled FFmpeg: a flat colour with a white bar that crosses it once over the clip,
+ * a keyframe every 250 ms (so seeking a test video is quick), and a tone as its sound when asked. A WebM (VP8, and
+ * Opus) written live, as a page's recorder writes one, with its duration written in; or, with `h264`, an MP4.
+ * Recorded in the page in real time before, it came out short or long on a busy CI Mac in three of alpha.14's gates
+ * (3–5 Nov 2026: a page held up records frames for only part of the time, five tries in a row); made by FFmpeg it is
+ * the length asked whatever the page is doing. The page is no longer used: `_page` stays for the tests that pass it.
+ */
+export async function makeTestVideo(_page: Page, file: string, options: TestVideoOptions): Promise<string> {
+  const ffmpeg = testFfmpeg();
+  if (!ffmpeg) throw new Error('A test video needs the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).');
+  if (options.h264 === true) {
+    await run(ffmpeg, testVideoArgs(options, file));
+    return file;
+  }
   // To a pipe: written live, as a recorder writes it (no cues to point into it).
-  const { stdout } = await run(
-    ffmpeg,
-    [...args, ...vp8, ...keyframes, ...opus, '-write_crc32', '0', '-f', 'webm', 'pipe:1'],
-    {
-      encoding: 'buffer',
-      maxBuffer: 256 * 1024 * 1024,
-    },
-  );
+  const { stdout } = await run(ffmpeg, testVideoArgs(options, 'pipe:1'), {
+    encoding: 'buffer',
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const { seconds, fps = 30 } = options;
   // Its pictures run to its end, and nothing runs past it: made so every time, checked anyway.
   const askedMs = seconds * 1000;
   const last = Math.max(0, ...webmVideoFrameTimes(stdout));
