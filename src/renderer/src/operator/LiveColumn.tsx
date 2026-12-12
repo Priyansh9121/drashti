@@ -318,10 +318,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       data-testid="live-column"
       data-still={standing ? 'true' : 'false'}
     >
+      {/* Both scrollers (this and live-rest) keep a pixel of scroll padding at each edge: LIVE's 16:9 picture leaves the
+          rest under it starting on a fraction of a pixel at most widths, and Windows scrolls by whole pixels only, so a
+          section brought into view at an edge (Panel's block: 'nearest') stayed that fraction under it (rehearsal 2's
+          motion.spec:1133). Stopping a pixel inside, the whole pixel it lands on can only bring it further in. */}
       <div
         ref={scroller}
         className={cx(
-          'relative flex min-h-0 flex-1 flex-col [scrollbar-gutter:stable]',
+          'relative flex min-h-0 flex-1 flex-col scroll-py-px [scrollbar-gutter:stable]',
           standing ? 'overflow-hidden' : 'overflow-y-auto pb-3',
         )}
         data-testid="live-scroll"
@@ -329,12 +333,9 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         {/* Its top up by LIVE_GIVE_PX where that alone lets it stand (givesRoom): a style, so what follows the LIVE box's
             place hears it move (ui/structure-warm-up.tsx followPlace). Where it is short by more, its empty spacing
             gives (spacingGive): its slots' variables, set on it by `choose`, never by React. */}
-        {/* Its height up to a whole pixel (calc-size): its 16:9 picture, as wide as the controls, is a fraction of one
-            tall at most widths, and what follows must start on a whole pixel, as Windows scrolls by whole pixels only
-            (rehearsal 2's motion.spec:1133, a section at the rest's end left 0.5 px under its edge). */}
         <div
           ref={block}
-          className="h-[calc-size(auto,round(up,size,1px))] shrink-0"
+          className="shrink-0"
           style={gives ? { marginTop: -LIVE_GIVE_PX } : undefined}
           data-testid="live-still"
           // LIVE's block (live-stand.ts LIVE_BLOCK): what holds it is never scrolled unasked.
@@ -345,7 +346,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         <div
           ref={room}
           className={cx(
-            'relative border-t border-line',
+            'relative scroll-py-px border-t border-line',
             standing ? 'min-h-0 flex-1 overflow-y-auto pb-3' : 'shrink-0',
           )}
           data-testid="live-rest"
