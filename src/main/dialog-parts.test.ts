@@ -187,6 +187,74 @@ describe('one section title in dialogs (X3)', () => {
   });
 });
 
+describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
+  const css = () => read('ui/layout-dialogs.css');
+  const bare = () => css().replace(/\/\*[\s\S]*?\*\//gu, '');
+  const ARRIVING =
+    "body.operator :is([data-motion='dialog'], [data-motion='sheet']):not(:has([data-show-control]))";
+  const TOP = `${ARRIVING}::before`;
+  const RULE = `${ARRIVING} > div > header::after`;
+  const bodyOf = (sel: string) =>
+    rules(bare())
+      .filter((r) => r.selectors.length === 1 && r.selectors[0] === sel)
+      .map((r) => r.body)
+      .join('\n');
+
+  it('is loaded with every dialog', () => {
+    expect(read('ui/Dialog.tsx')).toMatch(/^import '\.\/layout-dialogs\.css';$/mu);
+  });
+
+  it('is drawn only on an arriving dialog or sheet of the operator window that holds no show control', () => {
+    const drawn = rules(bare()).filter((r) => /animation\s*:/u.test(r.body));
+    expect(drawn.flatMap((r) => r.selectors)).toEqual([TOP, RULE]);
+    const body = drawn[0]?.body ?? '';
+    expect(body).toMatch(/animation:\s*sutra-thread var\(--dur-thread\) var\(--ease-glide\);/u);
+    // Nothing stays: it rests unseen and takes no pointer.
+    expect(body).toMatch(/opacity:\s*0;/u);
+    expect(body).toMatch(/pointer-events:\s*none;/u);
+    expect(body).toMatch(/height:\s*var\(--thread-size, var\(--thread\)\);/u);
+    expect(body).toMatch(/background-color:\s*var\(--color-next\);/u);
+  });
+
+  it('Saral and Ek: across the top edge, clear of the corners, its height given back; Rekha: along the rule under the title', () => {
+    const top = bodyOf(TOP);
+    expect(top).toMatch(/display:\s*var\(--thread-top, block\);/u);
+    expect(top).toMatch(/margin-block-end:\s*calc\(var\(--thread-size, var\(--thread\)\) \* -1\);/u);
+    expect(top).toMatch(/margin-inline:\s*var\(--thread-inset, 0px\);/u);
+    const rule = bodyOf(RULE);
+    expect(rule).toMatch(/display:\s*var\(--thread-rule, none\);/u);
+    expect(rule).toMatch(/position:\s*absolute;/u);
+    expect(rule).toMatch(/inset-block-end:\s*calc\(var\(--thread-size, var\(--thread\)\) \* -1\);/u);
+    // The Layout picks the place by its classes (P0's variants), so this file names no Layout of its own.
+    const dialog = read('ui/Dialog.tsx');
+    for (const cls of [
+      '[--thread-inset:var(--radius-xl)]',
+      'rekha:[--thread-size:calc(var(--thread)/2)]',
+      'rekha:[--thread-top:none]',
+      'rekha:[--thread-rule:block]',
+    ])
+      expect(dialog).toContain(cls);
+    const header = /<header className="([^"]*)"/u.exec(dialog)?.[1].split(' ') ?? [];
+    expect(header).toEqual(expect.arrayContaining(['border-b', 'rekha:relative', 'rekha:border-line-strong']));
+  });
+
+  it('moves only its width and opacity, drawn from the centre, and never in forced colours', () => {
+    const frames = /@keyframes sutra-thread \{([\s\S]*?)\n\}/u.exec(bare())?.[1] ?? '';
+    expect(frames).not.toBe('');
+    for (const r of rules(frames))
+      for (const line of r.body.split(';').filter((l) => l.trim()))
+        expect(line.trim()).toMatch(/^(?:transform: scaleX\([01]\)|opacity: [01])$/u);
+    expect(frames).toMatch(/from \{\s*transform: scaleX\(0\);\s*opacity: 1;\s*\}/u);
+    expect(frames).toMatch(/65% \{\s*transform: scaleX\(1\);\s*opacity: 1;\s*\}/u);
+    expect(frames).toMatch(/to \{\s*transform: scaleX\(1\);\s*opacity: 0;\s*\}/u);
+    // Every thread rule sits inside the forced-colours guard (R2); the file names no time or curve of its own.
+    const guarded = /@media not \(forced-colors: active\) \{([\s\S]*)\n\}/u.exec(bare())?.[1] ?? '';
+    for (const sel of [TOP, RULE]) expect(rules(guarded).some((r) => r.selectors.includes(sel)), sel).toBe(true);
+    expect(bare()).not.toMatch(/\d+m?s\b|cubic-bezier|will-change|filter|blur/u);
+    expect(bare()).not.toMatch(/:root\[/u);
+  });
+});
+
 describe('what a dialog leaves still or unfocused (a28-review-ui #2, #7)', () => {
   it('a field’s edge eases only once the window has opened with a graphics chip, as a button’s (a28-review-ui)', () => {
     const field = read('ui/Field.tsx');
