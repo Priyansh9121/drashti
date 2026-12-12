@@ -605,11 +605,16 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       const column = preview?.closest('[data-testid="column-right"]');
       if (!preview || !column) throw new Error('Missing real LIVE picture or column');
       const style = getComputedStyle(preview);
+      // LIVE's frame line, drawn above the picture by the corners' box since GA28b (warm-up.spec :491): the frame's
+      // own 2 px border under the picture paints nothing.
+      const line = document.querySelector('[data-testid="live-corners"]');
+      if (!line) throw new Error('Missing LIVE frame line');
+      const frame = getComputedStyle(line, '::before');
       return {
         picture: style.boxShadow,
-        frame: style.borderTopColor,
-        frameWidth: style.borderTopWidth,
-        frameStyle: style.borderTopStyle,
+        frame: frame.borderTopColor,
+        frameWidth: frame.borderTopWidth,
+        frameStyle: frame.borderTopStyle,
         surface: getComputedStyle(column).backgroundColor,
         row: getComputedStyle(
           document.querySelector('[data-testid="slide-thumb"][aria-current="true"]') ?? document.body,

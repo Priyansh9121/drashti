@@ -9,3 +9,29 @@
     margin-inline: calc(-1 * var(--depth-gap));
   }
 }
+/*
+ * LIVE's frame line is drawn above the picture, by the corners' box (GA28b, warm-up.spec :491). Drawn under it, as the
+ * frame's own border, the picture's rounded clip covered part of the antialiased pixels of the line's inner curves one
+ * way in one frame and another way in the next: 4 levels in White on CI's Mac, the brightest line, in black frames too.
+ * Above it, over the frame's black, those pixels are the same in every frame. The same box, width, radius and colours
+ * as the frame's own border (rounded-lg, border-live-edge while something is on the screens, border-line-strong while
+ * nothing is), changing with it in the same frame; the frame keeps its 2 px border, its classes and Depth's ring, its
+ * border painting nothing. On the box's ::before: a border on the box itself would move the corners 2 px in (they are
+ * placed from its padding edge). No new layer: the corners' box already lies over the picture. Forced colours keep the
+ * frame's own border, as before.
+ */
+@media not (forced-colors: active) {
+  [data-testid='live-preview'] {
+    border-color: transparent;
+  }
+  [data-testid='live-corners']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--color-line-strong);
+    border-radius: var(--radius-lg);
+  }
+  [data-testid='live-corners'][data-lit='true']::before {
+    border-color: var(--color-live-edge);
+  }
+}

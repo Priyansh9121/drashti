@@ -73,11 +73,12 @@ const corners = (win: Page) =>
     const box = column?.querySelector('[data-testid="live-corners"]');
     if (!frame || !box) return null;
     const f = frame.getBoundingClientRect();
-    const frameEdge = getComputedStyle(frame).borderTopColor;
     const b = box.getBoundingClientRect();
     const fs = getComputedStyle(frame);
     // The line is the box's ::before, on its whole box (a border on the box would move the corners in).
     const bs = getComputedStyle(box, '::before');
+    // The frame's edge colour: its line's, drawn above the picture since GA28b (the frame's own border paints nothing).
+    const frameEdge = bs.borderTopColor;
     return {
       hidden: box.getAttribute('aria-hidden'),
       lit: box.getAttribute('data-lit'),
