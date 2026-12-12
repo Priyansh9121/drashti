@@ -77,6 +77,12 @@ interface WarmFrame {
  */
 const PHOTO_LATE_MS = 30_000;
 
+/**
+ * How late the main process answers for the photo in the held tests (ms): long after the test first looks, well before
+ * the window's limit, so the opening starts moving while the test watches and waits at its hand-off.
+ */
+const PHOTO_DUE_MS = 5_000;
+
 /** The operator window's own GPU warm-up (its LIVE picture's, render/WarmUp.tsx), while it draws. */
 const LIVE_WARM_UP = '[data-testid="live-preview"] [data-warm-up]';
 
@@ -222,7 +228,14 @@ test('held, a page too busy to draw across its hand-off never lets it begin goin
   const first = await launchApp();
   await operatorReady(await operatorPage(first.app));
   await first.app.close();
-  const { app } = await relaunchApp(first.userData, { DRASHTI_TEST_OPENING: '1' });
+  // Its photo answered PHOTO_DUE_MS late (a test switch, from the start), so it starts moving only then, however late
+  // the test first looks; held from its start by the window's own warm-up, kept drawn (a Mac's LIVE picture always warms
+  // up), and on any computer by the window underneath never opening here: it waits at its hand-off until its limit.
+  const { app } = await relaunchApp(first.userData, {
+    DRASHTI_TEST_OPENING: '1',
+    DRASHTI_TEST_HOLD_WARM_UP: '1',
+    DRASHTI_TEST_MEDIA_DELAY_MS: String(PHOTO_DUE_MS),
+  });
   try {
     const win = await operatorPage(app);
     await win.evaluate(
@@ -237,8 +250,6 @@ test('held, a page too busy to draw across its hand-off never lets it begin goin
           handedAfterRelease: false,
         };
         (globalThis as TimingGlobals).openingBusy = probe;
-        // The window underneath never opens here, so the opening holds at its hand-off until its limit (as the cap's
-        // test below).
         const root = document.documentElement;
         const keepClosed = () => root.removeAttribute('data-opened');
         new MutationObserver(keepClosed).observe(root, {
@@ -329,12 +340,12 @@ for (const withClip of [false, true])
     const first = await launchApp();
     await operatorReady(await operatorPage(first.app));
     await first.app.close();
-    // Held from its start by the window's own warm-up, kept drawn (a test switch: a Mac's LIVE picture always warms up),
-    // so it is there and waiting however late the test first looks; and on any computer the window underneath never
-    // opens here. Either way it waits at its hand-off until its limit.
+    // As the busy page's test: its photo answered PHOTO_DUE_MS late, held from its start by the window's own warm-up,
+    // and by the window underneath never opening here.
     const { app } = await relaunchApp(first.userData, {
       DRASHTI_TEST_OPENING: '1',
       DRASHTI_TEST_HOLD_WARM_UP: '1',
+      DRASHTI_TEST_MEDIA_DELAY_MS: String(PHOTO_DUE_MS),
       ...(withClip ? { DRASHTI_TEST_OPENING_PHOTO: photoWithClip() } : {}),
     });
     try {
