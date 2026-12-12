@@ -154,6 +154,10 @@ type LatchGlobals = typeof globalThis & {
     releasedAt: number | null;
     photosAtRelease: number | null;
     wordsAndSparklesAtRelease: number | null;
+    /** How many frames the motion probe had looked at as it let go (null without the probe). */
+    framesAtRelease: number | null;
+    /** The motion probe's record as it let go, before any frame could show it (red: GA28b's order, forced). */
+    recordAtRelease: ProbeRead | null;
   };
 };
 
@@ -171,6 +175,8 @@ const latchOpening = (win: Page) =>
       releasedAt: null,
       photosAtRelease: null,
       wordsAndSparklesAtRelease: null,
+      framesAtRelease: null,
+      recordAtRelease: null,
     };
     (globalThis as LatchGlobals).openingLatch = latch;
     const sample = () => {
@@ -182,6 +188,9 @@ const latchOpening = (win: Page) =>
         latch.releasedAt = performance.now();
         latch.photosAtRelease = player.querySelectorAll('[data-opening-photo]').length;
         latch.wordsAndSparklesAtRelease = player.querySelectorAll(wordsAndSparkles).length;
+        const record = window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER);
+        latch.framesAtRelease = record ? record.frames.length : null;
+        latch.recordAtRelease = record ?? null;
         observer.disconnect();
       }
     };
@@ -676,10 +685,9 @@ test('while the hall’s screens are still getting ready its photo is up at once
   expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
   // Frame by frame from its start: its photo there from its first frame while the screens warmed (it waited for them
   // before, OP-2: the owner, 11 Dec ~23:54, "coulnt see the photo"), still from the frame their limit came; and its
-  // hand-off waited until then.
-  const record: ProbeRead | undefined = await win.evaluate(() =>
-    window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
-  );
+  // hand-off waited until then. Read as it let go, before any frame could show it: the order GA28b's Windows Black p2
+  // met (12 Dec, job 150778389381: the latch came before the next frame, "Received: -1"), forced (red).
+  const record = release.recordAtRelease;
   if (!record) throw new Error('The motion probe kept no record.');
   const photoStates = record.states['opening-photo'] ?? [];
   const wentStill = photoStates.indexOf('1,still');
