@@ -38,7 +38,7 @@ import { wordsContrast, WORDS_CONTRAST_AIM, WORDS_CONTRAST_MIN } from '../../../
 import { LANG_NAMES } from '../../../shared/themes';
 import { boxLines } from '../../../shared/tracks';
 import { Button, IconButton } from '../ui/Button';
-import { SectionTitle } from '../ui/Panel';
+import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
 import { AlignCenter, AlignLeft, AlignRight, CopyPlus, Trash2 } from '../ui/icons';

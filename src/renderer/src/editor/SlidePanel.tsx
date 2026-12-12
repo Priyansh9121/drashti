@@ -17,7 +17,7 @@ import { GROUP_COLOURS } from '../../../shared/group-colors';
 import { useLibrary, useMedia } from '../library/library-store';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 import { Button } from '../ui/Button';
-import { SectionTitle } from '../ui/Panel';
+import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/Field';

@@ -45,6 +45,25 @@ describe('a slide row in an open playlist (audit middle M3–M8)', () => {
     );
   });
 
+  // The art director (a28-design-type, ART-DIRECTION.md §7, from Codex's baseline): on White and its 8 combos panel-3 is
+  // the panel, so the chip showed only its faint edge. Its ground is a resting row's --d-rest in every look and Layout;
+  // its edge, corner, words and width as they were.
+  it('grounds a slide’s group chip on a resting row’s --d-rest, never a bare panel-3', () => {
+    const chip = /data-testid="slide-group"[\s\S]{0,400}?className="([^"]*)"/u.exec(row)?.[1] ?? '';
+    expect(chip.split(' ')).toEqual([
+      'max-w-[40%]',
+      'shrink-0',
+      'truncate',
+      'rounded-sm',
+      'bg-(--d-rest,var(--color-panel-3))',
+      'px-1',
+      'text-2xs',
+      'font-bold',
+      'text-muted',
+      'shadow-[inset_0_0_0_1px_var(--color-line)]',
+    ]);
+  });
+
   it('marks where a slide lands with the one drop line, never a shadow of its own (J5)', () => {
     expect(row).not.toMatch(/shadow-\[0_-?2px_0_0_var\(--color-accent\)\]/u);
     expect(row).toContain("import '../ui/drop-line.css';");

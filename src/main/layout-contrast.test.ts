@@ -229,4 +229,31 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
     }
     expect(low).toEqual([]);
   });
+
+  // A slide's group chip (alpha.28 UI P3; the art director, ART-DIRECTION.md §7): its words, the secondary words
+  // (playlists/SlideRow.tsx), drawn on a resting row's --d-rest. No Layout says a --d-rest of its own, so each of the
+  // three draws the chip on the same ground; if a look fell short, its words would go to fg, never bolder or larger.
+  it('a slide’s group chip: its words (muted) on --d-rest at 4.5:1, 84 appearances × 3 Layouts', () => {
+    const flat = layoutsCss.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\s+/gu, ' ');
+    expect(flat.split('--d-rest:').length - 1, 'the base’s and the light base’s, no Layout’s own').toBe(2);
+    expect(LAYOUTS).toHaveLength(3);
+    const low: string[] = [];
+    for (const a of BUILT_IN) {
+      const depth = depthStateVars(a);
+      for (const layout of LAYOUTS)
+        for (const { where, scope, c } of places(a)) {
+          const depthRow = depth[`--depth-${scope}-state-row`];
+          const rests =
+            a.base === 'dark'
+              ? [srgb(c.fg, 0.03, c.panel), ...(depthRow?.startsWith('#') ? [depthRow] : [])]
+              : [oklab(c.panel, 0.94, c.fg)];
+          for (const rest of rests) {
+            const r = ratio(c.muted, rest);
+            if (r < 4.5) low.push(`${a.id} ${layout} ${where}: muted on --d-rest ${rest} ${r.toFixed(2)}:1`);
+          }
+        }
+    }
+    expect(BUILT_IN.length).toBe(84);
+    expect(low).toEqual([]);
+  });
 });
