@@ -534,6 +534,43 @@ function keepSlideFocus(
 }
 
 /**
+ * Make it an item of its own from the keyboard (Part 4b), under way: the keyboard on the new item's row (the item that
+ * comes straight after the deck's) in the commit that draws it, as a move's is. A frame later lost it to the focus
+ * keeper (ui/focus-keeper.ts) when one of its looks two frames on was already half done as the deck's row went (Undo
+ * clicked just before, on a busy Mac's slow frames): that look ran first in the same frame, gave the keyboard to the
+ * playlist, and the row never had it (a28-fix-rows484, 12 Dec 2026). Kept here, not in a ref: the menu's choice is made
+ * while the rows are drawn (react-hooks/refs).
+ */
+interface MadeFocus {
+  /** The deck's item. */
+  readonly from: string;
+  /** The open playlist's items as the choice was made. */
+  readonly before: ReadonlySet<string>;
+  readonly row: SlideRowAt;
+  readonly still: (now: Element) => boolean;
+}
+let madeFocus: MadeFocus | null = null;
+
+function wantMadeFocus(want: MadeFocus): MadeFocus {
+  madeFocus = want;
+  return want;
+}
+
+/** Its split settled: no longer looked for (unless another has come since). */
+function dropMadeFocus(want: MadeFocus): void {
+  if (madeFocus === want) madeFocus = null;
+}
+
+/** In each commit of a new order (the open playlist's layout effect): the new item's row, once it is drawn. */
+function keepMadeFocus(items: readonly PlaylistItemInfo[]): void {
+  const made = madeFocus;
+  if (!made) return;
+  const from = items.findIndex((i) => i.id === made.from);
+  const after = from < 0 ? undefined : items[from + 1];
+  if (after && !made.before.has(after.id) && keepSlideFocus(after.id, made.row, made.still)) madeFocus = null;
+}
+
+/**
  * Up and Down on the chosen item, on a line under it so its name keeps its room: it moves a place,
  * as one Undo step, without dragging (Alt+↑ ↓ too: ⌥↑ ↓ on a Mac).
  */
@@ -719,6 +756,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     if (keep) keepFocus(keep.id, keep.on);
     const slide = slideFocus.current;
     if (slide) slide.on = keepSlideFocus(slide.itemId, slide.row, (now) => now === slide.on) ?? slide.on;
+    keepMadeFocus(items);
   }, [items]);
   const marked = usePlaylists((s) => s.marked);
   const anchorId = usePlaylists((s) => s.anchorId);
@@ -1418,16 +1456,24 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             });
           };
           // Make it an item of its own, from the row's menu: the keyboard goes with the row to the new item (the menu
-          // gave it back to the row it was opened on, which now shows another slide, or is gone).
+          // gave it back to the row it was opened on, which now shows another slide, or is gone), in the commit that
+          // draws the new item (madeFocus); a frame later still, should that commit not have had its row.
           const makeOwnItem = (position: number) => {
             const at = item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
             if (!at) return;
+            const row = { slideId: at.slideId, time: 0 };
+            const still = (now: Element) => Boolean(slideRowsOf(item.id)?.contains(now));
+            const want = wantMadeFocus({
+              from: item.id,
+              before: new Set(items.map((i) => i.id)),
+              row,
+              still,
+            });
             void slideOutBelow(item.id, position).then((made) => {
+              dropMadeFocus(want);
               if (made === null) return;
               requestAnimationFrame(() => {
-                keepSlideFocus(made, { slideId: at.slideId, time: 0 }, (now) =>
-                  Boolean(slideRowsOf(item.id)?.contains(now)),
-                );
+                keepSlideFocus(made, row, still);
               });
             });
           };
