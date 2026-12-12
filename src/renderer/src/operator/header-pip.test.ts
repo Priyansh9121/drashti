@@ -61,11 +61,16 @@ describe('Picture in Picture in the top bar', () => {
     expect(pip).toMatch(/icon=\{pipOn \? undefined : PictureInPicture2\}/u);
     expect(pip).toMatch(/data-live=\{pipOn \? 'true' : undefined\}/u);
     expect(pip).toMatch(/className=\{cx\(iconClass\('pip', crowded\), pipOn && PIP_LIT\)\}/u);
-    const lit = /const PIP_LIT = '([^']*)';/u.exec(source)?.[1] ?? '';
+    const lit = /const PIP_LIT =\s*'([^']*)';/u.exec(source)?.[1] ?? '';
     expect(lit).toMatch(/\bbg-live\/\d+!/u);
     expect(lit).toContain('var(--color-live-edge)');
-    // Under the pointer the red stays, deeper, never the plain hover fill (alpha.28 UI pass, P1: audit topbar T3).
-    expect(lit).toMatch(/\bhover:bg-live\/\d+!/u);
+    // Under the pointer the red stays, never the plain hover fill (alpha.28 UI pass, P1: audit topbar T3): the same tint,
+    // so its words and dot keep the contrast a28-a11y.spec measures at rest (a deeper tint took the dot under 3:1 on
+    // Black), and its red edge deepens to 2 px as the answer.
+    const tint = /(?:^| )bg-live\/(\d+)!/u.exec(lit)?.[1];
+    expect(tint).toBeDefined();
+    expect(lit.split(' ')).toContain(`hover:bg-live/${tint ?? ''}!`);
+    expect(lit.split(' ')).toContain('hover:shadow-[inset_0_0_0_2px_var(--color-live-edge)]!');
     expect(lit).not.toMatch(/\bhover:bg-panel/u);
     // The dot stands in the icon's 16 px room, so nothing moves as the box goes up or comes off.
     expect(pip).toMatch(/\{pipOn && \(\s*<span aria-hidden="true" className="flex h-4 w-4 shrink-0[^"]*">/u);

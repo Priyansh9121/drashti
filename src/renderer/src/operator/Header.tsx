@@ -25,6 +25,7 @@ import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
 import {
   COMPACT_HEADER_GAP,
+  CROWDED_STATES_GAP,
   GROUP_BUTTON,
   iconClass,
   type IconAloneButton,
@@ -48,10 +49,12 @@ function Words({
 /**
  * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. A measured
  * panel behind the tint keeps its words and live mark readable even when the header itself is red or bright. Under the
- * pointer the tint deepens, so the state stays in sight (alpha.28 UI pass, P1: audit topbar T3; it gave way to the
- * plain hover fill until then).
+ * pointer the tint stays, so the state stays in sight, and its red edge deepens to 2 px as the answer (alpha.28 UI
+ * pass, P1: audit topbar T3; it gave way to the plain hover fill until then). The same tint, not a deeper one: the
+ * live mark keeps the 3:1 a28-a11y.spec measures (a quarter's tint took it to 2.8:1 on Black).
  */
-const PIP_LIT = 'bg-live/15! text-fg! hover:bg-live/25! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
+const PIP_LIT =
+  'bg-live/15! text-fg! hover:bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)] hover:shadow-[inset_0_0_0_2px_var(--color-live-edge)]!';
 
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
@@ -94,6 +97,7 @@ export function Header({
         className={cx(
           'flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header',
           crowded && COMPACT_HEADER_GAP,
+          crowded && CROWDED_STATES_GAP,
         )}
         data-header=""
         data-testid="app-header"

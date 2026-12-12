@@ -20,6 +20,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { tooltipOf } from './window-tooltip';
 
 /* The release lead's three statusbar MUSTs (28 Nov): combined warnings must fit without moving Sound/Help,
  * failed screens must not widen the summary, and task buttons must keep their entire 24 px edge and focus ring.
@@ -35,21 +36,6 @@ const QUICK = {
   DRASHTI_TEST_ACCESS_STOP_MS: '600000',
 };
 const bar = (win: Page) => win.locator('footer[aria-label="Status"]');
-
-/**
- * A status bar control's tooltip, the window's own since the alpha.28 UI pass (P1: audit topbar S3; the system's, its
- * title, before): pointed at and read, then the pointer away to the window's corner and the tip gone, so nothing of it
- * is left over the bar for the checks after. It repeats the control's name, so it is hidden from screen readers.
- */
-async function tipOf(win: Page, control: Locator): Promise<string> {
-  await control.hover();
-  const tip = win.getByRole('tooltip', { includeHidden: true });
-  await expect(tip).toBeVisible();
-  const words = (await tip.textContent()) ?? '';
-  await win.mouse.move(1, 1);
-  await expect(tip).toHaveCount(0);
-  return words;
-}
 
 async function tell<C extends EventChannel>(app: ElectronApplication, channel: C, value: EventContract[C]) {
   await app.evaluate(
@@ -268,7 +254,7 @@ for (const mode of ['pro', 'simple'] as const)
             : 'Sound: System default';
           await expect(sound).toHaveAccessibleName(soundWords);
           expect
-            .soft(await tipOf(win, sound))
+            .soft(await tooltipOf(win, sound))
             .toMatch(new RegExp(missing ? 'Placeholder Mixer.*not connected' : 'Sound: System default'));
           for (const [audience, stage] of [
             [false, false],
@@ -348,13 +334,16 @@ for (const mode of ['pro', 'simple'] as const)
       await expect(calendar).toBeVisible();
       const calendarWords = 'Samvat 1001, Month Half Day';
       await expect.soft(calendar).toHaveAccessibleName(calendarWords);
-      expect.soft(await tipOf(win, calendar)).toContain(calendarWords);
+      expect.soft(await tooltipOf(win, calendar)).toContain(calendarWords);
       expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
       // The compact calendar's place exists before its date arrives, so Help and the show controls stay put.
       expect
         .soft((await steady(win)).filter((line) => !line.startsWith('[data-testid="today-calendar"]')))
         .toEqual(beforeCalendar);
       await ring(win, calendar, `${mode}: compact calendar edge and keyboard ring`);
+      // Its tooltip shows while the keyboard is on it, as every tooltip's does (alpha.28 UI pass, P1: a tooltip in place
+      // of its title): the keyboard leaves it, so the screens' summary's own is read alone below.
+      await calendar.blur();
       if (mode === 'simple')
         await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
       const snapshot = await win.evaluate(() => (globalThis as PageGlobals).drashti.screens.get());
@@ -385,7 +374,7 @@ for (const mode of ['pro', 'simple'] as const)
               : 'display not connected';
           await expect(win.getByTestId('screens-summary')).toContainText(words);
           await expect(win.getByTestId('screens-summary')).toHaveAccessibleName(new RegExp(words));
-          expect.soft(await tipOf(win, win.getByTestId('screens-summary'))).toMatch(new RegExp(words));
+          expect.soft(await tooltipOf(win, win.getByTestId('screens-summary'))).toMatch(new RegExp(words));
           // The separate, existing top-of-window stopped-screen notice is outside this footer regression.
           // Close it as an operator may, leaving the stopped state and every position/fit assertion intact.
           if (fault.state === 'stopped') await dismissStoppedNotice(win, before);
@@ -587,7 +576,7 @@ for (const mode of ['pro', 'simple'] as const)
           const words = `${samvatLine(day, 'en')}${festivalsLine(day, 'en') ? ` · ${festivalsLine(day, 'en')}` : ''}`;
           const calendar = win.getByTestId('today-calendar');
           await expect(calendar).toHaveAccessibleName(words);
-          expect.soft(await tipOf(win, calendar)).toContain(words);
+          expect.soft(await tooltipOf(win, calendar)).toContain(words);
           await expect.poll(neighbours).toEqual(before);
           expect.soft(await neighbours()).toEqual(before);
           expect.soft(await afterHelp()).toEqual(controls);

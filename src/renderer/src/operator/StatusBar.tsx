@@ -316,22 +316,22 @@ function NodeWarnings() {
   const warnings = status ? nodeWarnings(status.nodes, now) : [];
   const first = warnings[0];
   if (!first) return null;
+  const words = `${first.text}${warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}`;
   return (
-    // What it opens in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper
-    // shrinking as the warning did before it had one; it answers the pointer and a press (S4, S5).
-    <Tooltip content="Open the screens dashboard" className="flex min-w-0">
+    // Its words whole and what it opens in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit
+    // topbar S3): cut with "…" in a narrow bar, they are read whole there. What it opens is still its description; its
+    // wrapper shrinks as the warning did before it had one; it answers the pointer and a press (S4, S5).
+    <Tooltip content={`${words} · Open the screens dashboard`} describes={false} className="flex min-w-0">
       <button
         type="button"
         onClick={openDashboard}
+        aria-description="Open the screens dashboard"
         data-testid="node-warning"
         data-bar-answer="warning"
         className="flex min-h-6 min-w-0 items-center gap-1.5 rounded-sm bg-warning-bg px-1.5 text-warning-fg"
       >
         <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
-        <span className="truncate">
-          {first.text}
-          {warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}
-        </span>
+        <span className="truncate">{words}</span>
       </button>
     </Tooltip>
   );

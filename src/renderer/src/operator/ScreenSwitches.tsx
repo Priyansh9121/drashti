@@ -26,6 +26,7 @@ import {
   turnOnIfOff,
   useScreenSwitches,
 } from './screen-switches-store';
+import { GROUP_WORDS } from './top-bar';
 
 /*
  * Audience and Stage (Session 50) in the operator window: the top bar's two switches beside Screens (Pro Mode),
@@ -97,9 +98,10 @@ export const SWITCH_STILL =
  * and the pointer's are the others' height; 28 px before. Their words at the group's 14 px (alpha.28 UI pass, P1: audit
  * topbar T1; 12 px, the small size's, until then, in a group of 14 px words), so the bar's word widths (top-bar.ts)
  * were worked out again. Their padding stays the small size's. Marked important, as each is the same property as the
- * small size's own.
+ * small size's own. Below top-bar.ts's SMALL_WORDS_BELOW, 13 px with the whole group (GROUP_WORDS; the lead's ruling of
+ * 12 Dec), never a size of their own.
  */
-export const SWITCH_SIZE = 'h-8! text-sm!';
+export const SWITCH_SIZE = `h-8! text-sm! ${GROUP_WORDS}`;
 
 function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: string }) {
   const switches = useScreenSwitches((s) => s.switches);
