@@ -168,7 +168,7 @@ function PacksForm({ status }: { status: ModelPacksStatus }) {
 function PackRow({ pack, onRemove }: { pack: InstalledPackView; onRemove: () => void }) {
   const licence = useModelPacks((s) => s.licence);
   return (
-    <li className="space-y-2 rounded border border-line p-3" data-testid="model-pack" data-pack={pack.id}>
+    <li className="space-y-2 rounded-sm border border-line p-3" data-testid="model-pack" data-pack={pack.id}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium break-words">{pack.name}</p>
@@ -222,7 +222,7 @@ function PackRow({ pack, onRemove }: { pack: InstalledPackView; onRemove: () => 
       </div>
       {licence?.packId === pack.id && (
         <pre
-          className="max-h-48 overflow-auto rounded bg-panel-2 p-2 text-xs whitespace-pre-wrap"
+          className="max-h-48 overflow-auto rounded-sm bg-panel-2 p-2 text-xs whitespace-pre-wrap"
           data-testid="model-pack-licence-text"
           role="region"
           tabIndex={0}

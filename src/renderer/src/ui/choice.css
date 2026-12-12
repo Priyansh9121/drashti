@@ -1,0 +1,59 @@
+/*
+ * One choice card's states (alpha.28 UI pass, P6; ui/choice.ts; reports/ui29/audit/tools.md X4 and O5, Sutra's
+ * reports/ui29/welcome/motion.md §3). Colours are the look's own tokens only, so all 84 looks draw them. Chosen is a
+ * ring INSIDE the card's one-pixel edge (no size change, never bold); pointed at, the fill a step warmer and a lit top
+ * edge with a crisp lower one, all flat; pressed, Sutra's sink. Unlayered, so it wins over the card's utilities.
+ * The look changes at once; only its easing waits for the window to have opened with a graphics chip (as
+ * ui/motion.css's buttons: motion.spec :684), and Off and reduced motion stop that easing (app.css). Lively's lift and
+ * the press's sink move the card a pixel with a graphics chip, never a show control. Pinned by
+ * src/main/dialog-parts.test.ts.
+ */
+
+[data-choice-card][data-chosen] {
+  background-color: var(--color-panel-3);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+@media (hover: hover) {
+  [data-choice-card]:not(:disabled):not([data-chosen]):hover {
+    background-color: var(--d-hover, var(--color-panel-3));
+    box-shadow:
+      inset 0 1px 0 var(--depth-light),
+      0 1px 0 var(--depth-thumb);
+  }
+
+  [data-choice-card][data-chosen]:not(:disabled):hover {
+    background-color: var(--d-hover, var(--color-panel-3));
+    box-shadow:
+      inset 0 0 0 2px var(--color-accent),
+      inset 0 3px 0 var(--depth-light);
+  }
+
+  :root[data-opened][data-chip='yes'] [data-choice-card]:not(:disabled):hover {
+    transition-duration: var(--dur-hover);
+  }
+
+  /* Lively: a card pointed at lifts a pixel, and settles as it is pressed. */
+  :root[data-chip='yes'][data-interface-motion='lively']
+    [data-choice-card]:not([data-show-control]):not(:disabled):hover:not(:active) {
+    translate: 0 calc(var(--lift) * -1);
+  }
+}
+
+/* Leaving the pointer eases out quicker than it came (Sutra: about 70 %, as every exit). */
+:root[data-opened][data-chip='yes'] [data-choice-card] {
+  transition-property: background-color, border-color, box-shadow, translate;
+  transition-duration: var(--dur-hover-out, var(--dur-hover));
+  transition-timing-function: var(--ease-out);
+}
+
+/* A press sinks it by Sutra's token (none where the motion is Off, or before the token is there). */
+:root[data-chip='yes'] [data-choice-card]:not([data-show-control]):not(:disabled):active {
+  translate: 0 var(--press-sink);
+}
+
+@media (forced-colors: active) {
+  [data-choice-card][data-chosen] {
+    border-color: Highlight;
+  }
+}

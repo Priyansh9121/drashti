@@ -141,7 +141,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
       >
         <span
           className={cx(
-            'relative block shrink-0 overflow-hidden rounded @[15rem]/wallpaper-list:w-full',
+            'relative block shrink-0 overflow-hidden rounded-sm @[15rem]/wallpaper-list:w-full',
             shown
               ? 'aspect-video w-8 bg-black'
               : // Its warning beside the name in a row (up to half of it), as tall as a picture in a tile.
@@ -165,7 +165,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             <span
               data-testid="wallpaper-some-missing"
               aria-hidden="true"
-              className="absolute right-px bottom-px flex items-center gap-0.5 rounded bg-warning-bg px-0.5 text-[10px] leading-3 text-warning-fg tabular-nums @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-auto @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4"
+              className="absolute right-px bottom-px flex items-center gap-0.5 rounded-sm bg-warning-bg px-0.5 text-[10px] leading-3 text-warning-fg tabular-nums @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-auto @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4"
             >
               <FileQuestion size={10} />
               <span className="hidden @[15rem]/wallpaper-list:inline">{missing.count}</span>
@@ -187,7 +187,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             <span
               data-testid="wallpaper-count"
               className={cx(
-                'absolute right-px bottom-px items-center gap-0.5 rounded bg-black/70 px-0.5 text-[10px] leading-3 text-white tabular-nums @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-0.5 @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4',
+                'absolute right-px bottom-px items-center gap-0.5 rounded-sm bg-black/70 px-0.5 text-[10px] leading-3 text-white tabular-nums @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-0.5 @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4',
                 shown && missing ? 'hidden @[15rem]/wallpaper-list:flex' : 'flex',
               )}
             >
