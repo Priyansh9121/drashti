@@ -400,3 +400,76 @@ for (const engine of ['chromium', 'webkit'] as Engine[]) {
     await app.close();
   });
 }
+
+// GA28 (rehearsal 2's phone-files :275 and remote :419 on Windows Black): CI's Windows refused one of the pairing
+// page's scripts at once (net::ERR_NO_BUFFER_SPACE), so the page never ran: blank for good, never paired. A phone on
+// poor Wi-Fi loses a script the same way. The page now opens itself once more; a second time it says so, with Try again.
+for (const engine of ['chromium', 'webkit'] as Engine[]) {
+  test(`a phone page that could not load one of its scripts opens itself once more and pairs; a second time it says so, with Try again (${engine})`, async () => {
+    test.setTimeout(120_000);
+    const { app } = await launchApp(NETWORK_ENV);
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const { base } = await networkOn(win);
+    // The first script of each of the page's next `openings` openings not loaded (never the small script that
+    // watches the others load); how often the pairing page itself was opened.
+    const losing = async (page: Page, openings: number) => {
+      let left = openings;
+      let lostThisOpening = false;
+      const opened = { times: 0 };
+      page.on('request', (r) => {
+        if (r.resourceType() === 'document' && new URL(r.url()).pathname === '/pair') lostThisOpening = false;
+      });
+      // Opened: the page itself answered (WebKit may start a navigation it then drops, never answered).
+      page.on('response', (r) => {
+        if (r.request().resourceType() === 'document' && new URL(r.url()).pathname === '/pair')
+          opened.times += 1;
+      });
+      await page.route(
+        (url) =>
+          url.pathname.startsWith('/assets/') &&
+          url.pathname.endsWith('.js') &&
+          !url.pathname.startsWith('/assets/recover-'),
+        async (route) => {
+          if (left > 0 && !lostThisOpening) {
+            left -= 1;
+            lostThisOpening = true;
+            await route.abort('failed');
+          } else await route.continue();
+        },
+      );
+      return opened;
+    };
+
+    const once = await device(engine);
+    try {
+      const opened = await losing(once.page, 1);
+      await pairByQr(once.page, base, await pairingCode(win, 'remote', 'Placeholder phone one'), '/remote');
+      await expect(once.page.getByTestId('connection')).toHaveText('Connected');
+      expect(opened.times, 'the pairing page, opened once more by itself').toBe(2);
+    } finally {
+      await once.close();
+    }
+
+    const twice = await device(engine);
+    try {
+      const p = twice.page;
+      const opened = await losing(p, 2);
+      await p.goto(`${base}/pair#c=${await pairingCode(win, 'remote', 'Placeholder phone two')}`);
+      const said = p.getByRole('alert');
+      await expect(said).toHaveText(
+        'This page didn’t load. Check this device is on the same Wi-Fi as the computer running Drashti, then try again.',
+      );
+      expect(opened.times, 'the pairing page, opened once more by itself and no more').toBe(2);
+      await expectNoSeriousA11yIssues(p, `a page that didn’t load (${engine})`);
+      // Try again: opened by the person, it loads and pairs with the code still in its address.
+      await p.getByRole('button', { name: 'Try again' }).click();
+      await p.waitForURL(`${base}/remote`, { timeout: 20_000 });
+      await expect(p.getByTestId('connection')).toHaveText('Connected');
+      expect(opened.times).toBe(3);
+    } finally {
+      await twice.close();
+    }
+    await app.close();
+  });
+}
