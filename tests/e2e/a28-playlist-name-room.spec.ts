@@ -310,7 +310,11 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
     const win = await operatorPage(app);
     await operatorReady(win);
     const id = await win.evaluate(async () => {
-      const made = await (globalThis as PageGlobals).drashti.playlists.create('Placeholder backing', null, false);
+      const made = await (globalThis as PageGlobals).drashti.playlists.create(
+        'Placeholder backing',
+        null,
+        false,
+      );
       const chosen = made.ok ? made.ids[0] : undefined;
       if (chosen === undefined) throw new Error('could not make the playlist');
       return chosen;

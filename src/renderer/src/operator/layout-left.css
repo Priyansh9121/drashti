@@ -77,13 +77,12 @@
   }
 
   /*
-   * Rekha: crisp and precise. Today's fills; a 1 px rule in line-strong at the playlists' edge toward the middle, inside
-   * the column, over Depth's none (it takes no room). The live column's own, toward the middle, is P4's
-   * (operator/layout-live.css), drawn the same way.
+   * Rekha: crisp and precise. Today's fills, and no edge of the column's own: the divider's line, in field at rest (3:1
+   * in every look, A11Y-01) and the accent pointed at, is its one rule between the columns, as in Saral (the art
+   * director, 12 Dec 2026 20:55 and its correction: a rule of the column's own doubled it, and line-strong is under 3:1
+   * beside the divider in 71 of the 84 looks). Rekha's ruled look is its bar's double rules, ruled rows and square
+   * corners.
    */
-  :root[data-layout='rekha'][data-window-look] [data-zone='left'] {
-    box-shadow: inset -1px 0 0 var(--color-line-strong);
-  }
 }
 
 /*
