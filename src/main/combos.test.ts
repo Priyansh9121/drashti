@@ -48,6 +48,8 @@ const OWN_DECORATION = new Set([
 ]);
 const CSS = readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', 'looks-combos.css'), 'utf8');
 const OPERATOR = readFileSync(join(__dirname, '..', 'renderer', 'src', 'operator', 'main.tsx'), 'utf8');
+const APP_CSS = readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', 'app.css'), 'utf8');
+const BUTTON = readFileSync(join(__dirname, '..', 'renderer', 'src', 'ui', 'Button.tsx'), 'utf8');
 const combo = (id: string): Appearance => {
   const found = COMBOS.find((a) => a.id === id);
   if (!found) throw new Error(`no colour combo ${id}`);
@@ -174,5 +176,21 @@ describe('colour combos (alpha.28, the owner: “add more colour combinations to
     expect(darbar.colours.primary).toBe('#7a1d3a');
     expect(deltaE00(darbar.decoration.header, sinhasan.decoration.header)).toBeGreaterThanOrEqual(10);
     expect(CSS).toContain('--k-rule: 6px double #e8d9a8;');
+  });
+
+  it('no corner rounder than the soft shadow round it: no blur round a rounded corner (appearance-drawing.spec)', () => {
+    // Every soft shadow is a blurred rectangle whose spread takes in its box's corner (app.css, "Depth"): the
+    // primary's glow -8 px (md and smaller buttons), -12 (lg), -18 (xl), the overlays' and cards' -18. A corner
+    // rounder than that is a new way of drawing for a computer without a graphics chip. Black's scale meets them.
+    expect(APP_CSS).toContain('var(--glow-spread, -8px)');
+    expect(APP_CSS).toMatch(/--shadow-card: [^;]* 0 12px 28px -18px /u);
+    expect(APP_CSS).toMatch(/--shadow-overlay: [^;]* 0 24px 52px -18px /u);
+    expect(BUTTON).toMatch(/lg: '[^']*rounded-lg \[--glow-spread:-12px\]'/u);
+    expect(BUTTON).toMatch(/xl: '[^']*rounded-xl \[--glow-spread:-18px\]'/u);
+    const most: Record<string, number> = { xs: 8, sm: 8, md: 8, lg: 12, xl: 18 };
+    const rounder = [...CSS.matchAll(/--radius-(xs|sm|md|lg|xl): (\d+)px;/gu)]
+      .filter(([, size = '', px = '0']) => Number(px) > (most[size] ?? 0))
+      .map(([line]) => line);
+    expect(rounder).toEqual([]);
   });
 });
