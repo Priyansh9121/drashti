@@ -589,16 +589,22 @@ describe('the Layouts’ motion and the rows’ rails', () => {
     ]);
   });
 
-  it('while the chosen playlist’s highlight glides (Lively), the row it glides to waits for it, its rail too: one rail, never two', () => {
-    // a28-review-ui #5: the glide's mark is a chosen row's look (PlaylistPanel's rowClass({ selected: true }), so d-row and
-    // its rail glide with it), while the row it glides to had its own rail at once: two rails for the glide. app.css
-    // keeps that row's fill and edge back while the list glides ([data-gliding] [aria-current='true']); its rail waits
-    // too, by a rule that outranks the chosen rail's (.d-row:is(…)::before, 0-2-1) at 0-3-1.
-    const waits = rules(motionCss).filter((r) =>
-      r.selectors.includes("[data-gliding] .d-row[aria-current='true']::before"),
+  it('while the chosen playlist’s highlight glides (Lively) there is one rail: the gliding highlight brings none, the row it glides to has its own at once', () => {
+    // a28-review-ui #5: the glide's mark is a chosen row's look (PlaylistPanel's rowClass({ selected: true })), so with
+    // d-row it brought a rail of its own beside the one the row it glides to has at once: two rails. glideHighlight
+    // takes d-row off its mark. No rule changes a rail while a list glides: one that held the row's rail back
+    // ([data-gliding] … ::before, d3fa3852f) drew two path kinds the warm-up never drew, a pause the first time a
+    // playlist is chosen in Lively (motionpanels-warm-pipelines.spec :450).
+    const source = readFileSync(join(renderer, 'ui', 'motion.ts'), 'utf8');
+    const glide = source.slice(source.indexOf('export function glideHighlight('));
+    const body = glide.slice(0, glide.indexOf('\n}\n'));
+    expect(body).toContain('mark.className = look;');
+    expect(body).toMatch(
+      /mark\.className = look;\n(?: {2}\/\/[^\n]*\n)* {2}mark\.classList\.remove\('d-row'\);/u,
     );
-    expect(waits.map((r) => r.body)).toEqual(['background-color: transparent;']);
-    expect(waits[0]?.selectors).toEqual(["[data-gliding] .d-row[aria-current='true']::before"]);
+    expect(rules(motionCss).filter((r) => r.selectors.some((sel) => sel.includes('[data-gliding]')))).toEqual(
+      [],
+    );
   });
 
   it('a lit control or row (data-live) keeps its own fill pointed at and pressed: the warm field never lies under its red mark', () => {

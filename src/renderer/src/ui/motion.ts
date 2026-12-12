@@ -372,6 +372,9 @@ export function glideHighlight(
   const mark = document.createElement('span');
   mark.setAttribute('aria-hidden', 'true');
   mark.className = look;
+  // It brings no rail of its own (alpha.28 UI pass): the row it glides to has its rail there at once (ui/motion.css,
+  // the d-row hook), so a gliding one was a second rail (a28-review-ui #5).
+  mark.classList.remove('d-row');
   Object.assign(mark.style, {
     position: 'absolute',
     zIndex: '-1',

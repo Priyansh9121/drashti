@@ -198,11 +198,6 @@
     width: var(--rail);
     background-color: var(--d-rail);
   }
-  /* While the chosen playlist's highlight glides to a row (Lively; ui/motion.ts glideHighlight), the row waits for it,
-     its rail as its fill and edge (app.css, [data-gliding]): the gliding mark brings the one rail. */
-  [data-gliding] .d-row[aria-current='true']::before {
-    background-color: transparent;
-  }
   /* Its drawing's name, there at once (so pointing at a chosen row again never draws its rail again); never in a copy. */
   :root[data-chip]
     .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])::before {
