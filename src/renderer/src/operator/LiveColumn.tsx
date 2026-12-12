@@ -10,6 +10,8 @@ import {
 } from './live-stand';
 import { LiveStanding } from './live-standing';
 import { useNoticePlace } from './notice-place';
+// The live column in each Layout (alpha.28 UI pass, P4): saral, ek, rekha (P0-contract.md).
+import './layout-live.css';
 
 /**
  * The room the rest of the column keeps under the LIVE block before the block gives up standing still: about three

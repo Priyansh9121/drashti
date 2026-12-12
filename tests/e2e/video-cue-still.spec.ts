@@ -386,9 +386,10 @@ const focusedName = (win: Page) =>
   });
 
 /**
- * The sound's levels, the keyboard's stops between Next and the time bars or the cued video's card (the LIVE column
- * audit's L1: right under Up next, so nothing that comes and goes moves them), from 700 px tall since a28-live-steady and
- * at every height since the UI pass's live column (P4: below 700 px tall a slim row of the same controls).
+ * The sound's levels, the keyboard's stops between Next and the time bars or the cued video's card in a window 700 px
+ * tall or more since a28-live-steady (the LIVE column audit's L1: right under Up next there, so nothing that comes and
+ * goes moves them); below 700 px tall they are the LIVE block's last, after Go and Cancel, as before (App.tsx,
+ * useCompactWindow).
  */
 const LEVEL_STOPS = [
   'sound-level-audio-slider',
@@ -397,11 +398,9 @@ const LEVEL_STOPS = [
   'sound-mute-video',
 ] as const;
 
-/** The levels' stops between Next and Go in `win`: LEVEL_STOPS at every height (P4). */
-const levelStopsFirst = async (win: Page): Promise<readonly string[]> => {
-  await expect(win.getByTestId('sound-levels')).toBeVisible();
-  return LEVEL_STOPS;
-};
+/** The levels' stops between Next and Go in `win` as it is now: LEVEL_STOPS from 700 px tall, none below. */
+const levelStopsFirst = async (win: Page): Promise<readonly string[]> =>
+  (await win.evaluate(() => matchMedia('(max-height: 699px)').matches)) ? [] : LEVEL_STOPS;
 
 /** Whether the focused control is one of the time bars' (their Play or Pause, bar, captions or More). */
 const focusInBars = (win: Page) =>
@@ -438,8 +437,8 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     await slidesUp(win);
     const oops = win.getByTestId('show-oops');
     await expect(oops).toBeEnabled();
-    // Go: nothing playing, so Next, the levels' four stops (a28-live-steady and P4: right under Up next at every
-    // height), then Go and Cancel.
+    // Go: nothing playing, so Next, the levels' four stops where the window is 700 px tall or more (a28-live-steady:
+    // right under Up next there), then Go and Cancel.
     const levels = await levelStopsFirst(win);
     expect((await dispatch(win, { type: 'cueVideo', mediaId: first })).ok).toBe(true);
     await cueReady(win);
@@ -462,7 +461,7 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('video-cue')).toHaveCount(0);
     await expect.poll(() => backgroundId(win)).toBe(first);
-    // Cancel: cued again while that video plays: from Next, the levels, the time bar's own stops,
+    // Cancel: cued again while that video plays: from Next, the levels (700 px tall or more), the time bar's own stops,
     // then Go, then Cancel; Enter on it: the cue gone, the screens as they were. The video put up again going round, so
     // its end never changes the bar.
     const looping = await dispatch(win, {
@@ -1362,9 +1361,9 @@ for (const mode of ['pro', 'simple'] as const)
  * What the hand rests on under Next and Back (a28-live-steady, the LIVE column audit's L1): the sound's levels, their
  * sliders and mutes, and the chosen video input's button for the audience (a show control). Until alpha.28's L1 the
  * time bars' room, the cued video's card and LIVE's own rows came above them, so a video going live dropped them 76 px,
- * and a pointer left on the Audio slider was then over the video's time bar. From 700 px tall since a28-live-steady, and
- * below it too since the UI pass's live column (P4): there one slim row of the same controls (its 1 px line, 2 px, the
- * 28 px switches, 2 px), so the cued video's Go stays in sight at CI's 1024 × 645 (the Go-in-sight tests above).
+ * and a pointer left on the Audio slider was then over the video's time bar. From 700 px tall (the lead's option 1, 12
+ * Dec): below it they stay under the bars, as before, or the cued video's Go would be under a notice at CI's 1024 × 645
+ * (the Go-in-sight tests above); their jump there is left to the UI pass's live column (P4).
  */
 const LEVELS = [
   '[data-testid="sound-levels"]',
@@ -1384,8 +1383,8 @@ const levelsUnderBars = (win: Page) =>
     return (bars.compareDocumentPosition(levels) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
 
-test('Pro Mode at 1410 × 900 and 1024 × 645: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame', async () => {
-  test.setTimeout(240_000);
+test('Pro Mode at 1410 × 900: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame; below 700 px tall (1024 × 645) they are under the time bars, as before', async () => {
+  test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   const rows: Geometry[] = [];
   try {
@@ -1402,9 +1401,9 @@ test('Pro Mode at 1410 × 900 and 1024 × 645: a video goes live (its time bar c
     await expect(win.getByTestId('input-on-audience')).toBeVisible();
     const timerId = await makeTimer(win);
     await slidesUp(win);
-    for (const size of [OWNERS_WINDOW, CI_WINDOW]) {
-      const where = `Pro Mode at ${sizeName(size)}`;
-      await sizeOperatorWindow(app, win, size);
+    {
+      const where = `Pro Mode at ${sizeName(OWNERS_WINDOW)}`;
+      await sizeOperatorWindow(app, win, OWNERS_WINDOW);
       await liveColumnToTop(liveColumn(win));
       const before = await settledStill(win, LEVELS, where);
       expect(before.length, `${where}: the levels, their sliders and mutes, and the input's button`).toBe(6);
@@ -1434,6 +1433,22 @@ test('Pro Mode at 1410 × 900 and 1024 × 645: a video goes live (its time bar c
       expect(watched.moved, `${where}: what moved as the video and LIVE’s rows came and went`).toEqual([]);
       expect(await stillParts(win, LEVELS), `${where}: all gone`).toEqual(before);
     }
+    // Below 700 px tall, the old order: the levels under the time bars (and the cued video's card), the block's last.
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    expect(
+      (
+        await dispatch(win, {
+          type: 'setBackground',
+          background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+        })
+      ).ok,
+    ).toBe(true);
+    await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+    rows.push(await geometry(win, `Pro Mode at ${sizeName(CI_WINDOW)}: the video live`));
+    expect(
+      await levelsUnderBars(win),
+      `Pro Mode at ${sizeName(CI_WINDOW)}: the levels under the time bars`,
+    ).toBe(true);
   } finally {
     await attachGeometry(rows);
     await app.close();

@@ -75,6 +75,7 @@ export function PipLayoutSlot({
       <Button
         size="sm"
         variant="ghost"
+        className="-ml-2 self-start"
         data-testid="pip-window-edit-layouts"
         disabled={disabled || !layouts.canEdit}
         aria-describedby={layouts.canEdit ? undefined : noEditorId}

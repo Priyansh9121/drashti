@@ -1,0 +1,117 @@
+/*
+ * The live column in each Layout (alpha.28 UI pass, P4; reports/ui29/build/P0-contract.md and ART-DIRECTION.md §2–§4):
+ * Saral (the default, what CI draws), Ek and Rekha. Presentation only, mixed from the look's own colours, so every one of
+ * the 84 looks inherits it. Nothing here moves (no transition, no animation) and nothing takes room: only faces, colours
+ * and lines that were already there. The column's own surface is P2's (layout-left.css: Saral's warm side and Ek's card,
+ * anchored with only its start corners round), so neither is said again here; Rekha's rule toward the middle is here.
+ * LIVE's picture, its frame and PiP's part keep today's boxes in all three.
+ */
+
+/* ---------- every Layout ---------- */
+
+/*
+ * The level sliders (the LIVE column audit's L6, O8; sound/SoundLevels.tsx): the native bar gone (appearance-none). The
+ * track, centred in the input's 24 px target, is a 4 px rail in panel-3 with the level filled (--live-level, 0 to 1, in
+ * --live-level-fill: the accent, or muted while muted) up to the thumb's centre, which lies 7 px in at either end; the
+ * thumb is the time bar's head (ui/TimeBar.tsx), 14 px in the words' colour edged in ink. Forced colours keep the
+ * system's own slider.
+ */
+.live-level::-webkit-slider-runnable-track {
+  height: 4px;
+  border: 0;
+  border-radius: 9999px;
+  background:
+    linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
+      calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
+    var(--color-panel-3);
+}
+.live-level::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 1px solid var(--color-ink);
+  border-radius: 9999px;
+  background: var(--color-fg);
+}
+@media (forced-colors: active) {
+  .live-level,
+  .live-level::-webkit-slider-thumb {
+    appearance: auto;
+  }
+}
+
+/* ---------- the captions ---------- */
+
+/*
+ * LIVE in Noto Sans capitals in every Layout (it is the signal): Ek's and Rekha's words take their own faces
+ * (--font-sans, styles/layouts.css), so the caption names today's (styles/app.css).
+ */
+:root:is([data-layout='ek'], [data-layout='rekha']) #live-preview-title {
+  font-family: 'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+/*
+ * UP NEXT in its Layout's section-title look (the art director's 15:5x ruling), keeping its own colour and size: Saral's
+ * capitals as today; Ek's sentence case in the display face, with no tracking; Rekha's display-face capitals at 0.12em.
+ * Found as Up next's dot's neighbour (operator/NextBack.tsx), the words Signature 3's test reads as they are.
+ */
+:root[data-layout='ek'] [data-testid='up-next-dot'] + span {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-layout='rekha'] [data-testid='up-next-dot'] + span {
+  font-family: var(--font-display);
+  letter-spacing: 0.12em;
+}
+
+/* ---------- the rows under LIVE ---------- */
+
+@media not (forced-colors: active) {
+  /*
+   * Ek: soft round rows with no line between them, as Depth draws them (styles/look-depth.css): no line over the levels
+   * (below 700 px tall) or over the rest, and LIVE's own rows (a repeat, a timer, the audience's timer, the cued video's
+   * card) without their edge, at the Layout's corners, on the rest fill (P0's --d-rest: Depth's row on dark bases, the
+   * panel with 6 % of the words' colour on light ones, so a row keeps its shape on White, where panel-2 is the panel; the
+   * art director's ruling). Saral's are as today.
+   */
+  :root[data-layout='ek'] :is([data-testid='live-levels'], [data-testid='live-rest']) {
+    border-top-color: transparent;
+  }
+  :root[data-layout='ek']
+    [data-testid='live-still']
+    :is(
+      [data-testid='live-repeating'],
+      [data-testid='live-timer'],
+      [data-testid='live-audience-timer'],
+      [data-testid='video-cue']
+    ) {
+    border-color: transparent;
+    background-color: var(--d-rest, var(--state-row, var(--color-panel-2)));
+  }
+  /*
+   * Rekha: ruled. The column's 1 px line-strong rule toward the middle (the left column's own is P2's, layout-left.css),
+   * named with [data-window-look] as P2's is, so it draws over Depth's none. Up next's line ruled from Back and Next,
+   * and the lines between the LIVE block's parts and LIVE's own rows' edges in line-strong: lines that were there or
+   * take no room (a box-shadow).
+   */
+  :root[data-layout='rekha'][data-window-look] [data-zone='right'] {
+    box-shadow: inset 1px 0 0 var(--color-line-strong);
+  }
+  :root[data-layout='rekha'] [data-testid='up-next'] {
+    box-shadow: inset 0 1px 0 var(--color-line);
+  }
+  :root[data-layout='rekha'] :is([data-testid='live-levels'], [data-testid='live-rest']) {
+    border-color: var(--color-line-strong);
+  }
+  :root[data-layout='rekha']
+    [data-testid='live-still']
+    :is(
+      [data-testid='live-repeating'],
+      [data-testid='live-timer'],
+      [data-testid='live-audience-timer'],
+      [data-testid='video-cue']
+    ) {
+    border-color: var(--color-line-strong);
+  }
+}

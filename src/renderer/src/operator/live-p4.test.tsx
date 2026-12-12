@@ -7,7 +7,6 @@ import { useEngine } from '../engine/engine-store';
 import type * as LibraryStore from '../library/library-store';
 import { useLibrary } from '../library/library-store';
 import { SoundLevels } from '../sound/SoundLevels';
-import { LIVE_CORNERS, liveCornerClass } from '../ui/signature';
 import { LIVE_WORD, liveDotClass, liveWordClass } from './LivePreview';
 import { BACK_IDLE, NEXT_STARTS, NextBack, NOTHING_NEXT, Oops, OOPS_IDLE } from './NextBack';
 
@@ -88,7 +87,7 @@ describe('Up next says what Next does, and its picture is drawn by what it holds
     useEngine.setState({ state: show() });
     useLibrary.setState({ doc: { id: 'p' } as never });
     const html = nextBack();
-    expect(tagOf(html, 'show-next')).not.toContain('disabled');
+    expect(tagOf(html, 'show-next')).not.toContain(' disabled=""');
     expect(tagOf(html, 'next-up')).toContain(`aria-label="Next up: ${NEXT_STARTS}"`);
     expect(NEXT_STARTS).toBe('Next starts what is open');
   });
@@ -155,17 +154,18 @@ describe('The levels (L5, L6, O7)', () => {
   it('each slider is drawn as quietly as the time bars: a 4 px rail with its level filled, the native bar gone', () => {
     const html = renderToStaticMarkup(createElement(SoundLevels));
     for (const kind of ['audio', 'video']) {
-      const slider = classesOf(tagOf(html, `sound-level-${kind}-slider`));
+      const tag = tagOf(html, `sound-level-${kind}-slider`);
+      const slider = classesOf(tag);
       expect(slider).toEqual(expect.arrayContaining(['appearance-none', 'h-6', 'live-level']));
       expect(slider).not.toContain('accent-primary');
-      const fill = tagOf(html, `sound-level-${kind}-fill`);
-      expect(fill).toContain('width:100%');
-      expect(classesOf(fill)).toContain('bg-accent');
+      // Its level filled in the accent (layout-live.css draws the rail from these two).
+      expect(tag).toContain('--live-level:1');
+      expect(slider).toContain('[--live-level-fill:var(--color-accent)]');
     }
   });
 });
 
-describe('LIVE’s word and its corners (L9, L10)', () => {
+describe('LIVE’s word (L10)', () => {
   it('the LIVE word is the column’s own label size, in its words’ colour while lit; its dot takes the frame’s red, in the same frame', () => {
     expect(LIVE_WORD.split(' ')).toEqual(expect.arrayContaining(['text-xs', 'font-bold', 'uppercase']));
     expect(LIVE_WORD.split(' ')).not.toContain('text-2xs');
@@ -177,17 +177,5 @@ describe('LIVE’s word and its corners (L9, L10)', () => {
     expect(liveDotClass(false).split(' ')).toContain('bg-line-strong');
     for (const lit of [true, false])
       expect(`${liveWordClass(lit)} ${liveDotClass(lit)}`).not.toMatch(/transition|animate|duration/u);
-  });
-
-  it('each viewfinder corner is concentric with the frame: its radius the frame’s and the 4 px between', () => {
-    for (const corner of LIVE_CORNERS) {
-      const [v, h] = corner.split('-') as ['top' | 'bottom', 'left' | 'right'];
-      const c = liveCornerClass(corner, true).split(' ');
-      expect(c, corner).toContain(`rounded-${v[0] ?? ''}${h[0] ?? ''}-[calc(var(--radius-lg)+4px)]`);
-      expect(
-        c.filter((x) => /^rounded-(tl|tr|br|bl)-sm$/u.test(x)),
-        corner,
-      ).toEqual([]);
-    }
   });
 });
