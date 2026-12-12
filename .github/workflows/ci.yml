@@ -167,8 +167,17 @@ jobs:
       # near part 3's start and secelectron in part 4's first 20 min (each failed late before), and the four parts'
       # tests end together, ~2 h 10 min into their jobs at typical speed, ~10 min before part 1's did. Edges still
       # fall inside spec files.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '409:583:477:612' || '' }}
+      # alpha.28 (a28-ci-five, from run 270's Mac times): FIVE parts. In 27's four the Mac's parts ran up to 2 h 50 min,
+      # and every full run's slow stretch (~95-150 min into a job: run 270's sabha-flow-follow and its part 4's six
+      # video tests, 27's exceptions #4, #6 and #7) caught their last specs; and 28's new specs moved 27's edges (the
+      # chat specs had slid to mid part 2). Now each part's tests end ~1 h 50 min to 2 h 5 min into its job at typical
+      # speed (part 1 again fewer: ~16 min of unit tests before, ~13 min of installers after). The chat specs start ~70
+      # min into part 2, one-at-a-time ~90 min into part 3, secelectron ~90 min into part 4, and the video specs 270
+      # lost 80-90 min into part 5. Five is GitHub's limit of Macs at once for this account, so these five take every
+      # Mac while they run: a Release dry run or a Mac quick check started meanwhile waits for one to end. Edges fall
+      # inside access-list, focus-keeper, pdf-crop and slide-startup-bound (6-24 tests each).
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '289:474:480:519:432' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -476,7 +485,7 @@ jobs:
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in parts side by side
-      # (E2E_PARTS above: the Mac's four since alpha.27, Windows' three), by Playwright's --shard (whole spec files:
+      # (E2E_PARTS above: the Mac's five since alpha.28, Windows' three), by Playwright's --shard (whole spec files:
       # fullyParallel is off); this job takes part 1, app-parts (below) the others. First, the check that the parts hold
       # every test of the whole suite, each spec in exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac
       # in two first, so neither part ran into the stall CI's Mac falls into from about 1 h 50 min on.
@@ -756,13 +765,12 @@ jobs:
           } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
           cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
-  # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's part 4, alpha.27), beside
-  # part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's Mac stalled
-  # on video). The same runs as the
-  # jobs above, but not a quick check; no unit tests and no packaging (the job above does both). The release gate
-  # counts every part (scripts/release-gate.mjs).
+  # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's parts 4 and 5, alpha.27 and
+  # 28), beside part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's
+  # Mac stalled on video). The same runs as the jobs above, but not a quick check; no unit tests and no packaging (the
+  # job above does both). The release gate counts every part (scripts/release-gate.mjs).
   app-parts:
-    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '4' || '3' }} (${{ matrix.os }})
+    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '5' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
     if: >-
       github.event_name == 'pull_request' ||
@@ -773,17 +781,20 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
-        part: [2, 3, 4]
-        # The Mac's suite in four parts, Windows' in three (alpha.27, macspeed27: why at the app job's E2E_PARTS).
+        part: [2, 3, 4, 5]
+        # The Mac's suite in five parts, Windows' in three (alpha.27's four, alpha.28's five: why at the app job's
+        # E2E_PARTS).
         exclude:
           - os: windows-latest
             part: 4
+          - os: windows-latest
+            part: 5
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '409:583:477:612' || '' }}
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '289:474:480:519:432' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -956,7 +967,7 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
       !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
-    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are four since alpha.27).
+    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are five since alpha.28).
     strategy:
       fail-fast: false
       matrix:

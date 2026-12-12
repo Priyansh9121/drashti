@@ -126,10 +126,11 @@ describe('the end-to-end suite in parts (Session 58)', () => {
 
   it('ci.yml runs every part on every system, checks the parts first, and the gate counts each', () => {
     expect(PARTS).toBe(3);
-    expect(MAC_PARTS).toBe(4);
+    expect(MAC_PARTS).toBe(5);
     const parts = Array.from({ length: PARTS }, (_, i) => i + 1);
     const macParts = Array.from({ length: MAC_PARTS }, (_, i) => i + 1);
-    // How many parts and their weights (alpha.27, macspeed27): the Mac four, by measured time; Windows three, equal.
+    // How many parts and their weights (alpha.27, macspeed27; alpha.28, a28-ci-five): the Mac five, by measured time;
+    // Windows three, equal.
     const count = `E2E_PARTS: \${{ matrix.os == 'macos-latest' && '${String(MAC_PARTS)}' || '${String(PARTS)}' }}`;
     const weights =
       /PWTEST_SHARD_WEIGHTS: \$\{\{ matrix\.os == 'macos-latest' && '(\d+(?::\d+)*)' \|\| '' \}\}/u;
@@ -144,10 +145,12 @@ describe('the end-to-end suite in parts (Session 58)', () => {
     // the parts with its own job's numbers only: other numbers here could leave a spec file in no part or in two).
     const rest = jobBlock('app-parts');
     expect(rest).toContain(
-      "name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '4' || '3' }} (${{ matrix.os }})",
+      `name: End-to-end, part \${{ matrix.part }} of \${{ matrix.os == 'macos-latest' && '${String(MAC_PARTS)}' || '${String(PARTS)}' }} (\${{ matrix.os }})`,
     );
     expect(rest).toContain(`part: [${macParts.slice(1).join(', ')}]`);
-    expect(rest).toMatch(/exclude:\n\s+- os: windows-latest\n\s+part: 4\n/u);
+    // Windows runs none of the Mac's parts past its own three.
+    const winSkips = macParts.slice(PARTS).map((p) => `\\s+- os: windows-latest\\n\\s+part: ${String(p)}\\n`);
+    expect(rest).toMatch(new RegExp(`exclude:\\n${winSkips.join('')}\\s+runs-on:`, 'u'));
     expect(rest).toContain('\'["macos-latest","windows-latest"]\'');
     expect(rest).toContain(count);
     expect(rest).toContain('run: pnpm test:e2e "--shard=$PART/$E2E_PARTS"');
