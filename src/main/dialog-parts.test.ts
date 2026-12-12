@@ -241,7 +241,7 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
       'rekha:[--thread-rule:block]',
     ])
       expect(dialog).toContain(cls);
-    const header = /<header className="([^"]*)"/u.exec(dialog)?.[1].split(' ') ?? [];
+    const header = /<header className="([^"]*)"/u.exec(dialog)?.[1]?.split(' ') ?? [];
     expect(header).toEqual(
       expect.arrayContaining(['border-b', 'rekha:relative', 'rekha:border-line-strong']),
     );
