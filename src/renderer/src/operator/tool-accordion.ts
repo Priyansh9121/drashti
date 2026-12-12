@@ -17,24 +17,24 @@ import { LIVE_BLOCK, SHORT_WINDOW, WHOLE_BOX } from './live-stand';
  */
 
 /**
- * The Tools grid: two a row, one a row from 1360 px wide or in a tools box under 20.25 rem (ToolRail.tsx). Its 12 px
- * insets halve in a box from 20.25 to 21 rem (324 to 336 px), so every name keeps its 154 px there: classic scrollbars
- * beside the box (Windows', CI's Mac VM's, a Mac set to always show them) leave it 326 to 336 px at the live column's
+ * The Tools grid: two a row, one a row from 1360 px wide or in a tools box under 20 rem (ToolRail.tsx). Its 12 px
+ * insets go to 4 in a box from 20 to 21 rem (320 to 336 px), so every name keeps its 154 px there: classic scrollbars
+ * beside the box (Windows', CI's Mac VM's, a Mac set to always show them) leave it 322 to 336 px at the live column's
  * default (rehearsal 2, a28-ui-tools :20 and :343: one a row at 1280 × 720 on CI's Mac).
  */
 export const TOOL_GRID =
-  'grid grid-cols-2 gap-1 px-3 py-1 @max-[20.25rem]/tools:grid-cols-1 min-[1360px]:grid-cols-1 max-[1360px]:@min-[20.25rem]/tools:@max-[21rem]/tools:px-1.5';
+  'grid grid-cols-2 gap-1 px-3 py-1 @max-[20rem]/tools:grid-cols-1 min-[1360px]:grid-cols-1 max-[1360px]:@min-[20rem]/tools:@max-[21rem]/tools:px-1';
 
 /** The open panel's insets: across the grid's whole width, undoing whatever insets the grid has there (TOOL_GRID). */
-export const TOOL_DRAWER_INSET = '-mx-3 max-[1360px]:@min-[20.25rem]/tools:@max-[21rem]/tools:-mx-1.5';
+export const TOOL_DRAWER_INSET = '-mx-3 max-[1360px]:@min-[20rem]/tools:@max-[21rem]/tools:-mx-1';
 
 /** The toolbar: a subgrid over the grid's first rows (the buttons', and the room kept for the open panel). */
 export const TOOL_BAR_ROWS =
-  'col-span-full row-start-1 grid grid-cols-subgrid grid-rows-subgrid [grid-row-end:span_var(--tools-span-2)] @max-[20.25rem]/tools:[grid-row-end:span_var(--tools-span-1)] min-[1360px]:[grid-row-end:span_var(--tools-span-1)]';
+  'col-span-full row-start-1 grid grid-cols-subgrid grid-rows-subgrid [grid-row-end:span_var(--tools-span-2)] @max-[20rem]/tools:[grid-row-end:span_var(--tools-span-1)] min-[1360px]:[grid-row-end:span_var(--tools-span-1)]';
 
 /** The open panel's row: the drawer in the grid, and the room the toolbar keeps empty for it. */
 export const TOOL_PANEL_ROW =
-  'col-span-full [grid-row:var(--tools-row-2)] @max-[20.25rem]/tools:[grid-row:var(--tools-row-1)] min-[1360px]:[grid-row:var(--tools-row-1)]';
+  'col-span-full [grid-row:var(--tools-row-2)] @max-[20rem]/tools:[grid-row:var(--tools-row-1)] min-[1360px]:[grid-row:var(--tools-row-1)]';
 
 /** Where things go for `columns` a row: the toolbar's rows, and the drawer's row (1-based grid lines). */
 export interface ToolGridPlace {

@@ -79,8 +79,8 @@ export function ToolRail({
   return (
     // Two a row only where every name keeps its words beside its status mark (alpha.28, a28-e2e-base): each button's
     // icon and padding take 36 px, the longest name ("Picture in Picture") 98 and the mark 20, so 154 a button and a
-    // box (the tools' box, ToolDock) of 336 px (21rem), or of 324 (20.25rem) with the grid's insets halved (TOOL_GRID):
-    // classic scrollbars beside the box (Windows', CI's Mac VM's) leave it 326 to 336 px at the column's default of 380
+    // box (the tools' box, ToolDock) of 336 px (21rem), or of 320 (20rem) with the grid's insets at 4 px (TOOL_GRID):
+    // classic scrollbars beside the box (Windows', CI's Mac VM's) leave it 322 to 336 px at the column's default of 380
     // (rehearsal 2's CI Mac, a28-ui-tools :20). The live column's defaults (364, 380 and 420) keep two a row; one
     // dragged narrower (to its least, 300) has one a row, where two left Picture in Picture's name 88 px of its 98.
     // The grid in the tools' box (ToolDock's @container/tools): the toolbar, then the drawer in the row after the open
