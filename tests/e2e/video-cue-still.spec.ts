@@ -738,6 +738,76 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     }
   });
 
+/*
+ * An opened tool is followed into view as its panel settles, until the operator acts (tool-accordion.ts
+ * followOpenTool). Where LIVE gives way and the whole column scrolls (1024 × 645 with a video's bar and LIVE's rows up),
+ * that brought the column down again at any later change of the panel's size, with no hand on the window: LIVE's
+ * picture, Next and Back and a cued video's Go scrolled away while the show changed (a28-fix-vcs696: the Messages tests
+ * above, "live-scroll scrolled 234 / 368", as Messages' list arrived late on a busy, cold app). The follow keeps to the
+ * tools' own box now; it never scrolls LIVE's column.
+ */
+test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s rows up (the whole column scrolls): its panel growing as a message comes from elsewhere never scrolls LIVE’s column', async () => {
+  test.setTimeout(180_000);
+  const { app, win, ids } = await setupVideoCue();
+  try {
+    const timerId = await makeTimer(win);
+    await slidesUp(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    expect(
+      (
+        await dispatch(win, {
+          type: 'setBackground',
+          background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+        })
+      ).ok,
+    ).toBe(true);
+    await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+    await selectLiveTool(win, 'messages');
+    await rowsUp(win, timerId);
+    const live = liveColumn(win);
+    await expect(live, 'LIVE gives way: the whole column scrolls').toHaveAttribute('data-still', 'false');
+    await liveColumnToTop(live);
+    // Every scroll of LIVE's column from here on, heard as it happens.
+    await live.evaluate((column) => {
+      const seen: number[] = [];
+      (globalThis as unknown as { vcs696Scrolls?: number[] }).vcs696Scrolls = seen;
+      for (const box of [column, column.querySelector('[data-testid="live-scroll"]')])
+        box?.addEventListener('scroll', () => {
+          seen.push(box.scrollTop);
+        });
+    });
+    // A message made elsewhere (a phone, another operator): Messages' list grows by its row.
+    await win.evaluate(async () => {
+      const made = await (globalThis as PageGlobals).drashti.messages.create({
+        name: 'Placeholder arriving',
+        template: 'Placeholder arriving words',
+        fields: {},
+      });
+      if (!made.ok) throw new Error(made.message);
+    });
+    await expect(win.getByTestId('message-row').filter({ hasText: 'Placeholder arriving' })).toHaveCount(1);
+    // Two frames more: a size change is heard before the frame that draws it.
+    await win.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              done();
+            });
+          });
+        }),
+    );
+    const after = await live.evaluate((column) => ({
+      scrolls: (globalThis as unknown as { vcs696Scrolls?: number[] }).vcs696Scrolls ?? null,
+      column: column.scrollTop,
+      scroll: column.querySelector('[data-testid="live-scroll"]')?.scrollTop ?? null,
+    }));
+    expect(after, 'LIVE’s column as the message came').toEqual({ scrolls: [], column: 0, scroll: 0 });
+  } finally {
+    await app.close();
+  }
+});
+
 test('Pro Mode, practising: the show’s cued video’s card is not drawn (its Go would act on the hall’s screens); the cue waits, and its card is back when practice ends', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
