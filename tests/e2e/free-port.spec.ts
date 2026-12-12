@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:net';
 import { NETWORK_ENV } from './devices';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { freePort } from './stream-helpers';
+import { BROWSERS_REFUSE, freePort, TEST_PORTS } from './stream-helpers';
 
 /*
  * freePort's ports (a28-fix-freeport, 12 Dec 2026). A test chooses a port with freePort, lets it go, and Drashti (or a
@@ -102,4 +102,50 @@ test('freePort gives ports the system never gives by itself, the next one with e
     ).toBe(true);
   }
   expect(new Set(ports.flatMap((port) => [port, port + 1])).size).toBe(80);
+});
+
+/** freePort's `random` that looks first at each port named (with `span`), then anywhere, as freePort does itself. */
+function lookingFirstAt(span: number, ...ports: number[]): { random: () => number; looks: () => number } {
+  const width = TEST_PORTS.to - span + 2 - TEST_PORTS.from;
+  let n = 0;
+  return {
+    random: () => {
+      const port = ports[n++];
+      return port === undefined ? Math.random() : (port - TEST_PORTS.from + 0.5) / width;
+    },
+    looks: () => n,
+  };
+}
+
+/*
+ * GA28's Black ×3 (13 Dec 2026): phone-files :214's page.goto failed with net::ERR_UNSAFE_PORT at 127.0.0.1:10080,
+ * a port freePort had chosen. Chromium refuses some ports whatever listens there, 10080 among them, so a phone page
+ * on one never loads.
+ */
+test('freePort never gives a port the phones’ browsers refuse to open, 10080 among them, nor one just before it', async () => {
+  const alone = lookingFirstAt(1, 10_080);
+  const one = await freePort(1, alone.random);
+  expect(one, 'freePort(1) looking first at 10080').not.toBe(10_080);
+  expect(alone.looks(), 'it looked at 10080 first, then on').toBeGreaterThan(1);
+  for (const at of [10_079, 10_080]) {
+    const pair = lookingFirstAt(2, at);
+    const first = await freePort(2, pair.random);
+    expect([first, first + 1], `freePort(2) looking first at ${String(at)}`).not.toContain(10_080);
+    expect(pair.looks(), `it looked at ${String(at)} first, then on`).toBeGreaterThan(1);
+  }
+});
+
+test('freePort passes over every port the phones’ browsers refuse that its ports reach, and the one before each', async () => {
+  const reached = [...BROWSERS_REFUSE].filter((port) => port >= TEST_PORTS.from && port <= TEST_PORTS.to);
+  expect(reached, 'the browsers refuse 10080, one of freePort’s ports').toContain(10_080);
+  for (const refused of reached) {
+    expect(
+      await freePort(1, lookingFirstAt(1, refused).random),
+      `freePort(1) at ${String(refused)}`,
+    ).not.toBe(refused);
+    for (const at of [refused - 1, refused]) {
+      const first = await freePort(2, lookingFirstAt(2, at).random);
+      expect([first, first + 1], `freePort(2) at ${String(at)}`).not.toContain(refused);
+    }
+  }
 });
