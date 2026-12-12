@@ -66,8 +66,8 @@ import { sw } from './switches';
  * Then, each only while there is time left for all of it:
  * - a deck Drashti plays itself (13 Nov 2026, the review of h-p3tr's part B and h-p3fx's Split), as dissolve 800 was
  *   measured (one hall screen, no other window open): by Next its slides come in by its own Wipe (a hard-edged clip
- *   since Q57-28; a mask over the whole slide before), Cover and Uncover (the moving slide shaded, a filter) and Push
- *   (transforms only: the control), then two shapes of its last slide come in and go out by Split (a mask the size of
+ *   since Q57-28; a mask over the whole slide before), Cover and Uncover (the moving slide, shaded by a filter until
+ *   GA28) and Push (transforms only: the control), then two shapes of its last slide come in and go out by Split (a mask the size of
  *   each), a click each, and four more by Shape (Session 58: a Circle, a Box, a Diamond and a Plus, PowerPoint's soft
  *   edge as masks the size of each, a Box's, a Diamond's and a Plus's two, one inside the other), a click each;
  * - in the streaming check only (x30): dissolve 800 and the deck's clicks again with video out on (the stream's picture to

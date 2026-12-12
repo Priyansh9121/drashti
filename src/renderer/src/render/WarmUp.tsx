@@ -545,13 +545,9 @@ function primeNativeCovers(
       'deck-cover-wide/calm/off-grid',
     ];
     const sources = keys.map((key) => tree.querySelector<HTMLElement>(`[data-warm-scene="${key}"]`));
-    // During's native layers paint from the paused clock before their first copy is taken.
-    if (
-      sources.some(
-        (source) =>
-          !source?.querySelector<HTMLElement>('[data-slide-in]')?.style.filter.startsWith('brightness('),
-      )
-    )
+    // During's native layers paint from the paused clock before their first copy is taken: the incoming slide moved
+    // part-way (its shade was the sign until GA28 left it out: deck-cover-pipelines :144).
+    if (sources.some((source) => !source?.querySelector<HTMLElement>('[data-slide-in]')?.style.transform))
       return null;
     root.replaceChildren();
     painted.replaceChildren();
