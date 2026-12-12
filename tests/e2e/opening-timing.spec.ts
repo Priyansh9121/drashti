@@ -17,11 +17,17 @@ type TimingGlobals = typeof globalThis & {
   };
   /** Each frame as Drashti started: the window's own GPU warm-up drawing, and the opening there and moving. */
   openingWarm?: WarmFrame[];
-  /** When the opening came, when it let go, and whether the window's warm-up still drew then (ms, the page's clock). */
+  /**
+   * When the opening came, when it let go, and whether the window's warm-up still drew then (ms, the page's clock). Its
+   * release is latched here, as it happens: once let go it is in the window within its hand-off (450 ms), shorter than
+   * Playwright's own 500 ms between two looks, so a look from the test can miss it (m62, 12 Dec).
+   */
   openingLimit?: {
     cameAt: number | null;
     releasedAt: number | null;
     warmingAtRelease: boolean | null;
+    /** How many photos it had as it let go. */
+    photosAtRelease: number | null;
     moved: boolean;
     /** It began going into the window before it was let go (read at every frame until then). */
     handedEarly: boolean;
@@ -329,6 +335,7 @@ test('the window’s own warm-up kept drawing (a test switch): the opening moves
         cameAt: null,
         releasedAt: null,
         warmingAtRelease: null,
+        photosAtRelease: null,
         moved: false,
         handedEarly: false,
       };
@@ -345,9 +352,15 @@ test('the window’s own warm-up kept drawing (a test switch): the opening moves
         const player = document.querySelector('[data-testid="opening"]');
         if (!player) return;
         probe.cameAt ??= performance.now();
-        if (player.getAttribute('data-opening-held') === 'false' && probe.releasedAt === null) {
+        // Let go: the cover's own player (as the test once looked for it) no longer held.
+        if (
+          player.getAttribute('data-opening-held') === 'false' &&
+          player.closest('[data-testid="opening-start"]') !== null &&
+          probe.releasedAt === null
+        ) {
           probe.releasedAt = performance.now();
           probe.warmingAtRelease = document.querySelector(warmUp) !== null;
+          probe.photosAtRelease = player.querySelectorAll('[data-opening-photo]').length;
         }
         if (probe.releasedAt === null && player.getAnimations({ subtree: true }).length > 0)
           probe.moved = true;
@@ -363,10 +376,15 @@ test('the window’s own warm-up kept drawing (a test switch): the opening moves
       sample();
     }, LIVE_WARM_UP);
     const cover = win.getByTestId('opening-start');
-    const player = cover.getByTestId('opening');
-    await expect(player).toHaveAttribute('data-opening-held', 'false', {
-      timeout: OPENING_START_HOLD_MS + 10_000,
-    });
+    // Its release, read from the page's own latch (above) rather than looked for: once let go it is in the window
+    // within its 450 ms hand-off, less than Playwright's 500 ms between two looks (m62, 12 Dec: a look missed it). The
+    // same release (its player in the cover, let go), within the same limit.
+    await expect
+      .poll(() => win.evaluate(() => (globalThis as TimingGlobals).openingLimit?.releasedAt ?? null), {
+        message: 'the opening let go of its hold',
+        timeout: OPENING_START_HOLD_MS + 10_000,
+      })
+      .not.toBeNull();
     const probe = await win.evaluate(() => (globalThis as TimingGlobals).openingLimit);
     const came = probe?.cameAt;
     const released = probe?.releasedAt;
@@ -380,8 +398,8 @@ test('the window’s own warm-up kept drawing (a test switch): the opening moves
       OPENING_START_HOLD_MS - 2000,
     );
     expect(probe?.warmingAtRelease, 'the window’s warm-up still drew as it let go').toBe(true);
-    // Then it plays, and ends by itself.
-    await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
+    // Then it plays its photo (read as it let go: its hand-off is over before a look could come), and ends by itself.
+    expect(probe?.photosAtRelease, 'its photo as it let go').toBe(1);
     await expect(cover).toHaveCount(0, { timeout: 15_000 });
   } finally {
     await app.close();
