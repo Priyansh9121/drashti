@@ -15,6 +15,18 @@
 
 @media not (forced-colors: active) {
   /*
+   * A panel's own heading (ui/Panel.tsx's data-panel-heading: a tool's, a group's such as Audio's, a live section's)
+   * stays in the appearance's heading colour in Saral, the default Layout, as it drew before alpha.28: dhaja's gold,
+   * tiranga's navy, Black's and White's muted (tests/e2e/appearance-decoration.spec.ts). It carries data-section-title
+   * for each Layout's letters (ui29 audit X3, art direction R8), but Saral's section-title colour, --d-heading
+   * (styles/layouts.css), is for the small titles inside a panel (the lead, GA28: the pinned heading colours stand).
+   * Loaded with ToolDock, which both apps import at once, so it is there wherever a panel is.
+   */
+  :root[data-layout='saral'] [data-panel-heading][data-section-title] {
+    color: var(--color-heading);
+  }
+
+  /*
    * A row holding a show control (a message's Show and Hide, a timer's Start, Pause and Reset: Button's instant, so
    * data-show-control) is never a d-row, whose rail is drawn from the centre: nothing holding a show control moves
    * (BRIEF.md; ART-DIRECTION.md R5). Pointed at, it answers in colour alone, at once: the Layout's pointed-at field,

@@ -364,11 +364,25 @@ function Heading({
   children: ReactNode;
 }) {
   return level === 2 ? (
-    <h2 id={id} aria-label={label} aria-labelledby={labelledBy} data-section-title="" className={className}>
+    <h2
+      id={id}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      data-section-title=""
+      data-panel-heading=""
+      className={className}
+    >
       {children}
     </h2>
   ) : (
-    <h3 id={id} aria-label={label} aria-labelledby={labelledBy} data-section-title="" className={className}>
+    <h3
+      id={id}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      data-section-title=""
+      data-panel-heading=""
+      className={className}
+    >
       {children}
     </h3>
   );
@@ -449,6 +463,7 @@ export function PanelGroup({
         <h2
           id={`${id}-title`}
           data-section-title=""
+          data-panel-heading=""
           className={cx(strip ? 'mr-auto min-w-0' : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
         >
           <button
