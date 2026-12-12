@@ -726,6 +726,70 @@ test('Lively never moves a show control or the live picture, starts nothing as t
 });
 
 /*
+ * The window opens settled under a resting pointer too (:684 above; a28-prefinal, 12 Dec 2026: started again in Lively
+ * under a pointer resting on a tool's button, the button lifted just after the window opened). Where the pointer rests
+ * as a window opens is the computer's, so this one rests it itself: on a button that is not a show control, the window
+ * as it was while it opened (no data-opened), then opening as ui/motion.ts settle() opens it. Nothing on the button
+ * starts, in Lively or in Calm: what it looks like pointed at is there all along, and only its moving waits.
+ */
+test('a button pointed at while the window opens starts nothing as it opens, in Lively and in Calm (motion :684)', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp(WITH_CHIP);
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1280, height: 720 });
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  const network = win.getByTestId('open-network');
+  const look = () =>
+    network.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.translate} | ${style.boxShadow}`;
+    });
+  const moving = () => network.evaluate((el) => el.getAnimations({ subtree: true }).length);
+  for (const motion of ['lively', 'calm'] as const) {
+    await interfaceMotion(win, motion);
+    await win.mouse.move(2, 2);
+    const away = await look();
+    await network.hover();
+    // Pointed at and settled: Lively's lift or Calm's edge drawn, nothing on it still moving.
+    await expect.poll(look, motion).not.toBe(away);
+    await expect.poll(moving, motion).toBe(0);
+    const pointedAt = await look();
+    // As the window was while it opened, whatever losing data-opened changed done changing.
+    await win.evaluate(() => document.documentElement.removeAttribute('data-opened'));
+    await expect.poll(moving, motion).toBe(0);
+    // The window opens: what starts on the button in the next 400 ms (a transition is said as it is made).
+    const started = await network.evaluate(
+      (el) =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          const note = (event: Event) => {
+            if (!(event.target instanceof Node) || !el.contains(event.target)) return;
+            seen.push(
+              event instanceof TransitionEvent
+                ? `transition ${event.propertyName}`
+                : `animation ${(event as AnimationEvent).animationName}`,
+            );
+          };
+          document.addEventListener('transitionrun', note, true);
+          document.addEventListener('animationstart', note, true);
+          document.documentElement.setAttribute('data-opened', '');
+          setTimeout(() => {
+            document.removeEventListener('transitionrun', note, true);
+            document.removeEventListener('animationstart', note, true);
+            resolve(seen);
+          }, 400);
+        }),
+    );
+    expect(started, motion).toEqual([]);
+    expect(await look(), motion).toBe(pointedAt);
+    await win.mouse.move(2, 2);
+  }
+  await app.close();
+});
+
+/*
  * alpha.24 (uimotion; the owner's QA24-UI-3 "a more interactive and more animated, more transitions"): a section under
  * LIVE folds and unfolds as its heading is pressed. Calm fades its insides in and a copy of them out, every box in its
  * place in the frame the press lands (so nothing that measures the window catches a fold half-open); Lively unrolls
