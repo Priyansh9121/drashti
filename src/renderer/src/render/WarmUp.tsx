@@ -460,6 +460,35 @@ interface NativeCoverCopies {
   width: number;
   height: number;
   copies: NativeCoverCopy[];
+  /** One device pixel, in the copies' own px (settleCoverPlace). */
+  device: number;
+}
+
+/**
+ * Where the painted wide copy draws its incoming slide in each frame of the warm-up's last step (a28-fix-cover-pipelines),
+ * as a Cover's frames fall on air: part-way in (somewhere in its first 60 %) or, every third frame, all the way in, each
+ * time a different share of a device pixel (`device`, in its own px) over.
+ */
+export function settleCoverPlace(turn: number, device: number): string {
+  const share = `translateX(${String(((turn * 0.618034) % 1) * device)}px)`;
+  if (turn % 3 === 2) return share;
+  return `translateX(${String(5 + ((turn * 0.381966) % 1) * 55)}%) ${share}`;
+}
+
+/**
+ * The warm-up's last step, black but for this (a28-fix-cover-pipelines): the painted wide copy alone, unseen under the
+ * black, its shade on and at a Cover's places frame by frame. Since alpha.28 UI P5's 420 px LIVE column (b5dfc3643) the
+ * first wide Cover's shade is drawn without multisampling, under the LIVE box's rounded clip (deck-cover-pipelines
+ * :144: AnalyticRRect, and PerEdgeAA with an analytic clip). Only here does the LIVE box draw it the same way: before,
+ * the warm-up's paths share the copy's every pass, and the Stream panel's warm-up (its own layers in the LIVE box, gone
+ * as this step begins: LivePreview) has that rounded clip drawn apart from it.
+ */
+function settleNativeCover(made: NativeCoverCopies, turn: number): void {
+  const copy = made.copies[2];
+  if (!copy) return;
+  copy.box.style.visibility = 'visible';
+  copy.incoming.style.transform = settleCoverPlace(turn, made.device);
+  copy.incoming.style.filter = turn % 2 ? 'brightness(0.0015)' : 'brightness(0.001)';
 }
 
 /** The inner rounded corner (CSS px) of the nearest box that clips `el`, or 0 where none is rounded. */
@@ -561,7 +590,7 @@ function primeNativeCovers(
       const moving = i === 0 ? 'still' : i === 1 ? 'nudge' : 'places';
       return { box, incoming, transform: incoming.style.transform, moving, curve, turns: 0 };
     });
-    made = { root, painted, width, height, copies };
+    made = { root, painted, width, height, copies, device: sx / ratio };
   }
   // Each native Cover has its own turn; the painted wide copy draws all four places before the structural copies.
   const shown = structuralWarmSlot(frame);
@@ -1108,16 +1137,19 @@ export function NativeWarmUpLayer({
   return (
     page === 'live' &&
     uiParent &&
-    (phase === 'before' || phase === 'during') &&
+    (phase === 'before' || phase === 'during' || (phase === 'settle' && !chipless)) &&
     createPortal(
       <Fragment key={`${String(canvas.width)}x${String(canvas.height)}`}>
-        <div
-          ref={uiDrawing}
-          data-warm-ui-drawing=""
-          aria-hidden="true"
-          inert
-          style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}
-        />
+        {/* Its last step keeps the painted wide copy's own alone (a28-fix-cover-pipelines: settleNativeCover). */}
+        {phase !== 'settle' && (
+          <div
+            ref={uiDrawing}
+            data-warm-ui-drawing=""
+            aria-hidden="true"
+            inert
+            style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}
+          />
+        )}
         {/* The painted wide copy's own: no clip of its own, under the LIVE box's rounded clip alone (a24-coverpipe). */}
         <div
           ref={uiPainted}
@@ -1126,7 +1158,9 @@ export function NativeWarmUpLayer({
           inert
           style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
         />
-        <StructuralWarmUp rootRef={uiStructure} chipless={chipless} picture={structurePicture} />
+        {phase !== 'settle' && (
+          <StructuralWarmUp rootRef={uiStructure} chipless={chipless} picture={structurePicture} />
+        )}
       </Fragment>,
       uiParent,
     )
@@ -1283,6 +1317,8 @@ export function WarmUp({
   const uiPainted = useRef<HTMLDivElement | null>(null);
   const uiStructure = useRef<HTMLDivElement | null>(null);
   const uiCopies = useRef<NativeCoverCopies | null>(null);
+  // The copies its during step made, for its last step (settleNativeCover): only while their painted layer is drawn.
+  const settleCopies = useRef<NativeCoverCopies | null>(null);
   useLayoutEffect(() => {
     uiCopies.current = null;
     return () => {
@@ -1383,11 +1419,15 @@ export function WarmUp({
         try {
           const turn = turns.next();
           uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, turn);
+          settleCopies.current = uiCopies.current;
           if (uiStructure.current) paintStructuralWarmUp(uiStructure.current, turn);
         } catch {
           finish('error');
         }
       }
+      const made = settleCopies.current;
+      if (page === 'live' && step.phase === 'settle' && made && painted && made.painted === painted)
+        settleNativeCover(made, n);
     };
     let settleCap: ReturnType<typeof setTimeout> | undefined;
     if (step.phase === 'settle') {

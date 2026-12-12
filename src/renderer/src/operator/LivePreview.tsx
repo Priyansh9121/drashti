@@ -125,6 +125,13 @@ export function LivePreview({
   const warmUpStopped = useCallback(() => {
     setStopped(true);
   }, []);
+  // The Stream panel's warm-up ends as the picture's frames do, before the warm-up's last step (a28-fix-cover-pipelines):
+  // its own layers in the LIVE box have the box's rounded clip drawn apart from the picture, as it never is on air, and
+  // that step draws the first Cover's shade under that clip as the show will (render/WarmUp.tsx settleNativeCover).
+  const [panelWarmUpOver, setPanelWarmUpOver] = useState(false);
+  const panelWarmUpEnded = useCallback(() => {
+    setPanelWarmUpOver(true);
+  }, []);
   const warming = !warmed && !drawsSomething && !practising && !(noGpu && (!began || stopped));
   if (warming && !began) setBegan(true);
   // Release the warm-up's clock before rendering the show's children into the existing preview box.
@@ -163,6 +170,7 @@ export function LivePreview({
               stop={noGpu}
               chipless={chipless}
               onDone={warmedUp}
+              onEnded={panelWarmUpEnded}
               onStopped={warmUpStopped}
             />
           )}
@@ -249,8 +257,8 @@ export function LivePreview({
           )}
           {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
             60, X21: operator/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip (nothing to
-            warm: the warm-up's last step there draws nothing but black). */}
-          {warming && !chipless && <PanelWarmUp />}
+            warm: the warm-up's last step there draws nothing but black), and before that last step (panelWarmUpOver). */}
+          {warming && !panelWarmUpOver && !chipless && <PanelWarmUp />}
         </div>
         <span
           aria-hidden="true"

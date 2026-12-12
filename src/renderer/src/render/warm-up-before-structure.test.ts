@@ -10,6 +10,7 @@ import { EarlyStructuralCanvas, paintStructuralWarmUp, StructuralWarmUp } from '
 import {
   handOverWarmUp,
   NativeWarmUpLayer,
+  settleCoverPlace,
   startWarmUpBeforeFrames,
   watchWarmUpEnd,
   type WarmUpEnd,
@@ -75,6 +76,7 @@ interface ElementProps {
   ref?: RefObject<unknown>;
   className?: string;
   'data-warm-structure'?: string;
+  'data-warm-ui-drawing'?: string;
 }
 /** Inspect only the elements already returned by production, without running the later image/copy components. */
 function find(
@@ -366,7 +368,8 @@ describe('the early native structural canvas in the production warm-up phase cha
     expect(run.image.decode).not.toHaveBeenCalled();
   });
 
-  it.each(['pictures', 'settle'] as const)('does not create the native portal in %s', (phase) => {
+  it('does not create the native portal in pictures', () => {
+    const phase = 'pictures';
     expect(
       NativeWarmUpLayer({
         page: 'live',
@@ -380,6 +383,53 @@ describe('the early native structural canvas in the production warm-up phase cha
         uiStructure: { current: null },
       }),
     ).toBeFalsy();
+  });
+
+  // a28-fix-cover-pipelines: the warm-up's last step draws the first wide Cover's shade as the show will, under the LIVE
+  // box's rounded clip with nothing multisampled beside it (deck-cover-pipelines.spec.ts :144).
+  it("keeps the painted wide copy's own layer alone in settle, and nothing without a graphics chip", () => {
+    const parent = { nodeType: 1 } as HTMLElement;
+    const uiDrawing = { current: null };
+    const uiPainted = { current: null };
+    const uiStructure = { current: null };
+    const props = {
+      page: 'live' as const,
+      phase: 'settle' as const,
+      uiParent: parent,
+      canvas: { width: 1920, height: 1080 },
+      structurePicture: '',
+      uiDrawing,
+      uiPainted,
+      uiStructure,
+    };
+    expect(NativeWarmUpLayer({ ...props, chipless: true })).toBeFalsy();
+    const layer = NativeWarmUpLayer({ ...props, chipless: false });
+    if (!layer) throw new Error('The settle step made no native portal');
+    expect(Reflect.get(layer, 'containerInfo'), 'the original portal parent').toBe(parent);
+    expect(isValidElement(layer.children) ? layer.children.key : null).toBe('1920x1080');
+    const painted = find(layer.children, (element) => element.props.ref === uiPainted);
+    expect(painted?.props['data-warm-ui-drawing']).toBe('painted');
+    expect(find(layer.children, (element) => element.props.ref === uiDrawing)).toBeUndefined();
+    expect(find(layer.children, (element) => element.type === StructuralWarmUp)).toBeUndefined();
+  });
+
+  it("places the settle step's copy part-way in two frames of three, all the way in on the third, a pixel share over", () => {
+    const device = 0.4;
+    const shares = new Set<number>();
+    for (let turn = 0; turn < 30; turn++) {
+      const place = settleCoverPlace(turn, device);
+      const share = Number(/translateX\((-?[\d.e-]+)px\)/.exec(place)?.[1]);
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(share).toBeLessThan(device);
+      shares.add(share);
+      const part = /translateX\((-?[\d.e-]+)%\)/.exec(place);
+      if (turn % 3 === 2) expect(part, place).toBeNull();
+      else {
+        expect(Number(part?.[1]), place).toBeGreaterThanOrEqual(5);
+        expect(Number(part?.[1]), place).toBeLessThanOrEqual(60);
+      }
+    }
+    expect(shares.size).toBeGreaterThan(25);
   });
 
   it.each(['before', 'during'] as const)('requires the original portal parent in %s', (phase) => {
