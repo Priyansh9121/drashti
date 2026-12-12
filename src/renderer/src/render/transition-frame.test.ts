@@ -305,36 +305,10 @@ describe('a deck’s own Cover and Uncover, against PowerPoint’s own movie (13
   });
 });
 
-describe('the slide a deck’s own Cover or Uncover moves is a little darker, as in PowerPoint’s own movie (13 Nov 2026)', () => {
-  // The movie's colours (0-255): each slide at rest, and the slide that moves during the transition. Uncover's
-  // outgoing from the transition's first frame, before it moves; Cover's incoming once it stops, until the end.
-  const RED = [206, 43, 37];
-  const BLUE = [35, 68, 202];
-  const UNCOVER_MOVING = [203, 42, 36];
-  const COVER_MOVING = [34, 68, 199];
-  const shade = (f: SlideFrame) => Number(/^brightness\(([\d.]+)\)$/u.exec(f.filter ?? '')?.[1] ?? 1);
-
-  it('drawn as PowerPoint’s within a level (0-255) while the transition runs, in every direction; the other slide as it is', () => {
-    for (const direction of ['left', 'right', 'up', 'down'] as const)
-      for (const p of [0.05, 0.3, 0.5, 0.8, 0.95]) {
-        const cover = deckTransitionFrame(deckNative('cover', direction), p);
-        const uncover = deckTransitionFrame(deckNative('uncover', direction), p);
-        BLUE.forEach((c, i) => {
-          expect(
-            Math.abs(c * shade(cover.in) - (COVER_MOVING[i] ?? 0)),
-            `cover ${direction}`,
-          ).toBeLessThanOrEqual(1);
-        });
-        RED.forEach((c, i) => {
-          expect(
-            Math.abs(c * shade(uncover.out) - (UNCOVER_MOVING[i] ?? 0)),
-            `uncover ${direction}`,
-          ).toBeLessThanOrEqual(1);
-        });
-        expect(cover.out.filter ?? '').toBe('');
-        expect(uncover.in.filter ?? '').toBe('');
-      }
-  });
+describe('the slide a deck’s own Cover or Uncover moves: no shade since GA28 (deck-cover-pipelines :144)', () => {
+  // PowerPoint's own movie (13 Nov 2026) draws the moving slide 1.4 % darker: blue (35, 68, 202) as (34, 68, 199),
+  // red (206, 43, 37) as (203, 42, 36). Drawn as brightness(0.986) until GA28; it is left out (art direction, option
+  // A), so the moving slide is drawn as it is at rest, as Push draws it.
 
   it('none before the transition starts or once it is over, and none on Push or Wipe', () => {
     for (const effect of ['cover', 'uncover', 'push', 'wipe'] as const)

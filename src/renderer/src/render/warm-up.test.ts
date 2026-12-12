@@ -122,7 +122,8 @@ describe('the warm-up', () => {
   it('draws the wide Cover’s shaded full-slide picture off the grid, so its first use can reuse the antialiased pipeline (X12 wide)', () => {
     // Earlier Mac traces: the outer brightness(0) flattened the shaded RGBA pass. On air the first 16:9 Cover
     // made PerEdgeAAQuadRenderStep + MatrixColorFilter SrcOver AnalyticClip, holding one frame for 150–450 ms.
-    // The overlay must leave this full-slide picture, and the Cover's own shade, drawn as on air.
+    // The overlay must leave this full-slide picture drawn as on air (with no shade since GA28: deck-cover-pipelines
+    // :144).
     const key = 'deck-cover-wide/calm/off-grid';
     const wide = scene(key);
     expect(wide.offset).toBe('translate(0.5px, 0.5px)');
@@ -132,7 +133,8 @@ describe('the warm-up', () => {
     expect(t.deckEffect).toBe('cover');
     expect(p).toBeGreaterThan(0.3);
     expect(p).toBeLessThan(0.7);
-    expect(frame.in.filter).toBe('brightness(0.986)');
+    // No shade since GA28 (deck-cover-pipelines :144): it was brightness(0.986).
+    expect(frame.in.filter).toBeUndefined();
     expect(frame.in.transform).toMatch(/^translate[XY]\(/u);
     for (const during of [false, true]) {
       const slide = slideOf(wide, during, at).slide;
@@ -182,7 +184,7 @@ describe('the warm-up', () => {
     expect(t.deckEffect).toBe('cover');
     expect(p).toBeGreaterThan(0.3);
     expect(p).toBeLessThan(0.7);
-    expect(frame.in.filter).toMatch(/^brightness\(0\.\d+\)$/u);
+    expect(frame.in.filter).toBeUndefined();
     for (const during of [true, false]) {
       const s = slideOf(four, during, at).slide;
       expect([s.width, s.height], String(during)).toEqual([1440, 1080]);
@@ -192,13 +194,13 @@ describe('the warm-up', () => {
     expect(warmScenes().some((s) => s.key === 'deck-cover-four-three/calm/off-grid/clipped')).toBe(false);
   });
 
-  it('draws a deck’s own Cover part-way: the slide coming in moved and a shade darker, a filter over the whole slide', () => {
+  it('draws a deck’s own Cover part-way: the slide coming in moved, with no shade (none since GA28: deck-cover-pipelines :144)', () => {
     for (const key of ['deck-cover/calm', 'deck-cover/calm/clipped']) {
       const { t, p, frame } = deckFrameOf(key, BEFORE + 33);
       expect(t.deckEffect, key).toBe('cover');
       expect(p, key).toBeGreaterThan(0.3);
       expect(p, key).toBeLessThan(0.7);
-      expect(frame.in.filter, key).toMatch(/^brightness\(0\.\d+\)$/u);
+      expect(frame.in.filter, key).toBeUndefined();
       expect(frame.in.transform, key).toMatch(/^translate[XY]\(/u);
       expect(frame.in.mask ?? '', key).toBe('');
     }

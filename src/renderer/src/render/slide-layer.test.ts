@@ -594,7 +594,8 @@ describe('a deck’s own Push, Cover and Uncover drawn on a screen without a gra
       const native: DeckNativeTransition = { kind: 'slide', deckEffect, durationMs: 700, direction: 'left' };
       const { coming, shadeIn } = paint(native, FULL, 1024 / 1920, 0.4);
       expect(coming.style.transform, deckEffect).toMatch(LAYER);
-      if (deckEffect === 'cover') expect(shadeIn.style.filter).toBe('brightness(0.986)');
+      // No shade on a Cover's moving slide since GA28 (deck-cover-pipelines :144): it was brightness(0.986).
+      if (deckEffect === 'cover') expect(shadeIn.style.filter).toBe('');
       paintWaiting({ in: box(), out: coming, shadeOut: shadeIn });
       expect([coming.style.transform, coming.style.filter, shadeIn.style.filter], deckEffect).toEqual([
         '',
