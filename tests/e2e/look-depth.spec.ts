@@ -608,7 +608,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     const expectedRing = channels(rgb(a.base === 'dark' ? a.colours['live-edge'] : '#d42a31'));
     for (const index of [0, 1, 2]) expect(paintedRing[index]).toBeCloseTo(expectedRing[index] ?? 0, 2);
     expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.45 : 75 / 255, 3);
-    expect(live.surface, `${a.name}: native right-column surface`).toBe(rgb(a.zones.right['panel-2']));
+    // The right column's surface is Saral's side (sidesOf: P2's layout-left.css, P0's mix), as depthOf's `right` above.
+    expect(live.surface, `${a.name}: native right-column surface`).toBe((await sidesOf(win, a)).right);
     const under = channels(live.surface).slice(0, 3);
     expect(
       computedRatio(composite(ring.colour, under), under),
