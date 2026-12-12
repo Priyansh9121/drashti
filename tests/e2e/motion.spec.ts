@@ -1578,7 +1578,7 @@ test('a new install starts in Lively and keeps it; a computer that had Drashti b
   await updated.app.close();
 });
 
-test('the controls that are not show controls answer: a press dims, Lively lifts one pointed at, the focus ring is there at once; a show control never does (alpha.24)', async () => {
+test('the controls that are not show controls answer: a press sinks a pixel (never dims), Lively lifts one pointed at, the focus ring is there at once; a show control never does (alpha.24; the Sutra, alpha.28 UI pass)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -1600,15 +1600,18 @@ test('the controls that are not show controls answer: a press dims, Lively lifts
   await win.keyboard.press('Tab');
   await expect(win.locator(network)).toBeFocused();
   expect(await style(network, 'outline-style', 'outline-width', 'outline-offset')).toBe('solid | 2px | 2px');
-  // A press dims it by its opacity, held (the pointer let go elsewhere, so nothing is pressed).
+  // A press sinks it a pixel, held, at full strength (the Sutra, alpha.28 UI pass: it replaced alpha.24's 0.85 dim): the
+  // pointer let go elsewhere, so nothing is pressed.
   await win.locator(network).hover();
   await win.mouse.down();
-  // Polled: with a chip the dimming takes --dur-hover.
-  await expect.poll(() => style(network, 'opacity', 'filter')).toBe(noChip ? '1 | none' : '0.85 | none');
+  // Polled: with a chip the sink takes --dur-press.
+  await expect
+    .poll(() => style(network, 'opacity', 'filter', 'translate'))
+    .toBe(noChip ? '1 | none | none' : '1 | none | 0px 1px');
   await win.mouse.move(2, 2);
   await win.mouse.up();
   // Let go, it is at once as it was.
-  expect(await style(network, 'opacity')).toBe('1');
+  expect(await style(network, 'opacity', 'translate')).toBe('1 | none');
   // Lively: pointed at, it lifts a pixel (with a chip).
   await interfaceMotion(win, 'lively');
   await win.locator(network).hover();

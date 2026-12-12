@@ -52,16 +52,27 @@
 }
 
 /*
- * A press dims a button for as long as it is held (Lively's 97% press, app.css, goes with it), by its opacity: only
- * transform and opacity move (the release lead's rule; lead 2's decision on the hands-on pass, problem 3, the owner's
- * "till 9:00AM"). Its time is said only while pressed, so letting go, or a button turning disabled, changes at once.
- * The focus ring, as before alpha.24, is there at once.
+ * A press (the Sutra's B4, alpha.28 UI pass; a28-design-motion's motion.md): the button sinks a pixel with a pressed-in
+ * shade and a deeper fill, in Calm and Lively alike, for as long as it is held, never dimmed (a dimmed control reads
+ * as one that can't be used). It replaces alpha.24's dim and Lively's 97 % press. Only translate moves (the release
+ * lead's rule). Its time is said only while pressed, so letting go, or a button turning disabled, changes at once. The
+ * focus ring, as before alpha.24, is there at once.
  */
 :root[data-opened][data-chip='yes']
   [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):active {
-  opacity: var(--press-dim);
-  transition-property:
-    color, background-color, border-color, box-shadow, filter, opacity, transform, translate;
+  transition-property: color, background-color, border-color, box-shadow, translate;
+  transition-duration: var(--dur-press);
+}
+/*
+ * What a press looks like (it never waits for the window to open, only its moving does): Rekha's sinks no pixel. Audience
+ * and Stage, switches of the hall's screens, stay still (SWITCH_STILL): no sink, no shade.
+ */
+:root[data-chip='yes']
+  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+    [role='switch']
+  ):active {
+  translate: 0 var(--press-sink);
+  box-shadow: var(--press-shade);
 }
 
 /* Lively: a button pointed at lifts a pixel, and settles back as it is pressed. */
@@ -110,15 +121,104 @@
   border-radius: var(--radius-sm);
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Calm's pointed-at edge leaves the words and their colours intact (a press still dims, as before alpha.24's
-     motion looks); the keyboard focus ring stays immediate. */
-  :root[data-chip='yes'][data-interface-motion='calm']
+/*
+ * Pointed at (the Sutra, alpha.28 UI pass), only where a pointer can point (hover: hover), so a touch screen never keeps
+ * one. A button that is not a show control takes the Layout's warm field (--d-hover, styles/layouts.css) in place of its
+ * own raised fill, B · Depth's included; a press, the show controls' too, takes the deeper --d-press (colour only, at
+ * once on a show control, which never moves: app.css). Audience and Stage keep their switch's stillness (SWITCH_STILL).
+ */
+@media (hover: hover) {
+  [data-variant]:where(:not([data-show-control]):not([data-show-control] *):not(:disabled)):hover {
+    --color-panel-2: var(--d-hover);
+    --color-panel-3: var(--d-hover);
+    --state-hover: var(--d-hover);
+  }
+}
+[data-variant]:not(:disabled):not([role='switch']):active {
+  --color-panel-2: var(--d-press);
+  --color-panel-3: var(--d-press);
+  --state-press: var(--d-press);
+}
+/* The edge pointed at arrives in --dur-hover and leaves in --dur-hover-out (about 70 %, as every exit). */
+:root[data-opened][data-chip='yes'] [data-variant]:not([data-show-control]):not([data-show-control] *) {
+  transition-duration: var(--dur-hover-out);
+}
+:root[data-opened][data-chip='yes']
+  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):hover {
+  transition-duration: var(--dur-hover);
+}
+
+@media (hover: hover) and (forced-colors: none) {
+  /* A button pointed at comes forward without moving: light along its top edge, the control's edge and a crisp lower
+     edge, no blur (the Sutra; it replaces Calm's lone inset ring). The primary keeps its own light. The keyboard's
+     focus ring stays immediate. */
+  :root[data-chip='yes']
     [data-variant]:not([data-show-control]):not([data-show-control] *):not(:has([data-show-control])):not(
       :disabled
-    ):hover {
-    box-shadow: inset 0 0 0 1px var(--color-field);
+    ):not([data-variant='primary']):hover {
+    box-shadow:
+      inset 0 1px 0 var(--depth-light),
+      inset 0 0 0 1px var(--color-field),
+      0 1px 0 var(--depth-thumb);
   }
+}
+
+/*
+ * A row's rail (the Sutra's B1 and chosen state; reports/ui29/build/P0-contract.md, the d-row hook): a flat rectangle at
+ * its leading edge, clear of its corners. Pointed at, a thin one in the control's edge colour; chosen, a thicker one in
+ * the look's second colour. Each is there at once; only a row under the operator's own hand draws it from its centre
+ * (below), so nothing moves as the show chooses a row. Never in forced colours: the system's own frame marks it there.
+ */
+@media (forced-colors: none) {
+  .d-row::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--radius-sm);
+    inset-inline-start: 0;
+    width: var(--rail-hover);
+    background-color: transparent;
+    pointer-events: none;
+  }
+  .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])::before {
+    width: var(--rail);
+    background-color: var(--d-rail);
+  }
+  /* Its drawing's name, there at once (so pointing at a chosen row again never draws its rail again); never in a copy. */
+  :root[data-chip]
+    .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])::before {
+    animation: d-rail-choose var(--dur-instant);
+  }
+}
+@media (hover: hover) and (forced-colors: none) {
+  /* A row's own raised fill pointed at (hover:bg-panel-2) is the Layout's warm field; a chosen one keeps its own. */
+  .d-row:not(:disabled):hover {
+    --color-panel-2: var(--d-hover);
+  }
+  .d-row:not(:disabled):not(
+      :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])
+    ):hover::before {
+    background-color: var(--d-rail-hover);
+  }
+  :root[data-opened][data-chip='yes']
+    .d-row:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+      :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])
+    ):hover::before {
+    animation: d-rail-draw var(--dur-hover) var(--ease-glide);
+  }
+}
+/* Chosen under the operator's hand (pointed at or focused): its rail drawn from the centre over --dur-select. */
+:root[data-opened][data-chip='yes']
+  .d-row:not([data-show-control]):not([data-show-control] *):is(
+    [aria-current='true'],
+    [aria-selected='true'],
+    .list-row-selected,
+    [data-chosen]
+  ):is(:hover, :focus-visible)::before {
+  animation-duration: var(--dur-select);
+  animation-timing-function: var(--ease-glide);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root[data-opened][data-chip='yes'][data-interface-motion='calm']
     [data-motion-choice]:is(:hover, :focus-visible)
     [data-motion-preview]:not([data-motion-preview='off'])

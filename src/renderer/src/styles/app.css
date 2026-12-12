@@ -1,4 +1,20 @@
 @import 'tailwindcss';
+/* The Layouts (alpha.28 UI pass): the tokens and hooks every Layout shares (styles/layouts.css). */
+@import './layouts.css';
+
+/*
+ * The Layout as a variant (alpha.28 UI pass): `ek:rounded-full`, `rekha:border-b`. Zero specificity of its own
+ * (:where), so it simply follows the utility it changes. reports/ui29/build/P0-contract.md has the rules.
+ */
+@custom-variant saral (&:where([data-layout='saral'] *));
+@custom-variant ek (&:where([data-layout='ek'] *));
+@custom-variant rekha (&:where([data-layout='rekha'] *));
+
+/* Titles (h1, h2, a dialog's or sheet's title, the open playlist's name): the Layout's title face and its spacing. */
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+}
 
 /*
  * Drashti's design tokens. The rules for using them are in docs/design.md.
@@ -166,6 +182,11 @@
   --depth-primary-hover: #ededf0cc;
   /* Native controls (lists, scroll bars, pickers) draw as the appearance's base. */
   color-scheme: dark;
+  /* The titles' face and the body's size (alpha.28 UI pass): the Layout's (styles/layouts.css); today's until one is said. */
+  --font-display: var(--font-sans);
+  --tracking-display: 0em;
+  --type-body-size: 14px;
+  --type-body-lh: 1.45;
 
   /*
    * The band under the header (Session 42): up to five flat blocks side by side, each --band-N wide (1 is a
@@ -284,10 +305,22 @@
   --dur-crossfade: 200ms; /* one appearance to the next */
   --ease-glide: cubic-bezier(0.2, 0, 0, 1);
   --rise-arrive: 6px;
-  --press-scale: 0.97;
-  /* alpha.24 (uimotion, ui/motion.css): a press dims a button that is not a show control (its opacity); Lively lifts one. */
-  --press-dim: 0.85;
+  /* alpha.24 (uimotion, ui/motion.css): Lively lifts a button pointed at that is not a show control. */
   --lift: 1px;
+  /*
+   * The Sutra (alpha.28 UI pass, a28-design-motion's motion.md): states drawn, not faded. A pointed-at edge leaves in
+   * about 70 % of its arrival; a press sinks a pixel with a pressed-in shade (never dimmed, never on a show control),
+   * replacing alpha.24's dim and Lively's 97 % press; a chosen row's rail is drawn from its centre; a surface's gold
+   * thread is drawn across its top edge. Each Layout's own values are in styles/layouts.css.
+   */
+  --dur-hover-out: 90ms;
+  --press-sink: 1px;
+  --press-shade: inset 0 1px 0 var(--depth-thumb);
+  --dur-select: 200ms;
+  --rail: 4px;
+  --rail-hover: 2px;
+  --dur-thread: 180ms;
+  --thread: 2px;
   /*
    * Lively (Session 42): the band sweeps in once as the appearance changes, a block every --stagger-sweep, all
    * of it in under 500 ms (the motion skills' tables); then it is still.
@@ -323,6 +356,8 @@
  * to be there, Lively looks and moves as Calm does.
  */
 :root[data-interface-motion='lively'][data-chip='yes'] {
+  --dur-select: 240ms;
+  --dur-thread: 240ms;
   --rise: 12px;
   --rise-notice: 9px;
   --rise-sm: 6px;
@@ -469,9 +504,10 @@ body.web {
     background: var(--color-ink);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 14px;
+    /* 14 px, the Layout's own in Ek and Rekha (styles/layouts.css). */
+    font-size: var(--type-body-size);
     /* Room for Gujarati and Devanagari above and below the line, even in one-line rows. */
-    line-height: 1.45;
+    line-height: var(--type-body-lh);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -505,6 +541,11 @@ body.web {
 
   kbd {
     font-family: inherit;
+  }
+
+  /* A row's rail is drawn in its own box (ui/motion.css, the d-row hook): a row placed otherwise keeps its place. */
+  .d-row {
+    position: relative;
   }
 }
 
@@ -628,7 +669,8 @@ body.web {
 /*
  * Lively's two rules that must beat the utilities' own (unlayered, so they do: Tailwind's utilities are in a
  * layer): a chosen row's own highlight waits while the highlight glides to it (ui/motion.ts, glideHighlight),
- * and a button answers a press (never a show control: those change at once, and keep their size).
+ * and a button's transitions (never a show control's: those change at once, and keep their size). Since the alpha.28
+ * UI pass a press sinks a pixel in Calm and Lively alike (ui/motion.css), where Lively scaled it to 97 %.
  */
 [data-gliding] {
   isolation: isolate;
@@ -639,11 +681,6 @@ body.web {
 }
 :root[data-interface-motion='lively'][data-chip='yes'] [data-variant]:not([data-show-control]) {
   transition-property: background-color, border-color, color, box-shadow, filter, transform;
-}
-:root[data-interface-motion='lively'][data-chip='yes']
-  [data-variant]:not([data-show-control], :disabled):active {
-  transform: scale(var(--press-scale));
-  transition-duration: var(--dur-press);
 }
 
 /*
@@ -917,6 +954,17 @@ body.web {
   }
 }
 
+/* A row's rail drawn from its centre (ui/motion.css, the d-row hook): pointed at, and chosen under the operator's hand. */
+@keyframes d-rail-draw {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes d-rail-choose {
+  from {
+    scale: 1 0;
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;

@@ -55,12 +55,21 @@ const TABLE: Record<string, string> = {
   'dur-crossfade': '200ms',
   'ease-glide': 'cubic-bezier(0.2, 0, 0, 1)',
   'rise-arrive': '6px',
-  'press-scale': '0.97',
   // alpha.24 (uimotion, the owner's "more interactive, more animated, more transitions"): out on an ease-in (the
   // release lead's "ease-out in, ease-in out"), a press dims, a hover lifts a pixel (Lively).
   'ease-in': 'cubic-bezier(0.32, 0, 0.67, 0)',
-  'press-dim': '0.85',
   lift: '1px',
+  // The Sutra (alpha.28 UI pass, a28-design-motion's motion.md): a pointed-at edge leaves in about 70 % of its arrival,
+  // a press sinks a pixel (alpha.24's 0.85 dim and Lively's 0.97 press retired), a chosen rail is drawn in 200 ms, a
+  // surface's thread in Calm's 180 ms budget.
+  'dur-hover-out': '90ms',
+  'press-sink': '1px',
+  'press-shade': 'inset 0 1px 0 var(--depth-thumb)',
+  'dur-select': '200ms',
+  rail: '4px',
+  'rail-hover': '2px',
+  'dur-thread': '180ms',
+  thread: '2px',
   // Lively (Session 42): the band sweeps in once as the appearance changes, a block every 40 ms, all of it within
   // the motion skills' 500 ms (one entry under 800 ms, the stagger under 500 ms in all).
   'dur-sweep': '320ms',
@@ -267,7 +276,7 @@ describe('motion in the interface is tokens', () => {
       r.selectors.filter(
         (sel) =>
           !sel.startsWith(":root[data-opened][data-chip='yes']") ||
-          (/\[data-variant\]|\[data-row\]|role='tab'|role\^='menuitem'/u.test(sel) &&
+          (/\[data-variant\]|\[data-row\]|\.d-row|role='tab'|role\^='menuitem'/u.test(sel) &&
             !sel.includes(':not([data-show-control]')),
       ),
     );
@@ -275,14 +284,19 @@ describe('motion in the interface is tokens', () => {
     // The buttons and the fold's chevron named.
     const named = moving.flatMap((r) => r.selectors).join('\n');
     for (const kind of ['[data-variant]', '[data-fold-chevron]']) expect(named, kind).toContain(kind);
-    // Only transform and opacity move (lead 2's decision on the hands-on pass, problem 3): a press dims by opacity, and
-    // the focus ring is there at once, as before alpha.24, nothing of it moving (the keyboard's checks read it at once).
+    // Only transform and opacity move (lead 2's decision on the hands-on pass, problem 3): a press sinks by translate over
+    // --dur-press (the Sutra, alpha.28 UI pass: never dimmed), and the focus ring is there at once, as before alpha.24,
+    // nothing of it moving (the keyboard's checks read it at once).
     expect(
       ruleFor(
         motionCss,
         ":root[data-opened][data-chip='yes'] [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):active",
       ),
-    ).toMatch(/^opacity:\s*var\(--press-dim\);/u);
+    ).toMatch(
+      /^transition-property: color, background-color, border-color, box-shadow, translate;\s*transition-duration: var\(--dur-press\);$/u,
+    );
+    expect(motionCss).not.toMatch(/--press-dim|--press-scale/u);
+    expect(css).not.toMatch(/--press-dim|--press-scale/u);
     expect(motionCss).not.toMatch(/outline|brightness|\bfilter:/u);
   });
 
@@ -296,13 +310,18 @@ describe('motion in the interface is tokens', () => {
   /** Where a control names it, a show control is left out of it, and anything in one. */
   const SHOW_EXCLUDED = ':not([data-show-control]):not([data-show-control] *)';
   const TRANSITION = /(?:^|;)\s*transition[a-z-]*\s*:/u;
-  /** ui/motion.css's own looks, the only ones: Lively's lift and Calm's edge, a button pointed at. */
+  /**
+   * ui/motion.css's own looks, the only ones: Lively's lift, and the Sutra's (alpha.28 UI pass) edge pointed at, in Calm
+   * and Lively alike (it replaced Calm's lone inset ring; the primary keeps its own light), and its press, a pixel's
+   * sink with a pressed-in shade (it replaced alpha.24's dim and Lively's 97 % press).
+   */
   const LOOK_LIST = [
+    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not([role='switch']):active`,
     `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):hover:not(:active)`,
-    `:root[data-chip='yes'][data-interface-motion='calm'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):hover`,
+    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):not([data-variant='primary']):hover`,
   ];
-  /** A control the looks and the answers name: a button (by its variant), a row, a tab or a menu's choice. */
-  const CONTROL = /\[data-variant\]|\[data-row\]|role='tab'|role\^='menuitem'/u;
+  /** A control the looks and the answers name: a button (by its variant), a row (its d-row hook too), a tab or a menu's choice. */
+  const CONTROL = /\[data-variant\]|\[data-row\]|\.d-row|role='tab'|role\^='menuitem'/u;
   /**
    * What is wrong with a style sheet's looks: every rule that moves a box (translate, rotate, scale, transform, filter),
    * with its transition or without, wherever it is in the sheet, and every rule that draws a control's look (box-shadow,
@@ -466,5 +485,70 @@ describe('motion in the interface is tokens', () => {
         file,
       ).toEqual([]);
     }
+  });
+});
+
+/*
+ * The Layouts (alpha.28 UI pass, the owner's "we put layout selection as well"; a28-design-motion's motion.md §8): each
+ * Layout's motion is the Sutra's tokens with its own values (styles/layouts.css), never a rule of its own, and a row's
+ * rail (ui/motion.css, the d-row hook) is drawn from its centre only under the operator's own hand.
+ */
+describe('the Layouts’ motion and the rows’ rails', () => {
+  const layouts = readFileSync(join(renderer, 'styles', 'layouts.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//gu,
+    '',
+  );
+  /** Every rule of a style sheet, as the checks above read them. */
+  const rules = (text: string) =>
+    [...text.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/([^{}@]+)\{([^{}]*)\}/gu)].map((m) => ({
+      selectors: (m[1] ?? '').split(',').map((sel) => sel.trim().replace(/\s+/gu, ' ')),
+      body: (m[2] ?? '').trim(),
+    }));
+  const MOTION_TOKEN = /--(?:dur|ease|press|rail|thread|rise|lift|stagger|delay)[a-z-]*:\s*[^;]+;/gu;
+
+  it('only Rekha has times of its own, trimmed inside the budgets; nothing in layouts.css moves', () => {
+    const declared = [...layouts.matchAll(MOTION_TOKEN)].map((m) => m[0].replace(/\s+/gu, ' '));
+    expect(declared).toEqual([
+      '--dur-hover: 90ms;',
+      '--dur-hover-out: 60ms;',
+      '--dur-thread: 120ms;',
+      '--press-sink: 0px;',
+      '--press-shade: inset 0 2px 0 var(--depth-thumb);',
+      '--rail: 3px;',
+      '--rail-hover: 3px;',
+    ]);
+    const rekha = /:root\[data-layout='rekha'\] \{\n {2}--dur-hover: 90ms;[^}]*\}/u.exec(layouts)?.[0] ?? '';
+    expect(rekha.match(MOTION_TOKEN)?.length).toBe(7);
+    expect(layouts).not.toMatch(
+      /\b(?:animation|transition)[a-z-]*\s*:|@keyframes|translate|transform|scale\s*:/u,
+    );
+  });
+
+  it('a rail is drawn from its centre by scale alone, pointed at over --dur-hover and chosen over --dur-select, once the window has opened, with a graphics chip, never on a show control', () => {
+    const keyframes = (name: string) =>
+      new RegExp(`@keyframes ${name} \\{([\\s\\S]*?)\\n\\}`, 'u')
+        .exec(css)?.[1]
+        ?.replace(/\s+/gu, ' ')
+        .trim();
+    expect(keyframes('d-rail-draw')).toBe('from { scale: 1 0; }');
+    expect(keyframes('d-rail-choose')).toBe('from { scale: 1 0; }');
+    const drawing = rules(motionCss).filter(
+      (r) => /\banimation[a-z-]*\s*:/u.test(r.body) && r.selectors.some((s) => s.includes('.d-row')),
+    );
+    expect(drawing.length).toBe(3);
+    for (const r of drawing)
+      for (const sel of r.selectors) {
+        // At rest a chosen rail is there at once (--dur-instant), so a row the show chooses never moves.
+        if (/^animation: d-rail-choose var\(--dur-instant\);$/u.test(r.body)) continue;
+        expect(sel, sel).toMatch(
+          /^:root\[data-opened\]\[data-chip='yes'\] \.d-row:not\(\[data-show-control\]\):not\(\[data-show-control\] \*\)/u,
+        );
+        expect(sel, sel).toMatch(/:hover|:focus-visible/u);
+      }
+    expect(drawing.map((r) => r.body).sort()).toEqual([
+      'animation-duration: var(--dur-select);\n  animation-timing-function: var(--ease-glide);',
+      'animation: d-rail-choose var(--dur-instant);',
+      'animation: d-rail-draw var(--dur-hover) var(--ease-glide);',
+    ]);
   });
 });
