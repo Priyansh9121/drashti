@@ -108,11 +108,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
           is in its ?). The strip's New… above is the way in, with no second one here (one Tab stop, as Messages' and
           Timers' empty states: focus-keeper :410). */}
       {items.length === 0 ? (
-        <EmptyState
-          icon={Captions}
-          title="No lower thirds yet"
-          compact
-        >
+        <EmptyState icon={Captions} title="No lower thirds yet" compact>
           <p>A lower third shows a name, a title or a place across the bottom of the picture.</p>
           {operateOnly && <p>They are made in Pro Mode.</p>}
         </EmptyState>
