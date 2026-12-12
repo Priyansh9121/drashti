@@ -252,6 +252,16 @@ export const FOLLOW = 'follow';
 export type InterfaceMotion = 'calm' | 'lively' | 'off';
 export const INTERFACE_MOTIONS: readonly InterfaceMotion[] = ['calm', 'lively', 'off'];
 
+/**
+ * The Layout (alpha.28 UI pass, the owner's "all different layouts put in drashti. we put layout selection as well"):
+ * how Drashti's own windows are drawn, in every appearance. Saral (simple, calm and warm) is the first choice; Ek
+ * (open, with floating panels) and Rekha (ruled and precise) are the others. Only styles follow it (<html data-layout>,
+ * styles/layouts.css): no part of Drashti works differently, and the screens in the hall and the phones never change.
+ */
+export type Layout = 'saral' | 'ek' | 'rekha';
+export const LAYOUTS: readonly Layout[] = ['saral', 'ek', 'rekha'];
+export const DEFAULT_LAYOUT: Layout = 'saral';
+
 /** What a window draws in now: the appearance shown, its custom properties (vars.ts) and the motion. */
 export interface AppearanceNow {
   id: string;
@@ -276,6 +286,8 @@ export interface AppearanceNow {
    * outputs keep their fixed drawing.
    */
   depth: boolean;
+  /** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, said on <html> as data-layout. */
+  layout: Layout;
 }
 
 /** One a person made (Session 40): kept as its name, base and accent; the rest is worked out (derive.ts). */
@@ -303,6 +315,8 @@ export interface AppearanceView {
   /** This computer's own, as kept (their ids are in `list` too). */
   own: readonly OwnAppearance[];
   motion: InterfaceMotion;
+  /** The Layout (alpha.28 UI pass). */
+  layout: Layout;
   /** Moving: On or Off (Session 60). */
   moving: boolean;
   /** The appearances starred on this computer, in the order they were starred (Session 60). */

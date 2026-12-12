@@ -11596,6 +11596,14 @@ function start(): void {
       ? { ok: true as const }
       : { ok: false as const, message: 'Choose Calm, Lively or Off.' };
   });
+  // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, this computer's, as the appearance is.
+  handle(IPC.appearance.setLayout, (e, layout) => {
+    if (!fromOperator(e) || typeof layout !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the layout.' };
+    return appearance.setLayout(layout)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Choose Saral, Ek or Rekha.' };
+  });
   // Moving: On or Off (Session 60, the owner's safety rule), this computer's, as the appearance is.
   handle(IPC.appearance.setMoving, (e, on) => {
     if (!fromOperator(e) || typeof on !== 'boolean')

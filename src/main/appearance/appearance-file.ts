@@ -1,7 +1,14 @@
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { FOLLOW, INTERFACE_MOTIONS, type InterfaceMotion } from '../../shared/appearance/appearances';
+import {
+  DEFAULT_LAYOUT,
+  FOLLOW,
+  INTERFACE_MOTIONS,
+  LAYOUTS,
+  type InterfaceMotion,
+  type Layout,
+} from '../../shared/appearance/appearances';
 import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
 import { readStateTwice, setAside } from '../state-file';
 
@@ -22,6 +29,8 @@ export interface AppearanceSettings {
   /** FOLLOW, or an appearance's id. */
   choice: string;
   motion: InterfaceMotion;
+  /** The Layout (alpha.28 UI pass): Saral until chosen. */
+  layout: Layout;
   /** The ones a person made on this computer (Session 40), each kept as its base and accent. */
   own: OwnAppearance[];
   /** Moving: On or Off (Session 60). */
@@ -33,6 +42,7 @@ export interface AppearanceSettings {
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   choice: FOLLOW,
   motion: 'calm',
+  layout: DEFAULT_LAYOUT,
   own: [],
   moving: true,
   favourites: [],
@@ -64,6 +74,12 @@ const fileSchema = z.object({
     .array(z.string().regex(/^[a-z0-9-]{1,80}$/u))
     .max(FAVOURITES_MAX)
     .default([]),
+  // alpha.28 UI pass: the Layout; absent in a file written before it (Saral). One this Drashti does not know (a later
+  // Drashti's) reads as Saral, and the rest of the file is kept: never set aside for it.
+  layout: z
+    .enum(LAYOUTS as [Layout, ...Layout[]])
+    .default(DEFAULT_LAYOUT)
+    .catch(DEFAULT_LAYOUT),
 });
 
 /** What the file says, or the default (Follow the computer, Calm), saying why when it could not be read. */
@@ -72,10 +88,11 @@ export function readAppearance(userData: string, say: (line: string) => void): A
   const read = readStateTwice(file, (raw) => {
     const parsed = fileSchema.safeParse(raw);
     if (!parsed.success) return null;
-    const { choice, motion, own, seconds, moving, favourites } = parsed.data;
+    const { choice, motion, layout, own, seconds, moving, favourites } = parsed.data;
     return {
       choice,
       motion,
+      layout,
       moving,
       favourites: [...new Set(favourites)],
       own: own.map((o) => {
@@ -128,6 +145,7 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
         version: 1,
         choice: settings.choice,
         motion: settings.motion,
+        layout: settings.layout,
         own,
         seconds,
         moving: settings.moving,
