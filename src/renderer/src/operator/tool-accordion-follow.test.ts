@@ -29,6 +29,21 @@ class FakeResizeObserver {
   }
 }
 
+class FakeMutationObserver {
+  static made: FakeMutationObserver[] = [];
+  observed: { node: object; options: MutationObserverInit }[] = [];
+  disconnected = false;
+  constructor(readonly changed: () => void) {
+    FakeMutationObserver.made.push(this);
+  }
+  observe(node: object, options: MutationObserverInit): void {
+    this.observed.push({ node, options });
+  }
+  disconnect(): void {
+    this.disconnected = true;
+  }
+}
+
 function events() {
   const listeners = new Map<string, Set<Listener>>();
   return {
@@ -57,6 +72,7 @@ function panelIn() {
 
 afterEach(() => {
   FakeResizeObserver.made = [];
+  FakeMutationObserver.made = [];
   vi.unstubAllGlobals();
 });
 
@@ -149,5 +165,35 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     expect(() => {
       accordion.followOpenTool(lone, vi.fn(), events())();
     }).not.toThrow();
+  });
+  it('brings it into view at once, with no frame, when a change in the page moves its panel’s size or the box it scrolls in, and not for one that moves nothing', () => {
+    // A size change is heard only as a frame is drawn; what a panel holds and the box it scrolls in can change in the
+    // task that opens it, a commit after its opening's reveal (LiveColumn judging whether LIVE stands, the tool's own
+    // first layout). Where no frame came in time (GA28b on CI's Mac VM: a28-ui-tools :343, Audio at 1512 × 982 left
+    // 3.5 px under the tools' box), a change in the page is heard before the task ends.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('MutationObserver', FakeMutationObserver);
+    let height = 120;
+    const { box, panel } = panelIn();
+    Object.assign(panel, { getBoundingClientRect: () => ({ height }) });
+    const reveal = vi.fn();
+    const stop = accordion.followOpenTool(panel, reveal, events());
+    const changes = FakeMutationObserver.made[0];
+    expect(changes?.observed).toEqual([
+      { node: panel, options: { childList: true, subtree: true, attributes: true, characterData: true } },
+      { node: box, options: { attributes: true } },
+    ]);
+    changes?.changed();
+    expect(reveal, 'nothing moved').not.toHaveBeenCalled();
+    height = 383;
+    changes?.changed();
+    expect(reveal, 'its panel grew').toHaveBeenCalledTimes(1);
+    changes?.changed();
+    expect(reveal, 'nothing more moved').toHaveBeenCalledTimes(1);
+    stop();
+    height = 400;
+    changes?.changed();
+    expect(reveal, 'stopped').toHaveBeenCalledTimes(1);
+    expect(changes?.disconnected).toBe(true);
   });
 });
