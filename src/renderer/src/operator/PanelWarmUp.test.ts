@@ -59,7 +59,7 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
       expect(layer).toMatch(/overflow-hidden rounded-lg"><span class="block h-full w-1 bg-black\/60"/u);
       expect(layer).toMatch(/rounded-full[^"]*"><span class="block h-full w-1 bg-success"/u);
       // The sheet's shadow where its box is not: the box just above a clip, its shadow's tail inside it.
-      expect(layer).toMatch(/overflow-hidden"><span class="absolute -top-10 [^"]*shadow-overlay"/u);
+      expect(layer).toMatch(/overflow-hidden"><span class="absolute -top-\d+ [^"]*shadow-overlay"/u);
     }
     expect(withIcons).toContain('<svg');
     expect(withIcons).toContain('animate-spin');
@@ -83,6 +83,21 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
     );
     const [withIcons = '', plain = ''] = layers(markup());
     expect(withIcons + plain).not.toContain('width="320"');
+  });
+
+  it('draws the sheet’s shadow tail whole: its box just above the clip, wider and taller than twice the spread', () => {
+    // A blurred shadow is drawn with its own box cut out; only where the box is outside the tile's clip is it drawn with
+    // no clip (the panel's sheet is as tall as the window: the tail below it). The overlay's spread is -18 px less the
+    // Layouts' grown corners (Ek's 4: -22), and a box no more than twice that has no shadow at all (stream-panel-warm
+    // .spec.ts :107, GA28: "AnalyticBlurRenderStep + SolidColor SrcOver" new as the panel opened).
+    for (const layer of layers(markup())) {
+      const [, top = '0', h = '0', w = '0'] =
+        /overflow-hidden"><span class="absolute -top-(\d+) [^"]*\bh-(\d+) w-(\d+) [^"]*shadow-overlay"/u.exec(
+          layer,
+        ) ?? [];
+      expect(top, 'the box just above the clip').toBe(h);
+      for (const side of [h, w]) expect(Number(side) * 4).toBeGreaterThan(2 * 22);
+    }
   });
 
   it('starts on a whole device pixel', () => {
