@@ -144,9 +144,31 @@ export function followOpenTool(
   seen.observe(panel);
   const box = panel.closest(`[${WHOLE_BOX}]`);
   if (box) seen.observe(box);
+  // And with no frame: a size change is heard only as a frame is drawn, and what the panel holds and the box it scrolls
+  // in can change in the task that opens it, after its opening's reveal (ToolDock.tsx's layout effect runs before
+  // LiveColumn's, which judges whether LIVE stands and so whether the tools' box scrolls). Where no frame came in time
+  // (GA28b on CI's Mac VM: a28-ui-tools :343, Audio's panel left 3.5 px under the box at 1512 × 982, the box never
+  // scrolled), a change in the page, heard before the task ends, brings it into view where it moved the panel's size or
+  // the box it scrolls in; a change that moves neither brings nothing.
+  const changes = typeof MutationObserver === 'function' ? new MutationObserver(() => settle()) : null;
+  const measure = () => {
+    const scroller = scrollingBox(panel);
+    return { scroller, panel: panel.getBoundingClientRect().height, view: scroller?.clientHeight ?? 0 };
+  };
+  let last = changes ? measure() : null;
+  const settle = () => {
+    if (!following || !last) return;
+    const now = measure();
+    if (now.scroller === last.scroller && now.panel === last.panel && now.view === last.view) return;
+    last = now;
+    if (!holdsLive(now.scroller)) reveal();
+  };
+  changes?.observe(panel, { childList: true, subtree: true, attributes: true, characterData: true });
+  if (box) changes?.observe(box, { attributes: true });
   const stop = () => {
     following = false;
     seen.disconnect();
+    changes?.disconnect();
     for (const act of OPERATOR_ACTS) events.removeEventListener(act, stop, true);
   };
   for (const act of OPERATOR_ACTS) events.addEventListener(act, stop, { capture: true, passive: true });
