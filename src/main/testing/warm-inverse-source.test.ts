@@ -41,7 +41,10 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   // arrival is copied as the window draws it with no lamp, nor its wisp (the owner: "Both of those"); without startup
   // warming it creates no nested-opacity kind (it did with the wisp); and the warm-up's copy is checked for one
   // translucent surface over its icon, the wisp's nested one gone with it. The two warm lists above unchanged.
+  // Re-pinned 12 Dec 2026 (was e812b839…, alpha.28 UI pass P3): the isolated row's two class strings (:506, :536) are
+  // rowClass's as it draws now, d-row and the chosen fill bg-(--state-fill,var(--color-panel-3)) for bg-panel-3; no
+  // action or assertion changed, and the two warm lists above unchanged.
   expect(hash(lines.filter((line) => line.trim() !== added).join('\n'))).toBe(
-    'e812b8390e3cc41e6279a8a8ecf8657778333f4862ca32b78171f775897e3358',
+    '7f31978f2a5ff07aaa7ca8935033edcf2b6a314cc3c3236ac7248020187b9dae',
   );
 });
