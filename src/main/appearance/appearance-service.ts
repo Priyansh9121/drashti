@@ -66,6 +66,11 @@ export interface AppearanceDeps {
   say: (line: string) => void;
   /** Tests only (DRASHTI_TEST_APPEARANCE, never packaged): start in this appearance, kept or not (the guides' pictures in Black). */
   startIn?: string;
+  /**
+   * Tests only (DRASHTI_E2E_LAYOUT, never packaged): this start draws this Layout (saral, ek or rekha), never kept by
+   * itself, so the fit specs run once per Layout (alpha.28 UI pass). A name it does not know changes nothing.
+   */
+  layoutIn?: string;
   /** This computer's logical cores (os.availableParallelism; a test may say). */
   cores?: number;
   /** Whether Chromium draws with a graphics chip: unknown until its GPU process has said (Main's warm-up choices). */
@@ -336,6 +341,8 @@ export class AppearanceService {
     }
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
       this.settings = { ...this.settings, choice: deps.startIn };
+    const layoutIn = LAYOUTS.find((layout) => layout === deps.layoutIn);
+    if (layoutIn) this.settings = { ...this.settings, layout: layoutIn };
   }
 
   /** Once Electron is ready, before any window: the native parts follow, and so does Follow the computer. */
