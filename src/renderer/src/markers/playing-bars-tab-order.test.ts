@@ -204,8 +204,10 @@ describe('Tab through the time bars', () => {
         'col-start-5 row-start-1',
       ],
     ]);
+    // Its tooltip's wrapper says the words the pointer is shown, its label (ui/Tooltip.tsx data-tip-words, for the fit
+    // sweep: alpha.28 UI pass, P1, review #9); the first row's ⋯ is the background's.
     expect(html).toMatch(
-      /<div class="flex col-start-5 row-start-1"><span class="inline-flex"><button[^>]*data-testid="time-bar-more"/,
+      /<div class="flex col-start-5 row-start-1"><span class="inline-flex" data-tip-words="More for Background"><button[^>]*data-testid="time-bar-more"/,
     );
     // CC at the end of its stretching cell, beside ⋯, never mid-row (alpha.27, ui-live11 on ui-centre11's audit);
     // Simple Mode, with no ⋯, gives it that cell too (col-span-2), at the row's end.
