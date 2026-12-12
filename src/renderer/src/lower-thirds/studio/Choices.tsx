@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { hasQuickWord, type QuickWord, toggleQuickWord } from '../../../../shared/lower-third-search';
+import { choiceCard } from '../../ui/choice';
 import { cx } from '../../ui/cx';
 import { radioKeys, radioTabIndex } from '../../ui/radio';
 
@@ -43,11 +44,11 @@ export function Choices<T extends string>({
             aria-checked={c === value}
             tabIndex={radioTabIndex(c === value, i, value !== null)}
             data-choice={c}
-            className={cx(
-              'min-h-8 rounded-md border px-2.5 py-1 text-left text-sm',
-              c === value
-                ? 'border-accent bg-panel-3 text-fg'
-                : 'border-field bg-panel-2 text-muted hover:text-fg',
+            // One choice card (X4): its fill and edge answer the pointer, not only its words' colour.
+            {...choiceCard(
+              c === value,
+              cx('min-h-8 px-2.5 py-1 text-sm', c === value ? 'text-fg' : 'text-muted hover:text-fg'),
+              'chip',
             )}
             onClick={() => {
               onChoose(c);
@@ -112,9 +113,10 @@ export function QuickWords({
             aria-pressed={on}
             tabIndex={i === Math.min(stop, words.length - 1) ? 0 : -1}
             data-word={w.word}
-            className={cx(
-              'min-h-7 rounded-md border px-2 py-0.5 text-xs',
-              on ? 'border-accent bg-panel-3 text-fg' : 'border-field bg-panel-2 text-muted hover:text-fg',
+            {...choiceCard(
+              on,
+              cx('min-h-7 px-2 py-0.5 text-xs', on ? 'text-fg' : 'text-muted hover:text-fg'),
+              'chip',
             )}
             onFocus={() => {
               setStop(i);

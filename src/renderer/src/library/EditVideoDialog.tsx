@@ -23,6 +23,7 @@ import {
   parseTrimTime,
   trimSeconds,
 } from '../../../shared/clip-parts';
+import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
@@ -587,7 +588,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                 </Button>
               ))}
             </div>
-            <section aria-label={section} className="space-y-3 rounded-md border border-line p-3">
+            <section aria-label={section} {...insetCard('space-y-3')}>
               <h3 className="text-sm font-semibold">{section}</h3>
               {section === 'Trim' && (
                 <>

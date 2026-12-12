@@ -1,20 +1,24 @@
 /*
  * One choice card's states (alpha.28 UI pass, P6; ui/choice.ts; reports/ui29/audit/tools.md X4 and O5, Sutra's
  * reports/ui29/welcome/motion.md §3). Colours are the look's own tokens only, so all 84 looks draw them. Chosen is a
- * ring INSIDE the card's one-pixel edge (no size change, never bold); pointed at, the fill a step warmer and a lit top
- * edge with a crisp lower one, all flat; pressed, Sutra's sink. Unlayered, so it wins over the card's utilities.
+ * ring INSIDE the card's one-pixel edge in the look's second colour, the colour that marks (ART-DIRECTION §4: no size
+ * change, never bold); pointed at, the Layout's warm field (--d-hover, styles/layouts.css; panel-3 until it is there)
+ * and a lit top edge with a crisp lower one, all flat; pressed, Sutra's sink and shade with the deeper --d-press. Unlayered, so it wins over the card's utilities.
  * The look changes at once; only its easing waits for the window to have opened with a graphics chip (as
  * ui/motion.css's buttons: motion.spec :684), and Off and reduced motion stop that easing (app.css). Lively's lift and
- * the press's sink move the card a pixel with a graphics chip, never a show control. Pinned by
- * src/main/dialog-parts.test.ts.
+ * the press's sink move the card a pixel with a graphics chip, never a show control, whose look changes at once (PiP's
+ * placing choices: a28-review-ui #2). Never in forced colours (P0-contract §3, as ui/motion.css): there the system's
+ * colours and the chosen card's Highlight edge mark it (codex-win-p6 W-P6-1). Pinned by src/main/dialog-parts.test.ts.
  */
 
-[data-choice-card][data-chosen] {
-  background-color: var(--color-panel-3);
-  box-shadow: inset 0 0 0 2px var(--color-accent);
+@media (forced-colors: none) {
+  [data-choice-card][data-chosen] {
+    background-color: var(--color-panel-3);
+    box-shadow: inset 0 0 0 2px var(--color-second);
+  }
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (forced-colors: none) {
   [data-choice-card]:not(:disabled):not([data-chosen]):hover {
     background-color: var(--d-hover, var(--color-panel-3));
     box-shadow:
@@ -23,13 +27,13 @@
   }
 
   [data-choice-card][data-chosen]:not(:disabled):hover {
-    background-color: var(--d-hover, var(--color-panel-3));
+    background-color: var(--d-hover-strong, var(--color-panel-3));
     box-shadow:
-      inset 0 0 0 2px var(--color-accent),
+      inset 0 0 0 2px var(--color-second),
       inset 0 3px 0 var(--depth-light);
   }
 
-  :root[data-opened][data-chip='yes'] [data-choice-card]:not(:disabled):hover {
+  :root[data-opened][data-chip='yes'] [data-choice-card]:not([data-show-control]):not(:disabled):hover {
     transition-duration: var(--dur-hover);
   }
 
@@ -41,15 +45,24 @@
 }
 
 /* Leaving the pointer eases out quicker than it came (Sutra: about 70 %, as every exit). */
-:root[data-opened][data-chip='yes'] [data-choice-card] {
+:root[data-opened][data-chip='yes'] [data-choice-card]:not([data-show-control]) {
   transition-property: background-color, border-color, box-shadow, translate;
   transition-duration: var(--dur-hover-out, var(--dur-hover));
   transition-timing-function: var(--ease-out);
 }
 
-/* A press sinks it by Sutra's token (none where the motion is Off, or before the token is there). */
-:root[data-chip='yes'] [data-choice-card]:not([data-show-control]):not(:disabled):active {
-  translate: 0 var(--press-sink);
+@media (forced-colors: none) {
+  /* A press sinks it by Sutra's token, pressed in and a step deeper (Rekha sinks none: its token is 0). */
+  :root[data-chip='yes'] [data-choice-card]:not([data-show-control]):not(:disabled):active {
+    translate: 0 var(--press-sink);
+    background-color: var(--d-press, var(--color-panel-3));
+    box-shadow: var(--press-shade, inset 0 1px 0 var(--depth-thumb));
+  }
+  :root[data-chip='yes'] [data-choice-card][data-chosen]:not([data-show-control]):not(:disabled):active {
+    box-shadow:
+      inset 0 0 0 2px var(--color-second),
+      var(--press-shade, inset 0 1px 0 var(--depth-thumb));
+  }
 }
 
 @media (forced-colors: active) {

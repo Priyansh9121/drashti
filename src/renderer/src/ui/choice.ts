@@ -18,14 +18,17 @@ import './choice.css';
  */
 
 /** The card at rest: its edge (one pixel, whatever its state), its fill and its corner. */
-const CARD = 'rounded-lg border border-field bg-panel-2 text-left';
+const CARD = 'border border-field bg-panel-2 text-left';
+/** A card's corner, or a chip's (a row of small choices: the Lower Thirds studio's backdrops and words). */
+const CORNER = { card: 'rounded-lg', chip: 'rounded-md' } as const;
 
 export function choiceCard(
   chosen: boolean,
   className?: string,
+  shape: keyof typeof CORNER = 'card',
 ): { className: string; 'data-choice-card': ''; 'data-chosen': 'true' | undefined } {
   return {
-    className: cx(CARD, className),
+    className: cx(CORNER[shape], CARD, className),
     'data-choice-card': '',
     'data-chosen': chosen ? 'true' : undefined,
   };

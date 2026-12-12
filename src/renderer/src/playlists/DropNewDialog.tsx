@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { NewItem } from '../../../shared/playlists';
 import { useLibrary, useMedia } from '../library/library-store';
 import { useNotice } from '../operator/actions';
+import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
@@ -199,7 +200,7 @@ function DropNewForm({ asking }: { asking: Asking }) {
           {CHOICES.map((choice) => {
             const lineId = `${formId}-${choice.home}`;
             return (
-              <div key={choice.home} className="rounded-lg border border-line p-2">
+              <div key={choice.home} {...insetCard('p-2', false)}>
                 <label className="flex items-center gap-2 text-sm font-medium">
                   <input
                     type="radio"

@@ -24,6 +24,7 @@ import { addFileMenuItems } from '../files/file-menu';
 import { useNotice } from '../operator/actions';
 import { frameTransform, lookFilter } from '../render/picture-looks';
 import { useElementSize } from '../render/useElementSize';
+import { Tooltip } from '../ui/Tooltip';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Slider } from '../ui/Field';
@@ -361,15 +362,17 @@ function EditorForm({
             <span className="text-xs text-muted">{before ? 'As it was taken' : 'As it will show'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rotate, flip and crop">
-            <Button
-              size="sm"
-              icon={RotateCw}
-              data-testid="pe-rotate"
-              title="A quarter turn clockwise"
-              onClick={() => setLook((l) => turnClockwise(l))}
-            >
-              Rotate
-            </Button>
+            {/* The app's own tip, not the computer's grey one (X5: two tooltip systems in one dialog). */}
+            <Tooltip content="A quarter turn clockwise">
+              <Button
+                size="sm"
+                icon={RotateCw}
+                data-testid="pe-rotate"
+                onClick={() => setLook((l) => turnClockwise(l))}
+              >
+                Rotate
+              </Button>
+            </Tooltip>
             <Button
               size="sm"
               icon={FlipHorizontal2}

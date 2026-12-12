@@ -3,6 +3,7 @@ import type { NodeInfo, NodePairingOffer } from '../../../shared/nodes';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import type { NodeDisplays, ScreenGroupConfig } from '../../../shared/screens';
 import { connectNodes, nodesAction, useNodes } from '../nodes/nodes-store';
+import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -38,10 +39,7 @@ function useSecondsLeft(until: number): number {
 export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
   const left = useSecondsLeft(pairing.expiresAt);
   return (
-    <div
-      className="space-y-2 rounded-lg border border-accent/60 bg-panel px-4 py-3"
-      data-testid="node-pairing"
-    >
+    <div className="space-y-2 rounded-lg border border-accent bg-panel px-4 py-3" data-testid="node-pairing">
       <p className="text-sm">On the node, in its window, type Main’s address and this code:</p>
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
         <div>
@@ -101,11 +99,7 @@ function NodeCard({
         sc.displayKey?.id === displayId,
     )?.name ?? null;
   return (
-    <li
-      className="space-y-2 rounded-xl border border-line bg-panel-2 p-3 shadow-card"
-      data-testid="node-card"
-      data-node={node.id}
-    >
+    <li {...insetCard('space-y-2')} data-testid="node-card" data-node={node.id}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-bold">{node.name}</span>
         <Badge tone={node.online ? 'success' : 'warning'} data-testid="node-online">

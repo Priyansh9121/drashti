@@ -6,7 +6,10 @@ import { DEFAULT_PIP_PLACE, PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../sh
 import type { VideoInput } from '../../../shared/video-inputs';
 import { loadMedia, useMedia } from '../library/library-store';
 import { usePractice } from '../practice/practice-store';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
+import { choiceCard } from '../ui/choice';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
@@ -113,17 +116,18 @@ function Choices<T extends string>({
             onClick={() => {
               onChoose(c.id);
             }}
-            className={cx(
-              'flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-40',
-              on
-                ? 'border-accent bg-panel-3 font-bold text-fg'
-                : 'border-field bg-panel-2 text-muted hover:border-muted',
+            // One choice card (X4): choosing never makes its words bold. A show control (a28-review-ui #2): it
+            // changes the screens at once while a box is up, so it is never eased, lifted or sunk.
+            data-show-control=""
+            {...choiceCard(
+              on,
+              'flex min-w-0 items-start gap-2 px-2.5 py-1.5 text-sm text-fg disabled:cursor-not-allowed disabled:opacity-40',
             )}
           >
             {IconShape && <IconShape size={16} aria-hidden="true" className="mt-0.5 shrink-0" />}
             <span className="min-w-0">
               <span className="block">{c.label}</span>
-              {c.hint && <span className="block text-xs font-normal text-muted">{c.hint}</span>}
+              {c.hint && <span className="block text-xs text-muted">{c.hint}</span>}
             </span>
           </button>
         );
@@ -318,7 +322,7 @@ function PipDialogBody() {
             <div
               role="status"
               data-testid="pip-now"
-              className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm"
+              {...insetCard('flex flex-wrap items-center gap-2 px-3 py-2 text-sm', false)}
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">In the box now: {boxName(box.source, allMedia)}</span>
@@ -338,9 +342,7 @@ function PipDialogBody() {
           )}
 
           <section className="space-y-2">
-            <h3 id={kindsId} className="text-xs font-medium text-muted">
-              What goes in the box
-            </h3>
+            <DialogSectionTitle id={kindsId}>What goes in the box</DialogSectionTitle>
             <Choices
               labelledBy={kindsId}
               choices={KINDS}
@@ -411,9 +413,7 @@ function PipDialogBody() {
           </section>
 
           <section className="space-y-2">
-            <h3 id={whereId} className="text-xs font-medium text-muted">
-              Where it sits
-            </h3>
+            <DialogSectionTitle id={whereId}>Where it sits</DialogSectionTitle>
             <Choices
               labelledBy={whereId}
               choices={PIP_CORNERS.map((id) => ({ id, label: PIP_CORNER_NAMES[id] }))}
@@ -433,9 +433,7 @@ function PipDialogBody() {
           </section>
 
           <section className="space-y-2">
-            <h3 id={sizeId} className="text-xs font-medium text-muted">
-              Size
-            </h3>
+            <DialogSectionTitle id={sizeId}>Size</DialogSectionTitle>
             <Choices
               labelledBy={sizeId}
               choices={PIP_SIZES.map((id) => ({ id, ...PIP_SIZE_NAMES[id] }))}
@@ -470,9 +468,7 @@ function PipDialogBody() {
           </section>
 
           <section className="space-y-2">
-            <h3 id={motionId} className="text-xs font-medium text-muted">
-              How it comes on and goes off
-            </h3>
+            <DialogSectionTitle id={motionId}>How it comes on and goes off</DialogSectionTitle>
             <Choices
               labelledBy={motionId}
               choices={PIP_MOTIONS.map((id) => ({ id, label: MOTION_NAMES[id] }))}

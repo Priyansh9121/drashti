@@ -5,6 +5,7 @@ import {
   type CombineJob,
   type CombineTransition,
 } from '../../../shared/video-copies';
+import { insetCard } from '../ui/cards';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
@@ -247,7 +248,7 @@ function Combine({
               return (
                 <li
                   key={job.id}
-                  className="space-y-1 rounded-sm border border-line p-2 text-sm"
+                  {...insetCard('space-y-1 p-2 text-sm', false)}
                   data-testid="combine-videos-job"
                   data-state={job.state}
                 >

@@ -6,6 +6,7 @@ import {
   SIMPLE_FEATURES_LINE,
   SIMPLE_FEATURES_MAX,
 } from '../../../shared/simple-features';
+import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
@@ -54,10 +55,7 @@ export function SimpleFeaturesDialog() {
           {SIMPLE_FEATURES.map((f) => {
             const on = chosen.includes(f.id);
             return (
-              <li
-                key={f.id}
-                className="flex items-center gap-3 rounded-md border border-line bg-panel-2 px-3 py-2"
-              >
+              <li key={f.id} {...insetCard('flex items-center gap-3 px-3 py-2', false)}>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-fg">{f.name}</p>
                   <p className="text-xs text-muted">{f.line}</p>

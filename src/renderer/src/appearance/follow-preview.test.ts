@@ -211,6 +211,13 @@ const PALETTE_PREVIEWS: readonly Appearance[] = [
   PURE_WHITE,
 ];
 
+const COMBO_CORNER: Readonly<Record<string, string>> = {
+  parijat: 'rounded-[7px]',
+  'raat-rani': 'rounded-[7px]',
+  diya: 'rounded-none',
+  jyot: 'rounded-none',
+};
+
 describe('prepared Depth previews: existing depth field can activate every palette only with matching CSS', () => {
   it.each(PALETTE_PREVIEWS)(
     '$name ($id): retains native ground, zones, header, band, primary and measured LIVE frame/ring',
@@ -226,7 +233,8 @@ describe('prepared Depth previews: existing depth field can activate every palet
         expect(styleOf(part(picture, zone))['background']).toBe(
           zone === 'middle' ? a.zones[zone].panel : a.zones[zone]['panel-2'],
         );
-        expect(classes(part(picture, zone))).toContain('rounded-[4px]');
+        // alpha.28 UI P6 (AP1): the four combos whose one detail is their corners draw them (looks-combos.css).
+        expect(classes(part(picture, zone))).toContain(COMBO_CORNER[a.id] ?? 'rounded-[4px]');
         expect(styleOf(part(picture, zone))['box-shadow'], `${a.name}: ${zone} native edge`).toBe(
           a.base === 'light' ? `inset 0 0 0 1px ${a.zones[zone].line}` : 'inset 0 1px 0 #ffffff17',
         );
