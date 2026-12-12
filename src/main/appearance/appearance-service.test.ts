@@ -266,6 +266,60 @@ describe('AppearanceService', () => {
     expect(kept(dir)).toMatchObject({ motion: 'lively' });
   });
 
+  it('the Layout (alpha.28 UI pass, the owner\'s "we put layout selection as well"): Saral until chosen, kept for the next start, every window told, an unknown one refused', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = new AppearanceService({ userData: dir, say: (l) => said.push(l), newInstall: true });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    // Saral is the default, for a new install as for every computer that had Drashti before.
+    expect(service.now().layout).toBe('saral');
+    expect(service.view().layout).toBe('saral');
+    expect(new AppearanceService({ userData: fresh(), say: () => undefined }).now().layout).toBe('saral');
+    expect(service.setLayout('ek')).toBe(true);
+    expect(service.setLayout('bouncy')).toBe(false);
+    expect(service.setLayout('')).toBe(false);
+    expect(service.now().layout).toBe('ek');
+    expect(service.view().layout).toBe('ek');
+    expect((sent.at(-1) as { layout: string }).layout).toBe('ek');
+    expect(kept(dir)).toMatchObject({ version: 1, layout: 'ek', motion: 'lively' });
+    expect(said.join('\n')).toContain('Appearance: layout ek');
+    // The next start keeps it, and choosing again keeps the new one.
+    const again = new AppearanceService({ userData: dir, say: () => undefined, newInstall: false });
+    expect(again.now().layout).toBe('ek');
+    expect(again.setLayout('rekha')).toBe(true);
+    expect(new AppearanceService({ userData: dir, say: () => undefined }).now().layout).toBe('rekha');
+    // Choosing the Layout changes nothing else that was chosen.
+    expect(kept(dir)).toMatchObject({ choice: 'follow', motion: 'lively', moving: true, layout: 'rekha' });
+  });
+
+  it('a file from before the Layout reads as Saral; a Layout it does not know reads as Saral, and the rest of the file is kept', () => {
+    const before = fresh();
+    writeFileSync(
+      join(before, APPEARANCE_FILE),
+      JSON.stringify({ version: 1, choice: 'black', motion: 'lively', own: [], moving: false }),
+    );
+    const old = new AppearanceService({ userData: before, say: () => undefined });
+    expect(old.now().layout).toBe('saral');
+    expect(old.now().motion).toBe('lively');
+    expect(old.now().moving).toBe(false);
+    expect(old.choice).toBe('black');
+    const later = fresh();
+    const said: string[] = [];
+    writeFileSync(
+      join(later, APPEARANCE_FILE),
+      JSON.stringify({ version: 1, choice: 'black', motion: 'off', own: [], layout: 'from-a-later-drashti' }),
+    );
+    const read = new AppearanceService({ userData: later, say: (l) => said.push(l) });
+    expect(read.now().layout).toBe('saral');
+    expect(read.now().motion).toBe('off');
+    expect(read.choice).toBe('black');
+    // Nothing was set aside.
+    expect(readdirSync(later)).toEqual([APPEARANCE_FILE]);
+    expect(said.join('\n')).not.toContain('could not be read');
+  });
+
   it('a new install starts in Lively and keeps it; a computer that had Drashti before stays as it was, Calm until chosen (alpha.24)', () => {
     // The owner's QA24-UI-3 ("more interactive and more animated"), lead 2's recommendation answered as recommended.
     const dir = fresh();
