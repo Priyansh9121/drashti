@@ -75,9 +75,11 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     stop();
   });
 
-  it('stops for good once the operator acts, by wheel, press, key or touch: the scroll is theirs', () => {
+  it('stops for good once the operator acts, by wheel, press, key, touch or click: the scroll is theirs', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-    for (const act of ['wheel', 'pointerdown', 'keydown', 'touchstart']) {
+    // A click alone too: what a screen reader's or Voice Control's press sends, with no press or key before it, as Help's
+    // switch turned on that way grew QR code's panel and the tools' box scrolled 100 px (GA28b's help-switch :456).
+    for (const act of ['wheel', 'pointerdown', 'keydown', 'touchstart', 'click']) {
       FakeResizeObserver.made = [];
       const { panel } = panelIn();
       const reveal = vi.fn();

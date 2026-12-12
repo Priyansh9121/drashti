@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
-import { sizeOperatorWindow } from './window-size';
+import { liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * The tools under LIVE are labelled (alpha.28 UI, Direction A; ui29 R2): each shows its name, not an icon alone, in two
@@ -516,6 +516,77 @@ test('an opened tool stays in view with its button as its panel grows after open
     await arrive(120);
     await settled();
     expect(await scrolled(), 'the operator’s scroll kept').toBe(theirs);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * Help's switch moves nothing in the tools' box however it is pressed (help-switch.spec.ts). A screen reader's or Voice
+ * Control's press is a click alone, with no press or key before it, as help-switch.spec.ts's own dispatchEvent('click').
+ * GA28b's help-switch :456 (CI's Mac VM, try 1, QR code open at 1024 × 645) turned Help on so, and the tools' box
+ * scrolled 100 px: exactly QR code's button's distance under the box's top, where liveColumnToTop had put it back. The
+ * follow that keeps an opened tool in view as its panel settles (tool-accordion.ts followOpenTool) was still on, as no
+ * press, key, wheel or touch had come, and a size change heard as Help switched brought the button up to the box's top.
+ * A click ends the follow, as a press or a key does: after it, a size change brings nothing into view. Here the size
+ * change is 1 px of late content in the open panel (on this Mac Help's words change no size: on CI's they did), and
+ * each step waits for drawn frames, so the order is the same each run.
+ */
+test('after a click alone (a screen reader’s press on Help), a size change in the open panel scrolls nothing in the tools’ box, QR code open at 1024 × 645', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await selectLiveTool(win, 'qr-code');
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    const frames = () =>
+      win.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+    await frames();
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+    await frames();
+    const where = () =>
+      win.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+        const panel = document.querySelector('[data-tool-slot]:not([hidden])');
+        const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
+        const button = document.querySelector('[data-testid="tool-rail-qr-code"]');
+        if (!box || !panel || !rail || !button) throw new Error('No tools’ box, rail, button or open panel');
+        const top = box.getBoundingClientRect().top + box.clientTop;
+        return {
+          scrollTop: box.scrollTop,
+          rail: rail.getBoundingClientRect().top,
+          panel: panel.getBoundingClientRect().top,
+          under: button.getBoundingClientRect().top - top,
+          past: panel.getBoundingClientRect().bottom - (top + box.clientHeight),
+        };
+      });
+    const before = await where();
+    // The premise: the box at its top, the button under its top and the panel past its bottom, so bringing the tool
+    // into view would move them.
+    expect(before.scrollTop, 'the box at its top').toBe(0);
+    expect(before.under, 'the button under the box’s top').toBeGreaterThan(0);
+    expect(before.past, 'the panel past the box’s bottom').toBeGreaterThan(0);
+    const help = win.getByTestId('help-toggle');
+    await help.dispatchEvent('click');
+    await expect(help).toHaveAttribute('aria-pressed', 'true');
+    await expect(win.getByTestId('what-is-this-qrcode')).toBeVisible();
+    await frames();
+    await win.evaluate(() => {
+      const slot = document.querySelector('[data-tool-slot]:not([hidden])');
+      if (!slot) throw new Error('No open panel');
+      const late = document.createElement('div');
+      late.dataset['lateContent'] = '';
+      late.style.height = '1px';
+      slot.append(late);
+    });
+    await frames();
+    const after = await where();
+    expect(
+      { scrollTop: after.scrollTop, rail: after.rail, panel: after.panel },
+      'nothing in the tools’ box moved',
+    ).toEqual({ scrollTop: before.scrollTop, rail: before.rail, panel: before.panel });
   } finally {
     await app.close();
   }
