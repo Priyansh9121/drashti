@@ -103,6 +103,22 @@ export function remainderGive(room: number): number {
   return Math.min(over, LIVE_REMAINDER_GAP_PX - LIVE_REMAINDER_GAP_MIN_PX);
 }
 
+/**
+ * What has come under the levels in the block (px): from 700 px tall (a28-live-steady's L1) the time bars and the cued
+ * video's card, LIVE's lines, resume offers and marker jumps follow the levels there, and each takes no room at rest. So
+ * what the block gives is judged on it without them (P4, 13 Dec): their coming and going never changes it, as nothing
+ * moves while live content changes. Until then a video's bar and LIVE's rows coming could leave the rest just short and
+ * the block gave its empty spacing, all of it over the levels, which went up 20 px (rehearsal 2, video-cue-still's
+ * never-move test). Nothing where the levels are not in the block or are its last (below 700 px, Simple Mode).
+ */
+function comingHeight(block: HTMLElement): number {
+  const levels = block.querySelector('[data-live-give~="levels-bottom"]');
+  let part = levels;
+  while (part && part.parentElement !== block) part = part.parentElement;
+  if (!part) return 0;
+  return Math.max(0, block.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom);
+}
+
 /** The slots in the block (each element's `data-live-give`, in its order). */
 function slotsIn(block: HTMLElement): string[] {
   return [...block.querySelectorAll<HTMLElement>('[data-live-give]')].flatMap((el) =>
@@ -215,10 +231,13 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - f.offsetHeight - height;
-      const give = givesRoom(left);
+      // What it gives is judged on it as it stands, without what has come under its levels (comingHeight).
+      const coming = comingHeight(b);
+      const room = left + coming;
+      const give = givesRoom(room);
       // Its empty spacing: never below 700 px tall, where the block is compact (P4e) and nothing changes, and only
       // where the slots there can give all that is short (else the whole column scrolls, as before).
-      let wanted = compact.matches ? 0 : spacingGive(left);
+      let wanted = compact.matches ? 0 : spacingGive(room);
       // At the cap's edge only (all of it, or more than all of it, as LIVE judges in whole pixels): what is left under a
       // pixel, measured to the fraction of one, from the gap under Back and Next where the block has it.
       const edge =
@@ -229,7 +248,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         ? remainderGive(
             c.getBoundingClientRect().height -
               f.getBoundingClientRect().height -
-              (b.getBoundingClientRect().height + now),
+              (b.getBoundingClientRect().height + now - coming),
           )
         : 0;
       if (rest > 0) wanted = LIVE_SPACING_GIVE_MAX_PX;
