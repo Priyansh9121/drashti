@@ -14,6 +14,33 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 const SABHA = 'Placeholder today sabha';
 const YOUTH = 'Placeholder today youth';
 
+/**
+ * Continue at the window's size, with a Windows scrollbar's 17 px taken from it (codex-lead's Windows review of P8,
+ * 12 Dec): its words keep 12rem, as each first step's do (Session 51), and every part of it stays inside its card,
+ * the card inside the middle. What is wrong, in words; none, an empty list.
+ */
+const continueProblems = (win: Page) =>
+  win.getByTestId('today-continue').evaluate((card) => {
+    const SCROLLBAR = 17;
+    const out: string[] = [];
+    const c = card.getBoundingClientRect();
+    const middle = document.querySelector('[data-testid="column-middle"]')?.getBoundingClientRect();
+    if (!middle) return ['no middle'];
+    if (c.left < middle.left - 0.5 || c.right > middle.right + 0.5)
+      out.push('the card sticks out of the middle');
+    const words = card.querySelector('[data-today-words]')?.getBoundingClientRect();
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    if (!words) return ['no words'];
+    if (words.width - SCROLLBAR < 12 * rem - 0.5)
+      out.push(`its words have ${String(Math.round(words.width - SCROLLBAR))} px beside a scrollbar`);
+    for (const el of card.querySelectorAll('button, p')) {
+      const r = el.getBoundingClientRect();
+      if (r.left < c.left - 0.5 || r.right > c.right + 0.5)
+        out.push(`“${el.textContent.trim()}” sticks out of its card`);
+    }
+    return out;
+  });
+
 /** What is on the screens: the live presentation and slide, and its playlist row. */
 const live = (win: Page) =>
   win.evaluate(async () => {
@@ -127,6 +154,22 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
     await expect(today, `Today from “Drashti” by the keyboard at ${where}`).toBeVisible();
     await again.keyboard.press('Escape');
     await expect(today).toHaveCount(0);
+  }
+
+  // Continue in a 1024 × 645 window leaves room for Windows' scrollbar, in Saral and in Ek (its pills; set as P0's
+  // preload sets it), at 1280 × 720 too.
+  await again.getByTestId('drashti-home').click();
+  await expect(today.getByTestId('today-continue')).toBeVisible();
+  for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
+    await sizeOperatorWindow(app, again, size);
+    for (const layout of ['saral', 'ek'] as const) {
+      await again.evaluate((l) => document.documentElement.setAttribute('data-layout', l), layout);
+      await expect
+        .poll(() => continueProblems(again), {
+          message: `Continue at ${String(size.width)} × ${String(size.height)} in ${layout}`,
+        })
+        .toEqual([]);
+    }
   }
   await app.close();
 });
