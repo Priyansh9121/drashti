@@ -58,7 +58,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Layout
 
-**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every appearance, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does.
+**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every appearance, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does. The names are Gujarati and Hindi words: Saral (સરળ, सरल) is simple, Ek (એક, एक) is one, and Rekha (રેખા, रेखा) is a line.
 
 **When you would use it.** Choose the one that is easiest to work in. **Saral** suits most people.
 

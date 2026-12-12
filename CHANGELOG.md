@@ -2,35 +2,28 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## 1.0.0-alpha.28 (12 Dec 2026)
+## 1.0.0-alpha.28 (13 Dec 2026)
 
-- Not yet tried on real show hardware; please test before a live event.
-- Phones: Remote and Stage pair by HTTPS once they trust Drashti's certificate (First time on this phone? shows how); earlier phones work, saying Move this phone to the secure address. Phones follows network moves, with the Mac's address.
-- Phones and stage tablets play the live video itself, sharp at its own size (4K too), up to 3 at once.
-- LIVE: 420 px wide from 1400 px windows (380 below); a wider Next (Space), Oops beside it. Tools, with status, open under their button. Under 700 px tall: whole picture, levels on one row; to 740 px a tool never moves it.
-- Top bar: buttons labelled from 1280 px, Simple Mode too; દૃષ્ટિ when wide, maroon behind gold.
-- Colours: kesar warnings, bhagwa next, red LIVE with corners; gold marks choices. Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade. White is a light cream, Black maroon-black; Haldi more yellow.
-- 16 colour combos: White or Black, a colour pair and one detail each.
-- Picture in Picture ↗ (top only): last kind, hint and ?. Go live or off, swap, place, size; Slides big, Side by side, Speaker big or your layout (Edit layouts…). Corner boxes dodge messages.
-- Messages and Timers open on the side; New and Edit open a small window, shut on Save.
-- Lower Thirds: 22 templates (Standard, Pro, Max), each with its entrance and exit; Max adds Blender light (graphics chip). Style › Logo adds your picture.
-- Stage: top captions sit below "Video ends in".
-- End stream waits up to 30 s per place ("Finishing the recording…", Stop waiting).
+- Untried on show hardware: test before going live.
+- Three Layouts in Appearance: Saral (first; warm), Ek (floating panels), Rekha (ruled); screens, stream, phones unchanged. Hover lights up, a press sinks in (show controls: colour only, at once); empty places say what to do, most with a button.
+- Today greets you: Continue where you left off, Recent, first steps; Drashti (top left) brings it back.
+- Phones: Remote and Stage pair by HTTPS once trusting Drashti's certificate (First time on this phone? shows how); older ones work, saying Move this phone to the secure address. Phones follows network moves and the Mac's address.
+- Phones and stage tablets play the live video itself, sharp at its size (4K too), 3 at most; touches answer at once.
+- LIVE: 420 px wide from 1400 px windows (380 below); wider Next (Space), Oops beside; tools, with status, open under their button; levels under Up next (under 700 px tall: last, on one row; whole picture); to 740 px no tool moves it.
+- Top bar and empty places: icons, not diyas. Buttons labelled from 1280 px, Simple Mode too; દૃષ્ટિ when wide, maroon behind gold. Left column: even edges.
+- Colours: kesar warnings, bhagwa next, red LIVE with corners, gold choices; Annakut, Guru Purnima, Gulmohar, Gold Leaf shift a shade, Haldi yellower; White light cream, Black maroon-black; 16 combos on either: a colour pair, one detail.
+- Picture in Picture ↗ (top only): last kind, hint, ?. Go live or off, swap, place, size; Slides big, Side by side, Speaker big or yours (Edit layouts…). Corner boxes dodge messages.
+- Messages and Timers open on the side; New and Edit in a small window, shut on Save.
+- Lower Thirds: 22 templates (Standard, Pro, Max), each with entrance and exit; Max adds Blender light (graphics chip); Style › Logo adds a picture.
+- Stage: top captions sit below "Video ends in". End stream waits up to 30 s per place (Finishing the recording…, Stop waiting).
 - Hall screens: a cut to a held video never goes black (last picture up to 2 s); a slow screen restarts its video only if behind 5 s later. Videos play again after a graphics crash.
-- Decks on a Mac: PowerPoint and Keynote never open; Drashti draws a .pptx (any slide it cannot, as a picture), macOS's preview .ppt and Keynote, with Keynote's soundtrack, movies and sounds (each at its start), notes, transitions and builds. On Windows PowerPoint (no window) draws only the slides Drashti cannot.
-- Decks: Fade, Wipe, Split, Zoom, smooth starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse and Morph play as in PowerPoint's movie; a deck video slow to start shows "Starting on the screen …" under LIVE.
-- Videos Drashti makes have a keyframe every 2 s: a 15 s jump stands still far less.
-- Playlists: chosen names fill their row. Chat opens at its newest messages; phone chat's name field works. Delete stays there, faint.
-- Gold-bowl Blender lamp: first start and opening. Help › About Drashti added.
-- Left column: even edges; icons replace empty-place and top-bar diyas.
-- Windows start with half the code; phones first fetch a quarter as much. A normal quit leaves no false problem notice.
-- Opening: no black; photo up at once as a gold glow blooms (default: push-in). Reduce motion: still.
-- Mac, one display: a show screen over Drashti's window at start holds the opening (up to a minute); its sound waits on no player.
-- Words: no full stop after a menu name's "…".
-- Known issue: on a slower computer a video can stand still about a second after a 15 s jump, then run a little fast to catch up. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is unsettled.
-- Known issue: on a Mac a window opened just after start can come late, and a moving appearance run on briefly once hidden. Gujarati captions (Trial) can start late or miss speech. On a slow computer two screens showing one 4K video can be a moment apart after a jump.
-- Known issue: Chat QR phones, and phones not yet moved to the secure address, use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
-- The alpha.25 backup (drashti.sqlite.v94.bak, unchanged) may still hold a stream key once saved in an address.
+- Decks on a Mac: PowerPoint and Keynote never open; Drashti draws .pptx (slides it can't as pictures), .ppt and Keynote by macOS's preview, with Keynote's soundtrack, movies, sounds (each at its start), notes, transitions, builds. On Windows hidden PowerPoint draws only what Drashti can't.
+- Decks: Fade, Wipe, Split, Zoom, eased starts and ends, returning emphases, motion paths, Grow/Shrink, Pulse, Morph play as in PowerPoint's movie; a slow-starting deck video says "Starting on the screen …" under LIVE.
+- Drashti's videos keyframe every 2 s: 15 s jumps stand still far less.
+- Chosen playlist names fill their row. Chat opens at the newest, Delete always there, faint; phone chat's name field works.
+- Windows start with half the code; phones first fetch a quarter as much. A normal quit gives no false problem notice. Help › About Drashti added; no full stop after a menu name's "…".
+- Opening, first start: gold-bowl Blender lamp; no black; photo up at once as a gold glow blooms (default: push-in); reduce motion: still. Mac, one display: a show screen over Drashti at start holds it up to a minute; its sound waits on no player.
+- Known issues: after a 15 s jump on a slow computer a video can stand ~1 s then hurry, and two screens on one 4K video can part a moment. Some 4K/HEVC videos can stutter or drift from sound; crossfade sound is unsettled. On a Mac a window opened just after start can be late, and a moving appearance run briefly once hidden. Gujarati captions (Trial) can start late or miss speech. Chat QR phones and those off the secure address use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and stream key: keep this computer for the show. Links in .ppt/.key/.pptx decks can stay; conversions still read local files. The alpha.25 backup (drashti.sqlite.v94.bak, unchanged) may hold a stream key once saved in an address.
 
 ## 1.0.0-alpha.27 (10 Dec 2026)
 
