@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * Today (alpha.28 UI pass, P8: operator/Today.tsx, today-store.ts): the middle's welcome, in place of Start here.
@@ -105,5 +106,27 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
   await expect(today).toHaveCount(0);
   await expect(again.getByTestId('open-playlist')).toContainText(YOUTH);
   expect((await live(again)).presentationId).toBeNull();
+
+  // The way back is on "Drashti", which shows at every width (only દૃષ્ટિ beside it gives way in a narrow window):
+  // the same button, name and action at 1024 × 645 and 1280 × 720, by the pointer and by the keyboard.
+  for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
+    const where = `${String(size.width)} × ${String(size.height)}`;
+    await sizeOperatorWindow(app, again, size);
+    const home = again.getByTestId('app-header').getByRole('heading', { level: 1 }).getByRole('button', {
+      name: 'Drashti',
+      exact: true,
+    });
+    await expect(home, `the way back at ${where}`).toBeVisible();
+    await expect(home).toHaveAttribute('data-testid', 'drashti-home');
+    await home.click();
+    await expect(today, `Today from “Drashti” at ${where}`).toBeVisible();
+    await again.keyboard.press('Escape');
+    await expect(today).toHaveCount(0);
+    await home.focus();
+    await again.keyboard.press('Enter');
+    await expect(today, `Today from “Drashti” by the keyboard at ${where}`).toBeVisible();
+    await again.keyboard.press('Escape');
+    await expect(today).toHaveCount(0);
+  }
   await app.close();
 });
