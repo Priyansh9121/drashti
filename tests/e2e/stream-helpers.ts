@@ -64,12 +64,13 @@ function letGo(servers: Server[]): Promise<void> {
  * given again in that moment to any program, and the server would not start: a28-prefinal-run's shastra :434, "The
  * phone server did not start (EADDRINUSE)" on 59289 with four lanes running. So the ports come from TEST_PORTS, which
  * a system never gives by itself, and none is given twice in a run's process. One held already, or kept back by the
- * system (Windows' excluded ranges), is passed over; 100 tries end it, saying the last passed over.
+ * system (Windows' excluded ranges), is passed over; 100 tries end it, saying the last passed over. `random` says
+ * where to look each try (a test gives its own, to look at a port it names).
  */
-export async function freePort(span = 1): Promise<number> {
+export async function freePort(span = 1, random: () => number = Math.random): Promise<number> {
   const passedOver: string[] = [];
   for (let n = 0; n < 100; n++) {
-    const first = TEST_PORTS.from + Math.floor(Math.random() * (TEST_PORTS.to - span + 2 - TEST_PORTS.from));
+    const first = TEST_PORTS.from + Math.floor(random() * (TEST_PORTS.to - span + 2 - TEST_PORTS.from));
     const ports = Array.from({ length: span }, (_, i) => first + i);
     if (ports.some((port) => given.has(port))) continue;
     const held: Server[] = [];
