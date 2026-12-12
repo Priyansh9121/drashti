@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, operatorPage, operatorReady, type PageGlobals, windowShowing } from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
 import { engineState } from './placeholder-slides';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
@@ -61,25 +61,20 @@ async function addCamera(win: Page, name = 'Placeholder camera'): Promise<string
   );
 }
 
-/** The Picture in Picture window's page, if it is open. */
-function pipWindow(app: ElectronApplication): Page | undefined {
-  return app.windows().find((page) => {
-    try {
-      return new URL(page.url()).pathname.endsWith('/pip.html');
-    } catch {
-      return false;
-    }
-  });
+/** Whether a page is the Picture in Picture window's. */
+function isPip(page: Page): boolean {
+  try {
+    return new URL(page.url()).pathname.endsWith('/pip.html');
+  } catch {
+    return false;
+  }
 }
 
 /** The top bar's Picture in Picture pressed: its own window, opened (or brought forward). */
 async function openFromTopBar(app: ElectronApplication, win: Page): Promise<Page> {
-  const existing = pipWindow(app);
-  const opening = existing ? null : app.waitForEvent('window');
   await win.getByTestId('open-pip').click();
-  const page = existing ?? (await opening);
-  if (!page) throw new Error('The Picture in Picture window did not open');
-  await page.waitForURL(/pip\.html/u);
+  // Found by its page, never taken as the next "window" event: another page can open first (a28-fix-pip-window).
+  const page = await windowShowing(app, isPip, 'Picture in Picture');
   await expect(page.getByRole('main', { name: WORDS.window })).toBeVisible();
   return page;
 }
