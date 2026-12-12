@@ -336,9 +336,12 @@ export function OpeningPlayer({
       const at = typeof t === 'number' ? t : 0;
       if (!holding.current) letGo = true;
       if (!letGo && kept.size === 0) keep();
+      // A part cancelled meanwhile (its zoom and its glow's bloom, should motion go off) stays cancelled: pausing or
+      // playing it would start it again (rehearsal 2's Mac: a transform in it with reduced motion, once let go).
       if (!waiting && !letGo && at >= handOff - HAND_OFF_EARLY) {
         waiting = true;
         for (const animation of playing.out) {
+          if (animation.playState === 'idle') continue;
           animation.pause();
           animation.currentTime = handOff;
         }
@@ -346,8 +349,9 @@ export function OpeningPlayer({
       } else if (waiting && !holding.current) {
         waiting = false;
         unkeep(handOff);
-        for (const animation of playing.out) animation.play();
-        if (playing.clip) void playing.clip.play().catch(() => undefined);
+        for (const animation of playing.out) if (animation.playState !== 'idle') animation.play();
+        // Its push-in, stopped on its first frame should motion have gone off meanwhile, stays there.
+        if (playing.clip && !motion.current) void playing.clip.play().catch(() => undefined);
       } else if (letGo && kept.size > 0) unkeep(at);
       if (waiting || (!letGo && at < handOff)) handFrame = requestAnimationFrame(watchHandOff);
     };
