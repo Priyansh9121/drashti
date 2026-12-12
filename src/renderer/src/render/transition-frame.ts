@@ -41,7 +41,10 @@ export interface SlideFrame {
    * one, until it dropped frames on Windows while streaming (Q57-28, 13 Nov 2026); it is `band` since Session 58.
    */
   mask?: string;
-  /** A deck's own transition only: a CSS filter on the whole slide (the slide PowerPoint's Cover or Uncover moves). */
+  /**
+   * A deck's own transition only: a CSS filter on the whole slide. None draws one now: the slide PowerPoint's Cover or
+   * Uncover moves had its shade, until GA28 (deck-cover-pipelines :144: a colour matrix CI's Mac made on air).
+   */
   filter?: string;
   /**
    * A deck's own Wipe only (Session 58): PowerPoint's soft band over the slide, drawn as a mask on the incoming slide's
@@ -234,12 +237,14 @@ function powerPointFrame(
     }
     case 'cover':
     case 'uncover': {
-      // PowerPoint's own curve, and the slide it moves a little darker while the transition runs.
+      // PowerPoint's own curve. PowerPoint's movie also draws the slide it moves 1.4 % darker (measured, 13 Nov 2026), at
+      // most 3 levels of 255. Drawn as a CSS filter until GA28, that shade is left out (deck-cover-pipelines :144): a
+      // filter is a colour matrix, a GPU pipeline of its own, which CI's Mac made on air at the first wide Cover after
+      // the warm-up.
       const e = SLIDE_CURVES[transition.deckEffect][horizontal ? 'across' : 'down'](p);
-      const moving: SlideFrame = { ...settled, ...(p > 0 && p < 1 ? { filter: MOVING_SHADE } : {}) };
       return transition.deckEffect === 'cover'
-        ? { in: { ...moving, ...shiftIn(e - 1) }, out: settled, black: 0, add: false }
-        : { in: settled, out: { ...moving, ...shift(e) }, black: 0, add: false };
+        ? { in: { ...settled, ...shiftIn(e - 1) }, out: settled, black: 0, add: false }
+        : { in: settled, out: { ...settled, ...shift(e) }, black: 0, add: false };
     }
     case 'wipe':
       // PowerPoint's soft band (Session 58), its start moving evenly from a slide outside the incoming slide's own side
@@ -530,7 +535,8 @@ export function deckSlideClip(
  *
  * Cover and Uncover move their slide (Cover's incoming, Uncover's outgoing) on PowerPoint's own curve, not an easing:
  * measured every 21st of the way, across and up or down apart (PowerPoint's differ by up to 2.6% of the way), and
- * read between those points by a monotone cubic. PowerPoint draws that slide ×0.986 darker while the transition runs.
+ * read between those points by a monotone cubic. PowerPoint draws that slide ×0.986 darker while the transition runs
+ * (left out since GA28: deck-cover-pipelines :144).
  */
 
 /**
@@ -601,9 +607,6 @@ const SLIDE_CURVES = {
     ]),
   },
 } as const;
-
-/** The slide PowerPoint's Cover or Uncover moves, drawn this much darker while the transition runs (measured). */
-const MOVING_SHADE = 'brightness(0.986)';
 
 /** Whether a transition takes time (a cut, or anything of no length, does not). */
 export const takesTime = (t: Transition | undefined): t is Transition =>
