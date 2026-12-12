@@ -272,9 +272,13 @@ export function NextBack({
         // line; the picture's name and title say them all. Hidden from screen readers, so they are said once, in the
         // picture's name, as Pro Mode's Up next does (P3). In Ek, whose text-sm lines are 21 px (Saral and Rekha 20), both
         // twins start 5 px down, not 6, so the first line still ends level with the 26 px picture (the art director's
-        // ruling, ART-DIRECTION.md §7, 12 Dec): Ek keeps its own lines and the line its 26 px.
+        // ruling, ART-DIRECTION.md §7, 12 Dec): Ek keeps its own lines and the line its 26 px. Below 700 px tall (the
+        // compact LIVE block, P4e) the line takes at most four lines: past them its words are cut as a word past the
+        // picture is, so a long name with a missing file's words never pushes LIVE's own lines (the file and the sound
+        // missing) out under the show controls in CI's 1024 × 645, where Windows' wrapping gave it one line more than
+        // this Mac's (missing-sound-file.spec :292, a28-fix-sound292).
         <div
-          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px]"
+          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] [@media(max-height:699px)]:overflow-hidden"
           data-words={captionLine ? words : ''}
           data-testid="next-line"
         >
