@@ -71,6 +71,26 @@ body,
   --d-rail-hover: var(--color-second);
 }
 
+/* ---------- how far the corners grew (said before them, worked out where they are said) ----------
+   Every soft shadow's spread takes in the corner it sits under, as app.css measured them: the primary's glow -8 px
+   up to a md corner (8), -12 at lg (12), -18 at xl (18), cards and overlays -18 (app.css, "Depth"; combos.test). A blur
+   round a rounded corner is a new way of drawing for a computer without a graphics chip (appearance-drawing.spec).
+   A Layout's rounder corners grow past those by this much (Saral 2 px, Ek 4 px, Rekha none), and each spread takes
+   it in too (app.css's --shadow-* tokens). It is worked out where corners are set: the phones (body.web, Saral's)
+   and the audience's screens (body.output, their own, so none). */
+:root,
+body.web,
+body.output {
+  --d-corner-grow: max(
+    0px,
+    var(--radius-xs) - 8px,
+    var(--radius-sm) - 8px,
+    var(--radius-md) - 8px,
+    var(--radius-lg) - 12px,
+    var(--radius-xl) - 18px
+  );
+}
+
 /* ---------- the corners (Tailwind's rounded-* read them; the audience's screens set their own on body.output) ----------
    The phones (body.web) take no Layout and draw as Saral draws, its corners too. */
 :root[data-layout='saral'],
