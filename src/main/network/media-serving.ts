@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, type ReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
@@ -29,13 +29,15 @@ export interface SentFile {
 /**
  * Send a file, or the piece of it a Range header asks for (206), from the disk as it is read. A range past its
  * end is a 416; several ranges at once are answered with the whole file, as HTTP allows. False, with nothing
- * sent, when the file is not there.
+ * sent, when the file is not there. `opened` is told of the file it opens to send, so its sender can wait for it to be
+ * shut (NetworkServer.stop(): GA28, 49011650011).
  */
 export async function sendFile(
   req: IncomingMessage,
   res: ServerResponse,
   file: SentFile,
   headers: Record<string, string>,
+  opened?: (stream: ReadStream) => void,
 ): Promise<boolean> {
   const s = await stat(file.path).catch(() => null);
   if (!s?.isFile()) return false;
@@ -78,6 +80,7 @@ export async function sendFile(
   // sent, and the file stays shut: the answer's close has passed, so the listener below would never hear it.
   if (res.destroyed) return true;
   const stream = createReadStream(file.path, { start, end, highWaterMark: 256 * 1024 });
+  opened?.(stream);
   stream.on('error', () => res.destroy());
   // A device that goes away (a video closed, a seek) stops the reading at once.
   res.on('close', () => stream.destroy());

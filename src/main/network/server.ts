@@ -461,8 +461,13 @@ export class NetworkServer {
   private wss: WebSocketServer | null = null;
   private options: ServerOptions | null = null;
   private files = new Map<string, WebFile>();
-  /** Page responses can finish before their disk handles close, especially on Windows. */
-  private readonly pageFiles = new Map<ReadStream, Promise<void>>();
+  /**
+   * Every file being sent (a page, a phone's preview, a media file sendFile sends), each with its close: an answer can
+   * finish before its file is shut, especially on Windows, and stop() waits for each (GA28, 49011650011).
+   */
+  private readonly sentFiles = new Map<ReadStream, Promise<void>>();
+  /** From stop() to the next start(): a file opened now (its request was past its look at the file) is shut at once. */
+  private stopping = false;
   /** The pages' text gzipped for phones that take it (alpha.28, perf28 item 3), made again for each start's files. */
   private gzipPages = new GzipPages();
   private devices = new Map<string, DeviceAuth>();
@@ -548,6 +553,7 @@ export class NetworkServer {
   }
 
   start(options: ServerOptions): Promise<StartResult> {
+    this.stopping = false;
     this.options = options;
     this.files = listWebFiles(options.webDir);
     this.gzipPages = new GzipPages();
@@ -698,6 +704,7 @@ export class NetworkServer {
 
   /** Close every connection (telling each device why) and stop listening. */
   stop(reason: ByeReason = 'network-off'): Promise<void> {
+    this.stopping = true;
     void this.uploads?.stop();
     if (this.heartbeat) clearInterval(this.heartbeat);
     this.heartbeat = null;
@@ -715,11 +722,11 @@ export class NetworkServer {
       : Promise.resolve();
     this.wss = null;
     this.updateConnected();
-    const filesClosed = [...this.pageFiles.values(), this.gzipPages.settled()];
+    const gzipped = this.gzipPages.settled();
     // A page still being gzipped is no longer sent (sendGzipped): no file is opened after this.
     this.gzipPages = new GzipPages();
-    for (const stream of this.pageFiles.keys()) stream.destroy();
-    if (!server) return Promise.all([secureClosed, ...filesClosed]).then(() => undefined);
+    for (const stream of this.sentFiles.keys()) stream.destroy();
+    if (!server) return Promise.all([secureClosed, gzipped]).then(() => this.allSentShut());
     this.sockets.closeWaiting();
     const listenerClosed = new Promise<void>((resolve) => {
       server.close(() => {
@@ -730,7 +737,15 @@ export class NetworkServer {
       });
       server.closeAllConnections();
     });
-    return Promise.all([listenerClosed, secureClosed, ...filesClosed]).then(() => undefined);
+    return Promise.all([listenerClosed, secureClosed, gzipped]).then(() => this.allSentShut());
+  }
+
+  /**
+   * Until no file being sent is open: those opened as stop() began too (shut at once, keepSent), not only the ones open
+   * when it was called (GA28, 49011650011). No time limit of its own: main's own limit on stop() stands.
+   */
+  private async allSentShut(): Promise<void> {
+    while (this.sentFiles.size > 0) await Promise.all(this.sentFiles.values());
   }
 
   /** The paired devices (replacing the list): one no longer there is cut off at once. */
@@ -1095,16 +1110,27 @@ export class NetworkServer {
       return;
     }
     const stream = createReadStream(file.file);
-    const closed = new Promise<void>((resolve) => {
-      stream.once('close', () => {
-        this.pageFiles.delete(stream);
-        resolve();
-      });
-    });
-    this.pageFiles.set(stream, closed);
+    this.keepSent(stream);
     res.once('close', () => stream.destroy());
     stream.on('error', () => res.destroy());
     stream.pipe(res);
+  }
+
+  /**
+   * A file opened to be sent, kept until it is shut: stop() destroys it and waits for its close. One opened once stop()
+   * has begun is shut at once, and waited for all the same.
+   */
+  private keepSent(stream: ReadStream): void {
+    this.sentFiles.set(
+      stream,
+      new Promise<void>((resolve) => {
+        stream.once('close', () => {
+          this.sentFiles.delete(stream);
+          resolve();
+        });
+      }),
+    );
+    if (this.stopping) stream.destroy();
   }
 
   private authenticate(req: IncomingMessage): DeviceAuth | null {
@@ -1300,6 +1326,7 @@ export class NetworkServer {
       'Cache-Control': 'private, max-age=86400',
     });
     const stream = createReadStream(file);
+    this.keepSent(stream);
     // A phone that stops reading part way closes the response; .pipe() would leave the file open (alpha.27).
     res.once('close', () => stream.destroy());
     stream.on('error', () => res.destroy());
@@ -1361,12 +1388,20 @@ export class NetworkServer {
             ...(picture.original ? {} : { tag: basename(picture.file) }),
           },
           SECURITY_HEADERS,
+          (stream) => {
+            this.keepSent(stream);
+          },
         ));
       if (!sent) throw new HttpError(503, 'That picture is not ready yet: try again in a moment.');
       return;
     }
     const original = await media.original(mediaId);
-    if (!original || !(await sendFile(req, res, original, SECURITY_HEADERS)))
+    if (
+      !original ||
+      !(await sendFile(req, res, original, SECURITY_HEADERS, (stream) => {
+        this.keepSent(stream);
+      }))
+    )
       throw new HttpError(404, 'There is no such media item.');
   }
 
@@ -1405,7 +1440,12 @@ export class NetworkServer {
     if (!playing.has(device.id) && playing.size >= LIVE_PLACES) throw new HttpError(503, LIVE_FULL);
     this.liveOpen.set(res, { mediaId, deviceId: device.id });
     res.once('close', () => this.liveOpen.delete(res));
-    if (!(await sendFile(req, res, file, SECURITY_HEADERS))) throw notLive();
+    if (
+      !(await sendFile(req, res, file, SECURITY_HEADERS, (stream) => {
+        this.keepSent(stream);
+      }))
+    )
+      throw notLive();
   }
 
   private json(res: ServerResponse, status: number, body: unknown): void {

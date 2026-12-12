@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
+import type * as NodeFsPromises from 'node:fs/promises';
 import { type IncomingMessage, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { type BackgroundLayer, ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { LIVE_FULL, LIVE_LINK_MS } from '../../shared/live-video';
@@ -35,11 +37,84 @@ const devices: DeviceAuth[] = [
 const NOT_LIVE = 'That video is not on the screens now.';
 const CLIP = 'Placeholder 4K clip bytes. '.repeat(40);
 
+// A look at a file's size and date (sendFile's stat) held until let go, once asked: a request already past that look
+// when the server stops opens its file after stop() began (the lead's review of GA28's fix).
+const statHold = vi.hoisted(() => ({ armed: null as null | { reached: () => void; gate: Promise<void> } }));
+vi.mock('node:fs/promises', async (original) => {
+  const fsp = await original<typeof NodeFsPromises>();
+  return {
+    ...fsp,
+    stat: vi.fn(async (...args: Parameters<typeof fsp.stat>) => {
+      const looked = await fsp.stat(...args);
+      const held = statHold.armed;
+      if (held) {
+        statHold.armed = null;
+        held.reached();
+        await held.gate;
+      }
+      return looked;
+    }),
+  };
+});
+
+/** Holds the next look at a file until released: `reached` once a request is held there. */
+function holdNextStat(): { reached: Promise<void>; release: () => void } {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((done) => {
+    release = done;
+  });
+  let reached: () => void = () => undefined;
+  const isReached = new Promise<void>((done) => {
+    reached = done;
+  });
+  statHold.armed = { reached, gate };
+  return { reached: isReached, release };
+}
+
+// Every file the server opens to send, seen by the test, each shut 100 ms after it is let go: Windows shuts a file a
+// moment after its reading stops, and keeps its folder until then (GA28, 49011650011: EPERM removing this test's
+// folder after server.stop() resolved). Otherwise as they are.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  const slowClose = {
+    open: fs.open,
+    read: fs.read,
+    close: (fd: number, done: (error: NodeJS.ErrnoException | null) => void) =>
+      setTimeout(() => fs.close(fd, done), 100),
+  };
+  return {
+    ...fs,
+    createReadStream: vi.fn((path: NodeFs.PathLike, options?: Parameters<typeof fs.createReadStream>[1]) =>
+      fs.createReadStream(path, {
+        ...(typeof options === 'string' ? { encoding: options } : options),
+        fs: slowClose,
+      }),
+    ),
+  };
+});
+
+/** Every file the server has opened for reading so far in this test, in order. */
+function readings(): ReadStream[] {
+  const reads = vi.mocked(createReadStream).mock;
+  return reads.calls.flatMap((_, i) => {
+    const made = reads.results[i];
+    return made?.type === 'return' ? [made.value] : [];
+  });
+}
+
 let dir = '';
 let server: NetworkServer | null = null;
 afterEach(async () => {
+  const opened = readings();
+  vi.mocked(createReadStream).mockClear();
   await server?.stop();
   server = null;
+  // server.stop() resolves once every file it was sending is shut, read to its end, cut off or never finished: only
+  // then can its folder go on Windows (GA28, 49011650011).
+  expect(
+    opened.filter((stream) => !stream.closed).length,
+    'files still open after server.stop() resolved',
+  ).toBe(0);
   // Windows: a dropped or cut-off answer's file stream closes its file a moment after server.stop() resolves, so the
   // folder is retried as media-serving.test.ts does (rehearsal 2, 48971904992: ENOTEMPTY on windows-latest).
   if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -458,6 +533,25 @@ describe('the video on the screens, played on a phone or tablet from its own fil
     } finally {
       for (const h of held) h.drop();
     }
+  });
+
+  it('leaves no file open once server.stop() resolves: an answer that looked at its file as the server began to stop, and opens it after, is shut and waited for (GA28, 49011650011)', async () => {
+    const { port, server: s } = await start();
+    s.engine(showing(video('m-video')));
+    const url = await liveLink(port, REMOTE_TOKEN);
+    const looked = holdNextStat();
+    const asked = call(port, url, { Range: 'bytes=0-10' }).catch(() => 'gone' as const);
+    await looked.reached;
+    server = null;
+    const stopped = s.stop();
+    looked.release();
+    await stopped;
+    expect(readings().length, 'the answer opened its file after stop() began').toBe(1);
+    expect(
+      readings().filter((stream) => !stream.closed).length,
+      'files still open after server.stop() resolved',
+    ).toBe(0);
+    await asked;
   });
 
   it('sends nothing while Black-out or the Wallpaper hides the video (the owner, 11 Dec, Q2): no link, no piece; again once it comes off', async () => {
