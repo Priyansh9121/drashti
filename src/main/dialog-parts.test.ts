@@ -47,13 +47,19 @@ const inScope = (path: string) => {
  * list), comments left out. A name (`{ rounded }`, a picture-in-picture box's rounded corners) or a one-word string (the
  * editor's "rounded" shape) is not a class.
  */
+const PROSE = /[A-Z,;…’?!]|[:.](?:\s|$)/u;
+
 function bareRounded(text: string): number[] {
   const code = text
     .replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' '))
     .replace(/^\s*\/\/.*$/gmu, '');
   const lines: number[] = [];
   for (const m of code.matchAll(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/gu)) {
-    const words = m[0].slice(1, -1).trim().split(/\s+/u);
+    const inner = m[0].slice(1, -1);
+    // Words for people, never a class list: a capital, a comma, an ellipsis or a sentence's colon or full stop
+    // (outside an arbitrary value's [...] and a template's ${...}). P0's Ek card says "rounded panels" in words.
+    if (PROSE.test(inner.replace(/\[[^\]]*\]|\$\{[^}]*\}/gu, ''))) continue;
+    const words = inner.trim().split(/\s+/u);
     if (words.length > 1 && words.includes('rounded')) lines.push(code.slice(0, m.index).split('\n').length);
   }
   return lines;
@@ -70,7 +76,13 @@ describe('a dialog’s corners are the look’s (X1)', () => {
   });
 
   it('would see one, and only a class (the patterns)', () => {
-    for (const text of [`className="rounded border"`, 'cx(`rounded ${x}`)', `'p-1 rounded'`])
+    for (const text of [
+      `className="rounded border"`,
+      'cx(`rounded ${x}`)',
+      `'p-1 rounded'`,
+      `'hover:bg-panel-2 rounded p-0.5'`,
+      `'rounded bg-[#FFF]'`,
+    ])
       expect(bareRounded(text), text).not.toEqual([]);
     for (const text of [
       `className="rounded-sm border"`,
@@ -80,6 +92,8 @@ describe('a dialog’s corners are the look’s (X1)', () => {
       `{/* a rounded border */}`,
       `// the rounded corners`,
       ` * rounded rows`,
+      `words: 'Open and friendly: rounded panels resting on a warm ground, and round, bold titles.',`,
+      `'soft and rounded, as before'`,
     ])
       expect(bareRounded(text), text).toEqual([]);
     expect(bareRounded(`const a = 1;\nconst b = 'x rounded';`)).toEqual([2]);
