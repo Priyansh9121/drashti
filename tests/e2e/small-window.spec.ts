@@ -170,7 +170,11 @@ for (const mode of ['pro', 'simple'] as const) {
                 'A lower third shows a name, a title or a place across the bottom of the picture.',
                 { exact: true },
               );
-              const heading = await lowerThirds.getByRole('heading', { name: 'Lower Thirds' }).boundingBox();
+              // The panel's own heading by its exact name: the empty state's title is a heading too ("No lower
+              // thirds yet", ui/States.tsx EmptyState), which a name matched as a part would also find.
+              const heading = await lowerThirds
+                .getByRole('heading', { name: 'Lower Thirds', exact: true })
+                .boundingBox();
               const explanation = await note.boundingBox();
               expect.soft(heading).not.toBeNull();
               expect.soft(explanation).not.toBeNull();
