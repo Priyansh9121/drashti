@@ -78,8 +78,14 @@
   width: auto;
   height: var(--rail, 4px);
 }
+/*
+ * Forced colours: the system's own highlight, kept, as the one drop line keeps it (ui/drop-line.css). The rail is drawn
+ * by its background alone, so it is taken out of the system's colouring (a Windows review's ask: Chromium's emulation
+ * kept the author's Highlight, but the rail need not rest on that).
+ */
 @media (forced-colors: active) {
   [data-editor-slide][data-current]::before {
+    forced-color-adjust: none;
     background-color: Highlight;
   }
 }
