@@ -168,16 +168,19 @@ jobs:
       # tests end together, ~2 h 10 min into their jobs at typical speed, ~10 min before part 1's did. Edges still
       # fall inside spec files.
       # alpha.28 (a28-ci-five, from run 270's Mac times): FIVE parts. In 27's four the Mac's parts ran up to 2 h 50 min,
-      # and every full run's slow stretch (~95-150 min into a job: run 270's sabha-flow-follow and its part 4's six
-      # video tests, 27's exceptions #4, #6 and #7) caught their last specs; and 28's new specs moved 27's edges (the
-      # chat specs had slid to mid part 2). Now each part's tests end ~1 h 50 min to 2 h 5 min into its job at typical
-      # speed (part 1 again fewer: ~16 min of unit tests before, ~13 min of installers after). The chat specs start ~70
-      # min into part 2, one-at-a-time ~90 min into part 3, secelectron ~90 min into part 4, and the video specs 270
-      # lost 80-90 min into part 5. Five is GitHub's limit of Macs at once for this account, so these five take every
-      # Mac while they run: a Release dry run or a Mac quick check started meanwhile waits for one to end. Edges fall
-      # inside access-list, focus-keeper, pdf-crop and slide-startup-bound (6-24 tests each).
+      # and every full run's slow stretch (~95-150 min into a job) failed specs running there: run 270's
+      # sabha-flow-follow and its part 4's six video tests, 27's exceptions #4, #6 and #7; and 28's new specs moved 27's
+      # edges. Alpha.28 must be green on its first run (the owner, 12 Dec), so the specs that failed in a slow stretch
+      # before (sabha-flow-follow, screen-keeps-failing, video-error-comes-off, video-input, video-no-picture,
+      # video-shape) end by ~60 min into their parts (part 4 ~40-57 min, part 5 ~51-59 min), the chat specs start ~56-61
+      # min into part 2, one-at-a-time ~68 min into part 3, secelectron ~66 min into part 4, and every spec with WebKit
+      # phones ends by ~2 h. At typical speed parts 1 and 2 end ~2 h 10 min into their jobs (part 1 again fewer tests:
+      # ~16 min of unit tests before, ~13 min of installers after), part 3 ~2 h, part 4 ~1 h 55 min, part 5 ~1 h 25 min.
+      # Five is GitHub's limit of Macs at once for this account, so these five take every Mac while they run: a Release
+      # dry run or a Mac quick check started meanwhile waits for one to end. Edges fall inside appearance-decoration,
+      # keep-screens, picture-looks and startup-reads (6-8 tests each).
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '289:474:480:519:432' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '324:565:470:535:302' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -794,7 +797,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '289:474:480:519:432' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '324:565:470:535:302' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
