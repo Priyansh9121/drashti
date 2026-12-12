@@ -47,7 +47,7 @@ const inScope = (path: string) => {
  * list), comments left out. A name (`{ rounded }`, a picture-in-picture box's rounded corners) or a one-word string (the
  * editor's "rounded" shape) is not a class.
  */
-const PROSE = /[A-Z,;…’?!]|[:.](?:\s|$)/u;
+const PROSE = /[A-Z,;…’?]|[:.](?:\s|$)/u;
 
 function bareRounded(text: string): number[] {
   const code = text
@@ -82,6 +82,9 @@ describe('a dialog’s corners are the look’s (X1)', () => {
       `'p-1 rounded'`,
       `'hover:bg-panel-2 rounded p-0.5'`,
       `'rounded bg-[#FFF]'`,
+      // Tailwind's important mark, before (v3) or after (v4): a class list still (a28-integ-trial's nit).
+      `'!p-1 rounded'`,
+      `'p-1! rounded'`,
     ])
       expect(bareRounded(text), text).not.toEqual([]);
     for (const text of [
