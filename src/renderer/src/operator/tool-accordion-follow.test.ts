@@ -196,4 +196,42 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     expect(reveal, 'stopped').toHaveBeenCalledTimes(1);
     expect(changes?.disconnected).toBe(true);
   });
+  it('hears the page only until its first frame, then reads nothing as what the panel shows changes (Timers’ time, Chat’s messages), and cancels that frame if it stops first', () => {
+    // The lead's check of the frame-free follow: a panel whose words change many times a second must cost no read of
+    // the page once it has been drawn; from its first frame its ResizeObserver hears what changes a size.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('MutationObserver', FakeMutationObserver);
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    const cancelled: number[] = [];
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => cancelled.push(id));
+    let height = 120;
+    let reads = 0;
+    const { panel } = panelIn();
+    Object.assign(panel, {
+      getBoundingClientRect: () => {
+        reads += 1;
+        return { height };
+      },
+    });
+    const reveal = vi.fn();
+    const stop = accordion.followOpenTool(panel, reveal, events());
+    const changes = FakeMutationObserver.made[0];
+    expect(frames).toHaveLength(1);
+    frames[0]?.(0);
+    expect(changes?.disconnected, 'its first frame').toBe(true);
+    const before = reads;
+    height = 383;
+    changes?.changed();
+    expect(reveal, 'after its first frame').not.toHaveBeenCalled();
+    expect(reads, 'no read of the page after its first frame').toBe(before);
+    stop();
+
+    // Stopped before its first frame: that frame is cancelled.
+    FakeMutationObserver.made = [];
+    const again = accordion.followOpenTool(panel, vi.fn(), events());
+    again();
+    expect(FakeMutationObserver.made[0]?.disconnected).toBe(true);
+    expect(cancelled).toEqual([2]);
+  });
 });
