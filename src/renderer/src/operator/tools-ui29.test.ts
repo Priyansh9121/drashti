@@ -182,6 +182,32 @@ describe('TL1: in the drawer, a tool’s own header is an action strip, never it
   });
 });
 
+describe('TL2 on Windows: a short strip gives its actions’ room, never its fold button’s (rehearsal 2, operator-fit:293)', () => {
+  // CI Windows' scrollbars take room (the drawer's own and LIVE's kept gutter, about 11 px each) beside a live column at
+  // its least: Timers' strip was short, its heading (min-w-0) gave way, and the fold button ran under the ? (axe
+  // target-size: 10.5 px of it left). The heading holds only the fold button, so it never gives way; the actions do.
+  for (const [kind, id, tool] of [
+    ['a panel (Timers)', 'timers', () => timers()],
+    ['a group (Audio)', 'audio', audio],
+  ] as const) {
+    it(`${kind}: the strip's heading never shrinks below its fold button`, () => {
+      const header = element(element(inDock(id, tool), `data-tool-slot="${id}"`), 'data-tool-strip');
+      const heading = classesOf(header, '<h2');
+      expect(heading).toContain('shrink-0');
+      expect(heading).not.toContain('min-w-0');
+    });
+  }
+
+  it('a panel’s actions in the strip give way instead: narrower than all of them, they go onto a second line', () => {
+    // Only after the drawer has prepared the panel are the actions there (a static render has none), so its code.
+    const panel = source('ui/Panel.tsx');
+    const actions = /const STRIP_ACTIONS =\s*'([^']*)'/u.exec(panel)?.[1]?.split(' ') ?? [];
+    expect(actions).toEqual(expect.arrayContaining(['min-w-0', 'flex-wrap', 'justify-end']));
+    expect(actions).not.toContain('shrink-0');
+    expect(panel).toContain('strip ? STRIP_ACTIONS');
+  });
+});
+
 describe('TL3 and X3: one heading for every section, with the hook a Layout styles', () => {
   it('Panel and PanelGroup draw their headings with the one class', () => {
     const panel = renderToStaticMarkup(timers());
