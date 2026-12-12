@@ -109,12 +109,17 @@ export function revealWholePart(panel: HTMLElement): void {
   if (delta !== 0) box.scrollTop += delta;
 }
 
-/** What the operator does that makes the scroll theirs (followOpenTool stops at the first). */
-const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
+/**
+ * What the operator does that makes the scroll theirs (followOpenTool stops at the first). A click alone too: what a
+ * screen reader's or Voice Control's press sends, with no press or key before it. Help switched so with QR code open at
+ * 1024 × 645 left the follow on, and the next size change scrolled the tools' box 100 px (GA28b's help-switch :456).
+ * The click that opens a tool is over before its follow starts (ToolDock.tsx follows from the opening's layout).
+ */
+const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart', 'click'] as const;
 
 /**
  * Follow an opened tool into view as its panel settles: `reveal` again each time the panel or the tools' box it scrolls
- * in (WHOLE_BOX) changes size, until the operator acts (a wheel, a press, a key, a touch: the scroll is theirs from then)
+ * in (WHOLE_BOX) changes size, until the operator acts (a wheel, a press, a key, a touch, a click: the scroll is theirs from then)
  * or what it returns is called (the tool closes, or another opens). What a panel holds can arrive after it opens (OSC's
  * state, read from the main process; Chat's messages; the inputs the system lists): brought into view only as it opened,
  * its next frame and its motion's end, a panel that grew between was seen half out of the box until its motion ended
