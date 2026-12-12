@@ -346,6 +346,15 @@ function windowParts(pip: Page) {
 /** The top bar's Picture in Picture pressed: its one window (opened, or brought forward), nothing over LIVE. */
 async function openWindow(app: ElectronApplication, win: Page): Promise<Page> {
   const opening = pipWindows(app).length === 0 ? app.waitForEvent('window') : null;
+  // RED (a28-fix-pip-window): another page opens just before Picture in Picture's and closes again, as the HEVC
+  // check's own did 2 s late in a restarted app under load (a28-prefinal s07).
+  await app.evaluate(({ BrowserWindow }) => {
+    const other = new BrowserWindow({ show: false });
+    void other.loadURL('about:blank');
+    setTimeout(() => {
+      other.destroy();
+    }, 500);
+  });
   await win.getByTestId('open-pip').click();
   if (opening) await (await opening).waitForURL(/pip\.html/u);
   await expect.poll(() => pipWindows(app).length, { message: 'one Picture in Picture window' }).toBe(1);
