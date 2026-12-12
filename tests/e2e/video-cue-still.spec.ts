@@ -806,6 +806,21 @@ test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s r
     const live = liveColumn(win);
     await expect(live, 'LIVE gives way: the whole column scrolls').toHaveAttribute('data-still', 'false');
     await liveColumnToTop(live);
+    // liveColumnToTop's own scroll is heard a frame later (a scroll event is sent in the next frame's scroll steps): two
+    // frames with LIVE's column at its top first, so only what the message does is heard below, not that scroll.
+    await live.evaluate(
+      (column) =>
+        new Promise<void>((done, failed) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const scroll = column.querySelector('[data-testid="live-scroll"]');
+              if (column.scrollTop !== 0 || (scroll?.scrollTop ?? 0) !== 0)
+                failed(new Error('the live column is not at its top'));
+              else done();
+            });
+          });
+        }),
+    );
     // Every scroll of LIVE's column from here on, heard as it happens.
     await live.evaluate((column) => {
       const seen: number[] = [];
