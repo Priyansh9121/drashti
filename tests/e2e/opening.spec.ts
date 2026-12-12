@@ -145,6 +145,158 @@ const WORDS_AND_SPARKLES =
 const countIn = (player: Locator, selector: string) =>
   player.evaluate((root, within) => root.querySelectorAll(within).length, selector);
 
+/** The opening's going still and its release, noted by the page as they happen (latchOpening). */
+type LatchGlobals = typeof globalThis & {
+  openingLatch?: {
+    /** When it first went still (`data-opening-motion` "still"), ms on the page's clock. */
+    stillAt: number | null;
+    /** When it let go of its hold (`data-opening-held` "false"), and what it held then. */
+    releasedAt: number | null;
+    photosAtRelease: number | null;
+    wordsAndSparklesAtRelease: number | null;
+  };
+};
+
+/**
+ * Note in the page, as they happen, when the opening goes still and when it lets go of its hold, with its photos and
+ * its words and sparkles as it lets go. Once let go it is gone within its 450 ms hand-off, shorter than Playwright's
+ * 500 ms between two looks, so a look from the test can miss it (rehearsal 2's Mac p3, 12 Dec: the screens' test,
+ * both tries: held "true" at 29 looks, then gone). Read with `latched`; as opening-timing's window-limit test
+ * (c21ccef51). Called before it could let go: the screens' warm-up held, it holds at least their two seconds.
+ */
+const latchOpening = (win: Page) =>
+  win.evaluate((wordsAndSparkles) => {
+    const latch: NonNullable<LatchGlobals['openingLatch']> = {
+      stillAt: null,
+      releasedAt: null,
+      photosAtRelease: null,
+      wordsAndSparklesAtRelease: null,
+    };
+    (globalThis as LatchGlobals).openingLatch = latch;
+    const sample = () => {
+      const player = document.querySelector('[data-testid="opening"]');
+      if (!player) return;
+      if (latch.stillAt === null && player.getAttribute('data-opening-motion') === 'still')
+        latch.stillAt = performance.now();
+      if (latch.releasedAt === null && player.getAttribute('data-opening-held') === 'false') {
+        latch.releasedAt = performance.now();
+        latch.photosAtRelease = player.querySelectorAll('[data-opening-photo]').length;
+        latch.wordsAndSparklesAtRelease = player.querySelectorAll(wordsAndSparkles).length;
+        observer.disconnect();
+      }
+    };
+    const observer = new MutationObserver(sample);
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-opening-held', 'data-opening-motion'],
+    });
+    sample();
+  }, WORDS_AND_SPARKLES);
+
+/** What the operator page noted of the opening from its first moments (noteOpeningFromItsStart). */
+type StartNoteGlobals = typeof globalThis & {
+  openingStartNote?: {
+    /** When its cover was first there and visible (as toBeVisible reads it), ms since 1970. */
+    coverAt: number | null;
+    /** The sources its photo 0 had. */
+    photoSources: string[];
+  };
+};
+
+/**
+ * In the operator page from its first moments (noteOpeningFromItsStart puts it there): its cover visible and its photo
+ * 0's source as they come, noted until the cover has come and gone.
+ */
+function noteOpeningStart(): void {
+  const g = globalThis as StartNoteGlobals;
+  if (g.openingStartNote) return;
+  const note: NonNullable<StartNoteGlobals['openingStartNote']> = { coverAt: null, photoSources: [] };
+  g.openingStartNote = note;
+  const until = Date.now() + 120_000;
+  const look = () => {
+    const cover = document.querySelector('[data-testid="opening-start"]');
+    if (cover && note.coverAt === null) {
+      const box = cover.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && getComputedStyle(cover).visibility !== 'hidden')
+        note.coverAt = Date.now();
+    }
+    for (const photo of document.querySelectorAll('[data-testid="opening"] img[data-opening-photo="0"]')) {
+      const source = photo.getAttribute('src');
+      if (source !== null && !note.photoSources.includes(source)) note.photoSources.push(source);
+    }
+    if ((note.coverAt !== null && !cover) || Date.now() > until) observer.disconnect();
+  };
+  const observer = new MutationObserver(look);
+  observer.observe(document, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['src', 'class', 'style'],
+  });
+  look();
+}
+
+/**
+ * Have Main put noteOpeningStart in the operator page at its dom-ready, before its opening starts (as
+ * opening-no-black.spec.ts follows its fade): asked as soon as Drashti has started again. A look from the test can come
+ * after the opening has gone: a page.evaluate asked as the page loads was held until the opening ended (3.5 s, Black
+ * here: the pack's sound test's start again with the default photo, as CI's Mac failed it both tries, 12 Dec).
+ */
+async function noteOpeningFromItsStart(app: ElectronApplication): Promise<void> {
+  const script = `(${noteOpeningStart.toString()})()`;
+  await app.evaluate(({ app: electronApp, BrowserWindow }, put) => {
+    const operator = (w: BrowserWindow) => w.webContents.getURL().includes('/index.html');
+    const note = (w: BrowserWindow) => {
+      // Run as soon as the page can run it: at its dom-ready, or now if that has come.
+      void w.webContents.executeJavaScript(put).catch(() => undefined);
+    };
+    const follow = (w: BrowserWindow) => {
+      w.webContents.once('dom-ready', () => {
+        if (operator(w)) note(w);
+      });
+    };
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (operator(w)) note(w);
+      else follow(w);
+    }
+    electronApp.on('browser-window-created', (_event, w) => {
+      follow(w);
+    });
+  }, script);
+}
+
+/** What the page noted (noteOpeningFromItsStart), once its cover has been visible: as long as a look would wait. */
+async function openingStartNoted(win: Page, timeout: number) {
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as StartNoteGlobals).openingStartNote?.coverAt ?? null), {
+      message: 'its cover, visible',
+      timeout,
+    })
+    .not.toBeNull();
+}
+
+/** The sources the page noted for its photo 0 (noteOpeningFromItsStart). */
+const photoSourcesNoted = (win: Page) =>
+  win.evaluate(() => (globalThis as StartNoteGlobals).openingStartNote?.photoSources ?? []);
+
+/**
+ * Wait, as long as a look at the attribute would have, until the page has noted this moment (latchOpening), and give
+ * what it noted.
+ */
+async function latched(win: Page, moment: 'stillAt' | 'releasedAt', message: string, timeout?: number) {
+  await expect
+    .poll(() => win.evaluate((m) => (globalThis as LatchGlobals).openingLatch?.[m] ?? null, moment), {
+      message,
+      ...(timeout === undefined ? {} : { timeout }),
+    })
+    .not.toBeNull();
+  const latch = await win.evaluate(() => (globalThis as LatchGlobals).openingLatch);
+  if (!latch) throw new Error('The page noted nothing of the opening.');
+  return latch;
+}
+
 /**
  * Hold the opening where it is (every part paused as soon as they have started), so a test can act while it plays:
  * the two seconds are over sooner than a slow computer readies the window under it.
@@ -514,12 +666,14 @@ test('while the hall’s screens are still getting ready its photo is up at once
     DRASHTI_TEST_MOTION_PROBE: '1',
   });
   const win = await operatorPage(app);
+  await latchOpening(win);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
-  const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'still', { timeout: 10_000 });
-  await expect(player).toHaveAttribute('data-opening-held', 'false');
-  await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
-  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  // Still, then let go, each read from the page's own note (latchOpening): once let go it is gone within its 450 ms
+  // hand-off, before a look could come (rehearsal 2's Mac p3, 12 Dec). Its photo and no words, as it let go.
+  await latched(win, 'stillAt', 'it went still', 10_000);
+  const release = await latched(win, 'releasedAt', 'the opening let go of its hold');
+  expect(release.photosAtRelease, 'its photo as it let go').toBe(1);
+  expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
   // Frame by frame from its start: its photo there from its first frame while the screens warmed (it waited for them
   // before, OP-2: the owner, 11 Dec ~23:54, "coulnt see the photo"), still from the frame their limit came; and its
   // hand-off waited until then.
@@ -1249,13 +1403,13 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await choose(win, null);
   await first.app.close();
   const second = await relaunchApp(userData, { ...ASK, ...WINDOWED });
+  // Its cover and photo read from its page's own note, from its first moments: a look from here can come after it has
+  // gone (CI's Mac, both tries, 12 Dec: noteSound's page.evaluate was held until the opening ended).
+  await noteOpeningFromItsStart(second.app);
   const page = await operatorPage(second.app);
   const quiet = await noteSound(page);
-  await expect(opening(page)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('opening').locator('img[data-opening-photo="0"]')).toHaveAttribute(
-    'src',
-    OPENING_DEFAULT_PHOTO_URL,
-  );
+  await openingStartNoted(page, 15_000);
+  await expect.poll(() => photoSourcesNoted(page)).toContain(OPENING_DEFAULT_PHOTO_URL);
   // Its black can hold for the window's limit (a slow GPU's warm-up: CI's Mac), then its two seconds.
   await expect(opening(page)).toHaveCount(0, { timeout: OPENING_START_HOLD_MS + 15_000 });
   expect((await quiet()).filter((n) => n.there)).toEqual([]);
@@ -1427,16 +1581,20 @@ test('the same covered start while the hall’s screens are still getting ready:
     await setUpScreen(win);
   });
   // The screens' warm-up kept drawn and the motion probe, as in the screens' test above (it starts windowed).
-  const { app, win } = await coveredStart(userData, {
-    DRASHTI_TEST_HOLD_WARM_UP: '1',
-    DRASHTI_TEST_MOTION_PROBE: '1',
-  });
-  // From here, the screens' test's checks, each as there.
-  const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'still', { timeout: 10_000 });
-  await expect(player).toHaveAttribute('data-opening-held', 'false');
-  await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
-  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  // Noted from just before the window is on screen (it holds while covered).
+  const { app, win } = await coveredStart(
+    userData,
+    {
+      DRASHTI_TEST_HOLD_WARM_UP: '1',
+      DRASHTI_TEST_MOTION_PROBE: '1',
+    },
+    latchOpening,
+  );
+  // From here, the screens' test's checks, each as there (read from the page's note).
+  await latched(win, 'stillAt', 'it went still', 10_000);
+  const release = await latched(win, 'releasedAt', 'the opening let go of its hold');
+  expect(release.photosAtRelease, 'its photo as it let go').toBe(1);
+  expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
   const record: ProbeRead | undefined = await win.evaluate(() =>
     window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
   );
