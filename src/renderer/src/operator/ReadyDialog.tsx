@@ -37,7 +37,9 @@ function Line({ line, missing }: { line: ReadyLine; missing: string[] }) {
     >
       <Icon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm">
+        {/* Each part its own box (P0's Ek/Rekha fit sweep: a wrapped inline span's box spans both lines and meets the
+            title's), so the said words wrap on their own. */}
+        <p className="flex flex-wrap gap-x-1 text-sm">
           <span className="font-bold">{line.title}</span>
           <span className="sr-only">{line.ok ? ': ready. ' : ': look at this. '}</span>
           <span aria-hidden="true">{' · '}</span>
