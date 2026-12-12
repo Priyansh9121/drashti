@@ -1,0 +1,71 @@
+/*
+ * The dialogs' and sheets' own Layout drawing (alpha.28 UI pass, P6; reports/ui29/build/P0-contract.md §1,
+ * ART-DIRECTION.md §2 "Dialog thread" and §4). Small per-Layout differences are classes with P0's saral:/ek:/rekha:
+ * variants in ui/Dialog.tsx (the corners read --radius-*, the title takes font-display, Rekha's rule under it is
+ * line-strong); this file holds what a class cannot say.
+ *
+ * The thread (Sutra; reports/ui29/audit/tools.md O8, welcome/motion.md §3): as a dialog or sheet arrives, a line of the
+ * look's next colour is drawn from the centre across its top edge (Rekha's along the rule under its title), then gone
+ * as it settles (sutra-thread: its width to full by 65 %, then its opacity to 0), in --dur-thread (P0's token: Calm
+ * 180 ms, Lively 240 ms, Rekha 120 ms). It keys on the arrival alone (ui/motion.ts useArrival: data-motion only once
+ * the window has opened, so nothing arrives at opening) in the operator window, so a leaving copy never draws it again.
+ * Never on a surface holding a show control, a menu (they open many times in a show: the art director's ruling) or a
+ * tooltip; none in Off, reduced motion (app.css stops every ::before and ::after) or forced colours. It rests unseen,
+ * so a settled dialog is exactly as it was. A plain rectangle, square ended, of only opacity and transform: no new
+ * drawing kind. Pinned by src/main/dialog-parts.test.ts.
+ */
+
+@keyframes sutra-thread {
+  from {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  65% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@media not (forced-colors: active) {
+  body.operator :is([data-motion='dialog'], [data-motion='sheet'])::before,
+  body.operator :is([data-motion='dialog'], [data-motion='sheet']) > div > header::after {
+    content: '';
+    height: var(--thread-size, var(--thread));
+    background-color: var(--color-next);
+    opacity: 0;
+    pointer-events: none;
+    animation: sutra-thread var(--dur-thread) var(--ease-glide);
+  }
+
+  /* Never on a surface that holds a show control: no thread is drawn there at all (it names the show control in a
+     rule of its own, which starts nothing, so a leaving copy's frame never keys an arrival on it). */
+  body.operator :is([data-motion='dialog'], [data-motion='sheet']):has([data-show-control])::before,
+  body.operator
+    :is([data-motion='dialog'], [data-motion='sheet']):has([data-show-control])
+    > div
+    > header::after {
+    content: none;
+  }
+
+  /* Saral and Ek: across the top edge, clear of a dialog's corners (a sheet's are square), its own height given
+     back below it, so the dialog's content sits exactly where it did. */
+  body.operator :is([data-motion='dialog'], [data-motion='sheet'])::before {
+    display: var(--thread-top, block);
+    flex: none;
+    margin-block-end: calc(var(--thread-size, var(--thread)) * -1);
+    margin-inline: var(--thread-inset, 0px);
+  }
+
+  /* Rekha (the art director's ruling, 12 Dec 16:2x): along the line-strong rule under the title, the dialog's inner
+     width, where no corner is; it leaves the rule as it was. Its header holds it (rekha:relative, ui/Dialog.tsx). */
+  body.operator :is([data-motion='dialog'], [data-motion='sheet']) > div > header::after {
+    display: var(--thread-rule, none);
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: calc(var(--thread-size, var(--thread)) * -1);
+  }
+}

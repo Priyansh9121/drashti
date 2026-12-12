@@ -10,6 +10,7 @@ import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { X } from './icons';
 import { useArrival, useLeaving } from './motion';
 import { focusQuietly } from './quiet-focus';
+import './layout-dialogs.css';
 
 /*
  * Dialogs. While one is open the keyboard stays inside it (Tab wraps round),
@@ -317,18 +318,21 @@ export function Dialog({
         data-testid={testId}
         className={cx(
           'flex flex-col border-line-strong bg-panel text-fg shadow-overlay focus:outline-none',
-          right ? 'h-full border-l' : 'max-h-full rounded-xl border',
+          // The thread it arrives with (layout-dialogs.css) keeps clear of its corners; Rekha's, a hair, runs along
+          // the rule under the title.
+          right ? 'h-full border-l' : 'max-h-full rounded-xl border [--thread-inset:var(--radius-xl)]',
+          'rekha:[--thread-size:calc(var(--thread)/2)] rekha:[--thread-top:none] rekha:[--thread-rule:block]',
           widths[size],
           className,
         )}
       >
         <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col">
-          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3">
+          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 rekha:relative rekha:border-line-strong">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
                   lines, so it can always be read whole (alpha.21's fit pass: cut with "…", it could not be read at
                   all). */}
-              <h2 id={titleId} className="text-lg leading-snug font-bold break-words">
+              <h2 id={titleId} className="font-display text-lg leading-snug font-bold break-words">
                 {title}
               </h2>
               {subtitle && <div className="mt-0.5 text-xs text-muted">{subtitle}</div>}
@@ -344,7 +348,7 @@ export function Dialog({
             )}
           </header>
           <div
-            className={cx('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}
+            className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
             {...(bodyFocusable ? { tabIndex: 0, role: 'region', 'aria-labelledby': titleId } : {})}
           >
             {children}

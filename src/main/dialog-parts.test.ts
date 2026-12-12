@@ -190,10 +190,10 @@ describe('one section title in dialogs (X3)', () => {
 describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
   const css = () => read('ui/layout-dialogs.css');
   const bare = () => css().replace(/\/\*[\s\S]*?\*\//gu, '');
-  const ARRIVING =
-    "body.operator :is([data-motion='dialog'], [data-motion='sheet']):not(:has([data-show-control]))";
+  const ARRIVING = "body.operator :is([data-motion='dialog'], [data-motion='sheet'])";
   const TOP = `${ARRIVING}::before`;
   const RULE = `${ARRIVING} > div > header::after`;
+  const HOLDING = `${ARRIVING}:has([data-show-control])`;
   const bodyOf = (sel: string) =>
     rules(bare())
       .filter((r) => r.selectors.length === 1 && r.selectors[0] === sel)
@@ -214,6 +214,13 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
     expect(body).toMatch(/pointer-events:\s*none;/u);
     expect(body).toMatch(/height:\s*var\(--thread-size, var\(--thread\)\);/u);
     expect(body).toMatch(/background-color:\s*var\(--color-next\);/u);
+    // A surface holding a show control draws none (a rule of its own, which starts nothing: copy-look-styles.test).
+    const held = rules(bare()).filter((r) => r.selectors.some((sel) => sel.includes('data-show-control')));
+    expect(held.flatMap((r) => r.selectors)).toEqual([
+      `${HOLDING}::before`,
+      `${HOLDING} > div > header::after`,
+    ]);
+    expect(held.map((r) => r.body)).toEqual(['content: none;']);
   });
 
   it('Saral and Ek: across the top edge, clear of the corners, its height given back; Rekha: along the rule under the title', () => {
@@ -235,7 +242,9 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
     ])
       expect(dialog).toContain(cls);
     const header = /<header className="([^"]*)"/u.exec(dialog)?.[1].split(' ') ?? [];
-    expect(header).toEqual(expect.arrayContaining(['border-b', 'rekha:relative', 'rekha:border-line-strong']));
+    expect(header).toEqual(
+      expect.arrayContaining(['border-b', 'rekha:relative', 'rekha:border-line-strong']),
+    );
   });
 
   it('moves only its width and opacity, drawn from the centre, and never in forced colours', () => {
@@ -249,7 +258,11 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
     expect(frames).toMatch(/to \{\s*transform: scaleX\(1\);\s*opacity: 0;\s*\}/u);
     // Every thread rule sits inside the forced-colours guard (R2); the file names no time or curve of its own.
     const guarded = /@media not \(forced-colors: active\) \{([\s\S]*)\n\}/u.exec(bare())?.[1] ?? '';
-    for (const sel of [TOP, RULE]) expect(rules(guarded).some((r) => r.selectors.includes(sel)), sel).toBe(true);
+    for (const sel of [TOP, RULE])
+      expect(
+        rules(guarded).some((r) => r.selectors.includes(sel)),
+        sel,
+      ).toBe(true);
     expect(bare()).not.toMatch(/\d+m?s\b|cubic-bezier|will-change|filter|blur/u);
     expect(bare()).not.toMatch(/:root\[/u);
   });
