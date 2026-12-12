@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type OpeningPlan, OPENING_TIMES, OPENING_ZOOM } from '../../../shared/opening';
 import { cx } from '../ui/cx';
-import { Art } from '../ui/Art';
-import { LitLamp } from '../ui/Mark';
 import type { OpeningFrame } from './opening-figures';
 import { type OpeningClip, type OpeningPath, openingPath, wantsMotion } from './opening-path';
 import { photoWait } from './opening-order';
@@ -14,7 +12,8 @@ import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-rev
  * The opening as it plays (Session 55; alpha.16, the owner's words of 11 Nov 2026: shared/opening.ts): one photo for
  * two seconds, the mandir's or Drashti's default photo, shown whole: it comes in from the dark while zooming gently,
  * settling on the whole photo, and the whole goes smoothly into the window at the end; no words, no light passing over
- * it, no sparkles. With no photo at all (the default photo's file missing), Drashti's own lamp lights, alone. Still
+ * it, no sparkles. With no photo at all (the default photo's file missing), the lamp-light's glow plays alone: no diya
+ * since the alpha.28 UI pass (P8; the owner took it out of the bar, the empty places and the welcome). Still
  * (reduced motion, or Interface motion Off): the photo comes and goes with a plain fade, nothing moving. With the
  * mandir's photo, the pack's sound plays gently beside it (opening-sound.ts), started with it.
  *
@@ -31,9 +30,9 @@ import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-rev
  * The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026, shared/opening-light.ts; "a fade is not unique, i
  * dont want black at all"): never black. It stands on the reveal's warm field, with the glow's ember at its centre,
  * only until its photo is decoded. Then the photo (or its push-in) is up at once, and the glow blooms over it from the
- * centre and recedes, the photo zooming gently; the lamp alone comes up through it. As the two seconds end, the lamp's
- * light washes out over the whole as it goes into the window. Still: the photo under the glow, which fades from it,
- * nothing moving (opening-reveal.ts).
+ * centre and recedes, the photo zooming gently (with no photo, the glow alone: no diya since alpha.28). As the two
+ * seconds end, the lamp's light washes out over the whole as it goes into the window. Still: the photo under the
+ * glow, which fades from it, nothing moving (opening-reveal.ts).
  *
  * It moves as soon as its photo is ready, never waiting for the window underneath nor for the hall's screens (the
  * owner, 11 Dec ~23:54, his third alpha.28 app: "startup is very slow and coulnt see the photo"). Only its hand-off
@@ -83,8 +82,6 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
     });
     lit = run(glow, g.frames, 0, g.duration);
   }
-  // The lamp alone comes up through the glow as it recedes; still, a plain crossfade from the field.
-  const through = still ? { start: 0, length: t.fadeIn } : OPENING_REVEAL.through;
   if (clip) {
     // The push-in, up at once: its own frames moving it, its first the photo exactly (the photo stays beneath it).
     clip.style.opacity = '1';
@@ -113,9 +110,6 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
   }
   // The lamp lights (app.css, [data-lighting]) as the opening starts: set on its part just before the animations go.
   if (lamp && !still) lamp.setAttribute('data-lighting', '');
-  // Drashti's Blender lamp, there already (alpha.28, ui29 P13): up through the glow as the photo would come.
-  if (lamp?.querySelector('[data-art] img'))
-    run(lamp, [{ opacity: 0 }, { opacity: 1 }], through.start, through.length, token('--ease-out'));
   // The whole goes into the window at its end.
   const fade = run(
     root,
@@ -435,10 +429,7 @@ export function OpeningPlayer({
           className="absolute inset-0 flex items-center justify-center"
           style={{ visibility: held || !ready ? 'hidden' : undefined }}
         >
-          {/* Drashti's Blender lamp, dark only (alpha.28, ui29 P13), once loaded; the drawn lamp first. */}
-          <Art slot="emblem-opening" width={110} height={110}>
-            <LitLamp size={110} />
-          </Art>
+          {/* No diya here since the alpha.28 UI pass (P8): the glow alone, its part kept as the no-photo path's mark. */}
         </div>
       )}
     </div>

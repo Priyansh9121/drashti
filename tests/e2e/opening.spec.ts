@@ -470,7 +470,7 @@ test('a push-in clip that cannot be read: today’s still photo takes over, up a
   await app.close();
 });
 
-test('the default photo’s file missing: the lamp lights alone, with no words, and the log says why', async () => {
+test('the default photo’s file missing: the lamp-light’s glow plays alone, with no diya and no words, and the log says why', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce();
   const { app } = await relaunchApp(userData, {
@@ -483,8 +483,10 @@ test('the default photo’s file missing: the lamp lights alone, with no words, 
   await holdOpening(win);
   await expect(player).toHaveAttribute('data-photos', '0');
   await expect(player.locator('[data-opening-lamp]')).toHaveCount(1);
-  // Drashti's Blender lamp, dark only (alpha.28, ui29 P13), once loaded: the drawn lamp first.
-  await expect(player.locator('[data-opening-lamp] [data-art="emblem-opening"] img')).toBeVisible();
+  // No diya since the alpha.28 UI pass (P8; the owner took it out of the bar, the empty places and the welcome): no
+  // Blender lamp and no drawn one, the glow alone.
+  await expect(player.locator('[data-art], img, [data-testid="lit-lamp"]')).toHaveCount(0);
+  await expect(player.locator('[data-opening-glow]')).toHaveCount(1);
   expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
   expect(await player.evaluate((root) => root.textContent)).toBe('');
   await expect
