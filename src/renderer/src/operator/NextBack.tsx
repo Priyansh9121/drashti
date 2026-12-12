@@ -8,6 +8,8 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER, UP_NEXT_DOT } from '../ui/signature';
 import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
+import { nextStarts } from './actions';
+import { useMode } from './mode-store';
 import { NextPicture, useNextCaption } from './NextPreview';
 
 /*
@@ -156,9 +158,13 @@ export function NextBack({
   const help = useWhatIsThis('nextback');
   // Next up (Session 55): a small picture of what Next puts up; black when nothing follows. On the line under Back and
   // Next since alpha.28 (UI P5, the owner's "B, picture below"), 26 px high so that line is no taller than before.
-  // With nothing live and nothing after it, Next starts what the middle shows (actions.ts): Up next says so (the LIVE
-  // column audit's L7), never "Nothing next" beside a Next that acts.
-  const words = next === null ? (!live && (shown || canStart) ? NEXT_STARTS : NOTHING_NEXT) : caption;
+  // With nothing live and nothing after it, Next starts what the middle shows where it can (actions.ts' nextStarts;
+  // Simple Mode: its playlist's row that plays, canStart): Up next says so (the LIVE column audit's L7), never "Nothing
+  // next" beside a Next that acts, nor "Next starts" beside one that does nothing (the UI pass review's #10).
+  const simple = useMode((s) => s.mode === 'simple');
+  const opens = useLibrary((s) => nextStarts(s) !== null);
+  const starts = simple ? canStart : opens || canStart;
+  const words = next === null ? (!live && starts ? NEXT_STARTS : NOTHING_NEXT) : caption;
   // Its picture by what it holds (L8, O3): edged in next's colour (bhagwa, 3:1 on every surface, as the NEXT row's edge)
   // while something is next; dashed and clear while nothing is, so it is not a second black hole beside idle LIVE.
   // The same 26 px either way.
