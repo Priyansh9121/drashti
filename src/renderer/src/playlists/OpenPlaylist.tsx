@@ -1187,7 +1187,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </span>
         ) : (
           <h2
-            className="min-w-24 flex-1 truncate font-display text-base font-bold"
+            // The Layout's title face, but Rekha's own words' face: Montserrat cut "Sabha, 30 Sept 2026" by 3 px in Simple
+            // Mode at 1024 wide (operator-fit.spec.ts, "the middle's header whole"; a28-qa-joined, P0-contract §2c).
+            className="min-w-24 flex-1 truncate font-display text-base font-bold rekha:font-sans"
             data-testid="playlist-title"
             // Simple Mode renames playlists too since Session 56 (its left column has them).
             title={`${node?.name ?? ''} (double-click to rename)`}
