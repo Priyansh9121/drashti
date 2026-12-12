@@ -33,6 +33,21 @@ const goldLine = (a: Appearance) => {
   return `${rgb(line.slice(0, 7)).replace('rgb(', 'rgba(').replace(')', '')}, ${String(alpha)})`;
 };
 
+/**
+ * The header's bottom edge and the layer bar's top edge in Saral, the default Layout, since the alpha.28 UI pass: its
+ * warm lit line (--d-lit, P1's operator/layout-topbar.css), not the look's own line. Read on the joined head (b3-next),
+ * in each Follow base, exactly as appearance-decoration.spec.ts reads Black's and White's.
+ */
+const SARAL_LIT = new Map([
+  ['white', 'oklab(0.40975 0.0791449 0.0828824 / 0.6)'],
+  ['black', 'oklab(0.75005 0.0841047 0.145295 / 0.6)'],
+]);
+const saralLit = (a: Appearance) => {
+  const lit = SARAL_LIT.get(a.id);
+  if (lit === undefined) throw new Error(`no Saral lit line read for ${a.id}`);
+  return lit;
+};
+
 /** Read actual Chromium computed paints, including CSS color-mix serialization. */
 function channels(colour: string): [number, number, number, number] {
   const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
@@ -183,8 +198,8 @@ const depthOf = (a: Appearance, ground: string, sides: { left: string; right: st
   return {
     look: 'depth',
     ground,
-    header: [rgb(a.decoration.header), rgb(a.colours.line)],
-    bar: [rgb(a.zones.bar.panel), rgb(a.zones.bar.line)],
+    header: [rgb(a.decoration.header), saralLit(a)],
+    bar: [rgb(a.zones.bar.panel), saralLit(a)],
     footer: [ground, goldLine(a)],
     left: panel(sides.left),
     middle: panel(rgb(a.zones.middle.panel)),
