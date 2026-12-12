@@ -373,8 +373,7 @@ export function ChatContentsView({
   const [deleting, setDeleting] = useState<ChatRow | null>(null);
   // Remove all chat phones done (O4 NET-10 C): ChatPeople says so while no chat phone is in.
   const [removedAll, setRemovedAll] = useState(false);
-  // The scrollbars' room LIVE's room and the tools' box keep while LIVE stands, kept while they do not scroll, so the
-  // messages are one width either way (Windows, CI's Mac VM: operator/drawer-gutter.ts).
+  // The tools' box's scrollbar's room kept while it does not scroll, so the messages are one width either way (Windows).
   const gutter = useDrawerGutter();
   return (
     <div

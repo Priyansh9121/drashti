@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import {
-  BARS_KEPT_WHILE_STANDING,
   boxLine,
   gutterWhileScrolling,
   keyboardOnly,
@@ -172,9 +171,7 @@ describe('the show’s keys beside the panel (review of pipux10’s panel: a cli
 describe('the panel’s width, the same whether LIVE stands or the whole column scrolls (Windows’ thin scrollbars)', () => {
   it('keeps the drawer’s scrollbar’s room free only while LIVE does not stand in a short window', () => {
     expect(gutterWhileScrolling(true, true, 11)).toBe(0);
-    // Both bars LIVE keeps while it stands: its room's and the drawer's (GA28b, CI's Mac VM: 11 px short with one).
-    expect(BARS_KEPT_WHILE_STANDING).toBe(2);
-    expect(gutterWhileScrolling(false, true, 11)).toBe(22);
+    expect(gutterWhileScrolling(false, true, 11)).toBe(11);
     // A Mac's floating scrollbars take nothing: nothing kept.
     expect(gutterWhileScrolling(false, true, 0)).toBe(0);
   });
