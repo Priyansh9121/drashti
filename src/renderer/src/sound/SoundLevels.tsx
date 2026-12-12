@@ -43,7 +43,16 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
   if (!result.ok) useNotice.setState({ text: result.message });
 }
 
-export function SoundLevels() {
+export function SoundLevels({
+  slim = false,
+}: {
+  /**
+   * Below 700 px tall, one slim row (the UI pass's live column, P4): 2 px over and under its 28 px switches instead of 8,
+   * so Pro Mode's LIVE block has the levels right under Up next at every height and the cued video's Go stays in sight
+   * at CI's 1024 × 645 (operator/App.tsx).
+   */
+  slim?: boolean;
+} = {}) {
   const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
   // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
   // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
@@ -54,7 +63,10 @@ export function SoundLevels() {
       role="group"
       aria-label="Sound levels"
       // Its top and bottom give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
-      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0"
+      className={cx(
+        'space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0',
+        slim && '[@media(max-height:699px)]:pt-0.5 [@media(max-height:699px)]:pb-0.5',
+      )}
       data-testid="sound-levels"
       data-live-give="levels-top levels-bottom"
     >
