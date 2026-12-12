@@ -329,13 +329,16 @@ for (const withClip of [false, true])
     const first = await launchApp();
     await operatorReady(await operatorPage(first.app));
     await first.app.close();
+    // Held from its start by the window's own warm-up, kept drawn (a test switch: a Mac's LIVE picture always warms up),
+    // so it is there and waiting however late the test first looks; and on any computer the window underneath never
+    // opens here. Either way it waits at its hand-off until its limit.
     const { app } = await relaunchApp(first.userData, {
       DRASHTI_TEST_OPENING: '1',
+      DRASHTI_TEST_HOLD_WARM_UP: '1',
       ...(withClip ? { DRASHTI_TEST_OPENING_PHOTO: photoWithClip() } : {}),
     });
     try {
       const win = await operatorPage(app);
-      // The window underneath never opens here, so it waits at its hand-off until its limit.
       await win.evaluate(() => {
         const root = document.documentElement;
         const keepClosed = () => root.removeAttribute('data-opened');
