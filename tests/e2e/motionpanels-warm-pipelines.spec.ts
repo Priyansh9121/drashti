@@ -503,7 +503,7 @@ for (const cold of [false, true]) {
         border.inert = true;
         border.setAttribute('aria-hidden', 'true');
         border.className =
-          'w-full rounded-md border text-left transition-colors border-transparent bg-panel-3';
+          'd-row w-full rounded-md border text-left transition-colors border-transparent bg-(--state-fill,var(--color-panel-3))';
         Object.assign(border.style, {
           position: 'fixed',
           left: '32px',
@@ -533,7 +533,7 @@ for (const cold of [false, true]) {
         await border.evaluate((element, operation) => {
           if (operation === 'whole-border')
             element.className =
-              'w-full rounded-md border text-left transition-colors border-second/70 bg-panel-3';
+              'd-row w-full rounded-md border text-left transition-colors border-second/70 bg-(--state-fill,var(--color-panel-3))';
           if (operation === 'repaint-border')
             element.style.borderColor = 'color-mix(in oklab, var(--color-second) 69%, transparent)';
           if (operation === 'half-border') {

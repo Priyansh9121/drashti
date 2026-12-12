@@ -3,6 +3,17 @@ import { cx } from './cx';
 import type { Icon } from './icons';
 import { Pencil, Trash2 } from './icons';
 
+/** Shown with its row's group under the mouse (Tailwind's `group`). */
+const UNDER_ITS_ROW = 'group-hover:visible';
+
+/**
+ * Shown with an open playlist's card under the mouse, or itself: never with the deck's slides under it (alpha.28 UI
+ * pass, audit middle J2: pointing at any slide of a deck not chosen showed the deck's trash at its name row, often
+ * scrolled out of view). The card is its group's button (data-testid="playlist-item"); the trash is the group's span.
+ */
+export const CARD_UNDER_MOUSE =
+  'group-has-[>[data-testid=playlist-item]:hover]:visible group-has-[>span:hover]:visible';
+
 /*
  * Buttons at the end of a row (Session 26a: "nothing has a visible delete").
  * They show on the chosen row (where they are Tab stops, so the keyboard
@@ -24,6 +35,7 @@ export function RowAction({
   danger = false,
   underMouse = true,
   menu = false,
+  shownWith = UNDER_ITS_ROW,
 }: {
   icon: Icon;
   label: string;
@@ -39,6 +51,11 @@ export function RowAction({
   underMouse?: boolean;
   /** It opens a menu (a row's ⋯): said so to a screen reader. */
   menu?: boolean;
+  /**
+   * What under the mouse shows it, as classes: the row's whole group (the default), or, where the group holds more
+   * than the row (a deck's card and its slides), only the row itself: CARD_UNDER_MOUSE.
+   */
+  shownWith?: string;
 }) {
   return (
     // The place goes on a span of its own: IconButton's tooltip wraps the button in one that is in the flow. Kept to
@@ -60,7 +77,7 @@ export function RowAction({
         className={cx(
           'text-muted focus-visible:visible',
           danger ? 'hover:text-danger-fg' : 'hover:text-fg',
-          chosen ? 'visible' : underMouse ? 'invisible group-hover:visible' : 'invisible',
+          chosen ? 'visible' : underMouse ? cx('invisible', shownWith) : 'invisible',
         )}
         onClick={(e) => {
           // The row's own click (choose, open) must not run too.
@@ -82,6 +99,7 @@ export function RowDelete({
   onDelete,
   className,
   underMouse = true,
+  shownWith,
 }: {
   /** "Delete “Sunday Sabha”", or "Remove “…” from the playlist". */
   label: string;
@@ -90,6 +108,8 @@ export function RowDelete({
   className?: string;
   /** As RowAction's. */
   underMouse?: boolean;
+  /** As RowAction's. */
+  shownWith?: string;
 }) {
   return (
     <RowAction
@@ -101,6 +121,7 @@ export function RowDelete({
       testId="row-delete"
       danger
       underMouse={underMouse}
+      shownWith={shownWith}
     />
   );
 }

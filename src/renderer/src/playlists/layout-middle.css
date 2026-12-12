@@ -1,0 +1,126 @@
+/*
+ * The middle column in each Layout (alpha.28 UI pass, P3): the open playlist's cards and a deck's slide rows, and the
+ * library's chosen presentation's slide rows (operator/Middle.tsx), in Saral, Ek and Rekha (P0-contract.md; the art
+ * direction's table, ART-DIRECTION.md §2). Every colour is one of P0's --d-* tokens or the look's own, so all 84 looks
+ * take it.
+ *
+ * Cards and slide rows are show controls: one click puts them up. So their answers are colour only and at once (R5):
+ * the field, the rail and the lit edge are there in the frame the pointer arrives, never drawn over time, never moved
+ * or scaled, and P0's d-row (which draws rails over time) is never on them. Rails and edges here are inset shadows on
+ * the row itself: flat, with no blur, no gradient and no layer (the Performance check), and nothing in the list moves.
+ * The LIVE row, the NEXT row and a live card keep their own signals: nothing here is drawn on them.
+ * Forced colours (Windows' contrast themes) keep the system's own paint and rowClass's frames
+ * (ui/list-row-forced-colors.css): none of this applies there.
+ */
+@media not (forced-colors: active) {
+  /* ---------- every Layout ---------- */
+
+  /* Pointed at: the warm field, the pointed-at rail at the leading edge, the lit top edge and the control's field edge
+     (Sutra's rows: the field mixed to 55 %). */
+  @media (hover: hover) {
+    :root[data-layout]
+      [data-zone='middle']
+      :is(
+        [data-testid='playlist-item']:not([aria-current='true'], [data-live], [data-last-seconds]),
+        [data-testid='slide-thumb']:not([aria-current], [data-next])
+      ):hover {
+      background-color: var(--d-hover, var(--state-hover, var(--color-panel-2)));
+      box-shadow:
+        inset var(--rail-hover, 2px) 0 0 var(--d-rail-hover, var(--color-field)),
+        inset 0 1px 0 var(--d-lit, transparent),
+        inset 0 0 0 1px color-mix(in oklab, var(--color-field) 55%, transparent);
+    }
+  }
+
+  /* The chosen card (what the middle shows): the chosen rail in the look's second colour, there at once (a show
+     control's state changes with the show, so never drawn over time). Never on a live card: its red edge says "now". */
+  :root[data-layout]
+    [data-zone='middle']
+    [data-testid='playlist-item'][aria-current='true']:not([data-live]) {
+    box-shadow: inset var(--rail, 4px) 0 0 var(--d-rail, var(--color-second));
+  }
+  @media (hover: hover) {
+    :root[data-layout]
+      [data-zone='middle']
+      [data-testid='playlist-item'][aria-current='true']:not([data-live]):hover {
+      box-shadow:
+        inset var(--rail, 4px) 0 0 var(--d-rail, var(--color-second)),
+        inset 0 1px 0 var(--d-lit, transparent);
+    }
+  }
+
+  /* Pressed: a step deeper, colour only and at once (the sink never reaches a show control: R4). */
+  :root[data-layout]
+    [data-zone='middle']
+    :is(
+      [data-testid='playlist-item']:not([data-live], [data-last-seconds]),
+      [data-testid='slide-thumb']:not([aria-current])
+    ):active {
+    background-color: var(--d-press, var(--state-press, var(--color-panel-3)));
+  }
+
+  /* ---------- Ek: open and friendly ---------- */
+
+  /* A stronger warm field on rows and cards. */
+  @media (hover: hover) {
+    :root[data-layout='ek']
+      [data-zone='middle']
+      :is(
+        [data-testid='playlist-item']:not([aria-current='true'], [data-live], [data-last-seconds]),
+        [data-testid='slide-thumb']:not([aria-current], [data-next])
+      ):hover {
+      background-color: var(--d-hover-strong, var(--d-hover, var(--state-hover, var(--color-panel-2))));
+    }
+  }
+
+  /* The middle as a card on the ground, and the dividers at rest: P2's operator/layout-left.css (all three Ek cards). */
+  /*
+   * What paints inside that card stops at its corners (ART-DIRECTION.md §3, P3's check): the playlist's and a
+   * presentation's panel, and the top strip on it, take the card's large corners, so none paints square over them.
+   */
+  :root[data-layout='ek'][data-window-look]
+    [data-zone='middle']
+    :is([data-testid='centre-playlist'], [data-testid='slide-grid']) {
+    border-radius: var(--radius-lg);
+  }
+
+  /* ---------- Rekha: crisp and ruled ---------- */
+
+  /* Slide rows square, ruled by a 1 px line under each (never on LIVE or NEXT, whose edges are their signals). */
+  :root[data-layout='rekha'] [data-zone='middle'] [data-testid='slide-thumb'] {
+    border-radius: 0;
+  }
+  :root[data-layout='rekha']
+    [data-zone='middle']
+    [data-testid='slide-thumb']:not([aria-current], [data-next]) {
+    box-shadow: inset 0 -1px 0 var(--color-line);
+  }
+  /* Pointed at: the bracket in the look's second colour (never live red: red means now) and a strong rule under. */
+  @media (hover: hover) {
+    :root[data-layout='rekha']
+      [data-zone='middle']
+      :is(
+        [data-testid='playlist-item']:not([aria-current='true'], [data-live], [data-last-seconds]),
+        [data-testid='slide-thumb']:not([aria-current], [data-next])
+      ):hover {
+      box-shadow:
+        inset var(--rail-hover, 3px) 0 0 var(--d-rail-hover, var(--color-second)),
+        inset 0 -1px 0 var(--color-line-strong);
+    }
+    :root[data-layout='rekha']
+      [data-zone='middle']
+      [data-testid='playlist-item'][aria-current='true']:not([data-live]):hover {
+      box-shadow:
+        inset var(--rail, 3px) 0 0 var(--d-rail, var(--color-second)),
+        inset 0 -1px 0 var(--color-line-strong);
+    }
+  }
+}
+
+/*
+ * The slides of a deck in the Thumbnail grid: no nesting indent (their pictures fill their tiles), so the group's colour
+ * bar spans its tile as before (audit middle M5).
+ */
+[data-playlist-layout='grid'] [data-testid='slide-rows'] {
+  --slide-indent: 0px;
+}

@@ -38,6 +38,7 @@ import { wordsContrast, WORDS_CONTRAST_AIM, WORDS_CONTRAST_MIN } from '../../../
 import { LANG_NAMES } from '../../../shared/themes';
 import { boxLines } from '../../../shared/tracks';
 import { Button, IconButton } from '../ui/Button';
+import { SectionTitle } from '../ui/Panel';
 import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
 import { AlignCenter, AlignLeft, AlignRight, CopyPlus, Trash2 } from '../ui/icons';
@@ -74,7 +75,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (
     <section className="space-y-2 border-b border-line px-3 py-3" aria-label={title} data-testid={testId}>
-      <h3 className="text-2xs font-bold tracking-wider text-heading uppercase">{title}</h3>
+      <SectionTitle>{title}</SectionTitle>
       {children}
     </section>
   );
@@ -153,7 +154,7 @@ function Choice<T extends string>({
           icon={o.icon}
           label={o.label}
           size="sm"
-          variant={value === o.value ? 'secondary' : 'ghost'}
+          variant="ghost"
           aria-pressed={value === o.value}
           onClick={() => {
             onChange(o.value);
@@ -215,9 +216,10 @@ export function Inspector({ className }: { className?: string } = {}) {
       <ObjectsPane slide={slide} />
       {selected.length === 0 ? (
         <>
-          <p className="px-3 pt-3 text-xs text-faint">
-            Choose something on the slide to change it, or add a text box, a shape, a picture or a video from
-            Insert along the top.
+          {/* Readable: muted, not the quietest words (audit middle C3); Insert named as its tab is. */}
+          <p className="px-3 pt-3 text-xs text-muted">
+            Choose something on the slide to change it, or add a text box, a shape, a picture or a video from{' '}
+            <strong className="font-semibold text-fg">Insert</strong> along the top.
           </p>
           {doc.master?.id === slide.id ? (
             <p className="p-3 text-sm text-muted">

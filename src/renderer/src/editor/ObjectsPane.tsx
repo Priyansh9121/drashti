@@ -1,8 +1,12 @@
 import type { EditSlide } from '../../../shared/slide-edit';
+import { cx } from '../ui/cx';
 import { Button } from '../ui/Button';
+import { EyeOff, Type } from '../ui/icons';
+import { SectionTitle } from '../ui/Panel';
 import { commit, select, startEditing, useEditor } from './editor-store';
 import { elementName } from './objects';
 import { arrange, canMoveInOrder, mapElements } from './ops';
+import { addTextBox } from './Ribbon';
 import { finishTextEditing } from './TextBoxEditor';
 
 export function ObjectsPane({ slide }: { slide: EditSlide }) {
@@ -34,9 +38,15 @@ export function ObjectsPane({ slide }: { slide: EditSlide }) {
       data-testid="editor-objects"
       className="space-y-2 border-b border-line px-3 py-3"
     >
-      <h3 className="text-2xs font-bold tracking-wider text-heading uppercase">Objects</h3>
+      <SectionTitle>Objects</SectionTitle>
       {elements.length === 0 ? (
-        <p className="text-xs text-muted">No objects on this slide.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs text-muted">No objects on this slide.</p>
+          {/* Insert's own Text box (audit middle C3). */}
+          <Button size="sm" icon={Type} data-testid="objects-add-text" onClick={addTextBox}>
+            Text box
+          </Button>
+        </div>
       ) : (
         <>
           {/* Room for a row's focus ring (4 px out) inside the list's scroll (alpha.27, ui-editor12: a row's ring and
@@ -60,11 +70,13 @@ export function ObjectsPane({ slide }: { slide: EditSlide }) {
                   >
                     <Button
                       size="sm"
-                      variant={selected.has(el.id) ? 'strong' : 'ghost'}
+                      variant="ghost"
+                      // Hidden on the slide: a mark and the quietest words, never italics (audit middle E11).
+                      icon={el.hidden ? EyeOff : undefined}
                       aria-pressed={selected.has(el.id)}
                       title={name}
                       data-testid="object-select"
-                      className="min-w-0 flex-1 justify-start"
+                      className={cx('min-w-0 flex-1 justify-start', el.hidden && 'text-faint')}
                       onClick={() => {
                         finishTextEditing();
                         select([el.id], { expandGroups: false });

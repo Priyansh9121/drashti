@@ -195,7 +195,8 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       aria-label={`Slides of ${doc.name}`}
       aria-busy={stale ? 'true' : undefined}
       inert={stale}
-      className="flex min-h-0 flex-1 flex-col bg-panel transition-opacity"
+      // The stale dim is a state: it switches at once, as the show controls and pictures it holds do (audit middle M9).
+      className="flex min-h-0 flex-1 flex-col bg-panel"
       data-testid="slide-grid"
       data-playlist-layout={layout.layout}
       style={{ ...layout.style, ...(stale ? { opacity: 0.4 } : {}) }}
@@ -207,7 +208,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       >
         {/* Its name gives way down to 6rem, ending in "…" (alpha.24, middlehelp, as the open playlist's does): from
             10rem, with the ? beside it, the presentation's menu (⋯) had gone to a second row in CI's 1024 × 645. */}
-        <h2 className="min-w-24 flex-[1_1_6rem] text-base font-bold">
+        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold">
           <Truncate text={doc.name} />
         </h2>
         {help.button}
@@ -264,7 +265,25 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       {/* Its words shrink and scroll in a short place (Session 51). */}
       {rows.length === 0 ? (
         <CentredPlace>
-          <EmptyState icon={Presentation} title="No slides yet">
+          <EmptyState
+            icon={Presentation}
+            title="No slides yet"
+            // Edit slides at hand, as in the strip above (audit middle C2).
+            action={
+              editable ? (
+                <Button
+                  size="sm"
+                  icon={SquarePen}
+                  data-testid="empty-edit-slides"
+                  onClick={() =>
+                    void openSlideEditor(doc.id, doc.name, liveHere ? liveSlideId : focusSlideId)
+                  }
+                >
+                  Edit slides
+                </Button>
+              ) : undefined
+            }
+          >
             Use Edit slides to make its slides.
           </EmptyState>
         </CentredPlace>

@@ -1,0 +1,128 @@
+/*
+ * The slide editor's window in every look (alpha.28 UI pass, P3; audit middle E5–E7, E11, E12, 2-H). Only the editor's
+ * own window loads this (editor/window/main.tsx).
+ *
+ * That window loads no look-depth.css, so its controls had no state of their own past bg-panel-2 and bg-panel-3. In
+ * White and its eight colour combos those are the panel's own colour, so a ghost tool (most of the ribbon) changed only
+ * its words on hover, and a chosen slide's caption had no fill. Here the window gets the same three states the
+ * operator's Depth draws (styles/look-depth.css, the light and dark formulas): hover, press and a chosen fill, each a
+ * mix of the look's own colours, so all 84 looks have them. Forced colours (Windows' contrast themes) keep the
+ * system's own paint: none of this applies there.
+ */
+@media not (forced-colors: active) {
+  :root {
+    --state-fill: var(--color-panel-3);
+    --state-hover: color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3));
+    --state-press: color-mix(in srgb, var(--color-panel-3) 60%, var(--color-panel));
+  }
+  :root[data-base='light'] {
+    --state-fill: color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3));
+    --state-hover: color-mix(in srgb, var(--color-fg) 6%, var(--color-panel-2));
+    --state-press: color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2));
+  }
+
+  /*
+   * A ghost or secondary tool pointed at: the hover fill (E7), never only its words' colour. The Layout's own hover
+   * fill where the Layout draws one (--d-hover, P0), else Depth's. The press is P0's, on every [data-variant].
+   */
+  @media (hover: hover) {
+    :is([data-variant='ghost'], [data-variant='secondary'], [data-variant='strong']):not(
+        [data-show-control],
+        :disabled
+      ):hover {
+      background-color: var(--d-hover, var(--state-hover));
+    }
+  }
+
+  /*
+   * A tool that is on (Bold, an alignment, Match case, Hide slide, a PDF tool, a chosen object or table cell) is drawn
+   * one way (E6): the chosen fill with the look's second colour as its edge, and the words in the words' own colour.
+   * The accent stays the focus ring's alone (M7).
+   */
+  [data-variant]:not([data-show-control])[aria-pressed='true'] {
+    border-color: var(--color-second);
+    background-color: var(--state-fill);
+    color: var(--color-fg);
+  }
+
+  /* The current slide's caption in the slide list (E5): on the chosen fill, its number in the words' colour. */
+  [data-testid='editor-slide-thumb'][aria-current='true'] [data-slide-caption] {
+    background-color: var(--state-fill);
+    color: var(--color-fg);
+  }
+}
+
+/*
+ * The current slide's rail (E5, Sutra's chosen rail): 4 px of the look's second colour along the thumbnail's leading
+ * edge, a plain rectangle (no radius, blur or gradient: the Performance check), on the list item, not the button.
+ * Forced colours draw the system's own edge instead.
+ */
+[data-editor-slide] {
+  position: relative;
+}
+[data-editor-slide][data-current]::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: -6px;
+  width: var(--rail, 4px);
+  background-color: var(--color-second);
+  pointer-events: none;
+}
+[data-editor-slide][data-current][data-across]::before {
+  top: -6px;
+  bottom: auto;
+  left: 4px;
+  right: 4px;
+  width: auto;
+  height: var(--rail, 4px);
+}
+/*
+ * Forced colours: the system's own highlight, kept, as the one drop line keeps it (ui/drop-line.css). The rail is drawn
+ * by its background alone, so it is taken out of the system's colouring (a Windows review's ask: Chromium's emulation
+ * kept the author's Highlight, but the rail need not rest on that).
+ */
+@media (forced-colors: active) {
+  [data-editor-slide][data-current]::before {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
+/*
+ * The canvas's handles (E12, 2-H). Each takes a bigger place to grab (6 screen pixels round it, transparent, with the
+ * same picture), and fills with the selection colour when pointed at. The rotate handle shows a closed hand while it
+ * turns; the canvas holds the pointer as it turns, so the canvas shows it too.
+ */
+[data-editor-handle] {
+  background-color: #ffffff;
+}
+[data-editor-handle]::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6 * var(--handle-px, 1px));
+}
+[data-editor-handle='rotate'] {
+  cursor: grab;
+}
+[data-editor-handle='rotate']:active,
+[data-testid='editor-canvas']:has([data-editor-handle='rotate']:active) {
+  cursor: grabbing;
+}
+@media (hover: hover) {
+  [data-editor-handle]:hover {
+    background-color: var(--color-selection);
+  }
+  /* Grown a fifth (transform only), never in Off or reduced motion: there the fill alone says it. */
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-interface-motion='off']) [data-editor-handle]:hover {
+      transform: scale(1.2);
+    }
+  }
+}
+:root[data-opened][data-chip='yes'] [data-editor-handle] {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out);
+}

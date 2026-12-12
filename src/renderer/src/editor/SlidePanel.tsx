@@ -17,6 +17,7 @@ import { GROUP_COLOURS } from '../../../shared/group-colors';
 import { useLibrary, useMedia } from '../library/library-store';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 import { Button } from '../ui/Button';
+import { SectionTitle } from '../ui/Panel';
 import { cx } from '../ui/cx';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/Field';
@@ -61,7 +62,7 @@ const COLOUR_NAMES = {
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (
     <section className="space-y-2 border-b border-line px-3 py-3" aria-label={title} data-testid={testId}>
-      <h3 className="text-2xs font-bold tracking-wider text-heading uppercase">{title}</h3>
+      <SectionTitle>{title}</SectionTitle>
       {children}
     </section>
   );
