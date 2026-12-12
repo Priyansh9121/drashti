@@ -294,6 +294,28 @@ describe('AppearanceService', () => {
     expect(kept(dir)).toMatchObject({ choice: 'follow', motion: 'lively', moving: true, layout: 'rekha' });
   });
 
+  it('a test may start in a Layout (DRASHTI_E2E_LAYOUT, never packaged: switches.ts): drawn from the start, nothing kept; a name it does not know is none', () => {
+    const dir = fresh();
+    const service = new AppearanceService({ userData: dir, say: () => undefined, layoutIn: 'rekha' });
+    expect(service.now().layout).toBe('rekha');
+    expect(service.view().layout).toBe('rekha');
+    // Never kept by itself: the next start without it is the file's own (Saral, a new one's).
+    expect(new AppearanceService({ userData: dir, say: () => undefined }).now().layout).toBe('saral');
+    // Over a Layout the file keeps: this start draws the test's, the next the file's again.
+    const chosen = fresh();
+    expect(new AppearanceService({ userData: chosen, say: () => undefined }).setLayout('ek')).toBe(true);
+    expect(
+      new AppearanceService({ userData: chosen, say: () => undefined, layoutIn: 'saral' }).now().layout,
+    ).toBe('saral');
+    expect(new AppearanceService({ userData: chosen, say: () => undefined }).now().layout).toBe('ek');
+    // A name it does not know, or none, changes nothing.
+    for (const other of ['bouncy', 'Rekha', '', ' ek'])
+      expect(
+        new AppearanceService({ userData: chosen, say: () => undefined, layoutIn: other }).now().layout,
+        other,
+      ).toBe('ek');
+  });
+
   it('a file from before the Layout reads as Saral; a Layout it does not know reads as Saral, and the rest of the file is kept', () => {
     const before = fresh();
     writeFileSync(
