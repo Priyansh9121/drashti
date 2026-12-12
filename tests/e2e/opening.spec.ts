@@ -1423,10 +1423,14 @@ test('the same covered start while the hall’s screens are still getting ready:
   if (!record) throw new Error('The motion probe kept no record.');
   const photoStates = record.states['opening-photo'] ?? [];
   // Covered, its photo is not prepared (its sound made in a window on screen, P10); once on screen, at once, never after
-  // the screens (the owner, 11 Dec ~23:54).
+  // the screens (the owner, 11 Dec ~23:54). Only a Mac waits for a covered window to be seen (openingWaitsToBeSeen:
+  // a Mac never counts it as shown, P10); Windows counts it as shown, so its plan is a start on screen and its photo is
+  // up from its first frame, as any start's since e7c8fc478 (rehearsal 2's Windows Black job, 12 Dec: "1,full").
   const cameIn = photoStates.findIndex((s) => s.startsWith('1,'));
   const wentStill = photoStates.indexOf('1,still');
-  expect(photoStates[0], 'it came with no photo while covered, moving').toBe('0,full');
+  if (process.platform === 'win32')
+    expect(photoStates[0], 'it came with its photo, moving: on screen from its start').toBe('1,full');
+  else expect(photoStates[0], 'it came with no photo while covered, moving').toBe('0,full');
   expect(photoStates[cameIn], 'its photo came in once on screen, moving, before the screens’ limit').toBe(
     '1,full',
   );
