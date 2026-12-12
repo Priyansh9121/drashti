@@ -249,6 +249,49 @@ async function expectLaidOut(win: Page, what: string) {
         for (const other of boxes.slice(i + 1)) {
           const a = one.r;
           const b = other.r;
+          // One inside the other is one thing drawn, not two overlapping: the name "Drashti" is its heading's button,
+          // the way back to Today (alpha.28 UI pass, P8's 860882227). Which holds which is the page's own nesting, never
+          // where they are drawn. The inner must sit whole inside its holder, and lie over nothing else the holder
+          // draws: its other elements, and its words (a Range over each text node, words straight in the holder too).
+          const nest = one.el.contains(other.el)
+            ? { outer: one, inner: other }
+            : other.el.contains(one.el)
+              ? { outer: other, inner: one }
+              : null;
+          if (nest) {
+            const { outer, inner } = nest;
+            const o = outer.r;
+            const n = inner.r;
+            if (
+              n.left < o.left - 0.5 ||
+              n.top < o.top - 0.5 ||
+              n.right > o.right + 0.5 ||
+              n.bottom > o.bottom + 0.5
+            )
+              out.push(`${name(inner.el)} sticks out of ${name(outer.el)}`);
+            const walk = document.createTreeWalker(outer.el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              // The inner itself, what it holds, and what holds it inside the holder are it, not beside it.
+              if (node.contains(inner.el) || inner.el.contains(node)) continue;
+              const words = (node.textContent ?? '').trim();
+              let drawn: DOMRect[] = [];
+              if (node instanceof Element) drawn = [node.getBoundingClientRect()];
+              else if (words !== '') {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                drawn = [...range.getClientRects()];
+              }
+              for (const c of drawn)
+                if (
+                  Math.min(n.right, c.right) - Math.max(n.left, c.left) > 1 &&
+                  Math.min(n.bottom, c.bottom) - Math.max(n.top, c.top) > 1
+                )
+                  out.push(
+                    `${name(inner.el)} overlaps ${node instanceof Element ? name(node) : `“${words.slice(0, 40)}”`} in ${name(outer.el)}`,
+                  );
+            }
+            continue;
+          }
           const overlap =
             Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
             Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
