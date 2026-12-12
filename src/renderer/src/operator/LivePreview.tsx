@@ -65,6 +65,11 @@ function useLowerThirdShort(state: EngineState | null): { shown: number; total: 
   return total > LOWER_THIRD_MAX_LINES ? { shown: LOWER_THIRD_MAX_LINES, total } : null;
 }
 
+/** The LIVE word (the LIVE audit's L10) and its dot (red stubs: the classes as they are). */
+export const LIVE_WORD = 'relative flex-1 text-2xs font-bold tracking-wider text-muted uppercase';
+export const liveWordClass = (lit: boolean): string => cx(LIVE_WORD, lit && '');
+export const liveDotClass = (lit: boolean): string => cx(lit && '');
+
 /**
  * `bars`: the time bar for what plays under the picture (Session 54), as Simple Mode has it. Pro Mode draws it under
  * Next and Back instead (operator/App.tsx), so they never move when something starts playing (Session 54's review).

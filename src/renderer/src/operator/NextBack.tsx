@@ -77,6 +77,13 @@ export const NEXT_CENTRED =
 /** Up next's words with nothing to put up (alpha.28 UI P5, Direction A's empty state: what to do, not only what is). */
 export const NOTHING_NEXT = 'Nothing next · Choose a row';
 
+/** Up next's words where Next starts what the middle shows, nothing live and nothing after it (the LIVE audit's L7). */
+export const NEXT_STARTS = 'Next starts what is open';
+
+/** Why Back and Oops cannot act (the LIVE audit's L12): their titles while disabled. */
+export const BACK_IDLE = 'Nothing is live';
+export const OOPS_IDLE = 'Nothing to put back yet';
+
 /**
  * Oops (the owner's idea B): what was on the screens before the last change comes back, one step a press (F9). Beside
  * the LIVE word since alpha.28 (UI P5, Direction A), 24 px high as the ? there, so that line never grows; its icon and
