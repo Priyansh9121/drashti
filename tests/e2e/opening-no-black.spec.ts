@@ -69,13 +69,81 @@ function lightOfColour(hex: string): number {
   return Math.max(...[0, 2, 4].map((i) => Number.parseInt(digits.slice(i, i + 2), 16)));
 }
 
+/** What the operator window's page noted of the opening as it played (watchSettle), kept after it has gone. */
+interface OpeningSeen {
+  /** When it started going into the window (ms since 1970): the last start its fade had. */
+  openingSettleAt?: number;
+  /** Its cover was there and visible (as toBeVisible reads it). */
+  openingCover?: boolean;
+  /** It was still (`data-opening-motion` "still"). */
+  openingStill?: boolean;
+}
+
+/** The page noted this (watchSettle), however late the test looks: the opening may have gone by then. */
+async function noted(
+  win: Page,
+  key: 'openingCover' | 'openingStill',
+  message: string,
+  timeout?: number,
+): Promise<void> {
+  await expect
+    .poll(() => win.evaluate((k) => (globalThis as OpeningSeen)[k] ?? null, key), { message, timeout })
+    .not.toBeNull();
+}
+
+/**
+ * In the operator window's page from its first moments (watchOperatorWindow puts it there): when the opening starts
+ * going into the window (ms since 1970), its whole's fade (OPENING_TIMES.fadeOut) from when its two seconds began, on
+ * the page's clock. Read again at every look and as the fade ends, the last one kept: a fade held at its hand-off (or
+ * with its timing kept there while it holds) starts again from there once let go, and the opening cancels its parts as
+ * it goes. Kept on the page after the opening has gone, so a look that comes late still reads it (integ's m68b, 13 Dec:
+ * under load the first look came after the opening had gone).
+ */
+function watchSettle(fadeStart: number): void {
+  const g = globalThis as OpeningSeen;
+  const followed = new WeakSet<Animation>();
+  const read = (fade: Animation) => {
+    const start = fade.startTime;
+    if (typeof start === 'number') g.openingSettleAt = performance.timeOrigin + start + fadeStart;
+  };
+  let came = false;
+  const until = performance.now() + 120_000;
+  const look = () => {
+    const root = document.querySelector('[data-testid="opening"]');
+    const fade = root?.getAnimations().find((a) => (a.effect?.getTiming().delay ?? 0) === fadeStart);
+    if (fade) {
+      if (!followed.has(fade)) {
+        followed.add(fade);
+        fade.addEventListener('finish', () => {
+          read(fade);
+        });
+      }
+      read(fade);
+    }
+    const cover = document.querySelector('[data-testid="opening-start"]');
+    if (cover && !g.openingCover) {
+      const box = cover.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && getComputedStyle(cover).visibility !== 'hidden')
+        g.openingCover = true;
+    }
+    if (root) {
+      came = true;
+      if (root.getAttribute('data-opening-motion') === 'still') g.openingStill = true;
+    } else if (came || performance.now() > until) return;
+    setTimeout(look, 50);
+  };
+  look();
+}
+
 /**
  * From the operator window's making: its colour then, and each frame it draws from its page's first moments (a frame
  * subscription before dom-ready gets nothing: warm-up.spec.ts), read small. Asked as soon as Drashti has started, long
  * before its first window is made; a window made already is said (null colour) and fails the test.
  */
 async function watchOperatorWindow(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ app: electronApp, BrowserWindow }, blueOver) => {
+  const settle = `(${watchSettle.toString()})(${String(OPENING_TIMES.fadeOut.start)})`;
+  const watching = [PHOTO_BLUE, settle] as const;
+  await app.evaluate(({ app: electronApp, BrowserWindow }, [blueOver, settle]) => {
     const g = globalThis as FrameGlobals;
     const frames: FrameRead[] = [];
     g.openingFrames = frames;
@@ -86,6 +154,8 @@ async function watchOperatorWindow(app: ElectronApplication): Promise<void> {
       w.webContents.once('dom-ready', () => {
         if (!w.webContents.getURL().includes('/index.html') || g.openingFramesStop) return;
         if (g.openingWindowColour === undefined) g.openingWindowColour = w.getBackgroundColor();
+        // When it starts going into the window, followed in its page from here (watchSettle).
+        void w.webContents.executeJavaScript(settle).catch(() => undefined);
         if (w.isVisible()) g.openingShownAt = Date.now();
         else
           w.once('show', () => {
@@ -118,24 +188,18 @@ async function watchOperatorWindow(app: ElectronApplication): Promise<void> {
         };
       });
     });
-  }, PHOTO_BLUE);
+  }, watching);
 }
 
 /**
- * When the opening starts going into the window (ms since 1970): its whole's fade (OPENING_TIMES.fadeOut), from when
- * its two seconds began, on the page's clock.
+ * When the opening started going into the window (ms since 1970), as its page followed it from its first moments
+ * (watchSettle): read once it has gone, so the last start its fade had.
  */
 async function settleAt(win: Page): Promise<number> {
-  const at = await win.waitForFunction(
-    (fadeStart) => {
-      const root = document.querySelector('[data-testid="opening"]');
-      const fade = root?.getAnimations().find((a) => (a.effect?.getTiming().delay ?? 0) === fadeStart);
-      const start = fade?.startTime;
-      return typeof start === 'number' ? performance.timeOrigin + start + fadeStart : null;
-    },
-    OPENING_TIMES.fadeOut.start,
-    { timeout: 30_000, polling: 50 },
-  );
+  const at = await win.waitForFunction(() => (globalThis as OpeningSeen).openingSettleAt ?? null, undefined, {
+    timeout: 30_000,
+    polling: 50,
+  });
   return Number(await at.jsonValue());
 }
 
@@ -160,9 +224,11 @@ async function startInLook(look: 'white' | 'black', still = false): Promise<{ ap
 
 async function expectNoBlack(app: ElectronApplication, base: 'light' | 'dark'): Promise<void> {
   const win = await operatorPage(app);
-  await expect(win.getByTestId('opening-start')).toBeVisible({ timeout: 15_000 });
-  const settle = await settleAt(win);
+  // Its cover came, and when it started going into the window, each from its page's own note (watchSettle): under load
+  // a look can come after the opening has gone (integ's m68b, 13 Dec). Read once it has gone: its fade's last start.
+  await noted(win, 'openingCover', 'its cover, visible', 15_000);
   await expect(win.getByTestId('opening-start')).toHaveCount(0, { timeout: 20_000 });
+  const settle = await settleAt(win);
   const seen = await app.evaluate(() => {
     const g = globalThis as FrameGlobals;
     g.openingFramesStop?.();
@@ -214,7 +280,8 @@ test('Black with Interface motion Off: still, and still no black frame', async (
   const { app } = await startInLook('black', true);
   try {
     const win = await operatorPage(app);
-    await expect(win.getByTestId('opening')).toHaveAttribute('data-opening-motion', 'still');
+    // Still, from its page's note (watchSettle), as its cover is.
+    await noted(win, 'openingStill', 'still');
     await expectNoBlack(app, 'dark');
   } finally {
     await app.close();
@@ -226,7 +293,7 @@ test('the photo is up within 300 ms of the operator window showing, never waitin
   const { app } = await startInLook('white');
   try {
     const win = await operatorPage(app);
-    await expect(win.getByTestId('opening-start')).toBeVisible({ timeout: 15_000 });
+    await noted(win, 'openingCover', 'its cover, visible', 15_000);
     await expect(win.getByTestId('opening-start')).toHaveCount(0, { timeout: 30_000 });
     const seen = await app.evaluate(() => {
       const g = globalThis as FrameGlobals;
