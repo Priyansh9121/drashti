@@ -481,6 +481,62 @@ test('the studio previews a Max template with its Blender light, from the app’
   studio.on('console', (message) => {
     if (/Content Security Policy/iu.test(message.text())) blocked.push(message.text());
   });
+  interface Round {
+    view: string;
+    shown: string[];
+    missed: string[];
+  }
+  interface LightNotes {
+    ltLightLoaded: number[];
+    ltLightRounds: Round[];
+  }
+  // A clip is there only while its lower third is up: a hovered tile plays once (about 2 seconds) and rests on a still
+  // without its light, and the studio's preview draws fresh clips each round. So each light clip in the preview is
+  // noted as it loads, and the check reads what loaded, not what is there when it looks (GA28, CI Mac: -Infinity).
+  await studio.evaluate(() => {
+    const notes = globalThis as unknown as LightNotes;
+    notes.ltLightLoaded = [];
+    notes.ltLightRounds = [];
+    document.addEventListener(
+      'loadeddata',
+      (event) => {
+        const video = event.target;
+        if (
+          video instanceof HTMLVideoElement &&
+          video.matches('[data-testid="lower-third-preview"] video[data-lt-light-clip]')
+        )
+          notes.ltLightLoaded.push(video.readyState);
+      },
+      true,
+    );
+    // Each round's light (its own three clips) as it plays, for the report: each clip shown, or missed (its Pro
+    // flare drawn instead, max-light.ts).
+    const roundOf = new WeakMap<Element, Round>();
+    const look = () => {
+      for (const video of Array.from(
+        document.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]'),
+      )) {
+        const box = video.parentElement;
+        if (!box) continue;
+        let round = roundOf.get(box);
+        if (!round) {
+          round = {
+            view: video.closest('[data-template-preview]') ? 'tile' : 'preview',
+            shown: [],
+            missed: [],
+          };
+          roundOf.set(box, round);
+          notes.ltLightRounds.push(round);
+        }
+        const clip = video.dataset['ltLightClip'] ?? '';
+        if (video.dataset['ltLightMissed'] && !round.missed.includes(clip)) round.missed.push(clip);
+        if (video.style.opacity !== '0' && video.readyState >= 2 && !round.shown.includes(clip))
+          round.shown.push(clip);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await studio.getByTestId('studio-templates').click();
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
   await picker.getByRole('button', { name: 'Max', exact: true }).click();
@@ -489,13 +545,36 @@ test('the studio previews a Max template with its Blender light, from the app’
   await expect(tile.locator('[data-template-preview]')).toHaveAttribute('data-preview-playing', 'true');
   const clips = tile.locator('video[data-lt-light-clip]');
   // A computer without a graphics chip plays its Pro version: no clips, nothing to load.
-  if ((await clips.count()) > 0) {
-    await expect(clips).toHaveCount(3);
-    await expect
-      .poll(() =>
-        clips.evaluateAll((videos) => Math.max(...videos.map((v) => (v as HTMLVideoElement).readyState))),
-      )
-      .toBeGreaterThanOrEqual(2);
+  const lit = (await clips.count()) > 0;
+  if (lit) await expect(clips).toHaveCount(3);
+  // Chosen, it plays round and round in the studio's preview, its light loaded from the app's own files.
+  await tile.click();
+  await expect(picker).toHaveCount(0);
+  try {
+    if (lit) {
+      await expect(
+        studio.getByTestId('lower-third-preview').locator('video[data-lt-light-clip]'),
+      ).toHaveCount(3);
+      await expect
+        .poll(() =>
+          studio.evaluate(() => Math.max(-1, ...(globalThis as unknown as LightNotes).ltLightLoaded)),
+        )
+        .toBeGreaterThanOrEqual(2);
+    }
+  } finally {
+    // Report only, passed or not (the lead, GA28): how each round's light went, for the owner.
+    const rounds: Round[] = await studio
+      .evaluate(() => (globalThis as unknown as LightNotes).ltLightRounds.map((r) => ({ ...r })))
+      .catch(() => []);
+    const tell = (view: string) => {
+      const mine = rounds.filter((r) => r.view === view);
+      const clip = (name: string) =>
+        `${name} ${String(mine.filter((r) => r.shown.includes(name)).length)} shown, ${String(mine.filter((r) => r.missed.includes(name)).length)} missed`;
+      return `${view} ${String(mine.length)} round(s): ${['in', 'loop', 'out'].map(clip).join('; ')}`;
+    };
+    const description = `${lit ? 'light clips' : 'no light clips (its Pro version)'} | ${tell('tile')} | ${tell('preview')}`;
+    test.info().annotations.push({ type: 'max-light', description });
+    console.log(`MAX_LIGHT ${description}`);
   }
   expect(blocked).toEqual([]);
   await app.close();
