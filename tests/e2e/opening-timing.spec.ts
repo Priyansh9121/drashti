@@ -1,9 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OPENING_DEFAULT_PHOTO_URL, OPENING_MS, OPENING_START_HOLD_MS } from '../../src/shared/opening';
+import {
+  OPENING_DEFAULT_PHOTO_URL,
+  OPENING_MS,
+  OPENING_START_HOLD_MS,
+  OPENING_TIMES,
+} from '../../src/shared/opening';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { logLines } from './log-lines';
+import { PLACEHOLDER_OPENING_PHOTO, writePlaceholderOpeningPhoto } from './opening-photo';
+import { testFfmpeg } from './stream-helpers';
 
 type TimingGlobals = typeof globalThis & {
   openingDecode?: { previewVisible: boolean | null; readyAt: number | null };
@@ -32,6 +41,25 @@ type TimingGlobals = typeof globalThis & {
     /** It began going into the window before it was let go (read at every frame until then). */
     handedEarly: boolean;
   };
+  /** The page too busy to draw across the opening's hand-off while it held (the test below), and every frame after. */
+  openingBusy?: {
+    /** How far into its two seconds it was as the page went busy (ms), whether it held then, and for how long. */
+    busyAt: number | null;
+    heldAtBusy: boolean | null;
+    busyFor: number;
+    /** Frames drawn while it held after the busy page. */
+    heldFramesAfter: number;
+    /** A frame while it held with the whole going into the window (its own opacity under 1). */
+    handedWhileHeld: boolean;
+    /** It went from the window while it still held. */
+    goneWhileHeld: boolean;
+    /** It went into the window once let go. */
+    handedAfterRelease: boolean;
+  };
+  /** What any of the opening's animations changed, at every frame (the reduced-motion hold test below). */
+  openingChanged?: string[];
+  /** Whether its push-in clip played at any frame then. */
+  openingClipPlayed?: boolean;
 };
 
 /** A frame of the operator window as Drashti starts: its own GPU warm-up drawing, and the opening there and moving. */
@@ -48,6 +76,12 @@ interface WarmFrame {
  * 600 ms after it and the two seconds.
  */
 const PHOTO_LATE_MS = 30_000;
+
+/**
+ * How late the main process answers for the photo in the held tests (ms): long after the test first looks, well before
+ * the window's limit, so the opening starts moving while the test watches and waits at its hand-off.
+ */
+const PHOTO_DUE_MS = 5_000;
 
 /** The operator window's own GPU warm-up (its LIVE picture's, render/WarmUp.tsx), while it draws. */
 const LIVE_WARM_UP = '[data-testid="live-preview"] [data-warm-up]';
@@ -184,6 +218,195 @@ test('as Drashti starts, the opening moves over its photo at once, and goes into
     await app.close();
   }
 });
+
+test('held, a page too busy to draw across its hand-off never lets it begin going into the window, nor end, until it is let go', async () => {
+  // Rehearsal 2 (CI 48971904992), Mac part 3, both tries: the test above saw it going into the window while it held,
+  // and the warm-up's test saw a frame of it going in while the window warmed. It moved during its hold and a frame
+  // stopped it at its hand-off (e7c8fc478), so a page busy across that point (CI's Mac: its GPU pipelines, 100-600 ms
+  // at a time) let the whole's fade begin, on the compositor, before that frame, and a page busy longer let it end.
+  test.setTimeout(120_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  // Its photo answered PHOTO_DUE_MS late (a test switch, from the start), so it starts moving only then, however late
+  // the test first looks; held from its start by the window's own warm-up, kept drawn (a Mac's LIVE picture always warms
+  // up), and on any computer by the window underneath never opening here: it waits at its hand-off until its limit.
+  const { app } = await relaunchApp(first.userData, {
+    DRASHTI_TEST_OPENING: '1',
+    DRASHTI_TEST_HOLD_WARM_UP: '1',
+    DRASHTI_TEST_MEDIA_DELAY_MS: String(PHOTO_DUE_MS),
+  });
+  try {
+    const win = await operatorPage(app);
+    await win.evaluate(
+      ({ fadeStart, busy }) => {
+        const probe: NonNullable<TimingGlobals['openingBusy']> = {
+          busyAt: null,
+          heldAtBusy: null,
+          busyFor: 0,
+          heldFramesAfter: 0,
+          handedWhileHeld: false,
+          goneWhileHeld: false,
+          handedAfterRelease: false,
+        };
+        (globalThis as TimingGlobals).openingBusy = probe;
+        const root = document.documentElement;
+        const keepClosed = () => root.removeAttribute('data-opened');
+        new MutationObserver(keepClosed).observe(root, {
+          attributes: true,
+          attributeFilter: ['data-opened'],
+        });
+        keepClosed();
+        let wasHeld = false;
+        let frames = 0;
+        const look = () => {
+          frames += 1;
+          const player = root.querySelector<HTMLElement>('[data-testid="opening"]');
+          const held = player?.getAttribute('data-opening-held') === 'true';
+          const handing = player !== null && Number(getComputedStyle(player).opacity) < 1;
+          if (player === null && wasHeld) probe.goneWhileHeld = true;
+          if (held) {
+            if (handing) probe.handedWhileHeld = true;
+            if (probe.busyAt !== null) probe.heldFramesAfter += 1;
+          } else if (handing) probe.handedAfterRelease = true;
+          wasHeld = held;
+          // Busy across its hand-off once, from a frame shortly before it, for longer than the fade itself.
+          const fade = player?.getAnimations().find((a) => (a.effect?.getTiming().delay ?? 0) === fadeStart);
+          const at = fade?.currentTime;
+          if (
+            probe.busyAt === null &&
+            typeof at === 'number' &&
+            at >= fadeStart - 250 &&
+            at < fadeStart - 50
+          ) {
+            probe.busyAt = at;
+            probe.heldAtBusy = held;
+            const from = performance.now();
+            while (performance.now() - from < busy) {
+              // The page too busy to draw.
+            }
+            probe.busyFor = performance.now() - from;
+          }
+          if (frames < 6000) requestAnimationFrame(look);
+        };
+        look();
+      },
+      { fadeStart: OPENING_TIMES.fadeOut.start, busy: OPENING_TIMES.fadeOut.length * 2 },
+    );
+    const cover = win.getByTestId('opening-start');
+    await expect(cover).toBeVisible({ timeout: 15_000 });
+    // It ends by itself, at its limit.
+    await expect(cover).toHaveCount(0, { timeout: OPENING_START_HOLD_MS + 10_000 });
+    const probe = await win.evaluate(() => (globalThis as TimingGlobals).openingBusy);
+    if (!probe) throw new Error('Its frames were not read.');
+    expect(probe.busyAt, 'the page went busy shortly before its hand-off').not.toBeNull();
+    expect(probe.heldAtBusy, 'it held then').toBe(true);
+    expect(probe.busyFor, 'busy for longer than the whole’s fade').toBeGreaterThanOrEqual(
+      OPENING_TIMES.fadeOut.length * 2,
+    );
+    expect(probe.heldFramesAfter, 'it went on holding after the busy page').toBeGreaterThan(0);
+    expect(probe.handedWhileHeld, 'it never began going into the window while it held').toBe(false);
+    expect(probe.goneWhileHeld, 'it never went while it held').toBe(false);
+    expect(probe.handedAfterRelease, 'it went into the window once let go').toBe(true);
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * A test's own default photo with a push-in clip beside it, as opening.spec.ts's (the placeholder photo, and a short
+ * clip of its size made by the bundled FFmpeg). Never Drashti's own photo or clip.
+ */
+function photoWithClip(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-opening-motion-'));
+  const photo = writePlaceholderOpeningPhoto(join(dir, 'placeholder.png'));
+  const ffmpeg = testFfmpeg();
+  if (!ffmpeg) throw new Error('The test clip needs the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).');
+  const { width, height } = PLACEHOLDER_OPENING_PHOTO;
+  execFileSync(ffmpeg, [
+    ...['-v', 'error', '-y', '-f', 'lavfi'],
+    ...['-i', `testsrc2=size=${String(width)}x${String(height)}:rate=30:duration=2`],
+    ...['-c:v', 'libvpx-vp9', '-b:v', '200k', '-an', join(dir, 'default-motion.webm')],
+  ]);
+  return photo;
+}
+
+for (const withClip of [false, true])
+  test(`held at its hand-off, the computer asking for reduced motion: once let go, nothing in it moves, only its fade (${withClip ? 'its push-in clip' : 'its photo'})`, async () => {
+    // Rehearsal 2 (CI 48971904992), Mac part 3: opening :763's reduced-motion start saw a transform in it, once. Reduced
+    // motion cancels its zoom and its glow's bloom, and stops its push-in on its first frame; the frame that lets go of
+    // its hand-off played every part again, those two too, from their start, and its push-in.
+    test.setTimeout(120_000);
+    const first = await launchApp();
+    await operatorReady(await operatorPage(first.app));
+    await first.app.close();
+    // As the busy page's test: its photo answered PHOTO_DUE_MS late, held from its start by the window's own warm-up,
+    // and by the window underneath never opening here.
+    const { app } = await relaunchApp(first.userData, {
+      DRASHTI_TEST_OPENING: '1',
+      DRASHTI_TEST_HOLD_WARM_UP: '1',
+      DRASHTI_TEST_MEDIA_DELAY_MS: String(PHOTO_DUE_MS),
+      ...(withClip ? { DRASHTI_TEST_OPENING_PHOTO: photoWithClip() } : {}),
+    });
+    try {
+      const win = await operatorPage(app);
+      await win.evaluate(() => {
+        const root = document.documentElement;
+        const keepClosed = () => root.removeAttribute('data-opened');
+        new MutationObserver(keepClosed).observe(root, {
+          attributes: true,
+          attributeFilter: ['data-opened'],
+        });
+        keepClosed();
+      });
+      const player = win.getByTestId('opening');
+      await expect(player).toHaveAttribute('data-opening-motion', 'full', { timeout: 15_000 });
+      await expect(player).toHaveAttribute('data-opening-path', withClip ? 'motion' : 'zoom', {
+        timeout: 15_000,
+      });
+      await expect
+        .poll(
+          () =>
+            player.evaluate((root, fadeStart) => {
+              const fade = root.getAnimations().find((a) => (a.effect?.getTiming().delay ?? 0) === fadeStart);
+              return fade?.playState === 'paused' && fade.currentTime === fadeStart;
+            }, OPENING_TIMES.fadeOut.start),
+          { message: 'it waits at its hand-off', timeout: 15_000 },
+        )
+        .toBe(true);
+      await win.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(player).toHaveAttribute('data-opening-motion', 'still');
+      // From here until it has gone, at every frame: what any of its animations change.
+      await win.evaluate(() => {
+        const changed = new Set<string>();
+        const look = () => {
+          const opening = document.querySelector('[data-testid="opening"]');
+          if (!opening) return;
+          const clip = opening.querySelector<HTMLVideoElement>('video[data-opening-clip]');
+          if (clip && !clip.paused) (globalThis as TimingGlobals).openingClipPlayed = true;
+          for (const animation of opening.getAnimations({ subtree: true }))
+            for (const frame of (animation.effect as KeyframeEffect).getKeyframes())
+              for (const key of Object.keys(frame))
+                if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) changed.add(key);
+          (globalThis as TimingGlobals).openingChanged = [...changed];
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      // It ends by itself, at its limit.
+      await expect(win.getByTestId('opening-start')).toHaveCount(0, {
+        timeout: OPENING_START_HOLD_MS + 10_000,
+      });
+      const { changed, clipPlayed } = await win.evaluate(() => ({
+        changed: (globalThis as TimingGlobals).openingChanged ?? [],
+        clipPlayed: (globalThis as TimingGlobals).openingClipPlayed ?? false,
+      }));
+      expect(changed, 'what changed in it, let go with reduced motion: its fade alone').toEqual(['opacity']);
+      expect(clipPlayed, 'its push-in stayed on its first frame').toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
 
 test('startup releases the cover at its cap and lights the lamp if the photo still cannot decode', async () => {
   const first = await launchApp();
