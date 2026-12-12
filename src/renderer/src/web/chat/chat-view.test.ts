@@ -205,10 +205,10 @@ describe('the chat’s wait, problem and empty day, each said as what it is (alp
   const place = (chat: ChatPhoneView | null, problem: string | null) =>
     renderToStaticMarkup(createElement(ChatPlace, { chat, problem, me: ME, clock }));
 
-  it('a chat that could not be read says why once, as a warning announced at once, never in the words of a wait', () => {
+  it('a chat that could not be read says why once, as a warning that never interrupts (a status), never in the words of a wait', () => {
     const html = place(null, 'Placeholder refusal.');
     expect(html).toMatch(
-      /<div[^>]*role="alert"[^>]*data-testid="chat-read-problem"[^>]*>.*Placeholder refusal\./su,
+      /<div[^>]*role="status"[^>]*data-testid="chat-read-problem"[^>]*>.*Placeholder refusal\./su,
     );
     expect(html).not.toContain('Reading the chat…');
     // Once: the text box's line leaves the read's problem to the messages' place, and says a send's.
