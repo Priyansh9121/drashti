@@ -2,7 +2,7 @@ import type { EditSlide } from '../../../shared/slide-edit';
 import { cx } from '../ui/cx';
 import { Button } from '../ui/Button';
 import { EyeOff, Type } from '../ui/icons';
-import { SectionTitle } from '../ui/Panel';
+import { SectionTitle } from '../ui/SectionTitle';
 import { commit, select, startEditing, useEditor } from './editor-store';
 import { elementName } from './objects';
 import { arrange, canMoveInOrder, mapElements } from './ops';

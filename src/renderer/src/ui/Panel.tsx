@@ -39,20 +39,9 @@ const TOOL_STRIP = 'flex min-h-8 shrink-0 items-center gap-1 py-0.5 pr-3 pl-2';
 const STRIP_TOGGLE =
   'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 tracking-wider text-muted uppercase transition-colors hover:bg-(--d-hover) hover:text-fg';
 
-/** A small heading over a part of a panel, in the appearance's heading colour (Session 42). */
-export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <h3
-      // Named in its own words, never the capitals it is drawn in (lead 2's item 38).
-      aria-label={typeof children === 'string' ? children : undefined}
-      // Each Layout draws its section titles its own way (styles/layouts.css), by this hook alone.
-      data-section-title=""
-      className={cx('text-2xs font-bold tracking-wider text-heading uppercase', className)}
-    >
-      {children}
-    </h3>
-  );
-}
+// A small heading over a part of a panel, in a file of its own so that the slide editor's window draws it without
+// Panel's help (help/WhatIsThis reaches the bridge's manual, which the editor's page has no grant for: page-groups).
+export { SectionTitle } from './SectionTitle';
 
 /** Insides not there to watch (never while opening): nothing arrives, so how they arrived is forgotten at once. */
 const NOTHING_ARRIVING = { getAnimations: () => [] };
