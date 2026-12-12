@@ -145,6 +145,72 @@ const WORDS_AND_SPARKLES =
 const countIn = (player: Locator, selector: string) =>
   player.evaluate((root, within) => root.querySelectorAll(within).length, selector);
 
+/** The opening's going still and its release, noted by the page as they happen (latchOpening). */
+type LatchGlobals = typeof globalThis & {
+  openingLatch?: {
+    /** When it first went still (`data-opening-motion` "still"), ms on the page's clock. */
+    stillAt: number | null;
+    /** When it let go of its hold (`data-opening-held` "false"), and what it held then. */
+    releasedAt: number | null;
+    photosAtRelease: number | null;
+    wordsAndSparklesAtRelease: number | null;
+  };
+};
+
+/**
+ * Note in the page, as they happen, when the opening goes still and when it lets go of its hold, with its photos and
+ * its words and sparkles as it lets go. Once let go it is gone within its 450 ms hand-off, shorter than Playwright's
+ * 500 ms between two looks, so a look from the test can miss it (rehearsal 2's Mac p3, 12 Dec: the screens' test,
+ * both tries: held "true" at 29 looks, then gone). Read with `latched`; as opening-timing's window-limit test
+ * (c21ccef51). Called before it could let go: the screens' warm-up held, it holds at least their two seconds.
+ */
+const latchOpening = (win: Page) =>
+  win.evaluate((wordsAndSparkles) => {
+    const latch: NonNullable<LatchGlobals['openingLatch']> = {
+      stillAt: null,
+      releasedAt: null,
+      photosAtRelease: null,
+      wordsAndSparklesAtRelease: null,
+    };
+    (globalThis as LatchGlobals).openingLatch = latch;
+    const sample = () => {
+      const player = document.querySelector('[data-testid="opening"]');
+      if (!player) return;
+      if (latch.stillAt === null && player.getAttribute('data-opening-motion') === 'still')
+        latch.stillAt = performance.now();
+      if (latch.releasedAt === null && player.getAttribute('data-opening-held') === 'false') {
+        latch.releasedAt = performance.now();
+        latch.photosAtRelease = player.querySelectorAll('[data-opening-photo]').length;
+        latch.wordsAndSparklesAtRelease = player.querySelectorAll(wordsAndSparkles).length;
+        observer.disconnect();
+      }
+    };
+    const observer = new MutationObserver(sample);
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-opening-held', 'data-opening-motion'],
+    });
+    sample();
+  }, WORDS_AND_SPARKLES);
+
+/**
+ * Wait, as long as a look at the attribute would have, until the page has noted this moment (latchOpening), and give
+ * what it noted.
+ */
+async function latched(win: Page, moment: 'stillAt' | 'releasedAt', message: string, timeout?: number) {
+  await expect
+    .poll(() => win.evaluate((m) => (globalThis as LatchGlobals).openingLatch?.[m] ?? null, moment), {
+      message,
+      ...(timeout === undefined ? {} : { timeout }),
+    })
+    .not.toBeNull();
+  const latch = await win.evaluate(() => (globalThis as LatchGlobals).openingLatch);
+  if (!latch) throw new Error('The page noted nothing of the opening.');
+  return latch;
+}
+
 /**
  * Hold the opening where it is (every part paused as soon as they have started), so a test can act while it plays:
  * the two seconds are over sooner than a slow computer readies the window under it.
@@ -514,12 +580,14 @@ test('while the hall’s screens are still getting ready its photo is up at once
     DRASHTI_TEST_MOTION_PROBE: '1',
   });
   const win = await operatorPage(app);
+  await latchOpening(win);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
-  const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'still', { timeout: 10_000 });
-  await expect(player).toHaveAttribute('data-opening-held', 'false');
-  await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
-  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  // Still, then let go, each read from the page's own note (latchOpening): once let go it is gone within its 450 ms
+  // hand-off, before a look could come (rehearsal 2's Mac p3, 12 Dec). Its photo and no words, as it let go.
+  await latched(win, 'stillAt', 'it went still', 10_000);
+  const release = await latched(win, 'releasedAt', 'the opening let go of its hold');
+  expect(release.photosAtRelease, 'its photo as it let go').toBe(1);
+  expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
   // Frame by frame from its start: its photo there from its first frame while the screens warmed (it waited for them
   // before, OP-2: the owner, 11 Dec ~23:54, "coulnt see the photo"), still from the frame their limit came; and its
   // hand-off waited until then.
@@ -1427,16 +1495,20 @@ test('the same covered start while the hall’s screens are still getting ready:
     await setUpScreen(win);
   });
   // The screens' warm-up kept drawn and the motion probe, as in the screens' test above (it starts windowed).
-  const { app, win } = await coveredStart(userData, {
-    DRASHTI_TEST_HOLD_WARM_UP: '1',
-    DRASHTI_TEST_MOTION_PROBE: '1',
-  });
-  // From here, the screens' test's checks, each as there.
-  const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'still', { timeout: 10_000 });
-  await expect(player).toHaveAttribute('data-opening-held', 'false');
-  await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
-  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  // Noted from just before the window is on screen (it holds while covered).
+  const { app, win } = await coveredStart(
+    userData,
+    {
+      DRASHTI_TEST_HOLD_WARM_UP: '1',
+      DRASHTI_TEST_MOTION_PROBE: '1',
+    },
+    latchOpening,
+  );
+  // From here, the screens' test's checks, each as there (read from the page's note).
+  await latched(win, 'stillAt', 'it went still', 10_000);
+  const release = await latched(win, 'releasedAt', 'the opening let go of its hold');
+  expect(release.photosAtRelease, 'its photo as it let go').toBe(1);
+  expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
   const record: ProbeRead | undefined = await win.evaluate(() =>
     window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
   );

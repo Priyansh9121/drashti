@@ -244,7 +244,13 @@ test('startup releases the cover at its cap and lights the lamp if the photo sti
 
     const cover = win.getByTestId('opening-start');
     const player = cover.getByTestId('opening');
-    await expect(player).toHaveAttribute('data-opening-held', 'false');
+    // Its release, read from the probe's latch (above) rather than looked for, as the window's-limit test's (c21ccef51):
+    // a look can miss a moment shorter than Playwright's 500 ms between two (rehearsal 2's Mac p3, 12 Dec).
+    await expect
+      .poll(() => win.evaluate(() => (globalThis as TimingGlobals).openingCap?.releasedAt ?? null), {
+        message: 'the cover let go at its cap',
+      })
+      .not.toBeNull();
     await expect(player.locator('[data-opening-lamp]')).toHaveCount(1);
     const trace = await win.evaluate(() => ({
       probe: (globalThis as TimingGlobals).openingCap,
