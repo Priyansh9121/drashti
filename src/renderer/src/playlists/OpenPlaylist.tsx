@@ -1785,10 +1785,33 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               lineAt !== null ? 'border-accent bg-(--d-hover,var(--state-hover))' : 'border-line-strong',
             )}
           >
-            <EmptyState icon={ListPlus} title="This playlist is empty" compact lamp>
+            <EmptyState
+              icon={ListPlus}
+              title="This playlist is empty"
+              compact
+              lamp
+              // The header's own Add files… and From a Link…, at hand where the eye is (audit middle C1).
+              action={
+                isTemplate ? undefined : (
+                  <span className="flex flex-wrap justify-center gap-2">
+                    <Button
+                      size="sm"
+                      icon={FilePlus}
+                      data-testid="empty-add-files"
+                      onClick={() => void addFilesTo(openId)}
+                    >
+                      Add files…
+                    </Button>
+                    <Button size="sm" icon={Link2} data-testid="empty-from-link" onClick={openLinkDialog}>
+                      From a Link…
+                    </Button>
+                  </span>
+                )
+              }
+            >
               {simple
-                ? 'Drop files here (sounds, videos, pictures, PDFs and PowerPoint or Keynote decks), or use Add files… or From a Link… above.'
-                : 'Drag presentations, pictures, videos or files here, use Add files… or From a Link… above, or choose one in the library and press Add to playlist.'}
+                ? 'Drop files here: sounds, videos, pictures, PDFs, and PowerPoint or Keynote decks.'
+                : 'Drag presentations, pictures, videos or files here, or choose one in the library and press Add to playlist.'}
             </EmptyState>
           </li>
         )}

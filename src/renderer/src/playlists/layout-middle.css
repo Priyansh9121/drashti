@@ -73,38 +73,15 @@
     }
   }
 
+  /* The middle as a card on the ground, and the dividers at rest: P2's operator/layout-left.css (all three Ek cards). */
   /*
-   * The middle as a card on the ground (ART-DIRECTION.md §3): the column paints the ground, and its panel is a ::before
-   * under its content, with the Layout's large corners, no clip and no layer. It starts at the column's start edge and
-   * ends 8 px before its end, inside the 24 px the column keeps empty for the divider (pr-6), so the column, its rows
-   * and every width stay exactly as they are (a28-ui-frame.spec, the column budgets). What the column holds paints no
-   * ground of its own, so the card's corners show at the top strip's ends and at the foot.
+   * What paints inside that card stops at its corners (ART-DIRECTION.md §3, P3's check): the playlist's and a
+   * presentation's panel, and the top strip on it, take the card's large corners, so none paints square over them.
    */
-  :root[data-layout='ek'][data-window-look] [data-testid='column-middle'] {
-    position: relative;
-    isolation: isolate;
-    background-color: var(--d-ground, var(--color-ink));
-  }
-  :root[data-layout='ek'][data-window-look] [data-testid='column-middle']::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0 8px 0 0;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-ink);
-    pointer-events: none;
-  }
-  :root[data-layout='ek'][data-window-look]
-    [data-testid='column-middle']
-    :is([data-testid='centre-playlist'], [data-testid='open-playlist'], [data-testid='slide-grid']) {
-    background-color: transparent;
-  }
-  /* The divider beside it rests in the ground's colour; pointed at or reached by the keyboard it is the accent still. */
   :root[data-layout='ek'][data-window-look]
     [data-zone='middle']
-    + [role='separator']:not(:hover, :focus-visible, :active)
-    > span {
-    background-color: var(--d-ground, var(--color-field));
+    :is([data-testid='centre-playlist'], [data-testid='slide-grid']) {
+    border-radius: var(--radius-lg);
   }
 
   /* ---------- Rekha: crisp and ruled ---------- */

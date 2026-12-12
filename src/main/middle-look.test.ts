@@ -68,9 +68,9 @@ describe('the slides of a presentation not yet open (audit middle M9)', () => {
 describe('the slide editor’s canvas (audit middle E1, E2)', () => {
   const canvas = read('editor/Canvas.tsx');
 
-  it('draws its rulers’ numbers in the look’s faint words, at 11 screen pixels', () => {
+  it('draws its rulers’ numbers in the look’s muted words (4.5:1), at 11 screen pixels', () => {
     expect(canvas).not.toContain('#c8d0e2');
-    expect(canvas.match(/fill="var\(--color-faint\)"/gu)).toHaveLength(2);
+    expect(canvas.match(/fill="var\(--color-muted\)"/gu)).toHaveLength(2);
     expect(canvas.match(/fontSize=\{11 \/ scale\}/gu)).toHaveLength(2);
   });
 

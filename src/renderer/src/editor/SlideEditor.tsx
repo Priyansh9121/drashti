@@ -1077,7 +1077,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   role="status"
                   // A chip in the corner (Session 58, PD-3): at most two lines at 1024 × 645, never a bar across the
                   // slide's top.
-                  className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded-md bg-panel px-2 py-1 text-sm text-muted shadow-overlay"
+                  className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded-sm bg-panel px-2 py-1 text-sm text-muted shadow-overlay"
                 >
                   <span>Preparing…</span> <span>Reading continues when {READ_WHEN}.</span>
                 </div>

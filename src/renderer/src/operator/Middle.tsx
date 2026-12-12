@@ -265,7 +265,25 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       {/* Its words shrink and scroll in a short place (Session 51). */}
       {rows.length === 0 ? (
         <CentredPlace>
-          <EmptyState icon={Presentation} title="No slides yet">
+          <EmptyState
+            icon={Presentation}
+            title="No slides yet"
+            // Edit slides at hand, as in the strip above (audit middle C2).
+            action={
+              editable ? (
+                <Button
+                  size="sm"
+                  icon={SquarePen}
+                  data-testid="empty-edit-slides"
+                  onClick={() =>
+                    void openSlideEditor(doc.id, doc.name, liveHere ? liveSlideId : focusSlideId)
+                  }
+                >
+                  Edit slides
+                </Button>
+              ) : undefined
+            }
+          >
             Use Edit slides to make its slides.
           </EmptyState>
         </CentredPlace>

@@ -1044,7 +1044,7 @@ export function Canvas({
                     key={`x${i}`}
                     x={i * 100}
                     y={-8 / scale}
-                    fill="var(--color-faint)"
+                    fill="var(--color-muted)"
                     fontSize={11 / scale}
                   >
                     {i * 100}
@@ -1056,7 +1056,7 @@ export function Canvas({
                     x={-5 / scale}
                     y={i * 100}
                     textAnchor="end"
-                    fill="var(--color-faint)"
+                    fill="var(--color-muted)"
                     fontSize={11 / scale}
                   >
                     {i * 100}
