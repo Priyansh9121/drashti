@@ -25,7 +25,7 @@ import type { Sending } from './upload-client';
  *   again by itself after the Wi-Fi drops. Drashti says what became of it.
  */
 
-const HEADING = 'text-base font-bold tracking-wider text-muted uppercase';
+const HEADING = 'text-base font-semibold text-(--d-heading)';
 
 const items = (n: number) => `${String(n)} ${n === 1 ? 'item' : 'items'}`;
 

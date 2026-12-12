@@ -5,11 +5,19 @@ import { ClockStyleContext } from '../../render/clock-style';
 import { textLang } from '../../render/lang';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
-import { ArrowDown, MessageCircle, Send, Trash2, X } from '../../ui/icons';
-import { CHAT_NAME_MAX, CHAT_OPERATOR_ID, CHAT_TEXT_MAX, type ChatMessage } from '../../../../shared/chat';
+import { ArrowDown, MessageCircle, MessagesSquare, Send, Trash2, X } from '../../ui/icons';
+import {
+  CHAT_NAME_MAX,
+  CHAT_OPERATOR_ID,
+  CHAT_TEXT_MAX,
+  type ChatMessage,
+  type ChatPhoneView,
+} from '../../../../shared/chat';
 import { BYE_TEXT } from '../../../../shared/network';
 import { Notice } from '../../ui/Notice';
 import { useScrolls } from '../../ui/scrolls';
+import { Loading } from '../../ui/States';
+import { PhoneEmpty } from '../PhoneStates';
 import { useFeed } from '../feed';
 import { Badge } from '../../ui/Badge';
 import { chatInView, deleteChat, dismissBanner, sendChat, setChatName, useChat } from './chat-store';
@@ -200,11 +208,13 @@ export function ChatList({
   clock: ClockStyle | null;
 }) {
   const deleting = useChat((s) => s.deleting !== null);
+  // An empty day (alpha.28 UI pass, audit 6 P7): what is empty and who writes here, with no button (the text box is
+  // right under it).
   if (messages.length === 0)
     return (
-      <p className="py-6 text-center text-base text-muted" data-testid="chat-empty">
-        No messages yet today.
-      </p>
+      <PhoneEmpty icon={MessagesSquare} title="No messages yet today" data-testid="chat-empty">
+        Messages from the operator and the team show here.
+      </PhoneEmpty>
     );
   return (
     <ol className="flex flex-col gap-2" data-testid="chat-list" aria-label="Messages">
@@ -250,7 +260,7 @@ export function ChatNameForm({
         <span className="block text-base font-bold text-fg">Your name in the chat</span>
         <input
           data-testid="chat-name"
-          className="h-14 w-full rounded-lg border border-field bg-panel-2 px-3 text-lg text-fg"
+          className="h-14 w-full rounded-md border border-field bg-panel-2 px-3 text-lg text-fg"
           value={name}
           maxLength={CHAT_NAME_MAX}
           autoComplete="name"
@@ -292,10 +302,40 @@ export function ChatNameForm({
   );
 }
 
+/**
+ * The messages' place (alpha.28 UI pass, audit 6 P3, P4): until the chat is first read, a wait said as a wait (only
+ * after half a second), or the read's problem said as a problem, announced at once (it was drawn in the wait's place,
+ * in its grey); then the day's messages.
+ */
+export function ChatPlace({
+  chat,
+  problem,
+  me,
+  clock,
+}: {
+  chat: ChatPhoneView | null;
+  problem: string | null;
+  me: string | null;
+  clock: ClockStyle | null;
+}) {
+  if (chat !== null) return <ChatList messages={chat.messages} me={me} clock={clock} />;
+  return problem ? (
+    <Notice tone="warning" data-testid="chat-read-problem">
+      {problem}
+    </Notice>
+  ) : (
+    <Loading label="Reading the chat…" className="text-base!" />
+  );
+}
+
+/** The problem said under the text box: until the chat is first read, it is the read's, said in its place instead. */
+export const composerProblem = (s: { chat: ChatPhoneView | null; problem: string | null }): string | null =>
+  s.chat === null ? null : s.problem;
+
 /** The text box, the microphone hint and Send. */
-function Composer() {
+export function Composer() {
   const sending = useChat((s) => s.sending);
-  const problem = useChat((s) => s.problem);
+  const problem = useChat(composerProblem);
   const [text, setText] = useState('');
   const near = text.length > CHAT_TEXT_MAX - 50;
   return (
@@ -323,7 +363,7 @@ function Composer() {
           aria-describedby="chat-mic-hint"
           placeholder="Message"
           // One line to start, growing with the words up to a few lines (where the browser can), as a chat's box does.
-          className="field-sizing-content max-h-32 min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-field bg-panel-2 px-3 py-2.5 text-lg text-fg placeholder:text-faint"
+          className="field-sizing-content max-h-32 min-h-12 min-w-0 flex-1 resize-none rounded-md border border-field bg-panel-2 px-3 py-2.5 text-lg text-fg placeholder:text-faint"
           onChange={(e) => {
             setText(e.target.value);
           }}
@@ -412,7 +452,7 @@ export function ChatPanel({ fill }: { fill: boolean }) {
   if (name === null || renaming)
     return (
       <section className="space-y-3" data-testid="chat" aria-labelledby="chat-title">
-        <h2 id="chat-title" className="text-base font-bold tracking-wider text-muted uppercase">
+        <h2 id="chat-title" className="text-base font-semibold text-(--d-heading)">
           Chat
         </h2>
         <p className="text-base text-fg" data-testid="chat-intro">
@@ -442,7 +482,7 @@ export function ChatPanel({ fill }: { fill: boolean }) {
         </Notice>
       )}
       <div className="flex shrink-0 items-center gap-2">
-        <h2 id="chat-title" className="shrink-0 text-base font-bold tracking-wider text-muted uppercase">
+        <h2 id="chat-title" className="shrink-0 text-base font-semibold text-(--d-heading)">
           Chat
         </h2>
         {/* A long name is cut to fit (the whole of it is in Change name). */}
@@ -478,13 +518,7 @@ export function ChatPanel({ fill }: { fill: boolean }) {
             if (!bottom) setLeftAt(count);
           }}
         >
-          {chat === null ? (
-            <p role="status" className="py-6 text-center text-base text-muted">
-              {problem ?? 'Reading the chat…'}
-            </p>
-          ) : (
-            <ChatList messages={chat.messages} me={me} clock={clock} />
-          )}
+          <ChatPlace chat={chat} problem={problem} me={me} clock={clock} />
         </div>
         {behind && (
           <Button

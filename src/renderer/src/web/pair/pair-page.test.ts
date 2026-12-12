@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as PairPageModule from './PairPage';
 
 /*
  * The pairing page in the UI pass (alpha.28, P7; audit 6 P8, P9, P10, P11), drawn as a phone opens it with no code in
@@ -8,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
  * a problem said with its icon as well as its colour; a pairing done said in the success tone. Placeholder names only.
  */
 
-let page: typeof import('./PairPage');
+let page: typeof PairPageModule;
 
 beforeAll(async () => {
   // The page reads its address once, as it loads (a code from the QR code, or why it was sent back here).

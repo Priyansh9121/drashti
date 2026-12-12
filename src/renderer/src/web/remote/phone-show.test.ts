@@ -9,7 +9,6 @@ import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlist
 import { phoneControls } from './phone-mode';
 import { PlaylistTabView } from './PlaylistTab';
 import { BackNext, ShowColumn, SlidesView, type SlidesShown } from './RemoteApp';
-import { useRemote } from './remote-store';
 
 /*
  * A paired phone's page by the computer's mode, drawn (alpha.23, QA23-PHONE-1; the owner's words: "no video access in
@@ -467,7 +466,7 @@ describe('the remote in the UI pass (alpha.28, P7; audit 6 P1, P2, P5, P6, P12)'
     for (const tab of tabs) {
       const c = classOf(tab);
       expect(c, tab).toMatch(/\bactive:bg-\(--d-press\)/u);
-      expect(c, tab).toMatch(/\bactive:duration-0\b/u);
+      expect(c, tab).toMatch(/\bactive:duration-\(--dur-instant\)/u);
       expect(c, tab).not.toMatch(/\b(translate|scale)-/u);
     }
     const chosen = tabs.find((t) => t.includes('aria-selected="true"')) ?? '';
@@ -481,7 +480,7 @@ describe('the remote in the UI pass (alpha.28, P7; audit 6 P1, P2, P5, P6, P12)'
   });
 
   it('with nothing after this, says “Next” once: the Next row says it, the notes do not again', () => {
-    useRemote.setState({ notesOpen: true });
+    // The notes open, as the first time on a phone (remote-store.ts: open until hidden there).
     const html = show(showing('deck'), null, true);
     expect(has(html, 'remote-notes')).toBe(true);
     expect(has(html, 'remote-next-caption')).toBe(true);
@@ -516,7 +515,6 @@ describe('the remote in the UI pass (alpha.28, P7; audit 6 P1, P2, P5, P6, P12)'
   });
 
   it('names its sections in sentence case, without the capitals’ wide spacing (audit 6 P12)', () => {
-    useRemote.setState({ notesOpen: true });
     for (const html of [show(showing('deck'), null, true), playlistTab()]) {
       const titles = [...html.matchAll(/<h2 [^>]*class="([^"]*)"/gu)].map((m) => m[1] ?? '');
       expect(titles.length).toBeGreaterThan(0);
@@ -525,5 +523,27 @@ describe('the remote in the UI pass (alpha.28, P7; audit 6 P1, P2, P5, P6, P12)'
     const next = /<span class="([^"]*)">Next<\/span>/u.exec(show(showing('deck'), null, true))?.[1] ?? '';
     expect(next).toContain('font-semibold');
     expect(next).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
+  });
+
+  it('names its sections in Saral’s heading colour, the words warmed by the page’s Next colour (P0’s --d-heading)', () => {
+    const label = (html: string, id: string) =>
+      new RegExp(`<h2 id="${id}" class="([^"]*)"`, 'u').exec(html)?.[1] ?? '';
+    const shown = show(showing('deck'), null, true);
+    for (const [html, id] of [
+      [shown, 'live-title'],
+      [shown, 'notes-title'],
+      [playlistTab(), 'playlist-title'],
+    ] as const) {
+      expect(label(html, id), id).toMatch(/(^| )text-\(--d-heading\)( |$)/u);
+      expect(label(html, id), id).not.toMatch(/(^| )text-muted( |$)/u);
+    }
+  });
+
+  it('Start this item puts the item up, so it is a show control: its colour changes at once and a press never sinks it', () => {
+    const html = renderToStaticMarkup(createElement(SlidesView, { ...slidesOf('deck'), live: null }));
+    const start = /<button[^>]*data-testid="remote-start-item"[^>]*>/u.exec(html)?.[0] ?? '';
+    expect(start).not.toBe('');
+    expect(start).toContain('data-show-control=""');
+    expect(start).not.toMatch(/\btransition-/u);
   });
 });

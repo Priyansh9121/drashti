@@ -1,13 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ChatMessage, ChatPhoneView } from '../../../../shared/chat';
-import { useChat } from './chat-store';
 import {
   ChatBannerView,
   ChatList,
   ChatNameForm,
-  ChatPanel,
+  ChatPlace,
+  Composer,
+  composerProblem,
   DeleteOwn,
   KEPT_WORDS,
   MIC_HINT,
@@ -193,35 +194,34 @@ describe('the chat log on the computer, said plainly on the phone (alpha.27, sec
 
 describe('the chat’s wait, problem and empty day, each said as what it is (alpha.28 UI pass, P7; audit 6 P3, P4, P7)', () => {
   /** An empty day as Drashti answers it, for this phone. */
-  const day = (name: string | null): ChatPhoneView => ({
+  const day: ChatPhoneView = {
     day: '2026-11-25',
     messages: [],
     people: [],
-    you: { id: ME, name },
+    you: { id: ME, name: 'Placeholder Me' },
     since: null,
     deleted: [],
-  });
-  const panel = (problem: string | null) => {
-    useChat.setState({ chat: null, me: ME, name: 'Placeholder Me', problem });
-    return renderToStaticMarkup(createElement(ChatPanel, { fill: true }));
   };
-  afterEach(() => {
-    useChat.setState({ chat: null, me: null, name: null, problem: null });
-  });
+  const place = (chat: ChatPhoneView | null, problem: string | null) =>
+    renderToStaticMarkup(createElement(ChatPlace, { chat, problem, me: ME, clock }));
 
   it('a chat that could not be read says why once, as a warning announced at once, never in the words of a wait', () => {
-    const html = panel('Placeholder refusal.');
-    expect(html.match(/Placeholder refusal\./gu)).toHaveLength(1);
+    const html = place(null, 'Placeholder refusal.');
     expect(html).toMatch(
       /<div[^>]*role="alert"[^>]*data-testid="chat-read-problem"[^>]*>.*Placeholder refusal\./su,
     );
     expect(html).not.toContain('Reading the chat…');
+    // Once: the text box's line leaves the read's problem to the messages' place, and says a send's.
+    expect(composerProblem({ chat: null, problem: 'Placeholder refusal.' })).toBeNull();
+    expect(composerProblem({ chat: day, problem: 'Placeholder refusal.' })).toBe('Placeholder refusal.');
   });
 
   it('while it is read, says so only after half a second, in the page’s one way of waiting (ui/States Loading)', () => {
-    const html = panel(null);
+    const html = place(null, null);
     expect(html).toMatch(/role="status"[^>]*><span class="[^"]*\binvisible\b[^"]*">.*Reading the chat…/su);
     expect(html).not.toContain('data-testid="chat-read-problem"');
+    // Read: the day's messages, whatever was wrong before.
+    expect(place(day, 'Placeholder refusal.')).toContain('data-testid="chat-empty"');
   });
 
   it('an empty day is a small card with a quiet icon: what is empty, and who writes here (no button: the text box is right under it)', () => {
@@ -230,26 +230,42 @@ describe('the chat’s wait, problem and empty day, each said as what it is (alp
       /<div data-empty="true"[^>]*data-testid="chat-empty"[^>]*><span aria-hidden="true" data-empty-tile="true"[^>]*><svg/u,
     );
     expect(html).toContain('>No messages yet today<');
+    // What is empty is the card's heading, for a screen reader too (audit 6 E0c).
+    expect(html).toMatch(/<h3 [^>]*>No messages yet today<\/h3>/u);
     expect(html).toContain('>Messages from the operator and the team show here.<');
     expect(html).not.toContain('<button');
   });
 
-  it('names the chat in sentence case, without the capitals’ wide spacing (audit 6 P12)', () => {
-    for (const name of [null, 'Placeholder Me']) {
-      useChat.setState({ chat: day(name), me: ME, name });
-      const html = renderToStaticMarkup(createElement(ChatPanel, { fill: true }));
-      const title = /<h2 id="chat-title" class="([^"]*)"/u.exec(html)?.[1] ?? '';
-      expect(title, String(name)).toContain('font-semibold');
-      expect(title, String(name)).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
-    }
+  it('no phone page names a section in spaced capitals: they shouted louder than the content (audit 6 P12)', () => {
+    const files = import.meta.glob<string>(['../**/*.tsx'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    expect(Object.keys(files)).toEqual(
+      expect.arrayContaining(['./ChatView.tsx', '../remote/RemoteApp.tsx', '../pair/PairPage.tsx']),
+    );
+    const shouting = Object.entries(files).flatMap(([file, code]) =>
+      code
+        .split('\n')
+        .filter((line) => /\buppercase\b/u.test(line) && /\btracking-wider\b/u.test(line))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(shouting).toEqual([]);
+    // Every section's name is in Saral's heading colour (P0's --d-heading), never the quiet muted grey.
+    const quiet = Object.entries(files).flatMap(([file, code]) =>
+      code
+        .split('\n')
+        .filter((line) => /<h2 [^>]*className="[^"]*\bfont-semibold\b/u.test(line))
+        .filter((line) => !line.includes('text-(--d-heading)'))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(quiet).toEqual([]);
   });
 
   it('its text box and the name’s are the phone’s one field shape: the field radius, heights by their job', () => {
-    useChat.setState({ chat: day('Placeholder Me'), me: ME, name: 'Placeholder Me' });
     const box =
-      /<textarea[^>]*class="([^"]*)"/u.exec(
-        renderToStaticMarkup(createElement(ChatPanel, { fill: true })),
-      )?.[1] ?? '';
+      /<textarea[^>]*class="([^"]*)"/u.exec(renderToStaticMarkup(createElement(Composer)))?.[1] ?? '';
     const name =
       /data-testid="chat-name"[^>]*class="([^"]*)"/u.exec(
         renderToStaticMarkup(

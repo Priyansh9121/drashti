@@ -89,7 +89,7 @@ export function Playing() {
   if ((!bg && !sound) || simple) return null;
   return (
     <section className="space-y-2" aria-labelledby="playing-title" data-testid="remote-playing">
-      <h2 id="playing-title" className="text-base font-bold tracking-wider text-muted uppercase">
+      <h2 id="playing-title" className="text-base font-semibold text-(--d-heading)">
         Playing
       </h2>
       {bg && <Row layer="background" skips={bgSkips} marks={bgMarks} />}

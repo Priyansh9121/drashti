@@ -198,6 +198,8 @@ describe('Sabha flow on a phone in the UI pass (alpha.28, P7; audit 6 P3, P4, P6
     const title = /<h2 id="remote-flow-title" class="([^"]*)"/u.exec(section())?.[1] ?? '';
     expect(title).toContain('font-semibold');
     expect(title).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
+    // Saral's heading colour (P0's --d-heading), as the remote's other sections.
+    expect(title).toMatch(/(^| )text-\(--d-heading\)( |$)/u);
   });
 
   it('its read list and page tabs answer a press with a pressed fill, colour only (audit 6 P1)', () => {
