@@ -195,7 +195,7 @@ export function PipDragHandle({
       <div
         data-testid="live-pip-handle"
         title="Drag to move the box; let go near a corner to put it there"
-        className="group absolute cursor-move touch-none"
+        className="group absolute cursor-grab touch-none active:cursor-grabbing"
         style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;

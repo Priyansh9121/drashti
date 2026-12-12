@@ -57,6 +57,7 @@ function CuedFrame({ id, ready }: { id: string; ready: boolean }) {
       ref={ref}
       width={128}
       height={72}
+      role="img"
       aria-label="Cued first frame"
       className="col-start-1 row-span-2 row-start-1 h-10 w-18 shrink-0 rounded-sm bg-black object-contain @max-[28rem]/cue:row-span-1 @max-[28rem]/cue:row-start-1 @max-[28rem]/cue:h-7 @max-[28rem]/cue:w-12"
     />

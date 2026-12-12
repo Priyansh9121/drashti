@@ -135,12 +135,12 @@ function Preview({
     <div
       aria-hidden="true"
       data-a11y-picture=""
-      className="relative aspect-video w-full overflow-hidden rounded-md bg-[#1c1f26] text-white forced-colors:border forced-colors:border-[CanvasText]"
+      className="relative aspect-video w-full overflow-hidden rounded-md bg-black text-white forced-colors:border forced-colors:border-[CanvasText]"
       style={layout ? { background: layout.background } : undefined}
     >
       <span
         className={cx(
-          'absolute inset-0 flex items-center justify-center overflow-hidden px-2 text-center text-xs text-[#c9ccd3]',
+          'absolute inset-0 flex items-center justify-center overflow-hidden px-2 text-center text-xs text-white/80',
           mainLook?.border && 'outline-[1.5px] outline-white/85 outline-solid',
           mainLook?.rounded && 'rounded-[3px]',
         )}
@@ -150,7 +150,7 @@ function Preview({
       </span>
       <span
         className={cx(
-          'absolute flex items-end overflow-hidden bg-[#3b4a63] p-1 text-[10px] leading-tight font-semibold',
+          'absolute flex items-end overflow-hidden bg-[color-mix(in_oklab,var(--color-accent)_35%,black)] p-1 text-[10px] leading-tight font-semibold',
           boxLook.border && 'outline-[1.5px] outline-white/85 outline-solid',
           boxLook.rounded && 'rounded-[3px]',
         )}
@@ -470,11 +470,14 @@ export function PipWindow() {
             (up ? 'Go off takes only the box off: the picture, background and sound stay.' : '')}
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          {/* The ghost buttons' words on the content's edges (the LIVE column audit's L13): their own 8 px padding
+              given back outside them, so Swap's icon starts and More's words end where the cards above do. */}
           <Button
             size="sm"
             variant="ghost"
             icon={ArrowLeftRight}
             instant
+            className="-ml-2"
             data-testid="pip-window-swap"
             disabled={!up || busy}
             title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
@@ -487,6 +490,7 @@ export function PipWindow() {
             size="sm"
             variant="ghost"
             icon={SlidersHorizontal}
+            className="-mr-2"
             data-testid="pip-window-more"
             aria-expanded={more}
             aria-controls={lookId}

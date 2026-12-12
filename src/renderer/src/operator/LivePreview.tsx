@@ -23,7 +23,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { LIVE_CORNERS, LIVE_CORNERS_BOX, liveCornerClass } from '../ui/signature';
 import './live-corners.css';
-import { Eraser, Repeat2, Square, Timer } from '../ui/icons';
+import { AlertTriangle, Eraser, Repeat2, Square, Timer } from '../ui/icons';
 import { dispatch } from './actions';
 import { connectDrawingMode, useDrawingMode } from './drawing-mode';
 import { ZoomablePreview } from './LiveZoom';
@@ -64,6 +64,25 @@ function useLowerThirdShort(state: EngineState | null): { shown: number; total: 
   const total = Math.max(0, ...places.map((languages) => lowerThirdOf(slide, languages).total));
   return total > LOWER_THIRD_MAX_LINES ? { shown: LOWER_THIRD_MAX_LINES, total } : null;
 }
+
+/**
+ * The LIVE word (the LIVE column audit's L10, O2): the column's own label size (12 px; at 11 px it was the column's
+ * smallest word, so the column read the levels first), its words' colour while lit and muted while not, changing in the
+ * same frame as the frame does, never faded. Its red is its dot's (liveDotClass): the frame's red is 3:1, a frame's
+ * colour, not a word's.
+ */
+export const LIVE_WORD = 'relative flex-1 text-xs font-bold tracking-wider uppercase';
+export const liveWordClass = (lit: boolean): string => cx(LIVE_WORD, lit ? 'text-fg' : 'text-muted');
+
+/**
+ * LIVE's dot before its word, as Up next's bhagwa dot is before its own (ui/signature.ts UP_NEXT_DOT): the frame's red
+ * while something is on the screens, its quiet edge while nothing is, in the same frame as the frame and its corners.
+ */
+export const liveDotClass = (lit: boolean): string =>
+  cx(
+    'mr-1.5 inline-block size-1.5 rounded-full align-middle forced-colors:hidden',
+    lit ? 'bg-live-edge' : 'bg-line-strong',
+  );
 
 /**
  * `bars`: the time bar for what plays under the picture (Session 54), as Simple Mode has it. Pro Mode draws it under
@@ -214,10 +233,8 @@ export function LivePreview({
         data-live-give="gap"
       >
         {/* LIVE (Session 26a: it said "On the screens now", with a Next preview under it). */}
-        <h2
-          id="live-preview-title"
-          className="relative flex-1 text-2xs font-bold tracking-wider text-muted uppercase"
-        >
+        <h2 id="live-preview-title" className={liveWordClass(lit)} data-lit={lit ? 'true' : 'false'}>
+          <span aria-hidden="true" data-testid="live-dot" className={liveDotClass(lit)} />
           LIVE
           {/* The Stream panel's primary kept in the GPU's cache, unseen (Session 60, X21: operator/PanelWarmUp.tsx). */}
           {!chipless && <PanelKindKeeper />}
@@ -335,33 +352,27 @@ export function LiveLines() {
         </p>
       )}
       {missingFonts.length > 0 && (
-        <p className="text-xs text-warning-fg" data-testid="live-missing-font">
-          Font not on this computer: {missingFonts.join(', ')}
-        </p>
+        <WarnLine testId="live-missing-font">Font not on this computer: {missingFonts.join(', ')}</WarnLine>
       )}
       {/* The live slide named a video input this computer has none of (Session 51). */}
       {stillMissing && (
-        <p className="text-xs text-warning-fg" data-testid="live-input-missing">
+        <WarnLine testId="live-input-missing">
           Video input not on this computer: “{inputMissing}”. The background stays as it was.
-        </p>
+        </WarnLine>
       )}
       {/* The live slide's background file is missing (Session 52): not found at import, or deleted from the library. */}
       {fileMissing !== null && (
-        <p className="text-xs text-warning-fg" data-testid="live-file-missing">
+        <WarnLine testId="live-file-missing">
           File missing: “{fileMissing}”. The background stays as it was.
-        </p>
+        </WarnLine>
       )}
       {/* The chosen wallpaper's pictures are missing (QA24-WALLBLACK-1): the screens show black with nothing up. */}
-      {wallpaperGone !== null && (
-        <p className="text-xs text-warning-fg" data-testid="live-wallpaper-missing">
-          {wallpaperGone}
-        </p>
-      )}
+      {wallpaperGone !== null && <WarnLine testId="live-wallpaper-missing">{wallpaperGone}</WarnLine>}
       {/* The live slide's sound file is missing (Session 53): nothing went on the audio layer for it. */}
       {soundMissing !== null && (
-        <p className="text-xs text-warning-fg" data-testid="live-sound-missing">
+        <WarnLine testId="live-sound-missing">
           File missing: “{soundMissing}”. The sound stays as it was.
-        </p>
+        </WarnLine>
       )}
       {/* While a screen waits for a video's first frame (the owner's QA23-HALLDROP-1 (a)). */}
       {notOn.flatMap((e) =>
@@ -379,22 +390,32 @@ export function LiveLines() {
       )}
       {notOn.flatMap((e) =>
         e.lines.map((line) => (
-          <p
-            key={`${e.mediaId}@${String(e.startedAt)}:${line}`}
-            className="text-xs text-warning-fg"
-            data-testid="live-not-on-screens"
-          >
+          <WarnLine key={`${e.mediaId}@${String(e.startedAt)}:${line}`} testId="live-not-on-screens">
             {line}
-          </p>
+          </WarnLine>
         )),
       )}
       {lowerThirdShort && (
-        <p className="text-xs text-warning-fg" data-testid="preview-lower-third">
+        <WarnLine testId="preview-lower-third">
           Lower third shows {lowerThirdShort.shown} of {lowerThirdShort.total} lines
-        </p>
+        </WarnLine>
       )}
       {state?.autoAdvance && <TimeLeft count={state.autoAdvance} />}
     </div>
+  );
+}
+
+/**
+ * A line under LIVE that says what the screens do not show as LIVE does (the LIVE column audit's L11): its warning sign
+ * before its words, as the slide's time left has its timer, so it never rests on colour alone. The sign is 13 px in the
+ * line's 16 px, so the line is no taller; its words are as they were.
+ */
+function WarnLine({ testId, children }: { testId: string; children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-warning-fg" data-testid={testId}>
+      <AlertTriangle size={13} aria-hidden="true" className="mt-px shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }
 
@@ -490,7 +511,11 @@ function TimeLeft({ count }: { count: { startedAt: number; durationMs: number } 
         Moves on by itself in <span className="font-bold text-fg tabular-nums">{formatSeconds(seconds)}</span>
       </p>
       <div className="h-1 overflow-hidden rounded-full bg-panel-3" aria-hidden="true">
-        <div className="h-full bg-accent" style={{ width: `${done * 100}%` }} />
+        {/* Drawn by its transform, not its width (the LIVE column audit's L15): four steps a second, no layout. */}
+        <div
+          className="h-full w-full origin-left bg-accent"
+          style={{ transform: `scaleX(${String(done)})` }}
+        />
       </div>
     </div>
   );

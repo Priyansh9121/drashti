@@ -213,7 +213,7 @@ describe('Tab through the time bars', () => {
       /<div class="flex col-start-4 row-start-1 justify-self-end">(?:<[^>]*>)*?<button[^>]*data-testid="video-cc"/,
     );
     expect(html).toContain(
-      'grid h-17 grid-cols-[1.75rem_4.5rem_2rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_1.75rem]',
+      'grid h-17 grid-cols-[1.75rem_5.25rem_2rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_1.75rem]',
     );
   });
 });
