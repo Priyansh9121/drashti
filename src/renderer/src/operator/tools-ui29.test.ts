@@ -378,3 +378,20 @@ describe('TL8–TL13', () => {
     expect(source('operator/MessageLook.tsx')).toContain('cursor-grab active:cursor-grabbing');
   });
 });
+
+/** The Layouts' drawing of the tools, as text (tools/layout-tools.css). */
+const layoutTools = Object.values(
+  import.meta.glob<string>('../tools/layout-tools.css', { query: '?raw', import: 'default', eager: true }),
+)[0];
+
+describe('a panel’s heading in the appearance’s heading colour (GA28, appearance-decoration.spec.ts)', () => {
+  it('every panel’s own heading (a panel’s, a nested one’s, a group’s) carries its own hook beside the section title’s', () => {
+    const panel = source('ui/Panel.tsx');
+    expect(panel.match(/data-section-title="" {0,1}\n?\s*data-panel-heading=""/gu)?.length).toBe(3);
+  });
+  it('Saral, the default Layout, draws it in the appearance’s heading colour, never its section titles’ mix', () => {
+    expect(layoutTools).toMatch(
+      /:root\[data-layout='saral'\] \[data-panel-heading\]\[data-section-title\] \{\s*color: var\(--color-heading\);\s*\}/u,
+    );
+  });
+});

@@ -35,11 +35,18 @@ async function inAShow(win: Page) {
 }
 
 /**
- * A panel's heading (a group's heading is in the words' own colour): the right column's first, Stage screen's, the one
- * measured at 9ed5d00 (then the window's first; alpha.23's Sabha flow heading at the top of the left column now comes
- * before it in the window, so it is looked for where it is).
+ * A panel's heading: the right column's first, the one measured at 9ed5d00 (then the window's first; alpha.23's Sabha
+ * flow heading at the top of the left column now comes before it in the window, so it is looked for where it is).
+ * Stage screen's until alpha.28; Audio's since (below), in the same heading colour.
  */
 const PANEL_HEADING = '[data-testid="column-right"] section > header > :is(h2, h3).text-2xs';
+/**
+ * Its words since alpha.28 (UI pass P5, re-pinned exactly as read on the joined head, b3 e84c6de16): Audio's group
+ * heading, above Stage screen's, was bigger and in the words' own colour, so this passed over it; it is now drawn as
+ * every panel's heading (ui29 audit TL3), in the appearance's heading colour, so it is the first. Its colour is pinned
+ * as before: Saral leaves a panel's heading in the appearance's (tools/layout-tools.css).
+ */
+const FIRST_PANEL_HEADING = 'Audio';
 /**
  * The Sabha flow's heading (alpha.23), in its own space since alpha.27 (flowspace27): drawn as the library's heading
  * is, in the measured heading colour.
@@ -323,7 +330,8 @@ test('Black draws exactly as at 9ed5d00, in Signature 3’s maroon-black since a
   const now = await fingerprint(win);
   console.info(`Black: ${JSON.stringify(now)}`);
   const black = AT_9ED5D00['black'] as Record<string, unknown>;
-  expect(now).toEqual(black);
+  // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
+  expect(now).toEqual({ ...black, headingText: FIRST_PANEL_HEADING });
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -387,7 +395,8 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
     ],
     heading: [rgb(c.muted)],
     under: was['under'],
-    headingText: 'Stage screen',
+    // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
+    headingText: FIRST_PANEL_HEADING,
   });
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
