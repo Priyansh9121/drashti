@@ -54,6 +54,79 @@ for (const size of [
  * block now gives 2 px of the empty room at its top (LIVE_GIVE_PX), and only where that alone lets it stand: at 1024 ×
  * 701 too, nowhere else checked here, Pro Mode's 1024 × 700 neither, so the look is the same at every other size.
  */
+/*
+ * What LIVE gives, by the spec's OWN copy of its rules (LiveColumn.tsx: givesRoom, spacingGive, remainderGive), from
+ * what is measured at each size: never the product's own figure. Its pins were measured with this Mac's overlay
+ * scrollbars, and the spec still proves them there (pinned). Where scrollbars take room (rehearsal 2, CI's Mac VM: 11
+ * px classic ones), the live column's kept gutter (LiveColumn.tsx: in both layouts, so LIVE is as wide standing or
+ * scrolling) makes LIVE's 16:9 picture that much narrower and about 6 px shorter, so there is less to give: CI's Mac
+ * read Simple Mode's top up 0 at 1024 × 700 and 18 px given at 1400 × 700, which the copy gives there too.
+ */
+/** LIVE's block as it gives nothing: its height as LIVE judges it (whole pixels) and to the fraction of one. */
+interface HeldBlock {
+  readonly offset: number;
+  readonly rect: number;
+}
+/** The room under LIVE's block as it gives nothing, as LIVE measures it at this size (LiveColumn.tsx choose). */
+interface LiveRoom {
+  /** In whole pixels: the column's, less the notices' place and the block's. */
+  readonly left: number;
+  /** To the fraction of a pixel (the remainder's measure). */
+  readonly exact: number;
+  /** The live column's kept gutter (px): 0 with overlay scrollbars. */
+  readonly gutter: number;
+  /** Whether the block has the gap under Back and Next that a remainder comes out of. */
+  readonly remainder: boolean;
+}
+function heldBlock(win: Page): Promise<HeldBlock> {
+  return win
+    .getByTestId('live-still')
+    .evaluate((b: HTMLElement) => ({ offset: b.offsetHeight, rect: b.getBoundingClientRect().height }));
+}
+async function liveRoom(win: Page, held: HeldBlock): Promise<LiveRoom> {
+  const room = await win.getByTestId('live-column').evaluate((c, b) => {
+    const foot = c.querySelector<HTMLElement>('[data-testid="notice-place"]');
+    const scroll = c.querySelector<HTMLElement>('[data-testid="live-scroll"]');
+    const still = c.querySelector('[data-testid="live-still"]');
+    if (!foot || !scroll || !still) return null;
+    return {
+      left: c.clientHeight - foot.offsetHeight - b.offset,
+      exact: c.getBoundingClientRect().height - foot.getBoundingClientRect().height - b.rect,
+      gutter: scroll.offsetWidth - scroll.clientWidth,
+      remainder: still.querySelector('[data-live-remainder]') !== null,
+    };
+  }, held);
+  if (!room) throw new Error('no live column to measure');
+  return room;
+}
+/**
+ * What LIVE gives with `room` under its block (px): its top up 2 where that is all that is short of the 140 its rest
+ * keeps; else, where the window is not compact (700 px tall and up), exactly what is short, 28 at most, of its empty
+ * spacing; at that cap's edge, what is left under a pixel (in 64ths) from the gap under Back and Next, never below 5.
+ */
+function liveGives(room: LiveRoom, compact: boolean): { up: number; give: number; under: number } {
+  const rest = 140;
+  const most = 28;
+  const up = room.left < rest && room.left + 2 >= rest ? 2 : 0;
+  const short = Math.ceil(rest - room.left);
+  let spacing = compact || up > 0 || short <= 0 || short > most ? 0 : short;
+  let under = 0;
+  if (!compact && room.remainder && (spacing === 0 || spacing === most)) {
+    const over = Math.ceil((rest - most - room.exact) * 64 - 1e-3) / 64;
+    if (over > 0 && over < 1) {
+      under = Math.min(over, 6 - 5);
+      spacing = most;
+    }
+  }
+  return { up, give: spacing + under, under };
+}
+/** The spec's pins: today's figure with overlay scrollbars, and CI's Mac's (11 px) where rehearsal 2 read one. */
+function pinned(where: string, gutter: number, got: number, overlay: number, ciMac?: number): void {
+  if (gutter === 0) expect(got, `${where}: with overlay scrollbars, the pin`).toBe(overlay);
+  if (gutter === 11 && ciMac !== undefined)
+    expect(got, `${where}: with CI's Mac's 11 px scrollbars`).toBe(ciMac);
+}
+
 test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top up 2 px there and at 701 alone", async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
@@ -75,18 +148,42 @@ test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top
           room: rest.offsetHeight,
         };
       });
-    for (const [size, up] of [
-      [{ width: 1024, height: 700 }, 2],
-      [{ width: 1024, height: 701 }, 2],
-      [{ width: 1024, height: 702 }, 0],
-      [{ width: 1024, height: 645 }, 0],
-      [{ width: 1008, height: 681 }, 0],
-      [{ width: 1280, height: 720 }, 0],
-      [{ width: 1512, height: 982 }, 0],
-    ] as const) {
-      const where = `Simple Mode, ${String(size.width)} × ${String(size.height)}`;
+    /**
+     * Its top up (px) at `size` by the spec's copy (liveGives), from the block as it gives nothing: measured there in
+     * a compact window (it never gives spacing there, and its top's margin is not in its height), else in a tall one as
+     * wide. Pinned to today's figure with overlay scrollbars and to CI's Mac's where rehearsal 2 read one.
+     */
+    let held: HeldBlock = { offset: 0, rect: 0 };
+    const upAt = async (
+      size: { width: number; height: number },
+      where: string,
+      overlay: number,
+      ciMac?: number,
+    ) => {
+      const compact = size.height < 700;
       await sizeOperatorWindow(app, win, size);
       await liveColumnToTop(column);
+      const room = await liveRoom(win, await heldBlock(win).then((now) => (compact ? now : held)));
+      const { up } = liveGives(room, compact);
+      pinned(where, room.gutter, up, overlay, ciMac);
+      return up;
+    };
+    const sizes: readonly { size: { width: number; height: number }; overlay: number; ciMac?: number }[] = [
+      { size: { width: 1024, height: 700 }, overlay: 2, ciMac: 0 },
+      { size: { width: 1024, height: 701 }, overlay: 2 },
+      { size: { width: 1024, height: 702 }, overlay: 0 },
+      { size: { width: 1024, height: 645 }, overlay: 0 },
+      { size: { width: 1008, height: 681 }, overlay: 0 },
+      { size: { width: 1280, height: 720 }, overlay: 0 },
+      { size: { width: 1512, height: 982 }, overlay: 0 },
+    ];
+    for (const { size, overlay, ciMac } of sizes) {
+      const where = `Simple Mode, ${String(size.width)} × ${String(size.height)}`;
+      if (size.height >= 700) {
+        await sizeOperatorWindow(app, win, { width: size.width, height: 982 });
+        held = await heldBlock(win);
+      }
+      const up = await upAt(size, where, overlay, ciMac);
       await expect(column, `${where}: LIVE stands, nothing open`).toHaveAttribute('data-still', 'true');
       await expect
         .poll(async () => (await given())?.up, { message: `${where}: its top up ${String(up)} px` })
@@ -95,12 +192,15 @@ test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top
     }
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
     await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-    await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
-    await liveColumnToTop(column);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 982 });
+    held = await heldBlock(win);
+    const proUp = await upAt({ width: 1024, height: 700 }, 'Pro Mode, 1024 × 700', 0);
     await expect(column, 'Pro Mode, 1024 × 700: LIVE stands').toHaveAttribute('data-still', 'true');
     await expect
-      .poll(async () => (await given())?.up, { message: 'Pro Mode, 1024 × 700: its top where it was' })
-      .toBe(0);
+      .poll(async () => (await given())?.up, {
+        message: `Pro Mode, 1024 × 700: its top up ${String(proUp)} px`,
+      })
+      .toBe(proUp);
   } finally {
     await app.close();
   }
@@ -127,10 +227,14 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
         const block = c.querySelector<HTMLElement>('[data-testid="live-still"]');
         const rest = c.querySelector<HTMLElement>('[data-testid="live-rest"]');
         const picture = c.querySelector('[data-testid="live-preview"]');
-        if (!block || !rest || !picture) return null;
+        const scroll = c.querySelector<HTMLElement>('[data-testid="live-scroll"]');
+        if (!block || !rest || !picture || !scroll) return null;
         const box = picture.getBoundingClientRect();
         return {
           block: block.getBoundingClientRect().height,
+          held: { offset: block.offsetHeight, rect: block.getBoundingClientRect().height },
+          /** The column's kept gutter (px; 0 with overlay scrollbars), which LIVE's picture is that much narrower by. */
+          gutter: scroll.offsetWidth - scroll.clientWidth,
           room: rest.offsetHeight,
           picture: { width: Math.round(box.width * 2) / 2, height: Math.round(box.height * 2) / 2 },
         };
@@ -180,27 +284,55 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       expect(seen.block, `${where}: nothing given`).toBe(tall.block);
       expect(seen.picture, `${where}: LIVE's picture its full size`).toEqual(tall.picture);
     };
+    /**
+     * At `size`, what LIVE gives by the spec's copy (liveGives), from the room it leaves with its block as in `tall`
+     * (the same width, giving nothing), pinned (today's figure with overlay scrollbars, 0 for nothing; CI's Mac's where
+     * rehearsal 2 read one); then it gives exactly that (gives) or nothing (untouched). Returns its remainder (px).
+     */
+    const expectAt = async (
+      size: { width: number; height: number },
+      where: string,
+      tall: Seen,
+      overlay: number,
+      ciMac?: number,
+    ): Promise<number> => {
+      await sizeOperatorWindow(app, win, size);
+      const room = await liveRoom(win, tall.held);
+      const want = liveGives(room, size.height < 700);
+      pinned(where, room.gutter, want.give, overlay, ciMac);
+      if (want.give > 0) await gives(size, where, tall, want.give);
+      else await untouched(size, where, tall);
+      return want.under;
+    };
 
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();
     const wide = await at({ width: 1512, height: 982 }, 'Simple Mode, 1512 × 982', null);
-    expect(wide.picture.width, 'Simple Mode, 1512 × 982: LIVE 420 wide (P3b), its picture').toBeGreaterThan(
-      380,
-    );
-    // What is short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420).
-    for (const [size, give] of [
-      [{ width: 1400, height: 700 }, 25],
-      [{ width: 1400, height: 710 }, 15],
-      [{ width: 1400, height: 720 }, 5],
-      [{ width: 1512, height: 720 }, 5],
-    ] as const)
-      await gives(size, `Simple Mode, ${String(size.width)} × ${String(size.height)}`, wide, give);
-    for (const size of [
-      { width: 1400, height: 725 },
-      { width: 1400, height: 740 },
-      { width: 1512, height: 982 },
-    ])
-      await untouched(size, `Simple Mode, ${String(size.width)} × ${String(size.height)}`, wide);
+    // Its picture as wide as the column's inside, less the column's kept gutter where scrollbars take room (17 px ones
+    // leave 379 of 420's picture; 380's is 356 less its gutter).
+    expect(
+      wide.picture.width + wide.gutter,
+      `Simple Mode, 1512 × 982: LIVE 420 wide (P3b), its picture with the column's ${String(wide.gutter)} px gutter`,
+    ).toBeGreaterThan(380);
+    // What is short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420);
+    // with CI's Mac's 11 px scrollbars, 122 at 1400 × 700 (rehearsal 2).
+    const simple: readonly { size: { width: number; height: number }; overlay: number; ciMac?: number }[] = [
+      { size: { width: 1400, height: 700 }, overlay: 25, ciMac: 18 },
+      { size: { width: 1400, height: 710 }, overlay: 15 },
+      { size: { width: 1400, height: 720 }, overlay: 5 },
+      { size: { width: 1512, height: 720 }, overlay: 5 },
+      { size: { width: 1400, height: 725 }, overlay: 0 },
+      { size: { width: 1400, height: 740 }, overlay: 0 },
+      { size: { width: 1512, height: 982 }, overlay: 0 },
+    ];
+    for (const { size, overlay, ciMac } of simple)
+      await expectAt(
+        size,
+        `Simple Mode, ${String(size.width)} × ${String(size.height)}`,
+        wide,
+        overlay,
+        ciMac,
+      );
 
     // Pro Mode with a video input (the mandir's mixer): its own row under Next and Back left 134 px at 1280 × 700.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
@@ -217,8 +349,8 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
     });
     await expect(win.getByTestId('input-on-audience')).toBeVisible();
     const pro = await at({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982', null);
-    await gives({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 6);
-    await untouched({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro);
+    await expectAt({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 6);
+    await expectAt({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro, 0);
     // From 1400 wide (LIVE 420) its block is 471.5 px: 111.5 under it at 1400 × 700, 28.5 short, half a pixel more than
     // all of its empty spacing with its row (the lead's cap of 28, ~18:2x): that half pixel from the gap under Back and
     // Next (the lead's (c), ~19:3x, no tolerance on 140), 6 px there and 5.5 at 700, never under 5; at 701, 28 short as
@@ -236,18 +368,28 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
         );
       });
     expect(await underBackNext(), 'Pro Mode with a video input, 1400 × 982: under Back and Next').toBe(6);
-    await gives({ width: 1400, height: 700 }, 'Pro Mode with a video input, 1400 × 700', proWide, 28.5);
+    const half = await expectAt(
+      { width: 1400, height: 700 },
+      'Pro Mode with a video input, 1400 × 700',
+      proWide,
+      28.5,
+    );
     expect(
       await underBackNext(),
-      'Pro Mode with a video input, 1400 × 700: its half pixel under Back and Next',
-    ).toBe(5.5);
-    await gives({ width: 1400, height: 701 }, 'Pro Mode with a video input, 1400 × 701', proWide, 28);
+      `Pro Mode with a video input, 1400 × 700: ${String(half)} px of the gap under Back and Next`,
+    ).toBe(6 - half);
+    const none = await expectAt(
+      { width: 1400, height: 701 },
+      'Pro Mode with a video input, 1400 × 701',
+      proWide,
+      28,
+    );
     expect(
       await underBackNext(),
-      'Pro Mode with a video input, 1400 × 701: nothing under Back and Next',
-    ).toBe(6);
-    await gives({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 27);
-    await untouched({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide);
+      `Pro Mode with a video input, 1400 × 701: ${String(none)} px of the gap under Back and Next`,
+    ).toBe(6 - none);
+    await expectAt({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 27);
+    await expectAt({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide, 0);
   } finally {
     await app.close();
   }
