@@ -105,6 +105,9 @@
 /* ---------- Continue ---------- */
 .today-card {
   display: flex;
+  /* Its words keep 12rem and a scrollbar's room beside the picture, or go under it in a narrow middle (codex-lead's
+     Windows review: a 1024-wide window with Windows' 17 px scrollbar; today.spec). */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 1rem;
   padding: 1rem 1.25rem;
@@ -113,6 +116,9 @@
   background: var(--d-side, var(--color-panel));
   /* The lit edge: drawn inside its border, so nothing beside it moves. */
   box-shadow: inset 5px 0 0 var(--color-next);
+}
+.today-card > [data-today-words] {
+  flex: 1 1 14rem;
 }
 .today-kicker {
   font-size: var(--text-2xs);
