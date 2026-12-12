@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
 import { type IncomingMessage, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { type BackgroundLayer, ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { LIVE_FULL, LIVE_LINK_MS } from '../../shared/live-video';
@@ -35,11 +36,50 @@ const devices: DeviceAuth[] = [
 const NOT_LIVE = 'That video is not on the screens now.';
 const CLIP = 'Placeholder 4K clip bytes. '.repeat(40);
 
+// Every file the server opens to send, seen by the test, each shut 100 ms after it is let go: Windows shuts a file a
+// moment after its reading stops, and keeps its folder until then (GA28, 49011650011: EPERM removing this test's
+// folder after server.stop() resolved). Otherwise as they are.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  const slowClose = {
+    open: fs.open,
+    read: fs.read,
+    close: (fd: number, done: (error: NodeJS.ErrnoException | null) => void) =>
+      setTimeout(() => fs.close(fd, done), 100),
+  };
+  return {
+    ...fs,
+    createReadStream: vi.fn((path: NodeFs.PathLike, options?: Parameters<typeof fs.createReadStream>[1]) =>
+      fs.createReadStream(path, {
+        ...(typeof options === 'string' ? { encoding: options } : options),
+        fs: slowClose,
+      }),
+    ),
+  };
+});
+
+/** Every file the server has opened for reading so far in this test, in order. */
+function readings(): ReadStream[] {
+  const reads = vi.mocked(createReadStream).mock;
+  return reads.calls.flatMap((_, i) => {
+    const made = reads.results[i];
+    return made?.type === 'return' ? [made.value] : [];
+  });
+}
+
 let dir = '';
 let server: NetworkServer | null = null;
 afterEach(async () => {
+  const opened = readings();
+  vi.mocked(createReadStream).mockClear();
   await server?.stop();
   server = null;
+  // server.stop() resolves once every file it was sending is shut, read to its end, cut off or never finished: only
+  // then can its folder go on Windows (GA28, 49011650011).
+  expect(
+    opened.filter((stream) => !stream.closed).length,
+    'files still open after server.stop() resolved',
+  ).toBe(0);
   // Windows: a dropped or cut-off answer's file stream closes its file a moment after server.stop() resolves, so the
   // folder is retried as media-serving.test.ts does (rehearsal 2, 48971904992: ENOTEMPTY on windows-latest).
   if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
