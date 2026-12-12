@@ -53,6 +53,16 @@ import { selectLiveTool } from './live-tools';
 const WINDOWED = { DRASHTI_WINDOWED_OUTPUTS: '1' };
 const CAMERA = { ...WINDOWED, DRASHTI_TEST_FAKE_DEVICES: '1' };
 
+/**
+ * Scrollbars that take room, as Windows' and CI's Mac VM's do: a Mac with a trackpad floats them over the page, so on
+ * a Mac this start asks AppKit for classic ones through its own argument domain (-AppleShowScrollBars Always), for
+ * this one process only. Electron takes the first argument that is not a switch as the app, so the app comes first.
+ */
+function classicBars(): string[] {
+  if (process.platform !== 'darwin') return [];
+  return [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', '-AppleShowScrollBars', 'Always'];
+}
+
 /** The two sizes every newcomer check is made at (CI's operator window, and a laptop's). */
 const SIZES = [
   { width: 1024, height: 645 },
@@ -1252,8 +1262,11 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   // gutterWhileScrolling) until it left Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the
   // tallest panel under LIVE since, is checked the same way, at the same sizes (the lead, 11 Dec ~20:2x), and keeps
   // the same room (operator/drawer-gutter.ts; with an 11 px scrollbar forced on a Mac it was 11 px narrower without).
+  // Bars that take room are drawn on a Mac too (classicBars): GA28b's CI Mac VM, which draws them, found Chat 11 px
+  // narrower while LIVE stood than while the column scrolled (310 px), once LIVE's room kept a bar's room as well as
+  // the drawer (GA28 rehearsal 2, a25-rail-drawer :330), and a Mac with a trackpad had never drawn one here.
   test.setTimeout(180_000);
-  const { app } = await launchApp(CAMERA);
+  const { app } = await launchApp(CAMERA, undefined, {}, classicBars());
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
