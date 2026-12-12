@@ -1471,6 +1471,14 @@ const LEVELS = [
   '[data-testid="input-on-audience"]',
 ].join(', ');
 
+/**
+ * A window where LIVE's block, with nothing playing, leaves the rest just over LiveColumn's LIVE_REST_MIN_PX, so a video's
+ * bar and LIVE's rows coming under the levels leave it short by less than its empty spacing gives (GIVE_SLOTS): until
+ * P4's fix of 13 Dec the block then gave that spacing, all of it over the levels, which went up 20 px and came back as the
+ * rows went (rehearsal 2's CI met it at 1410 × 900, both tries on the Mac and Windows; this Mac from 820 to 880).
+ */
+const GIVING_WINDOW = { width: 1410, height: 860 } as const;
+
 /** Whether the sound's levels come after the time bars in the LIVE block (the bars up). */
 const levelsUnderBars = (win: Page) =>
   win.evaluate(() => {
@@ -1480,7 +1488,7 @@ const levelsUnderBars = (win: Page) =>
     return (bars.compareDocumentPosition(levels) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
 
-test('Pro Mode at 1410 × 900: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame; below 700 px tall (1024 × 645) they are under the time bars, as before', async () => {
+test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame; below 700 px tall (1024 × 645) they are under the time bars, as before', async () => {
   test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   const rows: Geometry[] = [];
@@ -1498,9 +1506,9 @@ test('Pro Mode at 1410 × 900: a video goes live (its time bar comes), LIVE’s 
     await expect(win.getByTestId('input-on-audience')).toBeVisible();
     const timerId = await makeTimer(win);
     await slidesUp(win);
-    {
-      const where = `Pro Mode at ${sizeName(OWNERS_WINDOW)}`;
-      await sizeOperatorWindow(app, win, OWNERS_WINDOW);
+    for (const size of [OWNERS_WINDOW, GIVING_WINDOW]) {
+      const where = `Pro Mode at ${sizeName(size)}`;
+      await sizeOperatorWindow(app, win, size);
       await liveColumnToTop(liveColumn(win));
       const before = await settledStill(win, LEVELS, where);
       expect(before.length, `${where}: the levels, their sliders and mutes, and the input's button`).toBe(6);
