@@ -333,11 +333,11 @@ describe('X1: no bare `rounded` (a fixed 4 px that ignores the look) in the tool
 });
 
 describe('TL6: the tools’ empty states are one pattern, with the way to fill them', () => {
-  it('Lower Thirds: an EmptyState whose action is New…, its line said only while there is none', () => {
+  it('Lower Thirds: an EmptyState with no second New… (the strip’s is the way in: focus-keeper :410), its line said only while there is none', () => {
     const lt = source('lower-thirds/LowerThirdsPanel.tsx');
     const empty = lt.slice(lt.indexOf('<EmptyState'), lt.indexOf('</EmptyState>'));
     expect(empty).not.toBe('');
-    expect(empty).toContain('New…');
+    expect(empty).not.toContain('New…');
     const line = 'A lower third shows a name, a title or a place across the bottom of the picture.';
     expect(empty).toContain(line);
     expect(lt.split(line).length - 1, 'said once, in the empty state alone').toBe(1);

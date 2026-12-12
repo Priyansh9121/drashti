@@ -105,25 +105,13 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
       }
     >
       {/* The tools' one empty state (ui29 audit TL6): what a lower third is, said only while there is none (the rest
-          is in its ?), and New… as its way in. */}
+          is in its ?). The strip's New… above is the way in, with no second one here (one Tab stop, as Messages' and
+          Timers' empty states: focus-keeper :410). */}
       {items.length === 0 ? (
         <EmptyState
           icon={Captions}
           title="No lower thirds yet"
           compact
-          action={
-            operateOnly ? undefined : (
-              <Button
-                size="sm"
-                variant="strong"
-                icon={Plus}
-                data-testid="lower-third-empty-new"
-                onClick={() => void openStudio({ make: true })}
-              >
-                New…
-              </Button>
-            )
-          }
         >
           <p>A lower third shows a name, a title or a place across the bottom of the picture.</p>
           {operateOnly && <p>They are made in Pro Mode.</p>}
