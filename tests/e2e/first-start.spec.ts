@@ -56,14 +56,41 @@ async function welcomeOf(
   return { win, welcome };
 }
 
-test('the welcome is simply there, then Set Up Screens… opens the wizard at its Screens step; never again', async () => {
+test('the lamp lights once, then Set Up Screens… opens the wizard at its Screens step; never again', async () => {
   const { app, userData } = await launchApp(FIRST);
   const { win, welcome } = await welcomeOf(app);
   await expect(welcome.getByRole('heading', { name: 'Welcome to Drashti' })).toBeVisible();
-  // No diya since the alpha.28 UI pass (P8; the welcome audit's W1/W2): no lamp lights, drawn or pictured, and nothing
-  // in the welcome waits for one. The Gujarati greeting leads it, in the Layout's title face.
-  await expect(welcome.locator('[data-testid="lit-lamp"], [data-art], img')).toHaveCount(0);
-  await expect(welcome.locator('[data-welcome-greeting]')).toHaveText('જય સ્વામિનારાયણ');
+  // The lamp lights over 1.4 s: its parts move in turn, all within --dur-light (the breath after it).
+  const lamp = welcome.getByTestId('lit-lamp');
+  await expect(lamp).toBeVisible();
+  const flame = await lamp.locator('.lamp-flame').evaluate((el) => {
+    const st = getComputedStyle(el);
+    return { names: st.animationName, durations: st.animationDuration, delays: st.animationDelay };
+  });
+  expect(flame.names).toBe('lamp-flame, lamp-breath');
+  expect(flame.delays.split(', ')[1]).toBe('1.4s');
+  // Lit and breathed, the drawn lamp gives way to Drashti's Blender lamp (alpha.28, ui29 P13), 72 × 72, in the same box
+  // (the drawing's 1.7 × 1.25 its size) at the same place in the welcome: nothing moves.
+  const panel = async () => (await welcome.boundingBox()) ?? { x: 0, y: 0 };
+  const lampBox = welcome.locator('[data-art="emblem-welcome"]');
+  const at = async () => {
+    const [p, b] = [await panel(), await lampBox.boundingBox()];
+    return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
+  };
+  const drawn = await at();
+  expect(drawn?.width).toBeCloseTo(72 * 1.7, 1);
+  expect(drawn?.height).toBeCloseTo(90, 1);
+  await expect(lamp).toHaveCount(0, { timeout: 10_000 });
+  const picture = lampBox.locator('img');
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  const size = await picture.boundingBox();
+  expect([size?.width, size?.height]).toEqual([72, 72]);
+  const now = await at();
+  expect(now?.width).toBeCloseTo(drawn?.width ?? 0, 1);
+  expect(now?.height).toBeCloseTo(drawn?.height ?? 0, 1);
+  expect(now?.x).toBeCloseTo(drawn?.x ?? 0, 1);
+  expect(now?.y).toBeCloseTo(drawn?.y ?? 0, 1);
   await expectNoSeriousA11yIssues(win, 'the first start’s welcome');
   // The screens set themselves (Session 55): it says so, and Show on is gone. The one primary has the keyboard:
   // Set Up Screens…, whatever displays this computer has.
@@ -87,14 +114,42 @@ test('the welcome is simply there, then Set Up Screens… opens the wizard at it
   await again.app.close();
 });
 
-test('with reduced motion the welcome is simply there', async () => {
+test('with reduced motion the lamp is simply lit', async () => {
   const { app } = await launchApp(FIRST);
   const { win, welcome } = await welcomeOf(app);
   await win.emulateMedia({ reducedMotion: 'reduce' });
+  // Keep only the welcome picture's decode pending across reload. The actual first drawing then stays mounted while
+  // Reduce motion is already on; no test-built drawing or guessed classes can stand in for its rendered parts.
+  await win.addInitScript(() => {
+    const decode = Reflect.get(HTMLImageElement.prototype, 'decode');
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    Object.defineProperty(window, '__releaseWelcomeArt', { value: release });
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.srcset.includes('emblem-welcome')) await held;
+    };
+  });
   await win.reload();
   await expect(welcome).toBeVisible();
-  await expect(welcome.locator('[data-welcome-greeting]')).toBeVisible();
-  await expect(welcome.locator('[data-testid="lit-lamp"], [data-art], img')).toHaveCount(0);
+  const lamp = welcome.getByTestId('lit-lamp');
+  await expect(lamp).toBeVisible();
+  const parts = await lamp.evaluate((drawing) =>
+    ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
+      const el = drawing.querySelector(sel);
+      const st = el ? getComputedStyle(el) : null;
+      return { sel, animation: st?.animationName, opacity: st?.opacity };
+    }),
+  );
+  for (const p of parts) expect(p, p.sel).toEqual({ sel: p.sel, animation: 'none', opacity: '1' });
+  await win.evaluate(() => {
+    const release = Reflect.get(window, '__releaseWelcomeArt') as () => void;
+    release();
+  });
+  await expect(welcome.locator('[data-art="emblem-welcome"] img')).toBeVisible();
+  await expect(lamp).toHaveCount(0);
   expect(await win.evaluate(() => document.getAnimations().length)).toBe(0);
   await app.close();
 });
@@ -110,7 +165,7 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   await expect(start.getByTestId('start-step')).toHaveCount(3);
   // No lamp above the first steps since 11 Dec 2026 (the owner, of that diya and the empty places': "Both of
   // those"): no Blender picture, no drawing, its heading first. Since the alpha.28 UI pass (P8) the steps stand in
-  // Today, under its Gujarati greeting; the welcome has no lamp either (above).
+  // Today, under its Gujarati greeting. The welcome keeps its lamp (above).
   await expect(start.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
   expect(await start.evaluate((el) => el.querySelector('h2, h3, svg, [data-art]')?.tagName)).toBe('H3');
   await expect(start.getByRole('heading', { name: 'Start here · 3 steps' })).toBeVisible();

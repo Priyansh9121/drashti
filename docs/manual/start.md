@@ -19,7 +19,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The first start
 
-**What it is.** A new library opens with a welcome: the greeting, જય સ્વામિનારાયણ, then three choices. **Try a practice show first** puts five placeholder slides on this screen only, so you can learn the keys safely.
+**What it is.** A new library opens with a welcome: Drashti's lamp lights, then three choices. **Try a practice show first** puts five placeholder slides on this screen only, so you can learn the keys safely.
 
 **When you would use it.** The first time Drashti opens on a computer, or to teach a new volunteer.
 
@@ -30,7 +30,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Leave the practice show**, then **Skip for now**.
 4. Follow the three steps in the middle, in **Today**: import what you show, make this week's playlist, check the screens.
 
-![The first start: the greeting, and three choices](../screenshots/first-start-welcome.png)
+![The first start: the lamp lit, and three choices](../screenshots/first-start-welcome.png)
 
 ## Today
 
