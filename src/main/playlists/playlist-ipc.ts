@@ -9,6 +9,7 @@ import type {
   SmartPlaylistView,
 } from '../../shared/playlists';
 import { repeatSettingsSchema } from '../../shared/repeat';
+import type { ContinueAt, TodayFacts } from '../../shared/today';
 import {
   idListSchema,
   itemOrderSchema,
@@ -44,6 +45,8 @@ export interface PlaylistIpcDeps {
   firstSlide: (presentationId: string) => RenderSlide | null;
   /** The windows' start-up reads (Session 39): a failure fails the request and is logged once. */
   reads: StartupReads;
+  /** Where the operator left off (alpha.28 UI pass, P8: Today's Continue, kept by main/playlists/continue-keeper.ts). */
+  continueAt?: () => ContinueAt | null;
   /** Smart playlists (Session 26c, smart-folders.ts). */
   smart?: {
     /** The folder an admin chooses for a new one (a dialog), or null. */
@@ -89,6 +92,7 @@ export function registerPlaylistIpc({
   firstSlide,
   smart,
   reads,
+  continueAt = () => null,
 }: PlaylistIpcDeps): PlaylistChanges {
   /** Run a change for the operator window, then tell everyone when something changed. */
   const change = (event: IpcMainInvokeEvent, run: () => PlaylistResult): PlaylistResult => {
@@ -116,6 +120,11 @@ export function registerPlaylistIpc({
     if (fromOperator(e) && id.success) opened(id.data);
     return null;
   });
+  // Today (alpha.28 UI pass, P8): where the operator left off and the recent playlists, the operator window's alone.
+  // A read only: nothing is stamped or saved to answer it.
+  handle(IPC.playlists.today, (e): TodayFacts =>
+    fromOperator(e) ? { continueAt: continueAt(), recent: repo.recent() } : { continueAt: null, recent: [] },
+  );
   // Shared with phones and tablets, or not (Session 54): a playlist (a folder playlist too), never a folder of
   // playlists or a template. The phones hear of it as of any change to the playlists.
   handle(IPC.playlists.share, (e, playlistId, on) =>

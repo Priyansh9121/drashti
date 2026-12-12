@@ -151,17 +151,17 @@ test('no diya before “Drashti” in the top bar nor in the empty places, in Pr
       0.5,
     );
     expect((b?.x ?? 0) - ((a?.x ?? 0) + (a?.width ?? 0))).toBeCloseTo(10, 0);
-    // The empty places: the playlists' (no playlist yet) and the middle's, Nothing chosen yet.
+    // The empty places: the playlists' (no playlist yet) and the middle's, Today's first steps (alpha.28 UI pass, P8).
     const playlists = win.locator('.lamp-empty').filter({ has: win.getByText('No playlists yet') });
     await expect(playlists).toBeVisible();
     await expect(playlists.locator(PICTURES)).toHaveCount(0);
     // Its own icon, as every other empty place has (the Wallpapers' beside it).
     await expect(playlists.locator('svg')).toHaveCount(1);
     const start = win.getByTestId('start-here');
-    await expect(start.getByRole('heading', { name: 'Nothing chosen yet' })).toBeVisible();
+    await expect(start.getByRole('heading', { name: 'Start here · 3 steps' })).toBeVisible();
     await expect(start.locator(PICTURES)).toHaveCount(0);
     // Its heading is the first thing drawn in it, and the steps follow.
-    expect(await start.evaluate((el) => el.querySelector('h2, svg, [data-art]')?.tagName)).toBe('H2');
+    expect(await start.evaluate((el) => el.querySelector('h2, h3, svg, [data-art]')?.tagName)).toBe('H3');
     await expect(start.getByTestId('start-step')).toHaveCount(3);
     // Simple Mode's top bar and its empty open playlist.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));

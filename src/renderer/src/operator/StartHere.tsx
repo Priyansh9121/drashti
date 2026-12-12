@@ -11,6 +11,11 @@ import { useArrival } from '../ui/motion';
 import { CentredPlace } from '../ui/States';
 
 /*
+ * Unused since the alpha.28 UI pass (P8): Today (Today.tsx) stands in its place. Kept, with its test, until the owner
+ * says it may be deleted (his no-deletion rule).
+ */
+
+/*
  * The middle of the window with nothing chosen (Session 26g, "Skip for now" on the first start
  * leads here): three steps to a sabha. Step 1's Import… is the one primary;
  * the steps arrive one after another as the place does (a one-off arrival), then nothing moves.

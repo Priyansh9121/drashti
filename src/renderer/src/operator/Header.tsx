@@ -9,6 +9,7 @@ import { ArrowUpRight, LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
+import { showToday } from './today-store';
 import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
@@ -97,7 +98,18 @@ export function Header({
         {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
             11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). */}
         <div className="flex shrink-0 items-center gap-2.5">
-          <h1 className="shrink-0 text-base font-bold tracking-wide">Drashti</h1>
+          {/* The name is the way back to Today (alpha.28 UI pass, P8; build-plan C4): the welcome over the middle. */}
+          <h1 className="shrink-0 text-base font-bold tracking-wide">
+            <button
+              type="button"
+              data-testid="drashti-home"
+              title="Today: back to the welcome"
+              className="today-home"
+              onClick={showToday}
+            >
+              Drashti
+            </button>
+          </h1>
           <GujaratiName className={wordmarkClass(crowded)} />
         </div>
         <HeaderStates>

@@ -421,7 +421,8 @@ test('Start here at 1024 × 645 and 1024 × 768 in an empty library: centred or 
   for (const size of [CI_WINDOW, { width: 1024, height: 768 }]) {
     const where = `${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
-    await expect.poll(() => placeNow(win, 'start-here'), { message: `Start here at ${where}` }).toEqual([]);
+    // Since the alpha.28 UI pass (P8) the steps stand in Today, the place that scrolls in the middle.
+    await expect.poll(() => placeNow(win, 'today'), { message: `Start here at ${where}` }).toEqual([]);
     await expectClickable(startHere.getByRole('button'), `Start here’s buttons at ${where}`);
     await expect
       .poll(async () => (await barNow(win, 'layer-bar')).problems, { message: `the layer bar at ${where}` })

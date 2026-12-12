@@ -163,11 +163,13 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   const start = win.getByTestId('start-here');
   await expect(start).toBeVisible();
   await expect(start.getByTestId('start-step')).toHaveCount(3);
-  // No lamp above "Nothing chosen yet" since 11 Dec 2026 (the owner, of that diya and the empty places': "Both of
-  // those"): no Blender picture, no drawing, its heading first. The welcome keeps its lamp (above).
+  // No lamp above the first steps since 11 Dec 2026 (the owner, of that diya and the empty places': "Both of
+  // those"): no Blender picture, no drawing, its heading first. Since the alpha.28 UI pass (P8) the steps stand in
+  // Today, under its Gujarati greeting. The welcome keeps its lamp (above).
   await expect(start.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
-  expect(await start.evaluate((el) => el.querySelector('h2, svg, [data-art]')?.tagName)).toBe('H2');
-  await expect(start.getByRole('heading', { name: 'Nothing chosen yet' })).toBeVisible();
+  expect(await start.evaluate((el) => el.querySelector('h2, h3, svg, [data-art]')?.tagName)).toBe('H3');
+  await expect(start.getByRole('heading', { name: 'Start here · 3 steps' })).toBeVisible();
+  await expect(win.getByTestId('today').getByRole('heading', { level: 2 })).toHaveText('જય સ્વામિનારાયણ');
   // Step 1's Import… the one primary, whatever displays this computer has (Session 55: no Show on); step 3 says
   // the screens set themselves.
   expect(await primaries(win)).toEqual(['Import…']);
