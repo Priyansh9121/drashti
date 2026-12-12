@@ -18,7 +18,13 @@ import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
 import { toolDockStore } from './tool-dock-store';
 import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
-import { followOpenTool, revealOpenTool, revealWholePart, TOOL_PANEL_ROW } from './tool-accordion';
+import {
+  followOpenTool,
+  revealOpenTool,
+  revealWholePart,
+  TOOL_DRAWER_INSET,
+  TOOL_PANEL_ROW,
+} from './tool-accordion';
 // Each Layout's drawing of the tools (alpha.28, ui29 P5): Saral, Ek and Rekha, never their boxes.
 import '../tools/layout-tools.css';
 
@@ -281,8 +287,8 @@ export function ToolDock({
             }}
             drawer={
               // In the tools' grid, in the row right under the open tool's button (tool-accordion.ts), across the grid's
-              // whole width (-mx-3 undoes its padding, as when the drawer lay under the grid).
-              <div data-testid="tool-drawer" className={`-mx-3 min-w-0 ${TOOL_PANEL_ROW}`}>
+              // whole width (TOOL_DRAWER_INSET undoes its insets, as when the drawer lay under the grid).
+              <div data-testid="tool-drawer" className={`${TOOL_DRAWER_INSET} min-w-0 ${TOOL_PANEL_ROW}`}>
                 {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
                   eligible.includes(id) ? (
                     <ToolSlot
