@@ -33,11 +33,14 @@ import {
 const PX = {
   /**
    * The bar's sides (2 × 16), the name, and the gaps either side of the states (2 × 16). The name alone since 11 Dec 2026
-   * (the owner, of the diya before it: "Both of those"): 61, its mark's 24 px and their 10 px gap gone (95 before).
+   * (the owner, of the diya before it: "Both of those"): 61, its mark's 24 px and their 10 px gap gone (95 before). Since
+   * the alpha.28 UI pass (P1), 64: the widest of the three Layouts' title faces at 16 px bold with the name's 0.025em,
+   * Rekha's Montserrat 63.5 (Saral's Noto Serif 63.2, Noto Sans 61.1, Ek's Baloo 2 55.7), measured in Electron with the
+   * bundled fonts.
    */
-  frame: 32 + 61 + 32,
+  frame: 32 + 64 + 32,
   /** Phones on below 1280 px: two 12 px outer gaps give the live states 8 px more; the button group is unchanged. */
-  compactFrame: 32 + 61 + 24,
+  compactFrame: 32 + 64 + 24,
   /** The longest the stream says beside LIVE ("On air · reconnecting" and REC) and the gap after it. */
   onAir: 216 + 16,
   /** The network's badge ("Network on · 3 devices"; its count alone below 1280 px) and the gap after it. */
@@ -64,8 +67,13 @@ const PX = {
   words: { simple: 124, pip: 172, phones: 88, stream: 86 } as Record<IconAloneButton, number>,
   icon: 32,
   screens: 90,
-  /** Audience On and Stage On, each with its dot, and the gap between them. */
-  switches: 103 + 2 + 82,
+  /**
+   * Audience On and Stage On, each with its dot, and the gap between them. Their words at the group's 14 px since the
+   * alpha.28 UI pass (P1: audit topbar T1; 103 and 82 at 12 px before): a 6 px dot, two 4 px gaps, the name and the
+   * held Off (Noto Sans 500 and 700 at 14 px: Audience 62.1, Stage 37.8, Off 21.9, measured in Electron with the bundled
+   * fonts), 16 px padding and a 2 px edge, so 116.0 and 91.7, each rounded up with a pixel to spare.
+   */
+  switches: 117 + 2 + 93,
   /** A hairline between the group's parts. */
   divider: 1,
   /**

@@ -64,6 +64,9 @@ describe('Picture in Picture in the top bar', () => {
     const lit = /const PIP_LIT = '([^']*)';/u.exec(source)?.[1] ?? '';
     expect(lit).toMatch(/\bbg-live\/\d+!/u);
     expect(lit).toContain('var(--color-live-edge)');
+    // Under the pointer the red stays, deeper, never the plain hover fill (alpha.28 UI pass, P1: audit topbar T3).
+    expect(lit).toMatch(/\bhover:bg-live\/\d+!/u);
+    expect(lit).not.toMatch(/\bhover:bg-panel/u);
     // The dot stands in the icon's 16 px room, so nothing moves as the box goes up or comes off.
     expect(pip).toMatch(/\{pipOn && \(\s*<span aria-hidden="true" className="flex h-4 w-4 shrink-0[^"]*">/u);
     expect(pip).toMatch(/bg-live-edge/u);
