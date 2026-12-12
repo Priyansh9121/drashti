@@ -26,6 +26,7 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  OWN_APPEARANCE,
   QUIET,
   relaunchApp,
   setUpScreen,
@@ -820,60 +821,79 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
   await reduced.app.close();
 });
 
-test('nothing in it swings in light more than three times a second, over the whole and each quarter, red too', async () => {
-  test.setTimeout(180_000);
-  // The worst case: one bright photo, in from the dark and out into the window.
-  const userData = await startedOnce(async (win) => {
-    const [photo = ''] = await pictures(win, [['235,235,215']]);
-    await choose(win, photo);
-  });
-  const { app } = await relaunchApp(userData, ASK);
-  const win = await operatorPage(app);
-  const player = win.getByTestId('opening');
-  await expect(player).toBeVisible({ timeout: 15_000 });
-  // Held at once, every part (they are made together), then measured at the screens' 1280 × 720.
-  await holdOpening(win);
-  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-  // Held, then each 60th of a second from its start to its end, as the screens' frames are measured.
-  const FPS = 60;
-  const whole: number[] = [];
-  const quads: number[][] = [[], [], [], []];
-  const red: number[] = [];
-  for (let i = 0; (i * 1000) / FPS <= TWO_SECONDS; i++) {
-    const t = (i * 1000) / FPS;
-    await player.evaluate(
-      (root, at) =>
-        new Promise<void>((resolve) => {
-          for (const a of root.getAnimations({ subtree: true })) {
-            a.pause();
-            a.currentTime = at;
-          }
-          requestAnimationFrame(() => {
+/**
+ * Each look's worst case: one photo as far in light from the reveal's warm field as it can be, in on that field and out
+ * into the window. Since the lamp-light reveal (66d62da03, the owner, 11 Dec: "i dont want black at all") it never comes
+ * in from black: it comes in on its warm field, Black's dark (#4b2e17), White's light (#f6ead3). So a bright photo on
+ * Black's and a dark one on White's (rehearsal 2, 13 Dec: White's bright photo on its light field swung 0.161 in all).
+ * Each look, the same floor and the same limits.
+ */
+const SWING_WORST = [
+  { look: 'black', label: 'Black, a bright photo', photo: '235,235,215' },
+  { look: 'white', label: 'White, a dark photo', photo: '25,20,15' },
+] as const;
+
+for (const { look, label, photo: colour } of SWING_WORST) {
+  test(`nothing in it swings in light more than three times a second, over the whole and each quarter, red too (${label})`, async () => {
+    test.setTimeout(180_000);
+    // The worst case in this look (SWING_WORST), in this look whatever the run's own switch (CI's Black job).
+    const userData = await startedOnce(async (win) => {
+      const [photo = ''] = await pictures(win, [[colour]]);
+      await choose(win, photo);
+      const chosen = await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+        look,
+      );
+      expect(chosen.ok).toBe(true);
+    }, OWN_APPEARANCE);
+    const { app } = await relaunchApp(userData, { ...ASK, ...OWN_APPEARANCE });
+    const win = await operatorPage(app);
+    const player = win.getByTestId('opening');
+    await expect(player).toBeVisible({ timeout: 15_000 });
+    // Held at once, every part (they are made together), then measured at the screens' 1280 × 720.
+    await holdOpening(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    // Held, then each 60th of a second from its start to its end, as the screens' frames are measured.
+    const FPS = 60;
+    const whole: number[] = [];
+    const quads: number[][] = [[], [], [], []];
+    const red: number[] = [];
+    for (let i = 0; (i * 1000) / FPS <= TWO_SECONDS; i++) {
+      const t = (i * 1000) / FPS;
+      await player.evaluate(
+        (root, at) =>
+          new Promise<void>((resolve) => {
+            for (const a of root.getAnimations({ subtree: true })) {
+              a.pause();
+              a.currentTime = at;
+            }
             requestAnimationFrame(() => {
-              resolve();
+              requestAnimationFrame(() => {
+                resolve();
+              });
             });
-          });
-        }),
-      t,
-    );
-    const light = await lightOf(win);
-    whole.push(light.mean);
-    for (const k of [0, 1, 2, 3]) quads[k]?.push(light.quad[k] ?? 0);
-    red.push(light.red);
-  }
-  const worst = {
-    whole: swings(whole, FPS).worst,
-    quads: quads.map((q) => swings(q, FPS).worst),
-    red: swings(red, FPS, 0.1, 2).worst,
-  };
-  test.info().annotations.push({ type: 'swings', description: JSON.stringify(worst) });
-  expect(worst.whole).toBeLessThanOrEqual(3);
-  for (const q of worst.quads) expect(q).toBeLessThanOrEqual(3);
-  expect(worst.red).toBeLessThanOrEqual(3);
-  // It did change: the photo came in.
-  expect(Math.max(...whole) - Math.min(...whole)).toBeGreaterThan(0.3);
-  await app.close();
-});
+          }),
+        t,
+      );
+      const light = await lightOf(win);
+      whole.push(light.mean);
+      for (const k of [0, 1, 2, 3]) quads[k]?.push(light.quad[k] ?? 0);
+      red.push(light.red);
+    }
+    const worst = {
+      whole: swings(whole, FPS).worst,
+      quads: quads.map((q) => swings(q, FPS).worst),
+      red: swings(red, FPS, 0.1, 2).worst,
+    };
+    test.info().annotations.push({ type: 'swings', description: JSON.stringify(worst) });
+    expect(worst.whole).toBeLessThanOrEqual(3);
+    for (const q of worst.quads) expect(q).toBeLessThanOrEqual(3);
+    expect(worst.red).toBeLessThanOrEqual(3);
+    // It did change: the photo came in.
+    expect(Math.max(...whole) - Math.min(...whole)).toBeGreaterThan(0.3);
+    await app.close();
+  });
+}
 
 test('File › Opening… at 1024 × 645 and 1280 × 720: a photo from Media, a preview, its copy made, and turned off', async () => {
   test.setTimeout(180_000);
