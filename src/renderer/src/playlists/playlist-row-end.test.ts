@@ -207,10 +207,17 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       // lead's D1 ruling; was the chosen row taking CHOSEN_SHOWN_ROOM's pr-22 then): no padding of any state's.
       expect(classesOf(opening), id).toContain(MORE_ROOM);
       expect(classesOf(opening), id).not.toContain(ROW_END_ROOM);
+      // In a contrast theme the chosen row takes the buttons' room while they show (re-pinned 13 Dec 2026, GA28b's
+      // a27-stream-simple-ui :156, the lead: was no state's padding there either). A state with a bracket in it
+      // (group-has-[:focus-visible]) is read whole too: its ":" had hidden it from this check.
       expect(
-        classesOf(opening).filter((c) => /^(?:forced-colors:)?group-[^:]+:pr-/u.test(c)),
+        classesOf(opening).filter((c) => /^(?:forced-colors:)?group-(?:[^:[]|\[[^\]]*\])+:pr-/u.test(c)),
         id,
-      ).toEqual([]);
+      ).toEqual(
+        id === ordinary.id
+          ? ['forced-colors:group-hover:pr-23', 'forced-colors:group-has-[:focus-visible]:pr-23']
+          : [],
+      );
       expect(classesOf(opening), id).not.toContain('flex-wrap');
       const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
@@ -293,19 +300,24 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was pr-23 on the chosen row while Rename and Delete
-  // showed): they lie over its end on the backing (Canvas there), so every row keeps pr-9 in every state.
-  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-9 on every row in every state, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
-    expect(FORCED_END_GAP).toEqual({ other: 'forced-colors:pr-9' });
+  // Re-pinned 13 Dec 2026 back to its alpha.28 value before UI P2 (GA28b, CI Windows' a27-stream-simple-ui :156, the
+  // lead): in a contrast theme the chosen row takes pr-23 while Rename and Delete show, so its count ends 4 px before
+  // Rename's edge as laid out; D1's overlay (nothing moves) stays in the other looks.
+  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-23 on the chosen row while Rename and Delete show, pr-9 otherwise, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
+    expect(FORCED_END_GAP).toEqual({ chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' });
     const html = markup();
     for (const { id } of [ordinary, folder]) {
       const opening = /^<button\b[^>]*>/u.exec(buttonOf(itemOf(html, id)))?.[0] ?? '';
-      // Every row has ⋯'s gap, at rest and while Rename and Delete show.
+      const chosen = id === ordinary.id;
+      // At rest every row has ⋯'s gap; the chosen row takes pr-23 while Rename and Delete show (alpha.28).
       expect(classesOf(opening), id).toContain(FORCED_END_GAP.other);
+      expect(classesOf(opening), id).not.toContain(FORCED_END_GAP.chosen);
       expect(
         classesOf(opening).filter((c) => c.startsWith('forced-colors:group-')),
         id,
-      ).toEqual([]);
+      ).toEqual(
+        chosen ? ['forced-colors:group-hover:pr-23', 'forced-colors:group-has-[:focus-visible]:pr-23'] : [],
+      );
       // In the other looks the room is as before at rest: the owner's answers' (9 and 10 Dec).
       expect(classesOf(opening), id).toContain(MORE_ROOM);
     }

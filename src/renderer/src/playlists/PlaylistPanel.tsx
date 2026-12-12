@@ -633,8 +633,14 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept. The
                       // chosen row keeps only that room too, and never changes it: its name has the whole row (the
                       // owner's 10 Dec answer, alpha.28), and Rename and Delete lie over its end while they show
-                      // (CHOSEN_SHOWN_ROOM, alpha.28 UI P2, the lead's D1 ruling: nothing moves).
-                      node.kind !== 'repeat' && cx(MORE_ROOM, FORCED_END_GAP.other),
+                      // (CHOSEN_SHOWN_ROOM, alpha.28 UI P2, the lead's D1 ruling: nothing moves). In a contrast theme,
+                      // where those buttons have edges, it takes their room while they show (FORCED_CHOSEN_SHOWN_ROOM).
+                      node.kind !== 'repeat' &&
+                        cx(
+                          MORE_ROOM,
+                          FORCED_END_GAP.other,
+                          selectedNodeId === node.id && FORCED_CHOSEN_SHOWN_ROOM,
+                        ),
                       // The chosen playlist's gold tick (alpha.28, P12 Signature 3: brand, never a signal).
                       selectedNodeId === node.id && GOLD_TICK,
                     )}
@@ -820,15 +826,15 @@ export const CHOSEN_SHOWN_ROOM =
  * change, since the backing hides the row's end anyway, and nothing moves: the box the words are cut by ends 3.75rem
  * less 1 px in from the row's padding (⋯'s room, MORE_ROOM, and the row's 1 px edge: where the backing starts), and
  * the box they are laid out in (CHOSEN_WORDS_REACH) is as much wider than it, so each keeps the place and size it has
- * at rest (a25-narrow-playlist-names). In a contrast theme the row's padding is 4 px more (FORCED_END_GAP), so 4 px
- * less.
+ * at rest (a25-narrow-playlist-names). Not in a contrast theme, where the row takes the buttons' room while they show
+ * (FORCED_CHOSEN_SHOWN_ROOM), so its words end before them as laid out.
  */
 export const CHOSEN_WORDS_CLIP =
-  'group-hover:mr-[calc(3.75rem_-_1px)] group-hover:overflow-hidden group-has-[:focus-visible]:mr-[calc(3.75rem_-_1px)] group-has-[:focus-visible]:overflow-hidden forced-colors:group-hover:mr-[calc(3.5rem_-_1px)] forced-colors:group-has-[:focus-visible]:mr-[calc(3.5rem_-_1px)]';
+  'group-hover:mr-[calc(3.75rem_-_1px)] group-hover:overflow-hidden group-has-[:focus-visible]:mr-[calc(3.75rem_-_1px)] group-has-[:focus-visible]:overflow-hidden forced-colors:group-hover:mr-0 forced-colors:group-has-[:focus-visible]:mr-0';
 
 /** The chosen row's words laid out as at rest while CHOSEN_WORDS_CLIP cuts them: their room given back. */
 export const CHOSEN_WORDS_REACH =
-  'group-hover:w-[calc(100%_+_3.75rem_-_1px)] group-has-[:focus-visible]:w-[calc(100%_+_3.75rem_-_1px)] forced-colors:group-hover:w-[calc(100%_+_3.5rem_-_1px)] forced-colors:group-has-[:focus-visible]:w-[calc(100%_+_3.5rem_-_1px)]';
+  'group-hover:w-[calc(100%_+_3.75rem_-_1px)] group-has-[:focus-visible]:w-[calc(100%_+_3.75rem_-_1px)] forced-colors:group-hover:w-full forced-colors:group-has-[:focus-visible]:w-full';
 
 /** A row's name ends in "…": wider than its room. */
 const nameCut = (row: HTMLElement | null) => {
@@ -837,12 +843,20 @@ const nameCut = (row: HTMLElement | null) => {
 };
 
 /**
- * 4 px more of ⋯'s room in a contrast theme (forced colours), where Rename, Delete and ⋯ are drawn with edges: there a
+ * 4 px more of each in a contrast theme (forced colours), where Rename, Delete and ⋯ are drawn with edges: there a
  * row's count, or its name's "…", touched the edge of the button beside it (alpha.27, ui-top11's A pass; in the other
- * looks those buttons have no edge and their icons sit 7 px in). The chosen row's took pr-23 while Rename and Delete
- * showed until they lay over its end (alpha.28 UI P2, CHOSEN_SHOWN_ROOM).
+ * looks those buttons have no edge and their icons sit 7 px in). The chosen row's (pr-23: Rename's reach and 4 px)
+ * while Rename and Delete show (FORCED_CHOSEN_SHOWN_ROOM).
  */
-export const FORCED_END_GAP = { other: 'forced-colors:pr-9' } as const;
+export const FORCED_END_GAP = { chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' } as const;
+
+/**
+ * In a contrast theme the chosen row takes Rename's and Delete's room while they show (FORCED_END_GAP.chosen), so its
+ * name and count end 4 px before their edges as laid out (GA28b, CI Windows' a27-stream-simple-ui :156: its count ran
+ * 51 px under Rename). Elsewhere they lie over its end on the backing and nothing moves (D1, CHOSEN_SHOWN_ROOM).
+ */
+export const FORCED_CHOSEN_SHOWN_ROOM =
+  'forced-colors:group-hover:pr-23 forced-colors:group-has-[:focus-visible]:pr-23';
 
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
