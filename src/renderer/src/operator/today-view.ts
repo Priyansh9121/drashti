@@ -33,6 +33,21 @@ const MONTHS = [
   'November',
   'December',
 ] as const;
+/** Each month's three letters, written out (never cut from the name). */
+const MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
 
 /** "Saturday 12 December 2026". */
 export function dateLine(now: Date): string {
@@ -52,7 +67,7 @@ export function dayWords(at: string, now: Date): string {
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return DAYS[when.getDay()] ?? '';
-  const short = `${String(when.getDate())} ${(MONTHS[when.getMonth()] ?? '').slice(0, 3)}`;
+  const short = `${String(when.getDate())} ${MONTHS_SHORT[when.getMonth()] ?? ''}`;
   return when.getFullYear() === now.getFullYear() ? short : `${short} ${String(when.getFullYear())}`;
 }
 
@@ -118,8 +133,7 @@ export function todayAtStart(facts: {
 
 /** The picture on a Today card, as the playlist's own cards draw it: a presentation's first slide, or a still. */
 export type TodayPicture =
-  | { kind: 'slide'; presentationId: string }
-  | { kind: 'media'; mediaId: string; media: 'image' | 'video' };
+  { kind: 'slide'; presentationId: string } | { kind: 'media'; mediaId: string; media: 'image' | 'video' };
 
 /**
  * The picture a Today card shows (the art direction's "thumbnails are the app's own"): the row to continue at, or else
@@ -127,7 +141,20 @@ export type TodayPicture =
  * things no longer there.
  */
 export function cardPicture(items: readonly PlaylistItemInfo[], itemId: string | null): TodayPicture | null {
-  void items;
-  void itemId;
+  const row = itemId === null ? undefined : items.find((i) => i.id === itemId);
+  const own = row ? pictureOf(row) : null;
+  if (own) return own;
+  for (const item of items) {
+    const picture = pictureOf(item);
+    if (picture) return picture;
+  }
+  return null;
+}
+
+function pictureOf(item: PlaylistItemInfo): TodayPicture | null {
+  if (item.kind === 'presentation')
+    return item.presentationName === null ? null : { kind: 'slide', presentationId: item.presentationId };
+  if (item.kind === 'media' && item.media !== 'audio' && !item.missing)
+    return { kind: 'media', mediaId: item.mediaId, media: item.media };
   return null;
 }

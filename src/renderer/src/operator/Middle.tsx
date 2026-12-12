@@ -25,17 +25,24 @@ import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { chooseArrangement, goLive } from './actions';
 import { setJumpRows } from './jump';
-import { StartHere } from './StartHere';
+import { Today } from './Today';
+import { startToday, useToday } from './today-store';
 
 /*
  * The middle of the operator window (Session 55, Part 4: the playlist is where things go live). The bottom slides area
  * went: the open playlist has the whole middle, its presentations' slides as rows under their names. With no playlist
  * open, the library's chosen presentation shows as rows the same way, under its name, with its order, Edit slides and
- * its menu; with nothing chosen, the three steps to start.
+ * its menu; with nothing chosen, Today (alpha.28 UI pass, P8: the welcome, with the three steps for a new library).
  */
 
 export function Middle({ platform }: { platform: string }) {
   const openId = usePlaylists((s) => s.openId);
+  // Today over the middle's own content (alpha.28 UI pass, P8: today-store.ts says when), which stays as it is under
+  // it, hidden, so what it shows (an open playlist's place, its keys) is never let go.
+  const todayUp = useToday((s) => s.shown);
+  useEffect(() => {
+    startToday();
+  }, []);
   return (
     <main
       aria-label="Playlist and slides"
@@ -44,13 +51,16 @@ export function Middle({ platform }: { platform: string }) {
       onDragOver={libraryRowsOver}
       onDrop={libraryRowsDropped}
     >
-      {openId ? (
-        <div className="flex min-h-0 flex-1 flex-col bg-panel" data-testid="centre-playlist">
-          <OpenPlaylist platform={platform} />
-        </div>
-      ) : (
-        <LibraryRows platform={platform} />
-      )}
+      {todayUp && <Today />}
+      <div className={todayUp ? 'hidden' : 'contents'} data-today-under="">
+        {openId ? (
+          <div className="flex min-h-0 flex-1 flex-col bg-panel" data-testid="centre-playlist">
+            <OpenPlaylist platform={platform} />
+          </div>
+        ) : (
+          <LibraryRows platform={platform} />
+        )}
+      </div>
     </main>
   );
 }
@@ -118,6 +128,8 @@ function LibraryRows({ platform }: { platform: string }) {
   const doc = useLibrary((s) => s.doc);
   const selectedId = useLibrary((s) => s.selectedId);
   const unreadId = useLibrary((s) => s.unreadId);
+  // Today shown over the middle already: never a second one under it.
+  const todayUp = useToday((s) => s.shown);
   if (!doc)
     return selectedId ? (
       unreadId === selectedId ? (
@@ -125,8 +137,8 @@ function LibraryRows({ platform }: { platform: string }) {
       ) : (
         <Loading label="Opening the presentation…" className="flex-1" />
       )
-    ) : (
-      <StartHere />
+    ) : todayUp ? null : (
+      <Today />
     );
   return <PresentationRows doc={doc} platform={platform} />;
 }

@@ -20,7 +20,7 @@ const live = (over: Partial<LiveCursor> = {}): LiveCursor => ({
   ...over,
 });
 
-function keeper(saved: unknown = undefined) {
+function keeper(saved?: unknown) {
   const writes: ContinueAt[] = [];
   const k = new ContinueKeeper({
     saved,

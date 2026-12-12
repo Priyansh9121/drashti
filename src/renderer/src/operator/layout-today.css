@@ -1,0 +1,457 @@
+/*
+ * Today (alpha.28 UI pass, P8: operator/Today.tsx) in each Layout, as the art direction's Welcome row has it
+ * (reports/ui29/build/ART-DIRECTION.md §2): Saral, the first choice and what draws before a Layout is said, a 46 px
+ * greeting and a Continue card with a 5 px next-coloured start edge; Ek a 52 px greeting, a 3 px top edge, pills and
+ * 96 px tall recent pictures; Rekha a 38 px greeting, a 3 px second-colour start edge, ruled headings and quick
+ * starts as a ruled list. The section headings carry P0's data-section-title hook, which says each Layout's case,
+ * face and colour; this file adds only Today's own. Pictures are the playlists' own (their first slide or still).
+ *
+ * Every colour is the shown appearance's own, or one of the pass's shared mixes (styles/layouts.css: --d-hover,
+ * --d-press, --d-lit, --d-heading, --d-warm, --d-side), each with today's surface as its fallback, so all 84
+ * appearances draw it. Nothing here arrives, moves or blurs: the window opens settled, with Today simply there.
+ * Hover is a fill (and Rekha's rule) at once where a pointer can hover, eased by the Sutra's --dur-hover only once the
+ * window has opened under Calm or Lively, never with reduced motion; a press shows at once on pointer-down. No
+ * gradient, no shadow with a blur, no layer: the GPU warm-up's check is unchanged.
+ */
+
+[data-today-place] {
+  background: var(--color-panel);
+}
+
+.today {
+  display: grid;
+  gap: 1.75rem;
+  width: min(46rem, 100%);
+  margin-inline: auto;
+  /* The same above and below, so it is centred in the middle where it fits (middle-centre.spec). */
+  padding: 2rem;
+  color: var(--color-fg);
+}
+
+/* ---------- the greeting ---------- */
+.today-head {
+  display: grid;
+  gap: 0.375rem;
+}
+.today-date {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.today-samvat {
+  margin-inline-start: 0.75rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.today-greeting {
+  font-family: var(--font-display, var(--font-sans));
+  font-size: 2.875rem;
+  /* Gujarati never tighter than the Latin line (a28-design-type's rule 5), never slanted. */
+  line-height: 1.3;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--d-heading, var(--color-heading));
+}
+.today-line {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  color: var(--color-fg);
+}
+.today-hall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+.today-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--color-fg);
+}
+.today-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-muted);
+}
+.today-chip[data-on='true'] .today-dot {
+  border-color: var(--color-success);
+  background: var(--color-success);
+}
+
+/* ---------- each part, under its small heading ---------- */
+.today-part {
+  display: grid;
+  gap: 0.625rem;
+}
+.today-title {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* ---------- Continue ---------- */
+.today-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--d-side, var(--color-panel));
+  /* The lit edge: drawn inside its border, so nothing beside it moves. */
+  box-shadow: inset 5px 0 0 var(--color-next);
+}
+.today-kicker {
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d-heading, var(--color-heading));
+}
+.today-card-name {
+  margin-top: 0.125rem;
+  font-family: var(--font-display, var(--font-sans));
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.today-card-meta {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* ---------- a card's picture: the playlist's own, in a screen's black; its icon on a quiet field when it has none ---------- */
+.today-thumb {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  width: 4rem;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+}
+/* With a picture it is a screen's black (bg-black, as the playlist's own cards). */
+.today-thumb:not([data-picture]) {
+  background: var(--color-panel-2);
+}
+.today-thumb[data-today-thumb='card'] {
+  width: 8rem;
+  border-radius: var(--radius-md);
+}
+
+/* ---------- the quiet icon tile (the welcome audit's E0a: a field and an edge, never a gradient) ---------- */
+.today-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-panel-2);
+  color: var(--color-muted);
+}
+.today-icon-lg {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Recent and the quick starts: tiles ---------- */
+.today-recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.625rem;
+}
+.today-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.625rem;
+}
+.today-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  color: var(--color-fg);
+  text-align: start;
+}
+.today-tile-name {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-tile-when {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--color-muted);
+}
+/* Import…'s menu button stands in the grid as a tile does. */
+.today-quick-menu {
+  min-height: 3.25rem;
+}
+
+/* ---------- the first steps (the welcome audit's S1–S5) ---------- */
+.today-steps {
+  display: grid;
+  gap: 0.5rem;
+}
+.today-step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* One height for the three, so no card is half as tall again as the others (S3). */
+  min-height: 3.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+}
+.today-step[data-now] {
+  border-color: var(--color-primary-edge);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+.today-step-n {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-field);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.today-step[data-now] .today-step-n {
+  border-color: var(--color-primary-hi);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.today-step[data-done] .today-step-n {
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+.today-step-body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+/* Its words keep 12rem before its button goes under them (Session 51, alpha.27 ui-centre11). */
+.today-step-words {
+  flex: 1;
+  min-width: 12rem;
+}
+.today-step-title {
+  display: block;
+  font-weight: 500;
+}
+.today-step-text {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--color-muted);
+}
+/* The buttons' column one width, so their edges line up down the list (S4). */
+.today-step-action {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 9.5rem;
+}
+
+.today-foot {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--color-muted);
+}
+
+/* ---------- pointed at, pressed, the keyboard (colour only; never a show control) ---------- */
+.today-tile:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (forced-colors: none) {
+  .today-tile:hover {
+    border-color: var(--color-line-strong);
+    background: var(--d-hover, var(--color-panel-2));
+  }
+}
+@media (forced-colors: none) {
+  .today-tile:active {
+    background: var(--d-press, var(--color-panel-3));
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-opened]:is([data-interface-motion='calm'], [data-interface-motion='lively']) .today-tile {
+    transition:
+      background-color var(--dur-hover) var(--ease-out),
+      border-color var(--dur-hover) var(--ease-out);
+  }
+  /* The press is at once, the way back eased (the Sutra's in and out). */
+  :root[data-opened]:is([data-interface-motion='calm'], [data-interface-motion='lively']) .today-tile:active {
+    transition: none;
+  }
+}
+
+/* ---------- Ek: softer, rounder cards and pills; sentence-case headings in its display face ---------- */
+:root[data-layout='ek'] .today {
+  gap: 2rem;
+}
+:root[data-layout='ek'] .today-greeting {
+  font-size: 3.25rem;
+}
+:root[data-layout='ek'] .today-card {
+  border-radius: var(--radius-xl);
+  /* Its lit edge along the top. */
+  box-shadow: inset 0 3px 0 var(--color-next);
+}
+/* Its buttons are pills, as the bar's are (the focus ring follows the corner). */
+:root[data-layout='ek'] .today [data-variant] {
+  border-radius: 999px;
+}
+/* Recent playlists stand as cards with their picture on top, 96 px tall. */
+:root[data-layout='ek'] .today-recent .today-tile {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.5rem;
+}
+:root[data-layout='ek'] .today-recent .today-thumb {
+  width: 100%;
+  height: 6rem;
+  aspect-ratio: auto;
+  border-radius: var(--radius-md);
+}
+:root[data-layout='ek'] :is(.today-tile, .today-step) {
+  border-radius: var(--radius-lg);
+}
+:root[data-layout='ek'] .today-icon {
+  border-radius: 999px;
+}
+:root[data-layout='ek'] .today-icon-lg {
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Rekha: ruled and precise; a rule under each heading, rows instead of boxes ---------- */
+:root[data-layout='rekha'] .today {
+  gap: 1.5rem;
+}
+:root[data-layout='rekha'] .today-greeting {
+  font-size: 2.375rem;
+}
+:root[data-layout='rekha'] .today-title {
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+/* The quick starts are a ruled list: one column, a rule under each. */
+:root[data-layout='rekha'] .today-quick {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+:root[data-layout='rekha'] .today-chip {
+  border-radius: var(--radius-sm);
+}
+:root[data-layout='rekha'] .today-card {
+  border-radius: var(--radius-md);
+  box-shadow: inset 3px 0 0 var(--color-second);
+}
+:root[data-layout='rekha'] .today-icon {
+  border-radius: var(--radius-sm);
+  background: none;
+}
+:root[data-layout='rekha'] .today-thumb {
+  border-radius: var(--radius-xs);
+}
+:root[data-layout='rekha'] :is(.today-tile, .today-step) {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: none;
+}
+:root[data-layout='rekha'] .today-step[data-now] {
+  border-color: var(--color-line-strong);
+  box-shadow: inset 3px 0 0 var(--color-second);
+}
+:root[data-layout='rekha'] .today-step-n {
+  border-radius: var(--radius-sm);
+}
+@media (hover: hover) and (forced-colors: none) {
+  /* Its pointed-at mark is a rule in the second colour, never live red. */
+  :root[data-layout='rekha'] .today-tile:hover {
+    border-color: var(--color-line-strong);
+    box-shadow: inset 2px 0 0 var(--color-second);
+  }
+}
+
+/* ---------- forced colours: the system's own, with every edge kept ---------- */
+@media (forced-colors: active) {
+  .today-card,
+  .today-step[data-now] {
+    box-shadow: none;
+    border-color: CanvasText;
+  }
+  .today-chip[data-on='true'] .today-dot {
+    background: CanvasText;
+    border-color: CanvasText;
+  }
+}
+
+/* ---------- "Drashti" in the top bar: the way back to Today (its words as they were; underlined where pointed) ---------- */
+.today-home {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-decoration-line: none;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 2px;
+  /* The header's own edge colour, measured on the header (styles/app.css): no new fill under its words. */
+  text-decoration-color: var(--color-header-field);
+}
+@media (hover: hover) {
+  .today-home:hover {
+    text-decoration-line: underline;
+  }
+}
+.today-home:active {
+  text-decoration-line: underline;
+}

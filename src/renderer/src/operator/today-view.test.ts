@@ -174,7 +174,13 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
   const header: PlaylistItemInfo = { id: 'h', kind: 'header', label: 'Placeholder header', color: null };
 
   it('shows the row to continue at, else the first row with a picture', () => {
-    const items = [header, file('song', 'audio'), deck('one', 'p1'), file('photo', 'image'), deck('two', 'p2')];
+    const items = [
+      header,
+      file('song', 'audio'),
+      deck('one', 'p1'),
+      file('photo', 'image'),
+      deck('two', 'p2'),
+    ];
     expect(cardPicture(items, 'two')).toEqual({ kind: 'slide', presentationId: 'p2' });
     expect(cardPicture(items, 'photo')).toEqual({ kind: 'media', mediaId: 'm-photo', media: 'image' });
     expect(cardPicture(items, null)).toEqual({ kind: 'slide', presentationId: 'p1' });
@@ -184,8 +190,14 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
   });
 
   it('has no picture for headers, sounds, missing files or presentations no longer in the library', () => {
-    expect(cardPicture([header, file('song', 'audio'), file('lost', 'video', true), deck('d', 'p', true)], null)).toBeNull();
+    expect(
+      cardPicture([header, file('song', 'audio'), file('lost', 'video', true), deck('d', 'p', true)], null),
+    ).toBeNull();
     expect(cardPicture([], 'x')).toBeNull();
-    expect(cardPicture([file('clip', 'video')], null)).toEqual({ kind: 'media', mediaId: 'm-clip', media: 'video' });
+    expect(cardPicture([file('clip', 'video')], null)).toEqual({
+      kind: 'media',
+      mediaId: 'm-clip',
+      media: 'video',
+    });
   });
 });

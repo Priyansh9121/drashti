@@ -19,7 +19,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The first start
 
-**What it is.** A new library opens with a welcome: Drashti's lamp lights, then three choices. **Try a practice show first** puts five placeholder slides on this screen only, so you can learn the keys safely.
+**What it is.** A new library opens with a welcome: the greeting, જય સ્વામિનારાયણ, then three choices. **Try a practice show first** puts five placeholder slides on this screen only, so you can learn the keys safely.
 
 **When you would use it.** The first time Drashti opens on a computer, or to teach a new volunteer.
 
@@ -28,9 +28,24 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 1. Press **Try a practice show first**.
 2. Try **Next**, **Back**, **B** (Black-out), **F12** (the Wallpaper) and **F1** (Clear all). Nothing goes to the hall.
 3. Press **Leave the practice show**, then **Skip for now**.
-4. Follow the three steps in the middle: import what you show, make this week's playlist, check the screens.
+4. Follow the three steps in the middle, in **Today**: import what you show, make this week's playlist, check the screens.
 
-![The first start: the lamp lit, and three choices](../screenshots/first-start-welcome.png)
+![The first start: the greeting, and three choices](../screenshots/first-start-welcome.png)
+
+## Today
+
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. A new library has the three first steps there instead. Nothing in it moves, and it never covers a show that is on the screens.
+
+**When you would use it.** At the start of a sabha, to pick up where you left off.
+
+**How:**
+
+1. Press **Open playlist** to open where you left off, or **Open at slide** to open it with that slide in sight. Nothing goes up until you choose it.
+2. Or press one of the **Recent** playlists.
+3. Press **Esc**, or choose anything on the left, to go to your work. The show keys work at once.
+4. Press **Drashti** (top left) to come back to Today.
+
+![Today in a new library: the greeting, the date and the three first steps](../screenshots/start-here.png)
 
 ## Letting this computer in
 

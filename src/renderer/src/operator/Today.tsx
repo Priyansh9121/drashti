@@ -1,0 +1,474 @@
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import type { RenderSlide } from '../../../shared/model';
+import { samvatLine } from '../../../shared/calendar';
+import { useEngine } from '../engine/engine-store';
+import { importWithDialog } from '../library/import-store';
+import { openLibrary, useLibrary } from '../library/library-store';
+import { openLinkDialog } from '../links/link-store';
+import { useNetwork } from '../network/network-store';
+import { createNode, itemName, usePlaylists } from '../playlists/playlist-store';
+import { MediaStill } from '../render/MediaStill';
+import { PlacedInParent } from '../render/Placed';
+import { SlideView } from '../render/SlideView';
+import { setFlowPanelOpen } from '../sabha-flow/flow-store';
+import { openSetup } from '../setup/setup-store';
+import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
+import {
+  BookOpen,
+  Check,
+  FileText,
+  FolderOpen,
+  Import,
+  Link2,
+  ListMusic,
+  ListOrdered,
+  ListPlus,
+  Monitor,
+  type Icon,
+} from '../ui/icons';
+import { MenuButton } from '../ui/Menu';
+import { CentredPlace } from '../ui/States';
+import { useScreenSwitches } from './screen-switches-store';
+import { continueIn, openRecent, readToday, useToday } from './today-store';
+import {
+  cardPicture,
+  type ContinueCard,
+  continueCard,
+  dateLine,
+  dayWords,
+  firstSteps,
+  type FirstStep,
+  greeting,
+  recentCards,
+  type TodayPicture,
+} from './today-view';
+import './layout-today.css';
+
+/*
+ * Today (alpha.28 UI pass, P8; build-plan A1, the welcome audit's S1–S5): the middle with nothing chosen, as the window
+ * opens for an operator with somewhere to continue, and from "Drashti" in the top bar (today-store.ts says when). In
+ * place of Start here, which greeted everyone as a beginner: a Gujarati greeting with the date (and the Samvat date
+ * when a calendar is loaded), the hall's screens and phones, Continue where you left off, Recent playlists, then
+ * either the three first steps (a new library: done steps ticked, only the first undone one leads) or quick starts.
+ *
+ * It is simply there: nothing arrives, staggers or moves as it shows (the window opens settled, and the GPU warm-up's
+ * check is unchanged); hover and press are the Layout's own (layout-today.css), colour only. It holds no show control and
+ * takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
+ * Its look per Layout (Saral, Ek, Rekha) is in layout-today.css, by [data-layout] on <html>.
+ */
+
+export function Today() {
+  const facts = useToday((s) => s.facts);
+  const shown = useToday((s) => s.shown);
+  const tree = usePlaylists((s) => s.tree);
+  const presentations = useLibrary((s) => s.presentations.length);
+  // Drawn as it shows; it never ticks (nothing on it changes by itself).
+  const [now] = useState(() => new Date());
+  useEffect(() => {
+    void readToday();
+  }, []);
+  const card = continueCard(facts?.continueAt ?? null, tree);
+  const recent = recentCards(facts?.recent ?? [], tree, card?.node.id ?? null);
+  const steps = firstSteps({ presentations, playlists: tree.filter((n) => !n.isFolder).length });
+  const newHere = !(steps[0]?.done === true && steps[1]?.done === true);
+  // The cards' pictures, read again only when the cards shown change.
+  const pictures = useCardPictures(
+    JSON.stringify([
+      ...(card ? [[card.node.id, card.itemId]] : []),
+      ...recent.map(({ node }) => [node.id, null]),
+    ]),
+  );
+  return (
+    <CentredPlace data-testid="today" data-today-place="">
+      <section aria-label="Today" data-today="" className="today">
+        <Greeting now={now} />
+        {card && <Continue card={card} now={now} picture={pictures.get(card.node.id)} />}
+        {recent.length > 0 && (
+          <Part title="Recent" part="recent">
+            <ul data-today-recent="" className="today-recent">
+              {recent.map(({ node, at }) => (
+                <li key={node.id}>
+                  <button
+                    type="button"
+                    data-testid="today-recent"
+                    data-today-tile=""
+                    className="today-tile"
+                    onClick={() => void openRecent(node.id)}
+                  >
+                    <Thumb picture={pictures.get(node.id)} size="tile" />
+                    <span className="min-w-0">
+                      <span className="today-tile-name">{node.name}</span>
+                      <span className="today-tile-when">{dayWords(at, now)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Part>
+        )}
+        {newHere ? <FirstSteps steps={steps} /> : <QuickStarts />}
+        {shown && (
+          <p data-today-foot="" className="today-foot">
+            Show keys work at once · Esc or any pick opens your work · “Drashti” (top left) comes back here
+          </p>
+        )}
+      </section>
+    </CentredPlace>
+  );
+}
+
+/** Jai Swaminarayan, the date, and the hall's screens and phones at a glance. */
+function Greeting({ now }: { now: Date }) {
+  const calendar = useEngine((s) => s.state?.calendar ?? null);
+  const switches = useScreenSwitches((s) => s.switches);
+  const known = useScreenSwitches((s) => s.known);
+  const phones = useNetwork((s) => s.status?.connected ?? null);
+  return (
+    <header className="today-head">
+      <p data-today-date="" className="today-date">
+        {dateLine(now)}
+        {calendar && <span className="today-samvat">{samvatLine(calendar, 'en')}</span>}
+      </p>
+      <h2 lang="gu" data-today-greeting="" className="today-greeting font-display">
+        જય સ્વામિનારાયણ
+      </h2>
+      <p className="today-line">{greeting(now)}.</p>
+      {known && (
+        <ul aria-label="The screens and phones" data-today-hall="" className="today-hall">
+          <Hall on={switches.audience}>{switches.audience ? 'Audience on' : 'Audience off'}</Hall>
+          <Hall on={switches.stage}>{switches.stage ? 'Stage on' : 'Stage off'}</Hall>
+          {phones !== null && (
+            <Hall on={phones > 0}>
+              {phones === 0
+                ? 'No phones joined'
+                : phones === 1
+                  ? '1 phone joined'
+                  : `${String(phones)} phones joined`}
+            </Hall>
+          )}
+        </ul>
+      )}
+    </header>
+  );
+}
+
+function Hall({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <li data-on={on ? 'true' : 'false'} className="today-chip">
+      <span aria-hidden="true" className="today-dot" />
+      {children}
+    </li>
+  );
+}
+
+/** A part of Today under its small heading (the pass's one section-title hook: P0's data-section-title). */
+function Part({
+  title,
+  part,
+  testId,
+  children,
+}: {
+  title: string;
+  part: string;
+  testId?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} data-testid={testId} data-today-part={part} className="today-part">
+      <h3 id={id} data-section-title="" className="today-title">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Where the operator left off: the playlist, and the row and slide last put up from it. */
+function Continue({ card, now, picture }: { card: ContinueCard; now: Date; picture: Shown | undefined }) {
+  const row = useRowName(card.node.id, card.itemId);
+  const slide = card.slideIndex === null ? null : card.slideIndex + 1;
+  const items = card.node.itemCount === 1 ? '1 item' : `${String(card.node.itemCount)} items`;
+  const when = dayWords(card.at, now);
+  return (
+    <Part title="Continue where you left off" part="continue">
+      <div data-testid="today-continue" data-today-card="" className="today-card">
+        <Thumb picture={picture} size="card" />
+        <div className="min-w-0 flex-1">
+          <p className="today-kicker">Playlist{when ? ` · ${when}` : ''}</p>
+          <p className="today-card-name">{card.node.name}</p>
+          <p className="today-card-meta">
+            {items}
+            {row !== null && ` · last up: ${row}${slide === null ? '' : `, slide ${String(slide)}`}`}
+          </p>
+          <div className="today-actions">
+            <Button
+              variant="primary"
+              icon={ListMusic}
+              data-testid="today-open"
+              onClick={() => void continueIn(card, false)}
+            >
+              Open playlist
+            </Button>
+            {card.itemId !== null && (
+              <Button data-testid="today-open-at" onClick={() => void continueIn(card, true)}>
+                {slide === null ? 'Open at its last row' : `Open at slide ${String(slide)}`}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </Part>
+  );
+}
+
+/** A card's picture as read: a slide, a still, none (its icon), or not read yet (an empty field, so no icon flashes). */
+type Shown = { kind: 'slide'; slide: RenderSlide } | Extract<TodayPicture, { kind: 'media' }> | null;
+
+/**
+ * Each card's picture, as the playlist's own cards draw theirs: its rows read (an existing read), then its
+ * presentations' first slides (another). `cards` is a JSON list of [playlist, row to continue at] pairs.
+ */
+function useCardPictures(cards: string): Map<string, Shown> {
+  const [shown, setShown] = useState<Map<string, Shown>>(() => new Map());
+  useEffect(() => {
+    const gone = new AbortController();
+    const wanted = JSON.parse(cards) as [string, string | null][];
+    void (async () => {
+      const chosen = await Promise.all(
+        wanted.map(async ([id, itemId]) => {
+          const items = await window.drashti.playlists.items(id).catch(() => []);
+          return [id, cardPicture(items, itemId)] as const;
+        }),
+      );
+      const decks = [...new Set(chosen.flatMap(([, p]) => (p?.kind === 'slide' ? [p.presentationId] : [])))];
+      const slides: Record<string, RenderSlide | null> =
+        decks.length > 0 ? await window.drashti.playlists.firstSlides(decks).catch(() => ({})) : {};
+      if (gone.signal.aborted) return;
+      setShown(
+        new Map(
+          chosen.map(([id, p]): [string, Shown] => {
+            if (p?.kind !== 'slide') return [id, p];
+            const slide = slides[p.presentationId];
+            return [id, slide ? { kind: 'slide', slide } : null];
+          }),
+        ),
+      );
+    })();
+    return () => {
+      gone.abort();
+    };
+  }, [cards]);
+  return shown;
+}
+
+/** A card's picture box: the slide or still in the black of a screen, or the playlist's icon on a quiet field. */
+function Thumb({ picture, size }: { picture: Shown | undefined; size: 'card' | 'tile' }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-today-thumb={size}
+      data-picture={picture ? '' : undefined}
+      data-a11y-picture={picture ? '' : undefined}
+      className={cx('today-thumb', picture && 'bg-black')}
+    >
+      {picture?.kind === 'slide' ? (
+        <PlacedInParent content={picture.slide} mode="fit" className="absolute inset-0">
+          <SlideView slide={picture.slide} media="still" />
+        </PlacedInParent>
+      ) : picture?.kind === 'media' ? (
+        <MediaStill mediaId={picture.mediaId} media={picture.media} />
+      ) : (
+        picture === null && <ListMusic size={size === 'card' ? 22 : 16} />
+      )}
+    </span>
+  );
+}
+
+/** The name of the row to continue at, read with the playlist's items (an existing read); null until then. */
+function useRowName(playlistId: string, itemId: string | null): string | null {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (itemId === null) return;
+    let live = true;
+    void window.drashti.playlists
+      .items(playlistId)
+      .then((items) => {
+        const item = items.find((i) => i.id === itemId);
+        if (live) setName(item ? itemName(item) : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [playlistId, itemId]);
+  return itemId === null ? null : name;
+}
+
+const IMPORT_ENTRIES = [
+  { label: 'Files…', icon: FileText, onSelect: () => void importWithDialog('files') },
+  { label: 'A Folder…', icon: FolderOpen, onSelect: () => void importWithDialog('folder') },
+  { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
+];
+
+/**
+ * The three first steps, for a new library (the audit's S1–S5): a step done is ticked and its button no longer
+ * primary; only the first step not done leads. Each card's button is its only target.
+ */
+function FirstSteps({ steps }: { steps: FirstStep[] }) {
+  const [one, two, three] = steps;
+  const id = useId();
+  return (
+    <section aria-labelledby={id} data-testid="start-here" data-today-part="start" className="today-part">
+      <h3 id={id} data-section-title="" className="today-title">
+        Start here · 3 steps
+      </h3>
+      <ol className="today-steps" aria-label="Three steps to a sabha">
+        <Step
+          n={1}
+          step={one}
+          title="Bring in what you show"
+          text="Presentations, kirtans, pictures and videos"
+        >
+          <MenuButton
+            label="Import"
+            icon={Import}
+            variant={one?.now ? 'primary' : 'secondary'}
+            size="sm"
+            entries={IMPORT_ENTRIES}
+          >
+            Import…
+          </MenuButton>
+        </Step>
+        <Step n={2} step={two} title="Make this week’s playlist" text="The running order for the sabha">
+          <Button
+            size="sm"
+            variant={two?.now ? 'primary' : 'secondary'}
+            icon={ListPlus}
+            onClick={() => void createNode(false)}
+          >
+            New playlist
+          </Button>
+        </Step>
+        {/* Session 55: a display plugged in is used at once; Set Up Screens… changes what each shows. */}
+        <Step
+          n={3}
+          step={three}
+          title="The screens set themselves"
+          text="The first extra screen shows the audience picture; the next shows the stage"
+        >
+          <Button
+            size="sm"
+            variant={three?.now ? 'primary' : 'secondary'}
+            icon={Monitor}
+            onClick={() => void openSetup(1)}
+          >
+            Set Up Screens…
+          </Button>
+        </Step>
+      </ol>
+    </section>
+  );
+}
+
+function Step({
+  n,
+  step,
+  title,
+  text,
+  children,
+}: {
+  n: number;
+  step: FirstStep | undefined;
+  title: string;
+  text: string;
+  children: ReactNode;
+}) {
+  const done = step?.done === true;
+  return (
+    <li
+      data-testid="start-step"
+      data-now={step?.now ? 'true' : undefined}
+      data-done={done ? 'true' : undefined}
+      className="today-step"
+    >
+      <span aria-hidden="true" className="today-step-n">
+        {done ? <Check size={14} strokeWidth={2.5} /> : n}
+      </span>
+      {/* Its buttons beside its words, or under them where there is no room for both (Session 51, alpha.27). */}
+      <span className="today-step-body">
+        <span className="today-step-words">
+          <span className="today-step-title block font-medium">
+            {title}
+            {done && <span className="sr-only"> (done)</span>}
+          </span>
+          <span className="today-step-text">{text}</span>
+        </span>
+        <span className="today-step-action">{children}</span>
+      </span>
+    </li>
+  );
+}
+
+/** For a library that is set up: the usual ways in, each an existing action. */
+function QuickStarts() {
+  return (
+    <Part title="Start something" part="start" testId="start-here">
+      <ul className="today-quick">
+        <Quick icon={ListPlus} onClick={() => void createNode(false)}>
+          New playlist
+        </Quick>
+        <li>
+          <MenuButton
+            label="Import"
+            icon={Import}
+            variant="secondary"
+            size="md"
+            className="today-quick-menu w-full justify-start"
+            entries={IMPORT_ENTRIES}
+          >
+            Import…
+          </MenuButton>
+        </li>
+        <Quick icon={BookOpen} onClick={openLibrary}>
+          Open the library
+        </Quick>
+        <Quick
+          icon={ListOrdered}
+          onClick={() => {
+            setFlowPanelOpen(true);
+          }}
+        >
+          Plan the Sabha flow
+        </Quick>
+      </ul>
+    </Part>
+  );
+}
+
+function Quick({
+  icon: IconOf,
+  onClick,
+  children,
+}: {
+  icon: Icon;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        data-today-tile=""
+        className={cx('today-tile', 'today-quick-tile')}
+        onClick={onClick}
+      >
+        <span aria-hidden="true" data-today-icon="" className="today-icon">
+          <IconOf size={16} />
+        </span>
+        <span className="today-tile-name">{children}</span>
+      </button>
+    </li>
+  );
+}

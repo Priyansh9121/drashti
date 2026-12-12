@@ -113,7 +113,8 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
   for (const size of SIZES) {
     await sizeOperatorWindow(app, win, size);
     await laidOut(win);
-    const drawn = await drawnIn(win, 'start-here');
+    // Since the alpha.28 UI pass (P8) the steps stand in Today, the place centred in the middle.
+    const drawn = await drawnIn(win, 'today');
     if (drawn.scrolls) expect.soft(drawn.topInSight, `${at(size)}: its top in sight`).toBe(true);
     else {
       // Rc6: 14 px low at 1280 × 720 and 1920 × 1080.

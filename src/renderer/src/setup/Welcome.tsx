@@ -1,19 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { chooseNothing } from '../library/library-store';
 import { startPractice } from '../practice/practice-store';
-import { Art } from '../ui/Art';
 import { Button } from '../ui/Button';
 import { useFocusTrap } from '../ui/Dialog';
 import { Monitor, Play } from '../ui/icons';
-import { LitLamp } from '../ui/Mark';
-import { useLeaving } from '../ui/motion';
+import { useArrival, useLeaving } from '../ui/motion';
 import { openSetup } from './setup-store';
 
 /*
- * The first start (Session 26g): once per library, the lamp lights (over --dur-light; with reduced
- * motion it is simply lit), then a welcome with three choices. Set Up Screens… opens the setup
+ * The first start (Session 26g): once per library, a welcome with three choices (since the alpha.28 UI pass, P8:
+ * Jai Swaminarayan first, no lamp, nothing arriving as the window opens). Set Up Screens… opens the setup
  * wizard, as before, at its Screens step; Try a practice show first puts placeholder slides on this
  * screen only, and leaving it comes back here; Skip for now leaves the empty places to lead, step
  * 1's Import… the one primary. Once set up or skipped, it never comes again for this library.
@@ -63,27 +61,14 @@ function WelcomeDialog() {
   // Esc is Skip for now: the window behind is ready, with its empty places leading.
   useFocusTrap(panel, skipForNow);
   const backdrop = useLeaving<HTMLDivElement>('dialog');
-  // Drashti's Blender lamp (alpha.28, ui29 P13) comes in once the drawn lamp has lit and breathed (or at once when
-  // nothing moves), so the lighting is seen whole first.
-  const lighting = useRef<HTMLDivElement>(null);
-  const [lit, setLit] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const frame = requestAnimationFrame(() => {
-      const running = lighting.current?.getAnimations({ subtree: true }) ?? [];
-      void Promise.allSettled(running.map((a) => a.finished)).then(() => {
-        if (live) setLit(true);
-      });
-    });
-    return () => {
-      live = false;
-      cancelAnimationFrame(frame);
-    };
-  }, []);
+  // As every dialog: it never arrives while the window opens (the first start opens with it), so the window opens
+  // settled with the welcome simply there; opened later, it arrives as a dialog does (ui/motion.ts).
+  const scrim = useArrival('scrim');
+  const arriving = useArrival('dialog');
   return createPortal(
     <div
       ref={backdrop}
-      data-motion="scrim"
+      data-motion={scrim}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4"
     >
       <div
@@ -94,38 +79,27 @@ function WelcomeDialog() {
         aria-describedby={`${titleId}-text`}
         tabIndex={-1}
         data-testid="welcome"
-        data-motion="dialog"
+        data-motion={arriving}
         className="flex bg-panel max-h-full w-[min(44rem,100%)] flex-col items-center gap-3 overflow-y-auto rounded-xl border border-line-strong px-8 pt-8 pb-7 text-center text-fg shadow-overlay focus:outline-none"
       >
-        <div ref={lighting} data-lighting="">
-          <Art
-            slot="emblem-welcome"
-            width={72}
-            height={72}
-            box={{ width: 72 * 1.7, height: 72 * 1.25 }}
-            hold={!lit}
-          >
-            <LitLamp size={72} />
-          </Art>
-        </div>
-        <h2 id={titleId} data-motion="words" style={{ ['--i' as string]: 0 }} className="text-3xl font-bold">
+        {/* Jai Swaminarayan first, in Gujarati, then Drashti's own welcome (the welcome audit's W2). No lamp since the
+            alpha.28 UI pass (the owner's "no diya"), and nothing waits for one: the words and the buttons are there at
+            once (W3). */}
+        <p
+          lang="gu"
+          data-welcome-greeting=""
+          className="font-display text-3xl leading-[1.3] font-bold text-heading [font-family:var(--font-display,var(--font-sans))]"
+        >
+          જય સ્વામિનારાયણ
+        </p>
+        <h2 id={titleId} className="text-lg font-bold">
           Welcome to Drashti
         </h2>
-        <p
-          id={`${titleId}-text`}
-          data-motion="words"
-          style={{ ['--i' as string]: 1 }}
-          className="max-w-lg text-base"
-        >
-          The screens set themselves: the first extra screen shows the audience picture; the next shows the
-          stage. Each display remembers its job. <span className="whitespace-nowrap">Set Up Screens…</span>{' '}
-          changes them, with the sound and the stream.
+        <p id={`${titleId}-text`} className="max-w-lg text-base">
+          The screens set themselves as you plug them in: the first extra screen shows the audience picture;
+          the next shows the stage.
         </p>
-        <div
-          data-motion="words"
-          style={{ ['--i' as string]: 2 }}
-          className="mt-2 flex flex-wrap items-center justify-center gap-2"
-        >
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           <Button variant="primary" size="lg" icon={Monitor} data-autofocus onClick={setUpTheScreens}>
             Set Up Screens…
           </Button>
@@ -136,12 +110,9 @@ function WelcomeDialog() {
             Skip for now
           </Button>
         </div>
-        {/* A menu's name never split over two lines (alpha.27, ui-flows12: "Set Up" ended one line at 1024 and 1280 wide,
-            "Screens…" began the next). */}
-        <p data-motion="words" style={{ ['--i' as string]: 3 }} className="max-w-lg text-sm text-muted">
-          A practice show uses placeholder slides on this screen only. Later,{' '}
-          <b className="whitespace-nowrap text-fg">Set Up Screens…</b> (in <b className="text-fg">View</b>) or{' '}
-          <b className="text-fg">Screens</b> changes what each display shows.
+        {/* Said once (W1): Set Up Screens… is the button above, never named again here. */}
+        <p className="max-w-lg text-sm text-muted">
+          A practice show uses placeholder slides on this screen only.
         </p>
       </div>
     </div>,
