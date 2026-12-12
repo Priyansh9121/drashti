@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PlaylistNode } from '../../../shared/playlists';
+import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import type { ContinueAt } from '../../../shared/today';
 import {
+  cardPicture,
   continueCard,
   dateLine,
   dayWords,
@@ -146,5 +147,45 @@ describe('Today as the window opens', () => {
     expect(todayAtStart({ continueAt: saved, tree: [], somethingLive: false, playlistOpen: false })).toBe(
       false,
     );
+  });
+});
+
+describe('Today’s card pictures (the playlist’s own: never one of their own)', () => {
+  const deck = (id: string, presentationId: string, gone = false): PlaylistItemInfo => ({
+    id,
+    kind: 'presentation',
+    label: `Placeholder ${id}`,
+    presentationId,
+    presentationName: gone ? null : `Placeholder ${presentationId}`,
+    order: { mode: 'all' },
+    arrangementName: null,
+    timers: [],
+  });
+  const file = (id: string, media: 'image' | 'video' | 'audio', missing = false): PlaylistItemInfo => ({
+    id,
+    kind: 'media',
+    label: `Placeholder ${id}`,
+    mediaId: `m-${id}`,
+    media,
+    missing,
+    unplayable: null,
+    timers: [],
+  });
+  const header: PlaylistItemInfo = { id: 'h', kind: 'header', label: 'Placeholder header', color: null };
+
+  it('shows the row to continue at, else the first row with a picture', () => {
+    const items = [header, file('song', 'audio'), deck('one', 'p1'), file('photo', 'image'), deck('two', 'p2')];
+    expect(cardPicture(items, 'two')).toEqual({ kind: 'slide', presentationId: 'p2' });
+    expect(cardPicture(items, 'photo')).toEqual({ kind: 'media', mediaId: 'm-photo', media: 'image' });
+    expect(cardPicture(items, null)).toEqual({ kind: 'slide', presentationId: 'p1' });
+    // A row with no picture of its own (a sound), or one no longer there: the playlist's first picture.
+    expect(cardPicture(items, 'song')).toEqual({ kind: 'slide', presentationId: 'p1' });
+    expect(cardPicture(items, 'gone-row')).toEqual({ kind: 'slide', presentationId: 'p1' });
+  });
+
+  it('has no picture for headers, sounds, missing files or presentations no longer in the library', () => {
+    expect(cardPicture([header, file('song', 'audio'), file('lost', 'video', true), deck('d', 'p', true)], null)).toBeNull();
+    expect(cardPicture([], 'x')).toBeNull();
+    expect(cardPicture([file('clip', 'video')], null)).toEqual({ kind: 'media', mediaId: 'm-clip', media: 'video' });
   });
 });

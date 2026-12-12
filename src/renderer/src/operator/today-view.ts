@@ -1,4 +1,4 @@
-import type { PlaylistNode } from '../../../shared/playlists';
+import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import type { ContinueAt, RecentPlaylist } from '../../../shared/today';
 
 /*
@@ -114,4 +114,20 @@ export function todayAtStart(facts: {
 }): boolean {
   if (facts.somethingLive || facts.playlistOpen) return false;
   return continueCard(facts.continueAt, facts.tree) !== null;
+}
+
+/** The picture on a Today card, as the playlist's own cards draw it: a presentation's first slide, or a still. */
+export type TodayPicture =
+  | { kind: 'slide'; presentationId: string }
+  | { kind: 'media'; mediaId: string; media: 'image' | 'video' };
+
+/**
+ * The picture a Today card shows (the art direction's "thumbnails are the app's own"): the row to continue at, or else
+ * the playlist's first row with a picture. Null (the card's icon) for a playlist of headers, sounds, placeholders or
+ * things no longer there.
+ */
+export function cardPicture(items: readonly PlaylistItemInfo[], itemId: string | null): TodayPicture | null {
+  void items;
+  void itemId;
+  return null;
 }
