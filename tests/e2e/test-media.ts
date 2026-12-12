@@ -113,6 +113,10 @@ export function testVideoArgs(options: TestVideoOptions, output: string): string
     '0',
     '-lag-in-frames',
     '0',
+    // One thread (tests/e2e/test-media.spec.ts): libvpx's threads spin while they wait for one another, so on a busy
+    // computer a thread per processor made a 1080p test video take 30–55 s instead of 4 s.
+    '-threads',
+    '1',
   ];
   const opus = sound ? ['-map', '[a]', '-c:a', 'libopus', '-b:a', '128k'] : [];
   return [...args, ...vp8, ...keyframes, ...opus, '-write_crc32', '0', '-f', 'webm', output];
