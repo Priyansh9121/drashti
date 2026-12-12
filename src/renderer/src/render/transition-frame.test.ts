@@ -349,6 +349,20 @@ describe('the slide a deck’s own Cover or Uncover moves is a little darker, as
       }
     }
   });
+
+  it('never as a CSS filter on either slide: a colour matrix is a GPU pipeline of its own (GA28 deck-cover-pipelines :144)', () => {
+    // CI's Mac made it on air at the first wide Cover after warm-up (MatrixColorFilter, multisampled with LIVE's
+    // rounded clip), a kind the warm-up could not make there; without the filter there is no such kind to make.
+    for (const effect of ['cover', 'uncover'] as const)
+      for (const direction of ['left', 'right', 'up', 'down'] as const)
+        for (const p of [0, 0.05, 0.3, 0.5, 0.8, 0.95, 1]) {
+          const f = deckTransitionFrame(deckNative(effect, direction), p);
+          expect([f.in.filter, f.out.filter], `${effect} ${direction} at ${String(p)}`).toEqual([
+            undefined,
+            undefined,
+          ]);
+        }
+  });
 });
 
 describe('a deck’s own Wipe, PowerPoint’s soft band (Session 58, C2)', () => {
