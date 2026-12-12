@@ -16,9 +16,9 @@ import { freePort } from './stream-helpers';
 /** Launch the app with this, so its network listens on this computer only. */
 export const NETWORK_ENV = { DRASHTI_TEST_NETWORK_LOCAL: '1' };
 
-/** Turn the app's network on, on a free port; its base address. */
+/** Turn the app's network on, on a free port (and the next free for its secure address); its base address. */
 export async function networkOn(win: Page): Promise<{ port: number; base: string }> {
-  const port = await freePort();
+  const port = await freePort(2);
   await inTime(
     'the network turned on in the window',
     win.evaluate(async (p) => {
