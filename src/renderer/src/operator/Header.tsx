@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+// The bars in each Layout, and how their own controls answer (alpha.28 UI pass, P1).
+import './layout-topbar.css';
 import { shortcutText } from '../../../shared/keymap';
 import { LookMotion } from '../appearance/LookMotion';
 import { LiveSurfaces } from '../appearance/LiveSurfaces';
@@ -45,9 +47,11 @@ function Words({
 
 /**
  * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. A measured
- * panel behind the tint keeps its words and live mark readable even when the header itself is red or bright.
+ * panel behind the tint keeps its words and live mark readable even when the header itself is red or bright. Under the
+ * pointer the tint deepens, so the state stays in sight (alpha.28 UI pass, P1: audit topbar T3; it gave way to the
+ * plain hover fill until then).
  */
-const PIP_LIT = 'bg-live/15! text-fg! hover:bg-panel-2! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
+const PIP_LIT = 'bg-live/15! text-fg! hover:bg-live/25! shadow-[inset_0_0_0_1px_var(--color-live-edge)]';
 
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
@@ -96,10 +100,11 @@ export function Header({
       >
         <LookMotion where="header" />
         {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
-            11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). */}
+            11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). The name in the Layout's
+            title face (alpha.28 UI pass, P1; top-bar.ts holds room for the widest of the three). */}
         <div className="flex shrink-0 items-center gap-2.5">
           {/* The name is the way back to Today (alpha.28 UI pass, P8; build-plan C4): the welcome over the middle. */}
-          <h1 className="shrink-0 text-base font-bold tracking-wide">
+          <h1 className="shrink-0 font-display text-base font-bold tracking-wide">
             <button
               type="button"
               data-testid="drashti-home"
@@ -162,7 +167,7 @@ export function Header({
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-          <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')}>
+          <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
             <Tooltip
               content={
                 pipOn

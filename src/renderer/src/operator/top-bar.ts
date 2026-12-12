@@ -35,15 +35,20 @@ export type IconAloneButton = (typeof MAY_SHOW_ICON_ALONE)[number];
  * 1504, Picture in Picture 1200 and 1408, Phones 1072 and 1120, Stream 1024 and 1056); and again on 11 Dec 2026 when the
  * diya before "Drashti" left the bar (the owner: "Both of those"), 34 px narrower, so each comes back sooner (before:
  * Simple Mode 1280 and 1472, Picture in Picture 1184 and 1376, Phones 1040 and 1088, Stream 1024 and 1040). With Phones
- * off, Phones now keeps its words to the least window, 1024 px, as Stream does.
+ * off, Phones now keeps its words to the least window, 1024 px, as Stream does. And again in the alpha.28 UI pass (P1:
+ * audit topbar T1) when Audience and Stage took the group's 14 px words (12 px before; 116.0 and 91.7 px measured in
+ * Electron with the bundled fonts, 103 and 82 budgeted before) and the name took room for the widest of the three
+ * Layouts' title faces (Rekha's Montserrat, 63.5 px): before, Simple Mode 1248 and 1440, Picture in Picture 1152 and
+ * 1344, Phones 1024 and 1056, Stream 1024 and 1024. Ek's Mukta and Rekha's Hind draw every word narrower than Noto
+ * Sans (measured the same way), so these widths hold in every Layout.
  */
 export const WORDS_FROM: Readonly<
   Record<IconAloneButton, { readonly quiet: number; readonly crowded: number }>
 > = {
-  simple: { quiet: 1248, crowded: 1440 },
-  pip: { quiet: 1152, crowded: 1344 },
-  phones: { quiet: 1024, crowded: 1056 },
-  stream: { quiet: 1024, crowded: 1024 },
+  simple: { quiet: 1264, crowded: 1472 },
+  pip: { quiet: 1184, crowded: 1376 },
+  phones: { quiet: 1040, crowded: 1088 },
+  stream: { quiet: 1024, crowded: 1040 },
 };
 
 /**
@@ -54,20 +59,20 @@ const BELOW: Readonly<
   Record<IconAloneButton, Readonly<Record<'quiet' | 'crowded', { words: string; icon: string }>>>
 > = {
   simple: {
-    quiet: { words: 'max-[1248px]:sr-only', icon: 'max-[1248px]:w-8 max-[1248px]:px-0!' },
-    crowded: { words: 'max-[1440px]:sr-only', icon: 'max-[1440px]:w-8 max-[1440px]:px-0!' },
+    quiet: { words: 'max-[1264px]:sr-only', icon: 'max-[1264px]:w-8 max-[1264px]:px-0!' },
+    crowded: { words: 'max-[1472px]:sr-only', icon: 'max-[1472px]:w-8 max-[1472px]:px-0!' },
   },
   pip: {
-    quiet: { words: 'max-[1152px]:sr-only', icon: 'max-[1152px]:w-8 max-[1152px]:px-0!' },
-    crowded: { words: 'max-[1344px]:sr-only', icon: 'max-[1344px]:w-8 max-[1344px]:px-0!' },
+    quiet: { words: 'max-[1184px]:sr-only', icon: 'max-[1184px]:w-8 max-[1184px]:px-0!' },
+    crowded: { words: 'max-[1376px]:sr-only', icon: 'max-[1376px]:w-8 max-[1376px]:px-0!' },
   },
   phones: {
-    quiet: { words: 'max-[1024px]:sr-only', icon: 'max-[1024px]:w-8 max-[1024px]:px-0!' },
-    crowded: { words: 'max-[1056px]:sr-only', icon: 'max-[1056px]:w-8 max-[1056px]:px-0!' },
+    quiet: { words: 'max-[1040px]:sr-only', icon: 'max-[1040px]:w-8 max-[1040px]:px-0!' },
+    crowded: { words: 'max-[1088px]:sr-only', icon: 'max-[1088px]:w-8 max-[1088px]:px-0!' },
   },
   stream: {
     quiet: { words: 'max-[1024px]:sr-only', icon: 'max-[1024px]:w-8 max-[1024px]:px-0!' },
-    crowded: { words: 'max-[1024px]:sr-only', icon: 'max-[1024px]:w-8 max-[1024px]:px-0!' },
+    crowded: { words: 'max-[1040px]:sr-only', icon: 'max-[1040px]:w-8 max-[1040px]:px-0!' },
   },
 };
 
@@ -93,13 +98,14 @@ export const iconClass = (button: IconAloneButton, crowded: boolean): string =>
  * with every button's words at every wider width, Phones off and on (top-bar.test.ts works it out; it takes 42 px, a
  * 10 px gap and 31.7 px with its rule, measured with the bundled fonts). With P6 Design A's spacing and Picture in
  * Picture's ↗ joined (alpha.28, HANDOVER-topbar §4): 1312 and 1520 (on its own branch, 1344 and 1552); with the diya
- * before "Drashti" gone (11 Dec 2026, the owner: "Both of those"), 1280 and 1488.
+ * before "Drashti" gone (11 Dec 2026, the owner: "Both of those"), 1280 and 1488; with Audience and Stage at 14 px and the
+ * name's room for every Layout's title face (alpha.28 UI pass, P1: audit topbar T1), 1312 and 1504.
  */
-export const WORDMARK_FROM = { quiet: 1280, crowded: 1488 } as const;
+export const WORDMARK_FROM = { quiet: 1312, crowded: 1504 } as const;
 
 /** The Gujarati name: hidden below its width. */
 export const wordmarkClass = (crowded: boolean): string =>
-  crowded ? 'max-[1488px]:hidden' : 'max-[1280px]:hidden';
+  crowded ? 'max-[1504px]:hidden' : 'max-[1312px]:hidden';
 
 /**
  * Narrower still, below 1280 px with Phones on (Session 51, S2-3's review, kept): the network's badge says its count

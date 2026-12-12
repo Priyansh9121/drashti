@@ -5,22 +5,43 @@ import { Dialog } from '../ui/Dialog';
 import { Field, Textarea, TextInput } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Toggle } from '../ui/Toggle';
+import { Tooltip } from '../ui/Tooltip';
+import { cx } from '../ui/cx';
 import { useMode } from '../operator/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
 
-/** Keep the enabled door visible even with OSC control's section folded away, in either mode. */
+/**
+ * Keep the enabled door visible even with OSC control's section folded away, in either mode. Drawn as the states
+ * beside it are, as the network's badge is (alpha.28 UI pass, P1: audit topbar T5; a 28 px ghost button in sentence
+ * case until then, read as neither a state nor a button): 22 px, its words in capitals, in a 24 px target that answers
+ * the pointer and a press, with a tooltip saying what it opens.
+ */
 export function OscBadge() {
   const status = useOsc((s) => s.status);
   if (!status?.settings.enabled) return null;
+  const listening = status.state === 'listening';
   return (
-    <Button
-      size="sm"
-      variant={status.state === 'listening' ? 'ghost' : 'warning'}
-      data-testid="osc-badge"
-      onClick={openOsc}
-    >
-      {status.state === 'listening' ? 'OSC on' : 'OSC needs attention'}
-    </Button>
+    <Tooltip content="OSC: opens its settings" side="bottom">
+      <button
+        type="button"
+        data-testid="osc-badge"
+        // It answers the pointer and a press on its badge (operator/layout-topbar.css).
+        data-bar-answer={listening ? 'badge' : 'badge-warning'}
+        onClick={openOsc}
+        className="inline-flex min-h-6 shrink-0 items-center rounded-sm"
+      >
+        <span
+          className={cx(
+            'inline-flex items-center rounded-sm border px-1.5 text-2xs leading-5 font-bold tracking-wide whitespace-nowrap uppercase',
+            listening
+              ? 'border-accent/60 bg-panel-2 text-fg'
+              : 'border-warning/60 bg-warning-bg text-warning-fg',
+          )}
+        >
+          {listening ? 'OSC on' : 'OSC needs attention'}
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 

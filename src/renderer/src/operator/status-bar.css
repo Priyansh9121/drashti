@@ -46,6 +46,11 @@ footer[aria-label='Status'] .status-calendar[data-compact='true'] {
   footer[aria-label='Status'] .status-calendar-slot {
     width: 24px;
   }
+}
+/* The screens' summary and Sound in their compact rooms only below 1280 px (alpha.28 UI pass, P1: audit topbar S1):
+ * below 1536 until then, so at the owner's own 1410 and 1512 the bar read a bare "0" and "100%" beside some 900 px of
+ * empty bar. The 1024 budget (status-bar-layout.test.ts) is the same rooms as before. */
+@media (width < 1280px) {
   footer[aria-label='Status'] .status-summary,
   footer[aria-label='Status'] .status-sound {
     column-gap: 4px;

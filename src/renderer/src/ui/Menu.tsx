@@ -9,6 +9,7 @@ import { Check } from './icons';
 import { Kbd } from './Kbd';
 import { leave, useArrival } from './motion';
 import { leaveTransient } from './transient-motion';
+import { Tooltip } from './Tooltip';
 
 /*
  * Small menus: one under a button, or one at the pointer (right-click).
@@ -49,6 +50,21 @@ export interface MenuPlace {
 }
 
 /** Keys a menu keeps to itself: they move through it, or press a choice, never the show's slides. */
+/**
+ * A menu's entry: the pointer's fill on one that can be chosen, the keyboard's the same: the Layout's stronger
+ * pointed-at fill (P0's --d-hover-strong, a mix of the look's own colours, measured for fg and muted words), as panel-3
+ * is the menu's own panel-2 in White's family and its hover was not seen there; panel-3 until P0's tokens are in.
+ */
+export const MENU_ENTRY =
+  'text-fg enabled:hover:bg-[var(--d-hover-strong,var(--color-panel-3))] focus-visible:bg-[var(--d-hover-strong,var(--color-panel-3))]';
+/** Between groups of entries: the look's line, Rekha's stronger rule (the art direction, §4). */
+export const MENU_SEPARATOR = 'my-1 h-px bg-line rekha:bg-line-strong';
+/** A danger entry: in the danger pair under the pointer or the keyboard, as a danger button (rules.ts measures it). */
+export const MENU_DANGER =
+  'text-danger enabled:hover:bg-danger-bg enabled:hover:text-danger-fg focus-visible:bg-danger-bg focus-visible:text-danger-fg';
+/** A menu's opener while its menu is open: drawn so, as it is said so (aria-expanded; audit topbar M5). */
+export const MENU_OPEN = 'aria-expanded:bg-[var(--d-hover,var(--color-panel-2))] aria-expanded:text-fg';
+
 const MENU_KEYS = new Set([
   'ArrowDown',
   'ArrowUp',
@@ -189,7 +205,7 @@ export function Menu({
         const noteId = entry.note === undefined ? undefined : `${notesId}-${String(index)}`;
         return (
           <Fragment key={entry.label}>
-            {entry.separatorBefore && <div role="separator" className="my-1 h-px bg-line" />}
+            {entry.separatorBefore && <div role="separator" className={MENU_SEPARATOR} />}
             <button
               type="button"
               role={
@@ -199,9 +215,13 @@ export function Menu({
               aria-label={noteId === undefined ? undefined : entry.label}
               aria-describedby={noteId}
               disabled={entry.disabled}
+              // The pointer's fill on an entry that can be chosen only, and a danger entry's in the danger pair, as a
+              // danger button's is (alpha.28 UI pass, P1: audit topbar M2, M4); the keyboard's ring inside the entry's
+              // own edge, so it never spills over the next entry or the menu's (M3; menus.spec.ts reads it solid, 2 px).
+              // Its corners the Layout's small radius inside the menu's large one (the art direction, §4).
               className={cx(
-                'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-panel-3 focus-visible:bg-panel-3 disabled:cursor-not-allowed disabled:opacity-40',
-                entry.danger ? 'text-danger' : 'text-fg',
+                'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40',
+                entry.danger ? MENU_DANGER : MENU_ENTRY,
               )}
               onClick={() => {
                 onClose();
@@ -236,7 +256,8 @@ export function Menu({
 /** Where a menu opened from the keyboard goes: under the element. */
 export function menuBelow(el: Element): MenuPlace {
   const box = el.getBoundingClientRect();
-  return { x: box.left + 8, y: box.bottom };
+  // 4 px below it, as a button's menu is (alpha.28 UI pass, P1: audit topbar M6).
+  return { x: box.left + 8, y: box.bottom + 4 };
 }
 
 /** Where a right-click menu opens: at the pointer, or under the element when opened from the keyboard. */
@@ -296,17 +317,24 @@ export function MenuButton({
     'aria-haspopup': 'menu' as const,
     'aria-expanded': at !== null,
     onClick: toggle,
-    className,
+    className: cx(MENU_OPEN, className),
     ...(testId === undefined ? {} : { 'data-testid': testId }),
   };
   return (
     <>
       {icon && children === undefined ? (
         <IconButton icon={icon} label={title ?? label} variant={variant} size={size} {...common} />
-      ) : (
-        <Button variant={variant} size={size} icon={icon} aria-label={title} title={title} {...common}>
+      ) : title === undefined ? (
+        <Button variant={variant} size={size} icon={icon} {...common}>
           {children}
         </Button>
+      ) : (
+        // Its label in the window's own tooltip, not the system's (audit topbar M7): it repeats the label.
+        <Tooltip content={title} describes={false}>
+          <Button variant={variant} size={size} icon={icon} aria-label={title} {...common}>
+            {children}
+          </Button>
+        </Tooltip>
       )}
       {at && (
         <Menu

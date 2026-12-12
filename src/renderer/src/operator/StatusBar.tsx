@@ -80,32 +80,40 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
   const IconShape = missing ? AlertTriangle : Volume2;
   const levels = `Audio: ${audio}%, Video: ${video}%`;
   return (
-    <button
-      ref={slotRef}
-      type="button"
-      onClick={onOpen ?? undefined}
-      disabled={!onOpen}
-      aria-label={words}
-      aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
-      title={`${words} · ${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
-      // Centred in its held slot, as the screens' summary is (alpha.27, ui-top11).
-      className={cx(
-        'status-sound flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
-        missing ? 'bg-warning-bg text-warning-fg' : 'text-muted hover:text-fg',
-      )}
-      data-testid={missing ? 'sound-warning' : 'sound-status'}
-      data-compact={compact}
+    // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3): they repeat its
+    // name and description.
+    <Tooltip
+      content={`${words} · ${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
+      describes={false}
     >
-      <IconShape size={13} aria-hidden="true" className="shrink-0" />
-      <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
-        {words}
-      </span>
-      {compact && (
-        <span aria-hidden="true" className="truncate">
-          {audio === video ? `${audio}%` : `${audio}/${video}%`}
+      <button
+        ref={slotRef}
+        type="button"
+        onClick={onOpen ?? undefined}
+        disabled={!onOpen}
+        aria-label={words}
+        aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
+        // Centred in its held slot, as the screens' summary is (alpha.27, ui-top11); it answers the pointer and a press
+        // (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
+        data-bar-answer={missing ? 'warning' : 'quiet'}
+        className={cx(
+          'status-sound flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
+          missing ? 'bg-warning-bg text-warning-fg' : 'text-muted',
+        )}
+        data-testid={missing ? 'sound-warning' : 'sound-status'}
+        data-compact={compact}
+      >
+        <IconShape size={13} aria-hidden="true" className="shrink-0" />
+        <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
+          {words}
         </span>
-      )}
-    </button>
+        {compact && (
+          <span aria-hidden="true" className="truncate">
+            {audio === video ? `${audio}%` : `${audio}/${video}%`}
+          </span>
+        )}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -263,30 +271,38 @@ function TodayStatus({ onOpen }: { onOpen: (() => void) | null }) {
   // Measure the held room, not the compact button: otherwise its 24 px fallback could never expand again.
   const { slotRef, wordsRef, compact } = useStatusPriority(words, day !== null);
   return (
-    <span
-      ref={slotRef}
-      className="status-calendar-slot relative h-6 shrink-0"
-      aria-hidden={!day || undefined}
+    // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), round the held
+    // room (the button lies in it, absolute), shown only while there is a date.
+    <Tooltip
+      content={`${words}${onOpen ? ' · The calendar' : ''}`}
+      describes={false}
+      onlyWhen={() => day !== null}
     >
-      {day && (
-        <button
-          type="button"
-          onClick={onOpen ?? undefined}
-          disabled={!onOpen}
-          aria-label={words}
-          title={`${words}${onOpen ? ' · The calendar' : ''}`}
-          data-testid="today-calendar"
-          data-compact={compact}
-          className="status-calendar absolute top-0 left-0 flex h-6 min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-muted hover:text-fg disabled:hover:text-muted"
-        >
-          <CalendarDays size={13} aria-hidden="true" className="shrink-0" />
-          <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
-            {samvatLine(day, 'en')}
-            {festivals && <strong className="text-warning-fg">{` · ${festivals}`}</strong>}
-          </span>
-        </button>
-      )}
-    </span>
+      <span
+        ref={slotRef}
+        className="status-calendar-slot relative h-6 shrink-0"
+        aria-hidden={!day || undefined}
+      >
+        {day && (
+          <button
+            type="button"
+            onClick={onOpen ?? undefined}
+            disabled={!onOpen}
+            aria-label={words}
+            data-testid="today-calendar"
+            data-compact={compact}
+            data-bar-answer="quiet"
+            className="status-calendar absolute top-0 left-0 flex h-6 min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-muted"
+          >
+            <CalendarDays size={13} aria-hidden="true" className="shrink-0" />
+            <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
+              {samvatLine(day, 'en')}
+              {festivals && <strong className="text-warning-fg">{` · ${festivals}`}</strong>}
+            </span>
+          </button>
+        )}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -301,19 +317,23 @@ function NodeWarnings() {
   const first = warnings[0];
   if (!first) return null;
   return (
-    <button
-      type="button"
-      onClick={openDashboard}
-      title="Open the screens dashboard"
-      data-testid="node-warning"
-      className="flex min-h-6 min-w-0 items-center gap-1.5 rounded-sm bg-warning-bg px-1.5 text-warning-fg"
-    >
-      <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">
-        {first.text}
-        {warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}
-      </span>
-    </button>
+    // What it opens in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper
+    // shrinking as the warning did before it had one; it answers the pointer and a press (S4, S5).
+    <Tooltip content="Open the screens dashboard" className="flex min-w-0">
+      <button
+        type="button"
+        onClick={openDashboard}
+        data-testid="node-warning"
+        data-bar-answer="warning"
+        className="flex min-h-6 min-w-0 items-center gap-1.5 rounded-sm bg-warning-bg px-1.5 text-warning-fg"
+      >
+        <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
+        <span className="truncate">
+          {first.text}
+          {warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -445,7 +465,7 @@ export function NoticeArea() {
           {more > 0 && (
             <div className="flex items-center gap-2 rounded-md bg-panel-3/75 px-2 py-1 text-xs text-fg">
               <span>{plural(more, 'more import notice')}</span>
-              <Button size="sm" className="pointer-events-auto h-5" onClick={dismissAllImportNotices}>
+              <Button size="sm" className="pointer-events-auto h-6!" onClick={dismissAllImportNotices}>
                 Dismiss all
               </Button>
             </div>
@@ -502,7 +522,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
           onClick={() => {
             void showInMedia(media);
           }}
-          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-2"
+          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-3"
         >
           Show in Media
         </button>
@@ -514,7 +534,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
           onClick={() => {
             void exportMedia(media);
           }}
-          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-2"
+          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-3"
         >
           Export…
         </button>
@@ -528,7 +548,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
         // 24 px tall, as every target, and no wider, so the card's words wrap as before (alpha.21: the 16 px link failed
         // the target-size check once the live column's Audio buttons came under the notice; 4 px wider, the words
         // wrapped a line more on a Mac and the card covered the levels' Sound on).
-        className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-muted underline hover:bg-panel-2 hover:text-fg"
+        className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-muted underline hover:bg-panel-3 hover:text-fg"
       >
         Report this…
       </button>
@@ -538,7 +558,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
         onClick={() => {
           useNotice.setState({ text: null });
         }}
-        className="pointer-events-auto -my-1 -mr-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-panel-2"
+        className="pointer-events-auto -my-1 -mr-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-panel-3"
       >
         <X size={12} aria-hidden="true" />
       </button>
