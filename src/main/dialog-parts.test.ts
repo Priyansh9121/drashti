@@ -186,3 +186,12 @@ describe('one section title in dialogs (X3)', () => {
     expect(title).toMatch(/aria-label=\{typeof children === 'string' \? children : undefined\}/u);
   });
 });
+
+describe('what a dialog leaves still or unfocused (a28-review-ui #2, #7)', () => {
+  it('a field’s edge eases only once the window has opened with a graphics chip, as a button’s (a28-review-ui)', () => {
+    const field = read('ui/Field.tsx');
+    expect(field).toContain('[:root[data-opened][data-chip=yes]_&]:transition-[border-color]');
+    // No class that eases it at any other time (a bare transition class, not behind that gate).
+    expect(field).not.toMatch(/(?:^|[\s'"`])transition(?:-[a-z]+|-\[[^\]]*\])?(?=[\s'"`])/u);
+  });
+});
