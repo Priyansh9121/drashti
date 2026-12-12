@@ -74,8 +74,15 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 vi.mock('react-dom', () => ({ createPortal: (children: ReactNode) => children }));
-// Its arrival and exit copies are transient-motion's own (src/main/transient-motion.test.ts), not this test's.
-vi.mock('./transient-motion', () => ({ arriveTransient: () => undefined, leaveTransient: () => undefined }));
+// Its arrival and exit copies are transient-motion's own (src/main/transient-motion.test.ts), not this test's; what
+// Tooltip asks of them is: each arrival, and whether it may move (arriveTransient's enabled, true unless said).
+const arrivals = vi.hoisted(() => ({ asked: [] as { kind: string; moving: boolean }[] }));
+vi.mock('./transient-motion', () => ({
+  arriveTransient: (_node: unknown, kind: string, enabled = true) => {
+    arrivals.asked.push({ kind, moving: enabled });
+  },
+  leaveTransient: () => undefined,
+}));
 
 class Resize {
   static all: Resize[] = [];
@@ -115,6 +122,8 @@ let props: Parameters<typeof Tooltip>[0];
 let tree: ReactNode;
 let tipRef: { current: unknown } | undefined;
 let frames: ReturnType<typeof vi.fn>;
+// The window has opened (ui/motion.ts: data-opened on the page); until then whatever is there is simply there.
+let windowOpened: boolean;
 // The button it is for, as Tooltip takes it: an element it can describe.
 const button = (label: string) =>
   createElement('button', { 'aria-label': label, 'aria-describedby': undefined });
@@ -176,10 +185,16 @@ beforeEach(() => {
   Resize.all = [];
   wordsHidden = true;
   frames = vi.fn();
+  windowOpened = true;
+  arrivals.asked = [];
   vi.stubGlobal('ResizeObserver', Resize);
   vi.stubGlobal('requestAnimationFrame', frames);
-  // The tip's portal target (react-dom's createPortal is this file's stand-in, above).
-  vi.stubGlobal('document', { body: {} });
+  // The tip's portal target (react-dom's createPortal is this file's stand-in, above), and the page saying whether
+  // the window has opened.
+  vi.stubGlobal('document', {
+    body: {},
+    documentElement: { hasAttribute: (name: string) => name === 'data-opened' && windowOpened },
+  });
   vi.stubGlobal(
     'window',
     Object.assign(new EventTarget(), {
@@ -490,5 +505,54 @@ describe('a tooltip the pointer can move onto (codex a11y27 MUST 2)', () => {
     point(600, 120);
     wait(10_000);
     expect(open()).toBe(true);
+  });
+});
+
+describe('a tooltip as the window opens (motion.spec :684: the window opens settled)', () => {
+  it('shown by a pointer that rested on its button as the window opened, it arrives still, though it shows after', () => {
+    // Started again in Lively under a pointer resting on a button: the pointer is on it while the window opens,
+    // and the window has opened by the time the tip's moment is up.
+    windowOpened = false;
+    wrapper().onPointerEnter?.(onButton);
+    draw();
+    windowOpened = true;
+    vi.advanceTimersByTime(450);
+    draw();
+    expect(open()).toBe(true);
+    expect(arrivals.asked.length).toBeGreaterThan(0);
+    expect(arrivals.asked.filter((a) => a.moving)).toEqual([]);
+  });
+
+  it('reached by the keyboard as the window opens, it arrives still', () => {
+    windowOpened = false;
+    focus();
+    windowOpened = true;
+    draw();
+    expect(open()).toBe(true);
+    expect(arrivals.asked.filter((a) => a.moving)).toEqual([]);
+  });
+
+  it('shown by a pointer that came after the window opened, it arrives as ever', () => {
+    hover();
+    expect(open()).toBe(true);
+    expect(arrivals.asked).toEqual([{ kind: 'pop', moving: true }]);
+  });
+
+  it('a pointer coming again after the window opened: that tip arrives as ever', () => {
+    windowOpened = false;
+    wrapper().onPointerEnter?.(onButton);
+    draw();
+    windowOpened = true;
+    vi.advanceTimersByTime(450);
+    draw();
+    wrapper().onPointerLeave?.();
+    draw();
+    vi.advanceTimersByTime(GRACE_MS);
+    draw();
+    expect(open()).toBe(false);
+    arrivals.asked = [];
+    hover();
+    expect(open()).toBe(true);
+    expect(arrivals.asked).toEqual([{ kind: 'pop', moving: true }]);
   });
 });

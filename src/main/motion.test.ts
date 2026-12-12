@@ -259,7 +259,8 @@ describe('motion in the interface is tokens', () => {
   });
 
   it('the controls’ answers reach no show control, and start only once the window has opened, with a graphics chip', () => {
-    const MOVES = /(?:^|;)\s*(?:transition[a-z-]*|translate|filter|rotate)\s*:/u;
+    // What moves is a transition; what a control looks like pointed at is the test after this one's (motion.spec :684).
+    const MOVES = /(?:^|;)\s*transition[a-z-]*\s*:/u;
     const moving = rules(motionCss).filter((r) => MOVES.test(r.body) && !r.selectors[0]?.startsWith('['));
     expect(moving.length).toBeGreaterThan(0);
     const wrong = moving.flatMap((r) =>
@@ -283,6 +284,40 @@ describe('motion in the interface is tokens', () => {
       ),
     ).toMatch(/^opacity:\s*var\(--press-dim\);/u);
     expect(motionCss).not.toMatch(/outline|brightness|\bfilter:/u);
+  });
+
+  /*
+   * The window opens settled under a resting pointer too (motion.spec :684; a28-prefinal, 12 Dec 2026: started again in
+   * Lively under a pointer resting on a tool's button, the button lifted just after the window opened, its 120 ms
+   * --dur-hover running as data-opened came). What a control looks like pointed at never waits for the window to open,
+   * only its moving does: <html> taking data-opened changes no look, so it starts nothing. Lively's lift and Calm's edge
+   * still wait for a graphics chip and never reach a show control.
+   */
+  it('what a control looks like pointed at never waits for the window to open, only its moving does (motion.spec :684)', () => {
+    const LOOKS = /(?:^|;)\s*(?:translate|rotate|transform|box-shadow|opacity|filter)\s*:/u;
+    const TRANSITION = /(?:^|;)\s*transition[a-z-]*\s*:/u;
+    const pointedAt = rules(motionCss).flatMap((r) =>
+      LOOKS.test(r.body) && !TRANSITION.test(r.body)
+        ? r.selectors.filter((sel) => sel.includes('[data-variant]') && sel.includes(':hover'))
+        : [],
+    );
+    // Lively's lift, Calm's edge.
+    expect(pointedAt.map((sel) => /data-interface-motion='([a-z]+)'/u.exec(sel)?.[1])).toEqual([
+      'lively',
+      'calm',
+    ]);
+    expect(pointedAt.filter((sel) => sel.includes('[data-opened]'))).toEqual([]);
+    expect(pointedAt.filter((sel) => !(sel.split(' ')[0] ?? '').includes("[data-chip='yes']"))).toEqual([]);
+    expect(
+      pointedAt.filter((sel) => !sel.includes(':not([data-show-control]):not([data-show-control] *)')),
+    ).toEqual([]);
+    // Their moving still waits for the window to have opened: Lively's lift eases only from then on.
+    expect(
+      ruleFor(
+        motionCss,
+        ":root[data-opened][data-chip='yes'][data-interface-motion='lively'] [data-variant]:not([data-show-control])",
+      ),
+    ).toMatch(/^transition-property:[^;]*\btranslate\b/u);
   });
 
   /*
