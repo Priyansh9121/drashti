@@ -167,19 +167,22 @@ jobs:
       # near part 3's start and secelectron in part 4's first 20 min (each failed late before), and the four parts'
       # tests end together, ~2 h 10 min into their jobs at typical speed, ~10 min before part 1's did. Edges still
       # fall inside spec files.
-      # alpha.28 UI Layouts: operator-fit adds 60 cases and a28-ui-frame adds two. Reweighted on P0's
-      # joined head (2263 tests), using run 270's per-file times and 17 s per added fit case. Whole spec files
-      # stay together. Known slow-window failure specs and video-cue-still finish by ~60 min; chat,
-      # one-at-a-time and secelectron start before 90 min; WebKit specs finish by 120 min. Predicted job ends
-      # are 132/150/121/115/86 min,
-      # including setup and part 1's units/installers. Five parts cannot keep ~562 min
-      # of test work below 90 min each; the remaining tail exposure is explicit, not a timing guarantee.
-      # Edges sit inside appearance-decoration, lower-thirds-studio, picture-looks and startup-reads, each
-      # holding at least six tests. Preserve all these v2 safety rules when reweighting the joined packages.
-      # Recompute after the other UI packages land. Five Macs use this account's concurrent Mac allowance;
-      # a Release dry run waits until one finishes.
+      # alpha.28 UI Layouts and GA28 (a28-ci-five, 13 Dec): weighed on GA28's 2286 tests, each spec file's time as
+      # measured in rehearsal 2 (run 48971904992, all five Mac parts; a file run past 95 min into its job keeps run
+      # 270's time). Whole spec files stay together. Known slow-window failure specs and video-cue-still finish by
+      # ~60 min; chat, one-at-a-time and secelectron start before 90 min; WebKit specs finish by 120 min; and the five
+      # that failed or passed only on retry past 95 min in rehearsal 2 (stage-screen, phone-swipes, phone-targets,
+      # help-switch, help-targets) finish by 95 min. The GPU warm-up specs (motionpanels-warm-pipelines,
+      # stream-panel-warm, warm-up) finish by ~63 min. Predicted job ends are 144/127/107/107/77 min, including setup
+      # and part 1's units/installers. Five parts cannot keep ~518 min of test work below 90 min each, so two specs
+      # stay exposed to the slow stretch, explicitly and not as a timing guarantee: lower-thirds-studio ends ~112 min
+      # into part 2 and pip-panel ~101 min into part 3 (neither can finish by 95 under the rules above). Edges sit
+      # inside appearance-professional, motion and status-bar-review; the part 3/4 edge falls exactly at
+      # playlist-drag's first test, and one test more before it moves that 6-test file whole into part 3 (checked:
+      # the rules still hold). Preserve all these safety rules when reweighting. Five Macs use this account's
+      # concurrent Mac allowance; a Release dry run waits until one finishes.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '327:658:439:535:304' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -796,7 +799,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '327:658:439:535:304' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
