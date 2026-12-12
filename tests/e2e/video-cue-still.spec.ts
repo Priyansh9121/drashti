@@ -1384,58 +1384,62 @@ const levelsUnderBars = (win: Page) =>
     return (bars.compareDocumentPosition(levels) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
 
-test('Pro Mode at 1410 × 900 and 1024 × 645: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame', async () => {
-  test.setTimeout(240_000);
-  const { app, win, ids } = await setupVideoCue();
-  const rows: Geometry[] = [];
-  try {
-    await win.evaluate(async () => {
-      const all = await navigator.mediaDevices.enumerateDevices();
-      const device = all.find((d) => d.kind === 'videoinput' && d.label !== '')?.label ?? 'fake_device_0';
-      const made = await (globalThis as PageGlobals).drashti.videoInputs.add({
-        name: 'Placeholder camera',
-        device,
-        fit: 'fit',
+// At the owner's 1410 × 900 and at CI's 1024 × 645 (below 700 px tall, the slim row), each its own test and time.
+for (const size of [OWNERS_WINDOW, CI_WINDOW])
+  test(`Pro Mode at ${sizeName(size)}: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame`, async () => {
+    test.setTimeout(180_000);
+    const { app, win, ids } = await setupVideoCue();
+    const rows: Geometry[] = [];
+    try {
+      await win.evaluate(async () => {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        const device = all.find((d) => d.kind === 'videoinput' && d.label !== '')?.label ?? 'fake_device_0';
+        const made = await (globalThis as PageGlobals).drashti.videoInputs.add({
+          name: 'Placeholder camera',
+          device,
+          fit: 'fit',
+        });
+        if (!made.ok) throw new Error(made.message);
       });
-      if (!made.ok) throw new Error(made.message);
-    });
-    await expect(win.getByTestId('input-on-audience')).toBeVisible();
-    const timerId = await makeTimer(win);
-    await slidesUp(win);
-    for (const size of [OWNERS_WINDOW, CI_WINDOW]) {
-      const where = `Pro Mode at ${sizeName(size)}`;
-      await sizeOperatorWindow(app, win, size);
-      await liveColumnToTop(liveColumn(win));
-      const before = await settledStill(win, LEVELS, where);
-      expect(before.length, `${where}: the levels, their sliders and mutes, and the input's button`).toBe(6);
-      rows.push(await geometry(win, `${where}: before the video`));
-      expect(await startWatching(win, LEVELS)).toBe(before.length);
-      expect(
-        (
-          await dispatch(win, {
-            type: 'setBackground',
-            background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
-          })
-        ).ok,
-      ).toBe(true);
-      await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
-      await sampleFrames(win, `${where}: the video live`);
-      rows.push(await geometry(win, `${where}: the video live`));
-      expect(await levelsUnderBars(win), `${where}: the levels above the time bars`).toBe(false);
-      await rowsUp(win, timerId);
-      await sampleFrames(win, `${where}: LIVE’s rows up`);
-      rows.push(await geometry(win, `${where}: LIVE's rows up`));
-      await rowsDown(win);
-      expect((await dispatch(win, { type: 'clearLayer', layer: 'background' })).ok).toBe(true);
-      await expect(win.getByTestId('time-bar-row')).toHaveCount(0);
-      await sampleFrames(win, `${where}: the video and the rows gone`);
-      const watched = await stopWatching(win);
-      expect(watched.looks, `${where}: looked at every frame`).toBeGreaterThan(10);
-      expect(watched.moved, `${where}: what moved as the video and LIVE’s rows came and went`).toEqual([]);
-      expect(await stillParts(win, LEVELS), `${where}: all gone`).toEqual(before);
+      await expect(win.getByTestId('input-on-audience')).toBeVisible();
+      const timerId = await makeTimer(win);
+      await slidesUp(win);
+      {
+        const where = `Pro Mode at ${sizeName(size)}`;
+        await sizeOperatorWindow(app, win, size);
+        await liveColumnToTop(liveColumn(win));
+        const before = await settledStill(win, LEVELS, where);
+        expect(before.length, `${where}: the levels, their sliders and mutes, and the input's button`).toBe(
+          6,
+        );
+        rows.push(await geometry(win, `${where}: before the video`));
+        expect(await startWatching(win, LEVELS)).toBe(before.length);
+        expect(
+          (
+            await dispatch(win, {
+              type: 'setBackground',
+              background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+            })
+          ).ok,
+        ).toBe(true);
+        await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+        await sampleFrames(win, `${where}: the video live`);
+        rows.push(await geometry(win, `${where}: the video live`));
+        expect(await levelsUnderBars(win), `${where}: the levels above the time bars`).toBe(false);
+        await rowsUp(win, timerId);
+        await sampleFrames(win, `${where}: LIVE’s rows up`);
+        rows.push(await geometry(win, `${where}: LIVE's rows up`));
+        await rowsDown(win);
+        expect((await dispatch(win, { type: 'clearLayer', layer: 'background' })).ok).toBe(true);
+        await expect(win.getByTestId('time-bar-row')).toHaveCount(0);
+        await sampleFrames(win, `${where}: the video and the rows gone`);
+        const watched = await stopWatching(win);
+        expect(watched.looks, `${where}: looked at every frame`).toBeGreaterThan(10);
+        expect(watched.moved, `${where}: what moved as the video and LIVE’s rows came and went`).toEqual([]);
+        expect(await stillParts(win, LEVELS), `${where}: all gone`).toEqual(before);
+      }
+    } finally {
+      await attachGeometry(rows);
+      await app.close();
     }
-  } finally {
-    await attachGeometry(rows);
-    await app.close();
-  }
-});
+  });
