@@ -774,7 +774,9 @@ export const CHOSEN_SHOWN = 'opacity-0 group-hover:opacity-100 group-has-[:focus
 
 /**
  * While CHOSEN_SHOWN shows them, Rename and Delete lie over the chosen row's end, on a backing in the chosen row's own
- * fill, solid (alpha.28 UI P2, the lead's D1 ruling, the left audit's overlay): from ⋯'s room (right-8) 4 px past
+ * fill, written as rowClass writes a chosen row's (P3: the look's --state-fill, panel-3 where it has none), and pressed
+ * the row's pressed fill with it (operator/layout-left.css; a28-review-ui #4), solid (alpha.28 UI P2, the lead's D1
+ * ruling, the left audit's overlay): from ⋯'s room (right-8) 4 px past
  * Rename's reach (5.5rem, ROW_END_ROOM), 1 px in from the row's top and foot so its edge shows. Solid, with no fade at
  * its start: a fade is a gradient, a new way of drawing that the window never paints (appearance-drawing; its
  * pipeline is not warmed). Nothing moves: the row keeps its padding and its size (a row that changes under the pointer
@@ -783,7 +785,7 @@ export const CHOSEN_SHOWN = 'opacity-0 group-hover:opacity-100 group-has-[:focus
  * the system's Canvas.
  */
 export const CHOSEN_SHOWN_ROOM =
-  'pointer-events-none absolute inset-y-px right-8 w-[3.75rem] bg-[color:var(--state-fill,var(--color-panel-3))] forced-colors:bg-[color:Canvas]';
+  'pointer-events-none absolute inset-y-px right-8 w-[3.75rem] bg-(--state-fill,var(--color-panel-3)) forced-colors:bg-[color:Canvas]';
 
 /** A row's name ends in "…": wider than its room. */
 const nameCut = (row: HTMLElement | null) => {

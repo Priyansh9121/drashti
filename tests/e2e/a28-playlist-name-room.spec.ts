@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
@@ -291,6 +291,63 @@ test('the chosen playlist’s name has the whole row, at 1920 × 1080 and 1024 �
         { id: ids.chosen },
       );
       await expect(rowOf(ids.chosen).getByTestId('playlist-node-name')).toHaveText('Placeholder A chosen');
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * The backing under Rename and Delete is the chosen row's own fill (a28-review-ui #4, 12 Dec 2026): in every Depth look
+ * a control's --state-fill is a colour of its own (measured for the named looks, White's a 10 % mix of its words), so a
+ * backing in it drew a block of another colour on the row. White and Saffron (a named one), pointed at and pressed (a
+ * pressed row takes P0's --d-press).
+ */
+test('the chosen playlist’s backing under Rename and Delete is the row’s own fill, pointed at and pressed, in White and a named look (a28-review-ui #4)', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const id = await win.evaluate(async () => {
+      const made = await (globalThis as PageGlobals).drashti.playlists.create('Placeholder backing', null, false);
+      const chosen = made.ok ? made.ids[0] : undefined;
+      if (chosen === undefined) throw new Error('could not make the playlist');
+      return chosen;
+    });
+    const row = win.locator(`[data-testid="playlist-node"][data-node-id="${id}"]`);
+    const name = row.getByTestId('playlist-node-name');
+    await name.click();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    const backing = win.locator('[data-row-backing]');
+    // Read once the row's and the backing's colour changes have ended (the row's fill fades over P0's press time).
+    const fills = () =>
+      win.evaluate(async (nodeId) => {
+        const r = document.querySelector(`[data-testid="playlist-node"][data-node-id="${nodeId}"]`);
+        const b = document.querySelector('[data-row-backing]');
+        await Promise.all([r, b].flatMap((el) => el?.getAnimations().map((a) => a.finished) ?? []));
+        return {
+          row: r ? getComputedStyle(r).backgroundColor : null,
+          backing: b ? getComputedStyle(b).backgroundColor : null,
+        };
+      }, id);
+    for (const look of ['white', 'saffron']) {
+      await chooseMenuItem(app, `appearance-${look}`);
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
+      await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+      await name.hover();
+      await expect(backing).toHaveCSS('opacity', '1');
+      const pointed = await fills();
+      expect(pointed.row, `${look}: the chosen row has a fill`).not.toBeNull();
+      expect(pointed.backing, `${look}: pointed at, the backing is the row’s own fill`).toBe(pointed.row);
+      await win.mouse.down();
+      try {
+        const pressed = await fills();
+        expect(pressed.row, `${look}: pressed, the row takes its pressed fill`).not.toBe(pointed.row);
+        expect(pressed.backing, `${look}: pressed, the backing is the row’s pressed fill`).toBe(pressed.row);
+      } finally {
+        await win.mouse.up();
+      }
     }
   } finally {
     await app.close();

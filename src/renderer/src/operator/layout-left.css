@@ -85,3 +85,15 @@
     box-shadow: inset -1px 0 0 var(--color-line-strong);
   }
 }
+
+/*
+ * The chosen playlist's backing under Rename and Delete (PlaylistPanel's CHOSEN_SHOWN_ROOM) is the row's own fill, as
+ * rowClass writes it (--state-fill, panel-3 where the look has none). Pressed, the row takes P0's --d-press (its
+ * --state-press and panel-3, ui/motion.css), and so does the backing beside it (the row in its Tooltip's span, the
+ * backing that span's next sibling), so no block of another colour shows on the row (a28-review-ui #4). A contrast
+ * theme draws the backing in Canvas whatever this says.
+ */
+span:has(> .d-row:not(:disabled):not([aria-disabled='true']):active) + [data-row-backing] {
+  --state-fill: var(--d-press);
+  --color-panel-3: var(--d-press);
+}

@@ -160,14 +160,15 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     expect(ROW_END_ROOM).toBe('pr-22');
     // From ⋯'s room (2rem) 3.75rem in: 4 px past Rename's reach (5.5rem), 1 px in from the row's edges, never under the
     // pointer; solid in the chosen fill (re-pinned 12 Dec 2026, the lead: was a 4.5rem backing fading in over 1rem, a
-    // gradient, which appearance-drawing forbids); Canvas in a contrast theme.
+    // gradient, which appearance-drawing forbids), written as rowClass writes the chosen row's fill since P3 (re-pinned
+    // 12 Dec 2026, a28-review-ui #4: was bg-[color:var(--state-fill,var(--color-panel-3))]); Canvas in a contrast theme.
     expect(CHOSEN_SHOWN_ROOM.split(' ')).toEqual([
       'pointer-events-none',
       'absolute',
       'inset-y-px',
       'right-8',
       'w-[3.75rem]',
-      'bg-[color:var(--state-fill,var(--color-panel-3))]',
+      'bg-(--state-fill,var(--color-panel-3))',
       'forced-colors:bg-[color:Canvas]',
     ]);
     // Shown when, and as, the room is taken: the mouse's ⋯'s classes, and the keyboard's focus in the row.
