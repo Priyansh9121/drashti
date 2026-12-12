@@ -4,6 +4,7 @@ import type {
   AppearanceNow,
   AppearanceView,
   InterfaceMotion,
+  Layout,
 } from '../../shared/appearance/appearances';
 import { randomBytes } from 'node:crypto';
 import { availableParallelism } from 'node:os';
@@ -12,6 +13,7 @@ import {
   FOLLOW,
   followed,
   INTERFACE_MOTIONS,
+  LAYOUTS,
   onOwnGround,
 } from '../../shared/appearance/appearances';
 import {
@@ -64,6 +66,11 @@ export interface AppearanceDeps {
   say: (line: string) => void;
   /** Tests only (DRASHTI_TEST_APPEARANCE, never packaged): start in this appearance, kept or not (the guides' pictures in Black). */
   startIn?: string;
+  /**
+   * Tests only (DRASHTI_E2E_LAYOUT, never packaged): this start draws this Layout (saral, ek or rekha), never kept by
+   * itself, so the fit specs run once per Layout (alpha.28 UI pass). A name it does not know changes nothing.
+   */
+  layoutIn?: string;
   /** This computer's logical cores (os.availableParallelism; a test may say). */
   cores?: number;
   /** Whether Chromium draws with a graphics chip: unknown until its GPU process has said (Main's warm-up choices). */
@@ -334,6 +341,8 @@ export class AppearanceService {
     }
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
       this.settings = { ...this.settings, choice: deps.startIn };
+    const layoutIn = LAYOUTS.find((layout) => layout === deps.layoutIn);
+    if (layoutIn) this.settings = { ...this.settings, layout: layoutIn };
   }
 
   /** Once Electron is ready, before any window: the native parts follow, and so does Follow the computer. */
@@ -436,6 +445,7 @@ export class AppearanceService {
       motion: this.settings.motion,
       moving: this.settings.moving,
       look: shown.moving?.kinds ?? [],
+      layout: this.settings.layout,
       slow: isSlow(this.deps.cores ?? availableParallelism()),
       chip: this.deps.chip?.() ?? 'unknown',
       // The operator's column structure is shared; every appearance retains its own native palette.
@@ -459,6 +469,7 @@ export class AppearanceService {
       list: this.list(),
       own: this.settings.own,
       motion: this.settings.motion,
+      layout: this.settings.layout,
       moving: this.settings.moving,
       // Only the ones there are: one's own deleted, or a built-in one taken out, is simply not starred.
       favourites: this.settings.favourites.filter((id) => this.list().some((a) => a.id === id)),
@@ -539,6 +550,19 @@ export class AppearanceService {
     this.keep();
     this.tell();
     this.deps.say(`Appearance: interface motion ${motion}`);
+    return true;
+  }
+
+  /**
+   * The Layout (alpha.28 UI pass): Saral, Ek or Rekha, for every one of Drashti's own windows at once. Each is told as
+   * with a change of appearance, so it is drawn at once, never moving (styles/layouts.css).
+   */
+  setLayout(layout: string): boolean {
+    if (!(LAYOUTS as readonly string[]).includes(layout)) return false;
+    this.settings = { ...this.settings, layout: layout as Layout };
+    this.keep();
+    this.tell();
+    this.deps.say(`Appearance: layout ${layout}`);
     return true;
   }
 

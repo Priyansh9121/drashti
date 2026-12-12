@@ -1,0 +1,251 @@
+/*
+ * The Layouts (alpha.28 UI pass, the owner's "all different layouts put in drashti. we put layout selection as well"):
+ * Saral (the first choice: calm and warm), Ek (open and friendly, panels floating on a warm ground) and Rekha (ruled and
+ * precise), chosen in the Appearance window and said on <html> as data-layout (src/shared/appearance/draw.ts). This
+ * file holds what every Layout shares: the tokens each area draws with (the --d-* colours, corners, type and the
+ * Sutra's motion tokens' values) and the hooks every area uses (data-section-title, the choice's preview). Each area's
+ * own look per Layout is in its own file (reports/ui29/build/P0-contract.md says where).
+ *
+ * Every colour is a mix of the shown appearance's own colours, never one of its own, so all 84 appearances draw every
+ * Layout (src/main/layout-contrast.test.ts measures the words on each). The audience's screens (body.output) and the
+ * phones (body.web) never take data-layout: the phones draw with Saral's tokens, as they draw in Black.
+ *
+ * Nothing here moves. A change of Layout is drawn at once, as a change of appearance is (the preload ends every
+ * transition in the same call: src/preload/index.ts), and the motion's own rules are ui/motion.css's.
+ */
+@import '../render/layout-fonts.css';
+
+/* ---------- the colours: one set, said again in every zone so it mixes that zone's own surfaces ----------
+   Each Layout's miniature in the Appearance window ([data-layout-preview]) takes its own Layout's, whichever is chosen. */
+:root,
+body,
+[data-zone],
+[data-layout-preview] {
+  /* What a pointed-at or pressed control is drawn on: the surface it rests on (the zone's own panel, as Saral's sides warm
+     it: P2's layout-left.css), so the fills keep the words' contrast there (src/main/layout-contrast.test.ts). */
+  --d-hover-base: var(--color-panel);
+  /* Saral, the first choice: the look's next colour (bhagwa) warms what is pointed at, and the sides. */
+  --d-warm: var(--color-next);
+  --d-hover: color-mix(in oklab, var(--d-hover-base) 88%, var(--d-warm) 12%);
+  --d-hover-strong: color-mix(in oklab, var(--d-hover-base) 84%, var(--d-warm) 16%);
+  /* Pressed: the stronger fill, under the Sutra's sink and shade (ui/motion.css). */
+  --d-press: var(--d-hover-strong);
+  --d-lit: color-mix(in oklab, var(--d-warm) 60%, transparent);
+  --d-side: color-mix(in oklab, var(--color-panel) 95%, var(--d-warm) 5%);
+  /* The ground (Ek's header, layer bar and the gaps between its panels: one ground, the art director's ruling), and
+     --d-gap, the same ground by its other name. Never set --color-panel from a --d-* token: these are said from
+     --color-panel in every zone, so that would be a cycle, and both would draw nothing. */
+  --d-ground: var(--color-ink);
+  --d-gap: var(--d-ground);
+  /* A resting row that draws no edge: B · Depth's own row on a dark base; on a light one a shade under the panel, so
+     White and its combos (panel = panel-2 = panel-3) keep its shape. The same in every Layout. */
+  --d-rest: var(--state-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));
+  --d-heading: color-mix(in oklab, var(--color-fg) 70%, var(--d-warm) 30%);
+  --d-rail: var(--color-second);
+  --d-rail-hover: var(--color-field);
+}
+/* Ek: the same warmth, the sides the panel's own, and one warm ground under the floating panels, the header and the
+   bar alike (no seam where a gap meets the bar), on which their words keep their contrast. */
+:root[data-layout='ek'],
+:root[data-layout='ek'] :is(body, [data-zone]),
+[data-layout-preview='ek'] {
+  --d-side: var(--color-panel);
+  --d-ground: color-mix(in oklab, var(--color-ink) 50%, var(--color-next-wash) 50%);
+  --d-heading: var(--color-heading);
+}
+/* A light base's resting row (above). */
+:root[data-base='light'],
+:root[data-base='light'] :is(body, [data-zone], [data-layout-preview]) {
+  --d-rest: color-mix(in oklab, var(--color-panel) 94%, var(--color-fg) 6%);
+}
+/* Rekha: neutral fills, lines instead of warmth, its marks in the look's second colour. */
+:root[data-layout='rekha'],
+:root[data-layout='rekha'] :is(body, [data-zone]),
+[data-layout-preview='rekha'] {
+  --d-warm: var(--color-second);
+  --d-hover: color-mix(in oklab, var(--d-hover-base) 92%, var(--color-fg) 8%);
+  --d-hover-strong: color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%);
+  --d-lit: var(--color-line-strong);
+  --d-side: var(--color-panel);
+  --d-heading: var(--color-fg);
+  --d-rail-hover: var(--color-second);
+}
+
+/* ---------- the corners (Tailwind's rounded-* read them; the audience's screens set their own on body.output) ----------
+   The phones (body.web) take no Layout and draw as Saral draws, its corners too. */
+:root[data-layout='saral'],
+body.web {
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+:root[data-layout='ek'] {
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+}
+:root[data-layout='rekha'] {
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+}
+
+/* ---------- the type (a28-design-type's S1, S2 and S3) ---------- */
+/* Saral: today's words, measured as today's; titles in the bundled serif. */
+:root[data-layout='saral'] {
+  --font-display: 'Drashti Serif', var(--font-sans);
+}
+/* Ek: Mukta's open words a step larger (its Latin is narrower), Baloo's round titles. */
+:root[data-layout='ek'] {
+  --font-sans: 'Drashti Ek', 'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-display:
+    'Drashti Ek Display', 'Drashti Ek', 'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui,
+    sans-serif;
+  --text-2xs: 12px;
+  --text-2xs--line-height: 16px;
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 15px;
+  --text-sm--line-height: 21px;
+  --text-base: 17px;
+  --text-base--line-height: 24px;
+  --text-lg: 19px;
+  --text-lg--line-height: 27px;
+  --text-2xl: 25px;
+  --text-2xl--line-height: 32px;
+  --type-body-size: 15px;
+  --type-body-lh: 1.45;
+  --tracking-wide: 0.02em;
+  --tracking-wider: 0.05em;
+  --tracking-display: 0em;
+}
+/* Rekha: Hind's clear words, Montserrat's geometric titles. */
+:root[data-layout='rekha'] {
+  --font-sans:
+    'Drashti Rekha', 'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-display:
+    'Drashti Rekha Display', 'Drashti Rekha', 'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari',
+    system-ui, sans-serif;
+  --text-2xs: 11.5px;
+  --text-2xs--line-height: 16px;
+  --text-xs: 12.5px;
+  --text-xs--line-height: 17px;
+  --text-sm: 14.5px;
+  --text-sm--line-height: 20px;
+  --text-base: 16.5px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --type-body-size: 14.5px;
+  --type-body-lh: 1.5;
+  --tracking-wide: 0.02em;
+  --tracking-wider: 0.08em;
+  --tracking-display: -0.01em;
+}
+/* Hindi and Gujarati are never slanted, and never set tighter than the Latin line (a28-design-type's rule 5). */
+:is(:lang(gu), :lang(hi)).font-display {
+  font-style: normal;
+}
+
+/* ---------- the Sutra's times per Layout (ui/motion.css draws them; Off and reduced motion stop them all) ---------- */
+/* Rekha: trimmed to the line, every one inside the existing budgets; the press is a pressed-in shade, never a sink. */
+:root[data-layout='rekha'] {
+  --dur-hover: 90ms;
+  --dur-hover-out: 60ms;
+  --dur-thread: 120ms;
+  --press-sink: 0px;
+  --press-shade: inset 0 2px 0 var(--depth-thumb);
+  --rail: 3px;
+  --rail-hover: 3px;
+}
+/* Rekha with Lively: still trimmed, no glide stretched (Lively's 240 ms rail and thread are Saral's and Ek's). */
+:root[data-layout='rekha'][data-interface-motion='lively'][data-chip='yes'] {
+  --dur-select: 200ms;
+  --dur-thread: 120ms;
+}
+
+/* ---------- section titles: one hook, each Layout's own look (never h3.uppercase) ---------- */
+:root[data-layout='saral'] [data-section-title] {
+  color: var(--d-heading);
+}
+:root[data-layout='ek'] [data-section-title] {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+:root[data-layout='rekha'] [data-section-title] {
+  font-family: var(--font-display);
+  letter-spacing: 0.12em;
+  color: var(--color-fg);
+}
+
+/*
+ * ---------- the Appearance window's Layout choices: a still miniature of each (appearance/LayoutPreview.tsx) ----------
+ * Each draws its own Layout whichever is chosen, so its corners are its own, never the window's --radius-* tokens.
+ */
+[data-layout-preview] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  height: 2rem;
+  padding: 3px;
+  overflow: hidden;
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+}
+[data-layout-preview-bar] {
+  flex: none;
+  height: 5px;
+  background: var(--color-panel-3);
+}
+[data-layout-preview-columns] {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 2fr 1fr;
+}
+[data-layout-preview-columns] > span {
+  background: var(--color-panel-2);
+}
+[data-layout-preview='saral'] [data-layout-preview-bar] {
+  border-radius: 2px;
+  box-shadow: inset 0 -1px 0 var(--d-lit);
+}
+[data-layout-preview='saral'] [data-layout-preview-columns] > span {
+  border-radius: 2px;
+}
+[data-layout-preview='saral'] [data-layout-preview-columns] > span:not(:nth-child(2)) {
+  background: var(--d-side);
+}
+[data-layout-preview='ek'] {
+  background: var(--d-gap);
+}
+[data-layout-preview='ek'] [data-layout-preview-bar] {
+  border-radius: 9999px;
+  background: var(--d-ground);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+[data-layout-preview='ek'] [data-layout-preview-columns] {
+  gap: 3px;
+}
+[data-layout-preview='ek'] [data-layout-preview-columns] > span {
+  border-radius: 5px;
+}
+[data-layout-preview='rekha'] [data-layout-preview-bar] {
+  box-shadow:
+    inset 0 -1px 0 var(--color-line-strong),
+    inset 0 -2px 0 var(--color-second);
+}
+[data-layout-preview='rekha'] [data-layout-preview-columns] > span {
+  box-shadow: inset -1px 0 0 var(--color-line-strong);
+}

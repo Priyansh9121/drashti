@@ -5,7 +5,7 @@ import type { AppearanceNow } from './appearances';
  * shadows read, and the attributes the styles follow (data-base: light or dark native parts; data-appearance;
  * data-interface-motion, Session 40; Session 60: data-moving, on or off, data-look-motion, the shown look's motions,
  * data-slow, true on a computer with four logical cores or fewer, and data-chip, unknown until Chromium has said
- * whether it draws with a graphics chip: appearance/LookMotion.tsx reads them). The
+ * whether it draws with a graphics chip: appearance/LookMotion.tsx reads them; alpha.28, data-layout, the Layout). The
  * preload does it for Drashti's own windows only, before the page draws.
  */
 
@@ -27,4 +27,6 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   root.dataset['windowVisible'] = now.windowVisible === false ? 'no' : 'yes';
   // The window's look (alpha.24, QA24-UI-4): "depth" while following the computer (styles/look-depth.css), else "flat".
   root.dataset['windowLook'] = now.depth ? 'depth' : 'flat';
+  // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, which styles/layouts.css and each area's layout file key on.
+  root.dataset['layout'] = now.layout;
 }

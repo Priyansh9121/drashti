@@ -97,6 +97,7 @@ describe('a leaving copy’s host carries what the window’s looks key on', () 
       'data-appearance',
       'data-base',
       'data-keys-hidden',
+      'data-layout',
       'data-window-look',
     ]);
   });

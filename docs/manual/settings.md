@@ -56,6 +56,20 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
+## Layout
+
+**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every appearance, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does.
+
+**When you would use it.** Choose the one that is easiest to work in. **Saral** suits most people.
+
+**How:**
+
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Under **Layout**, choose **Saral**, **Ek** or **Rekha**. The window changes at once, with no movement, and stays chosen when Drashti starts again.
+3. Simple Mode shows the layout chosen here, with no way to change it.
+
+![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+
 ## Interface motion
 
 **What it is.** How Drashti's own window moves: **Calm**, **Lively** or **Off**. A new install starts in **Lively**; a computer that had Drashti before keeps what it had (**Calm** unless someone chose). In **Calm** the **Library** fades in and out and a tool under LIVE fades open and closed; in **Lively** the **Library** slides in, a tool unrolls as it opens, and a button lifts a little as you point at it. Next, Back, the clears, the slides and the live picture never move, whichever you choose, and on a computer without a graphics chip Lively looks and moves as Calm does, and the tools and buttons simply change.

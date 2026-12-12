@@ -20,6 +20,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
+import { LayoutChoice } from './LayoutChoice';
 import { MotionPreview } from './MotionPreview';
 import {
   chooseAppearance,
@@ -334,6 +335,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           </Button>
         )}
         <MovingChoice on={view?.moving ?? true} shown={shown} />
+        <LayoutChoice layout={view?.layout ?? 'saral'} />
         <MotionChoice motion={view?.motion ?? 'calm'} />
         {problem && (
           <Notice tone="danger" data-testid="appearance-problem">

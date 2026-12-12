@@ -39,7 +39,8 @@ export function rowClass({
   dropTarget?: boolean;
 }): string {
   return cx(
-    'w-full rounded-md border text-left transition-colors',
+    // d-row (alpha.28 UI pass): the row's rail and its warm field pointed at (ui/motion.css).
+    'd-row w-full rounded-md border text-left transition-colors',
     dropTarget
       ? 'list-row-drop border-accent bg-panel-3'
       : selected

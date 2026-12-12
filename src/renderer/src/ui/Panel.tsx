@@ -28,6 +28,8 @@ export function SectionTitle({ children, className }: { children: ReactNode; cla
     <h3
       // Named in its own words, never the capitals it is drawn in (lead 2's item 38).
       aria-label={typeof children === 'string' ? children : undefined}
+      // Each Layout draws its section titles its own way (styles/layouts.css), by this hook alone.
+      data-section-title=""
       className={cx('text-2xs font-bold tracking-wider text-heading uppercase', className)}
     >
       {children}

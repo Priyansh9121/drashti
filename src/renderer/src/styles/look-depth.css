@@ -323,7 +323,8 @@
     :is([data-zone='left'], [data-zone='middle'], [data-testid='live-rest'])
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(
       [data-show-control],
-      :disabled
+      :disabled,
+      [aria-disabled='true']
     ):hover {
     background-color: var(--state-hover);
   }
@@ -331,7 +332,8 @@
     :is([data-zone='left'], [data-zone='middle'], [data-testid='live-rest'])
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(
       [data-show-control],
-      :disabled
+      :disabled,
+      [aria-disabled='true']
     ):active {
     background-color: var(--state-press);
   }
