@@ -391,8 +391,9 @@ function useRowBody({
               <span
                 data-testid="slide-group"
                 data-group={group.name}
-                // A chip in every look: its 1 px edge, as White's family has one colour for its panels (audit middle M3).
-                className="max-w-[40%] shrink-0 truncate rounded-sm bg-panel-3 px-1 text-2xs font-bold text-muted shadow-[inset_0_0_0_1px_var(--color-line)]"
+                // A chip in every look: its 1 px edge, as White's family has one colour for its panels (audit middle M3),
+                // on a resting row's ground, a shade under the panel there (the art director, ART-DIRECTION.md §7).
+                className="max-w-[40%] shrink-0 truncate rounded-sm bg-(--d-rest,var(--color-panel-3)) px-1 text-2xs font-bold text-muted shadow-[inset_0_0_0_1px_var(--color-line)]"
               >
                 {group.name}
               </span>
