@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 export const PARTS = 3;
 /**
  * The Mac's suite runs in more (alpha.27, macspeed27: its parts were the gate's longest jobs; five since alpha.28,
- * a28-ci-five, so none runs into CI's Mac's slow stretch); ci.yml's E2E_PARTS.
+ * a28-ci-five, to shorten the jobs and place known slow-window failures early); ci.yml's E2E_PARTS.
  */
 export const MAC_PARTS = 5;
 
