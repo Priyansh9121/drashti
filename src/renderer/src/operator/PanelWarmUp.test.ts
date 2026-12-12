@@ -59,7 +59,9 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
       expect(layer).toMatch(/overflow-hidden rounded-lg"><span class="block h-full w-1 bg-black\/60"/u);
       expect(layer).toMatch(/rounded-full[^"]*"><span class="block h-full w-1 bg-success"/u);
       // The sheet's shadow where its box is not: the box just above a clip, its shadow's tail inside it.
-      expect(layer).toMatch(/overflow-hidden"><span class="absolute -top-\d+ [^"]*shadow-overlay"/u);
+      expect(layer).toMatch(
+        /overflow-hidden"><span class="absolute -top-14 left-2 block h-14 w-14 [^"]*shadow-overlay"/u,
+      );
     }
     expect(withIcons).toContain('<svg');
     expect(withIcons).toContain('animate-spin');
