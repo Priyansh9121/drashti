@@ -12,7 +12,8 @@ import { freePort } from './stream-helpers';
  * stand-in) listens on it a moment later. In a28-prefinal-run, with four lanes running (load ~97), shastra :434's phone
  * server did not start in that moment: "The phone server did not start (EADDRINUSE)" on 59289. That port was one the
  * system had given by itself (a listen on port 0), and the system gives such ports to any program in that moment: an
- * outgoing connection's own end, another test's listen on port 0.
+ * outgoing connection's own end, another test's listen on port 0. freePort now chooses from TEST_PORTS, which no system
+ * gives by itself (stream-helpers.ts).
  */
 
 /** The ports this system gives programs by itself: an outgoing connection's own end, a listen on port 0. */
@@ -88,4 +89,17 @@ test('the phone server listens on the port freePort chose, though the system giv
     });
     await app.close();
   }
+});
+
+test('freePort gives ports the system never gives by itself, the next one with each, none twice', async () => {
+  const own = systemsOwnPorts();
+  const ports: number[] = [];
+  for (let n = 0; n < 40; n++) ports.push(await freePort(2));
+  for (const port of ports) {
+    expect(
+      port + 1 < own.from || port > own.to,
+      `${String(port)} and ${String(port + 1)}, outside the system's own ${String(own.from)}–${String(own.to)}`,
+    ).toBe(true);
+  }
+  expect(new Set(ports.flatMap((port) => [port, port + 1])).size).toBe(80);
 });
