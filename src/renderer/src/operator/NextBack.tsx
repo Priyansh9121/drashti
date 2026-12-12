@@ -276,9 +276,10 @@ export function NextBack({
         // compact LIVE block, P4e) the line takes at most four lines: past them its words are cut as a word past the
         // picture is, so a long name with a missing file's words never pushes LIVE's own lines (the file and the sound
         // missing) out under the show controls in CI's 1024 × 645, where Windows' wrapping gave it one line more than
-        // this Mac's (missing-sound-file.spec :292, a28-fix-sound292).
+        // this Mac's (missing-sound-file.spec :292, a28-fix-sound292). In Ek three: its 21 px lines and 36 px warnings
+        // left the sound's line a pixel under the show controls at four (the lead's ruling, 13 Dec).
         <div
-          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] [@media(max-height:699px)]:overflow-hidden"
+          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] ek:[@media(max-height:699px)]:max-h-[calc(3lh_+_5px)]! [@media(max-height:699px)]:overflow-hidden"
           data-words={captionLine ? words : ''}
           data-testid="next-line"
         >
