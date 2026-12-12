@@ -32,26 +32,31 @@ body,
   --d-press: var(--d-hover-strong);
   --d-lit: color-mix(in oklab, var(--d-warm) 60%, transparent);
   --d-side: color-mix(in oklab, var(--color-panel) 95%, var(--d-warm) 5%);
-  /* The ground words sit on (the header, the layer bar), and the bare ground between the panels, where none do. */
+  /* The ground (Ek's header, layer bar and the gaps between its panels: one ground, the art director's ruling), and
+     --d-gap, the same ground by its other name. Never set --color-panel from a --d-* token: these are said from
+     --color-panel in every zone, so that would be a cycle, and both would draw nothing. */
   --d-ground: var(--color-ink);
   --d-gap: var(--d-ground);
+  /* A resting row that draws no edge: B · Depth's own row on a dark base; on a light one a shade under the panel, so
+     White and its combos (panel = panel-2 = panel-3) keep its shape. The same in every Layout. */
+  --d-rest: var(--state-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));
   --d-heading: color-mix(in oklab, var(--color-fg) 70%, var(--d-warm) 30%);
   --d-rail: var(--color-second);
   --d-rail-hover: var(--color-field);
 }
-/* Ek: the same warmth, the sides the panel's own, and a warm ground under the floating panels: the header's and the
-   bar's words keep their contrast on it; the bare ground between the panels is the deeper band the design drew. */
+/* Ek: the same warmth, the sides the panel's own, and one warm ground under the floating panels, the header and the
+   bar alike (no seam where a gap meets the bar), on which their words keep their contrast. */
 :root[data-layout='ek'],
 :root[data-layout='ek'] :is(body, [data-zone]),
 [data-layout-preview='ek'] {
   --d-side: var(--color-panel);
   --d-ground: color-mix(in oklab, var(--color-ink) 50%, var(--color-next-wash) 50%);
-  --d-gap: color-mix(
-    in oklab,
-    color-mix(in oklab, var(--color-panel) 78%, var(--color-fg) 22%) 80%,
-    var(--d-warm) 20%
-  );
   --d-heading: var(--color-heading);
+}
+/* A light base's resting row (above). */
+:root[data-base='light'],
+:root[data-base='light'] :is(body, [data-zone], [data-layout-preview]) {
+  --d-rest: color-mix(in oklab, var(--color-panel) 94%, var(--color-fg) 6%);
 }
 /* Rekha: neutral fills, lines instead of warmth, its marks in the look's second colour. */
 :root[data-layout='rekha'],
@@ -66,8 +71,10 @@ body,
   --d-rail-hover: var(--color-second);
 }
 
-/* ---------- the corners (Tailwind's rounded-* read them; the audience's screens set their own on body.output) ---------- */
-:root[data-layout='saral'] {
+/* ---------- the corners (Tailwind's rounded-* read them; the audience's screens set their own on body.output) ----------
+   The phones (body.web) take no Layout and draw as Saral draws, its corners too. */
+:root[data-layout='saral'],
+body.web {
   --radius-sm: 7px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -156,6 +163,11 @@ body,
   --press-shade: inset 0 2px 0 var(--depth-thumb);
   --rail: 3px;
   --rail-hover: 3px;
+}
+/* Rekha with Lively: still trimmed, no glide stretched (Lively's 240 ms rail and thread are Saral's and Ek's). */
+:root[data-layout='rekha'][data-interface-motion='lively'][data-chip='yes'] {
+  --dur-select: 200ms;
+  --dur-thread: 120ms;
 }
 
 /* ---------- section titles: one hook, each Layout's own look (never h3.uppercase) ---------- */

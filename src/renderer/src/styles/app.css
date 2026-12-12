@@ -4,11 +4,12 @@
 
 /*
  * The Layout as a variant (alpha.28 UI pass): `ek:rounded-full`, `rekha:border-b`. Zero specificity of its own
- * (:where), so it simply follows the utility it changes. reports/ui29/build/P0-contract.md has the rules.
+ * (:where), so it simply follows the utility it changes. Said on the root alone: other parts of Drashti name a
+ * data-layout of their own (the stage's, the phones' remote, the timer slides). reports/ui29/build/P0-contract.md has the rules.
  */
-@custom-variant saral (&:where([data-layout='saral'] *));
-@custom-variant ek (&:where([data-layout='ek'] *));
-@custom-variant rekha (&:where([data-layout='rekha'] *));
+@custom-variant saral (&:where(:root[data-layout='saral'] *));
+@custom-variant ek (&:where(:root[data-layout='ek'] *));
+@custom-variant rekha (&:where(:root[data-layout='rekha'] *));
 
 /* Titles (h1, h2, a dialog's or sheet's title, the open playlist's name): the Layout's title face and its spacing. */
 @utility font-display {

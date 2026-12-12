@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type Appearance, BUILT_IN, LAYOUTS, type Layout } from '../shared/appearance/appearances';
 import { ZONES } from '../shared/appearance/zones';
+import { depthStateVars } from './appearance/appearance-service';
 
 /*
  * The Layouts' colours (alpha.28 UI pass; reports/ui29/build/P0-contract.md §2a): every --d-* fill is a mix of the shown
@@ -11,8 +12,9 @@ import { ZONES } from '../shared/appearance/zones';
  * pointed at, a stronger one and a pressed one (the stronger), on the zone's own panel and on Saral's sides as they are
  * warmed (in B · Depth one surface up); on Saral's warm sides the quietest words too, with the section titles' colour
  * at 4.5:1 where they sit; and on each Layout's ground (the header and the layer bar in Ek) every word at 4.5:1, with
- * the fields' edges and the keyboard ring at 3:1. Measured as Chromium mixes them (color-mix in oklab), in the window
- * and in each zone.
+ * the fields' edges and the keyboard ring at 3:1; every word at 4.5:1 on a resting row's --d-rest, and the section
+ * titles' colour on the ground's ink (the phones' too). Measured as Chromium mixes them (color-mix in oklab, or in srgb
+ * where the sheet says so), in the window and in each zone.
  */
 
 const layoutsCss = readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', 'layouts.css'), 'utf8');
@@ -55,6 +57,12 @@ const fromOklab = ([L, A, B]: Rgb): string => {
     ].map((v) => toGamma(Math.min(1, Math.max(0, v)))) as unknown as Rgb,
   );
 };
+/** color-mix(in srgb, a p%, b), for opaque colours: channel by channel, as they are written. */
+const srgb = (a: string, p: number, b: string) => {
+  const x = rgbOf(a);
+  const y = rgbOf(b);
+  return hexOf(x.map((v, i) => v * p + (y[i] ?? 0) * (1 - p)) as unknown as Rgb);
+};
 /** color-mix(in oklab, a p%, b), for opaque colours. */
 const oklab = (a: string, p: number, b: string) => {
   const x = toOklab(a);
@@ -86,13 +94,13 @@ const groundOf = (layout: Layout, c: Appearance['colours']) =>
 /** The window and each zone, with the surfaces a control's fill is mixed from there in each Layout. */
 function places(a: Appearance) {
   const sets = [
-    { where: 'the window', c: a.colours },
-    ...ZONES.map((z) => ({ where: `the ${z} zone`, c: { ...a.colours, ...a.zones[z] } })),
+    { where: 'the window', scope: 'window', c: a.colours },
+    ...ZONES.map((z) => ({ where: `the ${z} zone`, scope: z, c: { ...a.colours, ...a.zones[z] } })),
   ];
-  return sets.map(({ where, c }) => {
+  return sets.map(({ where, scope, c }) => {
     const sides = [oklab(c.panel, SIDE, c.next), oklab(c['panel-2'], SIDE, c.next)];
     const bases = (layout: Layout) => (layout === 'saral' ? [c.panel, ...sides] : [c.panel]);
-    return { where, c, bases };
+    return { where, scope, c, bases };
   });
 }
 
@@ -112,10 +120,14 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
       '--d-hover: color-mix(in oklab, var(--d-hover-base) 92%, var(--color-fg) 8%);',
       '--d-hover-strong: color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%);',
       '--d-warm: var(--color-second);',
+      '--d-gap: var(--d-ground);',
+      '--d-rest: var(--state-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));',
+      '--d-rest: color-mix(in oklab, var(--color-panel) 94%, var(--color-fg) 6%);',
     ])
       expect(flat).toContain(said);
-    // Said once each: the hover base and the pressed fill (no Layout mixes its own), Saral's side once (its share).
-    for (const once of ['--d-hover-base:', '--d-press:', '--d-side: color-mix'])
+    // Said once each: the hover base and the pressed fill (no Layout mixes its own), Saral's side once (its share), and
+    // the gap, Ek's one ground by its other name (the art director's ruling: no band of its own).
+    for (const once of ['--d-hover-base:', '--d-press:', '--d-side: color-mix', '--d-gap:'])
       expect(flat.split(once).length - 1, once).toBe(1);
     // Every colour there is a mix of the look's own: no colour of its own.
     expect(layoutsCss.replace(/\/\*[\s\S]*?\*\//gu, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/iu);
@@ -184,12 +196,37 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
           for (const [name, bg] of [
             ['--d-side', side],
             ['the panel', surface],
+            ['--color-ink', c.ink],
           ] as const) {
             const r = ratio(heading, bg);
             if (r < 4.5) low.push(`${a.id} ${where}: --d-heading ${heading} on ${name} ${r.toFixed(2)}:1`);
           }
         }
       }
+    expect(low).toEqual([]);
+  });
+
+  it('a resting row’s --d-rest, every Layout’s: every word at 4.5:1, the quietest too, on a dark base and a light one', () => {
+    const low: string[] = [];
+    for (const a of BUILT_IN) {
+      const depth = depthStateVars(a);
+      for (const { where, scope, c } of places(a)) {
+        const own = srgb(c.fg, 0.03, c.panel);
+        const depthRow = depth[`--depth-${scope}-state-row`];
+        // Dark: B · Depth's own row where it says one, its formula where it says none, and the formula in every other
+        // window look (no --state-row there). Light: a shade under the panel, in every look.
+        const rests =
+          a.base === 'dark'
+            ? [own, ...(depthRow?.startsWith('#') ? [depthRow] : [])]
+            : [oklab(c.panel, 0.94, c.fg)];
+        for (const rest of rests)
+          for (const word of ['fg', 'muted', 'faint'] as const) {
+            const r = ratio(c[word], rest);
+            if (r < 4.5)
+              low.push(`${a.id} ${a.base} ${where}: ${word} on --d-rest ${rest} ${r.toFixed(2)}:1`);
+          }
+      }
+    }
     expect(low).toEqual([]);
   });
 });

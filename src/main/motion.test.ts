@@ -290,7 +290,7 @@ describe('motion in the interface is tokens', () => {
     expect(
       ruleFor(
         motionCss,
-        ":root[data-opened][data-chip='yes'] [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):active",
+        ":root[data-opened][data-chip='yes'] [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not( [aria-disabled='true'] ):active",
       ),
     ).toMatch(
       /^transition-property: color, background-color, border-color, box-shadow, translate;\s*transition-duration: var\(--dur-press\);$/u,
@@ -312,13 +312,14 @@ describe('motion in the interface is tokens', () => {
   const TRANSITION = /(?:^|;)\s*transition[a-z-]*\s*:/u;
   /**
    * ui/motion.css's own looks, the only ones: Lively's lift, and the Sutra's (alpha.28 UI pass) edge pointed at, in Calm
-   * and Lively alike (it replaced Calm's lone inset ring; the primary keeps its own light), and its press, a pixel's
-   * sink with a pressed-in shade (it replaced alpha.24's dim and Lively's 97 % press).
+   * and Lively alike (it replaced Calm's lone inset ring; the primary keeps its own light; pressed, the press's shade
+   * instead), and its press, a pixel's sink with a pressed-in shade (it replaced alpha.24's dim and Lively's 97 %
+   * press). None reaches a control that is disabled, or only says so (aria-disabled, the Sabha flow's Back and Next).
    */
   const LOOK_LIST = [
-    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not([role='switch']):active`,
-    `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):hover:not(:active)`,
-    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):not([data-variant='primary']):hover`,
+    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not( [aria-disabled='true'] ):not([role='switch']):active`,
+    `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not( [aria-disabled='true'] ):hover:not(:active)`,
+    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):not([aria-disabled='true']):not([data-variant='primary']):hover:not(:active)`,
   ];
   /** A control the looks and the answers name: a button (by its variant), a row (its d-row hook too), a tab or a menu's choice. */
   const CONTROL = /\[data-variant\]|\[data-row\]|\.d-row|role='tab'|role\^='menuitem'/u;
@@ -506,7 +507,7 @@ describe('the Layouts’ motion and the rows’ rails', () => {
     }));
   const MOTION_TOKEN = /--(?:dur|ease|press|rail|thread|rise|lift|stagger|delay)[a-z-]*:\s*[^;]+;/gu;
 
-  it('only Rekha has times of its own, trimmed inside the budgets; nothing in layouts.css moves', () => {
+  it('only Rekha has times of its own, trimmed inside the budgets, in Lively too; Ek moves as Saral; nothing in layouts.css moves', () => {
     const declared = [...layouts.matchAll(MOTION_TOKEN)].map((m) => m[0].replace(/\s+/gu, ' '));
     expect(declared).toEqual([
       '--dur-hover: 90ms;',
@@ -516,9 +517,27 @@ describe('the Layouts’ motion and the rows’ rails', () => {
       '--press-shade: inset 0 2px 0 var(--depth-thumb);',
       '--rail: 3px;',
       '--rail-hover: 3px;',
+      '--dur-select: 200ms;',
+      '--dur-thread: 120ms;',
     ]);
     const rekha = /:root\[data-layout='rekha'\] \{\n {2}--dur-hover: 90ms;[^}]*\}/u.exec(layouts)?.[0] ?? '';
     expect(rekha.match(MOTION_TOKEN)?.length).toBe(7);
+    // Rekha with Lively (the art director's ruling): Calm's select and Rekha's own thread, never Lively's 240 ms glides;
+    // more particular than Lively's own rule (app.css), so it holds whichever comes later.
+    const rekhaLively = rules(layouts).find((r) =>
+      r.selectors.includes(":root[data-layout='rekha'][data-interface-motion='lively'][data-chip='yes']"),
+    );
+    expect(rekhaLively?.selectors).toHaveLength(1);
+    expect(rekhaLively?.body.match(MOTION_TOKEN)?.map((t) => t.replace(/\s+/gu, ' '))).toEqual([
+      '--dur-select: 200ms;',
+      '--dur-thread: 120ms;',
+    ]);
+    // Ek and Saral say no time of their own: Ek moves exactly as Saral, in Calm and Lively.
+    const others = rules(layouts).filter((r) =>
+      r.selectors.some((sel) => /data-layout='(?:ek|saral)'/u.test(sel)),
+    );
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.filter((r) => r.body.match(MOTION_TOKEN) !== null).flatMap((r) => r.selectors)).toEqual([]);
     expect(layouts).not.toMatch(
       /\b(?:animation|transition)[a-z-]*\s*:|@keyframes|translate|transform|scale\s*:/u,
     );

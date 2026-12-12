@@ -59,7 +59,9 @@
  * focus ring, as before alpha.24, is there at once.
  */
 :root[data-opened][data-chip='yes']
-  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):active {
+  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+    [aria-disabled='true']
+  ):active {
   transition-property: color, background-color, border-color, box-shadow, translate;
   transition-duration: var(--dur-press);
 }
@@ -69,8 +71,8 @@
  */
 :root[data-chip='yes']
   [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
-    [role='switch']
-  ):active {
+    [aria-disabled='true']
+  ):not([role='switch']):active {
   translate: 0 var(--press-sink);
   box-shadow: var(--press-shade);
 }
@@ -80,7 +82,9 @@
   transition-property: color, background-color, border-color, box-shadow, filter, transform, translate;
 }
 :root[data-chip='yes'][data-interface-motion='lively']
-  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):hover:not(:active) {
+  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+    [aria-disabled='true']
+  ):hover:not(:active) {
   translate: 0 calc(var(--lift) * -1);
 }
 
@@ -128,13 +132,15 @@
  * once on a show control, which never moves: app.css). Audience and Stage keep their switch's stillness (SWITCH_STILL).
  */
 @media (hover: hover) {
-  [data-variant]:where(:not([data-show-control]):not([data-show-control] *):not(:disabled)):hover {
+  [data-variant]:where(
+      :not([data-show-control]):not([data-show-control] *):not(:disabled):not([aria-disabled='true'])
+    ):hover {
     --color-panel-2: var(--d-hover);
     --color-panel-3: var(--d-hover);
     --state-hover: var(--d-hover);
   }
 }
-[data-variant]:not(:disabled):not([role='switch']):active {
+[data-variant]:not(:disabled):not([aria-disabled='true']):not([role='switch']):active {
   --color-panel-2: var(--d-press);
   --color-panel-3: var(--d-press);
   --state-press: var(--d-press);
@@ -145,18 +151,20 @@
   transition-duration: var(--dur-hover-out);
 }
 :root[data-opened][data-chip='yes']
-  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):hover:not(:active) {
+  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+    [aria-disabled='true']
+  ):hover:not(:active) {
   transition-duration: var(--dur-hover);
 }
 
 @media (hover: hover) and (forced-colors: none) {
   /* A button pointed at comes forward without moving: light along its top edge, the control's edge and a crisp lower
-     edge, no blur (the Sutra; it replaces Calm's lone inset ring). The primary keeps its own light. The keyboard's
-     focus ring stays immediate. */
+     edge, no blur (the Sutra; it replaces Calm's lone inset ring). The primary keeps its own light; pressed, the press's
+     shade (above) is drawn instead. The keyboard's focus ring stays immediate. */
   :root[data-chip='yes']
     [data-variant]:not([data-show-control]):not([data-show-control] *):not(:has([data-show-control])):not(
       :disabled
-    ):not([data-variant='primary']):hover {
+    ):not([aria-disabled='true']):not([data-variant='primary']):hover:not(:active) {
     box-shadow:
       inset 0 1px 0 var(--depth-light),
       inset 0 0 0 1px var(--color-field),
@@ -189,23 +197,35 @@
     .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])::before {
     animation: d-rail-choose var(--dur-instant);
   }
+  /* No rail on a live row (its red edge is at the same start: red means now) nor on a show control (its own, at once). */
+  .d-row:is([data-live], [data-show-control], [data-show-control] *)::before {
+    content: none;
+  }
 }
 @media (hover: hover) and (forced-colors: none) {
-  /* A row's own raised fill pointed at (hover:bg-panel-2) is the Layout's warm field; a chosen one keeps its own. */
-  .d-row:not(:disabled):hover {
+  /* A row's own raised fill pointed at (hover:bg-panel-2, or B · Depth's --state-hover) is the Layout's warm field; a
+     chosen one keeps its own. */
+  .d-row:not(:disabled):not([aria-disabled='true']):hover {
     --color-panel-2: var(--d-hover);
+    --state-hover: var(--d-hover);
   }
-  .d-row:not(:disabled):not(
+  .d-row:not(:disabled):not([aria-disabled='true']):not(
       :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])
     ):hover::before {
     background-color: var(--d-rail-hover);
   }
   :root[data-opened][data-chip='yes']
-    .d-row:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+    .d-row:not([data-show-control]):not([data-show-control] *):not(:disabled):not([aria-disabled='true']):not(
       :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])
     ):hover::before {
     animation: d-rail-draw var(--dur-hover) var(--ease-glide);
   }
+}
+/* Pressed, a row takes the deeper --d-press: colour only, so it holds in Off and reduced motion too. */
+.d-row:not(:disabled):not([aria-disabled='true']):active {
+  --color-panel-2: var(--d-press);
+  --color-panel-3: var(--d-press);
+  --state-press: var(--d-press);
 }
 /* Chosen under the operator's hand (pointed at or focused): its rail drawn from the centre over --dur-select. */
 :root[data-opened][data-chip='yes']
