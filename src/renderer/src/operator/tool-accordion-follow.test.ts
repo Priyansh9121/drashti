@@ -109,6 +109,34 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     expect([...heard.listeners.values()].every((set) => set.size === 0)).toBe(true);
   });
 
+  it('never scrolls LIVE’s column: where the box the panel scrolls in holds LIVE’s block (LIVE giving way), nothing is brought into view (a28-fix-vcs696)', () => {
+    // At 1024 × 645 with a video's bar and LIVE's rows up the whole column scrolls; a later size change (Messages' list
+    // arriving, a message made elsewhere) brought it down, LIVE's picture, Next and Back and a cued video's Go with it,
+    // with no hand on the window (video-cue-still.spec.ts). The tools' own box still follows.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('getComputedStyle', (node: { overflowY?: string }) => ({
+      overflowY: node.overflowY ?? 'visible',
+    }));
+    for (const holdsLive of [true, false]) {
+      FakeResizeObserver.made = [];
+      const scroller = {
+        parentElement: null,
+        overflowY: 'auto',
+        scrollHeight: 900,
+        clientHeight: 528,
+        querySelector: (selector: string) => (holdsLive && selector === '[data-live-block]' ? {} : null),
+      };
+      const panel = { closest: () => null, parentElement: scroller } as unknown as HTMLElement;
+      const reveal = vi.fn();
+      const stop = accordion.followOpenTool(panel, reveal, events());
+      FakeResizeObserver.made[0]?.heard();
+      expect(reveal, holdsLive ? 'LIVE’s whole column' : 'the tools’ own box').toHaveBeenCalledTimes(
+        holdsLive ? 0 : 1,
+      );
+      stop();
+    }
+  });
+
   it('follows the panel alone where it is in no tools’ box, and nothing where there is no ResizeObserver', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
     const lone = { closest: () => null } as unknown as HTMLElement;

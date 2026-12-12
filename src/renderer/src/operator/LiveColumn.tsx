@@ -334,6 +334,8 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
           className="shrink-0"
           style={gives ? { marginTop: -LIVE_GIVE_PX } : undefined}
           data-testid="live-still"
+          // LIVE's block (live-stand.ts LIVE_BLOCK): what holds it is never scrolled unasked.
+          data-live-block=""
         >
           {still}
         </div>

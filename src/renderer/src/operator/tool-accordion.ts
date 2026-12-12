@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { SHORT_WINDOW, WHOLE_BOX } from './live-stand';
+import { LIVE_BLOCK, SHORT_WINDOW, WHOLE_BOX } from './live-stand';
 
 /*
  * A tool's panel opens right under its own button (alpha.28; the owner, 11 Dec 2026 ~18:27: "opening audio, and all
@@ -111,7 +111,11 @@ const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const
  * state, read from the main process; Chat's messages; the inputs the system lists): brought into view only as it opened,
  * its next frame and its motion's end, a panel that grew between was seen half out of the box until its motion ended
  * (H28's SOLO run at 1280 × 720: OSC's 96 px under the box). A size change is heard before the frame is drawn, so the
- * operator never sees it out of view. Without ResizeObserver, nothing is followed.
+ * operator never sees it out of view. Without ResizeObserver, nothing is followed. Never in LIVE's whole column
+ * (a28-fix-vcs696): where LIVE gives way and the whole column is the box that scrolls (1024 × 645 with a video's bar and LIVE's rows up), a
+ * later size change (Messages' list arriving late, a message made elsewhere) brought the column down with no hand on the
+ * window, LIVE's picture, Next and Back and a cued video's Go with it, as the show changed. There a size change brings
+ * nothing into view; the operator's own opening still does (ToolDock.tsx), and the tools' own box still follows.
  */
 export function followOpenTool(
   panel: HTMLElement,
@@ -122,7 +126,7 @@ export function followOpenTool(
   // Once stopped, never again: not even a size change already heard when the operator acted.
   let following = true;
   const seen = new ResizeObserver(() => {
-    if (following) reveal();
+    if (following && !holdsLive(scrollingBox(panel))) reveal();
   });
   seen.observe(panel);
   const box = panel.closest(`[${WHOLE_BOX}]`);
@@ -134,6 +138,11 @@ export function followOpenTool(
   };
   for (const act of OPERATOR_ACTS) events.addEventListener(act, stop, { capture: true, passive: true });
   return stop;
+}
+
+/** Whether `box` holds LIVE's block (live-stand.ts LIVE_BLOCK): LIVE's whole column, as LIVE gives way. */
+function holdsLive(box: HTMLElement | null): boolean {
+  return box !== null && box.querySelector(`[${LIVE_BLOCK}]`) !== null;
 }
 
 /** Scroll the box an opened tool is in so its button and the top of its panel are in view (revealDelta). */
