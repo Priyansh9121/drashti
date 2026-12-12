@@ -471,6 +471,18 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     });
     expect(looping.ok).toBe(true);
     await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+    // Cued once Go's start is over: the engine takes no cue while a video is starting or crossfading (show-engine.ts
+    // prepareVideoCue), and the same video put up again keeps Go's start until its moment (video-cue.test.ts, a25 item
+    // 52). Cued at once, a busy computer had it refused (a28-fix-vcs432).
+    await expect
+      .poll(
+        async () => {
+          const state = await snapshot(win);
+          return { starting: state.videoStart ?? null, crossfading: state.videoCrossfade ?? null };
+        },
+        { message: 'nothing starting or crossfading before the next cue' },
+      )
+      .toEqual({ starting: null, crossfading: null });
     expect((await dispatch(win, { type: 'cueVideo', mediaId: second })).ok).toBe(true);
     await cueReady(win);
     await expect(oops).toBeEnabled();
