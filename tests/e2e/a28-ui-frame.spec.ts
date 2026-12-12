@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { inLayout, inLayoutTitle, withEachLayout } from './layouts';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -61,14 +62,18 @@ for (const appearance of ['white', 'black'] as const) {
  * from 1400 px wide (P3b); the playlists have their default 316 (292 px of content beside the divider's empty 24 px)
  * where the window allows it, and give way first at 1024.
  */
-for (const size of [
-  { width: 1024, height: 645, left: 242, right: 380 },
-  { width: 1280, height: 720, left: 316, right: 380 },
-  { width: 1399, height: 900, left: 316, right: 380 },
-  { width: 1400, height: 900, left: 316, right: 420 },
-  { width: 1512, height: 982, left: 316, right: 420 },
-]) {
-  test(`the live column keeps ${String(size.right)} and the playlists ${String(size.left)} at ${String(size.width)} × ${String(size.height)}`, async () => {
+for (const [size, layout] of withEachLayout(
+  [
+    { width: 1024, height: 645, left: 242, right: 380 },
+    { width: 1280, height: 720, left: 316, right: 380 },
+    { width: 1399, height: 900, left: 316, right: 380 },
+    { width: 1400, height: 900, left: 316, right: 420 },
+    { width: 1512, height: 982, left: 316, right: 420 },
+  ],
+  (s) => s,
+)) {
+  test(`the live column keeps ${String(size.right)} and the playlists ${String(size.left)} at ${String(size.width)} × ${String(size.height)}${inLayoutTitle(layout)}`, async () => {
+    inLayout(layout);
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);

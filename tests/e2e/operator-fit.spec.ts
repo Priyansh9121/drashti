@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { simplePlaylistName } from '../../src/main/simple-playlist';
+import type { Layout } from '../../src/shared/appearance/appearances';
 import type { ToDevice } from '../../src/shared/network';
 import { settled } from './a11y';
 import { NETWORK_ENV, networkOn, pairToken } from './devices';
@@ -17,6 +18,7 @@ import { dispatch, row, slideWithVideos } from './time-bar-helpers';
 import type { MayEndInEllipsis } from './fit';
 import { fitFaults } from './fit';
 import { helpOn } from './help';
+import { inLayout, inLayoutTitle, layoutsAt, withEachLayout } from './layouts';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
@@ -267,8 +269,12 @@ async function fitsEverywhere(
 
 for (const mode of ['pro', 'simple'] as const)
   for (const size of SIZES)
-    for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
-      test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected: with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
+    for (const [tool, layout] of withEachLayout(
+      mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]],
+      () => size,
+    ))
+      test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected: with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px${inLayoutTitle(layout)}`, async () => {
+        inLayout(layout);
         test.setTimeout(180_000);
         await fitsEverywhere(mode, size, false, tool.id);
       });
@@ -280,8 +286,12 @@ for (const [mode, size] of [
   ['simple', CI_WINDOW],
   ['pro', OWNERS_WINDOW],
 ] as const)
-  for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
-    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)} with Help on, ${tool.name} selected: every ? and key drawn, with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
+  for (const [tool, layout] of withEachLayout(
+    mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]],
+    () => size,
+  ))
+    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)} with Help on, ${tool.name} selected: every ? and key drawn, with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px${inLayoutTitle(layout)}`, async () => {
+      inLayout(layout);
       test.setTimeout(180_000);
       await fitsEverywhere(mode, size, true, tool.id);
     });
@@ -367,8 +377,9 @@ async function theDaysPlaylist(win: Page): Promise<DaysPlaylist> {
  *   strictly (whole in its title, to a screen reader and in the middle's header).
  */
 for (const mode of ['pro', 'simple'] as const)
-  for (const audience of ['on', 'off'] as const)
-    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, Stage off with a stage tablet connected, Audience ${audience}: ${mode === 'pro' ? 'nothing cut short or past the window’s edge' : 'nothing cut short or past the window’s edge, with the tablet or without; the day playlist’s name alone may end in “…” (the owner’s QA23-STAGE8-5)'}`, async () => {
+  for (const [audience, layout] of withEachLayout(['on', 'off'] as const, () => CI_WINDOW))
+    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, Stage off with a stage tablet connected, Audience ${audience}: ${mode === 'pro' ? 'nothing cut short or past the window’s edge' : 'nothing cut short or past the window’s edge, with the tablet or without; the day playlist’s name alone may end in “…” (the owner’s QA23-STAGE8-5)'}${inLayoutTitle(layout)}`, async () => {
+      inLayout(layout);
       test.setTimeout(120_000);
       const { app } = await launchApp(NETWORK_ENV);
       const win = await operatorPage(app);
@@ -476,7 +487,9 @@ async function dayNameStrictly(win: Page, row: Locator, name: string, where: str
   return left.cut;
 }
 
-test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA23-STAGE8-5): its name in the left column alone may end in “…”, whole in its title, to a screen reader and in the middle’s header; nothing else is cut, over another or out of its column, and every target is 24 px', async () => {
+/** Its test, in each Layout at CI's window (below). */
+async function dayPlaylistOwnName(layout: Layout): Promise<void> {
+  inLayout(layout);
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -521,7 +534,11 @@ test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA
     'both columns at their least',
   );
   await app.close();
-});
+}
+
+for (const layout of layoutsAt(CI_WINDOW))
+  test(`Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA23-STAGE8-5): its name in the left column alone may end in “…”, whole in its title, to a screen reader and in the middle’s header; nothing else is cut, over another or out of its column, and every target is 24 px${inLayoutTitle(layout)}`, () =>
+    dayPlaylistOwnName(layout));
 
 /*
  * The day's name at its widest (the owner's choice of 11 Dec 2026, "A: trim the header's right padding (Recommended)",
@@ -530,7 +547,9 @@ test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA
  * title's font. Named as the main process names a day (simplePlaylistName), it is whole in the middle's header in Simple
  * Mode at 1024 × 645 as Simple Mode opens and in every state of the columns, as the day's own name is above.
  */
-test('Simple Mode at 1024 × 645, the day playlist’s name at its widest (a September date): whole in the middle’s header with the columns in every state', async () => {
+/** Its test, in each Layout at CI's window (below). */
+async function dayPlaylistWidest(layout: Layout): Promise<void> {
+  inLayout(layout);
   test.setTimeout(120_000);
   const widest = simplePlaylistName(new Date(2026, 8, 30));
   expect(widest).toBe('Sabha, 30 Sept 2026');
@@ -562,7 +581,11 @@ test('Simple Mode at 1024 × 645, the day playlist’s name at its widest (a Sep
     await dayNameStrictly(win, row, widest, `${widest}, ${state}`);
   }
   await app.close();
-});
+}
+
+for (const layout of layoutsAt(CI_WINDOW))
+  test(`Simple Mode at 1024 × 645, the day playlist’s name at its widest (a September date): whole in the middle’s header with the columns in every state${inLayoutTitle(layout)}`, () =>
+    dayPlaylistWidest(layout));
 
 /** Five refused files told by the main process, as a watched folder's automatic import tells them, and a notice. */
 const REFUSED = Array.from({ length: 5 }, (_, i) => ({
@@ -570,8 +593,9 @@ const REFUSED = Array.from({ length: 5 }, (_, i) => ({
   reason: 'Drashti doesn’t read .odt files.',
 }));
 
-for (const mode of ['pro', 'simple'] as const)
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode, the notices at their most (four import notices, one more and a notice): Back and Next stay in sight in CI's 1024 × 645, and every Dismiss can be reached whole, there and in Drashti's shortest window`, async () => {
+for (const [mode, layout] of withEachLayout(['pro', 'simple'] as const, () => CI_WINDOW))
+  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode, the notices at their most (four import notices, one more and a notice): Back and Next stay in sight in CI's 1024 × 645, and every Dismiss can be reached whole, there and in Drashti's shortest window${inLayoutTitle(layout)}`, async () => {
+    inLayout(layout);
     test.setTimeout(120_000);
     const { app } = await launchApp();
     const win = await operatorPage(app);
