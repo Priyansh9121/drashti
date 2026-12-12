@@ -293,24 +293,50 @@ describe('motion in the interface is tokens', () => {
    * only its moving does: <html> taking data-opened changes no look, so it starts nothing. Lively's lift and Calm's edge
    * still wait for a graphics chip and never reach a show control.
    */
-  it('what a control looks like pointed at never waits for the window to open, only its moving does (motion.spec :684)', () => {
-    const LOOKS = /(?:^|;)\s*(?:translate|rotate|transform|box-shadow|opacity|filter)\s*:/u;
-    const TRANSITION = /(?:^|;)\s*transition[a-z-]*\s*:/u;
-    const pointedAt = rules(motionCss).flatMap((r) =>
-      LOOKS.test(r.body) && !TRANSITION.test(r.body)
-        ? r.selectors.filter((sel) => sel.includes('[data-variant]') && sel.includes(':hover'))
+  /** Where a control names it, a show control is left out of it, and anything in one. */
+  const SHOW_EXCLUDED = ':not([data-show-control]):not([data-show-control] *)';
+  const TRANSITION = /(?:^|;)\s*transition[a-z-]*\s*:/u;
+  /** ui/motion.css's own looks, the only ones: Lively's lift and Calm's edge, a button pointed at. */
+  const LOOK_LIST = [
+    `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):hover:not(:active)`,
+    `:root[data-chip='yes'][data-interface-motion='calm'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):hover`,
+  ];
+  /** A control the looks and the answers name: a button (by its variant), a row, a tab or a menu's choice. */
+  const CONTROL = /\[data-variant\]|\[data-row\]|role='tab'|role\^='menuitem'/u;
+  /**
+   * What is wrong with a style sheet's looks: every rule that moves a box (translate, rotate, scale, transform, filter),
+   * with its transition or without, wherever it is in the sheet, and every rule that draws a control's look (box-shadow,
+   * opacity) with no transition. Each is one of LOOK_LIST exactly, waits for a graphics chip on <html>, never for the
+   * window to open, and where it names a control, leaves the show controls out.
+   */
+  const lookFaults = (text: string): string[] => {
+    const MOVES_A_BOX = /(?:^|;)\s*(?:translate|rotate|scale|transform|filter)\s*:/u;
+    const SHOWN = /(?:^|;)\s*(?:box-shadow|opacity)\s*:/u;
+    const looks = rules(text).flatMap((r) =>
+      MOVES_A_BOX.test(r.body) ||
+      (SHOWN.test(r.body) && !TRANSITION.test(r.body) && r.selectors.some((sel) => CONTROL.test(sel)))
+        ? r.selectors
         : [],
     );
-    // Lively's lift, Calm's edge.
-    expect(pointedAt.map((sel) => /data-interface-motion='([a-z]+)'/u.exec(sel)?.[1])).toEqual([
-      'lively',
-      'calm',
-    ]);
-    expect(pointedAt.filter((sel) => sel.includes('[data-opened]'))).toEqual([]);
-    expect(pointedAt.filter((sel) => !(sel.split(' ')[0] ?? '').includes("[data-chip='yes']"))).toEqual([]);
-    expect(
-      pointedAt.filter((sel) => !sel.includes(':not([data-show-control]):not([data-show-control] *)')),
-    ).toEqual([]);
+    return [
+      ...looks
+        .filter((sel) => !LOOK_LIST.includes(sel))
+        .map((sel) => `not one of ui/motion.css’s looks: ${sel}`),
+      ...LOOK_LIST.filter((sel) => !looks.includes(sel)).map((sel) => `missing: ${sel}`),
+      ...looks
+        .filter((sel) => sel.includes('[data-opened]'))
+        .map((sel) => `waits for the window to open: ${sel}`),
+      ...looks
+        .filter((sel) => !(sel.split(' ')[0] ?? '').includes("[data-chip='yes']"))
+        .map((sel) => `no graphics chip: ${sel}`),
+      ...looks
+        .filter((sel) => CONTROL.test(sel) && !sel.includes(SHOW_EXCLUDED))
+        .map((sel) => `reaches a show control: ${sel}`),
+    ];
+  };
+
+  it('what a control looks like pointed at never waits for the window to open, only its moving does (motion.spec :684)', () => {
+    expect(lookFaults(motionCss)).toEqual([]);
     // Their moving still waits for the window to have opened: Lively's lift eases only from then on.
     expect(
       ruleFor(
@@ -318,6 +344,27 @@ describe('motion in the interface is tokens', () => {
         ":root[data-opened][data-chip='yes'][data-interface-motion='lively'] [data-variant]:not([data-show-control])",
       ),
     ).toMatch(/^transition-property:[^;]*\btranslate\b/u);
+  });
+
+  /*
+   * The looks' check sees every look, not only a button's pointed at (a28-integ-trial's review of 4ccee3f27: a made-up
+   * tab that turns pointed at passed both checks, where the one before :684's fix saw it). Each made-up rule here, added
+   * to ui/motion.css, is one the check names: a tab, a row or a button that moves with no graphics chip, waits for the
+   * window to open or reaches a show control, with its transition or without, inside <html>'s rules or outside them.
+   */
+  it('would see a look that is not one of ui/motion.css’s own (the made-up tab and more)', () => {
+    const madeUp = [
+      ":root[data-chip='yes'] [role='tab']:hover { rotate: 1deg }",
+      ":root[data-opened][data-chip='yes'] [data-row]:hover { translate: 0 -1px }",
+      `:root[data-opened][data-chip='yes'] [role='tab']${SHOW_EXCLUDED}:hover { translate: 0 -1px; transition-property: translate }`,
+      '[data-variant]:focus-visible { scale: 1.02 }',
+      `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:focus-visible { translate: 0 -1px }`,
+      `:root[data-chip='yes'] [role^='menuitem']${SHOW_EXCLUDED}:hover { box-shadow: inset 0 0 0 1px red }`,
+    ];
+    for (const rule of madeUp) {
+      const selector = rule.slice(0, rule.indexOf(' {'));
+      expect(lookFaults(`${motionCss}\n${rule}\n`).join('\n'), rule).toContain(selector);
+    }
   });
 
   /*
