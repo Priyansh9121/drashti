@@ -52,13 +52,16 @@
     --k-rule: 4px dotted #2c2f7a;
   }
 
-  /* Parijat, deep green + coral: rounder corners. */
+  /*
+   * Parijat, deep green + coral: rounder corners: 10 px rows, 8 px badges, and every other corner Black's,
+   * as round as the soft shadow round it allows (no blur round a rounded corner: appearance-drawing.spec).
+   */
   :root[data-window-look='depth'][data-appearance='parijat'] {
     --k-line: #e07a5f;
     --radius-sm: 8px;
-    --radius-md: 10px;
-    --radius-lg: 14px;
-    --radius-xl: 20px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 18px;
     --radius-row: 10px;
   }
 
@@ -120,13 +123,13 @@
     --k-rule: 4px dotted #9a9cf0;
   }
 
-  /* Raat Rani, deep green + coral: Parijat's rounder corners. */
+  /* Raat Rani, deep green + coral: Parijat's rounder corners (10 px rows, 8 px badges). */
   :root[data-window-look='depth'][data-appearance='raat-rani'] {
     --k-line: #e07a5f;
     --radius-sm: 8px;
-    --radius-md: 10px;
-    --radius-lg: 14px;
-    --radius-xl: 20px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 18px;
     --radius-row: 10px;
   }
 
