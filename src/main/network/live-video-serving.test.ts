@@ -1,5 +1,6 @@
 import { createReadStream, mkdirSync, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
+import type * as NodeFsPromises from 'node:fs/promises';
 import { type IncomingMessage, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,6 +36,40 @@ const devices: DeviceAuth[] = [
 
 const NOT_LIVE = 'That video is not on the screens now.';
 const CLIP = 'Placeholder 4K clip bytes. '.repeat(40);
+
+// A look at a file's size and date (sendFile's stat) held until let go, once asked: a request already past that look
+// when the server stops opens its file after stop() began (the lead's review of GA28's fix).
+const statHold = vi.hoisted(() => ({ armed: null as null | { reached: () => void; gate: Promise<void> } }));
+vi.mock('node:fs/promises', async (original) => {
+  const fsp = await original<typeof NodeFsPromises>();
+  return {
+    ...fsp,
+    stat: vi.fn(async (...args: Parameters<typeof fsp.stat>) => {
+      const looked = await fsp.stat(...args);
+      const held = statHold.armed;
+      if (held) {
+        statHold.armed = null;
+        held.reached();
+        await held.gate;
+      }
+      return looked;
+    }),
+  };
+});
+
+/** Holds the next look at a file until released: `reached` once a request is held there. */
+function holdNextStat(): { reached: Promise<void>; release: () => void } {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((done) => {
+    release = done;
+  });
+  let reached: () => void = () => undefined;
+  const isReached = new Promise<void>((done) => {
+    reached = done;
+  });
+  statHold.armed = { reached, gate };
+  return { reached: isReached, release };
+}
 
 // Every file the server opens to send, seen by the test, each shut 100 ms after it is let go: Windows shuts a file a
 // moment after its reading stops, and keeps its folder until then (GA28, 49011650011: EPERM removing this test's
@@ -498,6 +533,25 @@ describe('the video on the screens, played on a phone or tablet from its own fil
     } finally {
       for (const h of held) h.drop();
     }
+  });
+
+  it('leaves no file open once server.stop() resolves: an answer that looked at its file as the server began to stop, and opens it after, is shut and waited for (GA28, 49011650011)', async () => {
+    const { port, server: s } = await start();
+    s.engine(showing(video('m-video')));
+    const url = await liveLink(port, REMOTE_TOKEN);
+    const looked = holdNextStat();
+    const asked = call(port, url, { Range: 'bytes=0-10' }).catch(() => 'gone' as const);
+    await looked.reached;
+    server = null;
+    const stopped = s.stop();
+    looked.release();
+    await stopped;
+    expect(readings().length, 'the answer opened its file after stop() began').toBe(1);
+    expect(
+      readings().filter((stream) => !stream.closed).length,
+      'files still open after server.stop() resolved',
+    ).toBe(0);
+    await asked;
   });
 
   it('sends nothing while Black-out or the Wallpaper hides the video (the owner, 11 Dec, Q2): no link, no piece; again once it comes off', async () => {
