@@ -104,7 +104,7 @@ export function PdfTools({
       <Cluster name="Mark this page">
         <Button
           size="sm"
-          variant={activeTool === 'highlight' ? 'strong' : 'ghost'}
+          variant="ghost"
           icon={SquarePen}
           disabled={busy || !available.highlight || !onHighlight}
           aria-pressed={activeTool === 'highlight'}
@@ -115,7 +115,7 @@ export function PdfTools({
         </Button>
         <Button
           size="sm"
-          variant={underlined || activeTool === 'underline' ? 'strong' : 'ghost'}
+          variant="ghost"
           icon={Underline}
           disabled={busy || !available.underline}
           aria-pressed={underlined || activeTool === 'underline'}
@@ -126,7 +126,7 @@ export function PdfTools({
         </Button>
         <Button
           size="sm"
-          variant={struckThrough || activeTool === 'strike' ? 'strong' : 'ghost'}
+          variant="ghost"
           icon={Strikethrough}
           disabled={busy || !available.strike}
           aria-pressed={struckThrough || activeTool === 'strike'}
@@ -137,7 +137,7 @@ export function PdfTools({
         </Button>
         <Button
           size="sm"
-          variant={activeTool === 'draw' ? 'strong' : 'ghost'}
+          variant="ghost"
           icon={Pencil}
           disabled={busy || !available.draw || !onDraw}
           aria-pressed={activeTool === 'draw'}
@@ -148,7 +148,7 @@ export function PdfTools({
         </Button>
         <Button
           size="sm"
-          variant={activeTool === 'cover' ? 'strong' : 'ghost'}
+          variant="ghost"
           icon={Square}
           disabled={busy || !available.cover || !onCover}
           aria-pressed={activeTool === 'cover'}

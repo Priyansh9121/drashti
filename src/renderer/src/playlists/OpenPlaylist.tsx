@@ -79,7 +79,7 @@ import { PresentationPreparing, TrimPreparing } from './PreparingMark';
 import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
-import { RowDelete } from '../ui/RowDelete';
+import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { plural } from '../ui/text';
@@ -138,6 +138,9 @@ import {
   usePlaylists,
 } from './playlist-store';
 import { GOLD_LINE_BG } from '../ui/signature';
+// The middle in each Layout (alpha.28 UI pass, P3), and the one drop line its rows share.
+import './layout-middle.css';
+import '../ui/drop-line.css';
 
 /*
  * The open playlist in the centre of the operator window (Session 26a; it
@@ -697,10 +700,14 @@ const KEY_CLICK: CardClick = { metaKey: false, ctrlKey: false, shiftKey: false, 
 /** Under a presentation's name: why its slides are not there (still being read, unread, gone). */
 function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
   if (row.read === 'ready' || row.folded) return null;
-  if (row.read === 'loading') return <p className="py-1 pl-10 text-xs text-muted">Reading its slides…</p>;
+  // On the slide pictures' line, 70 px in (audit middle C4), as the slides it stands for will be.
+  if (row.read === 'loading') return <p className="py-1 pl-[70px] text-xs text-muted">Reading its slides…</p>;
   if (row.read === 'unread')
     return (
-      <p className="flex items-center gap-2 py-1 pl-10 text-xs text-warning-fg" data-testid="group-unread">
+      <p
+        className="flex items-center gap-2 py-1 pl-[70px] text-xs text-warning-fg"
+        data-testid="group-unread"
+      >
         Drashti couldn’t read its slides.
         <Button size="sm" icon={RotateCcw} onClick={() => void readDocAgain(groupDocId(row.item))}>
           Try again
@@ -1180,7 +1187,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </span>
         ) : (
           <h2
-            className="min-w-24 flex-1 truncate text-base font-bold"
+            className="min-w-24 flex-1 truncate font-display text-base font-bold"
             data-testid="playlist-title"
             // Simple Mode renames playlists too since Session 56 (its left column has them).
             title={`${node?.name ?? ''} (double-click to rename)`}
@@ -1410,12 +1417,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         {rows.map(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
           const isLive = liveItem === item.id;
+          // Where a dragged item lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
           const line =
-            lineAt === index
-              ? 'shadow-[0_-2px_0_0_var(--color-accent)]'
-              : lineAt === end.at && row === rows.length - 1
-                ? 'shadow-[0_2px_0_0_var(--color-accent)]'
-                : '';
+            lineAt === index ? 'before' : lineAt === end.at && row === rows.length - 1 ? 'after' : undefined;
           const filling = spot !== null && 'fill' in spot && spot.fill === item.id;
           if (renaming === item.id && item.kind === 'header')
             return (
@@ -1517,8 +1521,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               data-item-kind={item.kind}
               data-item-group={group ? 'true' : undefined}
               data-select-id={item.id}
+              data-drop={line}
               // Its own row's name for the trash to centre on (anchor-scope: each row's, never another's).
-              className={cx('group relative rounded-md [anchor-scope:--item-row]', line)}
+              className="group relative rounded-md [anchor-scope:--item-row]"
               onKeyDown={(e) => {
                 // A key a slide's row has used itself (Part 4b: Alt+↑ ↓ moves the row within its deck) moves no item.
                 if (e.defaultPrevented) return;
@@ -1597,7 +1602,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   'relative pr-10 pl-2.5 [anchor-name:--item-row]',
                   item.kind === 'header' ? 'min-h-8 pt-2 pb-1' : 'min-h-11 py-1.5',
                   look,
-                  itemFound && !isLive && 'border-accent! bg-panel-2',
+                  // Kesar, never the focus ring's accent (audit middle M8), on the hover fill White's family can see (M2).
+                  itemFound && !isLive && 'border-warning! bg-(--state-hover,var(--color-panel-2))',
                   endingItem === item.id && 'border-warning! bg-warning-bg!',
                 )}
               >
@@ -1630,6 +1636,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 <RowDelete
                   label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
                   chosen={isMarked && anchorId === item.id}
+                  // Shown with its own card under the mouse, never with its deck's slides (audit middle J2).
+                  shownWith={CARD_UNDER_MOUSE}
                   // On the row's middle in the list (alpha.27, ui-centre11): at 8 px from its top it sat on the name's
                   // line, 7.5 px above the live dot, the number and the picture in a two- or three-line row. The grid's
                   // and the cards' keep it in their corner.
@@ -1650,7 +1658,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               {group && <GroupNote row={group} />}
               {group && !group.folded && slides.length > 0 && (
                 <ul
-                  className="space-y-0.5 pt-0.5 pb-1 pl-4"
+                  // The slides' numbers in the cards' column, their pictures nested (audit middle M5): 35 px + 8 + 15 + 4
+                  // + 8, their pictures start 70 px in, where a deck's reading note starts too (C4).
+                  className="space-y-0.5 pt-0.5 pb-1 [--drop-gap:2px] [--slide-indent:15px]"
                   data-testid="slide-rows"
                   aria-label={`Slides of ${itemName(item)}`}
                 >
@@ -1771,7 +1781,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           <li
             className={cx(
               'rounded-lg border border-dashed',
-              lineAt !== null ? 'border-accent' : 'border-line-strong',
+              // A drag over it warms its fill too, colour only (audit middle C1, 2-F).
+              lineAt !== null ? 'border-accent bg-(--d-hover,var(--state-hover))' : 'border-line-strong',
             )}
           >
             <EmptyState icon={ListPlus} title="This playlist is empty" compact lamp>

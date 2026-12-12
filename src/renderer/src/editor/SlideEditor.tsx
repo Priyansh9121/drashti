@@ -25,6 +25,7 @@ import { TabPanel, Tabs } from '../ui/Tabs';
 import {
   ArrowLeftRight,
   Download,
+  EyeOff,
   LayoutTemplate,
   Languages,
   ListPlus,
@@ -39,6 +40,7 @@ import {
   Undo2,
   X,
 } from '../ui/icons';
+import '../ui/drop-line.css';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
@@ -714,7 +716,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         ref={header}
         className="@container/editor-top flex shrink-0 items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 max-xl:flex-wrap"
       >
-        <h1 id={titleId} className="min-w-20 flex-[1_1_5rem] text-sm font-bold">
+        <h1 id={titleId} className="min-w-20 flex-[1_1_5rem] font-display text-sm font-bold">
           <Truncate text={`Slides of “${name}”`} />
         </h1>
         <Tabs
@@ -781,12 +783,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             variant="ghost"
             icon={Download}
             data-testid="pdf-save-copy"
+            // Its words only where the top has room, as Undo's, Redo's and Translate's (audit middle E9).
+            aria-label="Save a PDF copy…"
+            title="Save a PDF copy…"
             disabled={!doc || exportBusy}
             onClick={() => {
               void savePdfCopy();
             }}
           >
-            Save a PDF copy…
+            <span className={WORDS_WHEN_ROOM}>Save a PDF copy…</span>
           </Button>
         )}
         <Button
@@ -1072,7 +1077,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   role="status"
                   // A chip in the corner (Session 58, PD-3): at most two lines at 1024 × 645, never a bar across the
                   // slide's top.
-                  className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded bg-panel px-2 py-1 text-sm text-muted shadow"
+                  className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded-md bg-panel px-2 py-1 text-sm text-muted shadow-overlay"
                 >
                   <span>Preparing…</span> <span>Reading continues when {READ_WHEN}.</span>
                 </div>
@@ -1537,6 +1542,13 @@ function SlideList({
       }
       data-testid="editor-slides"
       data-direction={horizontal ? 'across' : 'down'}
+      // The one drop line stands upright between slides laid across (ui/drop-line.css).
+      data-drop-across={horizontal ? '' : undefined}
+      onDragLeave={(e) => {
+        // Out of the list (over the canvas, say): its drop place goes until the drag comes back (audit middle E4).
+        const into = e.relatedTarget;
+        if (dragging && !(into instanceof Node && e.currentTarget.contains(into))) setDropAt(null);
+      }}
     >
       <div
         className={
@@ -1569,23 +1581,29 @@ function SlideList({
               />
               <Truncate text={g.name || 'No name'} />
             </h3>
-            <ol className={horizontal ? 'flex gap-2' : 'space-y-2'}>
+            <ol className={cx(horizontal ? 'flex gap-2' : 'space-y-2', '[--drop-gap:0.5rem]')}>
               {g.slides.map((s, index) => {
                 const n = numbers.get(s.id) ?? 0;
                 const label = `Slide ${n}${s.label ? `: ${s.label}` : ''}${s.enabled ? '' : ' (hidden in the show)'}${overset.has(s.id) ? ', words run past a box' : ''}${preparing.has(s.id) ? `, preparing when ${READ_WHEN}` : ''}`;
                 const here = s.id === current;
-                const marker = dropAt?.groupId === g.id && dropAt.index === index;
+                // Where a dragged slide lands: the one drop line, as the operator's (audit middle E3, J5).
+                const marker =
+                  dropAt?.groupId !== g.id
+                    ? undefined
+                    : dropAt.index === index
+                      ? 'before'
+                      : dropAt.index === g.slides.length && index === g.slides.length - 1
+                        ? 'after'
+                        : undefined;
                 return (
                   <li
                     key={s.id}
-                    className={cx(
-                      'rounded-md',
-                      horizontal && 'w-36 shrink-0',
-                      marker &&
-                        (horizontal
-                          ? 'shadow-[-3px_0_0_0_var(--color-accent)]'
-                          : 'shadow-[0_-3px_0_0_var(--color-accent)]'),
-                    )}
+                    data-editor-slide=""
+                    // The one being edited: its rail (editor-looks.css, audit middle E5).
+                    data-current={here ? '' : undefined}
+                    data-across={horizontal ? '' : undefined}
+                    data-drop={marker}
+                    className={cx('rounded-md', horizontal && 'w-36 shrink-0')}
                     onDragOver={(e) => {
                       if (!dragging) return;
                       e.preventDefault();
@@ -1625,7 +1643,8 @@ function SlideList({
                       }}
                       className={cx(
                         'w-full overflow-hidden rounded-md border-2 bg-black text-left',
-                        here ? 'border-accent' : 'border-line hover:border-field',
+                        // Chosen in the look's second colour; the accent is the focus ring's alone (audit middle M7).
+                        here ? 'border-second' : 'border-line hover:border-field',
                         !s.enabled && 'opacity-50',
                         dragging === s.id && 'opacity-40',
                       )}
@@ -1656,8 +1675,20 @@ function SlideList({
                         </PlacedInParent>
                         {overset.has(s.id) && <OversetMark />}
                       </span>
-                      <span className="flex h-6 items-center gap-1 bg-panel-2 px-1.5 text-2xs text-muted">
+                      <span
+                        data-slide-caption
+                        className="flex h-6 items-center gap-1 bg-panel-2 px-1.5 text-2xs text-muted"
+                      >
                         <span className="font-bold tabular-nums">{n}</span>
+                        {/* Hidden in the show: said by a mark, not by its faded picture alone (audit middle E5). */}
+                        {!s.enabled && (
+                          <EyeOff
+                            size={12}
+                            aria-hidden="true"
+                            className="shrink-0"
+                            data-testid="slide-hidden-mark"
+                          />
+                        )}
                         {s.label && <Truncate text={s.label} className="min-w-0 flex-1" />}
                         {s.autoAdvanceMs !== null && (
                           <span className="ml-auto">{s.autoAdvanceMs / 1000} s</span>
@@ -1668,8 +1699,9 @@ function SlideList({
                 );
               })}
             </ol>
-            {dropAt?.groupId === g.id && dropAt.index === g.slides.length && (
-              <div aria-hidden="true" className="mt-1 h-0.5 rounded bg-accent" />
+            {/* A group with no slides: the drop line where its first will go. */}
+            {dropAt?.groupId === g.id && g.slides.length === 0 && (
+              <div aria-hidden="true" data-drop="before" className="mt-2 [--drop-gap:0px]" />
             )}
           </section>
         ))}

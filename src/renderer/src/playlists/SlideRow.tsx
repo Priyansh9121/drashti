@@ -18,6 +18,7 @@ import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../ui/cx';
+import '../ui/drop-line.css';
 import { AlertTriangle, Music, Video } from '../ui/icons';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 
@@ -299,12 +300,9 @@ function useRowBody({
     <li
       hidden={hidden}
       data-slide-row={itemId}
+      // Where a dragged slide lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
       data-drop={dropLine ?? undefined}
-      className={cx(
-        'rounded-md',
-        dropLine === 'before' && 'shadow-[0_-2px_0_0_var(--color-accent)]',
-        dropLine === 'after' && 'shadow-[0_2px_0_0_var(--color-accent)]',
-      )}
+      className="rounded-md"
     >
       <button
         ref={ref}
@@ -331,21 +329,30 @@ function useRowBody({
         onFocus={points ? handlers.onFocus : undefined}
         onBlur={points ? handlers.onBlur : undefined}
         className={cx(
-          // Live at once, with no fade (Session 26g): the border and the red edge in one frame.
+          // Live at once, with no fade (Session 26g): the border and the red edge in one frame. Its box is the same in
+          // every state (alpha.28 UI pass, audit middle M6): a 2 px border, clear but for LIVE's red and a found row's,
+          // and the 1 px edges a card has drawn inside it, so no width changes and a row reads as a card does. Pointed
+          // at, a row's field and rail are playlists/layout-middle.css's, by Layout, at once (a show control).
           'group flex min-h-12 w-full items-center gap-2 overflow-hidden rounded-md border-2 py-1 pr-2 text-left',
           live
             ? 'border-live-edge bg-panel-3 shadow-live-thumb'
             : found
-              ? 'border-accent bg-panel-2'
+              ? // Kesar, never the focus ring's accent, so a found row with the keyboard on it still reads (M8).
+                'border-warning bg-(--state-hover,var(--color-panel-2))'
               : isNext
-                ? // Bhagwa: its edge at the start, its border half way to the line's (the approved mockup's).
-                  'border-[color-mix(in_srgb,var(--color-next)_55%,var(--color-line))] shadow-[inset_3px_0_0_var(--color-next)] hover:bg-panel-2'
-                : 'border-transparent hover:border-field hover:bg-panel-2',
+                ? // Bhagwa: its edge at the start, its border half way to the line's (the approved mockup's), on its
+                  // own wash, the colour every look measures its NEXT words on (M4).
+                  'border-transparent bg-next-wash shadow-[inset_3px_0_0_var(--color-next),inset_0_0_0_1px_color-mix(in_srgb,var(--color-next)_55%,var(--color-line))]'
+                : 'border-transparent hover:bg-(--state-hover,var(--color-panel-2)) hover:shadow-[inset_0_0_0_1px_var(--color-field)]',
+          // Pressed: a step deeper at once, colour only (a show control: audit middle 2-C).
+          !live && 'active:bg-(--state-press,var(--color-panel-3))',
         )}
       >
         <span
           className={cx(
-            'w-8 shrink-0 text-right text-xs tabular-nums',
+            // Ending 35 px into its row, as a card's number does (the 2 px border and 33), so the numbers stand in one
+            // column in a mixed running order (audit middle M5).
+            'w-[33px] shrink-0 text-right text-xs tabular-nums',
             live ? 'font-bold text-fg' : 'text-muted',
           )}
           data-testid="row-number"
@@ -356,7 +363,8 @@ function useRowBody({
         <span
           aria-hidden="true"
           data-testid="group-color"
-          className="h-9 w-1 shrink-0 rounded-sm"
+          // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
+          className="ml-(--slide-indent,0px) h-9 w-1 shrink-0 rounded-sm"
           style={{ background: group.color ?? 'transparent' }}
         />
         <span
@@ -383,7 +391,8 @@ function useRowBody({
               <span
                 data-testid="slide-group"
                 data-group={group.name}
-                className="max-w-[40%] shrink-0 truncate rounded-sm bg-panel-3 px-1 text-2xs font-bold text-muted"
+                // A chip in every look: its 1 px edge, as White's family has one colour for its panels (audit middle M3).
+                className="max-w-[40%] shrink-0 truncate rounded-sm bg-panel-3 px-1 text-2xs font-bold text-muted shadow-[inset_0_0_0_1px_var(--color-line)]"
               >
                 {group.name}
               </span>

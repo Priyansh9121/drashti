@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../render/fonts.css';
 import '../../styles/app.css';
+// The editor's own states in every look (alpha.28 UI pass, P3): hover, press, chosen and its handles.
+import '../editor-looks.css';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
 import { reportRenderError } from '../../ui/render-errors';

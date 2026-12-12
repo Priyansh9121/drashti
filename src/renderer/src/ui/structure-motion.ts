@@ -257,12 +257,18 @@ export function beginDragFeedback(source: HTMLElement): () => void {
   const lift = feedback(source, 'lift');
   let drop: HTMLElement | null = null;
   let target: HTMLElement | null = null;
-  const targetOf = (event: DragEvent) =>
-    event.target instanceof Element
-      ? event.target.closest<HTMLElement>(
-          '[data-item-row], [data-testid="playlist-node"], [data-testid="playlist-items"]',
-        )
-      : null;
+  // Over the open playlist's rows, no mark (alpha.28 UI pass, audit middle J4): the drop line between two rows says
+  // where the drop lands (ui/drop-line.css), and an outline round the row under the pointer (a deck: its name and every
+  // slide, often taller than the list) said "into" it. Its empty list, and a playlist in the left list, keep theirs.
+  const targetOf = (event: DragEvent) => {
+    const at =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>(
+            '[data-item-row], [data-testid="playlist-node"], [data-testid="playlist-items"]',
+          )
+        : null;
+    return at?.hasAttribute('data-item-row') ? null : at;
+  };
   // The mark stays on its target's box as it is now (review N6 of s60-motion): a list Chromium scrolls under the drag
   // near its edge (any scroll, heard in the window's capture phase), or rows that moved as the drag went on over them.
   const refit = () => {

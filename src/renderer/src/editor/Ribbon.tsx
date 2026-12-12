@@ -133,6 +133,23 @@ const shownSlide = () => {
   return s.doc ? findSlide(s.doc, s.slideId) : undefined;
 };
 
+/**
+ * Insert's Text box: a new text box on the slide shown, chosen, with the Words group open to type in it. The Objects
+ * list's empty place offers the same (audit middle C3).
+ */
+export function addTextBox(): void {
+  finishTextEditing();
+  const s = useEditor.getState();
+  const at = shownSlide();
+  const look = currentLook();
+  if (!s.doc || !look || !at) return;
+  const box = newTextBox(look);
+  noteMade(box.id);
+  commit(addElement(s.doc, at.id, box), { select: [box.id] });
+  useEditor.setState({ group: 'words' });
+  startEditing(box.id);
+}
+
 /** Insert: what goes on the slide. A text box goes straight into typing, the Words group chosen. */
 export function InsertGroup({
   onPicture,
@@ -154,19 +171,7 @@ export function InsertGroup({
     finishTextEditing();
     fn();
   };
-  const addText = () => {
-    add(() => {
-      const s = useEditor.getState();
-      const at = shownSlide();
-      const look = currentLook();
-      if (!s.doc || !look || !at) return;
-      const box = newTextBox(look);
-      noteMade(box.id);
-      commit(addElement(s.doc, at.id, box), { select: [box.id] });
-      useEditor.setState({ group: 'words' });
-      startEditing(box.id);
-    });
-  };
+  const addText = addTextBox;
   const addShape = (choice: ShapeChoice) => {
     add(() => {
       const s = useEditor.getState();
@@ -719,7 +724,7 @@ export function SlidesGroup() {
           size="sm"
           label="Hidden in the show"
           aria-pressed={slide ? !slide.enabled : false}
-          variant={slide && !slide.enabled ? 'secondary' : 'ghost'}
+          variant="ghost"
           data-testid="slides-hide"
           disabled={!slide}
           onClick={() => {
