@@ -139,12 +139,13 @@
   --color-panel-3: var(--d-press);
   --state-press: var(--d-press);
 }
-/* The edge pointed at arrives in --dur-hover and leaves in --dur-hover-out (about 70 %, as every exit). */
+/* The edge pointed at arrives in --dur-hover and leaves in --dur-hover-out (about 70 %, as every exit); pressed, the
+   press's own --dur-press (above) holds, so the arrival's time never stretches a press. */
 :root[data-opened][data-chip='yes'] [data-variant]:not([data-show-control]):not([data-show-control] *) {
   transition-duration: var(--dur-hover-out);
 }
 :root[data-opened][data-chip='yes']
-  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):hover {
+  [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):hover:not(:active) {
   transition-duration: var(--dur-hover);
 }
 
