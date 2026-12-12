@@ -52,7 +52,9 @@ describe('Today’s greeting and date', () => {
     expect(dayWords(new Date(2026, 11, 12, 8, 0).toISOString(), now)).toBe('Today');
     expect(dayWords(new Date(2026, 11, 11, 23, 0).toISOString(), now)).toBe('Yesterday');
     expect(dayWords(new Date(2026, 11, 7, 9, 0).toISOString(), now)).toBe('Monday');
-    expect(dayWords(new Date(2026, 11, 6, 9, 0).toISOString(), now)).toBe('6 Dec');
+    expect(dayWords(new Date(2026, 11, 6, 9, 0).toISOString(), now)).toBe('Sunday');
+    // A week ago is never its weekday (it would read as today's).
+    expect(dayWords(new Date(2026, 11, 5, 9, 0).toISOString(), now)).toBe('5 Dec');
     expect(dayWords(new Date(2025, 10, 9, 9, 0).toISOString(), now)).toBe('9 Nov 2025');
     expect(dayWords('not a date', now)).toBe('');
   });

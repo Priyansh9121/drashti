@@ -282,6 +282,8 @@ import { helpMenu } from './help-menu';
 import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
 import { runPerformanceTest, seedPerfLibrary } from './perftest';
 import { type PlaylistChanges, registerPlaylistIpc } from './playlists/playlist-ipc';
+import { ContinueKeeper } from './playlists/continue-keeper';
+import { CONTINUE_SETTING } from '../shared/today';
 import { startupReads } from './ipc/startup-reads';
 import { nodeWatch, SmartFolders } from './playlists/smart-folders';
 import { RepeatSlides } from './playlists/repeat-slides';
@@ -9515,10 +9517,23 @@ function start(): void {
   handle(IPC.drop.importAnyway, (e, name) =>
     fromOperator(e) ? dropFolder.importAnyway(name) : notDropOperator,
   );
+  // Today's Continue (alpha.28 UI pass, P8; the owner's yes to the pass's one saved setting): where the operator left
+  // off, the playlist last opened and the row and slide last put up from it, saved through the later writes.
+  const continueKeeper = new ContinueKeeper({
+    saved: settings.get(CONTINUE_SETTING),
+    save: (value) => {
+      laterSetting(CONTINUE_SETTING, value);
+    },
+    now: () => new Date(),
+  });
+  engine.onChange((state) => {
+    continueKeeper.live(state.live);
+  });
   playlistChanges = registerPlaylistIpc({
     repo: playlists,
     fromOperator,
     reads: windowReads,
+    continueAt: () => continueKeeper.view(),
     firstSlide: (presentationId) => slides.order(presentationId)?.slides[0]?.slide ?? null,
     changed: playlistsChanged,
     smart: {
@@ -9543,6 +9558,7 @@ function start(): void {
       refresh: () => smartFolders.refresh(),
     },
     opened: (playlistId) => {
+      continueKeeper.opened(playlistId);
       // The window says which it has open, or that it closed it: Simple Mode takes Pro Mode's as it comes (Session 55),
       // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again),
       // and its pictures go there.
