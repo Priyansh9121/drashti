@@ -192,8 +192,10 @@ const depthOf = (a: Appearance, ground: string, sides: { left: string; right: st
     // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
     splitter: rgb(a.colours.field),
     // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
-    // Their edges are the LIVE picture's: px-3, with no inset to take off since alpha.28's full-bleed columns.
-    sections: ['0px 0px 8px 12px'],
+    // Their edges are the LIVE picture's: px-3, with no inset to take off since alpha.28's full-bleed columns. Their
+    // corner is a row's (--radius-row, --radius-md): Saral's 10 px since the alpha.28 UI pass (styles/layouts.css; 8
+    // before), the Layout CI draws.
+    sections: ['0px 0px 10px 12px'],
     // The playlists start 24 px in since alpha.28 (0 before): the left column's start, as wide as its divider's reach
     // at its end, so what it holds runs evenly to both edges, 32 px from each at its default 316 (the owner, 11 Dec
     // 2026: "the space on the left side is uneven"; kept in his A2, 12 Dec: "Yes, A2"). Layout.tsx leftColumnStart.

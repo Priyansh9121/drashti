@@ -126,21 +126,27 @@
    * their tints (--depth-*, below) change with it, so a change of appearance asks for no new way of drawing.
    *
    * Every soft shadow is a blurred rectangle beneath its box: its spread takes in the box's corner
-   * (18 px for cards and overlays; the button's own for the primary's glow, --glow-spread). The graphics
+   * (18 px for cards and overlays; the button's own for the primary's glow, --glow-spread), and as much again as
+   * the Layout's corners grew past these (--d-corner-grow, styles/layouts.css; alpha.28 UI pass). The graphics
    * chip then draws them all in one way, worked out once, where a blur round a rounded corner needs a
    * mask or a blur profile drawn first, in five to eight more ways. On a computer without one each
    * new way costs a pause the first time it is drawn (100–600 ms on CI's Mac), and the screens wait
    * (the Performance check, Session 26g).
    */
-  --shadow-card: inset 0 1px 0 var(--depth-light), 0 12px 28px -18px var(--depth-card);
-  --shadow-overlay: 0 0 0 1px var(--depth-ring), 0 24px 52px -18px var(--depth-overlay);
-  --shadow-live: inset 0 1px 0 var(--depth-light), 0 18px 44px -14px var(--depth-live);
+  --shadow-card:
+    inset 0 1px 0 var(--depth-light), 0 12px 28px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-card);
+  --shadow-overlay:
+    0 0 0 1px var(--depth-ring), 0 24px 52px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-overlay);
+  --shadow-live:
+    inset 0 1px 0 var(--depth-light), 0 18px 44px calc(-14px - var(--d-corner-grow, 0px)) var(--depth-live);
   /* A slide's thumbnail is redrawn as the live slide moves: a crisp edge, no blur. */
   --shadow-thumb: inset 0 1px 0 var(--depth-light-thumb), 0 1px 0 var(--depth-thumb);
-  --shadow-live-thumb: inset 0 1px 0 var(--depth-light), 0 10px 16px -12px var(--depth-live-thumb);
+  --shadow-live-thumb:
+    inset 0 1px 0 var(--depth-light),
+    0 10px 16px calc(-12px - var(--d-corner-grow, 0px)) var(--depth-live-thumb);
   --shadow-primary:
     inset 0 1px 0 var(--depth-primary-top), 0 0 0 1px var(--depth-primary-ring),
-    0 10px 24px var(--glow-spread, -8px) var(--depth-primary);
+    0 10px 24px calc(var(--glow-spread, -8px) - var(--d-corner-grow, 0px)) var(--depth-primary);
   /* Tailwind's own transitions (transition-colors and the like) and the spinner take the tokens. */
   --default-transition-duration: var(--dur-hover);
   --default-transition-timing-function: var(--ease-out);
@@ -148,7 +154,7 @@
 
   --shadow-primary-hover:
     inset 0 1px 0 var(--depth-primary-top-hover), 0 0 0 1px var(--depth-primary-ring-hover),
-    0 12px 30px var(--glow-spread, -8px) var(--depth-primary-hover);
+    0 12px 30px calc(var(--glow-spread, -8px) - var(--d-corner-grow, 0px)) var(--depth-primary-hover);
 }
 
 /*
