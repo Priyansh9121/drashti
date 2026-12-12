@@ -100,8 +100,10 @@ export function Notice({
             leaveTransient(ref.current, 'notice');
             onDismiss();
           }}
-          // 24 × 24 at least (WCAG 2.5.8); on the phones' pages 44 (app.css).
-          className="-mt-1 -mr-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-black/20"
+          // 24 × 24 at least (WCAG 2.5.8); on the phones' pages 44 (app.css). Pointed at, a tint of the notice's own
+          // words (alpha.28 UI pass, audit/tools.md X8: black at 20 % was almost nothing on Black's looks, and a muddy
+          // patch on the warning and danger fills).
+          className="-mt-1 -mr-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-[color-mix(in_oklab,currentColor_14%,transparent)]"
         >
           <X size={14} aria-hidden="true" className="motionui-visual pointer-events-none" />
         </button>

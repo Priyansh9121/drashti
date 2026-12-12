@@ -130,7 +130,7 @@ export function PdfInsertDialog({
             <label
               key={source.id}
               data-testid="pdf-insert-source"
-              className="flex cursor-pointer items-center gap-2 rounded p-2 text-sm hover:bg-panel-3"
+              className="flex cursor-pointer items-center gap-2 rounded-sm p-2 text-sm hover:bg-panel-3"
             >
               <input
                 type="radio"

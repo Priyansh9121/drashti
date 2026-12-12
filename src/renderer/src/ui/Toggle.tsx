@@ -46,7 +46,7 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'inline-flex items-start gap-2 rounded-md text-left text-sm text-fg disabled:cursor-not-allowed disabled:opacity-40',
+        'group inline-flex items-start gap-2 rounded-md text-left text-sm text-fg disabled:cursor-not-allowed disabled:opacity-40',
         className,
       )}
       {...data}
@@ -59,13 +59,18 @@ export function Toggle({
           track,
           trackDown,
           checked ? 'border-primary-hi bg-primary' : 'border-field bg-panel-3',
+          // Pointed at, its edge comes forward (alpha.28 UI pass, audit/tools.md X7: nothing answered the pointer until it
+          // flipped); only where a pointer can hover, never while it cannot be used. Forced colours keep their own edge.
+          !disabled && (checked ? 'group-hover:border-primary-edge' : 'group-hover:border-muted'),
         )}
       >
         <span
           className={cx(
             // A crisp edge beneath, no blur (app.css, "Depth"). The knob stands out from its track in every
-            // appearance (Sessions 39–40): the primary's words colour on it when on, the words' when off.
+            // appearance (Sessions 39–40): the primary's words colour on it when on, the words' when off. Pressed, it
+            // takes Sutra's pressed-in shade (X7); nothing moves but its travel.
             'rounded-full shadow-[0_1px_0_rgb(0_0_0/0.35)] transition-transform',
+            !disabled && 'group-active:shadow-[inset_0_1px_0_var(--depth-thumb)]',
             knob,
             checked ? `${travel} bg-on-primary` : 'translate-x-0 bg-fg',
           )}

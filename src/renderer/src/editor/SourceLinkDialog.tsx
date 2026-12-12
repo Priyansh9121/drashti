@@ -149,7 +149,7 @@ export function SourceLinkDialog({
                   onChange={() => setPictureId(picture.id)}
                 />{' '}
                 Picture {index + 1}
-                <span className="relative mt-1 block aspect-video overflow-hidden rounded border border-line bg-black">
+                <span className="relative mt-1 block aspect-video overflow-hidden rounded-sm border border-line bg-black">
                   <PlacedInParent content={rendered} mode="fit" className="absolute inset-0">
                     <SlideView slide={rendered} media="still" />
                   </PlacedInParent>
@@ -162,7 +162,7 @@ export function SourceLinkDialog({
       {!!pages.length && (
         <fieldset
           disabled={busy}
-          className="max-h-64 overflow-auto rounded border border-line p-2"
+          className="max-h-64 overflow-auto rounded-sm border border-line p-2"
           tabIndex={0}
         >
           <legend className="px-1 text-sm font-semibold">Matching page in the PDF reading copy</legend>
@@ -189,7 +189,7 @@ export function SourceLinkDialog({
           return (
             <div
               key={page.id}
-              className="relative mt-3 aspect-video max-h-48 overflow-hidden rounded border border-line bg-black"
+              className="relative mt-3 aspect-video max-h-48 overflow-hidden rounded-sm border border-line bg-black"
             >
               <PlacedInParent content={rendered} mode="fit" className="absolute inset-0">
                 <SlideView slide={rendered} media="still" />
