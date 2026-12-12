@@ -141,7 +141,7 @@ export function TimerForm({
   return (
     <form
       data-testid="timer-form"
-      className="space-y-2 rounded-lg border border-accent/60 bg-panel-2 p-2.5"
+      className="space-y-2 rounded-lg border border-accent bg-panel-2 p-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         void save();

@@ -9,6 +9,8 @@ import { pushRemoval } from '../library/undo';
 import type { TimerState } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { Badge } from '../ui/Badge';
+import { TOOL_ROW } from './tool-row';
+import { cx } from '../ui/cx';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
 import { MessageSquare, Pin, PinOff } from '../ui/icons';
@@ -53,7 +55,9 @@ function TemplateRow({
     <li
       data-testid="message-row"
       data-shown={shown ? 'true' : undefined}
-      className="space-y-1.5 rounded-md border border-line bg-panel-2 px-2.5 py-2"
+      // A tool's row (ui/cards.ts): it answers the pointer as its Layout draws it (operator/tools-layout.css).
+      data-tool-row=""
+      className={cx(TOOL_ROW, 'space-y-1.5 px-2.5 py-2')}
     >
       <div className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />

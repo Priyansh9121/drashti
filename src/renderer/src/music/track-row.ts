@@ -11,8 +11,15 @@ import { cx } from '../ui/cx';
  */
 export function trackRowClass({ found, marked }: { found: boolean; marked: boolean }): string {
   return cx(
-    'flex items-center gap-1 rounded-md border px-1.5 py-1',
-    found ? 'border-accent! bg-panel-2' : marked ? 'border-second/70 bg-panel-3' : 'border-line bg-panel-2',
+    // d-row (P0's, styles/layouts.css): a row the operator points at answers as every list's row does, in its Layout.
+    'd-row flex items-center gap-1 rounded-md border px-1.5 py-1 transition-colors',
+    found
+      ? 'border-accent! bg-panel-2'
+      : marked
+        ? 'border-second/70 bg-panel-3'
+        : // A click plays from it into the hall, so it answers the pointer (alpha.28 UI pass, ui29 audit TL5): its edge
+          // lights to the control's, its ground is d-row's. The found and marked states keep their edges.
+          'border-line bg-panel-2 hover:border-field',
     marked && 'list-row-marked',
   );
 }

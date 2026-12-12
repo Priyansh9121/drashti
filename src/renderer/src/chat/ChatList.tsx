@@ -56,7 +56,8 @@ export function ChatList({
             data-mine={r.mine ? 'true' : 'false'}
             className={cx(
               'group relative flex max-w-[85%] min-w-0 flex-col rounded-lg border bg-panel-2 px-2.5 py-1.5 text-sm focus-visible:-outline-offset-2',
-              r.mine ? 'self-end border-accent/60' : 'self-start border-line',
+              // Mine: the solid accent edge (ui29 audit TL10, X10: a see-through one fell under 3:1 in light looks).
+              r.mine ? 'self-end border-accent' : 'self-start border-line',
             )}
           >
             <span className="sr-only">{`${r.sender}, ${r.time}: `}</span>
@@ -83,7 +84,7 @@ export function ChatList({
                   type="button"
                   aria-label={`Delete ${r.mine ? 'your' : `${r.sender}’s`} message of ${r.time}`}
                   title="Delete for everyone"
-                  className="flex h-6 w-6 items-center justify-center rounded text-faint group-focus-within:text-muted group-hover:text-muted hover:bg-panel-3 hover:text-fg"
+                  className="flex h-6 w-6 items-center justify-center rounded-sm text-faint group-focus-within:text-muted group-hover:text-muted hover:bg-panel-3 hover:text-fg"
                   onClick={() => {
                     onDelete(r);
                   }}

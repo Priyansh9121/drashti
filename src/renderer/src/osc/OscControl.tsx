@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Textarea, TextInput } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { Loading } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { useMode } from '../operator/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
@@ -31,7 +32,8 @@ export function OscControl() {
   if (!status)
     return (
       <Dialog title="OSC control" onClose={closeOsc} closeLabel="Close OSC" testId="osc-dialog">
-        {error ? <Notice tone="danger">{error}</Notice> : <p role="status">Loading OSC settings…</p>}
+        {/* The shared Loading (ui29 audit TL12), at once: the wait is for the main process. */}
+        {error ? <Notice tone="danger">{error}</Notice> : <Loading immediate label="Loading OSC settings…" />}
       </Dialog>
     );
   return <OscDialog key={pro ? 'pro' : 'simple'} status={status} error={error} pro={pro} />;
@@ -68,6 +70,34 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
       testId="osc-dialog"
       closeLabel="Close OSC"
       bodyClassName="space-y-4"
+      // Its Save and Turn off in the footer, as most dialogs' (ui29 audit TL12): Turn off first, Save, the main
+      // action, last (ui/dialog-footers.test.ts).
+      footer={
+        <>
+          {status.settings.enabled && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void save(true);
+              }}
+              disabled={!pro || busy}
+              data-testid="osc-off"
+            >
+              Turn OSC off
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            onClick={() => {
+              void save();
+            }}
+            disabled={!pro || busy}
+            data-testid="osc-save"
+          >
+            Save OSC settings
+          </Button>
+        </>
+      }
     >
       <p className="text-sm text-muted">
         OSC has no password. Use a trusted private network and list only the senders you trust. Nothing
@@ -117,30 +147,6 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
         The API guide lists the /drashti/ addresses. Drashti sends no OSC replies. Simple Mode keeps its usual
         limits.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="primary"
-          onClick={() => {
-            void save();
-          }}
-          disabled={!pro || busy}
-          data-testid="osc-save"
-        >
-          Save OSC settings
-        </Button>
-        {status.settings.enabled && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void save(true);
-            }}
-            disabled={!pro || busy}
-            data-testid="osc-off"
-          >
-            Turn OSC off
-          </Button>
-        )}
-      </div>
       <p className="text-xs text-muted" data-testid="osc-counts">
         {status.actions} actions run · {status.dropped} packets or actions refused · {status.pending} waiting
       </p>

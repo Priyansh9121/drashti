@@ -11,6 +11,9 @@ import { START_COUNTDOWN_NAME } from '../../../shared/timer-look';
 import { TimerLookDialog } from './TimerLookDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { insetCard } from '../ui/cards';
+import { TOOL_ROW } from './tool-row';
+import { cx } from '../ui/cx';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { dispatch } from './actions';
@@ -36,8 +39,10 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
       data-testid="timer-row"
       data-timer-id={t.id}
       data-running={running ? 'true' : undefined}
+      // A tool's row (ui/cards.ts), answering the pointer as its Layout draws it (operator/tools-layout.css).
+      data-tool-row=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
-      className="relative flex items-center gap-1 rounded-md border border-line bg-panel-2 py-1 pr-1 pl-2.5"
+      className={cx(TOOL_ROW, 'relative flex items-center gap-1 py-1 pr-1 pl-2.5')}
     >
       <span className="min-w-0 flex-1">
         <Truncate text={t.name} className="text-sm font-medium" />
@@ -117,7 +122,8 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
   return (
     <form
       data-testid="start-countdown"
-      className="space-y-2 rounded-lg border border-accent/60 bg-panel-2 p-2.5"
+      // An inset card (ui/cards.ts; ui29 audit X2), its edge the solid line (X10: a see-through accent fell under 3:1).
+      {...insetCard('space-y-2')}
       onSubmit={(e) => {
         e.preventDefault();
         void window.drashti.timers.startCountdown(at).then((r) => {

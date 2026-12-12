@@ -8,6 +8,7 @@ import { cx } from '../ui/cx';
 import { Captions, Palette, Pencil, Plus } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { EmptyState } from '../ui/States';
 import {
   BoxOverlay,
   boxChoice,
@@ -103,17 +104,30 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
         )
       }
     >
-      <p className="text-xs text-muted">
-        A lower third shows a name, a title or a place across the bottom of the picture.
-      </p>
-      {items.length === 0 && operateOnly ? (
-        <p className="text-xs text-muted">No lower thirds yet: they are made in Pro Mode.</p>
-      ) : items.length === 0 ? (
-        <p className="text-xs text-muted">
-          No lower thirds yet. <strong>New…</strong> opens the Lower Thirds studio: up to three lines (a name,
-          a title and a place), the style they sit in, how it comes in and goes out, a moving background and
-          how long it stays up.
-        </p>
+      {/* The tools' one empty state (ui29 audit TL6): what a lower third is, said only while there is none (the rest
+          is in its ?), and New… as its way in. */}
+      {items.length === 0 ? (
+        <EmptyState
+          icon={Captions}
+          title="No lower thirds yet"
+          compact
+          action={
+            operateOnly ? undefined : (
+              <Button
+                size="sm"
+                variant="strong"
+                icon={Plus}
+                data-testid="lower-third-empty-new"
+                onClick={() => void openStudio({ make: true })}
+              >
+                New…
+              </Button>
+            )
+          }
+        >
+          <p>A lower third shows a name, a title or a place across the bottom of the picture.</p>
+          {operateOnly && <p>They are made in Pro Mode.</p>}
+        </EmptyState>
       ) : (
         <>
           {!operateOnly && (

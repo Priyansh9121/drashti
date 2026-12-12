@@ -43,6 +43,7 @@ import {
   SkipForward,
 } from '../ui/icons';
 import { Checkbox } from '../ui/Toggle';
+import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import {
   clickedMany,
@@ -137,30 +138,38 @@ export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) 
       {playing && <TrackBar />}
       {!shown ? (
         // None yet: it asks for one (Session 55, Part 13), each way in a button, and sounds dropped here start one.
-        <AudioDrop playlistId={null} className="rounded-md border border-dashed border-line-strong px-3 py-3">
-          <div className="space-y-2" data-testid="music-empty">
-            <p className="text-xs text-muted">
-              No audio playlists yet. Make one, bring sounds in, or drop sounds here to start one.
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
-                Create playlist
-              </Button>
-              <Button size="sm" icon={Import} onClick={() => void importSounds(null)}>
-                Import sounds…
-              </Button>
-              <Button
-                size="sm"
-                icon={Link2}
-                title="A sound from YouTube (as MP3) or Dropbox"
-                onClick={() => {
-                  openLinkForAudio(null);
-                }}
-              >
-                From a Link…
-              </Button>
-            </div>
-          </div>
+        <AudioDrop playlistId={null} className="rounded-md border border-dashed border-line-strong">
+          {/* The tools' one empty state (ui29 audit TL6): what this is for, and the ways in, Create playlist the one
+              strong way, the other two quieter. */}
+          <EmptyState
+            icon={ListMusic}
+            title="No audio playlists yet"
+            compact
+            data-testid="music-empty"
+            action={
+              <div className="flex flex-wrap justify-center gap-1.5">
+                <Button size="sm" variant="strong" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
+                  Create playlist
+                </Button>
+                <Button size="sm" variant="ghost" icon={Import} onClick={() => void importSounds(null)}>
+                  Import sounds…
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={Link2}
+                  title="A sound from YouTube (as MP3) or Dropbox"
+                  onClick={() => {
+                    openLinkForAudio(null);
+                  }}
+                >
+                  From a Link…
+                </Button>
+              </div>
+            }
+          >
+            Make one, bring sounds in, or drop sounds here to start one.
+          </EmptyState>
         </AudioDrop>
       ) : (
         <>
@@ -346,7 +355,14 @@ function AudioDrop({
     <div
       data-testid="audio-drop"
       data-playlist-id={playlistId ?? undefined}
-      className={cx('rounded-md', over && 'outline-2 outline-accent', className)}
+      // Over it, sounds can be dropped (ui29 audit O7; the art direction's area drop): the pointed-at ground and a 2 px
+      // field edge inside it, at once, colour only, so it says so with Interface motion Off too; an outline in forced
+      // colours, which drop the edge.
+      className={cx(
+        'rounded-md',
+        over && 'bg-(--d-hover) shadow-[inset_0_0_0_2px_var(--color-field)] forced-colors:outline-2',
+        className,
+      )}
       onDragOver={(e) => {
         if (!takesSounds(e)) return;
         e.preventDefault();

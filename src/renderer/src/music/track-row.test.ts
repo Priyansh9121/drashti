@@ -10,7 +10,10 @@ import { trackRowClass } from './track-row';
  * names a marked row list-row-marked, and that the sheet frames it in forced colours alone, is pinned by
  * src/main/forced-colors.test.ts (F2); here, that a marked track is named the same.
  */
-const BASE = 'flex items-center gap-1 rounded-md border px-1.5 py-1';
+// alpha.28 UI pass (ui29 audit TL5): every track is a d-row (P0's pointed-at fill and rail) easing its colours, and one
+// at rest lights its edge under the pointer (REST's hover).
+const BASE = 'd-row flex items-center gap-1 rounded-md border px-1.5 py-1 transition-colors';
+const REST = 'border-line bg-panel-2 hover:border-field';
 const states = (className: string) => className.split(' ').filter((name) => name.startsWith('list-row-'));
 const look = (className: string) =>
   className
@@ -34,7 +37,7 @@ describe('an audio playlist’s track rows name their state as every list’s ro
   });
 
   it('looks as it did outside forced colours: the same edges and grounds', () => {
-    expect(look(trackRowClass({ found: false, marked: false }))).toBe(`${BASE} border-line bg-panel-2`);
+    expect(look(trackRowClass({ found: false, marked: false }))).toBe(`${BASE} ${REST}`);
     expect(look(trackRowClass({ found: false, marked: true }))).toBe(`${BASE} border-second/70 bg-panel-3`);
     // The find box's edge, important (below): nothing else here colours a found track's edge, so it looks the same.
     expect(look(trackRowClass({ found: true, marked: false }))).toBe(`${BASE} border-accent! bg-panel-2`);
