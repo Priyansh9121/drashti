@@ -495,6 +495,31 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
     stop();
   });
 
+  // a28-review-ui #6: an open playlist's list with rows in it was still the target in the 4 px gaps between them and in
+  // its padding round them, so its whole-list mark blinked on at each gap as a drag went down the list.
+  it('draws no drop mark in the gaps between an open playlist’s rows, nor in its padding round them', () => {
+    /** The pointer on the list itself, between two of its rows. */
+    class Gap extends Over {
+      constructor() {
+        super('playlist-items');
+      }
+      override getAttribute(name: string) {
+        return name === 'data-testid' ? 'playlist-items' : super.getAttribute(name);
+      }
+      override querySelector(selector: string) {
+        return selector.includes('data-item-row') ? new Node() : super.querySelector(selector);
+      }
+    }
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    fire('dragover', new Over('data-item-row'), true);
+    fire('dragover', new Gap(), true);
+    expect(marks('drop')).toEqual([]);
+    fire('dragover', new Over('data-item-row'), true);
+    fire('dragover', new Gap(), true);
+    expect(marks('drop')).toEqual([]);
+    stop();
+  });
+
   // Review N6 of s60-motion: a mark kept the box its target had as it was drawn. (A playlist in the left list since
   // alpha.28's J4: an open playlist's row has no mark to keep.)
   it('keeps the drop mark on its target as the drag scrolls the list under it', () => {
