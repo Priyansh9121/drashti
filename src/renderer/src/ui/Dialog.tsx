@@ -270,8 +270,11 @@ export function Dialog({
   footer?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
-  /** Its body is text only and may scroll: it takes the focus, so the keyboard can scroll it. */
-  bodyFocusable?: boolean;
+  /**
+   * Its body is text only and may scroll: it takes the focus, so the keyboard can scroll it. 'first': it is the first
+   * focus as the dialog opens (the Keys sheet, a28-review-ui #7: a Space there scrolls, never flips a switch or closes).
+   */
+  bodyFocusable?: boolean | 'first';
   /**
    * The id of the text that explains it, said with its title as it opens (alert dialogs; changing a video input,
    * Session 53).
@@ -321,13 +324,13 @@ export function Dialog({
           // The thread it arrives with (layout-dialogs.css) keeps clear of its corners; Rekha's, a hair, runs along
           // the rule under the title.
           right ? 'h-full border-l' : 'max-h-full rounded-xl border [--thread-inset:var(--radius-xl)]',
-          'rekha:[--thread-size:calc(var(--thread)/2)] rekha:[--thread-top:none] rekha:[--thread-rule:block]',
+          'rekha:[--thread-size:calc(var(--thread)/2)] rekha:[--thread-inset:0px] rekha:[--thread-start:auto] rekha:[--thread-end:calc(var(--thread-size)*-1)]',
           widths[size],
           className,
         )}
       >
         <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col">
-          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 rekha:relative rekha:border-line-strong">
+          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative rekha:border-line-strong">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
                   lines, so it can always be read whole (alpha.21's fit pass: cut with "…", it could not be read at
@@ -349,7 +352,14 @@ export function Dialog({
           </header>
           <div
             className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
-            {...(bodyFocusable ? { tabIndex: 0, role: 'region', 'aria-labelledby': titleId } : {})}
+            {...(bodyFocusable
+              ? {
+                  tabIndex: 0,
+                  role: 'region',
+                  'aria-labelledby': titleId,
+                  'data-autofocus': bodyFocusable === 'first' ? '' : undefined,
+                }
+              : {})}
           >
             {children}
           </div>

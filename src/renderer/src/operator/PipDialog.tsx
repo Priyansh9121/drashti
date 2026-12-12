@@ -116,7 +116,9 @@ function Choices<T extends string>({
             onClick={() => {
               onChoose(c.id);
             }}
-            // One choice card (X4): it answers the pointer, and choosing never makes its words bold.
+            // One choice card (X4): choosing never makes its words bold. A show control (a28-review-ui #2): it
+            // changes the screens at once while a box is up, so it is never eased, lifted or sunk.
+            data-show-control=""
             {...choiceCard(
               on,
               'flex min-w-0 items-start gap-2 px-2.5 py-1.5 text-sm text-fg disabled:cursor-not-allowed disabled:opacity-40',

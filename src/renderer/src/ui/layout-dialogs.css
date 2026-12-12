@@ -11,7 +11,9 @@
  * the window has opened, so nothing arrives at opening) in the operator window, so a leaving copy never draws it again.
  * Never on a surface holding a show control, a menu (they open many times in a show: the art director's ruling) or a
  * tooltip; none in Off, reduced motion (app.css stops every ::before and ::after) or forced colours. It rests unseen,
- * so a settled dialog is exactly as it was. A plain rectangle, square ended, of only opacity and transform: no new
+ * so a settled dialog is exactly as it was. It is one box, made with the dialog's header and kept as long as it is:
+ * the Layout places it by custom properties (ui/Dialog.tsx), never by making or taking away a box, since a new box would
+ * start it again (a28-review-ui #1: a Layout chosen with the Appearance sheet open drew it again). A plain rectangle, square ended, of only opacity and transform: no new
  * drawing kind. Pinned by src/main/dialog-parts.test.ts.
  */
 
@@ -31,9 +33,14 @@
 }
 
 @media not (forced-colors: active) {
-  body.operator :is([data-motion='dialog'], [data-motion='sheet'])::before,
+  /* Saral and Ek: across the top edge, clear of a dialog's corners (a sheet's are square); Rekha: along the
+     line-strong rule under the title, the dialog's inner width (the art director's ruling, 12 Dec 16:2x). */
   body.operator :is([data-motion='dialog'], [data-motion='sheet']) > div > header::after {
     content: '';
+    position: absolute;
+    inset-inline: var(--thread-inset, 0px);
+    inset-block-start: var(--thread-start, 0px);
+    inset-block-end: var(--thread-end, auto);
     height: var(--thread-size, var(--thread));
     background-color: var(--color-next);
     opacity: 0;
@@ -41,31 +48,12 @@
     animation: sutra-thread var(--dur-thread) var(--ease-glide);
   }
 
-  /* Never on a surface that holds a show control: no thread is drawn there at all (it names the show control in a
-     rule of its own, which starts nothing, so a leaving copy's frame never keys an arrival on it). */
-  body.operator :is([data-motion='dialog'], [data-motion='sheet']):has([data-show-control])::before,
+  /* Never on a surface that holds a show control: there it ends at once, unseen, and the box stays, so a show control
+     coming or going later starts nothing (and the rule starts nothing a leaving copy's frame could key on). */
   body.operator
     :is([data-motion='dialog'], [data-motion='sheet']):has([data-show-control])
     > div
     > header::after {
-    content: none;
-  }
-
-  /* Saral and Ek: across the top edge, clear of a dialog's corners (a sheet's are square), its own height given
-     back below it, so the dialog's content sits exactly where it did. */
-  body.operator :is([data-motion='dialog'], [data-motion='sheet'])::before {
-    display: var(--thread-top, block);
-    flex: none;
-    margin-block-end: calc(var(--thread-size, var(--thread)) * -1);
-    margin-inline: var(--thread-inset, 0px);
-  }
-
-  /* Rekha (the art director's ruling, 12 Dec 16:2x): along the line-strong rule under the title, the dialog's inner
-     width, where no corner is; it leaves the rule as it was. Its header holds it (rekha:relative, ui/Dialog.tsx). */
-  body.operator :is([data-motion='dialog'], [data-motion='sheet']) > div > header::after {
-    display: var(--thread-rule, none);
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: calc(var(--thread-size, var(--thread)) * -1);
+    animation-duration: var(--dur-instant);
   }
 }

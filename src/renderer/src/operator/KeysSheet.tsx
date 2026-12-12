@@ -67,7 +67,7 @@ export function KeysSheet({ platform, simple = false }: { platform: string; simp
       title="Keyboard shortcuts"
       subtitle={mac ? 'As a Mac writes them: ⌘ is Command, ⌥ Option, ⇧ Shift.' : 'As Windows writes them.'}
       size="lg"
-      bodyFocusable
+      bodyFocusable="first"
       onClose={close}
       closeLabel="Close the list of keys"
       testId="keys-sheet"
@@ -113,7 +113,6 @@ export function KeysList({
           <Toggle
             checked={singleOn}
             label={`Single-letter keys (${SINGLE_KEYS_TEXT})`}
-            data-autofocus=""
             data-testid="keys-single"
             onChange={(on) => void window.drashti.app.setSingleKeys(on)}
           />
