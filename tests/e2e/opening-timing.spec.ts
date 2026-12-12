@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { OPENING_DEFAULT_PHOTO_URL, OPENING_MS, OPENING_START_HOLD_MS } from '../../src/shared/opening';
+import {
+  OPENING_DEFAULT_PHOTO_URL,
+  OPENING_MS,
+  OPENING_START_HOLD_MS,
+  OPENING_TIMES,
+} from '../../src/shared/opening';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { logLines } from './log-lines';
 
@@ -31,6 +36,21 @@ type TimingGlobals = typeof globalThis & {
     moved: boolean;
     /** It began going into the window before it was let go (read at every frame until then). */
     handedEarly: boolean;
+  };
+  /** The page too busy to draw across the opening's hand-off while it held (the test below), and every frame after. */
+  openingBusy?: {
+    /** How far into its two seconds it was as the page went busy (ms), whether it held then, and for how long. */
+    busyAt: number | null;
+    heldAtBusy: boolean | null;
+    busyFor: number;
+    /** Frames drawn while it held after the busy page. */
+    heldFramesAfter: number;
+    /** A frame while it held with the whole going into the window (its own opacity under 1). */
+    handedWhileHeld: boolean;
+    /** It went from the window while it still held. */
+    goneWhileHeld: boolean;
+    /** It went into the window once let go. */
+    handedAfterRelease: boolean;
   };
 };
 
@@ -180,6 +200,95 @@ test('as Drashti starts, the opening moves over its photo at once, and goes into
     ).toBe(true);
     // And the window underneath is the operator's, with its controls.
     await operatorReady(win);
+  } finally {
+    await app.close();
+  }
+});
+
+test('held, a page too busy to draw across its hand-off never lets it begin going into the window, nor end, until it is let go', async () => {
+  // Rehearsal 2 (CI 48971904992), Mac part 3, both tries: the test above saw it going into the window while it held,
+  // and the warm-up's test saw a frame of it going in while the window warmed. It moved during its hold and a frame
+  // stopped it at its hand-off (e7c8fc478), so a page busy across that point (CI's Mac: its GPU pipelines, 100-600 ms
+  // at a time) let the whole's fade begin, on the compositor, before that frame, and a page busy longer let it end.
+  test.setTimeout(120_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  const { app } = await relaunchApp(first.userData, { DRASHTI_TEST_OPENING: '1' });
+  try {
+    const win = await operatorPage(app);
+    await win.evaluate(
+      ({ fadeStart, busy }) => {
+        const probe: NonNullable<TimingGlobals['openingBusy']> = {
+          busyAt: null,
+          heldAtBusy: null,
+          busyFor: 0,
+          heldFramesAfter: 0,
+          handedWhileHeld: false,
+          goneWhileHeld: false,
+          handedAfterRelease: false,
+        };
+        (globalThis as TimingGlobals).openingBusy = probe;
+        // The window underneath never opens here, so the opening holds at its hand-off until its limit (as the cap's
+        // test below).
+        const root = document.documentElement;
+        const keepClosed = () => root.removeAttribute('data-opened');
+        new MutationObserver(keepClosed).observe(root, {
+          attributes: true,
+          attributeFilter: ['data-opened'],
+        });
+        keepClosed();
+        let wasHeld = false;
+        let frames = 0;
+        const look = () => {
+          frames += 1;
+          const player = root.querySelector<HTMLElement>('[data-testid="opening"]');
+          const held = player?.getAttribute('data-opening-held') === 'true';
+          const handing = player !== null && Number(getComputedStyle(player).opacity) < 1;
+          if (player === null && wasHeld) probe.goneWhileHeld = true;
+          if (held) {
+            if (handing) probe.handedWhileHeld = true;
+            if (probe.busyAt !== null) probe.heldFramesAfter += 1;
+          } else if (handing) probe.handedAfterRelease = true;
+          wasHeld = held;
+          // Busy across its hand-off once, from a frame shortly before it, for longer than the fade itself.
+          const fade = player?.getAnimations().find((a) => (a.effect?.getTiming().delay ?? 0) === fadeStart);
+          const at = fade?.currentTime;
+          if (
+            probe.busyAt === null &&
+            typeof at === 'number' &&
+            at >= fadeStart - 250 &&
+            at < fadeStart - 50
+          ) {
+            probe.busyAt = at;
+            probe.heldAtBusy = held;
+            const from = performance.now();
+            while (performance.now() - from < busy) {
+              // The page too busy to draw.
+            }
+            probe.busyFor = performance.now() - from;
+          }
+          if (frames < 6000) requestAnimationFrame(look);
+        };
+        look();
+      },
+      { fadeStart: OPENING_TIMES.fadeOut.start, busy: OPENING_TIMES.fadeOut.length * 2 },
+    );
+    const cover = win.getByTestId('opening-start');
+    await expect(cover).toBeVisible({ timeout: 15_000 });
+    // It ends by itself, at its limit.
+    await expect(cover).toHaveCount(0, { timeout: OPENING_START_HOLD_MS + 10_000 });
+    const probe = await win.evaluate(() => (globalThis as TimingGlobals).openingBusy);
+    if (!probe) throw new Error('Its frames were not read.');
+    expect(probe.busyAt, 'the page went busy shortly before its hand-off').not.toBeNull();
+    expect(probe.heldAtBusy, 'it held then').toBe(true);
+    expect(probe.busyFor, 'busy for longer than the whole’s fade').toBeGreaterThanOrEqual(
+      OPENING_TIMES.fadeOut.length * 2,
+    );
+    expect(probe.heldFramesAfter, 'it went on holding after the busy page').toBeGreaterThan(0);
+    expect(probe.handedWhileHeld, 'it never began going into the window while it held').toBe(false);
+    expect(probe.goneWhileHeld, 'it never went while it held').toBe(false);
+    expect(probe.handedAfterRelease, 'it went into the window once let go').toBe(true);
   } finally {
     await app.close();
   }
