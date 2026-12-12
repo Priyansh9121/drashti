@@ -546,8 +546,17 @@ function primeNativeCovers(
     ];
     const sources = keys.map((key) => tree.querySelector<HTMLElement>(`[data-warm-scene="${key}"]`));
     // During's native layers paint from the paused clock before their first copy is taken: the incoming slide moved
-    // part-way (its shade was the sign until GA28 left it out: deck-cover-pipelines :144).
-    if (sources.some((source) => !source?.querySelector<HTMLElement>('[data-slide-in]')?.style.transform))
+    // part-way by the Cover's own move (translateX/Y), as a page with a graphics chip draws it. Its shade there was the
+    // sign until GA28 left it out (deck-cover-pipelines :144); without a chip (X11) the slide moves as a layer in
+    // whole device pixels (translate3d) and its shade was on its shade box, so no copy is taken there, as before.
+    if (
+      sources.some(
+        (source) =>
+          !/^translate[XY]\(/u.test(
+            source?.querySelector<HTMLElement>('[data-slide-in]')?.style.transform ?? '',
+          ),
+      )
+    )
       return null;
     root.replaceChildren();
     painted.replaceChildren();
