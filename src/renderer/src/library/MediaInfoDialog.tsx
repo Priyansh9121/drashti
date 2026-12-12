@@ -5,6 +5,7 @@ import { detailSections, detailsText, detailsTitle } from '../../../shared/media
 import { revealLabel } from '../files/file-menu';
 import { revealFile } from '../files/FileMenu';
 import { useNotice } from '../operator/actions';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Check, Copy, FolderOpen } from '../ui/icons';
@@ -148,9 +149,9 @@ function Part({ section }: { section: DetailSection }) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="mb-1.5 text-sm font-bold">
+      <DialogSectionTitle id={id} className="mb-1.5">
         {section.heading}
-      </h3>
+      </DialogSectionTitle>
       <dl className="space-y-1 text-sm">
         {section.rows.map((row) => (
           <div key={row.label} data-label={row.label} className="flex gap-3">

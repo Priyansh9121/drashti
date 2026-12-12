@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { InstalledPackView, ModelPacksStatus } from '../../../shared/model-packs';
+import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
@@ -168,7 +169,7 @@ function PacksForm({ status }: { status: ModelPacksStatus }) {
 function PackRow({ pack, onRemove }: { pack: InstalledPackView; onRemove: () => void }) {
   const licence = useModelPacks((s) => s.licence);
   return (
-    <li className="space-y-2 rounded-sm border border-line p-3" data-testid="model-pack" data-pack={pack.id}>
+    <li {...insetCard('space-y-2')} data-testid="model-pack" data-pack={pack.id}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium break-words">{pack.name}</p>

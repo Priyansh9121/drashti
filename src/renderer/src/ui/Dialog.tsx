@@ -291,7 +291,8 @@ export function Dialog({
   const panel = useRef<HTMLDivElement>(null);
   useFocusTrap(panel, onClose, onTop);
   const right = placement === 'right';
-  // It arrives (the dim fades, the dialog rises 8 px or a sheet slides 16 px) and leaves as quickly.
+  // It arrives (the dim fades, the dialog rises 4 px, 6 in Lively, or a sheet slides 8 px, 12 in Lively:
+  // ui/transient-motion.css) and leaves more quickly.
   const backdrop = useLeaving<HTMLDivElement>(right ? 'sheet' : 'dialog');
   const scrim = useArrival('scrim');
   const arriving = useArrival(right ? 'sheet' : 'dialog');

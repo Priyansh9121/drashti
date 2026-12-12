@@ -4,6 +4,7 @@ import { STREAM_PRESETS } from '../../../shared/stream';
 import { DialogAsk } from '../help/WhatIsThis';
 import { GroupLanguages } from '../screens/GroupLanguages';
 import { connectScreens, useScreens } from '../screens/screens-store';
+import { Tooltip } from '../ui/Tooltip';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
@@ -189,14 +190,16 @@ export function StreamPanel() {
           {/* Its ? (alpha.27, ui-top11: from beside the top bar's Stream), with Help on: the manual at the stream. */}
           <DialogAsk topic="stream" />
           {/* The stream's picture in a window of its own, for Zoom's Share Screen (Session 48). */}
-          <Button
-            icon={ScreenShare}
-            data-testid="open-zoom-window"
-            title="The stream’s picture in a window of its own, for Zoom to share"
-            onClick={() => void window.drashti.zoom.open()}
-          >
-            Window for Zoom…
-          </Button>
+          {/* The app's own tip, not the computer's grey one (X5). */}
+          <Tooltip content="The stream’s picture in a window of its own, for Zoom to share">
+            <Button
+              icon={ScreenShare}
+              data-testid="open-zoom-window"
+              onClick={() => void window.drashti.zoom.open()}
+            >
+              Window for Zoom…
+            </Button>
+          </Tooltip>
           <Button
             icon={Settings}
             data-testid="open-stream-settings"

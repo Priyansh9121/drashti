@@ -4,7 +4,7 @@ import type { VideoInput } from '../../../shared/video-inputs';
 import { wirelessCameraId } from '../../../shared/wireless-camera';
 import { inputDeviceNames } from '../render/video-input-state';
 import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
+import { choiceCard } from '../ui/choice';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
 import { RotateCw, Settings, Video } from '../ui/icons';
@@ -81,18 +81,18 @@ function DeviceChoice({
       tabIndex={radioTabIndex(chosen, index, anyChosen)}
       data-testid="video-input-device"
       data-name={device}
+      // The chosen device is the keyboard's first stop as the dialog opens (DG1).
+      data-autofocus={chosen ? '' : undefined}
       onClick={() => {
         choose(device);
       }}
-      className={cx(
-        'flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5 text-left text-sm',
-        chosen ? 'border-accent bg-panel-3 font-bold text-fg' : 'border-line bg-panel-2 text-muted',
-      )}
+      // One choice card (X4): it answers the pointer, and choosing never makes the name bold (it was cut again).
+      {...choiceCard(chosen, 'flex min-w-0 flex-col gap-1.5 p-1.5 text-sm text-fg')}
     >
       <InputPicture capture={capture} className="w-full" />
       <span className="min-w-0 px-0.5">
         <Truncate text={device} />
-        {!connected && <span className="block text-xs font-normal text-warning-fg">Not connected now</span>}
+        {!connected && <span className="block text-xs text-warning-fg">Not connected now</span>}
       </span>
     </button>
   );

@@ -11,6 +11,7 @@ import { useNotice } from '../operator/actions';
 import { useTrimPreparing } from '../playlists/PreparingMark';
 import { exportMedia } from '../library/export-file';
 import { rememberAudioTrim } from './audio-trim-undo';
+import { insetCard } from '../ui/cards';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { KeepChangesDialog } from '../ui/KeepChanges';
@@ -530,10 +531,7 @@ function MarkersForm({
           </div>
         </section>
         {copies && (
-          <section
-            className="space-y-2 rounded-md border border-line p-3"
-            aria-label={isVideo ? 'Save as MP4' : 'Save as M4A'}
-          >
+          <section {...insetCard('space-y-2')} aria-label={isVideo ? 'Save as MP4' : 'Save as M4A'}>
             {!isVideo && (
               <p className="text-sm">
                 Save the selected part as a new AAC audio copy in M4A. The original stays as it is.

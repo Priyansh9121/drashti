@@ -28,8 +28,8 @@ function Line({ line, missing }: { line: ReadyLine; missing: string[] }) {
       className={cx(
         'flex gap-3 rounded-md border border-l-4 px-3 py-2',
         line.ok
-          ? 'border-success/50 border-l-success bg-success-bg text-success-fg'
-          : 'border-warning/60 border-l-warning bg-warning-bg text-warning-fg',
+          ? 'border-success border-l-success bg-success-bg text-success-fg'
+          : 'border-warning border-l-warning bg-warning-bg text-warning-fg',
       )}
       data-testid={`ready-${line.id}`}
       data-ready={line.ok ? 'green' : 'amber'}

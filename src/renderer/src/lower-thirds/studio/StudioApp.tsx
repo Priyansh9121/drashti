@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
 import { connectEngine, useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/Button';
+import { choiceCard } from '../../ui/choice';
 import { cx } from '../../ui/cx';
 import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
 import { KeepChangesDialog, settingsChanged } from '../../ui/KeepChanges';
@@ -265,11 +266,11 @@ export function StudioApp() {
                         role="radio"
                         aria-checked={b === backdrop}
                         tabIndex={radioTabIndex(b === backdrop, i, true)}
-                        className={cx(
-                          'h-7 rounded-md border px-2 text-xs',
-                          b === backdrop
-                            ? 'border-accent bg-panel-3 text-fg'
-                            : 'border-field bg-panel-2 text-muted hover:text-fg',
+                        // One choice card (X4): its fill and edge answer the pointer, not only its words.
+                        {...choiceCard(
+                          b === backdrop,
+                          cx('h-7 px-2 text-xs', b === backdrop ? 'text-fg' : 'text-muted hover:text-fg'),
+                          'chip',
                         )}
                         onClick={() => {
                           setBackdrop(b);

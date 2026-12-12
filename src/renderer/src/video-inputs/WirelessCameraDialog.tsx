@@ -9,6 +9,7 @@ import type {
   WirelessCamerasStatus,
 } from '../../../shared/wireless-camera-api';
 import { QrCode } from '../network/QrCode';
+import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
@@ -222,7 +223,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
           </div>
         )}
         {pairing && (
-          <div className="space-y-2 rounded-lg border border-line p-3" {...{ [REPORT_PRIVATE_ATTR]: '' }}>
+          <div {...insetCard('space-y-2')} {...{ [REPORT_PRIVATE_ATTR]: '' }}>
             <p className="text-sm">
               On the phone or tablet, scan this private, one-use code. Keep this window open, then press Start
               in its browser. It expires in two minutes.
@@ -238,7 +239,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
             </Button>
           </div>
         )}
-        <div className="space-y-2 rounded-lg border border-line p-3">
+        <div {...insetCard('space-y-2')}>
           <p className="text-sm font-bold">
             Secure camera connections:{' '}
             {status?.state === 'connected'
