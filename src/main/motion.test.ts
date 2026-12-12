@@ -589,6 +589,18 @@ describe('the Layouts’ motion and the rows’ rails', () => {
     ]);
   });
 
+  it('while the chosen playlist’s highlight glides (Lively), the row it glides to waits for it, its rail too: one rail, never two', () => {
+    // a28-review-ui #5: the glide's mark is a chosen row's look (PlaylistPanel's rowClass({ selected: true }), so d-row and
+    // its rail glide with it), while the row it glides to had its own rail at once: two rails for the glide. app.css
+    // keeps that row's fill and edge back while the list glides ([data-gliding] [aria-current='true']); its rail waits
+    // too, by a rule that outranks the chosen rail's (.d-row:is(…)::before, 0-2-1) at 0-3-1.
+    const waits = rules(motionCss).filter((r) =>
+      r.selectors.includes("[data-gliding] .d-row[aria-current='true']::before"),
+    );
+    expect(waits.map((r) => r.body)).toEqual(['background-color: transparent;']);
+    expect(waits[0]?.selectors).toEqual(["[data-gliding] .d-row[aria-current='true']::before"]);
+  });
+
   it('a lit control or row (data-live) keeps its own fill pointed at and pressed: the warm field never lies under its red mark', () => {
     // a28-a11y.spec :207: Teak's lit PiP opener, pointed at, took the warm --d-hover under its red dot (2.96:1 on its
     // header, under the floor of 3). Red means now; a lit thing keeps the fill it was measured on, as it keeps no rail.
