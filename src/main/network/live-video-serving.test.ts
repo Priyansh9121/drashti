@@ -40,7 +40,9 @@ let server: NetworkServer | null = null;
 afterEach(async () => {
   await server?.stop();
   server = null;
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  // Windows: a dropped or cut-off answer's file stream closes its file a moment after server.stop() resolves, so the
+  // folder is retried as media-serving.test.ts does (rehearsal 2, 48971904992: ENOTEMPTY on windows-latest).
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 function host(media: Record<string, { path: string; kind: 'image' | 'video' }>): ServerHost {
