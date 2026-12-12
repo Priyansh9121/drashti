@@ -2,13 +2,15 @@ import { create } from 'zustand';
 import type { TodayFacts } from '../../../shared/today';
 import { useEngine } from '../engine/engine-store';
 import { clickPlaylist, usePlaylists } from '../playlists/playlist-store';
+import { holdOpening } from '../ui/motion';
 import { type ContinueCard, todayAtStart } from './today-view';
 
 /*
  * Today (alpha.28 UI pass, P8): the welcome in the middle of the operator window, in place of Start here. Shown:
  * - wherever Start here was (nothing chosen: an empty library, Skip for now, the open presentation deleted);
  * - as the window opens, for an operator with somewhere to continue (today-view.ts's todayAtStart), decided once and
- *   only before the window has opened (data-opened), so it never arrives after the window has settled;
+ *   only before the window has opened (data-opened), so it never arrives after the window has settled: the window
+ *   waits for Today's read and the show's first state (ui/motion.ts's holdOpening), as it does for its first data;
  * - again from "Drashti" in the top bar.
  * Any pick in the left column (a playlist, the library's sheet, the Sabha flow), Esc, or one of its own cards leaves it,
  * and the middle shows what it would have shown. It is view state only: what is chosen underneath (the library's
@@ -88,17 +90,20 @@ const windowOpened = () => document.documentElement.hasAttribute('data-opened');
 /**
  * Decide once whether Today greets the operator: when its read, the playlists and the show's state are all in, and
  * only while the window has not yet opened (with the opening playing, under its field), so nothing arrives later.
+ * Once the window has opened (its first data in and the page idle, or the operator's first key or click) it is too
+ * late: Today stays away until "Drashti" brings it (a28-review-ui's REVIEW-ui.md #3).
  */
 function decide(): void {
   if (decided) return;
+  if (windowOpened()) {
+    decided = true;
+    return;
+  }
   const { facts } = useToday.getState();
   const { tree, openId } = usePlaylists.getState();
   const state = useEngine.getState().state;
   const ready = facts !== null && state !== null && (facts.continueAt === null || tree.length > 0);
-  if (!ready) {
-    if (windowOpened()) decided = true;
-    return;
-  }
+  if (!ready) return;
   decided = true;
   const somethingLive =
     state.live.presentationId !== null || state.live.playlist !== null || state.layers.slide !== null;
@@ -112,15 +117,22 @@ let started = false;
 export function startToday(): void {
   if (started) return;
   started = true;
-  const offs = [useToday.subscribe(decide), usePlaylists.subscribe(decide), useEngine.subscribe(decide)];
-  const stop = () => {
-    if (!decided) return;
-    for (const off of offs) off();
-  };
-  offs.push(useToday.subscribe(stop));
-  void readToday().then(() => {
+  // The window keeps opening until Today's read and the show's first state are in (the library and the playlists
+  // are App.tsx's hold), so Today is decided before it opens.
+  const release = holdOpening();
+  let read = false;
+  const offs: (() => void)[] = [];
+  const check = () => {
     decide();
-    stop();
+    if (decided) {
+      for (const off of offs.splice(0)) off();
+      release();
+    } else if (read && useEngine.getState().state !== null) release();
+  };
+  offs.push(useToday.subscribe(check), usePlaylists.subscribe(check), useEngine.subscribe(check));
+  void readToday().finally(() => {
+    read = true;
+    check();
   });
   // A playlist opened (from the tree, a phone, Simple Mode's), or another chosen: the middle's own content again.
   usePlaylists.subscribe((s, was) => {
