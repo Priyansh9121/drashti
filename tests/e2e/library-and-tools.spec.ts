@@ -145,10 +145,14 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await expect(win.getByTestId(`tool-rail-${tool.section}`)).toHaveAttribute('aria-expanded', 'false');
     await expect(section.getByTestId(tool.testId)).toHaveCount(0);
     await openSection(win, tool.section);
-    await expect(section.getByTestId(tool.testId)).toHaveText(tool.name);
     const line = section.getByTestId(`${tool.testId}-line`);
     await expect(line).toBeVisible();
-    expect((await line.innerText()).trim().length, `${tool.name}: its line`).toBeGreaterThan(20);
+    const said = (await line.innerText()).trim();
+    expect(said.length, `${tool.name}: its line`).toBeGreaterThan(20);
+    // One card, the whole of it the button (alpha.28, ui29 audit TL7): named by its name alone, its words its name and
+    // then its line.
+    await expect(section.getByTestId(tool.testId)).toHaveAccessibleName(tool.name);
+    await expect(section.getByTestId(tool.testId)).toHaveText(`${tool.name}${said}`);
     await section.getByTestId(tool.testId).click();
     await opensAndShuts(win, tool.dialog);
     await expectNoSeriousA11yIssues(win, `${tool.name}'s selected section`, '[data-testid="live-rest"]');

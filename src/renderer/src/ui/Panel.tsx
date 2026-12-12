@@ -37,7 +37,7 @@ export const PANEL_HEADING = 'text-2xs font-bold tracking-wider text-heading upp
 const TOOL_STRIP = 'flex min-h-8 shrink-0 items-center gap-1 py-0.5 pr-3 pl-2';
 /** The strip's fold button: the chevron, 24 px square at least (WCAG 2.5.8), answering the pointer as a ghost button. */
 const STRIP_TOGGLE =
-  'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 text-muted transition-colors hover:bg-(--d-hover) hover:text-fg';
+  'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 tracking-wider text-muted uppercase transition-colors hover:bg-(--d-hover) hover:text-fg';
 
 /** A small heading over a part of a panel, in the appearance's heading colour (Session 42). */
 export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {

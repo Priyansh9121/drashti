@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LIVE_SECTION, Panel, PanelGroup, PANEL_HEADING, SectionTitle } from '../ui/Panel';
+import { LIVE_SECTION, Panel, PanelGroup, PANEL_HEADING } from '../ui/Panel';
 import { trackRowClass } from '../music/track-row';
 import { ToolDock } from './ToolDock';
 import type { ToolId } from './tool-dock-state';
@@ -195,12 +195,10 @@ describe('TL3 and X3: one heading for every section, with the hook a Layout styl
     expect(heading(group)).not.toContain('text-fg');
   });
 
-  it('every section title carries data-section-title', () => {
+  it('every tool panel’s heading (h2, a small capitals label) carries data-section-title', () => {
+    // SectionTitle's own hook is P0's one-word change (P0-contract.md §5), tested there.
     expect(openingTag(renderToStaticMarkup(timers()), '<h2')).toContain('data-section-title');
     expect(openingTag(renderToStaticMarkup(audio()), '<h2')).toContain('data-section-title');
-    expect(renderToStaticMarkup(createElement(SectionTitle, { children: 'Message' }))).toContain(
-      'data-section-title',
-    );
   });
 
   it('their fold buttons answer the pointer alike (the words’ colour), never Audio’s accent alone', () => {
