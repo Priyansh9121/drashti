@@ -582,8 +582,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
         </form>
         {snapshot?.groups.every((g) => g.role === 'stream') && (
           <EmptyState icon={Monitor} title="No screen groups yet" compact>
-            A display plugged in sets itself, or give a display its job above. For a group of its own, add it
-            (for example Main Hall), then press “Use this display” next to each display that feeds it.
+            A group shows one picture on several displays, for example Main Hall. Add one above.
           </EmptyState>
         )}
         {/* The stream's group is YouTube's card, above. */}

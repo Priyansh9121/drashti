@@ -4,9 +4,17 @@ import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
 import { CircleAlert, Loader } from './icons';
+import { EMPTY_TILE } from './empty-tile';
 import { useArrival } from './motion';
+import './states.css';
 
-/** Nothing here yet: what this place is for, and how to fill it. */
+/**
+ * Nothing here yet: what this place is for, and how to fill it (alpha.28 UI P2, welcome audit E0): three beats, what is
+ * empty (its title, a heading), why it matters (one line), and ONE way on (`action`, the place's own existing handler).
+ * Its icon sits on a quiet tile (`data-empty-tile`) that each Layout draws its own way (ui/states.css): Saral's warm
+ * round tile, Ek's larger one, Rekha's square ruled one. No gradient and no layer of its own: the GPU warm-up draws the
+ * same tile (ui/structure-warm-up.tsx).
+ */
 export function EmptyState({
   icon: IconShape,
   title,
@@ -34,20 +42,34 @@ export function EmptyState({
     <div
       className={cx(
         'flex flex-col items-center justify-center text-center text-muted',
-        compact ? 'gap-1 px-3 py-4' : 'gap-2 px-6 py-10',
+        compact ? 'gap-1.5 px-3 py-4' : 'gap-2 px-6 py-10',
         lamp && 'lamp-empty',
         className,
       )}
-      // An empty place settles 14 px as it arrives, once.
+      data-empty={compact ? 'compact' : ''}
+      // An empty place settles as it arrives, once.
       data-motion={arriving}
       {...data}
     >
       {IconShape && (
-        <IconShape size={compact ? 20 : 32} aria-hidden="true" strokeWidth={1.5} className="text-faint" />
+        <span aria-hidden="true" data-empty-tile="" className={EMPTY_TILE[compact ? 'compact' : 'full']}>
+          <IconShape size={compact ? 20 : 28} aria-hidden="true" strokeWidth={1.5} />
+        </span>
       )}
-      <p className={cx('font-medium text-fg', compact ? 'text-sm' : 'text-base')}>{title}</p>
-      {children && <div className={cx('max-w-sm', compact ? 'text-xs' : 'text-sm')}>{children}</div>}
-      {action && <div className="mt-1">{action}</div>}
+      {/* A heading (E0c), so a screen reader's list of headings finds the place and what it lacks. */}
+      <h3 className={cx('font-medium text-balance text-fg', compact ? 'text-sm' : 'text-base')} data-empty-title="">
+        {title}
+      </h3>
+      {children && (
+        <div className={cx('max-w-sm text-pretty', compact ? 'text-xs' : 'text-sm')} data-empty-body="">
+          {children}
+        </div>
+      )}
+      {action && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2" data-empty-action="">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

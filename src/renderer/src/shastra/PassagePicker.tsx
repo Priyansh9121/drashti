@@ -5,6 +5,7 @@ import { Field, TextInput } from '../ui/Field';
 import { Search } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { EmptyState } from '../ui/States';
+import { nothingHas } from '../ui/text';
 
 /*
  * Choosing a passage from a book (Session 12), for a slot that asks for one: by
@@ -91,7 +92,7 @@ export function PassagePicker({ onPick }: { onPick: (passageId: string) => void 
       </span>
       <div className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         {hits?.length === 0 && (
-          <EmptyState icon={Search} title="Nothing found" compact>
+          <EmptyState icon={Search} title={nothingHas(query)} compact>
             Try fewer letters, or a word in another language.
           </EmptyState>
         )}

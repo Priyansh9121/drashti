@@ -342,7 +342,7 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           tabIndex={emptyScrolls ? 0 : undefined}
         >
           <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
-            Drop pictures here, or Import… The one you choose shows on the screens whenever nothing is up.
+            Drop pictures here or use Import. The one you choose shows whenever nothing else is on the screens.
           </EmptyState>
         </div>
       ) : (

@@ -1,0 +1,38 @@
+/*
+ * The empty places' three Layouts (alpha.28 UI P2; the owner, 12 Dec 2026: "all different layouts put in drashti").
+ * ui/States.tsx draws Saral's (the default): a round tile on the look's panel-2 with a 1 px line, its icon muted. Ek
+ * and Rekha re-draw only the tile and the title here. Colours are the look's own tokens, mixed, never fixed, so all 84
+ * looks take them. Nothing here moves: the place's arrival is app.css's (data-motion='empty').
+ */
+
+/* Saral: the tile warms with the look's Next colour, as Saral's hover field does. */
+:root[data-layout='saral'] [data-empty-tile] {
+  background-color: color-mix(in oklab, var(--color-panel-2) 86%, var(--color-next) 14%);
+}
+
+/* Ek: open and friendly. A larger tile, the title in the display face. */
+:root[data-layout='ek'] [data-empty-tile] {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in oklab, var(--color-panel-2) 80%, var(--color-next) 20%);
+}
+:root[data-layout='ek'] [data-empty=''] > [data-empty-tile] {
+  width: 4rem;
+  height: 4rem;
+}
+:root[data-layout='ek'] [data-empty-title] {
+  font-family: var(--font-display, var(--font-sans));
+  font-weight: 600;
+}
+
+/* Rekha: crisp and precise. A square tile drawn by its 1 px rule alone, no fill; the title ruled under. */
+:root[data-layout='rekha'] [data-empty-tile] {
+  border-color: var(--color-line-strong);
+  border-radius: var(--radius-xs);
+  background-color: transparent;
+}
+:root[data-layout='rekha'] [data-empty-title] {
+  font-family: var(--font-display, var(--font-sans));
+  letter-spacing: 0.01em;
+}

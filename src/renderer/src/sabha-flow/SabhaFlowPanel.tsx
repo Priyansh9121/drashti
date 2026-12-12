@@ -318,9 +318,11 @@ function FlowBody() {
               ) : undefined
             }
           >
+            {/* One sentence, then who sees it, quieter (left audit E3, welcome audit E16). */}
             {setup
-              ? 'Choose the sabha’s running order as a PDF: Drashti reads its numbered items and shows them here, with Now and Next up. Only this window and a paired phone show it, never the screens.'
+              ? 'Choose the sabha’s running order as a PDF: Drashti shows Now and Next from it.'
               : 'The sabha’s running order is chosen in Pro Mode, with Choose PDF… in its Sabha flow.'}
+            <span className="mt-1 block">Only this window and a paired phone show it, never the screens.</span>
           </EmptyState>
           {choosing && <Loading label="Reading the PDF…" immediate />}
         </div>

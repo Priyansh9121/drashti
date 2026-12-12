@@ -21,7 +21,7 @@ import { SearchResults } from '../library/SearchResults';
 import { applyFilters, filtering, KirtanFilters, toggleFilters, useFilters } from '../library/KirtanFilters';
 import { presentationsView } from '../library/list-views';
 import { newFromWords } from '../library/words-store';
-import { MediaList } from '../library/MediaList';
+import { ImportFilesButton, MediaList } from '../library/MediaList';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
 import { libraryPresentation } from '../files/targets';
 import { startDrag } from '../playlists/drag';
@@ -402,12 +402,22 @@ export function PresentationList({ platform }: { platform: string }) {
         ) : tab === 'media' ? (
           <MediaList platform={platform} />
         ) : presentations.length === 0 && filtering(filters) ? (
+          // Its way on, Clear filters, is in the filters' own line just above it (welcome audit E4): never a second.
           <EmptyState icon={ListFilter} title="No kirtan has these details" compact className="flex-1">
             Choose Any for one of the filters above, or Clear filters.
           </EmptyState>
         ) : presentations.length === 0 ? (
-          <EmptyState icon={Upload} title="The library is empty" compact lamp className="flex-1">
-            Drag lyrics, presentations or media here, or use Import…
+          // Three beats (welcome audit E3): what lives here, and Import… Files…'s own handler as its button. Named
+          // apart from Import… above it, so the sheet never has two buttons of one name.
+          <EmptyState
+            icon={Upload}
+            title="The library is empty"
+            compact
+            lamp
+            className="flex-1"
+            action={<ImportFilesButton />}
+          >
+            Kirtans, presentations, pictures and videos live here. Drag them in, or import them.
           </EmptyState>
         ) : (
           <ul

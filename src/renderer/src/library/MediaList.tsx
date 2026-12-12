@@ -12,7 +12,7 @@ import { RowDelete } from '../ui/RowDelete';
 import { requestMediaRemoval } from './media-removal';
 import { Badge, MissingBadge, UnplayableBadge } from '../ui/Badge';
 import type { Icon } from '../ui/icons';
-import { Bookmark, Film, Image, Music, SlidersHorizontal, Wand2, X } from '../ui/icons';
+import { Bookmark, Film, Image, Import, Music, SlidersHorizontal, Wand2, X } from '../ui/icons';
 import { openPictureEditor } from '../pictures/PictureEditor';
 import { rowClass } from '../ui/ListRow';
 import type { ConversionJob } from '../../../shared/convert';
@@ -28,6 +28,7 @@ import {
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState } from '../ui/States';
+import { importWithDialog } from './import-store';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, visibleRows } from '../ui/virtual';
 import {
@@ -519,8 +520,9 @@ function MediaFiles({ platform }: { platform: string }) {
               className="flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:-outline-offset-2"
             >
               <div className="my-auto">
-                <EmptyState icon={Image} title="No media yet" compact lamp>
-                  Import pictures, videos or sound, or presentations that use them.
+                {/* Its way on is Import…'s Files… (welcome audit E6). */}
+                <EmptyState icon={Image} title="No media yet" compact lamp action={<ImportFilesButton />}>
+                  Pictures, videos and sounds live here, with what presentations use.
                 </EmptyState>
               </div>
             </div>
@@ -528,5 +530,22 @@ function MediaFiles({ platform }: { platform: string }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * An empty library's way on (alpha.28 UI P2, welcome audit E3 and E6): Import…'s Files…, its own handler, into the
+ * library only. "Import files…", so it is never a second button named Import… in the same sheet.
+ */
+export function ImportFilesButton() {
+  return (
+    <Button
+      size="sm"
+      icon={Import}
+      data-testid="empty-import-files"
+      onClick={() => void importWithDialog('files', null)}
+    >
+      Import files…
+    </Button>
   );
 }

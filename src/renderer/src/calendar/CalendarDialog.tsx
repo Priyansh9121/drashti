@@ -124,8 +124,7 @@ export function CalendarDialog() {
             </table>
           ) : (
             <EmptyState icon={CalendarDays} title="No calendars yet" compact>
-              Load the mandir’s calendar file (its format is in docs/calendar-format.md), or drag it onto the
-              library.
+              Load the mandir’s calendar file with Load a calendar… above, or drag it onto the library.
             </EmptyState>
           )}
           {problem && (

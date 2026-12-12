@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { TextInput } from './Field';
 import { rowClass } from './ListRow';
 import { BookOpen, FileText, ListMusic, ListPlus, Search, X } from './icons';
+import { cx } from './cx';
+import { EMPTY_TILE } from './empty-tile';
 
 const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
 
@@ -511,8 +513,11 @@ function Picture({ picture }: { picture: string }) {
                   visibility: 'hidden',
                 }}
               >
-                {/* Its place's icon, as an empty place draws it since the owner took its diya out (11 Dec 2026). */}
-                <ListMusic size={20} aria-hidden="true" strokeWidth={1.5} className="text-faint" />
+                {/* Its place's icon on its tile, as an empty place draws it (alpha.28 UI P2, welcome audit E0a: the
+                    tile's rounded fill and 1 px line are drawn here first, so the window's first one is not). */}
+                <span aria-hidden="true" data-empty-tile="" className={EMPTY_TILE.compact}>
+                  <ListMusic size={20} aria-hidden="true" strokeWidth={1.5} />
+                </span>
                 <p className="text-sm font-medium text-fg">Aa</p>
               </div>
               <span
@@ -614,12 +619,9 @@ function Sheet({ surface }: { surface: boolean }) {
       </span>
       {/* Selecting the first empty playlist paints this dashed border and its compact icon (no diya since 11 Dec 2026). */}
       <span className="absolute top-24 left-2 block h-16 w-64 rounded-lg border border-dashed border-line-strong bg-panel">
-        <ListPlus
-          size={20}
-          aria-hidden="true"
-          strokeWidth={1.5}
-          className="absolute top-2 left-3 text-faint"
-        />
+        <span aria-hidden="true" data-empty-tile="" className={cx(EMPTY_TILE.compact, 'absolute top-3 left-3')}>
+          <ListPlus size={20} aria-hidden="true" strokeWidth={1.5} />
+        </span>
         <span className="absolute top-5 left-16 text-sm">Aa</span>
       </span>
     </div>

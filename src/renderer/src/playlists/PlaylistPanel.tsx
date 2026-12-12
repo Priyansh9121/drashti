@@ -291,7 +291,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
       <TabPanel group="playlist-view" id="playlists" className="flex min-h-0 flex-1 flex-col">
         {/* A read that failed is said, with Try again (Session 39): what was read before stays below. */}
         {unread && <PlaylistsUnread what="playlists" className="mx-2 mb-2" />}
-        {/* An empty tree is no tree: the note stands on its own until there are playlists. */}
+        {/* An empty tree is no tree: the note stands on its own until there are playlists. Centred in its place while
+            it fits, from its top when it does not (alpha.28 UI P2, left audit E1: it sat at the top over an empty
+            column, while the Library's, Media's and the Sabha flow's centre theirs). */}
         {tree.length === 0 && !unread && (
           <div
             ref={emptyBox}
@@ -301,21 +303,52 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             tabIndex={emptyScrolls ? 0 : undefined}
             // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
             // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
-            className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             onDragOver={libraryRowsOver}
             onDrop={libraryRowsDropped}
           >
-            <EmptyState icon={ListMusic} title="No playlists yet" compact lamp>
-              {simple
-                ? 'Make one with the New button above, or drop a folder here.'
-                : 'Make one with the New button above, or import a playlist file.'}
-              <span className="mt-2 block space-y-1" data-testid="what-each-is">
-                <span className="block">{WHAT_EACH_IS.playlist.line}</span>
-                <span className="block">{WHAT_EACH_IS.folder.line}</span>
-                <span className="block">{WHAT_EACH_IS.smart.line}</span>
-              </span>
-            </EmptyState>
+            <div className="my-auto">
+              {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
+                  New's own first entry, here; what each kind is, behind "What’s the difference?". */}
+              <EmptyState
+                icon={ListMusic}
+                title="No playlists yet"
+                compact
+                lamp
+                action={
+                  <>
+                    <Button
+                      size="sm"
+                      icon={ListPlus}
+                      data-testid="empty-new-playlist"
+                      onClick={() => void createNode(false)}
+                    >
+                      New playlist
+                    </Button>
+                    {!simple && (
+                      <Button size="sm" variant="ghost" onClick={() => void importPlaylistFile()}>
+                        Import a playlist file…
+                      </Button>
+                    )}
+                  </>
+                }
+              >
+                {simple
+                  ? 'A playlist is the sabha’s running order. Make one, or drop a folder here.'
+                  : 'A playlist is the sabha’s running order.'}
+                <details className="mt-2 text-left" data-testid="what-each-is-more">
+                  <summary className="mx-auto w-max cursor-pointer rounded-sm text-center font-medium text-fg">
+                    What’s the difference?
+                  </summary>
+                  <span className="mt-1.5 block space-y-1" data-testid="what-each-is">
+                    <span className="block">{WHAT_EACH_IS.playlist.line}</span>
+                    <span className="block">{WHAT_EACH_IS.folder.line}</span>
+                    <span className="block">{WHAT_EACH_IS.smart.line}</span>
+                  </span>
+                </details>
+              </EmptyState>
+            </div>
           </div>
         )}
         {/* A list of buttons, each a Tab stop, not an ARIA tree: a tree's arrow keys would take the
@@ -379,7 +412,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 style={{ paddingLeft: 8 + (depth + 1) * 14 + 20 }}
                 data-testid="folder-empty"
               >
-                {WHAT_EACH_IS.folder.line} Right-click it for New playlist here.
+                {WHAT_EACH_IS.folder.line} Use its ⋯ menu (or right-click it) for New playlist here.
               </li>
             );
             return [

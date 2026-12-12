@@ -65,8 +65,7 @@ export function TextsDialog() {
       )}
       {texts.length === 0 ? (
         <EmptyState icon={BookOpen} title="No books loaded">
-          Load a book with Load a book…, or drag its file onto the library. The file format is in Drashti's
-          guide (docs/shastra-format.md).
+          Load a book with Load a book… above, or drag its file onto the library.
         </EmptyState>
       ) : (
         <table className="w-full text-sm" data-testid="shastra-texts-table">
