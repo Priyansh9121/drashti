@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Mark } from '../../ui/Mark';
 import { Notice } from '../../ui/Notice';
+import { Loading } from '../../ui/States';
 import { ConnectionChip } from '../Connection';
 import { api, current, forgetPairing, keepPairing } from '../device';
 import { startFeed, useFeed } from '../feed';
@@ -65,9 +66,8 @@ export function ChatApp() {
       </header>
       <main className="relative min-h-0 flex-1 overflow-y-auto p-4">
         {start === null ? (
-          <p role="status" className="text-base text-muted">
-            Opening the chat…
-          </p>
+          // Said only after half a second (alpha.28 UI pass, audit 6 P4: on a quick network it flashed).
+          <Loading label="Opening the chat…" className="text-base!" />
         ) : start.kind === 'refused' ? (
           <div className="space-y-4" data-testid="chat-refused">
             <Notice tone="warning">{start.message}</Notice>

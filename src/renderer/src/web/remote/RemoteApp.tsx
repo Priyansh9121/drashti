@@ -43,16 +43,20 @@ import {
   MonitorOff,
   PictureInPicture2,
   Play,
+  Presentation,
   Repeat2,
   Timer,
   Video,
 } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
+import { Loading } from '../../ui/States';
 import { api, current } from '../device';
 import { startFeed, useFeed } from '../feed';
 import { ConnectionChip } from '../Connection';
 import { MoveToSecure } from '../MoveToSecure';
 import { networkPreviews } from '../previews';
+import { PhoneEmpty } from '../PhoneStates';
+import { HOVER_TAB, PRESS_EDGE, PRESS_SHOW, PRESS_TAB } from '../press';
 import { tap, useTapNotice } from '../taps';
 import { DeviceViewer } from '../viewer/DeviceViewer';
 import { LookCloser, LookOverlay, LookThrough } from '../viewer/LookCloser';
@@ -247,7 +251,7 @@ function LivePicture({
   return (
     <section className="space-y-2" aria-labelledby="live-title">
       <div className="flex items-center gap-2">
-        <h2 id="live-title" className="flex-1 text-base font-bold tracking-wider text-muted uppercase">
+        <h2 id="live-title" className="flex-1 text-base font-semibold text-(--d-heading)">
           On the screens
         </h2>
         {state?.blackout ? (
@@ -358,7 +362,7 @@ function NextLine({ state }: { state: EngineState | null }) {
   );
   return (
     <div className="flex items-center gap-3 text-base" data-testid="remote-next">
-      <span className="shrink-0 font-bold tracking-wider text-muted uppercase">Next</span>
+      <span className="shrink-0 font-semibold text-muted">Next</span>
       {next?.kind === 'slide' && (
         <div
           className="w-28 shrink-0 overflow-hidden rounded border border-line bg-black"
@@ -421,7 +425,7 @@ function Notes({ state }: { state: EngineState | null }) {
   return (
     <section className="space-y-2" aria-labelledby="notes-title" data-testid="remote-notes-section">
       <div className="flex items-center gap-2">
-        <h2 id="notes-title" className="text-base font-bold tracking-wider text-muted uppercase">
+        <h2 id="notes-title" className="text-base font-semibold text-(--d-heading)">
           Notes
         </h2>
         <div className="min-w-0 flex-1">
@@ -455,19 +459,17 @@ function Notes({ state }: { state: EngineState | null }) {
           >
             {live || (state?.layers.slide ? 'No notes on this slide.' : 'No slide on the screens.')}
           </p>
-          <p
-            className="border-t border-line pt-2 text-base whitespace-pre-wrap text-muted"
-            data-testid="remote-notes-next"
-          >
-            <span className="font-bold">Next: </span>
-            {next ? (
-              <span lang={textLang(next)}>{next}</span>
-            ) : state?.next?.kind === 'slide' ? (
-              'no notes'
-            ) : (
-              'no slide'
-            )}
-          </p>
+          {/* The next slide's notes; with no next slide, nothing here: the Next row under the notes says what comes
+              next, in one wording (alpha.28 UI pass, audit 6 P5: "Next: no slide" over "Next  Nothing after this"). */}
+          {state?.next?.kind === 'slide' && (
+            <p
+              className="border-t border-line pt-2 text-base whitespace-pre-wrap text-muted"
+              data-testid="remote-notes-next"
+            >
+              <span className="font-bold">Next: </span>
+              {next ? <span lang={textLang(next)}>{next}</span> : 'no notes'}
+            </p>
+          )}
         </div>
       )}
     </section>
@@ -507,9 +509,12 @@ function SlideThumb({
         data-slide-id={s.slide.id}
         data-live={live ? 'true' : undefined}
         data-focus={focus ? 'true' : undefined}
+        // A touch answers at once with a pressed fill (alpha.28 UI pass, P7): colour only, as a show control's; the
+        // live frame and a found slide's outline stay under the finger.
         className={cx(
           'block w-full overflow-hidden rounded-lg border-2 bg-panel-2 text-left disabled:opacity-50',
-          live ? 'border-live' : focus ? 'border-accent' : 'border-line',
+          PRESS_SHOW,
+          live ? 'border-live' : focus ? 'border-accent' : cx('border-line', PRESS_EDGE),
         )}
       >
         <div className="relative bg-black" aria-hidden="true" data-a11y-picture>
@@ -542,7 +547,7 @@ function SlideThumb({
           <span
             aria-hidden="true"
             className="mt-1.5 h-3 w-1.5 shrink-0 rounded-sm"
-            style={{ background: s.group.color ?? '#4b5563' }}
+            style={{ background: s.group.color ?? 'var(--color-line-strong)' }}
           />
           {/* Whole, on two lines where it must (alpha.21, the fit pass: beside LIVE a phone's tile cut "1 · Verse 1"). */}
           <span className="min-w-0 flex-1 break-words text-fg" data-testid="remote-slide-caption">
@@ -619,11 +624,11 @@ const NO_DECK_SHOWN = PHONE_REFUSAL.noDeck;
 export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex, timerAlone }: SlidesShown) {
   if (!viewing || (doc?.id === viewing.presentationId && !isPhoneDeck(doc)))
     return (
-      <p className="text-base text-muted" data-testid="remote-slides-none">
+      <PhoneEmpty icon={Presentation} data-testid="remote-slides-none">
         {NO_DECK_SHOWN}
-      </p>
+      </PhoneEmpty>
     );
-  if (doc?.id !== viewing.presentationId) return <p className="text-base text-muted">Opening…</p>;
+  if (doc?.id !== viewing.presentationId) return <Loading label="Opening…" className="text-base!" />;
   const isLiveItem =
     live?.presentationId === viewing.presentationId &&
     (viewing.item ? live.playlist?.itemId === viewing.item.itemId : live.playlist === null);
@@ -663,8 +668,10 @@ export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex
           }
         />
         {item && !isLiveItem && !timerAlone && (
+          // It puts the item up: a show control, so its colour changes at once and a press never sinks it.
           <Button
             size="lg"
+            instant
             icon={Play}
             data-testid="remote-start-item"
             onClick={() =>
@@ -748,7 +755,8 @@ function SidePanel({ controls }: { controls: PhoneControls }) {
               onClick={() => useRemote.setState({ side: id })}
               className={cx(
                 'relative flex min-h-11 items-center justify-center gap-2 rounded-lg text-base',
-                on ? 'bg-panel-3 text-fg' : 'text-muted',
+                PRESS_TAB,
+                on ? 'bg-panel-3 text-fg' : cx('text-muted', HOVER_TAB),
               )}
             >
               <TabIcon size={18} aria-hidden="true" />
@@ -877,7 +885,8 @@ function TabRow({
             onClick={() => useRemote.setState({ tab: id })}
             className={cx(
               'relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg text-xs',
-              on ? 'bg-panel-3 text-fg' : 'text-muted',
+              PRESS_TAB,
+              on ? 'bg-panel-3 text-fg' : cx('text-muted', HOVER_TAB),
             )}
           >
             <TabIcon size={18} aria-hidden="true" />
