@@ -265,7 +265,10 @@ export function ToolDock({
         role={drawerName === null ? undefined : 'group'}
         aria-label={drawerName ?? undefined}
         tabIndex={drawerName === null ? undefined : 0}
-        className={`flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`}
+        // It keeps a scrollbar's room whether its panel overflows or not (scrollbar-gutter: stable, as LIVE's scroller,
+        // LiveColumn.tsx): where the system draws a bar that takes room (Windows), a taller panel opening would narrow
+        // the tools' box under 21rem and move every button from two a row to one (GA28 rehearsal 2, a25-rail-drawer :330).
+        className={`flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`}
       >
         {/* The tools' box (alpha.28, a28-e2e-base): two a row only where every name keeps its words beside its status
             mark, as ToolRail.tsx says; its grid holds the drawer too (tool-accordion.ts). */}
