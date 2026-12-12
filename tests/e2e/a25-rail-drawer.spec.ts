@@ -424,6 +424,13 @@ test('rail keys keep Space as real Next and a running timer survives body switch
   }
 });
 
+/** LIVE's three scrollers drawing their bars as Windows does (11 px, taking room), as a25-ui1-depth-targets draws them. */
+const WINDOWS_BARS = `
+  :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"]) { scrollbar-width: auto; scrollbar-color: auto; }
+  :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar { width: 11px; }
+  :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-track { background: var(--color-panel); }
+  :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-thumb { background: var(--color-field); }`;
+
 /*
  * The case above's buttons, where the system draws a scrollbar that takes room (GA28 rehearsal 2, Windows: the Timers
  * mark 277 px into its button for 129, every button gone from two a row to one once a taller panel opened). The tools'
@@ -439,13 +446,7 @@ test('a taller panel never moves the tools: with a scrollbar that takes room, th
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await win.addStyleTag({
-      content: `
-        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"]) { scrollbar-width: auto; scrollbar-color: auto; }
-        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar { width: 11px; }
-        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-track { background: var(--color-panel); }
-        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-thumb { background: var(--color-field); }`,
-    });
+    await win.addStyleTag({ content: WINDOWS_BARS });
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await setUpPlaceholderShow(win);
     const read = () =>
@@ -475,6 +476,45 @@ test('a taller panel never moves the tools: with a scrollbar that takes room, th
       });
     }
     expect(opened, 'a panel overflows the box, so its bar is drawn').toContain(true);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * The same bars (GA28b, CI Windows: look-depth :563 read the tools' right edge 10 px inside LIVE's picture's). The tools'
+ * scroll box lines up with LIVE's picture at both edges whatever opens: LIVE's room keeps no bar's room of its own, and
+ * never draws a bar, as it never scrolls. What a panel keeps for screen readers alone (.sr-only, positioned) stays in
+ * the box the panel scrolls in (tool-drawer-scroll), never past LIVE's room (MIDI's and OSC's reached 31 px past it at
+ * CI's window, so LIVE's room scrolled and drew a bar that moved the tools, a25-rail-drawer's case above).
+ */
+test('with a scrollbar that takes room, the tools’ box lines up with LIVE’s picture and LIVE’s room never scrolls, whatever opens, at CI’s window', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.addStyleTag({ content: WINDOWS_BARS });
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await setUpPlaceholderShow(win);
+    for (const id of ['timers', 'qr-code', 'midi', 'osc', 'chat'] as const) {
+      await selectLiveTool(win, id);
+      const read = await win.evaluate(() => {
+        const part = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+        const picture = part('live-preview')?.getBoundingClientRect();
+        const tools = part('tool-drawer-scroll')?.getBoundingClientRect();
+        const room = part('live-rest');
+        if (!picture || !tools || !room) throw new Error('LIVE’s picture, its room and the tools are there');
+        return {
+          edges: [tools.left - picture.left, picture.right - tools.right],
+          over: room.scrollHeight - room.clientHeight,
+        };
+      });
+      expect(
+        read.edges.map((edge) => Math.abs(edge) <= 0.5),
+        `${id} open: the tools’ box at LIVE’s picture’s edges (${read.edges.join(', ')} px)`,
+      ).toEqual([true, true]);
+      expect(read.over, `${id} open: LIVE’s room never scrolls`).toBeLessThanOrEqual(0);
+    }
   } finally {
     await app.close();
   }
