@@ -425,6 +425,62 @@ test('rail keys keep Space as real Next and a running timer survives body switch
 });
 
 /*
+ * The case above's buttons, where the system draws a scrollbar that takes room (GA28 rehearsal 2, Windows: the Timers
+ * mark 277 px into its button for 129, every button gone from two a row to one once a taller panel opened). The tools'
+ * box is a container, two a row from 21rem (tool-accordion.ts); it lies in the box the open panel scrolls in, so a
+ * bar taking room as a panel overflows narrowed it, and at 1024 × 645 so did one on LIVE's room above it (live-rest,
+ * as MIDI's and OSC's panels overflow it). Mac draws its bars over the content, so here LIVE's three scrollers draw
+ * theirs as Windows does (11 px, as a25-ui1-depth-targets draws them). Each keeps a bar's room whether it overflows or
+ * not (LiveColumn.tsx, ToolDock.tsx), so every tool opened leaves the tools' box and each button as they were, at
+ * CI's window, and at least one panel overflows.
+ */
+test('a taller panel never moves the tools: with a scrollbar that takes room, their box and buttons stay as they were at CI’s window', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.addStyleTag({
+      content: `
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"]) { scrollbar-width: auto; scrollbar-color: auto; }
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar { width: 11px; }
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-track { background: var(--color-panel); }
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-thumb { background: var(--color-field); }`,
+    });
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await setUpPlaceholderShow(win);
+    const read = () =>
+      win.getByTestId('tool-drawer-scroll').evaluate((scroll) => {
+        const box = scroll.querySelector<HTMLElement>(':scope > div');
+        const buttons = [...scroll.querySelectorAll<HTMLElement>('[data-testid^="tool-rail-"]')];
+        if (!box || buttons.length === 0) throw new Error('The tools are in their box');
+        return {
+          box: box.clientWidth,
+          buttons: buttons.map(
+            (b) => `${b.dataset['testid'] ?? ''} ${String(b.getBoundingClientRect().width)}`,
+          ),
+          overflows: scroll.scrollHeight > scroll.clientHeight,
+        };
+      });
+    const opened: boolean[] = [];
+    await selectLiveTool(win, 'timers');
+    const first = await read();
+    opened.push(first.overflows);
+    for (const id of ['qr-code', 'midi', 'osc'] as const) {
+      await selectLiveTool(win, id);
+      const now = await read();
+      opened.push(now.overflows);
+      expect({ box: now.box, buttons: now.buttons }, `${id} open, as with Timers open`).toEqual({
+        box: first.box,
+        buttons: first.buttons,
+      });
+    }
+    expect(opened, 'a panel overflows the box, so its bar is drawn').toContain(true);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
  * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead), measured
  * again for alpha.28's UI (ui29 P4e): below 700 px tall an open tool panel scrolls in its own room under LIVE, the
  * column never scrolls and LIVE never moves (the owner's "Compact LIVE block" and the lead's ruling). Until then,
