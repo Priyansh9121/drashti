@@ -1,6 +1,7 @@
 import { WORDS_IF_NARROWER } from '../operator/top-bar';
 import { cx } from '../ui/cx';
 import { Smartphone } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
 import { openNetwork, useNetwork } from './network-store';
 import { useMode } from '../operator/mode-store';
 import { NetworkPanel } from './NetworkPanel';
@@ -32,7 +33,6 @@ export function NetworkBadge({
     <span
       role="status"
       data-testid="network-badge"
-      title={compact && !failed ? `Network on · ${String(status.connected)}${devices}` : undefined}
       className={cx(
         'inline-flex shrink-0 items-center gap-1 rounded-sm border px-1.5 text-2xs leading-5 font-bold tracking-wide whitespace-nowrap uppercase',
         failed ? 'border-warning/60 bg-warning-bg text-warning-fg' : 'border-accent/60 bg-panel-2 text-fg',
@@ -52,18 +52,32 @@ export function NetworkBadge({
       )}
     </span>
   );
-  if (!simple) return badge;
+  // Its count alone, narrower: its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit
+  // topbar S3); they are its words for screen readers already.
+  if (!simple)
+    return compact && !failed ? (
+      <Tooltip content={`Network on · ${String(status.connected)}${devices}`} describes={false} side="bottom">
+        {badge}
+      </Tooltip>
+    ) : (
+      badge
+    );
   return (
     <>
-      <button
-        type="button"
-        aria-label="Show Wi-Fi join QR"
-        title="Show Wi-Fi join QR"
-        className="min-h-6 min-w-6 shrink-0 rounded-sm text-left"
-        onClick={openNetwork}
-      >
-        {badge}
-      </button>
+      {/* It answers the pointer and a press, and says what it opens in the window's own tooltip (alpha.28 UI pass, P1:
+          audit topbar T6). */}
+      <Tooltip content="Show Wi-Fi join QR" describes={false} side="bottom">
+        <button
+          type="button"
+          aria-label="Show Wi-Fi join QR"
+          // It answers the pointer and a press on its badge (operator/layout-topbar.css).
+          data-bar-answer={failed ? 'badge-warning' : 'badge'}
+          className="min-h-6 min-w-6 shrink-0 rounded-sm text-left"
+          onClick={openNetwork}
+        >
+          {badge}
+        </button>
+      </Tooltip>
       {open && <NetworkPanel />}
     </>
   );

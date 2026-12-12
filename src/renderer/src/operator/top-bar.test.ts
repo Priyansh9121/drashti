@@ -4,9 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NetworkStatus } from '../../../shared/network';
 import { GUJARATI_NAME } from '../../../shared/appearance/wordmark';
 import { endWindow, freshWindow } from '../help/fresh-window';
+import { SWITCH_SIZE } from './ScreenSwitches';
 import {
   COMPACT_HEADER_GAP,
+  CROWDED_STATES_GAP,
   GROUP_BUTTON,
+  GROUP_WORDS,
+  SMALL_WORDS_BELOW,
   iconClass,
   MAY_SHOW_ICON_ALONE,
   type IconAloneButton,
@@ -33,13 +37,23 @@ import {
 const PX = {
   /**
    * The bar's sides (2 × 16), the name, and the gaps either side of the states (2 × 16). The name alone since 11 Dec 2026
-   * (the owner, of the diya before it: "Both of those"): 61, its mark's 24 px and their 10 px gap gone (95 before).
+   * (the owner, of the diya before it: "Both of those"): 61, its mark's 24 px and their 10 px gap gone (95 before). Since
+   * the alpha.28 UI pass (P1), 64: the widest of the three Layouts' title faces at 16 px bold with the name's 0.025em,
+   * Rekha's Montserrat 63.5 (Saral's Noto Serif 63.2, Noto Sans 61.1, Ek's Baloo 2 55.7), measured in Electron with the
+   * bundled fonts.
    */
-  frame: 32 + 61 + 32,
+  frame: 32 + 64 + 32,
   /** Phones on below 1280 px: two 12 px outer gaps give the live states 8 px more; the button group is unchanged. */
-  compactFrame: 32 + 61 + 24,
+  compactFrame: 32 + 64 + 24,
   /** The longest the stream says beside LIVE ("On air · reconnecting" and REC) and the gap after it. */
   onAir: 216 + 16,
+  /**
+   * Phones on: the states' two gaps (after what the stream says, and after the network's badge) 10 px instead of 16
+   * (alpha.28 UI pass, P1; the lead's ruling of 12 Dec, step 2: tighten the gaps, so Phones keeps its words as far down
+   * as before with the group's switches at 13 px, and the art director's of the same day: Picture in Picture keeps its
+   * words at the owner's 1410 px with દૃષ્ટિ beside the name), so 12 px less.
+   */
+  crowdedStates: 2 * (16 - 10),
   /** The network's badge ("Network on · 3 devices"; its count alone below 1280 px) and the gap after it. */
   network: { full: 174 + 16, compact: 36 + 16 },
   /** LIVE's badge and the gap before what is live. */
@@ -61,11 +75,28 @@ const PX = {
    * its words (P6), 14 px and that 4 px gap (the red dot that takes its icon's place while the box is up is the icon's
    * 16 px room).
    */
-  words: { simple: 124, pip: 172, phones: 88, stream: 86 } as Record<IconAloneButton, number>,
+  words: { simple: 125, pip: 172, phones: 88, stream: 87 } as Record<IconAloneButton, number>,
+  /**
+   * Below SMALL_WORDS_BELOW the whole group's words at 13 px together (alpha.28 UI pass, P1; the lead's ruling of
+   * 12 Dec, so દૃષ્ટિ shows from 1280): each part as above with its words at 13/14 of their 14 px width (Noto Sans
+   * 500 at 14 px, measured in Electron with the bundled fonts: Stream 48.0, Phones 49.5, Picture in Picture 113.9,
+   * Screens 51.9, Simple Mode 87.0), so 82.6, 84.0, 161.7, 86.2 and 118.8, each rounded up with a pixel to spare. Since
+   * the UI pass Simple Mode and Stream at 14 px are their measured 125.0 and 86.0, rounded up (124 and 86 before,
+   * from screenshots).
+   */
+  smallWords: { simple: 120, pip: 163, phones: 85, stream: 84 } as Record<IconAloneButton, number>,
   icon: 32,
   screens: 90,
-  /** Audience On and Stage On, each with its dot, and the gap between them. */
-  switches: 103 + 2 + 82,
+  smallScreens: 88,
+  /**
+   * Audience On and Stage On, each with its dot, and the gap between them. Their words at the group's 14 px since the
+   * alpha.28 UI pass (P1: audit topbar T1; 103 and 82 at 12 px before): a 6 px dot, two 4 px gaps, the name and the
+   * held Off (Noto Sans 500 and 700 at 14 px: Audience 62.1, Stage 37.8, Off 21.9, measured in Electron with the bundled
+   * fonts), 16 px padding and a 2 px edge, so 116.0 and 91.7, each rounded up with a pixel to spare.
+   */
+  switches: 117 + 2 + 93,
+  /** The same at 13 px below SMALL_WORDS_BELOW: 110.0 and 87.4, each rounded up with a pixel to spare. */
+  smallSwitches: 112 + 2 + 89,
   /** A hairline between the group's parts. */
   divider: 1,
   /**
@@ -86,7 +117,9 @@ const shows = (b: IconAloneButton, width: number, crowded: boolean) =>
 
 /** How wide the group is at this width (`force`: that button with its words whatever the rule says). */
 function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): number {
-  const button = (b: IconAloneButton) => (b === force || shows(b, width, crowded) ? PX.words[b] : PX.icon);
+  const small = width < SMALL_WORDS_BELOW;
+  const words = small ? PX.smallWords : PX.words;
+  const button = (b: IconAloneButton) => (b === force || shows(b, width, crowded) ? words[b] : PX.icon);
   // No ? beside Stream and Phones since alpha.27 (ui-top11, the lead's call A): they are in their panels' headers.
   const parts = [
     button('stream'),
@@ -94,8 +127,8 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
     PX.divider,
     button('pip'),
     PX.divider,
-    PX.screens,
-    PX.switches,
+    small ? PX.smallScreens : PX.screens,
+    small ? PX.smallSwitches : PX.switches,
     PX.divider,
     button('simple'),
   ];
@@ -115,6 +148,7 @@ function need(
   const network = crowded ? (width < 1280 ? PX.network.compact : PX.network.full) : 0;
   const frame = crowded && width < 1280 ? PX.compactFrame : PX.frame;
   return (
+    -(crowded ? PX.crowdedStates : 0) +
     frame +
     (name ? PX.wordmark : 0) +
     PX.onAir +
@@ -162,6 +196,36 @@ describe('the top bar’s words', () => {
     for (const b of MAY_SHOW_ICON_ALONE) expect(WORDS_FROM[b].quiet, b).toBeLessThanOrEqual(1280);
   });
 
+  it('below 1376 px the whole group says its words at 13 px together, never two sizes in it; from there 14 px (the lead, 12 Dec: દૃષ્ટિ from 1280)', () => {
+    expect(SMALL_WORDS_BELOW).toBe(1376);
+    expect(SMALL_WORDS_BELOW % 16).toBe(0);
+    expect(GROUP_WORDS).toBe(`max-[${String(SMALL_WORDS_BELOW)}px]:text-[13px]!`);
+    expect(SWITCH_SIZE.split(' ')).toEqual(['h-8!', 'text-sm!', GROUP_WORDS]);
+    expect(GROUP_BUTTON.split(' ')).toContain(GROUP_WORDS);
+  });
+
+  it('with Phones off, every button keeps its words at 1280 px beside દૃષ્ટિ (the lead, 12 Dec)', () => {
+    expect(need(1280, false, undefined, true)).toBeLessThanOrEqual(1280);
+    for (const b of MAY_SHOW_ICON_ALONE) expect(WORDS_FROM[b].quiet, b).toBeLessThanOrEqual(1280);
+  });
+
+  it('Phones and Picture in Picture show their icon alone no sooner than before the UI pass, but Picture in Picture with Phones on, which keeps its words at the owner’s 1410 px (the lead and the art director, 12 Dec)', () => {
+    // alpha.28 before the UI pass (11 Dec 2026, the diya gone): Picture in Picture 1152 and 1344, Phones 1024 and 1056.
+    // With Phones on, Picture in Picture's words give way before દૃષ્ટિ (the art director), and stay at 1410 px wide.
+    const before = { pip: { quiet: 1152, crowded: 1410 }, phones: { quiet: 1024, crowded: 1056 } };
+    for (const b of ['pip', 'phones'] as const)
+      for (const { crowded, words } of MODES) {
+        const mode = crowded ? 'crowded' : 'quiet';
+        expect(WORDS_FROM[b][mode], `${words}: ${b}`).toBeLessThanOrEqual(before[b][mode]);
+      }
+  });
+
+  it('Phones on, the states’ gaps are 10 px, never less than the focus ring’s 4 px of room (the lead, 12 Dec, step 2)', () => {
+    expect(CROWDED_STATES_GAP).toBe('[&_[data-header-states]]:gap-2.5');
+    expect(16 - PX.crowdedStates / 2).toBe(10);
+    expect(16 - PX.crowdedStates / 2).toBeGreaterThanOrEqual(4);
+  });
+
   it('each says its width in whole class names Tailwind finds: its words for screen readers only, and its button square, below it', () => {
     for (const b of MAY_SHOW_ICON_ALONE)
       for (const { crowded } of MODES) {
@@ -170,8 +234,9 @@ describe('the top bar’s words', () => {
         // Its sides 0 when square, important over GROUP_BUTTON's (alpha.28, P6).
         expect(iconClass(b, crowded)).toBe(`${GROUP_BUTTON} max-[${from}px]:w-8 max-[${from}px]:px-0!`);
       }
-    // Audience and Stage's spacing (Button's sm), important over Button's md (alpha.28, P6).
-    expect(GROUP_BUTTON).toBe('px-2! gap-1!');
+    // Audience and Stage's spacing (Button's sm), important over Button's md (alpha.28, P6), and the group's words at
+    // 13 px together below SMALL_WORDS_BELOW (alpha.28 UI pass, P1).
+    expect(GROUP_BUTTON).toBe(`px-2! gap-1! ${GROUP_WORDS}`);
     // Below 1280 px with Phones on, the network's badge says its count alone, as before.
     expect(WORDS_IF_NARROWER).toBe('max-[1280px]:sr-only');
   });
@@ -182,22 +247,16 @@ describe('the top bar’s words', () => {
         expect(need(width, crowded), `${words} at ${String(width)} px`).toBeLessThanOrEqual(width);
   });
 
-  it('the Gujarati name (alpha.28, Signature 3) is shown only where the bar fits with it and every button’s words from there on, from the first such 16 px step, never later; and before any button gives up its words', () => {
+  it('the Gujarati name (alpha.28, Signature 3) is shown at 1280 px and wider, Phones off and on, and the bar fits with it there; it may give way only below 1280 (the lead’s ruling of 12 Dec: before it, it gave way before any button gave up its words)', () => {
     for (const { crowded, words } of MODES) {
-      const from = WORDMARK_FROM[crowded ? 'crowded' : 'quiet'];
-      expect(wordmarkClass(crowded)).toBe(`max-[${String(from)}px]:hidden`);
-      expect(from % 16, words).toBe(0);
+      const from: number = WORDMARK_FROM[crowded ? 'crowded' : 'quiet'];
+      expect(from, words).toBe(1280);
+      expect(wordmarkClass(crowded)).toBe('max-[1280px]:hidden');
       for (let width = from; width <= 1920; width++)
         expect(
           need(width, crowded, undefined, true),
           `${words} at ${String(width)} px, with it`,
         ).toBeLessThanOrEqual(width);
-      const earlier: number[] = [];
-      for (let width = from - 16; width <= 1920; width++)
-        if (need(width, crowded, undefined, true) > width) earlier.push(width);
-      expect(earlier.length, `${words}: 16 px earlier it would not fit somewhere`).toBeGreaterThan(0);
-      for (const b of MAY_SHOW_ICON_ALONE)
-        expect(from, `${words}: ${b}`).toBeGreaterThanOrEqual(WORDS_FROM[b][crowded ? 'crowded' : 'quiet']);
     }
   });
 
@@ -276,6 +335,8 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
       for (const b of worded) expect(b, words).toContain(GROUP_BUTTON);
       // Audience and Stage have it as Button's sm size, not from here.
       for (const b of switches) expect(b, words).not.toContain(GROUP_BUTTON);
+      // Every button in the group, the switches too, with its words at 13 px below SMALL_WORDS_BELOW: one size.
+      for (const b of buttons) expect(b, words).toContain(GROUP_WORDS);
     }
   });
 
@@ -304,6 +365,17 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
   it('Phones on below 1280 px gives the live states 8 px more with two 12 px outer gaps; the button group’s target sizes and spacing stay as they were', () => {
     expect(COMPACT_HEADER_GAP).toBe('max-[1280px]:gap-3');
     expect(PX.frame - PX.compactFrame).toBe(8);
+  });
+
+  it('the header tightens the states’ gaps with Phones on only (CROWDED_STATES_GAP), as it does its outer gaps', async () => {
+    for (const { crowded, words } of MODES) {
+      const { bar } = await topBar(false, crowded);
+      // Markup writes the class's & as &amp;.
+      const header = (/<header\b[^>]*>/u.exec(bar)?.[0] ?? '').replaceAll('&amp;', '&');
+      expect(header.includes(COMPACT_HEADER_GAP), words).toBe(crowded);
+      expect(header.includes(CROWDED_STATES_GAP), words).toBe(crowded);
+      expect(bar, words).toContain('data-header-states=""');
+    }
   });
 
   it('nothing in the bar moves as Help comes and goes: no ? and no ?’s room beside Stream or Phones (theirs are in their panels’ headers since alpha.27, ui-top11, the lead’s call A), and the group drawn the same with Help on as off, Phones off and on, so its width is the same (a25 list item 6)', async () => {

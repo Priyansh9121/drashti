@@ -60,6 +60,8 @@ describe('the one-row status budget', () => {
     expect(compact['width']).toBe('24px');
     expect(compact['padding-inline']).toBe('0');
     expect(today).toContain('aria-label={words}');
-    expect(today).toContain('title={`${words}');
+    // Its words in the window's own tooltip since the alpha.28 UI pass (P1: audit topbar S3), the system's before.
+    expect(today).toContain("content={`${words}${onOpen ? ' · The calendar' : ''}`}");
+    expect(today).not.toContain('title=');
   });
 });

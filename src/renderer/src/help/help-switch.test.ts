@@ -47,10 +47,12 @@ describe('the status bar’s Help switch', () => {
     const ask = createElement('button', { 'data-testid': 'what-is-this-statusbar' }, '?');
     const on = await toggle('pro', true, ask);
     expect(on).toMatch(
-      /Help<\/span><\/button><\/span><span class="flex max-\[1280px\]:hidden"><button data-testid="what-is-this-statusbar">\?<\/button><\/span>$/u,
+      /Help<\/span><\/button><\/span><span class="flex max-\[1280px\]:hidden"><button data-testid="what-is-this-statusbar">\?<\/button><\/span><\/span>$/u,
     );
+    // Both inside Help's own wrapper, 4 px apart (alpha.28 UI pass, P1: audit topbar S2), not the bar's 12 px.
+    expect(on).toMatch(/^<span class="flex shrink-0 items-center gap-1">/u);
     // None (Help off, or Simple Mode): nothing after the switch.
-    expect(await toggle('pro', false, null)).toMatch(/Help<\/span><\/button><\/span>$/u);
+    expect(await toggle('pro', false, null)).toMatch(/Help<\/span><\/button><\/span><\/span>$/u);
   });
 
   it('names the hold key the computer’s way: Option ⌥ on a Mac (Apple silicon or Intel: both darwin), Alt on Windows', async () => {

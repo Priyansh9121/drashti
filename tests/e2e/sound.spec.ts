@@ -18,6 +18,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { makeTestVideo } from './test-media';
+import { tooltipOf } from './window-tooltip';
 
 /*
  * One picture, one sound: every output shows the same frame of a video, the
@@ -399,8 +400,11 @@ test('only the audio player may see sound outputs; the choice is remembered, and
   await expect(win.getByTestId('sound-warning')).toHaveAccessibleName(
     'Sound output "Placeholder Mixer" not connected',
   );
-  await expect(win.getByTestId('sound-warning')).toHaveAttribute(
-    'title',
+  // Its words in the window's own tooltip since the alpha.28 UI pass (P1: audit topbar S3), its title before (read
+  // through the open Screens): the operator closes Screens, as a pointer does, and points at the bar's warning.
+  await win.getByRole('button', { name: 'Close screens', exact: true }).click();
+  await expect(win.getByRole('dialog')).toHaveCount(0);
+  expect(await tooltipOf(win, win.getByTestId('sound-warning'))).toMatch(
     /Sound output "Placeholder Mixer" not connected/,
   );
   await expect.poll(() => audio.evaluate(() => document.body.dataset['output'])).toBe('missing');

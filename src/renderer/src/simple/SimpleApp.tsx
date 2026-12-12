@@ -72,6 +72,8 @@ import { Band, HeaderStates } from '../ui/Decoration';
 import { ListMusic } from '../ui/icons';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
 import { Tooltip } from '../ui/Tooltip';
+import { GujaratiName } from '../ui/Mark';
+import { wordmarkClass } from '../operator/top-bar';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
@@ -298,8 +300,13 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         data-header=""
       >
         <LookMotion where="header" />
-        {/* As Pro Mode's top bar: the name alone, no diya before it (the owner, 11 Dec 2026: "Both of those"). */}
-        <h1 className="shrink-0 text-base font-bold tracking-wide">Drashti</h1>
+        {/* As Pro Mode's top bar: the name, no diya before it (the owner, 11 Dec 2026: "Both of those"), and its Gujarati
+            name after it as there, where the bar has room (alpha.28 UI pass, P1: audit topbar T8; "Drashti" alone until
+            then, in a bar with far more room than Pro Mode's). */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          <h1 className="shrink-0 font-display text-base font-bold tracking-wide">Drashti</h1>
+          <GujaratiName className={wordmarkClass(false)} />
+        </div>
         <HeaderStates>
           {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with
               their border), not a row's 18 px badge (alpha.27, ui-top11's pass 2, ui-live11's finding). Important, as
@@ -318,13 +325,13 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         {/* The way back to Pro Mode (Session 20: small, at the top, far from the show's controls; Windows hides the
             menu bar). With Simple access (Session 55) there is none: one line says so in its place. */}
         {simpleAccess ? (
-          <span
-            className="shrink-0 text-sm text-on-header/80"
-            data-testid="simple-access"
-            title="The person who approves access can give this computer Pro access."
-          >
-            Simple Mode only on this computer
-          </span>
+          // In the header's measured muted words (alpha.28 UI pass, P1: audit topbar T7; 80 % of on-header until then,
+          // under 4.5:1 in looks where on-header sits near the floor), its why in the window's own tooltip.
+          <Tooltip content="The person who approves access can give this computer Pro access." side="bottom">
+            <span className="shrink-0 text-sm text-on-header-muted" data-testid="simple-access">
+              Simple Mode only on this computer
+            </span>
+          </Tooltip>
         ) : (
           <ProModeButton />
         )}

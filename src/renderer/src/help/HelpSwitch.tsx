@@ -58,23 +58,29 @@ export function HelpSwitch({
   useLayoutEffect(() => connectKeyHints(window), []);
   // Help › Show Help in the menu bar, ticked as this switch is, both ways (alpha.24, helpmenu).
   useEffect(() => connectHelpMenu(window.drashti.app), []);
+  // The bar's ? room held inside Help's own wrapper, 4 px after it (alpha.28 UI pass, P1: audit topbar S2): until then it
+  // was a part of the bar of its own, with the bar's 12 px either side, so Help and what follows had a hole between
+  // them with Help off (about 90 px, with the calendar's held room).
   return (
-    <>
+    <span className="flex shrink-0 items-center gap-1">
       <Tooltip content={helpTip(platform, simple)}>
         <button
           type="button"
           aria-pressed={on}
           data-testid="help-toggle"
+          // It answers the pointer and a press, as the bar's other controls (alpha.28 UI pass, P1: audit topbar S4, S5;
+          // operator/layout-topbar.css).
+          data-bar-answer="quiet"
           onClick={toggleHelp}
           // 24 px tall (WCAG 2.5.8); on, it stands out as a pressed secondary does, in the bar's own colours.
           className={cx(
-            'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm border border-transparent px-1.5 font-medium text-muted hover:text-fg aria-pressed:border-field aria-pressed:bg-panel-2 aria-pressed:text-fg',
+            'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm border border-transparent px-1.5 font-medium text-muted aria-pressed:border-field aria-pressed:bg-panel-2 aria-pressed:text-fg',
             NARROW,
           )}
         >
           <span
             aria-hidden="true"
-            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px] leading-none font-bold"
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-2xs leading-none font-bold"
           >
             ?
           </span>
@@ -82,6 +88,6 @@ export function HelpSwitch({
         </button>
       </Tooltip>
       {ask !== null && <span className="flex max-[1280px]:hidden">{ask}</span>}
-    </>
+    </span>
   );
 }

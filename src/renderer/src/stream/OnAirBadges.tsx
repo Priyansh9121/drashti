@@ -49,7 +49,11 @@ export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; cl
             text,
           )}
         >
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-rec" />
+          {/* A state's dot, as LIVE's and the switches' (6 px; alpha.28 UI pass, P1: audit topbar T4), in the bar. */}
+          <span
+            aria-hidden="true"
+            className={cx('rounded-full bg-rec', size === 'lg' ? 'h-2 w-2' : 'h-1.5 w-1.5')}
+          />
           Rec
         </span>
       )}

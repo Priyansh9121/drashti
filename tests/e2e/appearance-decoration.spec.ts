@@ -174,7 +174,18 @@ for (const id of ['dhaja', 'tiranga']) {
  * look of 11 Dec: the small diya before "Drashti" gone, "Both of those") made the name "Drashti" alone, 61 px (95 with
  * the diya's 24 px and its 10 px gap). With that room દૃષ્ટિ shows after it at 1280 again (top-bar.ts: from 1280, 1312
  * before), so LIVE's line starts 8 px further right, 135, and ends where it did, 532 long. Read on this Mac at
- * 2febdac98 (preci1), Black and White alike; Stream and Screens as they were.
+ * 2febdac98 (preci1), Black and White alike; Stream and Screens as they were. The alpha.28 UI pass (P1: audit topbar
+ * T1, and the lead's ruling of 12 Dec that દૃષ્ટિ stays at 1280) gave the whole group one size: below 1376 px, as at this
+ * 1280, its words are 13 px together (14 px from 1376), Audience and Stage's too (12 px before). So the group is
+ * narrower: Stream 83 px wide from 711 (86 from 686), Screens 86 from 1051 (90 from 1041). દૃષ્ટિ still shows, so LIVE's
+ * line still starts at 135, and is 557 long, 25 px longer than before (the group, all at 13 px, is that much narrower
+ * than with Audience and Stage at 12 px and the rest at 14); and it is 22 px tall, as the states beside it (T2: LIVE
+ * and Off were 18 px among 22 px badges). Read on this Mac at s60-a28-ui-p1-topbar (gate 2, 12 Dec), Black and White
+ * alike. Joined with P0's Layouts (db1b76980), the window opens in Saral, the default: the name "Drashti" takes
+ * Saral's title face (P0's --font-display; P1 gave the name font-display), 2 px wider, 63, so LIVE's line starts 2 px
+ * further right, 137, and is 2 px shorter, 555; and the header's edge is Saral's warm lit line (--d-lit, P1's
+ * operator/layout-topbar.css) in place of the look's line. Read on this Mac at s60-a28-ui-p1-topbar rebased on
+ * db1b76980 (gate 7, 12 Dec), Black and White alike.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   // alpha.28: Black's neutrals are Signature 3's maroon-black (the owner, 11 Dec ~16:1x, after the before/after pictures:
@@ -182,11 +193,16 @@ const AT_9ED5D00: Record<string, unknown> = {
   // pressed #311e24, exactly as drawn on the joined alpha.28 head (checks6, 094496e0f). The accent, its 70% edge on the
   // chosen row and every place are as they were.
   black: {
-    header: ['rgb(25, 15, 18)', 'rgb(247, 238, 238)', 'rgb(59, 39, 45)', [0, 0, 1280, 48]],
-    name: ['rgb(247, 238, 238)', [16, 12, 61, 24]],
-    stream: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
-    screens: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(247, 238, 238)', [135, 13, 532, 21]],
+    header: [
+      'rgb(25, 15, 18)',
+      'rgb(247, 238, 238)',
+      'oklab(0.75005 0.0841047 0.145295 / 0.6)',
+      [0, 0, 1280, 48],
+    ],
+    name: ['rgb(247, 238, 238)', [16, 12, 63, 24]],
+    stream: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', [711, 8, 83, 32]],
+    screens: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1051, 8, 86, 32]],
+    live: ['rgb(247, 238, 238)', [137, 13, 555, 22]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(49, 30, 36)'],
     heading: ['rgb(220, 203, 205)'],
@@ -206,10 +222,10 @@ const AT_9ED5D00: Record<string, unknown> = {
   // light cream #f3eee3 since alpha.28), so they are exact; only its places come from here.
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
-    name: ['rgb(17, 18, 22)', [16, 12, 61, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [686, 8, 86, 32]],
-    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1041, 8, 90, 32]],
-    live: ['rgb(17, 18, 22)', [135, 13, 532, 21]],
+    name: ['rgb(17, 18, 22)', [16, 12, 63, 24]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [711, 8, 83, 32]],
+    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1051, 8, 86, 32]],
+    live: ['rgb(17, 18, 22)', [137, 13, 555, 22]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
@@ -354,7 +370,8 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
   // Where everything sits: as at 9ed5d00 (the last item of each, or the whole of `under`).
   const at = (key: string) => (was[key] ?? []).at(-1);
   expect(now).toEqual({
-    header: [rgb(c.panel), rgb(c.fg), rgb(c.line), at('header')],
+    // Its edge Saral's warm lit line, the default Layout's (alpha.28 UI pass, P1 on P0), in place of White's line.
+    header: [rgb(c.panel), rgb(c.fg), await filledAs(win, 'var(--d-lit)'), at('header')],
     name: [rgb(c.fg), at('name')],
     stream: [rgb(c.muted), 'rgba(0, 0, 0, 0)', at('stream')],
     // A ghost in the top bar's group since alpha.24 (uitop): Stream's colours.
