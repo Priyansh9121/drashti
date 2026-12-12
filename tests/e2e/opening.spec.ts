@@ -195,6 +195,92 @@ const latchOpening = (win: Page) =>
     sample();
   }, WORDS_AND_SPARKLES);
 
+/** What the operator page noted of the opening from its first moments (noteOpeningFromItsStart). */
+type StartNoteGlobals = typeof globalThis & {
+  openingStartNote?: {
+    /** When its cover was first there and visible (as toBeVisible reads it), ms since 1970. */
+    coverAt: number | null;
+    /** The sources its photo 0 had. */
+    photoSources: string[];
+  };
+};
+
+/**
+ * In the operator page from its first moments (noteOpeningFromItsStart puts it there): its cover visible and its photo
+ * 0's source as they come, noted until the cover has come and gone.
+ */
+function noteOpeningStart(): void {
+  const g = globalThis as StartNoteGlobals;
+  if (g.openingStartNote) return;
+  const note: NonNullable<StartNoteGlobals['openingStartNote']> = { coverAt: null, photoSources: [] };
+  g.openingStartNote = note;
+  const until = Date.now() + 120_000;
+  const look = () => {
+    const cover = document.querySelector('[data-testid="opening-start"]');
+    if (cover && note.coverAt === null) {
+      const box = cover.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && getComputedStyle(cover).visibility !== 'hidden')
+        note.coverAt = Date.now();
+    }
+    for (const photo of document.querySelectorAll('[data-testid="opening"] img[data-opening-photo="0"]')) {
+      const source = photo.getAttribute('src');
+      if (source !== null && !note.photoSources.includes(source)) note.photoSources.push(source);
+    }
+    if ((note.coverAt !== null && !cover) || Date.now() > until) observer.disconnect();
+  };
+  const observer = new MutationObserver(look);
+  observer.observe(document, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['src', 'class', 'style'],
+  });
+  look();
+}
+
+/**
+ * Have Main put noteOpeningStart in the operator page at its dom-ready, before its opening starts (as
+ * opening-no-black.spec.ts follows its fade): asked as soon as Drashti has started again. A look from the test can come
+ * after the opening has gone: a page.evaluate asked as the page loads was held until the opening ended (3.5 s, Black
+ * here: the pack's sound test's start again with the default photo, as CI's Mac failed it both tries, 12 Dec).
+ */
+async function noteOpeningFromItsStart(app: ElectronApplication): Promise<void> {
+  const script = `(${noteOpeningStart.toString()})()`;
+  await app.evaluate(({ app: electronApp, BrowserWindow }, put) => {
+    const operator = (w: BrowserWindow) => w.webContents.getURL().includes('/index.html');
+    const note = (w: BrowserWindow) => {
+      // Run as soon as the page can run it: at its dom-ready, or now if that has come.
+      void w.webContents.executeJavaScript(put).catch(() => undefined);
+    };
+    const follow = (w: BrowserWindow) => {
+      w.webContents.once('dom-ready', () => {
+        if (operator(w)) note(w);
+      });
+    };
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (operator(w)) note(w);
+      else follow(w);
+    }
+    electronApp.on('browser-window-created', (_event, w) => {
+      follow(w);
+    });
+  }, script);
+}
+
+/** What the page noted (noteOpeningFromItsStart), once its cover has been visible: as long as a look would wait. */
+async function openingStartNoted(win: Page, timeout: number) {
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as StartNoteGlobals).openingStartNote?.coverAt ?? null), {
+      message: 'its cover, visible',
+      timeout,
+    })
+    .not.toBeNull();
+}
+
+/** The sources the page noted for its photo 0 (noteOpeningFromItsStart). */
+const photoSourcesNoted = (win: Page) =>
+  win.evaluate(() => (globalThis as StartNoteGlobals).openingStartNote?.photoSources ?? []);
+
 /**
  * Wait, as long as a look at the attribute would have, until the page has noted this moment (latchOpening), and give
  * what it noted.
@@ -1317,13 +1403,13 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await choose(win, null);
   await first.app.close();
   const second = await relaunchApp(userData, { ...ASK, ...WINDOWED });
+  // Its cover and photo read from its page's own note, from its first moments: a look from here can come after it has
+  // gone (CI's Mac, both tries, 12 Dec: noteSound's page.evaluate was held until the opening ended).
+  await noteOpeningFromItsStart(second.app);
   const page = await operatorPage(second.app);
   const quiet = await noteSound(page);
-  await expect(opening(page)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('opening').locator('img[data-opening-photo="0"]')).toHaveAttribute(
-    'src',
-    OPENING_DEFAULT_PHOTO_URL,
-  );
+  await openingStartNoted(page, 15_000);
+  await expect.poll(() => photoSourcesNoted(page)).toContain(OPENING_DEFAULT_PHOTO_URL);
   // Its black can hold for the window's limit (a slow GPU's warm-up: CI's Mac), then its two seconds.
   await expect(opening(page)).toHaveCount(0, { timeout: OPENING_START_HOLD_MS + 15_000 });
   expect((await quiet()).filter((n) => n.there)).toEqual([]);
