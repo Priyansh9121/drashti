@@ -754,9 +754,24 @@ for (const [mode, layout] of withEachLayout(['pro', 'simple'] as const, () => CI
       // Every Dismiss (the four lines', Dismiss all and the notice's), reached as a person does, whole.
       const dismisses = place.getByRole('button', { name: /^Dismiss/u });
       await expect(dismisses).toHaveCount(6);
+      // In Rekha the notice's lines are its Layout's whole 17 px (StatusBar.tsx): at 12.5 × 1.375 = 17.1875 px the card
+      // was 82.75 px, every Dismiss above it a quarter pixel off whole at 540 px, and Windows' whole-pixel scrolling cut
+      // one by a sixteenth (rehearsal 2, CI 48971904992: 0.996875). So there: the card whole pixels tall, and at 540 each
+      // Dismiss on whole pixels as it is reached.
+      if (layout === 'rekha') {
+        const card = await place.getByTestId('operator-notice').boundingBox();
+        expect(card && card.height % 1, `the notice's card whole pixels tall at ${where} in Rekha`).toBe(0);
+      }
       for (const dismiss of await dismisses.all()) {
         await dismiss.scrollIntoViewIfNeeded();
         await expect(dismiss, `a Dismiss whole at ${where}`).toBeInViewport({ ratio: 1 });
+        if (layout === 'rekha' && size.height === 540) {
+          const box = await dismiss.boundingBox();
+          expect(
+            box && [box.y % 1, (box.y + box.height) % 1],
+            `a Dismiss on whole pixels at ${where} in Rekha`,
+          ).toEqual([0, 0]);
+        }
       }
       // Reaching them moved nothing of LIVE: Back and Next still in sight.
       if (size === CI_WINDOW)
