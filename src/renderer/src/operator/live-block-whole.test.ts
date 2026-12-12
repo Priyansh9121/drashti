@@ -10,7 +10,11 @@ import { describe, expect, it } from 'vitest';
  * a whole pixel. The column's code as text (as tools-ui29.test.ts reads it: no Node in a renderer's test).
  */
 
-const sources = import.meta.glob<string>('./LiveColumn.tsx', { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>('./LiveColumn.tsx', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 
 /** The opening tag (from its `<` to its `>`) of the JSX element whose attributes hold `marker`. */
 function openingTag(code: string, marker: string): string {

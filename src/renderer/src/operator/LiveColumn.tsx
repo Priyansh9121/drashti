@@ -329,9 +329,12 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         {/* Its top up by LIVE_GIVE_PX where that alone lets it stand (givesRoom): a style, so what follows the LIVE box's
             place hears it move (ui/structure-warm-up.tsx followPlace). Where it is short by more, its empty spacing
             gives (spacingGive): its slots' variables, set on it by `choose`, never by React. */}
+        {/* Its height up to a whole pixel (calc-size): its 16:9 picture, as wide as the controls, is a fraction of one
+            tall at most widths, and what follows must start on a whole pixel, as Windows scrolls by whole pixels only
+            (rehearsal 2's motion.spec:1133, a section at the rest's end left 0.5 px under its edge). */}
         <div
           ref={block}
-          className="shrink-0"
+          className="h-[calc-size(auto,round(up,size,1px))] shrink-0"
           style={gives ? { marginTop: -LIVE_GIVE_PX } : undefined}
           data-testid="live-still"
           // LIVE's block (live-stand.ts LIVE_BLOCK): what holds it is never scrolled unasked.
