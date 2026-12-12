@@ -296,24 +296,42 @@ describe('motion in the interface is tokens', () => {
   /** Where a control names it, a show control is left out of it, and anything in one. */
   const SHOW_EXCLUDED = ':not([data-show-control]):not([data-show-control] *)';
   const TRANSITION = /(?:^|;)\s*transition[a-z-]*\s*:/u;
-  /** What is wrong with a style sheet's looks, the controls' looks pointed at that the window has as it opens. */
+  /** ui/motion.css's own looks, the only ones: Lively's lift and Calm's edge, a button pointed at. */
+  const LOOK_LIST = [
+    `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):hover:not(:active)`,
+    `:root[data-chip='yes'][data-interface-motion='calm'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):hover`,
+  ];
+  /** A control the looks and the answers name: a button (by its variant), a row, a tab or a menu's choice. */
+  const CONTROL = /\[data-variant\]|\[data-row\]|role='tab'|role\^='menuitem'/u;
+  /**
+   * What is wrong with a style sheet's looks: every rule that moves a box (translate, rotate, scale, transform, filter),
+   * with its transition or without, wherever it is in the sheet, and every rule that draws a control's look (box-shadow,
+   * opacity) with no transition. Each is one of LOOK_LIST exactly, waits for a graphics chip on <html>, never for the
+   * window to open, and where it names a control, leaves the show controls out.
+   */
   const lookFaults = (text: string): string[] => {
-    const LOOKS = /(?:^|;)\s*(?:translate|rotate|transform|box-shadow|opacity|filter)\s*:/u;
+    const MOVES_A_BOX = /(?:^|;)\s*(?:translate|rotate|scale|transform|filter)\s*:/u;
+    const SHOWN = /(?:^|;)\s*(?:box-shadow|opacity)\s*:/u;
     const looks = rules(text).flatMap((r) =>
-      LOOKS.test(r.body) && !TRANSITION.test(r.body)
-        ? r.selectors.filter((sel) => sel.includes('[data-variant]') && sel.includes(':hover'))
+      MOVES_A_BOX.test(r.body) ||
+      (SHOWN.test(r.body) && !TRANSITION.test(r.body) && r.selectors.some((sel) => CONTROL.test(sel)))
+        ? r.selectors
         : [],
     );
-    const motions = looks.map((sel) => /data-interface-motion='([a-z]+)'/u.exec(sel)?.[1]).join();
     return [
-      ...(motions === 'lively,calm' ? [] : [`Lively's lift and Calm's edge, not ${motions}`]),
+      ...looks
+        .filter((sel) => !LOOK_LIST.includes(sel))
+        .map((sel) => `not one of ui/motion.css’s looks: ${sel}`),
+      ...LOOK_LIST.filter((sel) => !looks.includes(sel)).map((sel) => `missing: ${sel}`),
       ...looks
         .filter((sel) => sel.includes('[data-opened]'))
         .map((sel) => `waits for the window to open: ${sel}`),
       ...looks
         .filter((sel) => !(sel.split(' ')[0] ?? '').includes("[data-chip='yes']"))
         .map((sel) => `no graphics chip: ${sel}`),
-      ...looks.filter((sel) => !sel.includes(SHOW_EXCLUDED)).map((sel) => `reaches a show control: ${sel}`),
+      ...looks
+        .filter((sel) => CONTROL.test(sel) && !sel.includes(SHOW_EXCLUDED))
+        .map((sel) => `reaches a show control: ${sel}`),
     ];
   };
 
