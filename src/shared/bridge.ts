@@ -214,6 +214,7 @@ import type {
   TemplateRequest,
   TimerCue,
 } from './playlists';
+import type { TodayFacts } from './today';
 import type { RepeatSettings } from './repeat';
 import type {
   KeyframeResult,
@@ -763,6 +764,8 @@ export interface DrashtiBridge {
     items(playlistId: string): Promise<PlaylistItemInfo[]>;
     /** Presentations' first slides, for the open playlist's cards (Session 26a). */
     firstSlides(presentationIds: string[]): Promise<Record<string, RenderSlide | null>>;
+    /** Today (alpha.28 UI pass, P8): where the operator left off, and the recent playlists. Read only. */
+    today(): Promise<TodayFacts>;
     /**
      * The operator opened it: it counts as this week's for output nodes (Session 14); null, Pro Mode's window closed it
      * (Session 55, Part 18: Simple Mode then takes a new playlist).

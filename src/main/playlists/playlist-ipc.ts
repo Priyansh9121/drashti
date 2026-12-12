@@ -9,6 +9,7 @@ import type {
   SmartPlaylistView,
 } from '../../shared/playlists';
 import { repeatSettingsSchema } from '../../shared/repeat';
+import type { ContinueAt } from '../../shared/today';
 import {
   idListSchema,
   itemOrderSchema,
@@ -44,6 +45,8 @@ export interface PlaylistIpcDeps {
   firstSlide: (presentationId: string) => RenderSlide | null;
   /** The windows' start-up reads (Session 39): a failure fails the request and is logged once. */
   reads: StartupReads;
+  /** Where the operator left off (alpha.28 UI pass, P8: Today's Continue, kept by main/playlists/continue-keeper.ts). */
+  continueAt?: () => ContinueAt | null;
   /** Smart playlists (Session 26c, smart-folders.ts). */
   smart?: {
     /** The folder an admin chooses for a new one (a dialog), or null. */

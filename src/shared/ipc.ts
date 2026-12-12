@@ -192,6 +192,7 @@ import type {
   TemplateRequest,
   TimerCue,
 } from './playlists';
+import type { TodayFacts } from './today';
 import type { RepeatSettings } from './repeat';
 import type { GuideId, GuideRead } from './guides';
 import type { ManualPrinted, ManualRead } from './manual';
@@ -920,6 +921,11 @@ export const IPC = {
     items: 'playlists:items',
     /** Presentations' first slides, for the open playlist's cards (Session 26a). */
     firstSlides: 'playlists:first-slides',
+    /**
+     * Today (alpha.28 UI pass, P8; the owner's yes to the pass's one read-only call): where the operator left off and
+     * the playlists last made, changed or opened. The operator window's alone; it changes nothing.
+     */
+    today: 'playlists:today',
     /**
      * The operator opened a playlist: it counts as this week's for output nodes (Session 14); and Pro Mode's window
      * says which it has open, or that it closed it (null), for Simple Mode's one playlist (Session 55, Part 18).
@@ -1876,6 +1882,7 @@ export interface InvokeContract {
     result: Record<string, RenderSlide | null>;
   };
   [IPC.playlists.opened]: { args: [playlistId: string | null]; result: null };
+  [IPC.playlists.today]: { args: []; result: TodayFacts };
   [IPC.playlists.create]: {
     args: [name: string, parentId: string | null, isFolder: boolean];
     result: PlaylistResult;

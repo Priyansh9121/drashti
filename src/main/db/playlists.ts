@@ -23,6 +23,7 @@ import { SHASTRA_SLOT, timerCuesSchema, type TimerCue } from '../../shared/playl
 import type { RepeatSettings } from '../../shared/repeat';
 import { DEFAULT_REPEAT, REPEAT_REFUSES, repeatSettingsOf } from '../../shared/repeat';
 import type { PassageKey } from '../../shared/shastra';
+import type { RecentPlaylist } from '../../shared/today';
 import { parsePassageId, passageId, passageKeySchema } from '../../shared/shastra';
 import type { VideoInput } from '../../shared/video-inputs';
 import { DEFAULT_WHEN_ENDS, type WhenEnds, whenEndsSchema } from '../../shared/wallpapers';
@@ -1369,6 +1370,11 @@ export class PlaylistRepo {
     if (!row) return false;
     this.db.prepare(`UPDATE playlists SET opened_at = ${NOW} WHERE id = ?`).run(id);
     return (row.latest ?? '') < recentSince;
+  }
+
+  /** Today's Recent (alpha.28 UI pass, P8). RED STUB. */
+  recent(): RecentPlaylist[] {
+    return [];
   }
 
   rename(id: string, name: string): boolean {
