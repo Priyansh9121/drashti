@@ -3,7 +3,8 @@
  * Saral (the default, what CI draws), Ek and Rekha. Presentation only, mixed from the look's own colours, so every one of
  * the 84 looks inherits it. Nothing here moves (no transition, no animation) and nothing takes room: only faces, colours
  * and lines that were already there. The column's own surface is P2's (layout-left.css: Saral's warm side and Ek's card,
- * anchored with only its start corners round), so neither is said again here; Rekha's rule toward the middle is here.
+ * anchored with only its start corners round), so neither is said again here; toward the middle the divider's line is
+ * the one rule in every Layout (ui29 R3).
  * LIVE's picture, its frame and PiP's part keep today's boxes in all three.
  */
 
@@ -92,14 +93,10 @@
     background-color: var(--d-rest, var(--state-row, var(--color-panel-2)));
   }
   /*
-   * Rekha: ruled. The column's 1 px line-strong rule toward the middle (the left column's own is P2's, layout-left.css),
-   * named with [data-window-look] as P2's is, so it draws over Depth's none. Up next's line ruled from Back and Next,
-   * and the lines between the LIVE block's parts and LIVE's own rows' edges in line-strong: lines that were there or
-   * take no room (a box-shadow).
+   * Rekha: ruled. Toward the middle the divider's line is the one rule (ui29 R3, a28-ui-frame.spec: no column draws an
+   * edge of its own). Up next's line ruled from Back and Next, and the lines between the LIVE block's parts and LIVE's
+   * own rows' edges in line-strong: lines that were there or take no room (a box-shadow).
    */
-  :root[data-layout='rekha'][data-window-look] [data-zone='right'] {
-    box-shadow: inset 1px 0 0 var(--color-line-strong);
-  }
   :root[data-layout='rekha'] [data-testid='up-next'] {
     box-shadow: inset 0 1px 0 var(--color-line);
   }
