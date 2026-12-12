@@ -96,11 +96,13 @@ const SeeThroughUnderCorners = () => (
 /**
  * The sheet's shadow where its box is not: the panel's sheet is as tall as the window, so the tail of its shadow below
  * it is drawn in a tile of its own, with nothing of the box to keep out (another kind than a shadow beside its box).
- * Here the box sits just above a clip and only its shadow's tail is drawn, inside it.
+ * Here the box sits just above a clip and only its shadow's tail is drawn, inside it. Its box is 56 px a side: the
+ * overlay's spread is -18 px less the Layouts' grown corners (-20 in Saral, -22 in Ek), and a box no more than twice
+ * that has no shadow at all (the 40 px one had none once the corners grew: stream-panel-warm.spec.ts :107, GA28).
  */
 const ShadowTail = () => (
   <span className="relative block h-6 w-16 overflow-hidden">
-    <span className="absolute -top-10 left-2 block h-10 w-12 border-l border-line-strong bg-panel shadow-overlay" />
+    <span className="absolute -top-14 left-2 block h-14 w-14 border-l border-line-strong bg-panel shadow-overlay" />
   </span>
 );
 
