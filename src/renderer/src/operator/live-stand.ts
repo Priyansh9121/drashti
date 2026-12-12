@@ -91,6 +91,12 @@ export function wholeFitsUnderLive({
 export const WHOLE_BOX = 'data-live-whole-box';
 
 /**
+ * LIVE's block (LiveColumn.tsx: the picture, Back and Next, what plays and the levels). A box that holds it is LIVE's whole
+ * column, scrolling as LIVE gives way, which nothing scrolls unasked (tool-accordion.ts followOpenTool, a28-fix-vcs696).
+ */
+export const LIVE_BLOCK = 'data-live-block';
+
+/**
  * How much of the room under the block a part that must be seen whole (`data-live-whole`) needs, for
  * wholeFitsUnderLive: its own height and, where it scrolls in a box of its own in the room (WHOLE_BOX, the rail's
  * drawer), what stands around that box in the room, as laid out, inside the room's own edges (REST_EDGES_PX). Over the
