@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { OPENING_TIMES } from '../../src/shared/opening';
 import { OPENING_LIGHT } from '../../src/shared/opening-light';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, relaunchApp } from './helpers';
 
 /*
  * No black as Drashti starts with its opening (alpha.28, the owner's look at his alpha.28 build, 11 Dec 2026 ~18:27:
@@ -141,7 +141,9 @@ async function settleAt(win: Page): Promise<number> {
 
 /** A start of the same version after a quit on purpose, in this appearance (and still if asked), the opening asked. */
 async function startInLook(look: 'white' | 'black', still = false): Promise<{ app: ElectronApplication }> {
-  const first = await launchApp();
+  // In the look it chooses, whatever the run's own switch: CI's Black job starts every other Drashti in Black
+  // (DRASHTI_TEST_APPEARANCE), which turned White's start into Black's (rehearsal 2, 12 Dec: #4b2e17).
+  const first = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(first.app);
   await operatorReady(win);
   const chosen = await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), look);
@@ -151,7 +153,7 @@ async function startInLook(look: 'white' | 'black', still = false): Promise<{ ap
     expect(off.ok).toBe(true);
   }
   await first.app.close();
-  const again = await relaunchApp(first.userData, ASK);
+  const again = await relaunchApp(first.userData, { ...ASK, ...OWN_APPEARANCE });
   await watchOperatorWindow(again.app);
   return again;
 }
