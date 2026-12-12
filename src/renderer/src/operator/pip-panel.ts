@@ -176,6 +176,13 @@ export function thinBarWidth(doc: ProbeDocument): number {
 }
 
 /**
+ * The scrollers around a panel under LIVE that keep a bar's room while LIVE stands, whether they overflow or not
+ * (scrollbar-gutter: stable), and that scroll nothing while the whole column scrolls: LIVE's room (live-rest) and the
+ * rail's drawer (tool-drawer-scroll). LIVE's scroller (live-scroll) keeps its own either way, so it is not counted.
+ */
+export const BARS_KEPT_WHILE_STANDING = 2;
+
+/**
  * The room the panel leaves at its right while LIVE does not stand (alpha.27, pipux10, found naming the panel in
  * live-stand.ts for review11). In a short window, while LIVE stands, the rail's drawer always scrolls the panel (some 600 px in a
  * drawer of 400 at most), so its scrollbar takes `bar` from the panel's width; while the whole column scrolls instead,
@@ -186,7 +193,11 @@ export function thinBarWidth(doc: ProbeDocument): number {
  * (wholeFitsUnderLive): in a taller one it never is, so where LIVE gives way there for another reason (the notices
  * taking the room under it), the room kept would only be empty, about 11 px at the panel's right on Windows (review12's
  * E1, alpha.27).
+ * Since GA28 rehearsal 2 (a25-rail-drawer :330) LIVE's room keeps a bar's room too while LIVE stands, whether it
+ * overflows or not (live-rest, LiveColumn.tsx), as the drawer does (tool-drawer-scroll, ToolDock.tsx): so the room
+ * kept is both bars' (BARS_KEPT_WHILE_STANDING). With one only, Chat's messages were 11 px narrower while LIVE stood
+ * than while the column scrolled, on CI's Mac VM (GA28b, pip-panel.spec.ts's one-width test).
  */
 export function gutterWhileScrolling(standing: boolean, short: boolean, bar: number): number {
-  return standing || !short ? 0 : bar;
+  return standing || !short ? 0 : bar * BARS_KEPT_WHILE_STANDING;
 }
