@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
+import type {
+  AppearanceView,
+  InterfaceMotion,
+  Layout,
+  OwnAppearance,
+} from '../../../shared/appearance/appearances';
 
 /*
  * The Appearance window (Sessions 39–40): open from View › Appearance…, what it shows (every appearance, the
@@ -75,6 +80,13 @@ export async function starAppearance(id: string, on: boolean): Promise<void> {
 /** Interface motion (Session 40): Calm, Lively or Off, in every one of Drashti's own windows at once. */
 export async function chooseMotion(motion: InterfaceMotion): Promise<void> {
   const result = await window.drashti.appearance.setMotion(motion);
+  useAppearance.setState({ problem: result.ok ? null : result.message });
+  await refresh();
+}
+
+/** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, in every one of Drashti's own windows at once. */
+export async function chooseLayout(layout: Layout): Promise<void> {
+  const result = await window.drashti.appearance.setLayout(layout);
   useAppearance.setState({ problem: result.ok ? null : result.message });
   await refresh();
 }
