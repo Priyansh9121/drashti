@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { inLayout, inLayoutTitle, withEachLayout } from './layouts';
 import { columnsLaidOutFor, sizeOperatorWindow } from './window-size';

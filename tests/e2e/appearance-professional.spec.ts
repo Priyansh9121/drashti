@@ -14,6 +14,7 @@ import {
 } from './helpers';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { saralSide } from './saral-sides';
 
 const DESKS = [
   ['broadcast', 'Broadcast'],
@@ -131,8 +132,34 @@ for (const [id, name] of DESKS) {
   });
 }
 
-/** Read browser colours, including Tailwind's translucent color(srgb ...) values. */
+/** sRGB's 0–255 channels of an oklab colour (Björn Ottosson's OKLab), as the screen draws it. */
+function fromOklab(l: number, a: number, b: number): [number, number, number] {
+  const cube = (v: number) => v * v * v;
+  const lms = [
+    cube(l + 0.3963377774 * a + 0.2158037573 * b),
+    cube(l - 0.1055613458 * a - 0.0638541728 * b),
+    cube(l - 0.0894841775 * a - 1.291485548 * b),
+  ] as const;
+  const linear = [
+    4.0767416621 * lms[0] - 3.3077115913 * lms[1] + 0.2309699292 * lms[2],
+    -1.2684380046 * lms[0] + 2.6097574011 * lms[1] - 0.3413193965 * lms[2],
+    -0.0041960863 * lms[0] - 0.7034186147 * lms[1] + 1.707614701 * lms[2],
+  ];
+  const encode = (v: number) => {
+    const c = Math.min(1, Math.max(0, v));
+    return (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255;
+  };
+  return [encode(linear[0] ?? 0), encode(linear[1] ?? 0), encode(linear[2] ?? 0)];
+}
+
+/**
+ * Read browser colours, including Tailwind's translucent color(srgb ...) values and the oklab mixes Saral's side
+ * columns are drawn in (alpha.28 UI P2: Chromium writes a color-mix in oklab as oklab(...)).
+ */
 function channels(colour: string): [number, number, number, number] {
+  const o = /^oklab\(([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
+  if (o)
+    return [...fromOklab(Number(o[1]), Number(o[2]), Number(o[3])), o[4] === undefined ? 1 : Number(o[4])];
   const s = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
   if (s)
     return [
@@ -250,13 +277,17 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
+  // The side columns as Saral, the default Layout, warms them: re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's
+  // Layouts; was each its zone's panel-2 as it is).
+  const sides = {
+    left: await saralSide(win, appearance.zones.left['panel-2'], appearance.colours.next),
+    right: await saralSide(win, appearance.zones.right['panel-2'], appearance.colours.next),
+  };
   for (const column of native.columns) {
     if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
       throw new Error(`Unknown column ${column.zone}`);
     expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(
-      rgb(
-        column.zone === 'middle' ? appearance.zones.middle.panel : appearance.zones[column.zone]['panel-2'],
-      ),
+      column.zone === 'middle' ? rgb(appearance.zones.middle.panel) : sides[column.zone],
     );
     expect(column.edgeShadow, `${appearance.name}: ${column.zone} has no edge of its own`).toBe('none');
     expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
@@ -277,7 +308,7 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
           ),
           `White: the line between the ${native.columns[i]?.zone ?? ''} column and the next, on the ${column?.zone ?? ''}`,
         ).toBeGreaterThanOrEqual(3);
-  expect(native.surface).toBe(rgb(appearance.zones.right['panel-2']));
+  expect(native.surface).toBe(sides.right);
   const surface = channels(native.surface).slice(0, 3);
   expect(
     computedRatio(composite(native.ring, surface), surface),

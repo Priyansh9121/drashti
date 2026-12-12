@@ -566,8 +566,9 @@ for (const layout of layoutsAt(CI_WINDOW))
  * and July are "Jun" and "Jul"), so a September date is the widest a day's own playlist is named, about 166 px in the
  * title's font. Named as the main process names a day (simplePlaylistName), it is whole in the middle's header in Simple
  * Mode at 1024 × 645 as Simple Mode opens and in every state of the columns, as the day's own name is above. In the
- * left column it ends in "…" (the owner's QA23-STAGE8-5) as Simple Mode opens and with the playlists at their least,
- * whole only with the playlists at their most (alpha.28 UI P2, the lead's ruling B, measured 12 Dec 2026).
+ * left column, in Saral, it ends in "…" (the owner's QA23-STAGE8-5) as Simple Mode opens and with the playlists at their
+ * least, whole only with the playlists at their most; in Ek and Rekha, whose faces are narrower, whole in every state
+ * (alpha.28 UI P2, the lead's ruling B, measured 12 Dec 2026).
  */
 /** Its test, in each Layout at CI's window (below). */
 async function dayPlaylistWidest(layout: Layout): Promise<void> {
@@ -603,11 +604,14 @@ async function dayPlaylistWidest(layout: Layout): Promise<void> {
     else await laidOut(win);
     if (await dayNameStrictly(win, row, widest, `${widest}, ${state}`)) cutIn.push(state);
   }
-  // Pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B): cut, as the owner allowed, in exactly these states.
-  expect(
-    cutIn,
-    `“${widest}” cut in the left column as Simple Mode opens and with the playlists at their least`,
-  ).toEqual(['as Simple Mode opens', 'both columns at their least', 'the live column at its most']);
+  // Pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B, measured in each Layout): in Saral cut, as the owner
+  // allowed, as Simple Mode opens and with the playlists at their least; in Ek and Rekha, whose faces are narrower
+  // (P0's --font-sans), whole in every state.
+  expect(cutIn, `“${widest}” cut in the left column exactly where it is measured to be`).toEqual(
+    layout === 'saral'
+      ? ['as Simple Mode opens', 'both columns at their least', 'the live column at its most']
+      : [],
+  );
   await app.close();
 }
 

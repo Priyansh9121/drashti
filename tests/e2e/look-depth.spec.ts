@@ -13,6 +13,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { saralSide } from './saral-sides';
 
 /*
  * Palette-preserving Depth: every appearance uses square-clipped inner rooms and a static under-content corner ring.
@@ -153,11 +154,20 @@ function drawnNow(win: Page) {
   });
 }
 
+/**
+ * The side columns in Depth as Saral, the default Layout, warms them (saralSide): re-pinned 12 Dec 2026 (alpha.28 UI P2,
+ * with P0's Layouts; was each its zone's panel-2 as it is).
+ */
+const sidesOf = async (win: Page, a: Appearance) => ({
+  left: await saralSide(win, a.zones.left['panel-2'], a.colours.next),
+  right: await saralSide(win, a.zones.right['panel-2'], a.colours.next),
+});
+
 /** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
-const depthOf = (a: Appearance, ground: string) => {
+const depthOf = (a: Appearance, ground: string, sides: { left: string; right: string }) => {
   // alpha.28 UI (Direction A, ui29 R3): full-bleed square columns, no ring (::before content: none), no inset.
-  const panel = (bg: string) => [
-    rgb(bg),
+  const panel = (colour: string) => [
+    colour,
     '0px',
     '0px',
     CLEAR,
@@ -176,9 +186,9 @@ const depthOf = (a: Appearance, ground: string) => {
     header: [rgb(a.decoration.header), rgb(a.colours.line)],
     bar: [rgb(a.zones.bar.panel), rgb(a.zones.bar.line)],
     footer: [ground, goldLine(a)],
-    left: panel(a.zones.left['panel-2']),
-    middle: panel(a.zones.middle.panel),
-    right: panel(a.zones.right['panel-2']),
+    left: panel(sides.left),
+    middle: panel(rgb(a.zones.middle.panel)),
+    right: panel(sides.right),
     // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
     splitter: rgb(a.colours.field),
     // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
@@ -537,7 +547,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
         pro.ground,
         'White stays exactly its light cream (alpha.28, the owner: “this is tooo white”)',
       ).toBe('rgb(243, 238, 227)');
-    expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground));
+    expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground, await sidesOf(win, a)));
     // That style is each section's own: live-rest > div > * is every section under LIVE, with no box round them (the
     // review of s60-rows-ui2, M1: with one, the set above still matched, on one element; alpha.27 U6).
     expect(
@@ -654,7 +664,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   const simple = await drawnNow(win);
   expect(simple.ground, 'Simple Mode: native ground').toBe(rgb(BLACK.colours.ink));
   expect(simple.popDirect, 'Simple Mode: popup remains the direct last child').toBe(true);
-  const black = depthOf(BLACK, simple.ground);
+  const black = depthOf(BLACK, simple.ground, await sidesOf(win, BLACK));
   expect(simple, 'Simple Mode').toMatchObject({
     look: 'depth',
     header: black.header,
@@ -706,7 +716,9 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
   const named = await drawnNow(win);
   expect(named.ground, 'named Black: native ground').toBe(rgb(BLACK.colours.ink));
-  expect(named, 'named Black: native palette and full Depth structure').toEqual(depthOf(BLACK, named.ground));
+  expect(named, 'named Black: native palette and full Depth structure').toEqual(
+    depthOf(BLACK, named.ground, await sidesOf(win, BLACK)),
+  );
   expect(await overCorners(win), 'named Black: protected corners').toEqual([]);
   const namedEdges = await liveEdges(win);
   expect(

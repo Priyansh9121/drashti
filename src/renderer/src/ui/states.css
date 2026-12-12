@@ -34,16 +34,17 @@
 [data-motion='empty'] {
   animation-duration: var(--dur-panel);
 }
-:root:not([data-interface-motion='lively'][data-chip='yes']) [data-motion='empty'] {
+/* Keyed on <html>'s motion attribute itself, so it never matches in a leaving copy (its host has none). */
+:root[data-interface-motion]:not([data-interface-motion='lively'][data-chip='yes']) [data-motion='empty'] {
   animation-name: fade-in;
 }
 
 /*
- * While the window opens (until data-opened, ui/motion.ts), an empty place's way on (New playlist, Import files…)
- * changes its colours at once: the look landing as the window's first data comes would fade them, and the window opens
- * settled, nothing in its first data moving (Session 26g; motion.spec's opening). Its hover fade comes with the
- * window's opening. Unlayered, over the button's own transition (a utility).
+ * An empty place's way on (New playlist, Import files…) changes its colours at once, like a show control: an empty
+ * place often comes with the window's first data, and the window opens settled, nothing in it moving (Session 26g;
+ * motion.spec's opening), whenever the window says it has opened. Unlayered, over the button's own colour fade (a
+ * utility); the Sutra's press sink and Lively's lift keep their own, more specific rules (ui/motion.css, app.css).
  */
-:root:not([data-opened]) [data-empty-action] * {
+[data-empty-action] * {
   transition: none;
 }
