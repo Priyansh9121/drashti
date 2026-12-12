@@ -253,6 +253,9 @@ export function Tooltip({
     <span
       ref={anchor}
       className={className ?? (fill ? 'flex min-w-0 flex-1' : 'inline-flex')}
+      // The words the pointer is shown, for the fit sweep (tests/e2e/fit-sweep.ts): words cut with "…" in its element
+      // are read whole here, in place of a title (alpha.28 UI pass, review #9). Plain words only; nothing is drawn.
+      data-tip-words={pointer && typeof content === 'string' ? content : undefined}
       onPointerEnter={
         pointer
           ? (e) => {

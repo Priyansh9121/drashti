@@ -162,7 +162,13 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
     // Its words, whole.
     if (!el.matches('input, textarea, select') && el.clientWidth > 0) {
       const ellipsis = cs.textOverflow === 'ellipsis';
-      const onHover = (el.closest('[title]')?.getAttribute('title') ?? '').trim() !== '';
+      // Shown whole on hover: in its title, or in the window's own tooltip round it, whose words hold all of its own
+      // (ui/Tooltip.tsx's data-tip-words: the status bar's items gave their titles up for it, alpha.28 UI pass, P1).
+      const own = el.textContent.replace(/\s+/gu, ' ').trim();
+      const tip = el.closest('[data-tip-words]')?.getAttribute('data-tip-words') ?? '';
+      const onHover =
+        (el.closest('[title]')?.getAttribute('title') ?? '').trim() !== '' ||
+        (own !== '' && tip.replace(/\s+/gu, ' ').includes(own));
       if (el.scrollWidth > el.clientWidth + 1 && !(ellipsis && onHover))
         say(
           `${label(el)}: its words do not fit (${String(el.scrollWidth)} > ${String(el.clientWidth)} px)${ellipsis ? ', cut with “…” and not shown whole on hover' : ''}`,
