@@ -399,8 +399,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 // None open (Session 56: its open one deleted, or the last one): empty, never a stale one.
                 <CentredPlace data-testid="no-playlist-open">
                   <EmptyState icon={ListMusic} title="No playlist open">
-                    Open one on the left, or make one with New there. Files dropped here ask for a new
-                    playlist or folder to go into; a folder dropped becomes a smart playlist.
+                    Open one on the left, or drop files here to start one.
                   </EmptyState>
                 </CentredPlace>
               )}

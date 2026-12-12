@@ -109,7 +109,8 @@ test('search finds titles and slide text in English, Gujarati, Hindi and transli
 
   // Legacy-font text is not searched, and the results say so.
   await search.fill('rkk');
-  await expect(results).toContainText('Nothing found');
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, E8, was "Nothing found"): the empty result names what was looked for.
+  await expect(results).toContainText('Nothing has “rkk”');
   const legacy = results.getByTestId('search-legacy');
   await expect(legacy).toContainText('1 presentation has slide text in a legacy Gujarati or Hindi font');
   await legacy.getByRole('button', { name: 'Show them' }).click();

@@ -68,6 +68,8 @@ interface Seen {
   scrolls: boolean;
   rem: number;
   controls: { label: string; rect: Rect; hit: boolean }[];
+  /** The chosen row's backing under its Rename and Delete (alpha.28 UI P2), while it can be seen. */
+  backing: Rect | null;
 }
 
 async function makeRows(win: Page): Promise<Ids> {
@@ -189,6 +191,10 @@ const seen = (win: Page, id: string): Promise<Seen> =>
       scrolls: list.scrollHeight > list.clientHeight + 1,
       rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
       controls,
+      backing: (() => {
+        const under = item.querySelector<HTMLElement>('[data-row-backing]');
+        return under && shown(under) ? box(under) : null;
+      })(),
     };
   }, id);
 
@@ -196,7 +202,12 @@ const over = (a: Rect, b: Rect) =>
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
   Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
-function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: string): void {
+/**
+ * `rest`: the chosen row with the pointer away, given for one whose Rename and Delete lie over its end while they show
+ * (alpha.28 UI P2, the lead's D1 ruling: every chosen row but a Repeat Slides one, whose buttons have a room of their
+ * own).
+ */
+function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: string, rest?: Seen): void {
   const at = `${where}, ${kind.what}, ${state}`;
   // A Repeat Slides row's name, always in sight (the owner's ruling: Repeat rows only).
   if (kind.start) {
@@ -212,12 +223,25 @@ function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: strin
       `${at}: its Start is shown`,
     ).toBe(true);
   for (const c of s.controls) {
-    expect(over(s.name, c.rect), `${at}: “${c.label}” lies over its name`).toBe(false);
-    if (s.count) expect(over(s.count, c.rect), `${at}: “${c.label}” lies over its count`).toBe(false);
+    // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was never over its name or count, the chosen row's
+    // padding taking their room so its name moved): the chosen row's Rename and Delete, while they show, lie over its
+    // end on its backing, its name and count where they were at rest (below); ⋯, Start and every other row's never.
+    if (rest && /^(?:Rename|Delete) /u.test(c.label))
+      expect(s.backing !== null && over(s.backing, c.rect), `${at}: “${c.label}” on the row’s backing`).toBe(
+        true,
+      );
+    else {
+      expect(over(s.name, c.rect), `${at}: “${c.label}” lies over its name`).toBe(false);
+      if (s.count) expect(over(s.count, c.rect), `${at}: “${c.label}” lies over its count`).toBe(false);
+    }
     expect(c.rect.right, `${at}: “${c.label}” inside the column`).toBeLessThanOrEqual(s.column.right + 0.5);
     expect(c.rect.top, `${at}: “${c.label}” inside its row`).toBeGreaterThanOrEqual(s.row.top - 0.5);
     expect(c.rect.bottom, `${at}: “${c.label}” inside its row`).toBeLessThanOrEqual(s.row.bottom + 0.5);
     expect(c.hit, `${at}: “${c.label}” takes the pointer`).toBe(true);
+  }
+  if (rest) {
+    expect(s.name, `${at}: its name where it was with the pointer away`).toEqual(rest.name);
+    expect(s.count, `${at}: its count where it was with the pointer away`).toEqual(rest.count);
   }
 }
 
@@ -264,12 +288,13 @@ async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promi
       chosen.controls.map((c) => c.label.split(' ')[0]),
       `${where}, ${kind.what}, chosen, the pointer away: Rename and Delete not seen${kind.start ? ', Start seen' : ''}`,
     ).toEqual(kind.start ? ['Start'] : []);
-    // Under the pointer: Rename, Delete and the mouse's ⋯, none over its name or count (check). The pointer on its
+    // Under the pointer: Rename, Delete and the mouse's ⋯; Rename and Delete on the backing over its end, a Repeat
+    // Slides row's beside its name, ⋯ over neither its name nor its count (check). The pointer on its
     // name's first letters: at rest, in a narrow column, the middle of the name lies where Rename and Delete come, and
     // there, see-through, they take the pointer (a11y-display's reach), showing as it comes over the row.
     await name.hover({ position: { x: 4, y: 4 } });
     const hovered = await seen(win, id);
-    check(hovered, where, kind, 'under the pointer');
+    check(hovered, where, kind, 'under the pointer', kind.start ? undefined : chosen);
     expect(
       hovered.controls.map((c) => c.label.split(' ')[0]),
       `${where}, ${kind.what}, chosen, under the pointer: Rename, Delete and ⋯ shown`,

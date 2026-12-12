@@ -4,6 +4,8 @@ import { useElementSize } from '../render/useElementSize';
 import { usePersistentState } from '../ui/persist';
 import { COLUMN_SPLITTER_SPACE, Splitter } from '../ui/Splitter';
 import { popPlaceRef } from './pop-place';
+import './layout-left.css';
+import '../ui/row-drop.css';
 
 /*
  * The operator window's columns (Session 26a): the playlists on the left (Session 44: the whole column, the

@@ -8,6 +8,7 @@ import { SPACE_PILL } from '../operator/space-pill';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
 import { cx } from '../ui/cx';
+import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
 import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { EmptyState, Loading } from '../ui/States';
@@ -93,7 +94,13 @@ export function SabhaFlowButton() {
       data-dragging={dragging ? 'true' : undefined}
       aria-expanded={false}
       aria-controls="sabha-flow-space"
-      className={cx('min-w-max flex-1 justify-start', SPACE_PILL, dragging && 'ring-2 ring-heading')}
+      // A target of its own, as a row is: the one row drop (ui/row-drop.css: warmed by colour, a field line drawn out
+      // from its centre; alpha.28 UI P2, left audit B4; a heading ring before).
+      className={cx(
+        'min-w-max flex-1 justify-start',
+        SPACE_PILL,
+        dragging && 'list-row-drop bg-[var(--d-hover,var(--color-panel-2))]',
+      )}
       onClick={() => {
         setFlowPanelOpen(true);
       }}
@@ -110,8 +117,9 @@ export function SabhaFlowButton() {
         e.stopPropagation();
         setDragging(true);
       }}
-      onDragLeave={() => {
-        setDragging(false);
+      // Only on leaving the pill itself, not its icon or words (alpha.28 UI P2, left audit C4).
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={(e) => {
         setDragging(false);
@@ -171,7 +179,8 @@ function OpenFlowSpace() {
       id="sabha-flow-space"
       aria-labelledby={titleId}
       // Over the playlists, folders and wallpapers, in the left column, exactly where the library opens.
-      className="absolute inset-0 z-30 flex min-h-0 flex-col border-y border-line-strong bg-panel"
+      // One seam at each edge (alpha.28 UI P2, left audit A8): its heading's own line under it, no rule of its own.
+      className="absolute inset-0 z-30 flex min-h-0 flex-col bg-panel"
       data-testid="sabha-flow"
       // Only a drag holding a PDF, in Pro Mode, is the space's: anything else goes by, untouched, to the window's
       // import of files dropped anywhere on it (bughunt S2-1).
@@ -209,10 +218,9 @@ function OpenFlowSpace() {
       }}
     >
       {dragging && (
-        <div
-          data-testid="flow-drop-overlay"
-          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-heading bg-panel p-3 text-center text-sm text-fg"
-        >
+        // The column's one drop language (alpha.28 UI P2, left audit B4), on the space's 30 px line.
+        <div data-testid="flow-drop-overlay" className={cx('absolute inset-1.5 z-10', DROP_COVER, DROP_AREA)}>
+          <FileText size={28} aria-hidden="true" className="text-muted" />
           Drop the PDF to use it as the running order
         </div>
       )}
@@ -229,9 +237,10 @@ function OpenFlowSpace() {
           </p>
         </ConfirmDialog>
       )}
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-1.5" data-strip="">
-        <ListOrdered size={16} aria-hidden="true" className="shrink-0 text-muted" />
-        <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-bold text-heading">
+      {/* One heading height, gap and icon size in the column (alpha.28 UI P2, left audit A6, A7); its 30 px line kept. */}
+      <header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-line px-1.5" data-strip="">
+        <ListOrdered size={15} aria-hidden="true" className="shrink-0 text-muted" />
+        <h2 id={titleId} className="min-w-0 flex-1 truncate font-display text-sm font-bold text-heading">
           Sabha flow
         </h2>
         {help.button}
@@ -318,9 +327,13 @@ function FlowBody() {
               ) : undefined
             }
           >
+            {/* One sentence, then who sees it, quieter (left audit E3, welcome audit E16). */}
             {setup
-              ? 'Choose the sabha’s running order as a PDF: Drashti reads its numbered items and shows them here, with Now and Next up. Only this window and a paired phone show it, never the screens.'
+              ? 'Choose the sabha’s running order as a PDF: Drashti shows Now and Next from it.'
               : 'The sabha’s running order is chosen in Pro Mode, with Choose PDF… in its Sabha flow.'}
+            <span className="mt-1 block">
+              Only this window and a paired phone show it, never the screens.
+            </span>
           </EmptyState>
           {choosing && <Loading label="Reading the PDF…" immediate />}
         </div>

@@ -159,7 +159,9 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
  * its drawn parts have above them than below them inside its padding (none where its box fits them, and none where its
  * box is taller and centres them), and where they sit in the box it is in (as for drawnIn). Their unlit lamp, drawn
  * 212/544 of its size down its box, was measured by its strokes; since 11 Dec 2026 (the owner, of that diya: "Both of
- * those") each shows its own icon, measured by its box, as an icon is drawn on its grid (its margin on every side).
+ * those") each shows its own icon, measured by its box, as an icon is drawn on its grid (its margin on every side);
+ * since 12 Dec 2026 (alpha.28 UI P2, welcome audit E0a/E0c) its icon sits on a tile, the top of what is drawn, and its
+ * title is a heading (re-pinned exactly: the tile for the icon, the heading for its words).
  */
 const lampPlaces = (win: Page) =>
   win.evaluate(() =>
@@ -176,10 +178,10 @@ const lampPlaces = (win: Page) =>
         const cs = getComputedStyle(empty);
         let lampTop = Infinity;
         let inkBottom = -Infinity;
-        for (const el of empty.querySelectorAll(':scope > svg, p, div')) {
+        for (const el of empty.querySelectorAll(':scope > [data-empty-tile], p, div')) {
           const r = el.getBoundingClientRect();
           if (r.width < 1 && r.height < 1) continue;
-          if (el instanceof SVGSVGElement) lampTop = Math.min(lampTop, r.top);
+          if (el.hasAttribute('data-empty-tile')) lampTop = Math.min(lampTop, r.top);
           else inkBottom = Math.max(inkBottom, r.bottom);
         }
         const place = empty.parentElement;
@@ -188,7 +190,7 @@ const lampPlaces = (win: Page) =>
         const top = Math.max(p.top, 0);
         const bottom = Math.min(p.bottom, window.innerHeight);
         return {
-          title: empty.querySelector('p')?.textContent,
+          title: empty.querySelector('[data-empty-title]')?.textContent,
           uneven:
             lampTop -
             (e.top + Number.parseFloat(cs.paddingTop)) -

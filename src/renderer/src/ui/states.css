@@ -1,0 +1,50 @@
+/*
+ * The empty places in the three Layouts (alpha.28 UI P2; the owner, 12 Dec 2026: "all different layouts put in
+ * drashti"; ART-DIRECTION.md §4). ui/empty-tile.ts draws Saral's tile, the default; Ek and Rekha re-draw only the tile
+ * here. The title is a sentence-case heading in the Layout's title face (font-display; ruling 16:0x). Colours are the
+ * look's own tokens, mixed, never fixed, so all 84 looks take them. The arrival's length and Calm's fade are below.
+ * Imported by ui/States.tsx: empty places are in every window, not only the operator's left column.
+ */
+@media (forced-colors: none) {
+  /* Ek: open and friendly. A larger tile, its warm fill stronger. */
+  :root[data-layout='ek'] [data-empty-tile] {
+    width: 3rem;
+    height: 3rem;
+    background-color: var(--d-hover-strong, var(--color-panel-2));
+  }
+  :root[data-layout='ek'] [data-empty=''] > [data-empty-tile] {
+    width: 4rem;
+    height: 4rem;
+  }
+
+  /* Rekha: crisp and precise. A square tile drawn by its 1 px rule alone, no fill. */
+  :root[data-layout='rekha'] [data-empty-tile] {
+    border-color: var(--color-line-strong);
+    border-radius: 0;
+    background-color: transparent;
+  }
+}
+
+/*
+ * An empty place's arrival (welcome audit E0e; P0's contract v1.3 gives it to P2): as long as a side sheet's
+ * (--dur-panel, 240 ms), never --dur-empty's 520 ms, so a place that empties settles while the eye is still on it; and
+ * in Calm (every Interface motion but Lively with its graphics chip) a fade only, with no rise. Lively keeps its rise.
+ * Unlayered, over app.css's own rule (its components layer); Off and reduced motion stop it all there as before.
+ */
+[data-motion='empty'] {
+  animation-duration: var(--dur-panel);
+}
+/* Keyed on <html>'s motion attribute itself, so it never matches in a leaving copy (its host has none). */
+:root[data-interface-motion]:not([data-interface-motion='lively'][data-chip='yes']) [data-motion='empty'] {
+  animation-name: fade-in;
+}
+
+/*
+ * An empty place's way on (New playlist, Import files…) changes its colours at once, like a show control: an empty
+ * place often comes with the window's first data, and the window opens settled, nothing in it moving (Session 26g;
+ * motion.spec's opening), whenever the window says it has opened. Unlayered, over the button's own colour fade (a
+ * utility); the Sutra's press sink and Lively's lift keep their own, more specific rules (ui/motion.css, app.css).
+ */
+[data-empty-action] * {
+  transition: none;
+}

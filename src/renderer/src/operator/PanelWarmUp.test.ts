@@ -226,8 +226,10 @@ describe('structural warm-up draws native operator pixels instead of scaled slid
 it('warms the empty playlist’s native dashed rounded border and its icon, no lamp, before its first selection', () => {
   const html = renderToStaticMarkup(createElement(StructuralWarmUp));
   expect(html).toContain('border-dashed');
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, was the icon straight inside the dashed edge, placed by its own classes): the
+  // icon on the empty places' tile, as every empty place draws it now, the tile placed, the icon with no class of its own.
   expect(html).toMatch(
-    /border-dashed[^"]*"><svg [^>]*width="20" height="20"[^>]*stroke-width="1\.5"[^>]*class="lucide lucide-list-plus /,
+    /border-dashed[^"]*"><span aria-hidden="true" data-empty-tile="" class="[^"]*\bempty-tile\b[^"]*"><svg [^>]*width="20" height="20"[^>]*stroke-width="1\.5"[^>]*class="lucide lucide-list-plus"/,
   );
   expect(html).not.toContain('viewBox="240 470 544 410"');
   expect(html).not.toContain('lamp-wisp');

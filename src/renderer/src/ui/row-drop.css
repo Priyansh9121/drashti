@@ -1,0 +1,27 @@
+/*
+ * A row that takes a drop (alpha.28 UI P2; ART-DIRECTION.md §4: "the five become one"): warmed by colour only
+ * (rowClass's list-row-drop), with a 2 px field line along its foot, drawn out from its centre over --dur-hover. A
+ * transform only, and Off and reduced motion stop it (styles/app.css), so there it is simply there. Not in a contrast
+ * theme: list-row-forced-colors.css frames the row in the system's Highlight instead.
+ */
+@media (forced-colors: none) {
+  .list-row-drop {
+    position: relative;
+  }
+  .list-row-drop::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0.5rem;
+    bottom: 0;
+    height: 2px;
+    border-radius: 1px;
+    background-color: var(--color-field);
+    pointer-events: none;
+    animation: row-drop-line var(--dur-hover) var(--ease-out);
+  }
+}
+@keyframes row-drop-line {
+  from {
+    transform: scaleX(0);
+  }
+}

@@ -194,7 +194,10 @@ export function MessagesPanel() {
       </ul>
       {templates?.length === 0 && (
         <EmptyState icon={MessageSquare} title="No messages yet" compact>
-          {operateOnly ? 'Messages are made in Pro Mode.' : <>For example: Car {'{plate}'} please move.</>}
+          {/* Its way on is New message, in the panel's own heading (welcome audit E9): never a second. */}
+          {operateOnly
+            ? 'Messages are made in Pro Mode.'
+            : 'Messages go on the screens over everything, for example “Car 12 please move”.'}
         </EmptyState>
       )}
     </>

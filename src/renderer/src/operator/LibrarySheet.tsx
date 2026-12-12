@@ -10,6 +10,7 @@ import { useDragging } from '../playlists/drag';
 import { SabhaFlowButton } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
 import { cx } from '../ui/cx';
+import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
 import { useSheetMotion } from '../ui/structure-motion';
 import { SPACE_PILL } from './space-pill';
 import { PresentationList } from './PresentationList';
@@ -143,7 +144,8 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
       // Library button above or the notices below.
       data-aside={aside ? 'true' : undefined}
       className={cx(
-        'absolute inset-0 z-30 flex min-h-0 flex-col border-y border-line-strong bg-panel',
+        // One seam at each edge (alpha.28 UI P2, left audit A8): its heading's own line under it, no rule of its own.
+        'absolute inset-0 z-30 flex min-h-0 flex-col bg-panel',
         aside && 'pointer-events-none invisible',
       )}
       onDragEnter={onDragEnter}
@@ -157,9 +159,14 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
         closeLibrary();
       }}
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3" data-strip="">
-        <BookOpen size={16} aria-hidden="true" className="shrink-0 text-muted" />
-        <h2 id="library-sheet-title" className="min-w-0 flex-1 truncate text-sm font-bold text-heading">
+      {/* On the column's lines (alpha.28 UI P2, left audit A1, A6, A7): its icon on the headings' icon line (40 px in),
+          Close ending where New and Import… end (32), one heading height (h-10), gap and icon size. */}
+      <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-line pr-2 pl-4" data-strip="">
+        <BookOpen size={15} aria-hidden="true" className="shrink-0 text-muted" />
+        <h2
+          id="library-sheet-title"
+          className="min-w-0 flex-1 truncate font-display text-sm font-bold text-heading"
+        >
           Library
         </h2>
         <KirtanBundleButton />
@@ -179,11 +186,9 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
         </Notice>
       )}
       {dropping && (
-        <div
-          data-testid="drop-overlay"
-          className="pointer-events-none absolute inset-2 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-accent bg-ink/90 p-4 text-center text-sm font-medium"
-        >
-          <Upload size={28} aria-hidden="true" className="text-accent" />
+        // The column's one drop language (alpha.28 UI P2, left audit B4), on the rows' edges (8 px in).
+        <div data-testid="drop-overlay" className={cx('absolute inset-2', DROP_COVER, DROP_AREA)}>
+          <Upload size={28} aria-hidden="true" className="text-muted" />
           Drop lyrics, presentations or media to import them
         </div>
       )}

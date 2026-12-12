@@ -9,7 +9,7 @@ import { Search } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { Notice } from '../ui/Notice';
 import { EmptyState } from '../ui/States';
-import { plural } from '../ui/text';
+import { nothingHas, plural } from '../ui/text';
 import { textLang } from '../render/lang';
 
 /** A line with the words the operator typed marked, as it is written (accents and all). */
@@ -86,7 +86,7 @@ export function SearchResults() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" data-testid="search-results" aria-live="polite">
       {result && hits.length === 0 && (
-        <EmptyState icon={Search} title="Nothing found" compact>
+        <EmptyState icon={Search} title={nothingHas(query)} compact>
           Try fewer letters, or another word from the kirtan.
         </EmptyState>
       )}

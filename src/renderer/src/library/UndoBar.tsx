@@ -115,7 +115,8 @@ function UndoLine({ text, timed, platform }: { text: string | null; timed: boole
       data-testid="undo-removal"
       // Its words whole, Undo under them in a narrow column (alpha.21: the owner's column at its least cut "Deleted
       // folder" short).
-      className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-line bg-panel-2 px-3 py-2 text-xs"
+      // Its words and Undo on the column's edges, 32 px from each (alpha.28 UI P2, left audit A3).
+      className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-line bg-panel-2 px-2 py-2 text-xs"
       onPointerEnter={() => {
         setPointed(true);
       }}
