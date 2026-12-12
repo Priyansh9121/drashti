@@ -22,6 +22,23 @@ import { useToolDisclosure, useToolFoldOwner } from './tool-disclosure';
  * tests/e2e/live-sections.spec.ts reads Chromium's own tree.
  */
 
+/**
+ * A panel's heading and a section title, one class for both (alpha.28 UI pass, ui29 audit TL3: Audio's group heading was
+ * bigger and darker than every other tool's). Every one also carries `data-section-title`, the hook each Layout styles
+ * (data-layout; audit X3): the tools' headings are h2, the columns' h3 and Appearance's h4, so no tag can name them all.
+ */
+export const PANEL_HEADING = 'text-2xs font-bold tracking-wider text-heading uppercase';
+
+/**
+ * The open tool's own header in the drawer (alpha.28 UI pass, ui29 audit TL1): its button in the Tools grid already says
+ * its name, with the gold bar, so the header is an action strip: the fold button as its chevron alone (its name kept for a
+ * screen reader), then its ? and actions at the end, on one line (TL2: nothing wraps under a title).
+ */
+const TOOL_STRIP = 'flex min-h-8 shrink-0 items-center gap-1 py-0.5 pr-3 pl-2';
+/** The strip's fold button: the chevron, 24 px square at least (WCAG 2.5.8), answering the pointer as a ghost button. */
+const STRIP_TOGGLE =
+  'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 tracking-wider text-muted uppercase transition-colors hover:bg-(--d-hover) hover:text-fg';
+
 /** A small heading over a part of a panel, in the appearance's heading colour (Session 42). */
 export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -216,20 +233,29 @@ export function Panel({
   }, [asks, openAsked, setOpen, disclosure]);
   const expanded = disclosure ? disclosure.open : open;
   const shown = disclosure ? prepared : !collapsible || open;
+  // In the drawer (a tool's own panel), the header is an action strip: its name is the open button's above (TL1).
+  const strip = disclosure !== null && collapsible;
   // The ?'s room held with Help off, so its heading never wraps differently as Help comes and goes (help/WhatIsThis).
   const help = useWhatIsThis(topic ?? null, { keepRoom: true, active: disclosure ? shown : true });
   // Named in the heading's own words, never its capitals; a badge's words after them (lead 2's item 38).
   const badged = badge !== undefined && badge !== null && badge !== false && badge !== '';
   const named = collapsible ? `${id}-toggle` : `${id}-title`;
-  const heading = (
+  const badgeShown = badged && (
+    <span id={`${id}-badge`} className="flex shrink-0 items-center">
+      {badge}
+    </span>
+  );
+  const heading = strip ? (
+    // Its name for a screen reader alone; a badge still seen (Chat's new messages, Picture in Picture's On).
+    <>
+      <span className="sr-only">{title}</span>
+      {badgeShown}
+    </>
+  ) : (
     <span className="flex min-w-0 items-center gap-1.5">
       {IconShape && <IconShape size={14} aria-hidden="true" className="shrink-0 text-heading" />}
       <span className="truncate">{title}</span>
-      {badged && (
-        <span id={`${id}-badge`} className="flex shrink-0 items-center">
-          {badge}
-        </span>
-      )}
+      {badgeShown}
     </span>
   );
   return (
@@ -241,18 +267,20 @@ export function Panel({
     >
       {/* A title strip (Session 44: the appearance's, data-strip), but not a panel's set in under a group's. */}
       <header
-        className={cx(
-          'flex min-h-9 shrink-0 flex-wrap items-center gap-1 py-1 pr-3',
-          nested ? 'pl-6' : 'pl-3',
-        )}
+        className={
+          strip
+            ? TOOL_STRIP
+            : cx('flex min-h-9 shrink-0 flex-wrap items-center gap-1 py-1 pr-3', nested ? 'pl-6' : 'pl-3')
+        }
         data-strip={nested ? undefined : ''}
+        data-tool-strip={strip ? '' : undefined}
       >
         <Heading
           level={nested ? 3 : 2}
           id={`${id}-title`}
           label={collapsible ? undefined : title}
           labelledBy={!collapsible && badged ? `${named} ${id}-badge` : undefined}
-          className="min-w-0 flex-1 basis-40 text-2xs font-bold tracking-wider text-heading uppercase"
+          className={cx(strip ? 'mr-auto min-w-0' : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
         >
           {collapsible ? (
             <button
@@ -276,7 +304,11 @@ export function Panel({
                 else setOpen(!expanded);
               }}
               // 24 px tall at least (WCAG 2.5.8): What is this? sits beside it.
-              className="-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg"
+              className={
+                strip
+                  ? STRIP_TOGGLE
+                  : '-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg'
+              }
             >
               {/* It turns as the section folds and unfolds (ui/motion.css). */}
               <FoldChevron open={expanded} turning={turnedTo === expanded} />
@@ -287,7 +319,9 @@ export function Panel({
           )}
         </Heading>
         {help.button}
-        {shown && actions && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}
+        {shown && actions && (
+          <div className={cx(!strip && 'ml-auto', 'flex shrink-0 items-center gap-1')}>{actions}</div>
+        )}
       </header>
       {shown && (
         <div
@@ -341,11 +375,11 @@ function Heading({
   children: ReactNode;
 }) {
   return level === 2 ? (
-    <h2 id={id} aria-label={label} aria-labelledby={labelledBy} className={className}>
+    <h2 id={id} aria-label={label} aria-labelledby={labelledBy} data-section-title="" className={className}>
       {children}
     </h2>
   ) : (
-    <h3 id={id} aria-label={label} aria-labelledby={labelledBy} className={className}>
+    <h3 id={id} aria-label={label} aria-labelledby={labelledBy} data-section-title="" className={className}>
       {children}
     </h3>
   );
@@ -413,13 +447,20 @@ export function PanelGroup({
   );
   const expanded = disclosure ? disclosure.open : open;
   const shown = disclosure ? prepared : open;
+  // In the drawer (Audio, a tool), the header is an action strip, as a panel's (TL1).
+  const strip = disclosure !== null;
   const help = useWhatIsThis(topic ?? null, { keepRoom: true, active: disclosure ? shown : true });
   return (
     <section ref={bindSection} aria-labelledby={`${id}-title`} className="flex min-h-0 flex-col" {...data}>
-      <header className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 px-3 py-1" data-strip="">
+      <header
+        className={strip ? TOOL_STRIP : 'flex min-h-9 shrink-0 flex-wrap items-center gap-1 px-3 py-1'}
+        data-strip=""
+        data-tool-strip={strip ? '' : undefined}
+      >
         <h2
           id={`${id}-title`}
-          className="min-w-0 flex-1 basis-40 text-xs font-bold tracking-wider text-fg uppercase"
+          data-section-title=""
+          className={cx(strip ? 'mr-auto min-w-0' : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
         >
           <button
             type="button"
@@ -439,13 +480,22 @@ export function PanelGroup({
               if (disclosure && registration) disclosure.requestOpen(!expanded, 'header', registration);
               else setOpen(!expanded);
             }}
-            className="-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-accent"
+            className={
+              strip
+                ? STRIP_TOGGLE
+                : '-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg'
+            }
           >
             <FoldChevron open={expanded} turning={turnedTo === expanded} />
-            <span className="flex min-w-0 items-center gap-1.5">
-              {IconShape && <IconShape size={14} aria-hidden="true" className="shrink-0 text-muted" />}
-              <span className="truncate">{title}</span>
-            </span>
+            {strip ? (
+              // Its name for a screen reader alone: the open button above says it (TL1).
+              <span className="sr-only">{title}</span>
+            ) : (
+              <span className="flex min-w-0 items-center gap-1.5">
+                {IconShape && <IconShape size={14} aria-hidden="true" className="shrink-0 text-heading" />}
+                <span className="truncate">{title}</span>
+              </span>
+            )}
           </button>
         </h2>
         {help.button}

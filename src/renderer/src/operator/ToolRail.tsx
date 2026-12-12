@@ -162,7 +162,9 @@ export function ToolRail({
                     aria-hidden="true"
                     data-tool-open-bar=""
                     // In the brand's gold (alpha.28, P12 Signature 3: brand.ts), the look's accent where no gold holds.
-                    className={`pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
+                    // In from each side by the button's own corner (ui29 audit TL4), so its ends clear the curve in every
+                    // look and Layout (Parijat's and Ek's rounder corners), never 4 px into a 6–12 px corner.
+                    className={`pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
                   />
                 )}
               </Button>

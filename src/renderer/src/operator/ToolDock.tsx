@@ -19,6 +19,8 @@ import { toolDockStore } from './tool-dock-store';
 import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
 import { followOpenTool, revealOpenTool, revealWholePart, TOOL_PANEL_ROW } from './tool-accordion';
+// Each Layout's drawing of the tools (alpha.28, ui29 P5): Saral, Ek and Rekha, never their boxes.
+import '../tools/layout-tools.css';
 
 type NavigationListener = (reason: ToolNavigationBoundary) => void;
 

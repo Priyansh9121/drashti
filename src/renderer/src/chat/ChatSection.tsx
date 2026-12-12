@@ -1,6 +1,7 @@
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Badge } from '../ui/Badge';
+import { TOOL_ROW } from '../operator/tool-row';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -149,14 +150,16 @@ export function ChatPeople({
             {members.map((m) => (
               <li
                 key={m.id}
-                className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-2 py-1"
+                // A tool's row (ui/cards.ts) that answers the pointer as every list's row does (d-row, P0's).
+                className={cx(TOOL_ROW, 'd-row flex items-center gap-2 px-2 py-1')}
                 data-testid="chat-person"
               >
                 <span className="min-w-0 flex-1">
                   <span
                     className={cx(
                       'block text-sm break-words [overflow-wrap:anywhere]',
-                      m.named ? 'text-fg' : 'text-muted italic',
+                      // Without a name, muted, never italic: names may be Gujarati or Hindi (ui29 audit TL9).
+                      m.named ? 'text-fg' : 'text-muted',
                     )}
                   >
                     {listedName(m)}

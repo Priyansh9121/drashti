@@ -1,0 +1,73 @@
+/*
+ * The tools under LIVE in each Layout (alpha.28, ui29 package P5; reports/ui29/build/ART-DIRECTION.md, P0-contract.md):
+ * Saral (calm, warm), Ek (open, bold) and Rekha (crisp, ruled). Imported by the tools' dock (operator/ToolDock.tsx).
+ *
+ * Only colours, edges and corners: never a box's size or place, so the grid, the drawer under its tool's row and the
+ * live column keep every pixel in each Layout. Nothing here moves or fades: no transition, no animation, no duration
+ * (src/main/motion.test.ts). Each rule is written at :root[data-layout], so it is never matched before a Layout is
+ * set, and it is unlayered, so it wins over the Tailwind utilities it redraws. Contrast themes (forced colours) keep
+ * today's drawing: every rule is inside `not (forced-colors: active)`, as look-depth.css's are.
+ *
+ * What P0 draws for every package (ui/motion.css and its Layout file) is not said again: the secondary buttons' Sutra
+ * hover and press (the launcher card is one, data-variant), a d-row's pointed-at fill, lit edge and rails (the audio
+ * tracks, chat's people, MIDI's mappings), and the section titles (data-section-title).
+ */
+
+@media not (forced-colors: active) {
+  /*
+   * A row holding a show control (a message's Show and Hide, a timer's Start, Pause and Reset: Button's instant, so
+   * data-show-control) is never a d-row, whose rail is drawn from the centre: nothing holding a show control moves
+   * (BRIEF.md; ART-DIRECTION.md R5). Pointed at, it answers in colour alone, at once: the Layout's pointed-at field,
+   * its rail at the leading edge and its lit edge, drawn as inset edges (no ::before, no box of its own).
+   */
+  @media (hover: hover) {
+    :root[data-layout] [data-tool-row]:hover {
+      background-color: var(--d-hover);
+      box-shadow:
+        inset var(--rail-hover) 0 0 0 var(--d-rail-hover),
+        inset 0 1px 0 var(--d-lit);
+    }
+
+    /* Ek's rows and cards take the stronger field (ART-DIRECTION.md §2, "Row hover"). */
+    :root[data-layout='ek'] [data-tool-row]:hover {
+      background-color: var(--d-hover-strong);
+    }
+
+    /* Rekha's bracket (its own --d-rail-hover: second, never live red) and a line-strong rule under, no lit top. */
+    :root[data-layout='rekha'] [data-tool-row]:hover {
+      box-shadow:
+        inset var(--rail-hover) 0 0 0 var(--d-rail-hover),
+        inset 0 -1px 0 var(--color-line-strong);
+    }
+  }
+
+  /*
+   * Rekha's tool lists are ruled with 1 px line-strong (ART-DIRECTION.md §4, P5; the art director, 15:5x): each row
+   * square, its side and top edges gone, the rule under it. The same border, so no row grows or moves. A track that is
+   * found keeps its accent edge (its own !important) and a marked one its whole look (left out here).
+   */
+  :root[data-layout='rekha'] [data-tool-slot] :is([data-tool-row], li.d-row):not(.list-row-marked) {
+    border-radius: 0;
+    border-color: transparent transparent var(--color-line-strong);
+  }
+
+  /* In Rekha the open tool's action strip stands on the same rule. */
+  :root[data-layout='rekha'] [data-tool-strip] {
+    box-shadow: inset 0 -1px 0 var(--color-line-strong);
+  }
+
+  /*
+   * The launcher card's icon tile (a tool that opens its own window or dialog: Setup tools, Video inputs): warm in
+   * Saral and Ek (the Layout's own field, so White's tile is seen where panel-3 is its panel), square and outlined in
+   * Rekha, as its empty states' tiles are. The icon is decoration; the card's words say what it opens.
+   */
+  :root[data-layout] [data-tool-launcher] [data-tool-tile] {
+    background-color: var(--d-hover-strong);
+  }
+
+  :root[data-layout='rekha'] [data-tool-launcher] [data-tool-tile] {
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+}

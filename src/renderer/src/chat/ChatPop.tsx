@@ -5,6 +5,7 @@ import { CHAT_OPERATOR_ID } from '../../../shared/chat';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { usePopPlace } from '../operator/pop-place';
 import { toolHereNow } from '../simple/simple-features-store';
+import { X } from '../ui/icons';
 import { duration, motionOff } from '../ui/motion';
 import { arriveTransient, leaveTransient } from '../ui/transient-motion';
 import {
@@ -62,7 +63,7 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
           ref={ref}
           data-testid="chat-pop"
           data-leaving={leaving || undefined}
-          className={`pointer-events-auto flex w-full items-start gap-2 rounded-lg border border-line bg-panel p-3 text-fg shadow-lg ${still ? '' : 'motionui-chat-pop transition-opacity [transition-duration:var(--dur-surface-exit)] motion-reduce:transition-none'}`}
+          className={`pointer-events-auto flex w-full items-start gap-2 rounded-lg border border-line bg-panel p-3 text-fg shadow-overlay ${still ? '' : 'motionui-chat-pop transition-opacity [transition-duration:var(--dur-surface-exit)] motion-reduce:transition-none'}`}
           style={{ opacity: leaving ? 0 : 1 }}
         >
           <button
@@ -89,11 +90,14 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
             tabIndex={-1}
             aria-label="Dismiss chat popup"
             data-testid="chat-pop-dismiss"
-            className="h-6 w-6 shrink-0 rounded hover:bg-panel-2"
+            // The window's own close (ui29 audit X9): the X icon, not a typed "×", and the Layout's pointed-at fill.
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-(--d-hover) hover:text-fg"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => close(onDismiss)}
           >
-            <span className="motionui-visual pointer-events-none inline-block">×</span>
+            <span className="motionui-visual pointer-events-none inline-flex">
+              <X size={14} aria-hidden="true" />
+            </span>
           </button>
         </div>
       )}

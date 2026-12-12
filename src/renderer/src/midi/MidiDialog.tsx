@@ -3,6 +3,8 @@ import type { MidiAction } from '../../../shared/midi';
 import { inputName, MIDI_ACTION_NAMES, sameInput } from '../../../shared/midi';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { listCard } from '../ui/cards';
+import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -77,14 +79,16 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
       </p>
       <section className="space-y-2">
         <SectionTitle>What the controller does</SectionTitle>
-        <ul className="divide-y divide-line rounded-lg border border-line" data-testid="midi-mappings">
+        <ul {...listCard()} data-testid="midi-mappings">
           {targets.map((t) => {
             const mapped = s.settings.mappings.find((m) => same(m.action, t.action));
             const learning = s.learning !== null && same(s.learning, t.action);
             return (
               <li
                 key={JSON.stringify(t.action)}
-                className="flex items-center gap-2 px-3 py-2"
+                // It answers the pointer as every list's row does (d-row, P0's). The row listening for the controller is
+                // tinted instead, colour only (ui29 audit TL11): nothing moves, and the pointer never covers the tint.
+                className={cx('flex items-center gap-2 px-3 py-2', learning ? 'bg-warning-bg' : 'd-row')}
                 data-testid="midi-target"
               >
                 <span className="min-w-0 flex-1 truncate text-sm">{t.name}</span>

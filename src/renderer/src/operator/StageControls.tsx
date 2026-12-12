@@ -27,10 +27,11 @@ import {
 } from '../stage/stage-layouts-store';
 import { chooseInput, useChosenInput, useVideoInputs } from '../video-inputs/video-inputs-store';
 import { Notice } from '../ui/Notice';
-import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { LIVE_SECTION, Panel, SectionTitle } from '../ui/Panel';
 import { Truncate } from '../ui/Truncate';
 import { dispatch } from './actions';
 import { StageTimerControls } from './StageTimerControls';
+import { layoutTimerIds } from '../../../shared/stage-timer';
 import { AudienceTimerControls } from './AudienceTimerControls';
 import { Checkbox } from '../ui/Toggle';
 import {
@@ -287,7 +288,7 @@ function StageColoursChoice({
         aria-hidden="true"
         data-a11y-picture
         data-testid="stage-colours-sample"
-        className="rounded px-2 py-0.5 text-xs font-bold"
+        className="rounded-sm px-2 py-0.5 text-xs font-bold"
         style={{ background: value.box, color: value.text }}
       >
         Aa
@@ -312,6 +313,11 @@ export function StageMessageControl() {
   const recent = useEngine((s) => s.state?.stageRecent) ?? NO_RECENT;
   // Stage off (Session 55): every stage screen shows the audience picture, said here.
   const off = useEngine((s) => s.state?.stage?.off === true);
+  // Whether its timers' part holds anything (both its blocks draw nothing with no timers), so its title never stands
+  // over nothing (ui29 audit TL8).
+  const anyTimer = useEngine(
+    (s) => (s.state?.timers.length ?? 0) > 0 || layoutTimerIds(s.state?.stage?.layout ?? null).length > 0,
+  );
   const [text, setText] = useState('');
   const [size, setSize] = useState<StageMessageSize>('standard');
   const [flash, setFlash] = useState(false);
@@ -337,127 +343,141 @@ export function StageMessageControl() {
       icon={Tv}
       {...LIVE_SECTION}
       remember="stage"
-      bodyClassName="space-y-2 px-3 pb-3"
+      bodyClassName="space-y-4 px-3 pb-3"
       data-testid="stage-message-control"
     >
-      <div className="flex items-end gap-2">
-        <StagePreview />
+      {/* Nine blocks in three parts, each under its own section title (ui29 audit TL8): what the stage shows and how it
+          is laid out, the message, and the timers. */}
+      <div className="space-y-2">
+        <SectionTitle>Preview and layout</SectionTitle>
+        <div className="flex items-end gap-2">
+          <StagePreview />
+          {!operateOnly && (
+            <div className="flex flex-col items-start gap-2">
+              <StagePreviewButton />
+              <EditLayoutButton />
+            </div>
+          )}
+        </div>
+        {/* No screen set to Stage (alpha.22): said, with the way to set one up (Pro Mode). */}
+        {!operateOnly && <NoStageScreen />}
+        {off && (
+          <p className="text-xs text-warning-fg" data-testid="stage-off-note">
+            Stage is off: every stage screen shows the audience picture.
+          </p>
+        )}
+        {/* One layout for every stage screen, and the video input (Session 55). */}
         {!operateOnly && (
-          <div className="flex flex-col items-start gap-2">
-            <StagePreviewButton />
-            <EditLayoutButton />
+          <div className="flex flex-wrap items-end gap-2">
+            <LayoutPicker onProblem={setProblem} />
+            <InputPicker onProblem={setProblem} />
+          </div>
+        )}
+        {problem && (
+          <Notice tone="danger" compact>
+            {problem}
+          </Notice>
+        )}
+      </div>
+      <div className="space-y-2">
+        <SectionTitle>Message</SectionTitle>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            show(text);
+          }}
+        >
+          <TextInput
+            aria-label="Message for the stage"
+            placeholder="Seen on stage screens only"
+            value={text}
+            maxLength={300}
+            onChange={(e) => {
+              setText(e.target.value);
+            }}
+            className="flex-1"
+          />
+          {/* Show controls (alpha.24): what the stage screens show changes at once, and they never move. */}
+          <Button type="submit" instant disabled={text.trim() === ''}>
+            Show
+          </Button>
+        </form>
+        {/* Its own size, and a flash as it comes up (Session 55), and its colours. */}
+        <div className="flex flex-wrap items-center gap-3">
+          <Field label="Size" layout="inline">
+            <Select
+              aria-label="Size of the stage message"
+              value={size}
+              onChange={(e) => {
+                setSize(e.target.value as StageMessageSize);
+              }}
+            >
+              {STAGE_MESSAGE_SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {STAGE_SIZE_NAMES[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Checkbox
+            label="Flash as it comes up"
+            className="text-xs"
+            checked={flash}
+            onChange={(e) => {
+              setFlash(e.target.checked);
+            }}
+          />
+          {/* Its colours (the owner, 24 Nov 2026). Simple Mode (alpha.22) never shows the choice: its messages take the
+            colours last chosen in Pro Mode on this computer. */}
+          {!operateOnly && <StageColoursChoice value={colours} onChange={setColours} />}
+        </div>
+        {shown !== null && (
+          // Its edge the solid warning colour (ui29 audit TL8, X10): a see-through one fell under 3:1 in light looks.
+          <div className="flex items-center gap-2 rounded-md border border-warning bg-warning-bg px-2 py-1 text-sm text-warning-fg">
+            <Badge tone="warning">On stage</Badge>
+            <Truncate text={shown} className="flex-1" data-testid="stage-message-shown" />
+            <Button
+              variant="ghost"
+              size="sm"
+              instant
+              onClick={() => void dispatch({ type: 'clearStageMessage' })}
+            >
+              Hide
+            </Button>
+          </div>
+        )}
+        {/* The last few, a tap away: one press shows it again on every stage screen (Session 55). */}
+        {recent.length > 0 && (
+          <div data-testid="stage-recent" className="flex flex-wrap items-center gap-1">
+            <span className="text-xs text-muted">Shown before:</span>
+            {recent.map((r) => (
+              <Button
+                key={r}
+                size="sm"
+                variant={r === shown ? 'live' : 'ghost'}
+                instant
+                className="max-w-full"
+                title={r}
+                onClick={() => {
+                  show(r);
+                }}
+              >
+                <span className="max-w-40 truncate">{r}</span>
+              </Button>
+            ))}
           </div>
         )}
       </div>
-      {/* No screen set to Stage (alpha.22): said, with the way to set one up (Pro Mode). */}
-      {!operateOnly && <NoStageScreen />}
-      {off && (
-        <p className="text-xs text-warning-fg" data-testid="stage-off-note">
-          Stage is off: every stage screen shows the audience picture.
-        </p>
-      )}
-      {/* One layout for every stage screen, and the video input (Session 55). */}
-      {!operateOnly && (
-        <div className="flex flex-wrap items-end gap-2">
-          <LayoutPicker onProblem={setProblem} />
-          <InputPicker onProblem={setProblem} />
+      {anyTimer && (
+        <div className="space-y-2">
+          <SectionTitle>Timers</SectionTitle>
+          {/* The stage layout's timers, with Start, Pause and Reset (Session 54). */}
+          <StageTimerControls />
+          {/* A timer for the audience (Session 55, Part 15). */}
+          <AudienceTimerControls />
         </div>
       )}
-      {problem && (
-        <Notice tone="danger" compact>
-          {problem}
-        </Notice>
-      )}
-      {/* The stage layout's timers, with Start, Pause and Reset (Session 54). */}
-      <StageTimerControls />
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          show(text);
-        }}
-      >
-        <TextInput
-          aria-label="Message for the stage"
-          placeholder="Seen on stage screens only"
-          value={text}
-          maxLength={300}
-          onChange={(e) => {
-            setText(e.target.value);
-          }}
-          className="flex-1"
-        />
-        {/* Show controls (alpha.24): what the stage screens show changes at once, and they never move. */}
-        <Button type="submit" instant disabled={text.trim() === ''}>
-          Show
-        </Button>
-      </form>
-      {/* Its own size, and a flash as it comes up (Session 55), and its colours. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Field label="Size" layout="inline">
-          <Select
-            aria-label="Size of the stage message"
-            value={size}
-            onChange={(e) => {
-              setSize(e.target.value as StageMessageSize);
-            }}
-          >
-            {STAGE_MESSAGE_SIZES.map((s) => (
-              <option key={s} value={s}>
-                {STAGE_SIZE_NAMES[s]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Checkbox
-          label="Flash as it comes up"
-          className="text-xs"
-          checked={flash}
-          onChange={(e) => {
-            setFlash(e.target.checked);
-          }}
-        />
-        {/* Its colours (the owner, 24 Nov 2026). Simple Mode (alpha.22) never shows the choice: its messages take the
-            colours last chosen in Pro Mode on this computer. */}
-        {!operateOnly && <StageColoursChoice value={colours} onChange={setColours} />}
-      </div>
-      {shown !== null && (
-        <div className="flex items-center gap-2 rounded-md border border-warning/60 bg-warning-bg px-2 py-1 text-sm text-warning-fg">
-          <Badge tone="warning">On stage</Badge>
-          <Truncate text={shown} className="flex-1" data-testid="stage-message-shown" />
-          <Button
-            variant="ghost"
-            size="sm"
-            instant
-            onClick={() => void dispatch({ type: 'clearStageMessage' })}
-          >
-            Hide
-          </Button>
-        </div>
-      )}
-      {/* The last few, a tap away: one press shows it again on every stage screen (Session 55). */}
-      {recent.length > 0 && (
-        <div data-testid="stage-recent" className="flex flex-wrap items-center gap-1">
-          <span className="text-xs text-muted">Shown before:</span>
-          {recent.map((r) => (
-            <Button
-              key={r}
-              size="sm"
-              variant={r === shown ? 'live' : 'ghost'}
-              instant
-              className="max-w-full"
-              title={r}
-              onClick={() => {
-                show(r);
-              }}
-            >
-              <span className="max-w-40 truncate">{r}</span>
-            </Button>
-          ))}
-        </div>
-      )}
-      {/* A timer for the audience (Session 55, Part 15), under the stage message. */}
-      <AudienceTimerControls />
     </Panel>
   );
 }
