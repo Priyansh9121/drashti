@@ -327,6 +327,17 @@ const drawnAs = (win: Page, className: string) =>
     return colour;
   }, className);
 
+/** A fill as the page draws it, from an element filled with this CSS colour (the chosen row's fill's own formula). */
+const filledAs = (win: Page, fill: string) =>
+  win.evaluate((f) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = f;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, fill);
+
 test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours where White always drew everything', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -350,7 +361,12 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
     screens: [rgb(c.muted), 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', at('screens')],
     live: [rgb(c.fg), at('live')],
     underline: [rgb(c.accent)],
-    row: [await drawnAs(win, 'border border-second/70'), rgb(c['panel-3'])],
+    // The chosen row on White's chosen fill, its state colour (alpha.28 UI pass, P3, audit middle M1): panel-3 is
+    // White's panel, so a chosen row filled with it did not show.
+    row: [
+      await drawnAs(win, 'border border-second/70'),
+      await filledAs(win, 'color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3))'),
+    ],
     heading: [rgb(c.muted)],
     under: was['under'],
     headingText: 'Stage screen',

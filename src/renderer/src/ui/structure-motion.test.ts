@@ -482,10 +482,24 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
     expect(heard).toEqual([]);
   });
 
-  // Review N6 of s60-motion: a mark kept the box its target had as it was drawn.
+  // alpha.28 UI pass, audit middle J4: the outline said "into" the row (a deck: its name and all its slides) while the
+  // drop line said "between" two rows. The line alone says where; the list itself, empty, keeps its mark.
+  it('draws no drop mark round an open playlist’s row: the drop line between rows says where', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    fire('dragover', new Over('data-item-row'), true);
+    expect(marks('drop')).toEqual([]);
+    fire('dragover', new Over('playlist-items'), true);
+    expect(marks('drop')).toHaveLength(1);
+    fire('dragover', new Over('data-item-row'), true);
+    expect(marks('drop')).toEqual([]);
+    stop();
+  });
+
+  // Review N6 of s60-motion: a mark kept the box its target had as it was drawn. (A playlist in the left list since
+  // alpha.28's J4: an open playlist's row has no mark to keep.)
   it('keeps the drop mark on its target as the drag scrolls the list under it', () => {
     const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
-    const card = new Over('data-item-row');
+    const card = new Over('playlist-node');
     fire('dragover', card, true);
     const [mark] = marks('drop');
     expect(mark?.style).toMatchObject({ top: '100px', height: '40px' });

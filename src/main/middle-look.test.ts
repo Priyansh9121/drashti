@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * The middle column's slide rows and the slide editor's canvas in every look (alpha.28 UI pass, P3; audit middle
+ * M3–M9, J2, J5, E1, E2), read from the source as forced-colors.test.ts reads it: a state drawn in panel-2 or panel-3
+ * alone does not show in White and its eight colour combos (one colour for all three), so each takes the look's state
+ * colours. src/renderer/src/playlists/middle-states.test.ts reads rowClass and a row's trash; tests/e2e reads what the
+ * window draws.
+ */
+
+const RENDERER = join(__dirname, '../renderer/src');
+const read = (path: string): string => readFileSync(join(RENDERER, path), 'utf8');
+
+describe('a slide row in an open playlist (audit middle M3–M8)', () => {
+  const row = read('playlists/SlideRow.tsx');
+  /** The class of the row's button, one string per state as SlideRow writes them. */
+  const states = row.slice(
+    row.indexOf("'group flex min-h-12"),
+    row.indexOf('<span', row.indexOf("'group flex min-h-12")),
+  );
+
+  it('has no state drawn in a bare panel-2 or panel-3 (White draws those as its panel)', () => {
+    for (const line of states.split('\n').filter((l) => /^\s*[?:]?\s*'/u.test(l)))
+      expect(line, line.trim()).not.toMatch(/(?:hover:|active:|\s|')bg-panel-2(?:\s|')/u);
+    expect(states).toContain("'border-warning bg-(--state-hover,var(--color-panel-2))'");
+  });
+
+  it('draws NEXT on its own wash, its edges inside the same 2 px box every row has (M4, M6)', () => {
+    expect(states).toContain('bg-next-wash');
+    expect(states).toMatch(/shadow-\[inset_3px_0_0_var\(--color-next\),inset_0_0_0_1px_/u);
+    expect(states).not.toMatch(/'border-\[color-mix/u);
+  });
+
+  it('stands its number in the same column as a card’s, and nests its picture, not its number (M5)', () => {
+    expect(row).toContain("'w-[33px] shrink-0 text-right text-xs tabular-nums'");
+    expect(row).toContain('ml-(--slide-indent,0px)');
+    expect(read('playlists/OpenPlaylist.tsx')).toContain('[--slide-indent:15px]');
+  });
+
+  it('gives a slide’s group chip an edge, so it is a chip in White too (M3)', () => {
+    expect(row).toMatch(
+      /data-testid="slide-group"[\s\S]{0,400}shadow-\[inset_0_0_0_1px_var\(--color-line\)\]/u,
+    );
+  });
+
+  it('marks where a slide lands with the one drop line, never a shadow of its own (J5)', () => {
+    expect(row).not.toMatch(/shadow-\[0_-?2px_0_0_var\(--color-accent\)\]/u);
+    expect(row).toContain("import '../ui/drop-line.css';");
+  });
+});
+
+describe('a deck card’s trash in an open playlist (audit middle J2)', () => {
+  it('is shown by the card alone, never by one of its slides', () => {
+    expect(read('playlists/OpenPlaylist.tsx')).toMatch(/shownWith=\{CARD_UNDER_MOUSE\}/u);
+  });
+});
+
+describe('the slides of a presentation not yet open (audit middle M9)', () => {
+  it('dims at once, as a state: the slide grid has no fade', () => {
+    const middle = read('operator/Middle.tsx');
+    const grid = middle.slice(middle.lastIndexOf('<section', middle.indexOf('data-testid="slide-grid"')));
+    expect(grid.slice(0, grid.indexOf('>'))).not.toContain('transition-opacity');
+  });
+});
+
+describe('the slide editor’s canvas (audit middle E1, E2)', () => {
+  const canvas = read('editor/Canvas.tsx');
+
+  it('draws its rulers’ numbers in the look’s faint words, at 11 screen pixels', () => {
+    expect(canvas).not.toContain('#c8d0e2');
+    expect(canvas.match(/fill="var\(--color-faint\)"/gu)).toHaveLength(2);
+    expect(canvas.match(/fontSize=\{11 \/ scale\}/gu)).toHaveLength(2);
+  });
+
+  it('draws a selection, its stems and a marquee in the selection colour, the accent being the focus ring’s', () => {
+    expect(canvas).not.toContain('--color-accent');
+    expect(canvas).toContain('var(--color-selection)');
+  });
+});
