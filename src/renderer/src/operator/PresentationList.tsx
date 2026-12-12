@@ -169,7 +169,7 @@ export function ImportMenu() {
 function SearchBox({ help }: { help: ReactNode }) {
   const query = useSearch((s) => s.query);
   return (
-    <div className="flex items-center gap-1.5 px-3 pb-2">
+    <div className="flex items-center gap-1.5 px-2 pb-2">
       <span className="relative flex min-w-0 flex-1 items-center">
         <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-faint" />
         <TextInput
@@ -211,7 +211,7 @@ function LibraryTools() {
   const filtersOn = useFilters((s) => s.open || filtering(s.f));
   const extras = useExtras((s) => s.on);
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 pb-2" data-testid="library-tools">
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-2 pb-2" data-testid="library-tools">
       <ImportMenu />
       <Button size="md" icon={Plus} title="A new presentation from pasted words" onClick={newFromWords}>
         New…
@@ -356,7 +356,8 @@ export function PresentationList({ platform }: { platform: string }) {
 
   return (
     <nav aria-label="Library" className="relative flex min-h-0 flex-1 flex-col" data-testid="library-drop">
-      <div className="flex h-11 shrink-0 items-center gap-2 px-3">
+      {/* The sheet's parts on its rows' edges, 32 px from each (alpha.28 UI P2, left audit A2): px-2, as the rows. */}
+      <div className="flex h-11 shrink-0 items-center gap-2 px-2">
         <Tabs
           group="library"
           label="Library"
@@ -445,7 +446,11 @@ export function PresentationList({ platform }: { platform: string }) {
               if (row.kind === 'heading') {
                 return (
                   <li key={`library:${row.library}`} style={place}>
-                    <h3 data-testid="library-heading" className="px-1 pt-3 pb-1 text-xs font-bold text-muted">
+                    <h3
+                      data-testid="library-heading"
+                      data-section-title=""
+                      className="px-1 pt-3 pb-1 text-xs font-bold text-muted"
+                    >
                       {row.library}
                     </h3>
                   </li>

@@ -471,7 +471,10 @@ for (const cold of [false, true]) {
       const real = win.locator('.lamp-empty').first();
       await expect(real).toBeVisible();
       await expect(real.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
-      await expect(real.locator('svg')).toHaveCount(1);
+      // Its icon on the empty places' tile, and its way on's (New playlist's): re-pinned 12 Dec 2026 (alpha.28 UI P2,
+      // was one svg in all).
+      await expect(real.locator('[data-empty-tile] svg')).toHaveCount(1);
+      await expect(real.locator('svg')).toHaveCount(2);
       const empty = await win.evaluateHandle(() => {
         const source = document.querySelector<HTMLElement>('.lamp-empty');
         if (!source) throw new Error('No native empty state to isolate');
@@ -641,24 +644,26 @@ test('native warm-up includes the empty-state arrival’s opacity surface withou
     await expect(
       win.locator('[data-chip-warm-up] .lamp-empty :is(.lamp-wisp, [data-testid="unlit-lamp"], [data-art])'),
     ).toHaveCount(0);
+    // Its icon on the empty places' tile: re-pinned 12 Dec 2026 (alpha.28 UI P2, welcome audit E0a; was the icon a
+    // child of the empty place itself).
     const coverage = await win.evaluate(() =>
-      Array.from(document.querySelectorAll<SVGElement>('[data-chip-warm-up] .lamp-empty > svg')).map(
-        (icon) => {
-          const clips: string[] = [];
-          const opacitySurfaces: number[] = [];
-          for (let node: Element | null = icon; node; node = node.parentElement) {
-            const style = getComputedStyle(node);
-            if (Number(style.opacity) > 0 && Number(style.opacity) < 1)
-              opacitySurfaces.push(Number(style.opacity));
-            if (style.clipPath !== 'none' || (style.overflow !== 'visible' && style.borderRadius !== '0px'))
-              clips.push(node.tagName + ':' + style.clipPath + ':' + style.borderRadius);
-          }
-          return {
-            clips,
-            opacitySurfaces,
-          };
-        },
-      ),
+      Array.from(
+        document.querySelectorAll<SVGElement>('[data-chip-warm-up] .lamp-empty > [data-empty-tile] > svg'),
+      ).map((icon) => {
+        const clips: string[] = [];
+        const opacitySurfaces: number[] = [];
+        for (let node: Element | null = icon; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (Number(style.opacity) > 0 && Number(style.opacity) < 1)
+            opacitySurfaces.push(Number(style.opacity));
+          if (style.clipPath !== 'none' || (style.overflow !== 'visible' && style.borderRadius !== '0px'))
+            clips.push(node.tagName + ':' + style.clipPath + ':' + style.borderRadius);
+        }
+        return {
+          clips,
+          opacitySurfaces,
+        };
+      }),
     );
     await test.info().attach('native-empty-opacity-coverage', {
       body: JSON.stringify(coverage, null, 2),

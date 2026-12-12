@@ -82,7 +82,9 @@ const LOOK = {
 } as const;
 
 /** Dimmed while it cannot move, as a disabled button is, yet still a Tab stop. */
-const CANNOT_MOVE = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-40';
+const CANNOT_MOVE =
+  // No hover of its own while it cannot move (alpha.28 UI P2, left audit C3): its rest look under the pointer too.
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:border-field aria-disabled:hover:bg-panel-2';
 
 export interface FlowNowNextProps {
   flow: SabhaFlow;

@@ -113,7 +113,10 @@ for (const { family, list } of FAMILY_IDS) {
         await expect(playlists).toBeVisible();
         const empty = win.locator('.lamp-empty').filter({ has: playlists });
         await expect(empty.locator(PICTURES)).toHaveCount(0);
-        await expect(empty.locator('svg')).toHaveCount(1);
+        // Re-pinned 12 Dec 2026 (alpha.28 UI P2, was one svg in all): its icon on the empty places' tile, and its way
+        // on's, New playlist's.
+        await expect(empty.locator('[data-empty-tile] svg')).toHaveCount(1);
+        await expect(empty.locator('svg')).toHaveCount(2);
         expect(await style(empty, 'content', '::before')).toBe('none');
         // Drashti's Blender picture where it stays, About (alpha.28, ui29 P13): this appearance's light or dark.
         await chooseMenuItem(app, 'about');

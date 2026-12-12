@@ -164,7 +164,9 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   // In the Playlists panel itself, under the playlists, just above the bar of clears; none yet.
   const section = win.getByRole('region', { name: 'Playlists' }).getByTestId('wallpapers');
   await expect(section).toBeVisible();
-  await expect(section.getByRole('heading', { name: 'Wallpapers' })).toBeVisible();
+  // Its strip's heading alone: exact since 12 Dec 2026 (alpha.28 UI P2, its empty place's title is a heading too, “No
+  // wallpapers yet”).
+  await expect(section.getByRole('heading', { name: 'Wallpapers', exact: true })).toBeVisible();
   await expect(section.getByTestId('wallpapers-empty')).toBeVisible();
   const placed = await win.evaluate(() => {
     const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();

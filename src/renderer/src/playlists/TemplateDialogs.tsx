@@ -363,7 +363,11 @@ function FillWithPresentation({
         </Select>
       </div>
       {choices.length === 0 ? (
-        <EmptyState icon={Search} title={query.trim() === '' ? 'Nothing here yet' : nothingHas(query)} compact>
+        <EmptyState
+          icon={Search}
+          title={query.trim() === '' ? 'Nothing here yet' : nothingHas(query)}
+          compact
+        >
           {/* Only what can be done here (Session 55: the Kirtan dialog, where a kirtan was given its category, went). */}
           {category
             ? `No kirtan in ${category}${query ? ' has those words' : ''}: choose Every presentation.`

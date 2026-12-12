@@ -155,8 +155,10 @@ test('no diya before “Drashti” in the top bar nor in the empty places, in Pr
     const playlists = win.locator('.lamp-empty').filter({ has: win.getByText('No playlists yet') });
     await expect(playlists).toBeVisible();
     await expect(playlists.locator(PICTURES)).toHaveCount(0);
-    // Its own icon, as every other empty place has (the Wallpapers' beside it).
-    await expect(playlists.locator('svg')).toHaveCount(1);
+    // Its own icon, as every other empty place has (the Wallpapers' beside it), on the empty places' tile; re-pinned
+    // 12 Dec 2026 (alpha.28 UI P2, was one svg in all): the second is its way on, New playlist's icon.
+    await expect(playlists.locator('[data-empty-tile] svg')).toHaveCount(1);
+    await expect(playlists.locator('svg')).toHaveCount(2);
     const start = win.getByTestId('start-here');
     await expect(start.getByRole('heading', { name: 'Start here · 3 steps' })).toBeVisible();
     await expect(start.locator(PICTURES)).toHaveCount(0);

@@ -1,0 +1,87 @@
+/*
+ * The window's columns in the three Layouts (alpha.28 UI P2; the owner, 12 Dec 2026: "all different layouts put in
+ * drashti"; ART-DIRECTION.md §2–§3 and its 15:5x rulings). Imported by operator/Layout.tsx. Every colour is the look's
+ * own tokens, mixed, so all 84 looks take them; nothing here moves, and nothing changes a column's width: Ek's cards
+ * are drawn inside the room the columns already keep empty for their dividers (pr-6), so every fit rule holds as it is.
+ * None of it in a contrast theme (forced colours): the columns keep the system's own colours there.
+ */
+@media not (forced-colors: active) {
+  /*
+   * Saral: calm and warm. The side columns' own panel is warmed by the look's warm colour (5 %, P0's contract v1.2:
+   * 10 % took Stage Desk's faint words to 4.08:1), on the zone, so all
+   * that is drawn in it on bg-panel (the Library's sheet, the Sabha flow's space, the notices' line) warms with it, never
+   * a cooler box over a warm column (left audit, D1 notes). Mixed from the zone's own surface, never from a --d-* token
+   * (P0's --d-side is this mix, so its contrast check holds for it). Depth draws a side column one surface up (its
+   * panel-2): the same warmth over that one, one step more specific than its own rule (styles/look-depth.css).
+   */
+  :root[data-layout='saral'] [data-zone='left'] {
+    --color-panel: color-mix(in oklab, var(--zone-left-panel) 95%, var(--d-warm, var(--color-next)) 5%);
+  }
+  :root[data-layout='saral'] [data-zone='right'] {
+    --color-panel: color-mix(in oklab, var(--zone-right-panel) 95%, var(--d-warm, var(--color-next)) 5%);
+  }
+  :root[data-layout='saral'][data-window-look='depth'][data-base] [data-zone='left'] {
+    --color-panel: color-mix(in oklab, var(--zone-left-panel-2) 95%, var(--d-warm, var(--color-next)) 5%);
+  }
+  :root[data-layout='saral'][data-window-look='depth'][data-base] [data-zone='right'] {
+    --color-panel: color-mix(in oklab, var(--zone-right-panel-2) 95%, var(--d-warm, var(--color-next)) 5%);
+  }
+
+  /*
+   * Ek: open and friendly. The columns are cards on the ground (§3): the ground (P0's --d-ground) under the columns'
+   * row; each column paints no fill of its own, and its card is a ::before under its content, round at the Layout's
+   * large radius, with no clip and no layer (isolation only orders it under the content). Today's frame to the pixel
+   * (R3): no border, no width taken. The left card ends 8 px before its end, inside the 24 px it keeps empty for its
+   * divider, and meets the window's edge; the middle's too, from its start; the LIVE column's fills its zone, round
+   * only on its start side, so the show's side stands still. The dividers' resting line is the ground's colour. Every
+   * rule names [data-window-look] (always set: shared/appearance/draw.ts) so it outranks Depth's own column parts
+   * (its ::before { content: none } and its dividers' line), whatever order the sheets load in (ruling 16:0x).
+   */
+  :root[data-layout='ek'] [data-window-width] {
+    background-color: var(--d-ground, var(--color-ink));
+  }
+  :root[data-layout='ek'][data-window-look]
+    :is([data-zone='left'], [data-zone='middle'], [data-zone='right']) {
+    position: relative;
+    isolation: isolate;
+    background-color: transparent;
+  }
+  :root[data-layout='ek'][data-window-look]
+    :is([data-zone='left'], [data-zone='middle'], [data-zone='right'])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-panel);
+    pointer-events: none;
+  }
+  :root[data-layout='ek'][data-window-look] [data-zone='left']::before {
+    right: 0.5rem;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  /* The middle's card in its panel, as the open playlist's place and the slides' grid are (round in Ek: P3), so they
+     read as one surface on it; in Depth the middle's ink is its panel anyway (the art director's ruling). */
+  :root[data-layout='ek'][data-window-look] [data-zone='middle']::before {
+    right: 0.5rem;
+  }
+  :root[data-layout='ek'][data-window-look] [data-zone='right']::before {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  :root[data-layout='ek'][data-window-look]
+    .splitter-column-target:not(:hover, :focus-visible, :active)
+    > span {
+    background-color: var(--d-ground, var(--color-ink));
+  }
+
+  /*
+   * Rekha: crisp and precise. Today's fills; a 1 px rule in line-strong at the playlists' edge toward the middle, inside
+   * the column, over Depth's none (it takes no room). The live column's own, toward the middle, is P4's
+   * (operator/layout-live.css), drawn the same way.
+   */
+  :root[data-layout='rekha'][data-window-look] [data-zone='left'] {
+    box-shadow: inset -1px 0 0 var(--color-line-strong);
+  }
+}

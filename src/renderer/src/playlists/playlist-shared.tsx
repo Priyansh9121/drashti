@@ -17,10 +17,13 @@ export function RenameField({
   value,
   label,
   onDone,
+  className,
 }: {
   value: string;
   label: string;
   onDone: (name: string | null) => void;
+  /** Where it stands in for a row's name (alpha.28 UI P2): its size and inset there. */
+  className?: string;
 }) {
   const [text, setText] = useState(value);
   const done = useRef(false);
@@ -55,7 +58,7 @@ export function RenameField({
       onBlur={() => {
         finish(text);
       }}
-      className={cx(controlClass, 'w-full border-accent')}
+      className={cx(controlClass, 'w-full border-accent', className)}
     />
   );
 }

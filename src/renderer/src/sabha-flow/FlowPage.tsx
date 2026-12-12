@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { SabhaFlow } from '../../../shared/sabha-flow';
 import { pagesCapped, pagesShown } from '../../../shared/sabha-flow-lines';
 import { IconButton } from '../ui/Button';
+import { cx } from '../ui/cx';
+import { controlClass } from '../ui/Field';
 import { Minimize2, ZoomIn, ZoomOut } from '../ui/icons';
 import { Loading } from '../ui/States';
 
@@ -227,7 +229,8 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
           aria-label="Zoom"
           aria-invalid={error}
           aria-describedby={error ? 'flow-zoom-error' : undefined}
-          className="min-h-6 w-14 rounded border border-line-strong bg-panel text-center text-xs tabular-nums"
+          // The app's own field look, 28 px between its 28 px buttons (alpha.28 UI P2, left audit B2).
+          className={cx(controlClass, 'h-7! w-14 px-1! text-center text-xs tabular-nums')}
           data-testid="flow-zoom"
           type="text"
           inputMode="decimal"
@@ -291,7 +294,8 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
         role="region"
         aria-label={`PDF page of ${flow.fileName}, ${percent}`}
         tabIndex={0}
-        className={`min-h-0 flex-1 select-none overflow-auto [scrollbar-gutter:stable] bg-panel-2 p-2 focus-visible:outline-offset-[-2px] ${dragging ? 'cursor-grabbing' : movable ? 'cursor-grab' : ''}`}
+        // On the space's 30 px line, a well with its own corners (alpha.28 UI P2, left audit A10).
+        className={`mx-1.5 min-h-0 flex-1 select-none overflow-auto rounded-md [scrollbar-gutter:stable] bg-panel-2 p-2 focus-visible:outline-offset-[-2px] ${dragging ? 'cursor-grabbing' : movable ? 'cursor-grab' : ''}`}
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return;
           const el = e.currentTarget;

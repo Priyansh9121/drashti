@@ -1,38 +1,49 @@
 /*
- * The empty places' three Layouts (alpha.28 UI P2; the owner, 12 Dec 2026: "all different layouts put in drashti").
- * ui/States.tsx draws Saral's (the default): a round tile on the look's panel-2 with a 1 px line, its icon muted. Ek
- * and Rekha re-draw only the tile and the title here. Colours are the look's own tokens, mixed, never fixed, so all 84
- * looks take them. Nothing here moves: the place's arrival is app.css's (data-motion='empty').
+ * The empty places in the three Layouts (alpha.28 UI P2; the owner, 12 Dec 2026: "all different layouts put in
+ * drashti"; ART-DIRECTION.md §4). ui/empty-tile.ts draws Saral's tile, the default; Ek and Rekha re-draw only the tile
+ * here. The title is a sentence-case heading in the Layout's title face (font-display; ruling 16:0x). Colours are the
+ * look's own tokens, mixed, never fixed, so all 84 looks take them. The arrival's length and Calm's fade are below.
+ * Imported by ui/States.tsx: empty places are in every window, not only the operator's left column.
  */
+@media (forced-colors: none) {
+  /* Ek: open and friendly. A larger tile, its warm fill stronger. */
+  :root[data-layout='ek'] [data-empty-tile] {
+    width: 3rem;
+    height: 3rem;
+    background-color: var(--d-hover-strong, var(--color-panel-2));
+  }
+  :root[data-layout='ek'] [data-empty=''] > [data-empty-tile] {
+    width: 4rem;
+    height: 4rem;
+  }
 
-/* Saral: the tile warms with the look's Next colour, as Saral's hover field does. */
-:root[data-layout='saral'] [data-empty-tile] {
-  background-color: color-mix(in oklab, var(--color-panel-2) 86%, var(--color-next) 14%);
-}
-
-/* Ek: open and friendly. A larger tile, the title in the display face. */
-:root[data-layout='ek'] [data-empty-tile] {
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--radius-lg);
-  background-color: color-mix(in oklab, var(--color-panel-2) 80%, var(--color-next) 20%);
-}
-:root[data-layout='ek'] [data-empty=''] > [data-empty-tile] {
-  width: 4rem;
-  height: 4rem;
-}
-:root[data-layout='ek'] [data-empty-title] {
-  font-family: var(--font-display, var(--font-sans));
-  font-weight: 600;
+  /* Rekha: crisp and precise. A square tile drawn by its 1 px rule alone, no fill. */
+  :root[data-layout='rekha'] [data-empty-tile] {
+    border-color: var(--color-line-strong);
+    border-radius: 0;
+    background-color: transparent;
+  }
 }
 
-/* Rekha: crisp and precise. A square tile drawn by its 1 px rule alone, no fill; the title ruled under. */
-:root[data-layout='rekha'] [data-empty-tile] {
-  border-color: var(--color-line-strong);
-  border-radius: var(--radius-xs);
-  background-color: transparent;
+/*
+ * An empty place's arrival (welcome audit E0e; P0's contract v1.3 gives it to P2): as long as a side sheet's
+ * (--dur-panel, 240 ms), never --dur-empty's 520 ms, so a place that empties settles while the eye is still on it; and
+ * in Calm (every Interface motion but Lively with its graphics chip) a fade only, with no rise. Lively keeps its rise.
+ * Unlayered, over app.css's own rule (its components layer); Off and reduced motion stop it all there as before.
+ */
+[data-motion='empty'] {
+  animation-duration: var(--dur-panel);
 }
-:root[data-layout='rekha'] [data-empty-title] {
-  font-family: var(--font-display, var(--font-sans));
-  letter-spacing: 0.01em;
+:root:not([data-interface-motion='lively'][data-chip='yes']) [data-motion='empty'] {
+  animation-name: fade-in;
+}
+
+/*
+ * While the window opens (until data-opened, ui/motion.ts), an empty place's way on (New playlist, Import files…)
+ * changes its colours at once: the look landing as the window's first data comes would fade them, and the window opens
+ * settled, nothing in its first data moving (Session 26g; motion.spec's opening). Its hover fade comes with the
+ * window's opening. Unlayered, over the button's own transition (a utility).
+ */
+:root:not([data-opened]) [data-empty-action] * {
+  transition: none;
 }

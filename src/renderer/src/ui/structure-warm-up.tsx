@@ -619,7 +619,11 @@ function Sheet({ surface }: { surface: boolean }) {
       </span>
       {/* Selecting the first empty playlist paints this dashed border and its compact icon (no diya since 11 Dec 2026). */}
       <span className="absolute top-24 left-2 block h-16 w-64 rounded-lg border border-dashed border-line-strong bg-panel">
-        <span aria-hidden="true" data-empty-tile="" className={cx(EMPTY_TILE.compact, 'absolute top-3 left-3')}>
+        <span
+          aria-hidden="true"
+          data-empty-tile=""
+          className={cx(EMPTY_TILE.compact, 'absolute top-3 left-3')}
+        >
           <ListPlus size={20} aria-hidden="true" strokeWidth={1.5} />
         </span>
         <span className="absolute top-5 left-16 text-sm">Aa</span>

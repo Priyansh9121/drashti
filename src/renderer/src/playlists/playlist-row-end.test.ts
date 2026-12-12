@@ -153,14 +153,22 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('keeps the chosen row’s end room exactly the buttons’ (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before), taken while they show (alpha.28)', () => {
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was the chosen row taking pr-22 under the pointer or
+  // the keyboard's focus, so its name moved): Rename and Delete lie over the chosen row's end on a backing; no padding
+  // changes.
+  it('keeps the buttons’ reach (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before), and lays the chosen row’s backing under all of it while they show, nothing moving (alpha.28 UI P2)', () => {
     expect(ROW_END_ROOM).toBe('pr-22');
-    // Under the pointer or with the keyboard's focus in the row: that room, 4 px more in a contrast theme.
+    // From ⋯'s room (2rem) 3.75rem in: 4 px past Rename's reach (5.5rem), 1 px in from the row's edges, never under the
+    // pointer; solid in the chosen fill (re-pinned 12 Dec 2026, the lead: was a 4.5rem backing fading in over 1rem, a
+    // gradient, which appearance-drawing forbids); Canvas in a contrast theme.
     expect(CHOSEN_SHOWN_ROOM.split(' ')).toEqual([
-      `group-hover:${ROW_END_ROOM}`,
-      `group-has-[:focus-visible]:${ROW_END_ROOM}`,
-      FORCED_END_GAP.chosen.replace('forced-colors:', 'forced-colors:group-hover:'),
-      FORCED_END_GAP.chosen.replace('forced-colors:', 'forced-colors:group-has-[:focus-visible]:'),
+      'pointer-events-none',
+      'absolute',
+      'inset-y-px',
+      'right-8',
+      'w-[3.75rem]',
+      'bg-[color:var(--state-fill,var(--color-panel-3))]',
+      'forced-colors:bg-[color:Canvas]',
     ]);
     // Shown when, and as, the room is taken: the mouse's ⋯'s classes, and the keyboard's focus in the row.
     expect(CHOSEN_SHOWN.split(' ')).toEqual([
@@ -175,6 +183,12 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       // Rename, the furthest in: right-[3.75rem], and a small IconButton is h-7 w-7 (28 px): 60 + 28 = 88 = 5.5rem.
       expect(after, id).toMatch(/<span class="[^"]*\bright-\[3\.75rem\]/u);
       expect(after, id).toContain('h-7 w-7');
+      // The backing, on the chosen row only, shown as its buttons are, before them (under them).
+      const backing = /<span aria-hidden="true" data-row-backing="" class="([^"]*)"/u.exec(after);
+      if (id === ordinary.id) {
+        expect(backing?.[1], id).toBe(`${CHOSEN_SHOWN_ROOM} ${CHOSEN_SHOWN}`);
+        expect(after.indexOf('data-row-backing'), id).toBeLessThan(after.indexOf('right-[3.75rem]'));
+      } else expect(backing, id).toBeNull();
     }
   });
 
@@ -187,14 +201,15 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       expect(classesOf(opening), id).toEqual(
         expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1']),
       );
-      // Every row keeps only ⋯'s room (the owner's 9 Dec answer); the chosen one takes Rename's and Delete's too, only
-      // while they show (the owner's 10 Dec answer: its name has the whole row).
-      const chosen = id === ordinary.id;
+      // Every row keeps only ⋯'s room (the owner's 9 Dec answer), the chosen one too, under the pointer and the keyboard
+      // alike (the owner's 10 Dec answer: its name has the whole row). Re-pinned 12 Dec 2026 (alpha.28 UI P2, the
+      // lead's D1 ruling; was the chosen row taking CHOSEN_SHOWN_ROOM's pr-22 then): no padding of any state's.
       expect(classesOf(opening), id).toContain(MORE_ROOM);
       expect(classesOf(opening), id).not.toContain(ROW_END_ROOM);
-      for (const shown of CHOSEN_SHOWN_ROOM.split(' '))
-        if (chosen) expect(classesOf(opening), id).toContain(shown);
-        else expect(classesOf(opening), id).not.toContain(shown);
+      expect(
+        classesOf(opening).filter((c) => /^(?:forced-colors:)?group-[^:]+:pr-/u.test(c)),
+        id,
+      ).toEqual([]);
       expect(classesOf(opening), id).not.toContain('flex-wrap');
       const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
@@ -277,21 +292,19 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-23 on the chosen row while Rename and Delete show, pr-9 otherwise, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
-    expect(FORCED_END_GAP).toEqual({ chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' });
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was pr-23 on the chosen row while Rename and Delete
+  // showed): they lie over its end on the backing (Canvas there), so every row keeps pr-9 in every state.
+  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-9 on every row in every state, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
+    expect(FORCED_END_GAP).toEqual({ other: 'forced-colors:pr-9' });
     const html = markup();
     for (const { id } of [ordinary, folder]) {
       const opening = /^<button\b[^>]*>/u.exec(buttonOf(itemOf(html, id)))?.[0] ?? '';
-      const chosen = id === ordinary.id;
-      // At rest every row has ⋯'s gap; the chosen row takes pr-23 while Rename and Delete show (alpha.28).
+      // Every row has ⋯'s gap, at rest and while Rename and Delete show.
       expect(classesOf(opening), id).toContain(FORCED_END_GAP.other);
-      expect(classesOf(opening), id).not.toContain(FORCED_END_GAP.chosen);
       expect(
         classesOf(opening).filter((c) => c.startsWith('forced-colors:group-')),
         id,
-      ).toEqual(
-        chosen ? ['forced-colors:group-hover:pr-23', 'forced-colors:group-has-[:focus-visible]:pr-23'] : [],
-      );
+      ).toEqual([]);
       // In the other looks the room is as before at rest: the owner's answers' (9 and 10 Dec).
       expect(classesOf(opening), id).toContain(MORE_ROOM);
     }

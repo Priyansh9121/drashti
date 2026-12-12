@@ -40,6 +40,8 @@ interface Seen {
   count: Rect | null;
   /** The buttons over the row's end that can be seen now, by label, with whether the pointer finds each. */
   shown: { label: string; rect: Rect; hit: boolean }[];
+  /** The chosen row's backing under them (alpha.28 UI P2), while it can be seen. */
+  backing: Rect | null;
 }
 
 /** A row's name, its count and which of its end buttons are seen (opacity and visibility up to its list item). */
@@ -72,6 +74,10 @@ const seen = (win: Page, id: string): Promise<Seen> =>
       room: name.clientWidth,
       cut: name.scrollWidth > name.clientWidth,
       count: count ? box(count) : null,
+      backing: (() => {
+        const under = item.querySelector<HTMLElement>('[data-row-backing]');
+        return under && visible(under) ? box(under) : null;
+      })(),
       shown: [...item.querySelectorAll<HTMLElement>('button')]
         .filter((el) => el !== row && visible(el))
         .map((el) => ({
@@ -191,21 +197,25 @@ test('the chosen playlist’s name has the whole row, at 1920 × 1080 and 1024 �
         .soft(whole.cut, `${at}: the chosen row’s name “${long.text}” whole, not ending in “…”`)
         .toBe(false);
 
-      // Under the pointer: Rename, Delete and ⋯ show beside its name and count, never over them; the row keeps its size.
+      // Under the pointer: Rename, Delete and ⋯ show; the row keeps its size. Re-pinned 12 Dec 2026 (alpha.28 UI P2, the
+      // lead's D1 ruling; was Rename and Delete beside its name and count, never over them, the row's padding taking
+      // their room so its name moved): Rename and Delete lie over its end on the backing, and its name and count keep
+      // their places exactly, nothing moving.
       await rowOf(ids.chosen).hover();
       const hovered = await seen(win, ids.chosen);
       expect(
         hovered.shown.map((s) => s.label.split(' ')[0]),
         `${at}, under the pointer: Rename, Delete and ⋯ shown`,
       ).toEqual(['Rename', 'Delete', 'More']);
+      expect(hovered.name, `${at}, under the pointer: its name where it was`).toEqual(whole.name);
+      expect(hovered.count, `${at}, under the pointer: its count where it was`).toEqual(whole.count);
+      expect(whole.backing, `${at}: no backing at rest`).toBeNull();
       for (const s of hovered.shown) {
-        expect(over(hovered.name, s.rect), `${at}, under the pointer: “${s.label}” over its name`).toBe(
-          false,
-        );
-        if (hovered.count)
-          expect(over(hovered.count, s.rect), `${at}, under the pointer: “${s.label}” over its count`).toBe(
-            false,
-          );
+        if (!s.label.startsWith('More'))
+          expect(
+            hovered.backing !== null && over(hovered.backing, s.rect),
+            `${at}, under the pointer: “${s.label}” on the backing`,
+          ).toBe(true);
         expect(s.hit, `${at}, under the pointer: “${s.label}” takes the pointer`).toBe(true);
       }
       // Its whole name is under the pointer in its title while the buttons take their room.
@@ -229,10 +239,14 @@ test('the chosen playlist’s name has the whole row, at 1920 × 1080 and 1024 �
         onRename.shown.map((s) => s.label.split(' ')[0]),
         `${at}, the keyboard on Rename: Rename and Delete shown`,
       ).toEqual(['Rename', 'Delete']);
+      // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was never over its name): on the backing, its name
+      // where it was.
+      expect(onRename.name, `${at}, the keyboard on Rename: its name where it was`).toEqual(whole.name);
       for (const s of onRename.shown)
-        expect(over(onRename.name, s.rect), `${at}, the keyboard on Rename: “${s.label}” over its name`).toBe(
-          false,
-        );
+        expect(
+          onRename.backing !== null && over(onRename.backing, s.rect),
+          `${at}, the keyboard on Rename: “${s.label}” on the backing`,
+        ).toBe(true);
       await win.keyboard.press('Tab');
       await expect(named(`Delete playlist “${long.text}”`)).toBeFocused();
       expect(

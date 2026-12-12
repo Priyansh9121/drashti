@@ -240,12 +240,16 @@ export function FlowReadList({
                       }
                     : undefined
                 }
+                // One radius with every row in the column (alpha.28 UI P2, left audit B1), a press (C1), and one weight
+                // for every row: Now is its accent edge, fill and 3 px tick, never bold, so the list never reflows as
+                // Now moves on Back or Next mid-sabha (D3: bold made a long item a line longer).
                 className={cx(
-                  'flex min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
+                  'flex min-w-0 items-start gap-1.5 rounded-md border px-2 py-1 text-left text-sm break-words',
                   edits ? 'flex-1' : 'w-full',
                   isNow
-                    ? 'border-accent bg-accent/15 font-bold text-fg'
-                    : 'border-transparent text-fg hover:bg-panel-2',
+                    ? 'border-accent bg-accent/15 text-fg shadow-[inset_3px_0_0_var(--color-accent)]'
+                    : // P0's row look (d-row: the Layout's hover field and rail), and a press, colour only.
+                      'd-row border-transparent text-fg hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
                 )}
               >
                 {/* On the first line's middle (alpha.27, ui-flows12): 3 px down its 20 px (was 2, 1 px high). */}

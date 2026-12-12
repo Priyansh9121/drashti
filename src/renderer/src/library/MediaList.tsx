@@ -397,7 +397,7 @@ function MediaFiles({ platform }: { platform: string }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {dropped > 0 && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-xs">
+        <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5 text-xs">
           <Button
             size="sm"
             variant="ghost"
@@ -414,7 +414,7 @@ function MediaFiles({ platform }: { platform: string }) {
       )}
       {(toConvert.length > 0 || going.length > 0 || convertError) && (
         <div
-          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2 text-xs"
+          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-2 py-2 text-xs"
           data-testid="convert-bar"
         >
           <span className="min-w-0 flex-1 text-muted" aria-live="polite">

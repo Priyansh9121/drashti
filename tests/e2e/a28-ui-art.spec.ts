@@ -90,13 +90,16 @@ test('an empty playlist list: no lamp, its own icon and words, as the Wallpapers
     await expect(playlists).toBeVisible();
     const empty = win.locator('.lamp-empty').filter({ has: playlists });
     await expect(empty.locator('[data-art], img, picture, [data-testid="unlit-lamp"]')).toHaveCount(0);
-    // Its icon as an empty place draws one: 20 px, first, with no margin of its own.
-    const icon = empty.locator('svg');
+    // Its icon as an empty place draws one: 20 px, first, with no margin of its own. Re-pinned 12 Dec 2026 (alpha.28 UI
+    // P2, was the bare svg first and the only svg): first is the empty places' tile with the icon on it, and the one
+    // other svg is its way on's, New playlist's.
+    const icon = empty.locator('[data-empty-tile] svg');
     await expect(icon).toHaveCount(1);
+    await expect(empty.locator('svg')).toHaveCount(2);
     const box = await icon.boundingBox();
     expect([box?.width, box?.height]).toEqual([20, 20]);
     expect(await icon.evaluate((el) => getComputedStyle(el).marginTop)).toBe('0px');
-    expect(await empty.evaluate((el) => el.firstElementChild?.tagName.toLowerCase())).toBe('svg');
+    expect(await empty.evaluate((el) => el.firstElementChild?.hasAttribute('data-empty-tile'))).toBe(true);
     const wallpapers = win.getByTestId('wallpapers-empty');
     await expect(wallpapers.locator('svg')).toHaveCount(1);
     expect((await wallpapers.locator('svg').boundingBox())?.width).toBe(20);

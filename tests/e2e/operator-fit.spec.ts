@@ -499,8 +499,28 @@ async function dayPlaylistOwnName(layout: Layout): Promise<void> {
   // (main/simple-playlist.ts).
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
+  const { row } = await theDaysPlaylist(win);
+  const id = (await row.getAttribute('data-node-id')) ?? '';
+  expect(id).not.toBe('');
+  // Named as on 12 Dec 2026, as the main process names a day (alpha.28 UI P2, the lead's ruling B): the day's own name
+  // changes with the date ("Sabha, 30 Sept 2026" is cut where this one is whole, the case below), so the case names one
+  // day, the one measured whole.
+  const name = simplePlaylistName(new Date(2026, 11, 12));
+  expect(name).toBe('Sabha, 12 Dec 2026');
+  expect(
+    await win.evaluate(
+      async ({ id, name }) => (await (globalThis as PageGlobals).drashti.playlists.rename(id, name)).ok,
+      { id, name },
+    ),
+  ).toBe(true);
+  await expect(win.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(name);
   // That one element, with exactly the day's name, may end in "…"; nothing else may that NAMES does not name.
-  const { name, row, mayCut } = await theDaysPlaylist(win);
+  const mayCut = [
+    {
+      selector: `[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"] [data-testid="playlist-node-name"]`,
+      words: name,
+    },
+  ];
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
   const states: [string, { left: string; right: string } | null][] = [
     ['as Simple Mode opens', null],
@@ -529,10 +549,10 @@ async function dayPlaylistOwnName(layout: Layout): Promise<void> {
     `simple, the day's playlist “${name}”, 1024 × 645: ${String(findings.length)} findings; its name ends in “…” ${cutIn.length > 0 ? cutIn.join('; ') : 'nowhere'}\n${findings.join('\n')}`,
   );
   expect(findings).toEqual([]);
-  // The owner's case itself is met: with the columns at their least the left column cuts the name, so it ends in "…".
-  expect(cutIn, 'the left column cuts the day’s name with the columns at their least').toContain(
-    'both columns at their least',
-  );
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B; was cut with both columns at their least, on today's
+  // date): the chevron's slot is kept only where a folder is (the left audit's A4), so this day's name is whole in the
+  // left column in every state. A September date's is still cut (the case below), and so is a longer name (the case after).
+  expect(cutIn, `“${name}” whole in the left column in every state`).toEqual([]);
   await app.close();
 }
 
@@ -545,7 +565,9 @@ for (const layout of layoutsAt(CI_WINDOW))
  * the middle's header row without right padding of its own): September is the one month of four letters ("Sept"; June
  * and July are "Jun" and "Jul"), so a September date is the widest a day's own playlist is named, about 166 px in the
  * title's font. Named as the main process names a day (simplePlaylistName), it is whole in the middle's header in Simple
- * Mode at 1024 × 645 as Simple Mode opens and in every state of the columns, as the day's own name is above.
+ * Mode at 1024 × 645 as Simple Mode opens and in every state of the columns, as the day's own name is above. In the
+ * left column it ends in "…" (the owner's QA23-STAGE8-5) as Simple Mode opens and with the playlists at their least,
+ * whole only with the playlists at their most (alpha.28 UI P2, the lead's ruling B, measured 12 Dec 2026).
  */
 /** Its test, in each Layout at CI's window (below). */
 async function dayPlaylistWidest(layout: Layout): Promise<void> {
@@ -575,17 +597,114 @@ async function dayPlaylistWidest(layout: Layout): Promise<void> {
     ['as Simple Mode opens', null],
     ...Object.entries(COLUMNS),
   ];
+  const cutIn: string[] = [];
   for (const [state, columns] of states) {
     if (columns) await setColumns(win, columns);
     else await laidOut(win);
-    await dayNameStrictly(win, row, widest, `${widest}, ${state}`);
+    if (await dayNameStrictly(win, row, widest, `${widest}, ${state}`)) cutIn.push(state);
   }
+  // Pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B): cut, as the owner allowed, in exactly these states.
+  expect(
+    cutIn,
+    `“${widest}” cut in the left column as Simple Mode opens and with the playlists at their least`,
+  ).toEqual(['as Simple Mode opens', 'both columns at their least', 'the live column at its most']);
   await app.close();
 }
 
 for (const layout of layoutsAt(CI_WINDOW))
   test(`Simple Mode at 1024 × 645, the day playlist’s name at its widest (a September date): whole in the middle’s header with the columns in every state${inLayoutTitle(layout)}`, () =>
     dayPlaylistWidest(layout));
+
+/*
+ * The owner's QA23-STAGE8-5 itself (25 Nov 2026, "End it in '…' (Recommended)") with a name the day's own never reaches
+ * (alpha.28 UI P2, the lead's ruling of 12 Dec 2026): the day's playlist renamed as long as the
+ * middle's header still shows whole, longer than the left column's room with both columns at their least. There it ends
+ * in "…", cut by CSS on one line, whole in its title, to a screen reader and in the middle's header; nothing else is
+ * cut, over another or out of its column, and every target is 24 px.
+ */
+/** Its test, in each Layout at CI's window (below). */
+async function dayPlaylistRenamedLong(layout: Layout): Promise<void> {
+  inLayout(layout);
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  const { name: day, row } = await theDaysPlaylist(win);
+  const id = (await row.getAttribute('data-node-id')) ?? '';
+  expect(id).not.toBe('');
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  const state = 'both columns at their least';
+  await setColumns(win, COLUMNS[state]);
+  // The day's name and the most words after it that the middle's header shows whole (8 px to spare), each element
+  // measured in its own font.
+  const long = await win.evaluate(
+    ({ id, day }) => {
+      const el = (sel: string) => {
+        const found = document.querySelector<HTMLElement>(sel);
+        if (!found) throw new Error(`No ${sel}`);
+        return found;
+      };
+      const left = el(
+        `[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"] [data-testid="playlist-node-name"]`,
+      );
+      const header = el('[data-testid="column-middle"] [data-testid="playlist-title"]');
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('no canvas');
+      const width = (text: string, of: HTMLElement) => {
+        context.font = getComputedStyle(of).font;
+        return context.measureText(text).width;
+      };
+      let name = day;
+      for (const word of 'Evening Kirtan and Katha in the Main Hall with Everyone Together'.split(' ')) {
+        if (width(`${name} ${word}`, header) > header.clientWidth - 8) break;
+        name = `${name} ${word}`;
+      }
+      return { name, wide: width(name, left), room: left.clientWidth };
+    },
+    { id, day },
+  );
+  expect(
+    long.wide,
+    `“${long.name}” longer than the left column’s room (${String(long.room)} px)`,
+  ).toBeGreaterThan(long.room + 8);
+  expect(
+    await win.evaluate(
+      async ({ id, name }) => (await (globalThis as PageGlobals).drashti.playlists.rename(id, name)).ok,
+      { id, name: long.name },
+    ),
+  ).toBe(true);
+  await expect(win.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(long.name);
+  await laidOut(win);
+  const mayCut = [
+    {
+      selector: `[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"] [data-testid="playlist-node-name"]`,
+      words: long.name,
+    },
+  ];
+  for (const end of [false, true]) {
+    await scrollAll(win, end);
+    const where = `${state}${end ? ', scrolled to the end' : ''}`;
+    const faults = [...(await fitFaults(win, NAMES, mayCut)), ...(await smallTargets(win))];
+    if (faults.length > 0)
+      await test.info().attach(`simple-day-playlist-renamed-${where}`, {
+        body: await win.screenshot(),
+        contentType: 'image/png',
+      });
+    expect(faults, where).toEqual([]);
+    expect(
+      await dayNameStrictly(win, row, long.name, where),
+      `${where}: the left column cuts “${long.name}”`,
+    ).toBe(true);
+  }
+  await app.close();
+}
+
+for (const layout of layoutsAt(CI_WINDOW))
+  test(`Simple Mode at 1024 × 645, the day’s playlist renamed longer than the left column’s room (the owner’s QA23-STAGE8-5): with both columns at their least its name there alone ends in “…”, whole in its title, to a screen reader and in the middle’s header${inLayoutTitle(layout)}`, () =>
+    dayPlaylistRenamedLong(layout));
 
 /** Five refused files told by the main process, as a watched folder's automatic import tells them, and a notice. */
 const REFUSED = Array.from({ length: 5 }, (_, i) => ({
