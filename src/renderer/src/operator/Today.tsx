@@ -195,7 +195,7 @@ function Continue({ card, now, picture }: { card: ContinueCard; now: Date; pictu
     <Part title="Continue where you left off" part="continue">
       <div data-testid="today-continue" data-today-card="" className="today-card">
         <Thumb picture={picture} size="card" />
-        <div className="min-w-0 flex-1">
+        <div data-today-words="" className="min-w-0 flex-1">
           <p className="today-kicker">Playlist{when ? ` · ${when}` : ''}</p>
           <p className="today-card-name">{card.node.name}</p>
           <p className="today-card-meta">
@@ -314,9 +314,9 @@ const IMPORT_ENTRIES = [
 
 /**
  * The three first steps, for a new library (the audit's S1–S5): a step done is ticked and its button no longer
- * primary; only the first step not done leads. Each card's button is its only target.
+ * primary; only the first step not done leads. Each card's button is its only target. Exported for its words' test.
  */
-function FirstSteps({ steps }: { steps: FirstStep[] }) {
+export function FirstSteps({ steps }: { steps: FirstStep[] }) {
   const [one, two, three] = steps;
   const id = useId();
   return (

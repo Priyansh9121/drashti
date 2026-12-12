@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import type { ContinueAt } from '../../../shared/today';
@@ -12,6 +14,7 @@ import {
   RECENT_SHOWN,
   todayAtStart,
 } from './today-view';
+import { FirstSteps } from './Today';
 
 /*
  * What Today shows (alpha.28 UI pass, P8), worked out from what the window already holds and Today's one read: its
@@ -199,5 +202,26 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
       mediaId: 'm-clip',
       media: 'video',
     });
+  });
+});
+
+/*
+ * Step 3 in a whole sentence, carried over from Start here's own test (alpha.27 A, the owner's screenshot map, 9 Dec):
+ * it read "A display plugged in shows the audience picture, the next the stage", a sentence with its verb left out.
+ * Its card at 1024 × 645 is small-window.spec's and first-start.spec's.
+ */
+describe('Today’s first steps (Start here’s, carried over)', () => {
+  it('says step 3 in a whole sentence: the first extra screen shows the audience picture; the next shows the stage', () => {
+    const html = renderToStaticMarkup(
+      createElement(FirstSteps, { steps: firstSteps({ presentations: 0, playlists: 0 }) }),
+    );
+    const steps = html.split('data-testid="start-step"').slice(1);
+    expect(steps).toHaveLength(3);
+    expect(steps[2]).toContain('The screens set themselves');
+    // Like steps 1 and 2, no full stop (the lead, 9 Dec).
+    expect(steps[2]).toContain(
+      '>The first extra screen shows the audience picture; the next shows the stage</span>',
+    );
+    expect(html).not.toContain('the next the stage');
   });
 });
