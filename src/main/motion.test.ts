@@ -499,10 +499,25 @@ describe('the Layouts’ motion and the rows’ rails', () => {
     /\/\*[\s\S]*?\*\//gu,
     '',
   );
-  /** Every rule of a style sheet, as the checks above read them. */
+  /** A selector list's selectors: split at its own commas, never at those inside :is(…) or :not(…). */
+  const selectorsOf = (list: string): string[] => {
+    const out: string[] = [];
+    let depth = 0;
+    let one = '';
+    for (const ch of list) {
+      if (ch === '(') depth += 1;
+      if (ch === ')') depth -= 1;
+      if (ch === ',' && depth === 0) {
+        out.push(one);
+        one = '';
+      } else one += ch;
+    }
+    return [...out, one].map((sel) => sel.trim().replace(/\s+/gu, ' '));
+  };
+  /** Every rule of a style sheet, each selector whole. */
   const rules = (text: string) =>
     [...text.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/([^{}@]+)\{([^{}]*)\}/gu)].map((m) => ({
-      selectors: (m[1] ?? '').split(',').map((sel) => sel.trim().replace(/\s+/gu, ' ')),
+      selectors: selectorsOf(m[1] ?? ''),
       body: (m[2] ?? '').trim(),
     }));
   const MOTION_TOKEN = /--(?:dur|ease|press|rail|thread|rise|lift|stagger|delay)[a-z-]*:\s*[^;]+;/gu;
@@ -538,8 +553,9 @@ describe('the Layouts’ motion and the rows’ rails', () => {
     );
     expect(others.length).toBeGreaterThan(0);
     expect(others.filter((r) => r.body.match(MOTION_TOKEN) !== null).flatMap((r) => r.selectors)).toEqual([]);
+    // (Ek's section titles' text-transform sets letters' case, which never moves.)
     expect(layouts).not.toMatch(
-      /\b(?:animation|transition)[a-z-]*\s*:|@keyframes|translate|transform|scale\s*:/u,
+      /\b(?:animation|transition)[a-z-]*\s*:|@keyframes|translate|(?<!text-)transform|scale\s*:/u,
     );
   });
 

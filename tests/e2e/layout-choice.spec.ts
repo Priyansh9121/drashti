@@ -49,7 +49,11 @@ test('the Layout: Saral until chosen, chosen in the Appearance window at once, k
   await expect(html).toHaveAttribute('data-layout', 'rekha');
   await expect(section.getByTestId('layout-choice-rekha')).toBeFocused();
   await expect
-    .poll(() => JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8')).layout)
+    .poll(
+      () =>
+        (JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8')) as { layout?: string })
+          .layout,
+    )
     .toBe('rekha');
 
   // Simple Mode: no change, and an unknown Layout never.
