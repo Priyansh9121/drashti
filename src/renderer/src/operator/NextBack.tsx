@@ -8,6 +8,8 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER, UP_NEXT_DOT } from '../ui/signature';
 import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
+import { nextStarts } from './actions';
+import { useMode } from './mode-store';
 import { NextPicture, useNextCaption } from './NextPreview';
 
 /*
@@ -156,9 +158,13 @@ export function NextBack({
   const help = useWhatIsThis('nextback');
   // Next up (Session 55): a small picture of what Next puts up; black when nothing follows. On the line under Back and
   // Next since alpha.28 (UI P5, the owner's "B, picture below"), 26 px high so that line is no taller than before.
-  // With nothing live and nothing after it, Next starts what the middle shows (actions.ts): Up next says so (the LIVE
-  // column audit's L7), never "Nothing next" beside a Next that acts.
-  const words = next === null ? (!live && (shown || canStart) ? NEXT_STARTS : NOTHING_NEXT) : caption;
+  // With nothing live and nothing after it, Next starts what the middle shows where it can (actions.ts' nextStarts;
+  // Simple Mode: its playlist's row that plays, canStart): Up next says so (the LIVE column audit's L7), never "Nothing
+  // next" beside a Next that acts, nor "Next starts" beside one that does nothing (the UI pass review's #10).
+  const simple = useMode((s) => s.mode === 'simple');
+  const opens = useLibrary((s) => nextStarts(s) !== null);
+  const starts = simple ? canStart : opens || canStart;
+  const words = next === null ? (!live && starts ? NEXT_STARTS : NOTHING_NEXT) : caption;
   // Its picture by what it holds (L8, O3): edged in next's colour (bhagwa, 3:1 on every surface, as the NEXT row's edge)
   // while something is next; dashed and clear while nothing is, so it is not a second black hole beside idle LIVE.
   // The same 26 px either way.
@@ -264,9 +270,11 @@ export function NextBack({
         // height, so the line is exactly as high as before for the same words (Codex's UI review of 11 Dec, P2). The seen
         // words beside the picture lie over that and keep to its height: a word or two past it is cut, never a taller
         // line; the picture's name and title say them all. Hidden from screen readers, so they are said once, in the
-        // picture's name, as Pro Mode's Up next does (P3).
+        // picture's name, as Pro Mode's Up next does (P3). In Ek, whose text-sm lines are 21 px (Saral and Rekha 20), both
+        // twins start 5 px down, not 6, so the first line still ends level with the 26 px picture (the art director's
+        // ruling, ART-DIRECTION.md §7, 12 Dec): Ek keeps its own lines and the line its 26 px.
         <div
-          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)]"
+          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px]"
           data-words={captionLine ? words : ''}
           data-testid="next-line"
         >
@@ -274,7 +282,7 @@ export function NextBack({
             {picture}
             {captionLine && (
               <p
-                className="min-w-0 flex-1 self-stretch overflow-hidden pt-1.5 break-words"
+                className="min-w-0 flex-1 self-stretch overflow-hidden pt-1.5 break-words ek:pt-[5px]"
                 aria-hidden="true"
                 title={words}
                 data-testid="next-caption"

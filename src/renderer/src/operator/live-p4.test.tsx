@@ -9,6 +9,8 @@ import { useLibrary } from '../library/library-store';
 import { SoundLevels } from '../sound/SoundLevels';
 import { LIVE_WORD, liveDotClass, liveWordClass } from './LivePreview';
 import { BACK_IDLE, NEXT_STARTS, NextBack, NOTHING_NEXT, Oops, OOPS_IDLE } from './NextBack';
+import type * as ModeStore from './mode-store';
+import { useMode } from './mode-store';
 
 /*
  * The live column's presentation in the alpha.28 UI pass (P4, the LIVE column audit's L5–L10 and O3): words that say
@@ -32,6 +34,10 @@ vi.mock('../library/library-store', async (original) => {
   const actual = await original<typeof LibraryStore>();
   return { ...actual, useLibrary: now(actual.useLibrary) };
 });
+vi.mock('./mode-store', async (original) => {
+  const actual = await original<typeof ModeStore>();
+  return { ...actual, useMode: now(actual.useMode) };
+});
 
 const global = globalThis as { window?: unknown };
 let previous: unknown;
@@ -42,7 +48,8 @@ beforeEach(() => {
 afterEach(() => {
   global.window = previous;
   useEngine.setState({ state: null });
-  useLibrary.setState({ doc: null, item: null });
+  useLibrary.setState({ selectedId: null, doc: null, item: null });
+  useMode.setState({ mode: null });
 });
 
 /** The opening tag of the element with this test id. */
@@ -79,13 +86,32 @@ function show({ live = false, next = false, canOops = false } = {}): EngineState
   } as EngineState;
 }
 
-const nextBack = () =>
-  renderToStaticMarkup(createElement(NextBack, { platform: 'darwin', run: () => undefined }));
+const nextBack = (canStart?: boolean) =>
+  renderToStaticMarkup(createElement(NextBack, { platform: 'darwin', run: () => undefined, canStart }));
+
+/** Presentation `p` open in the middle with `slides` slides. */
+const deck = (slides: number) =>
+  useLibrary.setState({
+    selectedId: 'p',
+    doc: {
+      id: 'p',
+      selectedArrangementId: null,
+      groups: [{ slides: Array.from({ length: slides }, () => ({})) }],
+    } as never,
+  });
+/** A playlist row of this kind open in the middle. */
+const row = (item: Record<string, unknown>) =>
+  useLibrary.setState({
+    selectedId: 'p',
+    item: { id: 'r', playlistId: 'l', label: 'Row', ...item } as never,
+  });
+const upNext = (canStart?: boolean) =>
+  /aria-label="Next up: ([^"]*)"/u.exec(tagOf(nextBack(canStart), 'next-up'))?.[1];
 
 describe('Up next says what Next does, and its picture is drawn by what it holds (L7, L8, O3)', () => {
   it('a presentation open, nothing live, nothing next: Next starts what is open, and Up next says so', () => {
     useEngine.setState({ state: show() });
-    useLibrary.setState({ doc: { id: 'p' } as never });
+    deck(1);
     const html = nextBack();
     expect(tagOf(html, 'show-next')).not.toContain(' disabled=""');
     expect(tagOf(html, 'next-up')).toContain(`aria-label="Next up: ${NEXT_STARTS}"`);
@@ -99,8 +125,37 @@ describe('Up next says what Next does, and its picture is drawn by what it holds
 
   it('live with nothing after it: nothing next, as before', () => {
     useEngine.setState({ state: show({ live: true }) });
-    useLibrary.setState({ doc: { id: 'p' } as never });
+    deck(1);
     expect(tagOf(nextBack(), 'next-up')).toContain(`aria-label="Next up: ${NOTHING_NEXT}"`);
+  });
+
+  it('only where Next starts something (actions.ts): an empty presentation, a heading, a placeholder or a passage open says nothing next (the UI review’s #10)', () => {
+    useEngine.setState({ state: show() });
+    deck(0);
+    expect(upNext(), 'an empty presentation').toBe(NOTHING_NEXT);
+    useLibrary.setState({ doc: null });
+    for (const kind of ['header', 'placeholder', 'shastra']) {
+      row({ kind });
+      expect(upNext(), kind).toBe(NOTHING_NEXT);
+    }
+    row({ kind: 'presentation', presentationId: 'q', presentationName: null });
+    expect(upNext(), 'a presentation that is not there').toBe(NOTHING_NEXT);
+    for (const item of [
+      { kind: 'media', mediaId: 'm', media: 'video' },
+      { kind: 'input', name: 'Camera', missing: false },
+      { kind: 'presentation', presentationId: 'q', presentationName: 'Aarti' },
+    ]) {
+      row(item);
+      expect(upNext(), item.kind).toBe(NEXT_STARTS);
+    }
+  });
+
+  it('Simple Mode: Next starts only where its playlist has a row that plays (canStart), whatever is open', () => {
+    useEngine.setState({ state: show() });
+    useMode.setState({ mode: 'simple' });
+    deck(1);
+    expect(upNext(false)).toBe(NOTHING_NEXT);
+    expect(upNext(true)).toBe(NEXT_STARTS);
   });
 
   it('its picture: dashed and clear while nothing is next (no second black hole), edged in next’s colour while something is', () => {
