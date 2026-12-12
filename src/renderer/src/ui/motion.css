@@ -8,7 +8,9 @@
  * answer starts only once the window has opened settled (data-opened) and with a graphics chip known to be there
  * (data-chip): never while the window opens, and never where Chromium draws without one (CI's Windows). Only the
  * transitions wait for that; what a control looks like at rest never changes with it, so nothing starts moving as
- * the page says either.
+ * the page says either. Nor pointed at: Lively's lift and Calm's edge are there while the window opens, and only
+ * their moving waits, so a pointer resting on a button as the window opens sets nothing moving as it opens
+ * (motion.spec :684; src/main/motion.test.ts).
  */
 
 /* A section's fold (ui/fold.ts): Calm's insides fade in; Lively's unroll (app.css, data-lively="open"). */
@@ -66,7 +68,7 @@
 :root[data-opened][data-chip='yes'][data-interface-motion='lively'] [data-variant]:not([data-show-control]) {
   transition-property: color, background-color, border-color, box-shadow, filter, transform, translate;
 }
-:root[data-opened][data-chip='yes'][data-interface-motion='lively']
+:root[data-chip='yes'][data-interface-motion='lively']
   [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):hover:not(:active) {
   translate: 0 calc(var(--lift) * -1);
 }
@@ -111,7 +113,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* Calm's pointed-at edge leaves the words and their colours intact (a press still dims, as before alpha.24's
      motion looks); the keyboard focus ring stays immediate. */
-  :root[data-opened][data-chip='yes'][data-interface-motion='calm']
+  :root[data-chip='yes'][data-interface-motion='calm']
     [data-variant]:not([data-show-control]):not([data-show-control] *):not(:has([data-show-control])):not(
       :disabled
     ):hover {
