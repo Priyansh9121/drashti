@@ -506,13 +506,17 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   const arriving = useArrival('notice');
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
+  // Its words leading-snug; in Rekha on the Layout's own whole 17 px text-xs line instead (P4, 13 Dec): there snug is
+  // 17.1875 px, so a long notice's card ended a fraction of a pixel off and, in LIVE's notices scrolled from their end,
+  // Windows' whole-pixel scrolling left the line above it a sixteenth of a pixel short of whole (operator-fit, the
+  // notices at their most, in Rekha). Saral's and Ek's lines as they were.
   return (
     <div
       ref={ref}
       role="alert"
       data-testid="operator-notice"
       data-motion={arriving}
-      className="pointer-events-none flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-snug text-fg"
+      className="pointer-events-none flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-snug text-fg rekha:leading-(--text-xs--line-height)"
     >
       <Info size={13} aria-hidden="true" className="mt-px shrink-0 text-accent" />
       <p className="min-w-0 flex-1 break-words">{notice}</p>
