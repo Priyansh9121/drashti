@@ -142,6 +142,30 @@ export async function chooseArrangement(presentationId: string, arrangementId: s
  * starts it (a presentation at its first slide); once it is live, Next and
  * Previous go along it, and on into the next or previous playlist item.
  */
+/**
+ * What Next starts while neither the open playlist row nor the open presentation is live (perform's 'next'): the row
+ * when it plays (a picture, video or sound item, a video input's (Session 51), or a presentation that is there), or
+ * else, with no row open, the presentation open in the middle when it has slides; null where Next starts nothing (a
+ * heading, a placeholder, a passage, an empty presentation). Up next says "Next starts what is open" only then
+ * (NextBack.tsx: the LIVE column audit's L7, the UI pass review's #10).
+ */
+export function nextStarts({
+  selectedId,
+  doc,
+  item,
+}: Pick<ReturnType<typeof useLibrary.getState>, 'selectedId' | 'doc' | 'item'>):
+  'item' | 'presentation' | null {
+  if (item)
+    return item.kind === 'media' ||
+      item.kind === 'input' ||
+      (item.kind === 'presentation' && item.presentationName !== null)
+      ? 'item'
+      : null;
+  return selectedId !== null && doc?.id === selectedId && doc.groups.some((g) => g.slides.length > 0)
+    ? 'presentation'
+    : null;
+}
+
 /** What a key opens in the operator window: Screens, and the keys sheet. */
 interface OperatorUi {
   openScreens: () => void;
@@ -169,20 +193,15 @@ async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
     item !== null && live?.playlist?.playlistId === item.playlistId && live.playlist.itemId === item.id;
   const selectedIsLive = item === null && live?.presentationId != null && live.presentationId === selectedId;
   switch (action) {
-    case 'next':
+    case 'next': {
       if (itemIsLive || selectedIsLive) return dispatch({ type: 'next' });
-      // A picture, video or sound item, a video input's (Session 51), or a presentation: it starts.
-      if (
-        item &&
-        (item.kind === 'media' ||
-          item.kind === 'input' ||
-          (item.kind === 'presentation' && item.presentationName !== null))
-      )
-        return playItem(item.playlistId, item.id);
-      if (!item && selectedId && doc?.id === selectedId && doc.groups.some((g) => g.slides.length > 0))
-        return goLive(selectedId, 0, playOrder(doc, doc.selectedArrangementId).arrangementId);
+      const starts = nextStarts({ selectedId, doc, item });
+      if (starts === 'item' && item) return playItem(item.playlistId, item.id);
+      if (starts === 'presentation' && doc)
+        return goLive(doc.id, 0, playOrder(doc, doc.selectedArrangementId).arrangementId);
       if (somethingLive) return dispatch({ type: 'next' });
       return;
+    }
     case 'previous':
       if (itemIsLive || selectedIsLive || (!item && !selectedId && somethingLive))
         return dispatch({ type: 'previous' });

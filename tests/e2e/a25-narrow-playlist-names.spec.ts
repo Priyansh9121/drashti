@@ -26,11 +26,17 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * letters at 1024 × 645): a row not chosen shows only the mouse's ⋯ under the pointer (and a Repeat Slides row its
  * Start), and keeps only ⋯'s room at its end; Rename and Delete are the chosen row's, and in the ⋯ menu. So each row is
  * also seen not chosen and under the pointer, its controls just those.
+ *
+ * Since alpha.28 (the owner's 10 Dec 2026 answer: the chosen playlist's name has the whole row): the chosen row keeps
+ * only ⋯'s room too, and shows Rename and Delete under the pointer or with the keyboard's focus in it, taking their room
+ * back then. So the chosen row with the pointer away shows neither (a Repeat Slides row its Start), and under the
+ * pointer all three, beside its name (a28-playlist-name-room.spec.ts measures that, and the keyboard).
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
 const FILLERS = 24;
-const PLAYLISTS_LEAST = 220;
+// alpha.28 UI: 242, so 218 px of content beside the column divider's empty 24 px (operator/Layout.tsx).
+const PLAYLISTS_LEAST = 242;
 
 type Key = 'repeat' | 'repeatIn' | 'inside' | 'ordinary' | 'folder';
 type Ids = Record<Key | 'filler', string>;
@@ -62,6 +68,8 @@ interface Seen {
   scrolls: boolean;
   rem: number;
   controls: { label: string; rect: Rect; hit: boolean }[];
+  /** The chosen row's backing under its Rename and Delete (alpha.28 UI P2), while it can be seen. */
+  backing: Rect | null;
 }
 
 async function makeRows(win: Page): Promise<Ids> {
@@ -113,11 +121,15 @@ async function pointerAway(win: Page): Promise<void> {
   await win.mouse.move(Math.round(middle.x + middle.width / 2), Math.round(middle.y + middle.height / 2));
 }
 
-/** The folder open, so the rows in it are drawn (choosing it with the pointer folds it). */
+/**
+ * The folder open, so the rows in it are drawn (choosing it with the pointer folds it). The pointer on its name's first
+ * letters, as everyRow's: chosen (everyRow's last row), with the pointer away, the middle of its name can lie where its
+ * see-through Rename comes (since alpha.28), as it did on CI's 1024-wide windows beside a drawn scrollbar (run 270).
+ */
 async function folderOpen(win: Page, ids: Ids): Promise<void> {
   const folder = rowOf(win, ids.folder);
   if ((await folder.getAttribute('aria-expanded')) === 'false')
-    await folder.getByTestId('playlist-node-name').click();
+    await folder.getByTestId('playlist-node-name').click({ position: { x: 4, y: 4 } });
   await expect(folder).toHaveAttribute('aria-expanded', 'true');
 }
 
@@ -179,6 +191,10 @@ const seen = (win: Page, id: string): Promise<Seen> =>
       scrolls: list.scrollHeight > list.clientHeight + 1,
       rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
       controls,
+      backing: (() => {
+        const under = item.querySelector<HTMLElement>('[data-row-backing]');
+        return under && shown(under) ? box(under) : null;
+      })(),
     };
   }, id);
 
@@ -186,7 +202,12 @@ const over = (a: Rect, b: Rect) =>
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
   Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
-function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: string): void {
+/**
+ * `rest`: the chosen row with the pointer away, given for one whose Rename and Delete lie over its end while they show
+ * (alpha.28 UI P2, the lead's D1 ruling: every chosen row but a Repeat Slides one, whose buttons have a room of their
+ * own).
+ */
+function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: string, rest?: Seen): void {
   const at = `${where}, ${kind.what}, ${state}`;
   // A Repeat Slides row's name, always in sight (the owner's ruling: Repeat rows only).
   if (kind.start) {
@@ -202,12 +223,25 @@ function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: strin
       `${at}: its Start is shown`,
     ).toBe(true);
   for (const c of s.controls) {
-    expect(over(s.name, c.rect), `${at}: “${c.label}” lies over its name`).toBe(false);
-    if (s.count) expect(over(s.count, c.rect), `${at}: “${c.label}” lies over its count`).toBe(false);
+    // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was never over its name or count, the chosen row's
+    // padding taking their room so its name moved): the chosen row's Rename and Delete, while they show, lie over its
+    // end on its backing, its name and count where they were at rest (below); ⋯, Start and every other row's never.
+    if (rest && /^(?:Rename|Delete) /u.test(c.label))
+      expect(s.backing !== null && over(s.backing, c.rect), `${at}: “${c.label}” on the row’s backing`).toBe(
+        true,
+      );
+    else {
+      expect(over(s.name, c.rect), `${at}: “${c.label}” lies over its name`).toBe(false);
+      if (s.count) expect(over(s.count, c.rect), `${at}: “${c.label}” lies over its count`).toBe(false);
+    }
     expect(c.rect.right, `${at}: “${c.label}” inside the column`).toBeLessThanOrEqual(s.column.right + 0.5);
     expect(c.rect.top, `${at}: “${c.label}” inside its row`).toBeGreaterThanOrEqual(s.row.top - 0.5);
     expect(c.rect.bottom, `${at}: “${c.label}” inside its row`).toBeLessThanOrEqual(s.row.bottom + 0.5);
     expect(c.hit, `${at}: “${c.label}” takes the pointer`).toBe(true);
+  }
+  if (rest) {
+    expect(s.name, `${at}: its name where it was with the pointer away`).toEqual(rest.name);
+    expect(s.count, `${at}: its count where it was with the pointer away`).toEqual(rest.count);
   }
 }
 
@@ -248,18 +282,23 @@ async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promi
     await row.scrollIntoViewIfNeeded();
     const chosen = await seen(win, id);
     check(chosen, where, kind, 'chosen');
+    // Rename and Delete see-through until the pointer or the keyboard's focus is in the row (the owner's 10 Dec 2026
+    // answer, alpha.28: the chosen row's name has the whole row; a28-playlist-name-room.spec.ts).
     expect(
       chosen.controls.map((c) => c.label.split(' ')[0]),
-      `${where}, ${kind.what}, chosen: Rename and Delete shown`,
-    ).toEqual(expect.arrayContaining(['Rename', 'Delete']));
-    // Under the pointer: the mouse's ⋯ too.
-    await name.hover();
+      `${where}, ${kind.what}, chosen, the pointer away: Rename and Delete not seen${kind.start ? ', Start seen' : ''}`,
+    ).toEqual(kind.start ? ['Start'] : []);
+    // Under the pointer: Rename, Delete and the mouse's ⋯; Rename and Delete on the backing over its end, a Repeat
+    // Slides row's beside its name, ⋯ over neither its name nor its count (check). The pointer on its
+    // name's first letters: at rest, in a narrow column, the middle of the name lies where Rename and Delete come, and
+    // there, see-through, they take the pointer (a11y-display's reach), showing as it comes over the row.
+    await name.hover({ position: { x: 4, y: 4 } });
     const hovered = await seen(win, id);
-    check(hovered, where, kind, 'under the pointer');
+    check(hovered, where, kind, 'under the pointer', kind.start ? undefined : chosen);
     expect(
-      hovered.controls.some((c) => c.label.startsWith('More for ')),
-      `${where}, ${kind.what}, under the pointer: ⋯ shown`,
-    ).toBe(true);
+      hovered.controls.map((c) => c.label.split(' ')[0]),
+      `${where}, ${kind.what}, chosen, under the pointer: Rename, Delete and ⋯ shown`,
+    ).toEqual(expect.arrayContaining(['Rename', 'Delete', 'More']));
     // The same size, idle, chosen and hovered.
     for (const other of [idleHovered, chosen, hovered]) {
       expect(other.row.height, `${where}, ${kind.what}: the row keeps its height`).toBeCloseTo(
@@ -326,7 +365,7 @@ test('a wide column (1410 × 900, the playlists as they open): every kind of row
     await operatorReady(win);
     const ids = await makeRows(win);
     await layout(app, win, OWNERS_WINDOW, false);
-    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', '300');
+    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', '316');
     await folderOpen(win, ids);
     for (const kind of ROWS) {
       const row = rowOf(win, ids[kind.key]);
@@ -334,8 +373,25 @@ test('a wide column (1410 × 900, the playlists as they open): every kind of row
       const s = await seen(win, ids[kind.key]);
       const where = `1410 × 900, ${kind.what}, under the pointer`;
       check(s, '1410 × 900', kind, 'under the pointer');
-      expect(s.row.height, `${where}: one 2rem line`).toBeCloseTo(2 * s.rem, 1);
       const middle = (r: Rect) => (r.top + r.bottom) / 2;
+      // Where the list's scrollbar takes room (Windows, CI's Mac VM: 11 px), a Repeat Slides playlist in a folder may
+      // put its end buttons on a second line under its name, as a25's narrow rule does (its name keeps its 3rem, whole,
+      // and nothing lies over it: check above): the owner's ruling for the left column (12 Dec 2026, ~10:2x: "Yes, A2";
+      // the playlists' even 32 px edges kept). Where the scrollbar takes none, as on his Mac, one 32 px line as before.
+      if (kind.key === 'repeatIn' && s.scrollbar > 0 && s.row.height > 2 * s.rem + 0.5) {
+        const at = `${where}, scrollbars taking ${String(s.scrollbar)} px`;
+        expect(
+          s.row.height,
+          `${at}: its line and its buttons' 1.75rem under it, no more`,
+        ).toBeLessThanOrEqual(3.75 * s.rem + 0.5);
+        expect(s.name.top, `${at}: its name on its first line`).toBeGreaterThanOrEqual(s.row.top - 0.5);
+        for (const c of s.controls)
+          expect(c.rect.top, `${at}: “${c.label}” under its name`).toBeGreaterThanOrEqual(
+            s.name.bottom - 0.5,
+          );
+        continue;
+      }
+      expect(s.row.height, `${where}: one 2rem line`).toBeCloseTo(2 * s.rem, 1);
       expect(Math.abs(middle(s.name) - middle(s.row)), `${where}: its name centred`).toBeLessThanOrEqual(1);
       for (const c of s.controls)
         expect(

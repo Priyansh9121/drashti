@@ -48,7 +48,7 @@ export function PlaylistsUnread({
       }
     >
       If Try again doesn’t bring {what === 'playlists' ? 'them' : 'its items'} back, choose Help › Report a
-      Problem….
+      Problem…
     </Notice>
   );
 }

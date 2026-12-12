@@ -60,7 +60,9 @@ export function FlowLineWords({ line, lang }: { line: FlowLine; lang?: SabhaFlow
 const LOOK = {
   panel: {
     id: 'flow',
-    box: 'relative flex flex-col gap-2 border-b border-line px-3 py-2',
+    box: 'relative flex flex-col gap-2 border-b border-line px-1.5 py-2',
+    // The unseen copies and the getting-ready words: at the box's own inset, so they are laid out at the lines' width.
+    inset: 'inset-x-1.5',
     lines: 'min-w-0',
     now: 'text-xs break-words text-muted',
     next: 'mt-0.5 flex items-start gap-1.5 text-base font-bold break-words text-fg',
@@ -70,6 +72,7 @@ const LOOK = {
   phone: {
     id: 'remote-flow',
     box: 'rounded-lg border border-line bg-panel-2 px-3 py-2',
+    inset: 'inset-x-3',
     lines: 'min-w-0 space-y-1',
     now: 'text-base break-words text-muted',
     next: 'flex items-start gap-2 text-lg leading-snug font-bold break-words text-fg',
@@ -79,7 +82,9 @@ const LOOK = {
 } as const;
 
 /** Dimmed while it cannot move, as a disabled button is, yet still a Tab stop. */
-const CANNOT_MOVE = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-40';
+const CANNOT_MOVE =
+  // No hover of its own while it cannot move (alpha.28 UI P2, left audit C3): its rest look under the pointer too.
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:border-field aria-disabled:hover:bg-panel-2';
 
 export interface FlowNowNextProps {
   flow: SabhaFlow;
@@ -257,7 +262,7 @@ function NowNextLines({
         <div
           ref={setMeasure}
           aria-hidden="true"
-          className="pointer-events-none invisible absolute inset-x-3 top-0 h-0 overflow-hidden [scrollbar-gutter:stable]"
+          className={`pointer-events-none invisible absolute ${look.inset} top-0 h-0 overflow-hidden [scrollbar-gutter:stable]`}
         >
           {copies}
         </div>
@@ -266,7 +271,7 @@ function NowNextLines({
         // Said only after half a second (most waits are shorter), over the unseen Back and Next: it takes no room, so
         // nothing moves when it goes.
         <div
-          className="pointer-events-none absolute inset-x-3 top-2 flex"
+          className={`pointer-events-none absolute ${look.inset} top-2 flex`}
           data-testid={`${look.id}-getting-ready`}
         >
           <Loading label={GETTING_READY} className="px-0 py-0" />

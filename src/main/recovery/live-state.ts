@@ -1,4 +1,5 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
+import { pipLayoutSchema } from '../../shared/pip-layouts';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
@@ -187,6 +188,8 @@ const savedPipSchema: z.ZodType<PipLayer> = z.object({
   shownAt: z.number(),
   // Where the time bar left its video (Session 54).
   seeks: seeksSchema.optional(),
+  // Its layout (alpha.28, P10): left out for Slides big; a damaged one is a damaged box.
+  layout: pipLayoutSchema.optional(),
 });
 
 const savedSchema = z.object({

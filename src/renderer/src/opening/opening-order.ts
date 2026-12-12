@@ -1,3 +1,5 @@
+import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+
 /*
  * Drashti's start in the operator window with the opening over it (Session 57, item 6: the opening starts on time and
  * runs its exact two seconds, smoothly, on Mac and Windows; the window under it is usable no later than before): what
@@ -16,9 +18,13 @@
  * the opening's first move came 0.3-3 s late and it lost that much of its two seconds; on this Mac a few ms each, and
  * on a computer without a graphics chip none). Its two seconds then never share the GPU with it.
  *
- * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still (it never moves beside their
- * warm-up); the window's OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then,
- * its cap and its last step), then it moves as it would.
+ * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still; the window's
+ * OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then, its cap and its last
+ * step), then it goes on as it would.
+ *
+ * Since the owner's look at his third alpha.28 app (11 Dec ~23:54: "startup is very slow and coulnt see the photo"),
+ * these waits hold its hand-off alone: its photo is prepared at once and it moves over it at once
+ * (OpeningPlayer.tsx), and only its going into the window waits for them.
  */
 
 /** What the operator window knows as Drashti starts. */
@@ -39,17 +45,24 @@ export interface StartFacts {
   waitedOut: boolean;
   /** It has held for OPENING_START_HOLD_MS: the window's limit. */
   startWaitedOut: boolean;
+  /**
+   * The window was covered from its start and is not yet on screen (alpha.28, a-openshown: a Mac with one display, a
+   * show screen restored over it; OPENING_UNSEEN_HOLD_MS at most). Always false otherwise.
+   */
+  windowUnseen: boolean;
   /** It ended: a key, a click, or by itself. */
   ended: boolean;
 }
 
 /**
- * Whether the opening holds, black, nothing moving: until the hall's screens have drawn (OPENING_HOLD_MS at most), and
+ * Whether the opening's hand-off holds (it waits, whole, before going into the window): until the hall's screens have drawn (OPENING_HOLD_MS at most), and
  * until the window underneath has opened, its own GPU warm-up is over and its frames come on time (OPENING_START_HOLD_MS
  * at most).
  */
 export function openingHolds(f: StartFacts): boolean {
   if (f.plan !== 'plays' || f.ended) return false;
+  // Covered from its start: until the window is on screen, past every other limit (it has one of its own).
+  if (f.windowUnseen) return true;
   const screens = f.screensWarming && !f.waitedOut;
   const starting = !f.startWaitedOut && (!f.windowOpened || f.windowWarming || !f.windowFrameReady);
   return screens || starting;
@@ -94,6 +107,32 @@ export function watchFrame(
 /** Whether the window underneath may start (the App mounts): at once with no opening, else once its black covers it. */
 export function windowMayStart(f: StartFacts): boolean {
   return f.plan === 'none' || f.ended || (f.plan === 'plays' && f.covered);
+}
+
+/**
+ * Whether it may prepare its photo and sound: at once, so the photo is up as the window opens (the owner, 11 Dec
+ * ~23:54: "startup is very slow and coulnt see the photo"; it waited for the hall's screens before), and, covered from
+ * its start, once the window is on screen, so its sound is made in a window on screen (a Mac's covered window left it
+ * silent: P10).
+ */
+export function openingPrepares(f: Pick<StartFacts, 'windowUnseen'>): boolean {
+  return !f.windowUnseen;
+}
+
+/**
+ * Covered from its start, wait for the window to be on screen OPENING_UNSEEN_HOLD_MS at most: `over` then, and it
+ * plays as at any start. Not covered, no timer at all. Returns what stops waiting (the window came on screen first).
+ */
+export function waitToBeSeen(
+  unseen: boolean,
+  over: () => void,
+  limitMs: number = OPENING_UNSEEN_HOLD_MS,
+): () => void {
+  if (!unseen) return () => undefined;
+  const limit = setTimeout(over, limitMs);
+  return () => {
+    clearTimeout(limit);
+  };
 }
 
 /** Whether it plays still once it moves: the hall's screens had not drawn within OPENING_HOLD_MS. */

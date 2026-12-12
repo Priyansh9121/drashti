@@ -106,7 +106,7 @@ function TrackCell({
         }}
         className={cx(
           'resize-y px-2.5 py-1.5 text-base leading-snug',
-          missing && 'border-dashed border-warning/70 bg-warning-bg/30',
+          missing && 'border-dashed border-warning bg-warning-bg/30',
         )}
       />
       {made && (
@@ -225,7 +225,8 @@ function ReadWordsRow() {
               typePdfPages({ to: e.target.value });
             }}
           />
-          <Button size="sm" variant="primary" onClick={() => void readPdfPages()}>
+          {/* Strong, not a second primary beside Save's (DG4): one lit action at a time. */}
+          <Button size="sm" variant="strong" onClick={() => void readPdfPages()}>
             Read These Pages
           </Button>
           <Button size="sm" onClick={forgetPdfPages}>

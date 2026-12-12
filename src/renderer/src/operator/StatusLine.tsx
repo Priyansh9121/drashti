@@ -11,6 +11,7 @@ import { useScreens } from '../screens/screens-store';
 import { Badge, LiveBadge } from '../ui/Badge';
 import { cx } from '../ui/cx';
 import { Monitor, MonitorOff, Music } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
 import type { BackgroundLayer, Layers, LiveCursor, SlideLayer } from '../../../shared/engine/state';
 import { lastStep, stepOf } from '../../../shared/deck-show';
@@ -186,8 +187,12 @@ export function liveLine({
   return { onAir, text: onAir ? `Live: ${place} (cleared) · ${more()}` : `Cleared: ${place}` };
 }
 
-/** A badge in LIVE's room: the room's whole width, its word in the middle. */
-const BADGE_IN_ROOM = 'col-start-1 row-start-1 justify-center';
+/**
+ * A badge in LIVE's room: the room's whole width, its word in the middle; as tall as the states beside it (ON AIR, REC,
+ * No sound and the network's badge: 20 px lines, 22 px with their border), not a row's 18 px badge (alpha.28 UI pass,
+ * P1: audit topbar T2, as Simple Mode's own badge since alpha.27). Important, as it is the same property as the badge's.
+ */
+export const BADGE_IN_ROOM = 'col-start-1 row-start-1 justify-center leading-5!';
 
 /** What is on the screens, in words: the header says it at all times. */
 export function LiveStatus() {
@@ -250,14 +255,14 @@ export function LiveStatus() {
       <Truncate text={text} className={cx('font-medium', !onAir && 'text-muted')} data-testid="live-text" />
       {blackout && <Badge tone="live">Black-out</Badge>}
       {audio !== null && (
-        <span
-          className="flex min-w-0 items-center gap-1 text-xs text-muted"
-          data-testid="audio-status"
-          title="On the audio layer"
-        >
-          <Music size={13} aria-hidden="true" className="shrink-0" />
-          <Truncate text={audio || 'Audio'} />
-        </span>
+        // The window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking
+        // as the sound's name did before it had one.
+        <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
+          <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
+            <Music size={13} aria-hidden="true" className="shrink-0" />
+            <Truncate text={audio || 'Audio'} />
+          </span>
+        </Tooltip>
       )}
     </div>
   );
@@ -283,6 +288,9 @@ export function ScreensSummary({ onOpen }: { onOpen: (() => void) | null }) {
         ? 'bg-warning-bg text-warning-fg'
         : 'text-muted',
   );
+  // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3): they repeat its
+  // name (aria-label) and what it opens (aria-description).
+  const tip = onOpen ? `${text} · Open the screens dashboard` : text;
   const contents = (
     <>
       <IconShape size={13} aria-hidden="true" className="shrink-0" />
@@ -292,30 +300,34 @@ export function ScreensSummary({ onOpen }: { onOpen: (() => void) | null }) {
       {compact && <span aria-hidden="true">{showing}</span>}
     </>
   );
-  return !onOpen ? (
-    <span
-      ref={slotRef}
-      className={look}
-      aria-label={text}
-      title={text}
-      data-testid="screens-summary"
-      data-compact={compact}
-    >
-      {contents}
-    </span>
-  ) : (
-    <button
-      ref={slotRef}
-      type="button"
-      onClick={onOpen}
-      title={`${text} · Open the screens dashboard`}
-      aria-description="Open the screens dashboard"
-      aria-label={text}
-      className={cx(look, tone === 'muted' && 'hover:text-fg')}
-      data-testid="screens-summary"
-      data-compact={compact}
-    >
-      {contents}
-    </button>
+  return (
+    <Tooltip content={tip} describes={false}>
+      {!onOpen ? (
+        <span
+          ref={slotRef}
+          className={look}
+          aria-label={text}
+          data-testid="screens-summary"
+          data-compact={compact}
+        >
+          {contents}
+        </span>
+      ) : (
+        <button
+          ref={slotRef}
+          type="button"
+          onClick={onOpen}
+          aria-description="Open the screens dashboard"
+          aria-label={text}
+          // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
+          data-bar-answer={tone === 'muted' ? 'quiet' : tone}
+          className={look}
+          data-testid="screens-summary"
+          data-compact={compact}
+        >
+          {contents}
+        </button>
+      )}
+    </Tooltip>
   );
 }

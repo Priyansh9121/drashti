@@ -46,7 +46,7 @@ function pictures(): Tag[][] {
 const part = (picture: Tag[], name: string) => picture.find((t) => t.attrs['data-part'] === name);
 
 describe('the Appearance window: Follow the computer’s picture', () => {
-  it('draws Black and White in Depth on their native ground, in that order, with pure White', () => {
+  it('draws Black and White in Depth on their native ground, in that order, with White’s one exact ground', () => {
     const drawn = pictures();
     expect(drawn).toHaveLength(2);
     for (const [picture, appearance] of [
@@ -61,7 +61,8 @@ describe('the Appearance window: Follow the computer’s picture', () => {
         'true',
       );
     }
-    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly white').toBe('#ffffff');
+    // A light cream since alpha.28 (12 Dec, the owner on the warm white: “this is tooo white”).
+    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly its cream').toBe('#f3eee3');
   });
 
   it('draws rounded native-zone columns with static native edges and no layout border', () => {
@@ -210,6 +211,13 @@ const PALETTE_PREVIEWS: readonly Appearance[] = [
   PURE_WHITE,
 ];
 
+const COMBO_CORNER: Readonly<Record<string, string>> = {
+  parijat: 'rounded-[7px]',
+  'raat-rani': 'rounded-[7px]',
+  diya: 'rounded-none',
+  jyot: 'rounded-none',
+};
+
 describe('prepared Depth previews: existing depth field can activate every palette only with matching CSS', () => {
   it.each(PALETTE_PREVIEWS)(
     '$name ($id): retains native ground, zones, header, band, primary and measured LIVE frame/ring',
@@ -225,7 +233,8 @@ describe('prepared Depth previews: existing depth field can activate every palet
         expect(styleOf(part(picture, zone))['background']).toBe(
           zone === 'middle' ? a.zones[zone].panel : a.zones[zone]['panel-2'],
         );
-        expect(classes(part(picture, zone))).toContain('rounded-[4px]');
+        // alpha.28 UI P6 (AP1): the four combos whose one detail is their corners draw them (looks-combos.css).
+        expect(classes(part(picture, zone))).toContain(COMBO_CORNER[a.id] ?? 'rounded-[4px]');
         expect(styleOf(part(picture, zone))['box-shadow'], `${a.name}: ${zone} native edge`).toBe(
           a.base === 'light' ? `inset 0 0 0 1px ${a.zones[zone].line}` : 'inset 0 1px 0 #ffffff17',
         );

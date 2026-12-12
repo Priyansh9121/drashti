@@ -29,7 +29,8 @@
     --radius-row: var(--radius-md);
     --radius-panel: var(--radius-lg);
     --radius-pill: 9999px;
-    --depth-gap: 4px;
+    /* alpha.28 UI (Direction A): full-bleed columns, no gap between a column and its viewport. */
+    --depth-gap: 0px;
     --depth-ground: var(--color-ink);
     /* Declared here so leaving-copy token discovery retains every palette state. */
     --depth-window-state-fill: initial;
@@ -98,13 +99,15 @@
     --depth-current-live-base: var(--depth-bar-state-live-base);
   }
   /*
-   * The bar's first and last buttons at the panels' outer edges above them (alpha.27, ui-live11's audit: 2 px inside
-   * them at the bar's px-1.5): its ends at --depth-gap, 4 px, the least a focus ring needs (a 2 px outline 2 px out,
-   * as py-1 above and below). The row gains 4 px; nothing in it gets narrower. The Pro bar and Simple's alike, by
-   * their test ids (never by the section's tag: depth-column-budget.test reads a main or a section as a column's).
+   * The bar's first button at the panels' outer edge above it (alpha.27, ui-live11's audit: 2 px inside them at the
+   * bar's px-1.5): its start at --depth-gap, 4 px, the least a focus ring needs (a 2 px outline 2 px out, as py-1 above
+   * and below). Its end the normal 12 px every other look has (alpha.28 P7's pr-3), so Black-out never meets the
+   * window's corner (the owner's "Yes, 12 px", 11 Dec 2026). The Pro bar and Simple's alike, by their test ids (never
+   * by the section's tag: depth-column-budget.test reads a main or a section as a column's).
    */
   :root[data-window-look='depth'] :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
-    padding-inline: var(--depth-gap);
+    /* A focus ring's 4 px at the start, now the columns are full-bleed (alpha.28 UI); the usual 12 px at the end. */
+    padding-inline: 4px 12px;
   }
 
   /*
@@ -192,8 +195,10 @@
     background-color: transparent;
     border-top-color: transparent;
   }
+  /* The status bar's top edge: the brand's gold hairline (alpha.28, P12 Signature 3: brand.ts), the one edge on the
+     ground, as the owner's approved mockup draws it; clear before. */
   :root[data-window-look='depth'] footer[aria-label='Status'] {
-    border-top-color: transparent;
+    border-top-color: var(--brand-gold-line);
     background-color: var(--depth-ground);
   }
 
@@ -212,13 +217,11 @@
     isolation: isolate;
     border-inline: 0 solid transparent;
     background-clip: padding-box;
-    box-shadow: inset 0 1px 0 var(--elev-light);
+    /* alpha.28 UI (Direction A, ui29 R3): no edge of a column's own; the divider's line is the one line. */
+    box-shadow: none;
   }
   /* Native light-palette edges keep pure White crisp without adding a new copied root identity. */
-  :root[data-window-look='depth'][data-base='light']
-    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right']) {
-    box-shadow: inset 0 0 0 1px var(--color-line);
-  }
+
   /*
    * The panels' rounded corners, with no rounded clip (the release lead's review, S1: a rounded clip over a column's
    * scrolling parts may cost a layer drawn afresh at every frame): square inner viewports keep content inside all
@@ -226,13 +229,8 @@
    */
   :root[data-window-look='depth']
     :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: var(--radius-panel);
-    box-shadow: 0 0 0 var(--radius-panel) var(--depth-ground);
-    pointer-events: none;
+    /* alpha.28 UI (Direction A): no ground ring and no rounded panel; the columns meet at the divider's line. */
+    content: none;
   }
   /*
    * Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. The middle's
@@ -254,15 +252,7 @@
    * inset takes 8). The middle wherever it has that viewport (a main, or the practice show's section). The chat card's
    * place then needs no -mr-1 to span the whole middle, and reaches no further than it.
    */
-  :root[data-window-look='depth']
-    :is([data-testid='column-left'], [data-testid='column-middle']:has(> :is(main, section))) {
-    padding-right: 0;
-  }
-  :root[data-window-look='depth']
-    [data-testid='column-middle']:has(> :is(main, section))
-    > [data-testid='pop-place'] {
-    margin-right: 0;
-  }
+  /* alpha.28 UI (Direction A): no inset, so the left column and the middle keep their own 8 px for the divider's reach. */
   /* The open playlist lies on the middle's own panel, so its light shows. */
   :root[data-window-look='depth'] [data-testid='centre-playlist'] {
     background-color: transparent;
@@ -333,7 +323,8 @@
     :is([data-zone='left'], [data-zone='middle'], [data-testid='live-rest'])
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(
       [data-show-control],
-      :disabled
+      :disabled,
+      [aria-disabled='true']
     ):hover {
     background-color: var(--state-hover);
   }
@@ -341,7 +332,8 @@
     :is([data-zone='left'], [data-zone='middle'], [data-testid='live-rest'])
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(
       [data-show-control],
-      :disabled
+      :disabled,
+      [aria-disabled='true']
     ):active {
     background-color: var(--state-press);
   }
@@ -363,7 +355,9 @@
    * light, and while something is up its red frame with the light red ring round it (no glow), in the same frame as the
    * screens (data-show-control).
    */
-  :root[data-window-look='depth'] [data-testid='live-still'] > :has(> [data-testid='sound-levels']) {
+  :root[data-window-look='depth']
+    [data-testid='live-still']
+    > :is(:has(> [data-testid='sound-levels']), :has(> * > [data-testid='sound-levels'])) {
     border-top-color: transparent;
   }
   :root[data-window-look='depth'] [data-testid='live-preview'] {
@@ -381,14 +375,15 @@
     margin-inline: calc(-1 * var(--depth-gap));
   }
   /*
-   * Back, Next and the next picture's row, and Oops's line, reach the inset's room back with it, so Back and Oops start
-   * at the picture's left edge and the next picture ends at its right, as in a flat look (they were 4 px inside them):
+   * Back, Next and the next picture's row, and Up next's line (Oops's until alpha.28 UI P5: Oops is on the LIVE word's
+   * line now, which reaches out as the picture does), reach the inset's room back with it, so Back and the next picture
+   * start at the picture's left edge and Next ends at its right, as in a flat look (they were 4 px inside them):
    * their own padding (px-3, operator/NextBack.tsx) less the inset, inside their box, so nothing reaches past the
    * column's room (a margin would, and a scrolling LIVE column would scroll sideways by it).
    */
   :root[data-window-look='depth']
     [data-testid='column-right']
-    :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops'])) {
+    :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up'])) {
     padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
   }
   /*
@@ -407,7 +402,7 @@
     [data-testid='live-still']
     :is(
       [data-testid='sound-levels'],
-      [data-testid='next-caption'],
+      [data-testid='next-line'],
       [data-testid='live-lines'],
       [data-testid='resume-offer'],
       [data-testid='marker-jumps'],
@@ -433,7 +428,8 @@
   /* The sections under LIVE: soft rounded rows, a gap apart, with no line between them. */
   :root[data-window-look='depth'] [data-testid='live-rest'] {
     border-top-color: transparent;
-    padding-top: var(--depth-gap);
+    /* 4 px apart, as before alpha.28's full-bleed columns took the gap token to 0. */
+    padding-top: 4px;
   }
   /*
    * Their edges are the LIVE picture's (alpha.27, ui-live11's audit: the Tools box, its rail and drawer, stood 4 px
@@ -441,20 +437,13 @@
    */
   :root[data-window-look='depth'] [data-testid='live-rest'] > div > * {
     margin-inline: calc(var(--spacing) * 3 - var(--depth-gap));
-    margin-bottom: var(--depth-gap);
+    margin-bottom: 4px;
     border-width: 0;
     border-radius: var(--radius-row);
     background-color: var(--state-row);
   }
   :root[data-window-look='depth'] [data-testid='live-rest'] > div > * > header [aria-expanded='true'] {
     color: var(--color-fg);
-  }
-  /*
-   * The running tools' line (ToolDockStatus) is no section: only its lit rooms are drawn, on the column (alpha.27, the
-   * owner's review of 8 Dec, item 1: drawn as a row, it was an empty box under the sliders while nothing ran).
-   */
-  :root[data-window-look='depth'] [data-testid='live-rest'] > div > [data-testid='tool-dock-status'] {
-    background-color: transparent;
   }
   /*
    * A pill on a dark section's row (the alpha.25 list's item 10): the row is a 3 % lift of its column, so the column's

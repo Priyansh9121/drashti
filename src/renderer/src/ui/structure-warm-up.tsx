@@ -2,9 +2,10 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { TextInput } from './Field';
-import { MARK, UnlitLamp } from './Mark';
 import { rowClass } from './ListRow';
-import { BookOpen, FileText, Search, X } from './icons';
+import { BookOpen, FileText, ListMusic, ListPlus, Search, X } from './icons';
+import { cx } from './cx';
+import { EMPTY_TILE } from './empty-tile';
 
 const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
 
@@ -361,8 +362,7 @@ function Picture({ picture }: { picture: string }) {
     let paintedFrame = 0;
     const paintEmpty = (frame: number) => {
       const empty = opacityWindow.querySelector<HTMLElement>('[data-warm-empty-surface]');
-      const wisp = empty?.querySelector<SVGElement>('.lamp-wisp');
-      if (!empty || !wisp) return;
+      if (!empty) return;
       const scale = Math.max(
         0,
         Math.min((opacityWindow.clientWidth - 16) / 224, (opacityWindow.clientHeight - 16) / 128),
@@ -374,16 +374,6 @@ function Picture({ picture }: { picture: string }) {
         opacity: frame % 2 === 0 ? '0.65' : '0.64',
         transform: `translate(${String(half)}px, ${String(half)}px) scale(${String(scale)})`,
         visibility: scale > 0 ? 'visible' : 'hidden',
-      });
-      // Frozen native arrival states, advanced by the existing pulse even in Off/reduced motion.
-      // The live empty-state and its wisp have nested opacity surfaces; a static border cannot warm them.
-      Object.assign(wisp.style, {
-        animation: 'none',
-        opacity: frame % 2 === 0 ? '0.55' : '0.54',
-        transformBox: 'fill-box',
-        transformOrigin: '50% 100%',
-        transform: `translateY(${String(half)}px) scaleY(0.8)`,
-        willChange: 'transform, opacity',
       });
     };
     const paint = (frame: number) => {
@@ -523,7 +513,11 @@ function Picture({ picture }: { picture: string }) {
                   visibility: 'hidden',
                 }}
               >
-                <UnlitLamp size={44} />
+                {/* Its place's icon on its tile, as an empty place draws it (alpha.28 UI P2, welcome audit E0a: the
+                    tile's rounded fill and 1 px line are drawn here first, so the window's first one is not). */}
+                <span aria-hidden="true" data-empty-tile="" className={EMPTY_TILE.compact}>
+                  <ListMusic size={20} aria-hidden="true" strokeWidth={1.5} />
+                </span>
                 <p className="text-sm font-medium text-fg">Aa</p>
               </div>
               <span
@@ -623,24 +617,15 @@ function Sheet({ surface }: { surface: boolean }) {
         <FileText size={18} aria-hidden="true" />
         Aa
       </span>
-      {/* Selecting the first empty playlist paints this dashed border and the compact unlit lamp. */}
+      {/* Selecting the first empty playlist paints this dashed border and its compact icon (no diya since 11 Dec 2026). */}
       <span className="absolute top-24 left-2 block h-16 w-64 rounded-lg border border-dashed border-line-strong bg-panel">
-        <svg
-          width={44}
-          height={44}
-          viewBox="240 470 544 410"
+        <span
           aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={22}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          className="absolute top-2 left-3 text-faint"
+          data-empty-tile=""
+          className={cx(EMPTY_TILE.compact, 'absolute top-3 left-3')}
         >
-          <path d={MARK.bowl} />
-          <path d="M512 690V626" />
-          <path d="M512 600c-22-24 22-40 0-70" strokeWidth={14} opacity={0.6} />
-        </svg>
+          <ListPlus size={20} aria-hidden="true" strokeWidth={1.5} />
+        </span>
         <span className="absolute top-5 left-16 text-sm">Aa</span>
       </span>
     </div>

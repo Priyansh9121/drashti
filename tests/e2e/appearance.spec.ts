@@ -280,14 +280,20 @@ test('a nodeâ€™s own window takes its computerâ€™s appearance from its first fra
   await again.app.close();
 });
 
+interface AppearancePicture {
+  pixels: string;
+  png: Buffer;
+}
+
 /** Decode a page's picture to RGBA in Electron's main process (no PNG package in the tests). */
-async function bitmap(app: ElectronApplication, page: Page): Promise<string> {
+async function bitmap(app: ElectronApplication, page: Page): Promise<AppearancePicture> {
   const png = await page.screenshot();
-  return app.evaluate(
+  const pixels = await app.evaluate(
     ({ nativeImage }, b64) =>
       nativeImage.createFromBuffer(Buffer.from(b64, 'base64')).toBitmap().toString('base64'),
     png.toString('base64'),
   );
+  return { pixels, png };
 }
 
 test('the audience screens draw exactly the same in every appearance: the hallâ€™s screen and the stage screen', async () => {
@@ -318,13 +324,13 @@ test('the audience screens draw exactly the same in every appearance: the hallâ€
   const roleOf = (p: Page) => p.getByTestId('output-root').getAttribute('data-role');
   /** Each screen's picture, by its role, once two in a row are the same (it has settled). */
   const pictures = async () => {
-    const out: Record<string, string> = {};
+    const out: Record<string, AppearancePicture> = {};
     for (const page of outputPages(app)) {
       const role = (await roleOf(page)) ?? '';
       let last = await bitmap(app, page);
       for (let i = 0; i < 10; i++) {
         const now = await bitmap(app, page);
-        if (now === last) break;
+        if (now.pixels === last.pixels) break;
         last = now;
       }
       out[role] = last;
@@ -343,7 +349,7 @@ test('the audience screens draw exactly the same in every appearance: the hallâ€
   expect(Object.keys(first).sort()).toEqual(['audience', 'stage']);
   // Real pictures: the slide's words are on them, not a blank or black frame.
   for (const role of ['audience', 'stage']) {
-    const bytes = Buffer.from(first[role] ?? '', 'base64');
+    const bytes = Buffer.from(first[role]?.pixels ?? '', 'base64');
     expect(bytes.length, role).toBeGreaterThan(0);
     expect(
       bytes.some((b, i) => i % 4 !== 3 && b > 128),
@@ -360,8 +366,21 @@ test('the audience screens draw exactly the same in every appearance: the hallâ€
       expect(await out.locator('[data-touch-layer]').count()).toBe(0);
     }
     const now = await pictures();
-    for (const role of ['audience', 'stage'])
-      expect(now[role] === first[role], `${a.name}: the ${role} screen`).toBe(true);
+    for (const role of ['audience', 'stage']) {
+      if (now[role]?.pixels !== first[role]?.pixels) {
+        for (const [which, picture] of [
+          ['baseline', first[role]],
+          ['changed', now[role]],
+        ] as const) {
+          if (picture)
+            await test.info().attach(`${a.id}-${role}-${which}.png`, {
+              body: picture.png,
+              contentType: 'image/png',
+            });
+        }
+      }
+      expect(now[role]?.pixels === first[role]?.pixels, `${a.name}: the ${role} screen`).toBe(true);
+    }
   }
   await app.close();
 });

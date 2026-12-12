@@ -240,7 +240,7 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
               </Select>
             </Field>
             {groups.map((group) => (
-              <div key={group.id} className="space-y-2 rounded border border-line p-2">
+              <div key={group.id} className="space-y-2 rounded-sm border border-line p-2">
                 <Field label={`${group.name} translation`}>
                   <Select
                     value={route?.groups[group.id] ?? ''}

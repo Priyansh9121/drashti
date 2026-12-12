@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DropFolderResult, DropFolderView } from '../../../shared/drop-folder';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FolderOpen } from '../ui/icons';
@@ -124,9 +125,7 @@ function DropFolderForm({ view }: { view: DropFolderView }) {
         )}
         {view.notTaken.length > 0 && (
           <section aria-labelledby="drop-not-taken-title" className="space-y-2">
-            <h3 id="drop-not-taken-title" className="text-sm font-medium">
-              Not taken
-            </h3>
+            <DialogSectionTitle id="drop-not-taken-title">Not taken</DialogSectionTitle>
             <ul className="space-y-1" data-testid="drop-not-taken">
               {view.notTaken.map((n, i) => (
                 <li key={n.name} className="flex items-center gap-2 text-sm">

@@ -1,0 +1,12 @@
+/*
+ * The phone and tablet pages in the UI pass (alpha.28, P7; reports/ui29/build/P0-contract.md). They take no Layout:
+ * they are Black, fixed (app.css body.web, Session 41), with no preload, and are not Drashti's own windows, so they
+ * draw with the shared tokens as Saral draws them (P0's styles/layouts.css says them on body: --d-hover, --d-press,
+ * --d-heading), never [data-layout]. What changes colour is said by the pages' own classes (web/press.ts,
+ * web/PhoneStates.tsx); the colours body.web sets stay Black's exactly (src/main/contrast.test.ts,
+ * tests/e2e/phone-pages.spec.ts).
+ */
+body.web {
+  /* A phone browser's own grey tap flash would cover the pressed fill (web/press.ts). */
+  -webkit-tap-highlight-color: transparent;
+}

@@ -26,6 +26,7 @@ import {
   turnOnIfOff,
   useScreenSwitches,
 } from './screen-switches-store';
+import { GROUP_WORDS } from './top-bar';
 
 /*
  * Audience and Stage (Session 50) in the operator window: the top bar's two switches beside Screens (Pro Mode),
@@ -83,20 +84,24 @@ export function switchLook(on: boolean): { variant: ButtonVariant; dot: string; 
 
 /**
  * Audience and Stage change the hall's screens, so no interface motion ever moves them (uimotion's review): no lift
- * as the pointer rests on one, no press, no press dim (ui/motion.css's, the release lead's review MUST-2), no colour
+ * as the pointer rests on one, no press, no press dim (ui/motion.css's, the release lead's review MUST-2), no press
+ * shade (a box-shadow: the alpha.28 UI pass's pressed-in shade and Rekha's inset; audit topbar §2 item 1), no colour
  * fade; each state is there at once, as a show control's is. They are not marked show controls (data-show-control) all
  * the same: the header's decoration gradient never lies under one (appearance-drawing.spec.ts, in every appearance that
  * has one). Important, so these hold over the motion rules.
  */
-export const SWITCH_STILL = 'translate-none! transform-none! transition-none! active:opacity-100!';
+export const SWITCH_STILL =
+  'translate-none! transform-none! transition-none! active:opacity-100! active:shadow-none!';
 
 /**
  * Audience and Stage as tall as the group's other buttons (32 px; alpha.27, ui-top11), so the warning's box while off
- * and the pointer's are the others' height; 28 px before. Height only: their padding, and so their widths and the top
- * bar's word widths (top-bar.ts), stay as they were (the lead's review: no word gives way for it). Marked important, as
- * it is the same property as the small size's own.
+ * and the pointer's are the others' height; 28 px before. Their words at the group's 14 px (alpha.28 UI pass, P1: audit
+ * topbar T1; 12 px, the small size's, until then, in a group of 14 px words), so the bar's word widths (top-bar.ts)
+ * were worked out again. Their padding stays the small size's. Marked important, as each is the same property as the
+ * small size's own. Below top-bar.ts's SMALL_WORDS_BELOW, 13 px with the whole group (GROUP_WORDS; the lead's ruling of
+ * 12 Dec), never a size of their own.
  */
-export const SWITCH_SIZE = 'h-8!';
+export const SWITCH_SIZE = `h-8! text-sm! ${GROUP_WORDS}`;
 
 function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: string }) {
   const switches = useScreenSwitches((s) => s.switches);

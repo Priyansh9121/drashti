@@ -8,8 +8,17 @@ import { cx } from '../ui/cx';
 import { Captions, Palette, Pencil, Plus } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
-import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import { EmptyState } from '../ui/States';
+import {
+  BoxOverlay,
+  boxChoice,
+  ChosenBar,
+  chosenBarShown,
+  isSelectAll,
+  rowsTouching,
+  useBoxSelect,
+} from '../ui/select-many';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
 import { useOperateOnly } from '../simple/simple-features-store';
@@ -40,7 +49,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
   }, []);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -95,17 +104,14 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
         )
       }
     >
-      <p className="text-xs text-muted">
-        A lower third shows a name, a title or a place across the bottom of the picture.
-      </p>
-      {items.length === 0 && operateOnly ? (
-        <p className="text-xs text-muted">No lower thirds yet: they are made in Pro Mode.</p>
-      ) : items.length === 0 ? (
-        <p className="text-xs text-muted">
-          No lower thirds yet. <strong>New…</strong> opens the Lower Thirds studio: up to three lines (a name,
-          a title and a place), the style they sit in, how it comes in and goes out, a moving background and
-          how long it stays up.
-        </p>
+      {/* The tools' one empty state (ui29 audit TL6): what a lower third is, said only while there is none (the rest
+          is in its ?). The strip's New… above is the way in, with no second one here (one Tab stop, as Messages' and
+          Timers' empty states: focus-keeper :410). */}
+      {items.length === 0 ? (
+        <EmptyState icon={Captions} title="No lower thirds yet" compact>
+          <p>A lower third shows a name, a title or a place across the bottom of the picture.</p>
+          {operateOnly && <p>They are made in Pro Mode.</p>}
+        </EmptyState>
       ) : (
         <>
           {!operateOnly && (
@@ -113,7 +119,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
               roomRef={barRoom}
               height={barHeight}
               held={box.box !== null}
-              shown={marked.length > 1}
+              shown={chosenBarShown(marked.length)}
             >
               <ChosenBar
                 count={marked.length}

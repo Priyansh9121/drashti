@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, deltaE00, deltaE00Lab, luminance } from '../shared/contrast';
@@ -8,13 +8,18 @@ import {
   BUILT_IN,
   builtIn,
   COLOUR_TOKENS,
+  COMBO_FAMILY,
   COMFORT_DARK_STATES,
   DARK_STATES,
   DECORATION_TOKENS,
+  AMBER_BEFORE,
   APPEARANCE_FAMILIES,
   familyOf,
+  LIGHT_FAMILY_SIGNALS,
+  onOwnGround,
   plainDecoration,
   WHITE,
+  withAmberFallback,
 } from '../shared/appearance/appearances';
 import {
   appearanceProblems,
@@ -25,6 +30,7 @@ import {
   hueCount,
   HUES,
   lookApart,
+  lookApartColoured,
   LOOKS_APART,
   measureContrast,
   measureDistances,
@@ -33,7 +39,16 @@ import {
   type Measured,
 } from '../shared/appearance/rules';
 import { hexToOklch } from '../shared/appearance/oklch';
+import {
+  AMBER_FALLBACK,
+  BHAGWA_HUES,
+  inHues,
+  KESAR_HUES,
+  RECOLOURED,
+  SIGNAL_CHROMA,
+} from '../shared/appearance/signals';
 import { appearanceVars } from '../shared/appearance/vars';
+import { wordmarkColours } from '../shared/appearance/wordmark';
 import { ZONE_TOKENS, ZONES, zonesOf } from '../shared/appearance/zones';
 
 /*
@@ -142,9 +157,8 @@ describe('every built-in appearance’s contrast (docs/design.md §2)', () => {
   });
 });
 
-/** Black and White, and every other appearance (the colourful ones). */
-const PLAIN = new Set([BLACK.id, WHITE.id]);
-const COLOURFUL = BUILT_IN.filter((a) => !PLAIN.has(a.id));
+/** Every appearance but Black, White and their colour combos (alpha.28): the colourful ones. */
+const COLOURFUL = BUILT_IN.filter((a) => !onOwnGround(a));
 /** alpha.8's colourful ones (Session 44 reworked them). */
 const ALPHA_8 = [
   'dhaja',
@@ -162,18 +176,18 @@ const ALPHA_8 = [
 ];
 
 describe('more colourful appearances (Session 42): more places for colour', () => {
-  it('Black is kept exactly as it was (Q60-36, Q2 A): its colours, its panel for a header, no band, the focus ring’s colour to mark', () => {
+  it('Black is kept exactly as it was (Q60-36, Q2 A), but for Signature 3’s maroon-black neutrals (alpha.28, P12): its colours, its panel for a header, no band, the focus ring’s colour to mark', () => {
     expect(BLACK.colours).toEqual({
-      ink: '#09090b',
-      panel: '#121215',
-      'panel-2': '#1b1b1f',
-      'panel-3': '#26262b',
-      line: '#2c2c32',
-      'line-strong': '#42424a',
-      field: '#82828d',
-      fg: '#f5f5f7',
-      muted: '#c8c8cf',
-      faint: '#a1a1ab',
+      ink: '#110a0c',
+      panel: '#190f12',
+      'panel-2': '#211418',
+      'panel-3': '#311e24',
+      line: '#3b272d',
+      'line-strong': '#5b4148',
+      field: '#8a8083',
+      fg: '#f7eeee',
+      muted: '#dccbcd',
+      faint: '#b5a1a4',
       accent: '#8ab4f8',
       'primary-hi': '#ffffff',
       primary: '#ededf0',
@@ -185,30 +199,39 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     // LIVE's frame is LIVE's own red in Black: it reads 3.7:1 on Black's panels.
     expect(BLACK.colours['live-edge']).toBe(BLACK.colours.live);
     expect(BLACK.decoration).toEqual({
-      header: '#121215',
-      'on-header': '#f5f5f7',
-      'on-header-muted': '#c8c8cf',
+      header: '#190f12',
+      'on-header': '#f7eeee',
+      'on-header-muted': '#dccbcd',
       'header-ring': '#8ab4f8',
-      'header-field': '#82828d',
+      'header-field': '#8a8083',
       second: '#8ab4f8',
-      heading: '#c8c8cf',
+      heading: '#dccbcd',
       // Session 44: a flat header, no title strips, and the layer buttons as before.
-      'header-2': '#121215',
-      strip: '#121215',
-      'strip-2': '#121215',
-      layer: '#1b1b1f',
-      'layer-edge': '#2c2c32',
+      'header-2': '#190f12',
+      strip: '#190f12',
+      'strip-2': '#190f12',
+      layer: '#211418',
+      'layer-edge': '#3b272d',
       band: [],
     });
   });
 
-  it('White is exact white (QA25-LIVELOOKS-1), stays plain and keeps the panel words at 10–13:1', () => {
+  it('White is one exact ground (QA25-LIVELOOKS-1; a light cream #f3eee3 since alpha.28 (12 Dec, the owner on the warm white: “this is tooo white”)), stays plain and keeps the panel words at 10–13:1', () => {
     expect(WHITE.decoration).toEqual(plainDecoration(WHITE.colours));
     for (const token of ['ink', 'panel', 'panel-2', 'panel-3'] as const)
-      expect(WHITE.colours[token], token).toBe('#ffffff');
+      expect(WHITE.colours[token], token).toBe('#f3eee3');
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeGreaterThanOrEqual(WORDS_AIM.least);
     expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeLessThanOrEqual(WORDS_AIM.most);
-    expect(hexToOklch(WHITE.colours.panel).c).toBeLessThan(0.01);
+    // Its edges and words in the cream's own hue, barely tinted (the warm white's and the banner's before, neutral
+    // on the rose-ivory and pure white before them).
+    const cream = hexToOklch('#f3eee3').h;
+    for (const token of ['line', 'line-strong', 'field', 'fg', 'muted', 'faint'] as const) {
+      const step = hexToOklch(WHITE.colours[token]);
+      expect(Math.abs(step.h - cream), `${token}: the cream's hue`).toBeLessThan(5);
+      expect(step.c, `${token}: barely tinted`).toBeLessThan(0.02);
+    }
+    // On the cream LIGHT_STATES's bhagwa is 2.8:1: the paper looks' dark bhagwa and darker kesar (its own on the warm white).
+    expect(WHITE.colours).toMatchObject(LIGHT_FAMILY_SIGNALS);
   });
 
   it('Black and White draw no gradient and no band, and every zone their own surfaces', () => {
@@ -247,6 +270,24 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     expect(BUILT_IN.map((a) => a.name)).toEqual([
       'Black',
       'White',
+      // White's colour combos (alpha.28).
+      'Sinhasan',
+      'Mayur',
+      'Galgota',
+      'Parijat',
+      'Diya',
+      'Gulab',
+      'Jambu',
+      'Sindoor',
+      // Black's colour combos, White's eight's twins in the same order (alpha.28).
+      'Darbar',
+      'Neelkanth',
+      'Genda',
+      'Raat Rani',
+      'Jyot',
+      'Gulkand',
+      'Jamun',
+      'Kumkum',
       'Dhaja',
       'Tiranga',
       'Sandhya',
@@ -422,7 +463,7 @@ describe('real colour (Session 44): four hues at least, in every place', () => {
     (_name, a) => {
       const tints = a.tints ?? { left: null, middle: null, right: null, bar: null };
       expect(a.zones).toEqual(zonesOf(a.colours, a.base === 'dark', tints));
-      expect(PLAIN.has(a.id), 'tinted zones but Black and White').toBe(a.tints === undefined);
+      expect(onOwnGround(a), 'tinted zones but on Black’s or White’s own ground').toBe(a.tints === undefined);
     },
   );
 });
@@ -445,6 +486,26 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
         expect(root).toMatch(new RegExp(`--zone-${zone}-${t}:\\s*${BLACK.colours[t]};`, 'u'));
     expect(root).toMatch(/--header-image:\s*none;/u);
     expect(root).toMatch(/--strip-image:\s*none;/u);
+  });
+
+  it('app.css’s :root holds Black’s colours for the Gujarati name in the top bar (alpha.28, wordmark.ts): what a window shows before its appearance is set', () => {
+    const root = block(/^:root\s*\{/mu);
+    const black = wordmarkColours(BLACK);
+    expect(root).toMatch(new RegExp(`--wordmark:\\s*${black.name};`, 'u'));
+    expect(root).toMatch(new RegExp(`--wordmark-rule:\\s*${black.rule};`, 'u'));
+  });
+
+  it('app.css’s :root holds Black’s brand gold and Next’s flame (alpha.28, Signature 3: brand.ts, flame.ts): what a window shows before its appearance is set', () => {
+    const root = block(/^:root\s*\{/mu);
+    const vars = appearanceVars(BLACK);
+    for (const name of [
+      '--brand-gold',
+      '--brand-gold-on',
+      '--brand-gold-line',
+      '--next-flame',
+      '--next-flame-under',
+    ])
+      expect(root, name).toMatch(new RegExp(`${name}:\\s*${vars[name] ?? ''};`, 'u'));
   });
 
   it('the audience screens and the phone pages set every colour of their own, so no appearance reaches them', () => {
@@ -482,6 +543,23 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
     expect(web).not.toMatch(/--lamp-/u);
   });
 
+  it('the phone pages’ theme-color is Black’s ink, so the phone’s own bar matches the page (alpha.28: Signature 3 moved the ink)', () => {
+    // Every page drawn as a phone page (body.web), read from its HTML: one theme-color each, Black's ink exactly.
+    const pages = join(__dirname, '..', 'renderer');
+    const html = (name: string) => readFileSync(join(pages, name), 'utf8');
+    const phones = readdirSync(pages)
+      .filter((name) => name.endsWith('.html'))
+      .filter((name) => /<body\b[^>]*\bclass="(?:[^"]*\s)?web(?:\s[^"]*)?"/u.test(html(name)))
+      .sort();
+    expect(phones).toEqual(['camera.html', 'chat.html', 'pair.html', 'remote.html']);
+    for (const name of phones) {
+      const colours = [...html(name).matchAll(/<meta\s+name="theme-color"[^>]*\bcontent="([^"]*)"/giu)].map(
+        (m) => m[1],
+      );
+      expect(colours, name).toEqual([BLACK.colours.ink]);
+    }
+  });
+
   it('each button variant’s edge is the solid colour the rules measure, and the primary draws -hi to -lo with its own words', () => {
     const classes = (name: string) => new RegExp(`^\\s*${name}:\\s*'([^']*)'`, 'mu').exec(button)?.[1] ?? '';
     for (const [variant, edge] of Object.entries(BUTTON_EDGES))
@@ -503,11 +581,15 @@ describe('colour difference (CIEDE2000)', () => {
 });
 
 describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)', () => {
-  it.each(BUILT_IN.filter((a) => a.id !== BLACK.id).map((a) => [a.name, a] as const))(
-    '%s: every panel a deep tint, soft paper or exact White, and the words on it at 10–13:1',
+  // Black and its colour combos keep Black's own ground (alpha.28).
+  it.each(BUILT_IN.filter((a) => !(onOwnGround(a) && a.base === 'dark')).map((a) => [a.name, a] as const))(
+    '%s: every panel a deep tint, soft paper or White’s one exact ground (a light cream since alpha.28), and the words on it at 10–13:1',
     (_name, a) => {
       const panels = [a.colours.panel, ...ZONES.map((z) => a.zones[z].panel)];
-      const [lo, hi] = a.id === WHITE.id ? [1, 1] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
+      const white = luminance(WHITE.colours.panel);
+      // White and its colour combos: White's one exact ground.
+      const [lo, hi] = onOwnGround(a) ? [white, white] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
+      if (a.id === WHITE.id) expect(WHITE.colours.panel).toBe('#f3eee3');
       for (const p of panels) {
         expect(luminance(p), `${a.name} panel ${p}`).toBeGreaterThanOrEqual(lo);
         expect(luminance(p), `${a.name} panel ${p}`).toBeLessThanOrEqual(hi);
@@ -518,10 +600,11 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     },
   );
 
-  it('LIVE’s frame and lit dots: the lighter red on every comfortable dark appearance, LIVE’s own on Black and the light ones; the LIVE label always LIVE’s own red', () => {
+  it('LIVE’s frame and lit dots: the lighter red on every comfortable dark appearance, LIVE’s own on Black’s own ground and the light ones; the LIVE label always LIVE’s own red', () => {
     for (const a of BUILT_IN) {
       expect(a.colours.live, a.name).toBe('#d42a31');
-      const lighter = a.base === 'dark' && a.id !== BLACK.id;
+      // Black's colour combos keep Black's ground, where LIVE's own red reads (alpha.28).
+      const lighter = a.base === 'dark' && !onOwnGround(a);
       expect(a.colours['live-edge'], a.name).toBe(
         lighter ? COMFORT_DARK_STATES['live-edge'] : a.colours.live,
       );
@@ -529,13 +612,16 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     expect(COMFORT_DARK_STATES['live-edge']).toBe('#ff5a60');
   });
 
-  it(`no two alike: every two appearances of a base at least ${String(LOOKS_APART)} apart (OKLab, fourteen places)`, () => {
+  it(`no two alike: every two appearances of a base at least ${String(LOOKS_APART)} apart (OKLab, fourteen places; a colour combo, its five coloured places)`, () => {
     const close: string[] = [];
     let least = { apart: Infinity, pair: '' };
     for (const [i, a] of BUILT_IN.entries())
       for (const b of BUILT_IN.slice(i + 1)) {
         if (a.base !== b.base) continue;
-        const apart = lookApart(a, b);
+        // The owner's “Yes, allow both” (alpha.28, 12 Dec): a colour combo keeps its base's ground, so beside any
+        // look of its base it is measured on the places it colours (rules.ts, lookApartColoured).
+        const combo = familyOf(a) === COMBO_FAMILY || familyOf(b) === COMBO_FAMILY;
+        const apart = combo ? lookApartColoured(a, b) : lookApart(a, b);
         if (apart < least.apart) least = { apart, pair: `${a.name} and ${b.name}` };
         if (apart < LOOKS_APART) close.push(`${a.name} and ${b.name}: ${truncate(apart, 1)}`);
       }
@@ -546,6 +632,31 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     expect(lookApart(twin, { ...twin, id: 'twin', name: 'Twin' })).toBe(0);
   });
 
+  it('Haldi a bit more yellow, apart from White (alpha.28; the owner, 11 Dec: “Haldi a bit more yellow”)', () => {
+    // Chosen when White was his cream #e8e0cc, 5.97 from Haldi (9.0 from his light cream since): Haldi takes
+    // turmeric's yellow a little stronger on its surfaces, its middle and layer bar and its title strips, each at its
+    // own luminance (every word, mark and edge reads as before), and stands at least LOOKS_APART from White.
+    const haldi = BUILT_IN.find((a) => a.id === 'haldi') ?? WHITE;
+    expect({
+      ink: haldi.colours.ink,
+      panel: haldi.colours.panel,
+      'panel-2': haldi.colours['panel-2'],
+      middle: haldi.zones.middle.panel,
+      bar: haldi.zones.bar.panel,
+      strip: haldi.decoration.strip,
+      'strip-2': haldi.decoration['strip-2'],
+    }).toEqual({
+      ink: '#dfdea0',
+      panel: '#e6e5b6',
+      'panel-2': '#ebedbd',
+      middle: '#f7e1a6',
+      bar: '#fdddbd',
+      strip: '#d2e3a7',
+      'strip-2': '#eedba2',
+    });
+    expect(lookApart(WHITE, haldi)).toBeGreaterThanOrEqual(LOOKS_APART);
+  });
+
   it('every built-in appearance is in a family, the families together and in the window’s order', () => {
     const order = BUILT_IN.map(familyOf);
     const seen = order.filter((f, i) => order.indexOf(f) === i);
@@ -553,6 +664,67 @@ describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)'
     for (const [i, f] of order.entries())
       expect(order.indexOf(f), `${String(i)} ${f}`).toBe(order.indexOf(f));
     expect(order.every((f, i) => i === 0 || seen.indexOf(f) >= seen.indexOf(order[i - 1] ?? f))).toBe(true);
+  });
+});
+
+/*
+ * alpha.28, Signature 3 (the owner, 10 Dec: "not in diya colours, mahant swami colours"; warnings "become yellow";
+ * 11 Dec, option A): in every appearance and family a warning is kesar yellow (the tilak's, measured #e2aa2c, hue
+ * 82°), never amber, and what goes next is bhagwa (the robe's, #ef7b26 and #d76018, hues 46–51°). Their shades are
+ * each appearance's own, so they meet its rules; their hues are the signals' meaning (signals.ts). Each is a colour,
+ * not a grey, where it is drawn strongest: kesar's in its mark or its fill, bhagwa's in its mark.
+ */
+describe('the signals’ meaning (alpha.28, Signature 3): kesar needs a look, bhagwa is next', () => {
+  const measured = BUILT_IN.filter((a) => !(AMBER_FALLBACK as ReadonlySet<string>).has(a.id));
+
+  it.each(measured.map((a) => [a.name, a] as const))(
+    '%s: a warning in kesar yellow and what goes next in bhagwa',
+    (_name, a) => {
+      const c = a.colours;
+      const hue = (t: keyof Colours) => hexToOklch(c[t]).h;
+      for (const t of ['warning', 'warning-bg', 'warning-fg'] as const)
+        expect(inHues(hue(t), KESAR_HUES), `${a.name} ${t} ${c[t]} ${hue(t).toFixed(1)}°`).toBe(true);
+      for (const t of ['next', 'next-fg', 'next-wash'] as const)
+        expect(inHues(hue(t), BHAGWA_HUES), `${a.name} ${t} ${c[t]} ${hue(t).toFixed(1)}°`).toBe(true);
+      const strongest = (...ts: (keyof Colours)[]) => Math.max(...ts.map((t) => hexToOklch(c[t]).c));
+      expect(strongest('warning', 'warning-bg'), `${a.name} kesar`).toBeGreaterThanOrEqual(SIGNAL_CHROMA);
+      expect(strongest('next'), `${a.name} bhagwa`).toBeGreaterThanOrEqual(SIGNAL_CHROMA);
+    },
+  );
+
+  it('the six re-coloured looks (option A, for the owner’s review): each one turned down is as it was before alpha.28, and meets every rule but the signals’', () => {
+    expect(Object.keys(AMBER_BEFORE).sort()).toEqual([...RECOLOURED].sort());
+    for (const id of RECOLOURED) {
+      const now = builtIn(id) ?? BLACK;
+      expect(now.id).toBe(id);
+      const before = withAmberFallback(now, new Set([id]));
+      expect(hexToOklch(before.colours.warning).h, `${id} amber`).toBeLessThan(KESAR_HUES.from);
+      expect(appearanceProblems(before, new Set([id])), id).toEqual([]);
+      expect(decorationLacks(before), id).toEqual([]);
+      // Nothing else of the look changes when it is turned down.
+      expect(withAmberFallback(now, new Set()), id).toBe(now);
+    }
+    // What each re-colour moved (reports/ui29/sig3/six-recolour.png): their own heading, second colour or top bar.
+    const was = (id: string) => withAmberFallback(builtIn(id) ?? BLACK, new Set([id])).decoration;
+    const moved = (id: string) => {
+      const [now, before] = [builtIn(id)?.decoration ?? BLACK.decoration, was(id)];
+      return DECORATION_TOKENS.filter((t) => now[t] !== before[t]);
+    };
+    expect(moved('annakut')).toEqual(['second', 'heading']);
+    expect(moved('guru-purnima')).toEqual(['header-2']);
+    expect(moved('gulmohar')).toEqual(['second']);
+    expect(moved('champa')).toEqual([]);
+    expect(moved('moti')).toEqual([]);
+    expect(moved('gold-leaf')).toEqual(['second', 'heading']);
+    expect(was('guru-purnima')['header-2']).toBe('#eb870e');
+    expect(was('gold-leaf').heading).toBe('#1f2000');
+  });
+
+  it('would see a failure: the amber warnings until alpha.28 are not kesar, and a grey is no signal', () => {
+    for (const amber of ['#f2b23e', '#b45309']) expect(inHues(hexToOklch(amber).h, KESAR_HUES)).toBe(false);
+    expect(inHues(hexToOklch('#e2aa2c').h, KESAR_HUES)).toBe(true);
+    for (const robe of ['#ef7b26', '#d76018']) expect(inHues(hexToOklch(robe).h, BHAGWA_HUES)).toBe(true);
+    expect(hexToOklch('#8a8580').c).toBeLessThan(SIGNAL_CHROMA);
   });
 });
 

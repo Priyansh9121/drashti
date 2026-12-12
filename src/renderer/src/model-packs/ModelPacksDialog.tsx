@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { InstalledPackView, ModelPacksStatus } from '../../../shared/model-packs';
+import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
@@ -120,7 +121,7 @@ function PacksForm({ status }: { status: ModelPacksStatus }) {
         {status.packs.length === 0 ? (
           <p className="text-sm text-muted" data-testid="model-packs-none">
             No pack is installed on this computer. Live captions keep the model chosen in File › Live
-            Captions….
+            Captions…
           </p>
         ) : (
           <ul className="space-y-3" aria-label="Installed packs" data-testid="model-packs-list">
@@ -168,7 +169,7 @@ function PacksForm({ status }: { status: ModelPacksStatus }) {
 function PackRow({ pack, onRemove }: { pack: InstalledPackView; onRemove: () => void }) {
   const licence = useModelPacks((s) => s.licence);
   return (
-    <li className="space-y-2 rounded border border-line p-3" data-testid="model-pack" data-pack={pack.id}>
+    <li {...insetCard('space-y-2')} data-testid="model-pack" data-pack={pack.id}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium break-words">{pack.name}</p>
@@ -222,7 +223,7 @@ function PackRow({ pack, onRemove }: { pack: InstalledPackView; onRemove: () => 
       </div>
       {licence?.packId === pack.id && (
         <pre
-          className="max-h-48 overflow-auto rounded bg-panel-2 p-2 text-xs whitespace-pre-wrap"
+          className="max-h-48 overflow-auto rounded-sm bg-panel-2 p-2 text-xs whitespace-pre-wrap"
           data-testid="model-pack-licence-text"
           role="region"
           tabIndex={0}

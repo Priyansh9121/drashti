@@ -4,7 +4,7 @@ import type { NetworkChange } from '../../../shared/network';
 import type { DeviceAnswer, DeviceAuth, DeviceRequest, PairAnswer } from '../../../shared/network-api';
 import type { ArrivedFile, ArrivedOutcome, UploadPolicy } from '../../../shared/phone-files';
 import type { PreviewSource } from '../previews';
-import type { ServerOptions, StartResult } from '../server';
+import type { SecureListen, SecureStartResult, ServerOptions, StartResult } from '../server';
 
 /*
  * What the main process and the network worker (a utility process) say to
@@ -29,7 +29,9 @@ export type ToNetworkWorker =
   /** What the phone reads while its file waits to be imported (a deck, while the stream is on air). */
   | { type: 'upload-note'; id: string; message: string }
   /** Whether Drashti is let in (Session 54): every request is refused while it is not. */
-  | { type: 'access'; letIn: boolean };
+  | { type: 'access'; letIn: boolean }
+  /** The secure address (alpha.28): listen with this certificate, or take it in place of the one before (renewed). */
+  | { type: 'secure'; secure: SecureListen };
 
 export type WorkerQuestion =
   | { kind: 'request'; request: DeviceRequest }
@@ -49,6 +51,8 @@ export interface WorkerAnswers {
 export type FromNetworkWorker =
   | { type: 'busy' }
   | { type: 'started'; result: StartResult }
+  /** What came of a 'secure' message (alpha.28). */
+  | { type: 'secure-started'; result: SecureStartResult }
   | { type: 'stopped' }
   | { type: 'ask'; id: number; question: WorkerQuestion }
   /** The worker stopped waiting for this pairing's answer and told the device to try again (pairsafe27 858-B). */

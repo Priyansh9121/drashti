@@ -5,6 +5,7 @@ import {
   type CombineJob,
   type CombineTransition,
 } from '../../../shared/video-copies';
+import { insetCard } from '../ui/cards';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
@@ -176,7 +177,7 @@ function Combine({
           {order.map((video, at) => (
             <li
               key={video.id}
-              className="flex items-center gap-2 rounded border border-line px-2 py-1"
+              className="flex items-center gap-2 rounded-sm border border-line px-2 py-1"
               data-testid="combine-videos-row"
             >
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums" aria-hidden="true">
@@ -247,7 +248,7 @@ function Combine({
               return (
                 <li
                   key={job.id}
-                  className="space-y-1 rounded border border-line p-2 text-sm"
+                  {...insetCard('space-y-1 p-2 text-sm', false)}
                   data-testid="combine-videos-job"
                   data-state={job.state}
                 >

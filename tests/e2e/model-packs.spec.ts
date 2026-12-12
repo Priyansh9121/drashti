@@ -82,7 +82,7 @@ test('imports a pack, every file checked, kept outside the library; shows what i
     const dialog = win.getByTestId('model-packs-dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('model-packs-none')).toHaveText(
-      'No pack is installed on this computer. Live captions keep the model chosen in File › Live Captions….',
+      'No pack is installed on this computer. Live captions keep the model chosen in File › Live Captions…',
     );
     // Nothing until a pack is imported: no folder made.
     expect(existsSync(join(userData, 'model-packs'))).toBe(false);

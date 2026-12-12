@@ -4,6 +4,7 @@ import type { CameraCaptureOptions } from '../../../../shared/wireless-camera';
 import { CameraPhoneClient, type CameraPhoneView } from '../../wireless-camera/phone-client';
 import '../../render/fonts.css';
 import '../../styles/app.css';
+import '../layout-phone.css';
 
 // Admission is a fragment, never a request/query. Remove it before rendering or reporting any page error.
 const parameters = new URLSearchParams(location.hash.replace(/^#/u, ''));

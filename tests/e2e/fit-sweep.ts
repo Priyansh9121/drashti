@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
 import { settled } from './a11y';
+import { columnsLaidOutFor } from './window-size';
 
 /*
  * The whole-app fit pass (alpha.21, the owner's "dont like the design here. frontend issue." and "all good fit in 21",
@@ -26,7 +27,7 @@ export type WindowPage =
   | 'lock.html'
   | 'lower-thirds.html'
   | 'zoom.html'
-  | 'tools.html';
+  | 'pip.html';
 
 /** The smallest content Drashti allows a window of its: its least size less its frame, on this system. */
 export function smallestContent(app: ElectronApplication, page: WindowPage): Promise<Size> {
@@ -45,7 +46,9 @@ export function smallestContent(app: ElectronApplication, page: WindowPage): Pro
 
 /**
  * A window at `size` (CSS pixels): its content made that size where the display has room for it, and its page laid
- * out at exactly that size either way, as on CI. Waits until the page has taken the size.
+ * out at exactly that size either way, as on CI. Waits until the page has taken the size and, in the operator window,
+ * until its columns are laid out for it (columnsLaidOutFor: their width comes from the resize event, which a slow Mac
+ * brings late), so what is measured next is the new size's layout, never the old one's.
  */
 export async function sizeWindow(
   app: ElectronApplication,
@@ -53,16 +56,25 @@ export async function sizeWindow(
   part: WindowPage,
   size: Size,
 ): Promise<void> {
-  await app.evaluate(
+  const href = page.url();
+  const resized = await app.evaluate(
     ({ BrowserWindow }, { part, href, want }) => {
-      const window = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === href);
-      if (!window?.webContents.getURL().includes(part)) throw new Error(`No target window for ${part}`);
-      window.setContentSize(want.width, want.height);
+      const windows = BrowserWindow.getAllWindows();
+      const target = windows.find((window) => window.webContents.getURL() === href);
+      if (!target?.webContents.getURL().includes(part))
+        return { ok: false, urls: windows.map((window) => window.webContents.getURL()) };
+      target.setContentSize(want.width, want.height);
+      return { ok: true, href: target.webContents.getURL() };
     },
-    { part, href: page.url(), want: size },
+    { part, href, want: size },
   );
+  expect(resized, `the native window for ${href} must show ${part} and receive the resize`).toMatchObject({
+    ok: true,
+    href,
+  });
   await page.setViewportSize(size);
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);
+  await columnsLaidOutFor(page, size.width);
 }
 
 /**
@@ -150,7 +162,13 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
     // Its words, whole.
     if (!el.matches('input, textarea, select') && el.clientWidth > 0) {
       const ellipsis = cs.textOverflow === 'ellipsis';
-      const onHover = (el.closest('[title]')?.getAttribute('title') ?? '').trim() !== '';
+      // Shown whole on hover: in its title, or in the window's own tooltip round it, whose words hold all of its own
+      // (ui/Tooltip.tsx's data-tip-words: the status bar's items gave their titles up for it, alpha.28 UI pass, P1).
+      const own = el.textContent.replace(/\s+/gu, ' ').trim();
+      const tip = el.closest('[data-tip-words]')?.getAttribute('data-tip-words') ?? '';
+      const onHover =
+        (el.closest('[title]')?.getAttribute('title') ?? '').trim() !== '' ||
+        (own !== '' && tip.replace(/\s+/gu, ' ').includes(own));
       if (el.scrollWidth > el.clientWidth + 1 && !(ellipsis && onHover))
         say(
           `${label(el)}: its words do not fit (${String(el.scrollWidth)} > ${String(el.clientWidth)} px)${ellipsis ? ', cut with “…” and not shown whole on hover' : ''}`,

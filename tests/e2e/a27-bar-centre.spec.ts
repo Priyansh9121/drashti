@@ -145,8 +145,9 @@ for (const simple of [false, true])
         contentType: 'application/json',
       });
       // The bar whole in one row at every width (no sideways scroll), as before; and in Depth (the look a new install
-      // starts in) its first and last buttons at the outer edges of the panels above it (ui-live11's audit: 2 px
-      // inside them), its ends never under the 4 px a focus ring needs.
+      // starts in) its first button at the outer edge of the panels above it (ui-live11's audit: 2 px inside them), its
+      // start never under the 4 px a focus ring needs, and its last button the normal 12 px from the window's corner,
+      // as in every other look (alpha.28 P7's pr-3; the owner's "Yes, 12 px", 11 Dec 2026).
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
       // With Help on: the bar's ? in it too (ui-live11's pass 2: at 1008 px it pushed Wallpaper and Black-out 8 px past
       // the window's edge while Clear all's room held its key on both sides).
@@ -164,6 +165,11 @@ for (const simple of [false, true])
           const panels = [...document.querySelectorAll('[data-depth-column-content]')]
             .filter(seen)
             .map((el) => el.getBoundingClientRect());
+          // The columns' own left edge: the left column's box, not what it holds, which starts 24 px in from it where
+          // the column has the room since alpha.28 (Layout.tsx leftColumnStart; the owner, 11 Dec 2026: "the space on
+          // the left side is uneven"). The bar did not move with it.
+          const column = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect();
+          if (!column || column.width <= 0) throw new Error('The left column is drawn');
           const parts = [...b.children].filter(seen).map((el) => el.getBoundingClientRect());
           const style = getComputedStyle(b);
           // The room left in the bar (labels10: 10.9 px at 1008 on this Mac's fonts, CI Windows' Segoe UI wider):
@@ -173,21 +179,26 @@ for (const simple of [false, true])
           return {
             spare: Math.round((Math.max(0, ...gaps) - Number.parseFloat(style.columnGap)) * 10) / 10,
             panels: panels.length,
-            first: Math.min(...parts.map((r) => r.left)) - Math.min(...panels.map((r) => r.left)),
+            first: Math.min(...parts.map((r) => r.left)) - column.left,
             last: Math.max(...panels.map((r) => r.right)) - Math.max(...parts.map((r) => r.right)),
             padding: [style.paddingLeft, style.paddingRight],
           };
         });
         expect(ends.panels, `${String(width)}: the panels above the bar`).toBeGreaterThan(0);
+        // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's start sits its 4 px in from theirs, and
+        // its end its 12 px.
         soft(
-          Math.abs(ends.first),
-          `${String(width)}: the first button at the panels' left edge`,
+          Math.abs(ends.first - 4),
+          `${String(width)}: the first button 4 px in from the columns' left edge`,
         ).toBeLessThanOrEqual(0.5);
         soft(
-          Math.abs(ends.last),
-          `${String(width)}: the last button at the panels' right edge`,
+          Math.abs(ends.last - 12),
+          `${String(width)}: the last button 12 px in from the columns' right edge`,
         ).toBeLessThanOrEqual(0.5);
-        soft(ends.padding, `${String(width)}: 4 px ends, a focus ring's room`).toEqual(['4px', '4px']);
+        soft(ends.padding, `${String(width)}: a focus ring's 4 px at the start, 12 px at the end`).toEqual([
+          '4px',
+          '12px',
+        ]);
         spares.push({ width, spare: ends.spare });
       }
       console.log(`A27_BAR_CENTRE_SPARE ${JSON.stringify({ mode: simple ? 'simple' : 'pro', spares })}`);
@@ -271,50 +282,46 @@ for (const simple of [false, true])
   });
 
 /*
- * Picture in Picture lit (Take off): its icon and words in the middle from 1280 px (1440 until a-opener1280, its one
- * line's start; ui-live11's pass 2: 2 px left of the middle at 1920, padded 10 at the start and 14 at its dot's end),
- * beside its dot below 1280 px (centred there they
- * would meet it); its box Picture in Picture's at every width. A placeholder picture goes in the box, nothing else.
+ * Picture in Picture lit (Take off) stood in this bar with its icon and words centred from 1280 px (alpha.27, ui-live11's
+ * pass 2) until alpha.28, when it left the bar (P7: the top bar's alone, opening its own window, P8). The box going up
+ * now changes nothing in the bar: no button's box moves, at any width, and none is lit by it. A placeholder picture
+ * goes in the box, nothing else.
  */
-test("Pro Mode: Take off lit has its icon and words centred from 1280 px, its box the same as Picture in Picture's", async () => {
+test('Pro Mode: the box going up moves no button of the bar at any width, and lights none (Picture in Picture left the bar, alpha.28 P7)', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
-    const dir = mkdtempSync(join(tmpdir(), 'drashti-a27-pip-centre-'));
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-a28-pip-bar-'));
     const [pictureId = ''] = await importAndGetIds(win, [
       await makeTestImage(win, join(dir, 'Placeholder box.png'), { color: '#2d6a4f' }),
     ]);
     expect(pictureId).not.toBe('');
-    const pip = win.getByTestId('bar-pip');
-    // Its icon and words (never its dot): their middle against the box's.
+    const bar = win.getByTestId('layer-bar');
+    // Every button of the bar: its name, its box, and whether it is lit.
     const look = () =>
-      pip.evaluate((b) => {
-        const round = (n: number) => Math.round(n * 10) / 10;
-        const own = b.getBoundingClientRect();
-        const parts: DOMRect[] = [];
-        const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          if (n instanceof SVGSVGElement) parts.push(n.getBoundingClientRect());
-          else if (n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '') {
-            const range = document.createRange();
-            range.selectNodeContents(n);
-            parts.push(...[...range.getClientRects()].filter((r) => r.width > 0));
-          }
-        }
-        const left = Math.min(...parts.map((r) => r.left));
-        const right = Math.max(...parts.map((r) => r.right));
-        return {
-          box: [round(own.x), round(own.width)],
-          off: round((left + right) / 2 - (own.left + own.width / 2)),
-        };
-      });
+      bar.locator('button').evaluateAll((all) =>
+        all.map((b) => {
+          const round = (n: number) => Math.round(n * 10) / 10;
+          const own = b.getBoundingClientRect();
+          return {
+            name: b.getAttribute('aria-label') ?? (b as HTMLElement).innerText.replace(/\s+/gu, ' ').trim(),
+            box: [round(own.x), round(own.width)],
+            lit: b.getAttribute('data-lit') ?? '',
+          };
+        }),
+      );
     const soft = expect.configure({ soft: true });
-    const unlit = new Map<number, number[]>();
+    const before = new Map<number, Awaited<ReturnType<typeof look>>>();
     for (const width of WIDTHS) {
       await win.setViewportSize({ width, height: 720 });
-      unlit.set(width, (await look()).box);
+      const now = await look();
+      expect(
+        now.map((b) => b.name).join(' | '),
+        `${String(width)}: no Picture in Picture in the bar`,
+      ).not.toMatch(/Picture in Picture/u);
+      before.set(width, now);
     }
     expect(
       await win.evaluate(
@@ -326,20 +333,21 @@ test("Pro Mode: Take off lit has its icon and words centred from 1280 px, its bo
         pictureId,
       ),
     ).toMatchObject({ ok: true });
-    await expect(pip).toHaveAttribute('data-lit', 'true');
+    await expect
+      .poll(() =>
+        win.evaluate(
+          async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.pip !== null,
+        ),
+      )
+      .toBe(true);
     const records = [];
     for (const width of WIDTHS) {
       await win.setViewportSize({ width, height: 720 });
-      const lit = await look();
-      records.push({ width, lit });
-      soft(lit.box, `${String(width)}: Take off's box Picture in Picture's`).toEqual(unlit.get(width));
-      if (width >= 1280)
-        soft(
-          Math.abs(lit.off),
-          `${String(width)}: Take off's icon and words ${String(lit.off)} px from the middle`,
-        ).toBeLessThanOrEqual(0.5);
+      const up = await look();
+      records.push({ width, up });
+      soft(up, `${String(width)}: the bar with the box up as without`).toEqual(before.get(width));
     }
-    await test.info().attach('pip-lit-centre.json', {
+    await test.info().attach('pip-bar-still.json', {
       body: JSON.stringify(records, null, 2),
       contentType: 'application/json',
     });

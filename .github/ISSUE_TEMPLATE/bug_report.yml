@@ -16,7 +16,7 @@ body:
     attributes:
       label: Drashti version
       description: The line along the very bottom of Drashti's window says it.
-      placeholder: 1.0.0-alpha.23
+      placeholder: As Help › About Drashti shows it
     validations:
       required: true
   - type: dropdown

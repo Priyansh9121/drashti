@@ -1,8 +1,9 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { chooseNothing } from '../library/library-store';
 import { startPractice } from '../practice/practice-store';
+import { Art } from '../ui/Art';
 import { Button } from '../ui/Button';
 import { useFocusTrap } from '../ui/Dialog';
 import { Monitor, Play } from '../ui/icons';
@@ -62,6 +63,23 @@ function WelcomeDialog() {
   // Esc is Skip for now: the window behind is ready, with its empty places leading.
   useFocusTrap(panel, skipForNow);
   const backdrop = useLeaving<HTMLDivElement>('dialog');
+  // Drashti's Blender lamp (alpha.28, ui29 P13) comes in once the drawn lamp has lit and breathed (or at once when
+  // nothing moves), so the lighting is seen whole first.
+  const lighting = useRef<HTMLDivElement>(null);
+  const [lit, setLit] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const frame = requestAnimationFrame(() => {
+      const running = lighting.current?.getAnimations({ subtree: true }) ?? [];
+      void Promise.allSettled(running.map((a) => a.finished)).then(() => {
+        if (live) setLit(true);
+      });
+    });
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   return createPortal(
     <div
       ref={backdrop}
@@ -79,8 +97,16 @@ function WelcomeDialog() {
         data-motion="dialog"
         className="flex bg-panel max-h-full w-[min(44rem,100%)] flex-col items-center gap-3 overflow-y-auto rounded-xl border border-line-strong px-8 pt-8 pb-7 text-center text-fg shadow-overlay focus:outline-none"
       >
-        <div data-lighting="">
-          <LitLamp size={72} />
+        <div ref={lighting} data-lighting="">
+          <Art
+            slot="emblem-welcome"
+            width={72}
+            height={72}
+            box={{ width: 72 * 1.7, height: 72 * 1.25 }}
+            hold={!lit}
+          >
+            <LitLamp size={72} />
+          </Art>
         </div>
         <h2 id={titleId} data-motion="words" style={{ ['--i' as string]: 0 }} className="text-3xl font-bold">
           Welcome to Drashti

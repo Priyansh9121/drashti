@@ -1,5 +1,5 @@
 import { CHAT_PAGE } from '../../../shared/chat';
-import type { DeviceKind } from '../../../shared/network';
+import { type DeviceKind, PHONE_UNREACHABLE } from '../../../shared/network';
 import { heardStopped, isStoppedAnswer } from './stopped-store';
 
 /*
@@ -102,7 +102,7 @@ export async function api<T = Record<string, unknown>>(
       return {
         ok: false,
         status: 0,
-        message: 'Drashti cannot be reached. Check this phone is on the same Wi-Fi.',
+        message: PHONE_UNREACHABLE,
       };
     }
     // A request refused for coming too fast (Session 54: the burst of reads a phone makes as the lists change under

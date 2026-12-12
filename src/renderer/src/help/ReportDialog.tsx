@@ -4,6 +4,7 @@ import type { LogPeriod } from '../../../shared/log-period';
 import { REPORT_LIMITS, reportStateWords, reportWhen, type ReportStateView } from '../../../shared/report';
 import { featureGroups } from '../../../shared/report-features';
 import { useMode } from '../operator/mode-store';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, Textarea, TextInput } from '../ui/Field';
@@ -66,9 +67,7 @@ function WritePage() {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <section aria-labelledby="report-where" className="flex flex-col gap-2">
-        <h3 id="report-where" className="text-sm font-semibold text-fg">
-          Where is the problem?
-        </h3>
+        <DialogSectionTitle id="report-where">Where is the problem?</DialogSectionTitle>
         <p className="text-xs text-muted">
           Tick each feature it is in, from the Manual’s chapters, or find one by its name. Several may be
           ticked.
@@ -125,9 +124,7 @@ function WritePage() {
       </section>
       {s.chosen.length > 0 && (
         <section aria-labelledby="report-what" className="flex flex-col gap-3">
-          <h3 id="report-what" className="text-sm font-semibold text-fg">
-            What happened?
-          </h3>
+          <DialogSectionTitle id="report-what">What happened?</DialogSectionTitle>
           {s.chosen.map((c) => (
             <div key={c.feature.id} className="flex flex-col gap-2">
               <Field label={`What went wrong with ${c.feature.name}?`}>
@@ -165,9 +162,7 @@ function WritePage() {
         </div>
       )}
       <section aria-labelledby="report-with" className="flex flex-col gap-2">
-        <h3 id="report-with" className="text-sm font-semibold text-fg">
-          Send with it
-        </h3>
+        <DialogSectionTitle id="report-with">Send with it</DialogSectionTitle>
         <Checkbox
           label="Diagnostics: the versions, the setup, the graphics, counts and the log, never words from the library."
           checked={s.diagnostics}

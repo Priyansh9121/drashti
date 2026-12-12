@@ -307,7 +307,7 @@ function Row({
       className={cx(
         'min-w-0 items-center gap-x-1.5',
         fixed
-          ? 'grid h-17 grid-cols-[1.75rem_4.5rem_2rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_1.75rem] gap-y-[3px] px-1 pt-[5px] pb-1'
+          ? 'grid h-17 grid-cols-[1.75rem_5.25rem_2rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_1.75rem] gap-y-[3px] px-1 pt-[5px] pb-1'
           : 'flex flex-wrap gap-y-1',
       )}
       data-testid="time-bar-row"
@@ -342,7 +342,7 @@ function Row({
         )}
       </div>
       <span
-        className={cx('w-[4.5rem] shrink-0 truncate text-xs text-muted', fixed && 'col-start-2 row-start-1')}
+        className={cx('w-[5.25rem] shrink-0 truncate text-xs text-muted', fixed && 'col-start-2 row-start-1')}
         title={row.short}
       >
         {row.short}

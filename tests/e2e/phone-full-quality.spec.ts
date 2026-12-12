@@ -575,7 +575,9 @@ test('Look closer shows the native deck click on the screens; saving that clickâ
 
     await dispatch(win, { type: 'next' });
     const wiping = '[data-deck-motion-target="4"]';
-    await expect(out.locator(wiping)).not.toHaveCSS('clip-path', 'none');
+    // The Wipe on its way on the screen: its soft band as a mask (PowerPoint's own movie of run 7, 11 Dec 2026), no clip.
+    await expect(out.locator(wiping)).toHaveCSS('mask-image', /^linear-gradient\(to right, /u);
+    await expect(out.locator(wiping)).toHaveCSS('clip-path', 'none');
     await expect(viewer.locator(wiping)).toHaveCSS('opacity', '1');
     await saving(2);
   } finally {

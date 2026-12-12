@@ -18,6 +18,7 @@ import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../ui/cx';
+import '../ui/drop-line.css';
 import { AlertTriangle, Music, Video } from '../ui/icons';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 
@@ -141,6 +142,11 @@ export interface SlideRowProps {
   /** Its group's name is shown here: the first slide each time its group comes up. */
   firstOfRun: boolean;
   live: boolean;
+  /**
+   * The slide Next puts up (alpha.28, P12 Signature 3: next-row.ts): a bhagwa edge and a NEXT tag while it is not live
+   * itself. Left out: not next.
+   */
+  next?: boolean;
   /** A search found this slide: bring it into view and mark it. */
   found?: boolean;
   /** Under a folded name: not shown (it keeps its number). */
@@ -254,6 +260,7 @@ function useRowBody({
   at,
   firstOfRun,
   live,
+  next = false,
   found = false,
   hidden = false,
   itemId,
@@ -287,16 +294,15 @@ function useRowBody({
   // Words past a box on this slide (Sessions 31–36, SLD-1): marked in its corner, and said with its name.
   const [over, setOver] = useState(false);
   const groupName = firstOfRun && group.name !== '' ? group.name : '';
+  // The row after LIVE in the running order (the approved mockup): never the live row itself.
+  const isNext = next && !live;
   return (
     <li
       hidden={hidden}
       data-slide-row={itemId}
+      // Where a dragged slide lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
       data-drop={dropLine ?? undefined}
-      className={cx(
-        'rounded-md',
-        dropLine === 'before' && 'shadow-[0_-2px_0_0_var(--color-accent)]',
-        dropLine === 'after' && 'shadow-[0_2px_0_0_var(--color-accent)]',
-      )}
+      className="rounded-md"
     >
       <button
         ref={ref}
@@ -309,9 +315,10 @@ function useRowBody({
         data-slide-id={info.id}
         data-row-number={number}
         data-found={found ? 'true' : undefined}
+        data-next={isNext ? 'true' : undefined}
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
-        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
+        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
         onClick={handlers.onClick}
         onDoubleClick={opens ? handlers.onDoubleClick : undefined}
         onContextMenu={menu ? handlers.onContextMenu : undefined}
@@ -322,18 +329,30 @@ function useRowBody({
         onFocus={points ? handlers.onFocus : undefined}
         onBlur={points ? handlers.onBlur : undefined}
         className={cx(
-          // Live at once, with no fade (Session 26g): the border and the red edge in one frame.
+          // Live at once, with no fade (Session 26g): the border and the red edge in one frame. Its box is the same in
+          // every state (alpha.28 UI pass, audit middle M6): a 2 px border, clear but for LIVE's red and a found row's,
+          // and the 1 px edges a card has drawn inside it, so no width changes and a row reads as a card does. Pointed
+          // at, a row's field and rail are playlists/layout-middle.css's, by Layout, at once (a show control).
           'group flex min-h-12 w-full items-center gap-2 overflow-hidden rounded-md border-2 py-1 pr-2 text-left',
           live
             ? 'border-live-edge bg-panel-3 shadow-live-thumb'
             : found
-              ? 'border-accent bg-panel-2'
-              : 'border-transparent hover:border-field hover:bg-panel-2',
+              ? // Kesar, never the focus ring's accent, so a found row with the keyboard on it still reads (M8).
+                'border-warning bg-(--state-hover,var(--color-panel-2))'
+              : isNext
+                ? // Bhagwa: its edge at the start, its border half way to the line's (the approved mockup's), on its
+                  // own wash, the colour every look measures its NEXT words on (M4).
+                  'border-transparent bg-next-wash shadow-[inset_3px_0_0_var(--color-next),inset_0_0_0_1px_color-mix(in_srgb,var(--color-next)_55%,var(--color-line))]'
+                : 'border-transparent hover:bg-(--state-hover,var(--color-panel-2)) hover:shadow-[inset_0_0_0_1px_var(--color-field)]',
+          // Pressed: a step deeper at once, colour only (a show control: audit middle 2-C).
+          !live && 'active:bg-(--state-press,var(--color-panel-3))',
         )}
       >
         <span
           className={cx(
-            'w-8 shrink-0 text-right text-xs tabular-nums',
+            // Ending 35 px into its row, as a card's number does (the 2 px border and 33), so the numbers stand in one
+            // column in a mixed running order (audit middle M5).
+            'w-[33px] shrink-0 text-right text-xs tabular-nums',
             live ? 'font-bold text-fg' : 'text-muted',
           )}
           data-testid="row-number"
@@ -344,7 +363,8 @@ function useRowBody({
         <span
           aria-hidden="true"
           data-testid="group-color"
-          className="h-9 w-1 shrink-0 rounded-sm"
+          // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
+          className="ml-(--slide-indent,0px) h-9 w-1 shrink-0 rounded-sm"
           style={{ background: group.color ?? 'transparent' }}
         />
         <span
@@ -371,7 +391,8 @@ function useRowBody({
               <span
                 data-testid="slide-group"
                 data-group={group.name}
-                className="max-w-[40%] shrink-0 truncate rounded-sm bg-panel-3 px-1 text-2xs font-bold text-muted"
+                // A chip in every look: its 1 px edge (audit middle M3) on a resting row's ground (ART-DIRECTION.md §7).
+                className="max-w-[40%] shrink-0 truncate rounded-sm bg-(--d-rest,var(--color-panel-3)) px-1 text-2xs font-bold text-muted shadow-[inset_0_0_0_1px_var(--color-line)]"
               >
                 {group.name}
               </span>
@@ -392,6 +413,16 @@ function useRowBody({
         </span>
         {/* Up (alpha.24, uitop: LIVE said once, in the top bar): its red edge and a dot, "Live" to a screen reader. */}
         {live && <LiveDot />}
+        {/* NEXT in bhagwa's words, in LIVE's place (said in the row's name to a screen reader). */}
+        {isNext && (
+          <span
+            data-next-tag
+            aria-hidden="true"
+            className="shrink-0 text-2xs font-semibold tracking-wider text-next-fg"
+          >
+            NEXT
+          </span>
+        )}
       </button>
     </li>
   );

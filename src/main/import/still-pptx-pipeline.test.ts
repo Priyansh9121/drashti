@@ -19,17 +19,20 @@ vi.mock('./deck-converters', async (original) => {
   return {
     ...actual,
     findConverters: () => Promise.resolve({ keynote: false, powerpoint: true }),
-    // Linux's unit runner exercises the same PowerPoint choice as a supported host.
+    // Every runner plays Windows, with PowerPoint there (alpha.28: it is asked only for the slides Drashti's own reading
+    // cannot draw, with no window; deck/windows-stills.test.ts). On a Mac see pptx-own-reading-pipeline.test.ts.
     convertersFor: (
       source: Parameters<typeof Converters.convertersFor>[0],
-      platform: NodeJS.Platform,
+      _platform: NodeJS.Platform,
       has: Converters.Converters,
-    ) => actual.convertersFor(source, platform === 'linux' ? 'win32' : platform, has),
+    ) => actual.convertersFor(source, 'win32', has),
+    ownReadingOnly: (source: Parameters<typeof Converters.ownReadingOnly>[0]) =>
+      actual.ownReadingOnly(source, 'win32'),
     convertToPdf: convert,
   };
 });
 
-it('uses the found PowerPoint picture converter for a still deck with movie baking off', async () => {
+it('draws a still deck itself on Windows too, PowerPoint there but never asked (alpha.28)', async () => {
   const root = mkdtempSync(join(tmpdir(), 'drashti-still-converter-'));
   const db = openDatabase(join(root, 'drashti.sqlite'));
   try {
@@ -64,18 +67,10 @@ it('uses the found PowerPoint picture converter for a still deck with movie baki
       baker: false,
       drawPdf: draw,
     });
-    expect(convert).toHaveBeenCalledTimes(1);
-    expect(convert).toHaveBeenCalledWith(
-      'powerpoint',
-      expect.any(String),
-      expect.any(String),
-      expect.any(Object),
-    );
-    expect(draw).toHaveBeenCalledTimes(1);
-    expect(new ImportRepo(db).report(run.id)?.items[0]).toMatchObject({
-      outcome: 'imported',
-      format: 'pictures',
-    });
+    // The owner (10 Dec 2026): "any time ppt or pdf opens, no other apps should open". Every slide drawn by Drashti.
+    expect(convert).not.toHaveBeenCalled();
+    expect(draw).not.toHaveBeenCalled();
+    expect(new ImportRepo(db).report(run.id)?.items[0]).toMatchObject({ outcome: 'imported' });
   } finally {
     db.close();
     rmSync(root, { recursive: true, force: true });

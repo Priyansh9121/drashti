@@ -1,4 +1,3 @@
-import { openToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -86,20 +85,16 @@ async function longShow(win: Page): Promise<{ wordsId: string; pictureId: string
 
 /** A dialog closed with Esc, as the operator would. */
 async function byEscape(win: Page, root: Locator): Promise<void> {
-  const page = root.page() === win ? win : root.page();
-  await page.keyboard.press('Escape');
+  await win.keyboard.press('Escape');
   await expect(root).toBeHidden();
 }
 
 /** The operator window's sweep: a dialog opened by `open`, swept at each size, then closed. */
 function operatorSweep(app: ElectronApplication, win: Page, sizes: readonly Size[]) {
   return (what: string, root: Locator, open: () => Promise<void>, close = () => byEscape(win, root)) =>
-    each(root.page(), what, async () => {
+    each(win, what, async () => {
       await open();
-      const page = root.page();
-      const part = page === win ? OPERATOR : 'tools.html';
-      const testedSizes = page === win ? sizes : [await smallestContent(app, 'tools.html'), ...sizes];
-      await sweep(app, page, part, root, what, testedSizes);
+      await sweep(app, win, OPERATOR, root, what, sizes);
       await close();
     });
 }
@@ -153,25 +148,32 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
       await qr.getByRole('textbox', { name: 'Link or words' }).fill(LONG_LINK);
       await expect(qr.getByTestId('qr-code')).toBeVisible();
     });
-    // Tools › Picture in Picture… opens its panel beside LIVE since alpha.27 (pipux10): the live column it opens in,
-    // judged with it open (what the column scrolls out of sight is judged once scrolled to); then folded again.
+    // Picture in Picture's panel beside LIVE (alpha.27, pipux10) went with Pro Mode's tool at the owner's look of 11 Dec
+    // 2026 ~18:27 ("remove picture in picture from right side. only keep on top."): its own window, which the top bar
+    // opens, does its jobs and is swept with the rarer windows below, nothing up and a box up. Its dialog (the panel's
+    // More choices… until then) is Simple Mode's chosen section's Picture in Picture… (and practice's): swept from there,
+    // then Pro Mode again.
+    const pipDialog = win.getByTestId('pip-dialog');
     await dialog(
-      'Tools › Picture in Picture…: its panel in the live column',
-      win.getByRole('complementary', { name: 'Live', exact: true }),
+      'Picture in Picture… (Simple Mode’s section)',
+      pipDialog,
       async () => {
-        await chooseMenuItem(app, 'tools-picture-in-picture');
-        await expect(win.getByTestId('pip-panel')).toBeVisible();
+        expect(
+          await win.evaluate(() =>
+            (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
+          ),
+        ).toMatchObject({ ok: true });
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+        await win.getByTestId('tool-rail-picture-in-picture').click();
+        await win.getByTestId('section-picture-in-picture').getByTestId('pip-open').click();
       },
       async () => {
-        await win.getByTestId('tool-rail-picture-in-picture').click();
-        await expect(win.getByTestId('pip-panel')).toHaveCount(0);
+        await byEscape(win, pipDialog);
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+        await expect(win.getByTestId('simple-mode')).toHaveCount(0);
       },
     );
-    // Its dialog is the panel's More choices….
-    await dialog('Picture in Picture’s More choices…', win.getByTestId('pip-dialog'), async () => {
-      await chooseMenuItem(app, 'tools-picture-in-picture');
-      await win.getByTestId('pip-panel').getByTestId('pip-open').click();
-    });
     await dialog(
       'Tools › Add a Video Input…',
       win.getByTestId('video-input-dialog'),
@@ -572,7 +574,7 @@ test('the lock window, Request Access and I Have a Token, at its least, at CI’
   }
 });
 
-test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updates, templates and a slot, timers, Books, Music, the Lower Thirds studio and the window for Zoom), each at its window’s least, at CI’s 1024 × 645 and at the owner’s 1410 × 900: nothing cut, over another or out of its box', async () => {
+test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updates, templates and a slot, timers, Books, Music, the Lower Thirds studio, the window for Zoom and Picture in Picture’s window), each at its window’s least, at CI’s 1024 × 645 and at the owner’s 1410 × 900: nothing cut, over another or out of its box', async () => {
   test.setTimeout(900_000);
   const release = await releaseServer({ '9.9.9': randomBytes(64 * 1024) }, '9.9.9');
   const { app } = await launchApp({
@@ -681,17 +683,14 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
     );
 
     // A timer's look for the audience.
-    await openToolWindow(app, win, 'timers');
-    await dialog(
-      'a timer’s How it looks for the audience…',
-      toolWindow(app, 'timers').getByTestId('timer-look'),
-      () =>
-        toolWindow(app, 'timers')
-          .getByTestId('timers')
-          .getByTestId('timer-row')
-          .first()
-          .getByRole('button', { name: 'How it looks for the audience…' })
-          .click(),
+    await openSection(win, 'timers');
+    await dialog('a timer’s How it looks for the audience…', win.getByTestId('timer-look'), () =>
+      win
+        .getByTestId('timers')
+        .getByTestId('timer-row')
+        .first()
+        .getByRole('button', { name: 'How it looks for the audience…' })
+        .click(),
     );
 
     // The long-named playlist's words: Timers when it goes up….
@@ -776,6 +775,36 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
     await each(zoom, 'the window for Zoom', () =>
       sweep(app, zoom, 'zoom.html', zoom.locator('body'), 'the window for Zoom', zoomSizes),
     );
+
+    // Picture in Picture's own window, from the top bar (alpha.28 P8; since the owner's "only keep on top", 11 Dec 2026,
+    // it does every job its panel beside LIVE did, which was swept in the live column): nothing up, then a box up with
+    // Border and motion… unfolded (the dialog's border, rounded corners and how it comes on and goes off).
+    const pipOpening = app.waitForEvent('window');
+    await win.getByTestId('open-pip').click();
+    const pip = await pipOpening;
+    await pip.waitForURL(/pip\.html/u);
+    await expect(pip.getByRole('main', { name: 'Picture in Picture window', exact: true })).toBeVisible();
+    const pipSizes = [await smallestContent(app, 'pip.html'), CI_WINDOW, OWNERS_WINDOW];
+    await each(pip, 'Picture in Picture’s window, nothing up', () =>
+      sweep(app, pip, 'pip.html', pip.locator('body'), 'Picture in Picture’s window, nothing up', pipSizes),
+    );
+    await each(pip, 'Picture in Picture’s window, a box up, Border and motion… open', async () => {
+      await pip.getByTestId('pip-window-kind-slides').click();
+      await pip.getByTestId('pip-window-go-live').click();
+      await expect(pip.getByTestId('pip-window-state')).toHaveAttribute('data-live', 'true');
+      await pip.getByTestId('pip-window-more').click();
+      await expect(pip.getByTestId('pip-window-look')).toBeVisible();
+      await sweep(
+        app,
+        pip,
+        'pip.html',
+        pip.locator('body'),
+        'Picture in Picture’s window, a box up, Border and motion… open',
+        pipSizes,
+      );
+      await pip.getByTestId('pip-window-go-off').click();
+      await expect(pip.getByTestId('pip-window-state')).not.toHaveAttribute('data-live', 'true');
+    });
   } finally {
     await app.close();
     release.close();

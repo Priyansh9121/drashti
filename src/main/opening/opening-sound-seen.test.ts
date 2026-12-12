@@ -40,6 +40,29 @@ describe('the opening sound’s requests as Main saw them (tests only, P10’s e
     expect(seen.read()).toEqual({ n: 1, now: 1113, asks: [[1000, 13, 206]] });
   });
 
+  it('counts the bridge’s answers for the sound’s bytes too (alpha.28, Web Audio): 200 with bytes, 404 with none, 0 if reading threw', async () => {
+    const c = clock(500);
+    const seen = new OpeningSoundSeen(c.now);
+    const bytes = Uint8Array.from([1, 2, 3]);
+    expect(
+      await seen.answer(() => {
+        c.move(4);
+        return Promise.resolve(bytes);
+      }),
+    ).toBe(bytes);
+    expect(await seen.answer(() => Promise.resolve(null))).toBeNull();
+    await expect(seen.answer(() => Promise.reject(new Error('placeholder')))).rejects.toThrow('placeholder');
+    expect(seen.read()).toEqual({
+      n: 3,
+      now: 504,
+      asks: [
+        [500, 4, 200],
+        [504, 0, 404],
+        [504, 0, 0],
+      ],
+    });
+  });
+
   it('says a request Main has not answered yet, and a refusal’s status', async () => {
     const c = clock(0);
     const seen = new OpeningSoundSeen(c.now);

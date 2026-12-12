@@ -1,5 +1,5 @@
-import { openToolWindow, toolWindow, sizeToolWindow } from './tool-window';
-import type { Locator, Page } from '@playwright/test';
+import { editorClosed, openEditor, openToolPanel, sizeToolWindow, toolWindow } from './tool-window';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
@@ -43,9 +43,15 @@ async function placeOf(
 const engine = (win: Page) => win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
 
 /** A new message in the panel's form: its name and words (the form stays open). */
-async function newMessage(panel: Locator, name: string, words: string): Promise<Locator> {
-  await panel.getByRole('button', { name: 'New message' }).click();
-  const form = panel.getByTestId('message-form');
+/** New message: its own small window (alpha.28, P11), the form in it. */
+async function newMessage(
+  app: ElectronApplication,
+  panel: Locator,
+  name: string,
+  words: string,
+): Promise<Locator> {
+  const made = await openEditor(app, panel.getByRole('button', { name: 'New message' }), 'messages');
+  const form = made.getByTestId('message-form');
   await form.getByRole('textbox', { name: 'Message name' }).fill(name);
   await form.getByRole('textbox', { name: 'Message words' }).fill(words);
   return form;
@@ -59,10 +65,9 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
   await setUpScreen(win);
   const output = await outputPage(app);
   await outputReady(output);
-  await openToolWindow(app, win, 'messages');
-  const panel = toolWindow(app, 'messages').getByTestId('messages');
+  const panel = await openToolPanel(win, 'messages');
 
-  const form = await newMessage(panel, 'Placeholder corner', 'Placeholder corner words');
+  const form = await newMessage(app, panel, 'Placeholder corner', 'Placeholder corner words');
   const look = form.getByTestId('message-look');
   // The standard look to begin with: the band along the bottom, until taken off.
   await expect(look.getByRole('radio', { name: 'Bottom centre' })).toBeChecked();
@@ -103,12 +108,9 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
   // The small picture shows it as it will look, at its place.
   const preview = form.getByTestId('message-preview');
   await expect(preview.locator('[data-message-box]')).toHaveAttribute('data-place', 'top-left');
-  await expectNoSeriousA11yIssues(
-    toolWindow(app, 'messages'),
-    'the message form with its look',
-    '[data-testid="messages"]',
-  );
-  await form.getByRole('button', { name: 'Save' }).click();
+  await expectNoSeriousA11yIssues(toolWindow(app, 'messages'), 'the message form with its look', 'main');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await editorClosed(app, 'messages');
   const row = panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' });
   await expect(row).toContainText('Top left');
   await expect(row).toContainText('10 s');
@@ -137,31 +139,31 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
   await expect(row).not.toHaveAttribute('data-shown', 'true');
 
   // Undo: a change made, then undone, as it was.
-  await row.getByRole('button', { name: 'Edit' }).click();
-  await panel
-    .getByTestId('message-form')
-    .getByRole('textbox', { name: 'Message words' })
-    .fill('Placeholder changed');
-  await panel.getByTestId('message-form').getByRole('button', { name: 'Save' }).click();
+  const edit = (await openEditor(app, row.getByRole('button', { name: 'Edit' }), 'messages')).getByTestId(
+    'message-form',
+  );
+  await edit.getByRole('textbox', { name: 'Message words' }).fill('Placeholder changed');
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await editorClosed(app, 'messages');
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Placeholder changed',
   );
-  await toolWindow(app, 'messages').getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
+  // Its Undo is the operator window's: the small window closed as it saved.
+  await win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Placeholder corner words',
   );
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Top left',
   );
-  // Delete, and Undo brings it back with its look.
+  // Delete (on the side, as a lower third's), and Undo brings it back with its look.
   await panel
     .getByTestId('message-row')
     .filter({ hasText: 'Placeholder corner' })
-    .getByRole('button', { name: 'Edit' })
+    .getByTestId('message-delete')
     .click();
-  await panel.getByTestId('message-form').getByRole('button', { name: 'Delete' }).click();
   await expect(panel.getByTestId('message-row')).toHaveCount(0);
-  await toolWindow(app, 'messages').getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
+  await win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Top left',
   );
@@ -176,9 +178,8 @@ test('a message dragged to its place in the small picture shows there; take off 
   await setUpScreen(win);
   const output = await outputPage(app);
   await outputReady(output);
-  await openToolWindow(app, win, 'messages');
-  const panel = toolWindow(app, 'messages').getByTestId('messages');
-  const form = await newMessage(panel, 'Placeholder dragged', 'Placeholder dragged words');
+  const panel = await openToolPanel(win, 'messages');
+  const form = await newMessage(app, panel, 'Placeholder dragged', 'Placeholder dragged words');
   const look = form.getByTestId('message-look');
   await look.getByRole('combobox', { name: 'Behind the words' }).selectOption('box');
   // Dragged to about three quarters across and a third down.
@@ -199,7 +200,8 @@ test('a message dragged to its place in the small picture shows there; take off 
   await toolWindow(app, 'messages').mouse.up();
   await expect(look.getByTestId('message-place-words')).toHaveText('Where it was dragged');
   await expect(look.getByRole('radio', { checked: true })).toHaveCount(0);
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await editorClosed(app, 'messages');
   const row = panel.getByTestId('message-row').filter({ hasText: 'Placeholder dragged' });
   await row.getByRole('button', { name: 'Show' }).click();
   const box = output.locator('[data-message-box]');
@@ -216,8 +218,9 @@ test('a message dragged to its place in the small picture shows there; take off 
   await expect(box).toHaveCount(0);
 
   // A message left in the standard look shows in the band along the bottom, as every message did before.
-  const plain = await newMessage(panel, 'Placeholder plain', 'Placeholder plain words');
-  await plain.getByRole('button', { name: 'Save' }).click();
+  const plain = await newMessage(app, panel, 'Placeholder plain', 'Placeholder plain words');
+  await plain.getByRole('button', { name: 'Save', exact: true }).click();
+  await editorClosed(app, 'messages');
   await panel
     .getByTestId('message-row')
     .filter({ hasText: 'Placeholder plain' })
@@ -235,10 +238,10 @@ test('the Messages panel and its look fit CI’s operator window and 1280 × 720
   await operatorReady(win);
   for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
     await sizeOperatorWindow(app, win, size);
-    await openToolWindow(app, win, 'messages');
+    // The form is its own small window's (alpha.28, P11), at its narrowest.
+    const panel = await openToolPanel(win, 'messages');
+    const form = await newMessage(app, panel, 'Placeholder fit', 'Placeholder fit words');
     await sizeToolWindow(app, 'messages', { width: 400, height: size.height });
-    const panel = toolWindow(app, 'messages').getByTestId('messages');
-    const form = await newMessage(panel, 'Placeholder fit', 'Placeholder fit words');
     await form.scrollIntoViewIfNeeded();
     const problems = await form.evaluate((f) => {
       const out: string[] = [];
@@ -256,6 +259,7 @@ test('the Messages panel and its look fit CI’s operator window and 1280 × 720
     });
     expect(problems, `at ${String(size.width)} × ${String(size.height)}`).toEqual([]);
     await form.getByRole('button', { name: 'Cancel' }).click();
+    await editorClosed(app, 'messages');
   }
   await app.close();
 });

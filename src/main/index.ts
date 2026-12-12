@@ -2,7 +2,7 @@
 import './launch-guard';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
-import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
+import { isToolWindowKind } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -79,7 +79,9 @@ import {
   IMAGE_FILE_FILTER,
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
+  unreadPictureWords,
 } from '../shared/media';
+import type { SlidePictureResult } from '../shared/slide-picture';
 import { NOT_USED } from '../shared/media-removal';
 import { mediaUpNow } from '../shared/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
@@ -254,11 +256,12 @@ import {
   MEDIA_SCHEME_PRIVILEGES,
   mediaRequestOf,
   openingCopyPath,
+  openingSoundBytes,
 } from './media/media-protocol';
-import { openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
+import { openingMotionPlace, openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
 import { OpeningService } from './opening/opening-service';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
-import { OpeningKeys } from './opening/opening-start';
+import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
 import { MediaDetailsService } from './media/media-details';
 import { PlayHistory } from './media/play-history';
 import { editedPlayHistory } from './media/edit-play-history';
@@ -279,6 +282,8 @@ import { helpMenu } from './help-menu';
 import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
 import { runPerformanceTest, seedPerfLibrary } from './perftest';
 import { type PlaylistChanges, registerPlaylistIpc } from './playlists/playlist-ipc';
+import { ContinueKeeper } from './playlists/continue-keeper';
+import { CONTINUE_SETTING } from '../shared/today';
 import { startupReads } from './ipc/startup-reads';
 import { nodeWatch, SmartFolders } from './playlists/smart-folders';
 import { RepeatSlides } from './playlists/repeat-slides';
@@ -383,6 +388,8 @@ import { AUDIO_PARTITION, createAudioWindow } from './windows/audio-window';
 import { createPicturesWindow } from './pictures/pictures-window';
 import { createSharpenWindow, pictureWorkerPriority } from './pictures/sharpen-window';
 import { PdfPictures, pictureSize } from './pictures/pdf-pictures';
+import { quickLookPictures } from './pictures/quicklook-pictures';
+import { drawQuickLookSlides } from './pictures/quicklook-window';
 import { FLOW_PAGE_ROOM, SabhaFlowStore } from './sabha-flow/sabha-flow-store';
 import { sourceReader } from './documents/source-reader';
 import { SourceReaderQueue } from './documents/source-reader-queue';
@@ -414,6 +421,7 @@ import {
   videosIn,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
+import { deckClipsIn } from './outputs/deck-clip-starting';
 import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens-summary';
 import { keepsRestartingLine, keptLine, restartsWords } from './outputs/heartbeat-words';
 import {
@@ -442,12 +450,17 @@ import { spawnEventsWorker } from './events/spawn-worker';
 import { DropFolder } from './import/drop-folder';
 import { DROP_SETTLE_MS } from '../shared/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
-import { OPENING_MS, OPENING_START_HOLD_MS } from '../shared/opening';
+import { OPENING_SOUND_MAX_BYTES } from '../shared/opening';
+import { openingLightFor } from '../shared/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
+import { PipLayoutsLibrary } from './pip/pip-layouts';
+import { handlePipLayouts } from './pip/pip-layouts-ipc';
+import type { PipLayoutsState } from '../shared/pip-layouts';
+import { randomUUID } from 'node:crypto';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
 import { WirelessCamerasService } from './wireless-camera/camera-service';
@@ -589,7 +602,8 @@ import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
 import { localName } from './network/local-name';
-import { localInterfaceAddresses } from './network/addresses';
+import { addressesFromFile, localInterfaceAddresses } from './network/addresses';
+import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
 import { sharedSoundFile } from './network/shared-sound';
 import { devServerUrl, rendererDir } from './windows/renderer';
@@ -1043,6 +1057,8 @@ const appearance = new AppearanceService({
   // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
   chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
+  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
+  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
   // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
@@ -1121,6 +1137,8 @@ const networkShown = ((): { addresses: string[]; localName: string } | null => {
     ? { addresses: [address], localName: `${name.replace(/\.local$/u, '')}.local` }
     : null;
 })();
+// Tests only (alpha.28): this computer's addresses as this file lists them, read each time Phones looks.
+const networkAddressesFile = sw('DRASHTI_TEST_NETWORK_ADDRESSES') ?? null;
 // Tests only: the schedules (backups; the arti's and macros' too, until Session 44; the chat) read this computer's
 // clock moved on by this much (ms), and a test can move it with globalThis.drashtiArtiClock(wallMs) and hold it with
 // globalThis.drashtiArtiClockHold(true), let go with false (a22-phonemac). The engine's clock is never moved.
@@ -2180,6 +2198,16 @@ function start(): void {
   const soundLevels = new SoundLevelsKeeper({ settings, write: laterSetting });
   /** Picture in picture's remembered place (Session 50): where a new box goes, kept in the library. */
   const pipPlaces = new PipPlaces({ settings, write: laterSetting });
+  // Picture in Picture's layouts (alpha.28, P10): the operator's own and the one chosen for the next box. Every page
+  // that shows them is told as they change (set once the operator window can be told, further down).
+  let pipLayoutsChanged: (state: PipLayoutsState) => void = () => undefined;
+  const pipLayouts = new PipLayoutsLibrary({
+    settings,
+    newId: () => randomUUID(),
+    onChanged: (state) => {
+      pipLayoutsChanged(state);
+    },
+  });
   /** Audio playlists (made further down): the media library changing may change them. */
   let musicService: MusicService | null = null;
   /** The wallpapers (Session 55, Part 6; made further down): the media library changing may change them. */
@@ -2331,6 +2359,9 @@ function start(): void {
       // The picture-in-picture box (Session 50): what it holds, from the main process's own lists.
       mediaKind: (mediaId) => mediaKind(mediaId),
       pipPlace: () => pipPlaces.place(),
+      // Its layout by its id, a built-in or the operator's own, and the one chosen for the next box (alpha.28, P10).
+      pipLayout: (layoutId) => pipLayouts.find(layoutId),
+      pipLayoutChosen: () => pipLayouts.chosen(),
       // A video input by its id, from this computer's list (Session 50): showInput and the picture-in-picture box
       // find it only there.
       videoInput: (inputId) => videoInputs?.get(inputId) ?? null,
@@ -2431,6 +2462,8 @@ function start(): void {
       sendToPage(operatorWindow, IPC.videoInputs.changed, view);
       // The slide editor's own window names them for a slide's background (Session 55, Part 17a).
       slideEditor?.send(IPC.videoInputs.changed, view);
+      // Picture in Picture's own window chooses the camera for the box among them (alpha.28 P8).
+      toolWindows?.sendTo('pip', IPC.videoInputs.changed, view);
       wirelessCameras?.syncInputs();
       inputsChanged();
       // A phone naming or putting up an input reads them again (Session 54).
@@ -2979,6 +3012,8 @@ function start(): void {
     test: sw('DRASHTI_TEST_OPENING_PHOTO'),
     testing: anyTestSwitch(),
   });
+  /** The default photo's push-in clip, beside it (alpha.28). */
+  const openingMotion = openingMotionPlace(openingPhoto);
   /** The opening pack's sound the opening keeps (alpha.16), by its sha256: set once the opening's service is made. */
   let openingSoundFile: (sha256: string) => string | null = () => null;
   const serveMedia = async (request: Request) => {
@@ -3002,6 +3037,7 @@ function start(): void {
       },
       // Drashti's default opening photo (only it, from its own folder).
       openingPhoto: () => openingPhoto,
+      openingMotion: () => openingMotion,
       // The opening pack's sound, as Drashti keeps its copy in the media folder (only the one the opening keeps).
       openingSound: (sha256) => openingSoundFile(sha256),
       warn: (message) => {
@@ -5303,6 +5339,8 @@ function start(): void {
       sendToOperator(IPC.library.changed, changed);
       // The slide editor's own window: its pictures, videos and sounds to choose from (Session 55, Part 17a).
       slideEditor?.send(IPC.library.changed, changed);
+      // Picture in Picture's own window: its pictures and videos to put in the box (alpha.28 P8).
+      toolWindows?.sendTo('pip', IPC.library.changed, changed);
       network?.hint('presentations', ids);
       // What the nodes should copy may have changed.
       wantedMedia?.invalidate();
@@ -5710,6 +5748,23 @@ function start(): void {
       standInHold: packaged() ? null : (sw('DRASHTI_TEST_DECK_BAKER_HOLD') ?? null),
     },
     drawPdf: (pdf, outDir, signal, readPageText) => pdfPictures.draw(pdf, outDir, signal, readPageText),
+    // alpha.28 (the owner: "any time ppt or pdf opens, no other apps should open"): a .ppt or a .key on a Mac drawn by
+    // macOS's Quick Look, its page shown in a window with no script, PowerPoint and Keynote never opened.
+    ...(process.platform === 'darwin'
+      ? {
+          quickLookPictures: (file: string, outDir: string, signal: AbortSignal) =>
+            quickLookPictures(
+              file,
+              outDir,
+              {
+                drawPdf: (pdf, out) => pdfPictures.draw(pdf, out, signal),
+                drawSlides: drawQuickLookSlides,
+                canvas: pictureSize(screenRepo.allScreens(), screenRepo.firstGroup('audience')),
+              },
+              signal,
+            ),
+        }
+      : {}),
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
     // A deck with its animations where this computer's setting says so (Session 54, C2 and its review). Tests only
     // (never a packaged Drashti): a stand-in makes its movie, or (with the stand-ins or no converter above) no
@@ -5849,8 +5904,9 @@ function start(): void {
   edits.add(IPC.playlists.setPlayOptions);
   for (const c of [IPC.library.importPaths, IPC.library.pickImportPaths, IPC.library.relinkMedia])
     edits.delete(c);
-  // The slide editor's picture import joins the same queue.
+  // The slide editor's picture import joins the same queue, as does a lower third's logo (alpha.28).
   edits.delete(IPC.slideEditor.addPicture);
+  edits.delete(IPC.lowerThirds.pickLogo);
   // Its file reads and queued import finish before playlistFileWrite takes the library’s write lock.
   edits.delete(IPC.playlists.importM3u);
   // Export reads the library and writes only the chosen file; no library write lock spans its dialog.
@@ -6715,23 +6771,18 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
+    // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
+    pipLast: () => pipPlaces.lastKind(),
   });
   stops.add('Messages and Timers windows', () => toolWindows?.close());
-  handle(IPC.tools.open, (event, kind) => {
-    if (!fromOperator(event) || !isToolWindowKind(kind))
+  // A small window to write a new message or timer in (edit null), or to change one (its id): alpha.28, P11.
+  handle(IPC.tools.open, (event, kind, edit) => {
+    const id = edit === null ? null : idSchema.safeParse(edit);
+    if (!fromOperator(event) || !isToolWindowKind(kind) || (id !== null && !id.success))
       return { ok: false as const, message: 'This window cannot open that tool.' };
-    toolWindows?.open(kind);
-    return { ok: true as const };
+    return toolWindows?.open(kind, id === null ? null : id.data) ?? { ok: true as const };
   });
   handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
-  handle(IPC.tools.calendar, (event) => {
-    if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
-    sendToPage(operatorWindow, IPC.tools.openCalendar, null);
-    if (operatorWindow.isMinimized()) operatorWindow.restore();
-    operatorWindow.show();
-    operatorWindow.focus();
-    return true;
-  });
   handle(IPC.tools.command, (event, command, seen) =>
     runEngineCommand(
       engine,
@@ -6826,6 +6877,18 @@ function start(): void {
     (mode === 'pro'
       ? !simpleAccess()
       : presentationId === undefined || aPlaylistsPresentation(simpleScope(), presentationId));
+  /** One picture added to the library as Add files… adds it: its media id (a slide's picture, a lower third's logo). */
+  const importPicture = async (file: string): Promise<SlidePictureResult> => {
+    const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
+    if (!done.ok) return done;
+    const item = importRepo.report(done.run.id)?.items[0];
+    if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
+    const issue = item?.issues.find((problem) => problem.severity === 'error');
+    return {
+      ok: false,
+      message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
+    };
+  };
   handleSlideEditor({
     editor: editorWindow,
     fromOperator,
@@ -6843,17 +6906,7 @@ function start(): void {
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },
-      importFile: async (file) => {
-        const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
-        if (!done.ok) return done;
-        const item = importRepo.report(done.run.id)?.items[0];
-        if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
-        const issue = item?.issues.find((problem) => problem.severity === 'error');
-        return {
-          ok: false,
-          message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
-        };
-      },
+      importFile: importPicture,
     },
     // The show's F-keys from the editor's window: pressed in the operator window's page, which acts on them.
     showKey: (key) => {
@@ -7243,9 +7296,12 @@ function start(): void {
       const id = idSchema.safeParse(templateId);
       const t = messageTemplateSchema.safeParse(template);
       if (!id.success || !t.success) return badMessage;
-      return messageTemplates.update(id.data, t.data)
-        ? { ok: true, id: id.data }
-        : { ok: false, message: 'That message no longer exists.' };
+      const before = messageTemplates.get(id.data);
+      if (!messageTemplates.update(id.data, t.data))
+        return { ok: false, message: 'That message no longer exists.' };
+      // Changed in its own small window (alpha.28, P11), which closes as it saves: Undo is the operator window's.
+      if (before && !fromOperator(e)) sendToPage(operatorWindow, IPC.tools.messageChanged, before);
+      return { ok: true, id: id.data };
     }),
   );
   handle(IPC.messages.remove, (e, templateId) =>
@@ -7910,6 +7966,28 @@ function start(): void {
     if (back.length > 0) lowerThirdsChanged();
     return { ok: true as const, ids: back };
   });
+  // A lower third's logo (alpha.28): a picture chosen in the open dialog, added to the library (the user's own picture,
+  // in its media folder), as a slide's picture is.
+  handle(IPC.lowerThirds.pickLogo, async (e) => {
+    if (!fromLowerThirds(e)) return notLowerThirdOperator;
+    const parent = BrowserWindow.fromWebContents(e.sender);
+    if (!parent) return { ok: true as const, mediaId: null };
+    const picked = await dialog.showOpenDialog(parent, {
+      title: 'Choose a logo',
+      buttonLabel: 'Choose',
+      properties: ['openFile'],
+      filters: [IMAGE_FILE_FILTER],
+    });
+    const file = picked.canceled ? null : (picked.filePaths[0] ?? null);
+    if (file === null) return { ok: true as const, mediaId: null };
+    if (mediaKindOf(file) !== 'image')
+      return {
+        ok: false as const,
+        message: unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG.',
+      };
+    if (!fromLowerThirds(e)) return notLowerThirdOperator;
+    return importPicture(file);
+  });
   // The MIDI controller's settings: which device, and what its notes and controllers do.
   const midiNow = () => midiSettingsNow(settings.get('midi'));
   // The MIDI devices the operator window sees, and what a phone asked it to learn (Session 54: the phone as a full
@@ -8134,7 +8212,18 @@ function start(): void {
       uploads: { dir: join(mediaDir, UPLOADS_DIR), mediaDir },
     }),
     localName: () => networkShown?.localName ?? localName(),
-    ...(networkShown ? { interfaceAddresses: () => networkShown.addresses } : {}),
+    // Tests only: a file's addresses, so an end-to-end test moves this computer to another network (alpha.28).
+    ...(networkShown
+      ? { interfaceAddresses: () => networkShown.addresses }
+      : networkAddressesFile
+        ? { interfaceAddresses: () => addressesFromFile(networkAddressesFile) }
+        : {}),
+    // The secure address for Remote and Stage phones (alpha.28): its certificate for this computer's own addresses
+    // and name (never the shown placeholders), its authority's key with the system's secure storage.
+    phoneTls: ((store) => ({
+      kept: () => store.kept(),
+      prepare: () => store.prepare(phoneNames(localInterfaceAddresses(), localName())),
+    }))(new PhoneTlsStore(app.getPath('userData'), safeStorage, noSafeStorage)),
     engine: {
       dispatch: (command) => engine.dispatch(command),
       snapshot: () => withoutCaptions(engine.snapshot()),
@@ -8764,6 +8853,7 @@ function start(): void {
       firstPaint?: { rev?: unknown; wallAt?: unknown } | null;
       warmUp?: unknown;
       videos?: unknown;
+      deckClips?: unknown;
     } | null;
     // How its page's warm-up ended and how long it took, once per page (Session 58, WU-2).
     const warmUpEnd = warmUpEndOf(r?.warmUp);
@@ -8797,6 +8887,16 @@ function start(): void {
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
       heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
+      // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
+      // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
+      const deckClipLog = liveLines.deckClipsHeard(
+        screenId,
+        deckClipsIn(r.deckClips),
+        engine.current,
+        Date.now(),
+        screenWords().get(screenId) ?? screenId,
+      );
+      if (deckClipLog !== null) log.info(deckClipLog);
       // A large background losing frames there (s60-video4k3): checked by the manager, told on only as it changes.
       manager.reportSlowVideo(screenId, (raw as { slowVideo?: unknown } | null)?.slowVideo);
       // Reporting from a page loaded since it was given up on: it draws again.
@@ -8926,7 +9026,7 @@ function start(): void {
   handle(IPC.network.setOn, (e, on) => (fromOperator(e) ? net.setOn(on) : notNetworkOperator));
   handle(IPC.network.setPort, (e, port) => (fromOperator(e) ? net.setPort(port) : notNetworkOperator));
   handle(IPC.network.startPairing, (e, kind, name) =>
-    fromOperator(e) ? net.startPairing(kind, name) : notNetworkOperator,
+    fromOperator(e) ? net.startPairingReady(kind, name) : notNetworkOperator,
   );
   handle(IPC.network.cancelPairing, (e) => (fromOperator(e) ? net.cancelPairing() : notNetworkOperator));
   handle(IPC.network.renameDevice, (e, id, name) =>
@@ -9419,10 +9519,23 @@ function start(): void {
   handle(IPC.drop.importAnyway, (e, name) =>
     fromOperator(e) ? dropFolder.importAnyway(name) : notDropOperator,
   );
+  // Today's Continue (alpha.28 UI pass, P8; the owner's yes to the pass's one saved setting): where the operator left
+  // off, the playlist last opened and the row and slide last put up from it, saved through the later writes.
+  const continueKeeper = new ContinueKeeper({
+    saved: settings.get(CONTINUE_SETTING),
+    save: (value) => {
+      laterSetting(CONTINUE_SETTING, value);
+    },
+    now: () => new Date(),
+  });
+  engine.onChange((state) => {
+    continueKeeper.live(state.live);
+  });
   playlistChanges = registerPlaylistIpc({
     repo: playlists,
     fromOperator,
     reads: windowReads,
+    continueAt: () => continueKeeper.view(),
     firstSlide: (presentationId) => slides.order(presentationId)?.slides[0]?.slide ?? null,
     changed: playlistsChanged,
     smart: {
@@ -9447,6 +9560,7 @@ function start(): void {
       refresh: () => smartFolders.refresh(),
     },
     opened: (playlistId) => {
+      continueKeeper.opened(playlistId);
       // The window says which it has open, or that it closed it: Simple Mode takes Pro Mode's as it comes (Session 55),
       // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again),
       // and its pictures go there.
@@ -9755,7 +9869,7 @@ function start(): void {
   // read as the operator window opens, and told again as one goes off. Two of one name told apart, "… (2)", as its
   // Stopped notice and Screens say it (S1-1, the review's S1).
   const nameOfScreen = (screenId: string) => screenWords().get(screenId);
-  const notOnList = () => hallWords.list(nameOfScreen);
+  const notOnList = () => liveLines.list(nameOfScreen);
   hallWordsChanged = () => {
     sendToOperator(IPC.media.notOnScreensChanged, notOnList());
   };
@@ -10140,6 +10254,7 @@ function start(): void {
       warn: (line) => log.warn(line),
     });
   });
+  handle(IPC.stream.stopWaiting, (e) => (fromOperator(e) ? streaming.stopWaiting() : notOperator));
   handle(IPC.stream.startRecording, (e) => (fromOperator(e) ? streaming.startRecording() : notOperator));
   handle(IPC.stream.startSoundRecording, (e) =>
     fromOperator(e) ? streaming.startSoundRecording() : notOperator,
@@ -10218,7 +10333,31 @@ function start(): void {
   );
   engine.onChange((state) => {
     pipPlaces.follow(state);
+    // The layout the box up went into is the next box's too (alpha.28, P10).
+    pipLayouts.follow(state);
   });
+
+  // ---- picture in picture's layouts (alpha.28, P10; the pip/pipl join: its own window too) ----------------------
+  // The operator window's editor makes and changes them; it and Picture in Picture's window read them, choose one and
+  // ask for the editor (pip/pip-layouts-ipc.ts), each asked of that window's main frame.
+  const pipLayoutsIpc = handlePipLayouts({
+    layouts: pipLayouts,
+    engine,
+    fromOperator,
+    fromPipWindow: (e) =>
+      e.senderFrame === e.sender.mainFrame && (toolWindows?.isPage(e.sender, 'pip') ?? false),
+    toOperator: sendToOperator,
+    toPipWindow: (channel, payload) => {
+      toolWindows?.sendTo('pip', channel, payload);
+    },
+    showOperator: () => {
+      if (!pageAlive(operatorWindow)) return;
+      if (operatorWindow.isMinimized()) operatorWindow.restore();
+      operatorWindow.show();
+      operatorWindow.focus();
+    },
+  });
+  pipLayoutsChanged = pipLayoutsIpc.changed;
   handle(IPC.zoom.open, (e) => {
     if (fromOperator(e) && mode === 'pro') zoom.open();
     return null;
@@ -10260,9 +10399,12 @@ function start(): void {
   };
   // The list: the operator window's Media, and every screen's page, which opens only an input listed here.
   // The slide editor's window too (Session 55, Part 17a): a slide's background is a video input by its name.
+  // And Picture in Picture's own window (alpha.28 P8): the camera to put in the box, by its name (it opens none).
   // Never the Stage preview (alpha.23, QA23-STAGE8-1): it names the input, and opens no camera.
   handle(IPC.videoInputs.list, (e) =>
-    liveAnswer('list', livePage(e)) === 'yes' || (slideEditor?.isPage(e.sender) ?? false)
+    liveAnswer('list', livePage(e)) === 'yes' ||
+    (slideEditor?.isPage(e.sender) ?? false) ||
+    (toolWindows?.isPage(e.sender, 'pip') ?? false)
       ? inputs.view()
       : { inputs: [] },
   );
@@ -10385,6 +10527,8 @@ function start(): void {
     hasCopy: (sha256) => existsSync(join(mediaDir, openingCopyPath(sha256))),
     // With nothing chosen, Drashti's default photo; its file missing, the lamp, as before (and the log says so).
     defaultPhoto: () => openingPhotoThere(openingPhoto),
+    // Its push-in clip beside it (alpha.28): played in its place with motion on, if the window can play it.
+    defaultMotion: () => openingPhotoThere(openingMotion),
     mediaDir,
     welcome: () => welcomeNow() || simpleStepsNow(),
     importPhotos: async (paths) => {
@@ -10427,14 +10571,29 @@ function start(): void {
     sendToOperator(IPC.opening.screens, { at: Date.now() });
   };
   let openingLimit: NodeJS.Timeout | null = null;
+  /** The operator window has been on screen since it was made: its first 'show' (a Mac's comes as it is uncovered). */
+  let operatorSeen = false;
+  /** It waits for the operator window to be on screen: covered from its start (alpha.28, a-openshown). */
+  let openingUnseen = false;
   // Any key ends it, and the main process keeps that key from the page and the menu (Space never moves the show on).
   const openingKeys = new OpeningKeys(() => {
     sendToOperator(IPC.opening.key, { at: Date.now() });
   });
+  /** The operator window keeps the reveal's warm field while its opening is to come or plays (alpha.28). */
+  let operatorOnField = false;
+  /** The operator window's own colour again (it opened on the reveal's warm field: alpha.28). */
+  const operatorColourBack = () => {
+    if (!operatorOnField) return;
+    operatorOnField = false;
+    if (operatorWindow && !operatorWindow.isDestroyed())
+      operatorWindow.setBackgroundColor(appearance.background());
+  };
   const openingOver = () => {
     // The start has settled: the stream's page may now draw without a warm-up of its own (Session 60, X21).
     streamPageWarmUp.openingOver();
+    operatorColourBack();
     openingWaits = false;
+    openingUnseen = false;
     openingKeys.stop();
     if (openingLimit) clearTimeout(openingLimit);
     openingLimit = null;
@@ -10445,20 +10604,42 @@ function start(): void {
     if (!plan) {
       // No opening at this start: the stream's page may draw without a warm-up of its own (Session 60, X21).
       streamPageWarmUp.openingOver();
+      operatorColourBack();
       return null;
     }
     // Until it ends, the stream's page warms itself up as before (Session 60, X21).
     streamPageWarmUp.openingPlays();
     openingSince = Date.now();
     openingKeys.start();
+    // A Mac with one display, a show screen restored over the operator window before that window was ever on screen:
+    // a Mac never counts it as shown, and the opening's sound made in it stayed silent (CI's Mac, P10). It waits for
+    // the window to be on screen, told here (openingWindowSeen). Never otherwise: the start is as before (a-openshown).
+    openingUnseen = openingWaitsToBeSeen({
+      mac: process.platform === 'darwin',
+      seen: operatorSeen,
+      covering: coveringScreens(manager.status(), operatorDisplayId()).length,
+    });
+    if (openingUnseen)
+      log.info('Opening: waits for the operator window to be on screen (a screen covers it)');
     // A page that never says it ended (it stopped, say) leaves the keys to the show soon after its two seconds.
     // Its longest hold (the window's, longer than the screens': OPENING_START_HOLD_MS), its photo's wait and its two
-    // seconds, with room to spare (Session 58).
-    openingLimit = setTimeout(openingOver, OPENING_MS + OPENING_START_HOLD_MS + 3000);
+    // seconds, with room to spare (Session 58); covered from its start, its wait for the window first.
+    openingLimit = setTimeout(openingOver, openingKeysLimitMs(openingUnseen));
     // It never moves while the hall's screens are getting ready: told here once they all have drawn.
     openingWaits = screensWarming();
-    return { ...plan, hold: openingWaits };
+    return openingUnseen ? { ...plan, hold: openingWaits, unseen: true } : { ...plan, hold: openingWaits };
   });
+  /** The operator window is on screen (its first 'show'): an opening covered from its start may prepare and move. */
+  const openingWindowSeen = () => {
+    operatorSeen = true;
+    if (!openingUnseen) return;
+    openingUnseen = false;
+    log.info('Opening: the operator window is on screen');
+    sendToOperator(IPC.opening.shown, { at: Date.now() });
+    // From here its limit is that of a start never covered.
+    if (openingLimit) clearTimeout(openingLimit);
+    openingLimit = setTimeout(openingOver, openingKeysLimitMs(false));
+  };
   handle(IPC.opening.ended, (e, how, figures) => {
     if (!fromOperator(e) || openingSince === null) return null;
     openingOver();
@@ -10500,6 +10681,19 @@ function start(): void {
       ? opening.saveCopy(mediaId, bytes)
       : { ok: false as const, message: 'Only the operator window can keep a photo’s copy.' },
   );
+  // The pack's kept sound's bytes for the operator window's Web Audio (alpha.28, a28-hidden): the same file, under the
+  // same checks, as drashti-media://opening-sound/<sha256> serves; never a media element a launch's media hold keeps
+  // silent (CI's Mac, P10). Counted for P10's evidence in tests only, as the scheme's requests were.
+  handle(IPC.opening.sound, (e, sha256) => {
+    if (!fromOperator(e) || typeof sha256 !== 'string') return null;
+    const read = () =>
+      openingSoundBytes(
+        sha256,
+        { mediaDir, openingSound: (sha) => opening.soundFile(sha), warn: (m) => log.warn(m) },
+        OPENING_SOUND_MAX_BYTES,
+      );
+    return openingSoundSeen ? openingSoundSeen.answer(read) : read();
+  });
   // ---- Ready? (Session 55, Part 8, H): read only when pressed, never at start and never the keychain; the files on
   // the disk and the notifications' state are read asynchronously, so nothing here holds up the show ----------------
   const readyDeps: ReadyDeps = {
@@ -10601,15 +10795,6 @@ function start(): void {
     return { ok: true as const, pins: quickPins };
   };
   quickBarNow = { view: () => quickPins, set: setQuickPins };
-  handle(IPC.tools.pinMessage, (event, templateId, on) => {
-    if (!toolWindows?.isPage(event.sender, 'messages') || simpleNow())
-      return { ok: false as const, message: 'Only the Messages window in Pro Mode can pin messages here.' };
-    const id = idSchema.safeParse(templateId);
-    if (!id.success || typeof on !== 'boolean')
-      return { ok: false as const, message: 'That message cannot be pinned.' };
-    const result = messagePinChange(quickPins, id.data, messageTemplates.get(id.data), on);
-    return result.ok ? setQuickPins(result.pins) : result;
-  });
   handle(IPC.quickBar.view, () => quickPins);
   handle(IPC.quickBar.set, (e, pins) => {
     if (!fromOperator(e))
@@ -10708,6 +10893,7 @@ function start(): void {
     partsBack: () => {
       streaming.cancelQuitting();
       studio.cancelQuitting();
+      net.cancelQuitting();
       slideEditor?.cancelQuitting();
     },
     screens: () => {
@@ -10732,8 +10918,21 @@ function start(): void {
   for (const window of BrowserWindow.getAllWindows()) watchQuitRefusal(window);
   app.on('browser-window-created', (_event, window) => watchQuitRefusal(window));
 
-  operatorWindow = createOperatorWindow(appearance.background());
+  // Playing the opening, it opens on the lamp-light reveal's warm field, never black (alpha.28, the owner's look of
+  // 11 Dec 2026: shared/opening-light.ts); its own colour again once the opening is over (openingOver).
+  operatorOnField = opening.coming();
+  operatorWindow = createOperatorWindow(
+    appearance.background(),
+    operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
+    // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
+    operatorOnField ? opening.comingPhoto() : null,
+  );
   appearance.track(operatorWindow);
+  // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.
+  appearance.onChanged(() => {
+    if (operatorOnField && operatorWindow && !operatorWindow.isDestroyed())
+      operatorWindow.setBackgroundColor(openingLightFor(appearance.shown().base).field);
+  });
   // The opening (Session 55): timed from the window's making; a page loaded again (the watchdog's reload, Reload
   // Operator Window) or gone never plays it; and while it plays, the keys are its own (before the page and the menu).
   openingWindowAt = Date.now();
@@ -10761,6 +10960,7 @@ function start(): void {
   }
   operatorWindow.once('show', () => {
     log.info(phaseLine('operator window shown'));
+    openingWindowSeen();
   });
   operatorWindow.webContents.once('did-finish-load', () => {
     log.info(phaseLine('operator window loaded'));
@@ -10904,6 +11104,9 @@ function start(): void {
     manager.quitting();
     const soundSaved = streaming.quitting();
     studio.quitting();
+    // The network worker is stopped by the quit (its stop at will-quit): one that stops before then is no problem and
+    // never started again (the owner, 11 Dec 23:53).
+    net.quitting();
     // The HEVC question's own page, if it is still asking (it can be held for seconds): it goes now.
     hevcPage?.close();
     slideEditor?.quitting();
@@ -11411,6 +11614,14 @@ function start(): void {
       ? { ok: true as const }
       : { ok: false as const, message: 'Choose Calm, Lively or Off.' };
   });
+  // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, this computer's, as the appearance is.
+  handle(IPC.appearance.setLayout, (e, layout) => {
+    if (!fromOperator(e) || typeof layout !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the layout.' };
+    return appearance.setLayout(layout)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Choose Saral, Ek or Rekha.' };
+  });
   // Moving: On or Off (Session 60, the owner's safety rule), this computer's, as the appearance is.
   handle(IPC.appearance.setMoving, (e, on) => {
     if (!fromOperator(e) || typeof on !== 'boolean')
@@ -11532,6 +11743,10 @@ function start(): void {
     // Help › Report a Problem… (x49): the window asks for its picture and opens.
     reportProblem: () => {
       sendToOperator(IPC.app.showReport, { at: Date.now() });
+    },
+    // Help › About Drashti (alpha.28, ui29 P13), in either mode.
+    about: () => {
+      sendToOperator(IPC.app.showAbout, { at: Date.now() });
     },
     // Edit › Simple Mode Features… (alpha.22): Pro Mode's, its window in the operator window.
     simpleFeatures: () => {

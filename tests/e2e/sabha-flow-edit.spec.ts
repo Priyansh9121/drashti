@@ -218,17 +218,32 @@ async function sizeTo(
   );
 }
 
-/** Each row's lines (its words' glyph boxes, one line per top more than half a line below the last) and height. */
+/**
+ * Each row's lines (its words' glyph boxes, one line per top more than half a line below the last), its height, and
+ * how many words end on its last line (a word: a run of characters between spaces, as the row breaks its lines).
+ */
 const rowLines = (rows: Locator) =>
   rows.evaluateAll((all) =>
     all.map((row) => {
       const rects: DOMRect[] = [];
+      const wordTops: number[] = [];
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+        const text = n.textContent ?? '';
+        if (!text.trim() || n.parentElement?.closest('.sr-only')) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
         for (const r of range.getClientRects()) if (r.width > 0.5 && r.height > 0.5) rects.push(r);
+        // Each word's last glyphs: the line it ends on.
+        for (const m of text.matchAll(/\S+/gu)) {
+          const word = document.createRange();
+          word.setStart(n, m.index);
+          word.setEnd(n, m.index + m[0].length);
+          const tops = [...word.getClientRects()]
+            .filter((r) => r.width > 0.5 && r.height > 0.5)
+            .map((r) => r.top);
+          if (tops.length > 0) wordTops.push(Math.max(...tops));
+        }
       }
       // A line: the row's line height (its glyphs' own height where that is "normal").
       const given = Number.parseFloat(getComputedStyle(row).lineHeight);
@@ -241,7 +256,8 @@ const rowLines = (rows: Locator) =>
           lines += 1;
           last = top;
         }
-      return { lines, height: row.getBoundingClientRect().height };
+      const lastLine = wordTops.filter((top) => top > last - line / 2).length;
+      return { lines, lastLine, height: row.getBoundingClientRect().height };
     }),
   );
 
@@ -272,7 +288,8 @@ const wordsUnderButtons = (row: Locator) =>
     return out;
   });
 
-// docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900) each row kept ~90 px for its hidden Edit, Add
+// docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900; 256 since alpha.28's even start and the Sabha
+// flow's 6 px line, the owner's A2) each row kept ~90 px for its hidden Edit, Add
 // item below and Remove, so its words had ~150 px and ran to 3 or 4 lines; there they fold into the ⋯ (under 20rem),
 // which keeps its own room (nothing lies over a row: sabha-flow-now-next's fit sweep). CI's light runners and its Black
 // job give both looks.
@@ -295,8 +312,19 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     expect(width, 'the list in the left column').toBeLessThan(320);
     const rest = await rowLines(rows);
     expect(rest).toHaveLength(5);
-    for (const [i, row] of rest.entries())
-      expect(row.lines, `row ${String(i + 1)}'s lines at ${String(width)} px`).toBeLessThanOrEqual(2);
+    // Where scrollbars take room (Windows, CI's Mac VM), the Sabha flow's body keeps its scrollbar's room all the time
+    // (its steady gutter, SabhaFlowPanel.tsx), so the list is that much narrower there, and a row may put one word on a
+    // third line: the owner's ruling for the left column (12 Dec 2026, ~10:2x: "Yes, A2"; the playlists' even 32 px
+    // edges kept, the Sabha flow's 30). Where scrollbars take none, as on his Mac, two lines at most, as before.
+    const bar = await panel
+      .getByTestId('sabha-flow-body')
+      .evaluate((body) => (body as HTMLElement).offsetWidth - (body as HTMLElement).clientWidth);
+    for (const [i, row] of rest.entries()) {
+      const at = `row ${String(i + 1)}'s lines at ${String(width)} px`;
+      if (bar > 0 && row.lines === 3)
+        expect(row.lastLine, `${at}: one word on its third line (scrollbars take ${String(bar)} px)`).toBe(1);
+      else expect(row.lines, `${at} (scrollbars take ${String(bar)} px)`).toBeLessThanOrEqual(2);
+    }
     await expect(panel.getByTestId('flow-row-edit')).toHaveCount(5);
     for (const id of ['flow-row-edit', 'flow-row-add', 'flow-row-remove'])
       await expect(panel.getByTestId(id).first()).toBeHidden();

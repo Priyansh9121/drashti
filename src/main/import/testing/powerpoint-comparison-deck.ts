@@ -81,6 +81,11 @@ export interface ComparisonMotion {
   decel?: number;
   /** Grow/Shrink's size, in thousandths of a percent. */
   relativeScale?: number;
+  /**
+   * Run 7 (alpha.28): the effect's behaviours exactly as a real deck wrote them (its p:childTnLst's children, on the
+   * box, spid 2), in place of those made from `tracks` and `filter`; their own lengths, eases and autoRev kept.
+   */
+  behaviours?: string;
 }
 
 const track = (name: string, from: number | string, to: number | string): ComparisonTrack => ({
@@ -472,6 +477,66 @@ export const COMPARISON_RUN6_MOTION: ComparisonDeck = {
   slides: timed([shapeControl(), ...wheelAndBars(700), ...wheelAndBars(2000), ...barsAgain()], 20),
 };
 
+const on = (attrs: string) =>
+  `<p:tgtEl><p:spTgt spid="2"/></p:tgtEl>${attrs ? `<p:attrNameLst>${attrs}</p:attrNameLst>` : ''}`;
+const bhvr = (cTn: string, attrs = '') => `<p:cBhvr additive="base">${cTn}${on(attrs)}</p:cBhvr>`;
+const shown = `<p:set>${bhvr('<p:cTn id="0" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>', '<p:attrName>style.visibility</p:attrName>')}<p:to><p:strVal val="visible"/></p:to></p:set>`;
+const eased = (dur: number, decel: number, autoRev = false) =>
+  `<p:cTn id="0" dur="${String(dur)}" decel="${String(decel)}"${autoRev ? ' autoRev="1"' : ''} fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>`;
+const SIZE = '<p:attrName>ppt_w</p:attrName><p:attrName>ppt_h</p:attrName>';
+const scaled = (dur: number, decel: number, from: number, to: number, autoRev = false) =>
+  `<p:animScale zoomContents="1">${bhvr(eased(dur, decel, autoRev), SIZE)}<p:from x="${String(from)}" y="${String(from)}"/><p:to x="${String(to)}" y="${String(to)}"/></p:animScale>`;
+const filtered = (filter: string, dur: number, decel: number) =>
+  `<p:animEffect transition="in" filter="${filter}">${bhvr(eased(dur, decel))}</p:animEffect>`;
+/**
+ * Run 7 (alpha.28, import28): the effects the owner's own deck uses (1_323021SoniPriyanshPMPMAP.pptx, 10 Dec 2026),
+ * each with its behaviours as that deck wrote them (lengths, decelerate shares, autoRev), on run 6's large box:
+ * an eased Fade; a Fade with a short motion path (Float-like, written as Fade + p:animMotion); a slow Grow to 104 %
+ * over 8 s; a Pulse (Grow/Shrink to 103 % with autoRev, and a colour that plays back); a Wipe from the right; a
+ * Zoom from 95 % with a fade. Every one is what Drashti's own motion marked approximate there.
+ */
+const RUN7_MOTIONS: ComparisonMotion[] = [
+  effect('Fade in, decelerate 60 %, 350 ms', 'in', 10, [], {
+    behaviours: shown + filtered('fade', 350, 60_000),
+  }),
+  effect('Fade in, decelerate 60 %, 700 ms', 'in', 10, [], {
+    behaviours: shown + filtered('fade', 700, 60_000),
+  }),
+  effect('Fade and path in from the left, decelerate 60 %, 600 ms', 'in', 10, [], {
+    behaviours:
+      shown +
+      filtered('fade', 600, 60_000) +
+      `<p:animMotion origin="layout" path="M -0.028125 0 L 0 0 E" pathEditMode="relative" rAng="0">${bhvr(eased(600, 60_000), '<p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName>')}<p:rCtr x="0" y="0"/></p:animMotion>`,
+  }),
+  effect('Grow to 104 % over 8 s, decelerate 50 %', 'emphasis', 6, [], {
+    behaviours: scaled(8000, 50_000, 100_000, 104_000),
+  }),
+  effect('Pulse to 103 % and back with colour, 300 ms, decelerate 50 %', 'emphasis', 6, [], {
+    behaviours:
+      scaled(300, 50_000, 100_000, 103_000, true) +
+      `<p:animClr clrSpc="rgb" dir="cw">${bhvr(eased(300, 50_000, true), '<p:attrName>style.color</p:attrName>')}<p:to><a:srgbClr val="FFE3B0"/></p:to></p:animClr>`,
+  }),
+  effect('Wipe in from the right, decelerate 60 %, 450 ms', 'in', 22, [], {
+    behaviours: shown + filtered('wipe(right)', 450, 60_000),
+    subtype: 2,
+  }),
+  effect('Zoom in from 95 % with a fade, decelerate 60 %, 500 ms', 'in', 23, [], {
+    behaviours: shown + filtered('fade', 500, 60_000) + scaled(500, 60_000, 95_000, 100_000),
+  }),
+];
+
+/** Run 7's own lengths: each slide long enough for its effect (a Pulse plays back, so twice its length). */
+const RUN7_LENGTHS = [350, 700, 600, 8000, 600, 450, 500];
+
+export const COMPARISON_RUN7_DECK13: ComparisonDeck = {
+  ...COMPARISON_RUN6_MOTION,
+  file: 'Placeholder PowerPoint run7 motion.pptx',
+  slides: timed(
+    motionScenes(RUN7_MOTIONS).map((scene, i) => ({ ...scene, length: RUN7_LENGTHS[i] ?? DURATION })),
+    20,
+  ),
+};
+
 function partOf(xml: string): TreeElement {
   const [part] = elementsOf(parseTree(xml));
   if (!part) throw new Error('Missing generated part');
@@ -492,6 +557,11 @@ function setMotion(tree: TreeElement, motion: ComparisonMotion, duration: number
   if (motion.decel !== undefined) setAttr(tn, 'decel', motion.decel);
 
   let id = 1000;
+  if (motion.behaviours !== undefined) {
+    const own = motion.behaviours.replace(/<p:cTn id="\d+"/gu, () => `<p:cTn id="${String(id++)}"`);
+    list.kids = elementsOf(parseTree(`<p:childTnLst>${own}</p:childTnLst>`))[0]?.kids ?? [];
+    return;
+  }
   const behavior = (attr: string) =>
     `<p:cBhvr additive="base"><p:cTn id="${String(id++)}" dur="${String(duration)}" fill="hold"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl><p:attrNameLst><p:attrName>${attr}</p:attrName></p:attrNameLst></p:cBhvr>`;
   const value = (n: number | string) =>

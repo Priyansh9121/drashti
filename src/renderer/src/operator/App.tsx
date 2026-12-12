@@ -1,9 +1,10 @@
-import { closeToolWindowsAsPracticeBegins, openToolWindow } from './tool-windows';
+import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { EditVideoDialog } from '../library/EditVideoDialog';
 import { CombineVideosDialog } from '../library/CombineVideosDialog';
 import { SoundPictureDialog } from '../library/SoundPictureDialog';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { COMPACT_WINDOW } from './live-stand';
 import type { AppInfo } from '../../../shared/app-info';
 import { connectEngine } from '../engine/engine-store';
 import { importPaths, watchImports } from '../library/import-store';
@@ -41,7 +42,7 @@ import { QuickBar } from '../quick-bar/QuickBar';
 import { connectQuickBar, pressQuick, quickMenuItems } from '../quick-bar/quick-bar-store';
 import { Header } from './Header';
 import { LayerBar } from './LayerBar';
-import { NextBack } from './NextBack';
+import { NextBack, Oops } from './NextBack';
 import { LiveZoomControls } from './LiveZoom';
 import { VideoCueStrip } from './VideoCueStrip';
 import { PracticeShow } from '../practice/PracticeShow';
@@ -67,7 +68,9 @@ import { connectVideoInputs } from '../video-inputs/video-inputs-store';
 import { GuidesDialog } from '../help/GuidesDialog';
 import { showGuides } from '../help/guides-store';
 import { ManualDialog } from '../help/ManualDialog';
-import { ReportDialog } from '../help/ReportDialog';
+import { AboutDialog } from '../help/AboutDialog';
+import { showAbout } from '../help/about-store';
+import { ReportDialog } from '../help/LazyReportDialog';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
 import { LiveColumn } from './LiveColumn';
@@ -84,22 +87,16 @@ import { InputOnAudience } from './InputOnAudience';
 import { NoticeArea, StatusBar } from './StatusBar';
 import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
-import { MessagesPanel } from './MessagesPanel';
-import { StageLayoutEditor } from '../stage/StageLayoutEditor';
+import { MessagesPanel } from './MessagesSection';
+import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
+import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
 import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { AudioGroup } from '../music/AudioGroup';
 import { SoundLevels } from '../sound/SoundLevels';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
 import { MidiDialogHost } from '../midi/MidiTool';
-import {
-  MidiSection,
-  OscSection,
-  openTool,
-  PipPanelSection,
-  QrCodeSection,
-  VideoInputsSection,
-} from './SetupTools';
+import { MidiSection, OscSection, openTool, QrCodeSection, VideoInputsSection } from './SetupTools';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
 import { OscControl } from '../osc/OscControl';
 import { connectOsc } from '../osc/osc-store';
@@ -146,6 +143,9 @@ const firstData = holdOpening();
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
   useEffect(() => {
+    // These two answers let the operator window draw. Ask before the other startup work.
+    connectMode();
+    connectSingleKeys();
     connectEngine('says', { deferCueCleanup: true });
     connectScreens();
     // Audience and Stage (Session 50): in both modes (Simple Mode's status bar turns one on).
@@ -162,8 +162,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectSmart();
     connectSaves();
     connectPictureLooks();
-    connectSingleKeys();
-    connectMode();
     // Simple Mode Features (alpha.22): which of Pro Mode's tools Simple Mode has, and Edit's window for them.
     connectSimpleFeatures();
     // The stage message's colours chosen on this computer (alpha.22): told to the show, in either mode.
@@ -211,6 +209,8 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     const offReport = window.drashti.app.onShowReport(() => {
       void showReport();
     });
+    // Help › About Drashti (both modes, alpha.28 P13).
+    const offAbout = window.drashti.app.onShowAbout(showAbout);
     // How a restore went, told once as the page opens.
     void window.drashti.app.startNotice().then((text) => {
       if (text) useNotice.setState({ text });
@@ -229,6 +229,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
       offToolCalendar();
       offNotice();
       offReport();
+      offAbout();
       offProgress();
       offKeys();
       offGuides();
@@ -259,8 +260,45 @@ export function App() {
   );
 }
 
+/**
+ * Whether the window is below 700 px tall (live-stand.ts COMPACT_WINDOW, the same line as the LIVE block's
+ * `[@media(max-height:699px)]`), heard as it crosses the line: where ProApp puts the levels in the LIVE block (alpha.28,
+ * a28-live-steady).
+ */
+function useCompactWindow(): boolean {
+  return useSyncExternalStore(hearCompactWindow, isCompactWindow, () => false);
+}
+
+function hearCompactWindow(changed: () => void): () => void {
+  if (typeof matchMedia !== 'function') return () => undefined;
+  const list = matchMedia(COMPACT_WINDOW);
+  list.addEventListener('change', changed);
+  return () => {
+    list.removeEventListener('change', changed);
+  };
+}
+
+function isCompactWindow(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(COMPACT_WINDOW).matches;
+}
+
 function ProApp({ info }: { info: AppInfo | null }) {
   const [screensOpen, setScreensOpen] = useState(false);
+  const compact = useCompactWindow();
+  // The chosen video input on the audience in one press (Session 55), and the sound's Audio and Video levels and mutes
+  // (X33), seen with Audio folded too: one place in the LIVE block or the other by the window's height (useCompactWindow).
+  const levels = (
+    <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
+      <InputOnAudience
+        className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
+        compact
+        give="row"
+      />
+      <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
+        <SoundLevels />
+      </div>
+    </div>
+  );
   const byFolder = usePlaylistFolders();
   // The library's sheet over the playlists, unless it stands aside for a drag from it (Session 44).
   const libraryOpen = useLibraryTab((s) => s.open);
@@ -311,8 +349,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
     () =>
       window.drashti.app.onShowTool((item) => {
         try {
-          // Ready? (alpha.27) is a window of its own, no tool under LIVE: openTool opens it.
-          if (item !== 'ready') toolDockStore.request(toolForMenu(item), 'external');
+          // Ready? (alpha.27) and Picture in Picture (alpha.28 P8) are windows of their own, no tool under LIVE:
+          // openTool opens them.
+          if (item !== 'ready' && item !== 'picture-in-picture')
+            toolDockStore.request(toolForMenu(item), 'external');
         } finally {
           // Drawer admission can be deferred by a modal; the menu's existing dialog action still runs once.
           openTool(item);
@@ -324,6 +364,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
   useEffect(() => closeStudioAsPracticeBegins(), []);
   // So do the Messages and Timers windows (review 10): popped out, they work the hall too.
   useEffect(() => closeToolWindowsAsPracticeBegins(), []);
+  // A message changed in its own small window (alpha.28, P11): its Undo is here.
+  useEffect(() => connectToolWindowChanges(), []);
   // Pin to the quick bar (Session 55, Part 8) in the one right-click menu, while Pro Mode's window is up.
   useEffect(() => addFileMenuItems(quickMenuItems), []);
   // Print words… and Save words as PDF… (a singers' sheet, alpha.22) on a library presentation, Pro Mode's only.
@@ -458,13 +500,30 @@ function ProApp({ info }: { info: AppInfo | null }) {
             <LiveColumn
               still={
                 <>
-                  <LivePreview />
-                  {/* The live zoom's buttons on Oops's line while a picture is up (alpha.27, the owner's review of 8
-                  Dec, item 1): 24 px under Oops's 28, so nothing moves as they come and go and no bar moves them. */}
+                  {/* Oops beside the LIVE word (alpha.28 UI P5, Direction A). */}
+                  <LivePreview oops={<Oops platform={platform} run={run} />} />
+                  {/* The live zoom's buttons on Up next's line while a picture is up (alpha.27, the owner's review of 8
+                  Dec, item 1; Oops's line until alpha.28): 24 px, so nothing moves as they come and go and no bar
+                  moves them. */}
                   <NextBack platform={platform} run={run} tools={<LiveZoomControls />} />
-                  {/* The time bar for what plays (Session 54), under Next and Back so they never move. Under it
-                  (`under`) the cued video's card (alpha.24, lead 2's cuestill: it came above the picture, moving it 66
-                  px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section open
+                  {/* The levels (`levels`) right under Up next from 700 px tall (alpha.28, a28-live-steady, the LIVE
+                  column audit's L1): until then the time bars' room, the cued video's card and LIVE's own rows came above
+                  them, so a video going live dropped the levels, their mutes and the input's button (a show control) 76
+                  px, and a pointer left on the Audio slider was then over the video's time bar. Everything that comes and
+                  goes is under them there; the block is as tall as before in every state. 6 px over its line (alpha.27,
+                  the owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and in Depth, where the line
+                  is not drawn, 21 px of nothing between Oops and Audio). Below 700 px tall (useCompactWindow) they stay
+                  the block's last, as before: one row there (alpha.28, ui29 P4e, the owner's "Yes, both" of 11 Dec), the
+                  input's button its icon alone before the levels, as Simple Mode's Record, so LIVE keeps its whole
+                  picture and stands in CI's 1024 × 645 with a video input chosen; and above the bars they would put the
+                  cued video's Go 46 px lower, under a notice at 1024 × 645 (video-cue-still.spec.ts). The UI pass's live
+                  column (P4) had them there in a slim 33 px row, but that still put Go under a long notice stack's 72 px
+                  (a25-ui3-followups.spec.ts, the notices' floor in LiveColumn.tsx), so for alpha.28 they stay last here
+                  (the lead, 12 Dec); another place below 700 px is the art director's, after the release. */}
+                  {compact ? null : levels}
+                  {/* The time bar for what plays (Session 54), under Next and Back (and the levels) so they never move.
+                  Under it (`under`) the cued video's card (alpha.24, lead 2's cuestill: it came above the picture,
+                  moving it 66 px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section open
                   (video-cue-still.spec.ts). One wrapped bar's room is kept while bars or the card are up (alpha.25,
                   liverows2), so the first, growing or extra bar never moves Go or Cancel: the card's video starts with
                   its bar on Go. Extra bars scroll within it. No bars and no card leave no kept room: a picture alone no
@@ -475,19 +534,12 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   {/* Resume where it stopped (alpha.20): "Resume at …" for a long file's first 30 s. */}
                   <ResumeOffers />
                   <MarkerJumps />
-                  {/* The chosen video input on the audience in one press (Session 55). */}
-                  <InputOnAudience />
-                  {/* The sound's Audio and Video levels and mutes (X33), the block's last, seen with Audio folded too. 6 px
-                  over its line (alpha.27, the owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and
-                  in Depth, where the line is not drawn, 21 px of nothing between Oops and Audio). */}
-                  <div className="mt-1.5 border-t border-line">
-                    <SoundLevels />
-                  </div>
+                  {/* Below 700 px tall, the levels the block's last (above, at `compact ? null : levels`). */}
+                  {compact ? levels : null}
                 </>
               }
               rest={
                 <ToolDock
-                  openWindow={openToolWindow}
                   mode="pro"
                   renderTool={(id) => {
                     switch (id) {
@@ -505,8 +557,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
                         return <LowerThirdsPanel platform={platform} />;
                       case 'video-inputs':
                         return <VideoInputsSection />;
+                      // Not a Pro tool: Picture in Picture is the top bar's alone (the owner, 11 Dec 2026: "only
+                      // keep on top"; tool-dock-state.ts PRO_TOOL_IDS).
                       case 'picture-in-picture':
-                        return <PipPanelSection />;
+                        return null;
                       case 'qr-code':
                         return <QrCodeSection />;
                       case 'midi':
@@ -561,6 +615,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
       {networkOpen && <NetworkPanel />}
       <StreamSettings />
       <StageLayoutEditor platform={platform} />
+      {/* Picture in Picture's layouts (alpha.28, P10): Edit layouts… in any window opens it here. */}
+      <PipLayoutEditor platform={platform} />
       <CalendarDialog />
       <BackupsDialog />
       <EventsOutDialog />
@@ -577,6 +633,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <GuidesDialog />
       <ManualDialog />
       <ReportDialog />
+      <AboutDialog />
       <MarkersDialog />
       <PictureEditor />
       {/* Media information… (alpha.20, Q60-34 item 1): a video's or a sound's file, as FFmpeg reads it. */}

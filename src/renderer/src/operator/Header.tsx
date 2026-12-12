@@ -1,24 +1,37 @@
 import type { ReactNode } from 'react';
+// The bars in each Layout, and how their own controls answer (alpha.28 UI pass, P1).
+import './layout-topbar.css';
 import { shortcutText } from '../../../shared/keymap';
 import { LookMotion } from '../appearance/LookMotion';
 import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
-import { WordMark } from '../ui/Mark';
-import { LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
+import { GujaratiName } from '../ui/Mark';
+import { ArrowUpRight, LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
+import { showToday } from './today-store';
 import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
 import { openPip } from './pip-open';
+import { usePipOn } from './pip-store';
+import { usePractice } from '../practice/practice-store';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
-import { COMPACT_HEADER_GAP, iconClass, type IconAloneButton, wordsClass } from './top-bar';
+import {
+  COMPACT_HEADER_GAP,
+  CROWDED_STATES_GAP,
+  GROUP_BUTTON,
+  iconClass,
+  type IconAloneButton,
+  wordmarkClass,
+  wordsClass,
+} from './top-bar';
 
 /** A button's words: for screen readers only below the width where the top bar has room for them (top-bar.ts). */
 function Words({
@@ -32,6 +45,16 @@ function Words({
 }) {
   return <span className={wordsClass(button, crowded)}>{children}</span>;
 }
+
+/**
+ * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. A measured
+ * panel behind the tint keeps its words and live mark readable even when the header itself is red or bright. Under the
+ * pointer the tint stays, so the state stays in sight, and its red edge deepens to 2 px as the answer (alpha.28 UI
+ * pass, P1: audit topbar T3; it gave way to the plain hover fill until then). The same tint, not a deeper one: the
+ * live mark keeps the 3:1 a28-a11y.spec measures (a quarter's tint took it to 2.8:1 on Black).
+ */
+const PIP_LIT =
+  'bg-live/15! text-fg! hover:bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)] hover:shadow-[inset_0_0_0_2px_var(--color-live-edge)]!';
 
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
@@ -63,20 +86,41 @@ export function Header({
   const crowded = useNetwork((s) => s.status?.on ?? false);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
+  // The box on the screens now (the show's): Picture in Picture lit, red with a dot (alpha.28 P6).
+  // Lit for the show's box alone: the practice show never has one (it leaves the hall's alone), as the bottom
+  // strip's Take off was unlit there until alpha.28.
+  const practising = usePractice((s) => s.on);
+  const pipOn = usePipOn() && !practising;
   return (
     <>
       <header
         className={cx(
           'flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header',
           crowded && COMPACT_HEADER_GAP,
+          crowded && CROWDED_STATES_GAP,
         )}
         data-header=""
         data-testid="app-header"
       >
         <LookMotion where="header" />
-        <h1 className="shrink-0 text-base font-bold tracking-wide">
-          <WordMark />
-        </h1>
+        {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
+            11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). The name in the Layout's
+            title face (alpha.28 UI pass, P1; top-bar.ts holds room for the widest of the three). */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          {/* The name is the way back to Today (alpha.28 UI pass, P8; build-plan C4): the welcome over the middle. */}
+          <h1 className="shrink-0 font-display text-base font-bold tracking-wide">
+            <button
+              type="button"
+              data-testid="drashti-home"
+              title="Today: back to the welcome"
+              className="today-home"
+              onClick={showToday}
+            >
+              Drashti
+            </button>
+          </h1>
+          <GujaratiName className={wordmarkClass(crowded)} />
+        </div>
         <HeaderStates>
           <OnAirBadges />
           {/* Crowded and below 1280 px, how many devices alone (top-bar.ts). */}
@@ -121,32 +165,52 @@ export function Header({
           </Tooltip>
           <Divider />
           {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
-              header near Screens/Stream/Phones"), where Ready? was until then (item 10: its checks are in the Tools
-              menu, Ready? Check Before the Sabha…). It opens Picture in Picture's panel beside LIVE (alpha.27,
-              pipux10), as Tools › Picture in Picture… does: the source is chosen there, never here. Its tooltip names it, as
-              it may show its icon alone (top-bar.ts). */}
-          <Tooltip
-            content="Picture in Picture: something small in a corner of the screens while the main picture carries on"
-            side="bottom"
-          >
-            <Button
-              variant="ghost"
-              icon={PictureInPicture2}
-              onClick={() => {
-                openPip();
-              }}
-              data-testid="open-pip"
-              className={iconClass('pip', crowded)}
+              header near Screens/Stream/Phones"), where Ready? was until then. Since alpha.28 (P6, P8; the owner: "only
+              on top, i click and a new window opens") it opens Picture in Picture's own window, marked ↗ as a window
+              of its own, as Tools › Picture in Picture… does: the source is chosen there, never here. While the box is
+              up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
+              same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
+              its ↗ goes with its words. */}
+          <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
+            <Tooltip
+              content={
+                pipOn
+                  ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
+                  : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
+              }
+              side="bottom"
             >
-              <Words button="pip" crowded={crowded}>
-                Picture in Picture
-              </Words>
-            </Button>
-          </Tooltip>
+              <Button
+                variant="ghost"
+                icon={pipOn ? undefined : PictureInPicture2}
+                onClick={() => {
+                  openPip();
+                }}
+                data-testid="open-pip"
+                data-live={pipOn ? 'true' : undefined}
+                className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
+              >
+                {pipOn && (
+                  <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
+                    <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
+                  </span>
+                )}
+                <Words button="pip" crowded={crowded}>
+                  Picture in Picture
+                </Words>
+                <ArrowUpRight
+                  size={14}
+                  aria-hidden="true"
+                  data-opens-window=""
+                  className={cx('shrink-0', wordsClass('pip', crowded))}
+                />
+              </Button>
+            </Tooltip>
+          </span>
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. */}
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
-            <Button variant="ghost" icon={Monitor} onClick={onOpenScreens}>
+            <Button variant="ghost" icon={Monitor} onClick={onOpenScreens} className={GROUP_BUTTON}>
               Screens
             </Button>
           </Tooltip>

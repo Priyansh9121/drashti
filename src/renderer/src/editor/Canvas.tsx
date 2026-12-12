@@ -1040,7 +1040,13 @@ export function Canvas({
                 className="pointer-events-none absolute inset-0 overflow-visible"
               >
                 {Array.from({ length: Math.floor(pageSize.width / 100) + 1 }, (_, i) => (
-                  <text key={`x${i}`} x={i * 100} y={-8 / scale} fill="#c8d0e2" fontSize={9 / scale}>
+                  <text
+                    key={`x${i}`}
+                    x={i * 100}
+                    y={-8 / scale}
+                    fill="var(--color-muted)"
+                    fontSize={11 / scale}
+                  >
                     {i * 100}
                   </text>
                 ))}
@@ -1050,8 +1056,8 @@ export function Canvas({
                     x={-5 / scale}
                     y={i * 100}
                     textAnchor="end"
-                    fill="#c8d0e2"
-                    fontSize={9 / scale}
+                    fill="var(--color-muted)"
+                    fontSize={11 / scale}
                   >
                     {i * 100}
                   </text>
@@ -1070,8 +1076,8 @@ export function Canvas({
                   top: marquee.y,
                   width: marquee.width,
                   height: marquee.height,
-                  border: `${1 / scale}px solid var(--color-accent)`,
-                  background: 'color-mix(in srgb, var(--color-accent) 12%, transparent)',
+                  border: `${1 / scale}px solid var(--color-selection)`,
+                  background: 'color-mix(in srgb, var(--color-selection) 12%, transparent)',
                   pointerEvents: 'none',
                 }}
               />
@@ -1117,7 +1123,7 @@ function ZoomBar({ zoom, fit }: { zoom: Zoom; fit: number }) {
       />
       <Button
         size="sm"
-        variant={zoom === 'fit' ? 'secondary' : 'ghost'}
+        variant="ghost"
         aria-pressed={zoom === 'fit'}
         aria-label={`Fit to the window (now ${zoomLabel(zoom, fit)})`}
         data-testid="zoom-fit"
@@ -1193,7 +1199,7 @@ function Selection({
               width: f.width,
               height: f.height,
               transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-              outline: `${2 * px}px solid var(--color-accent)`,
+              outline: `${2 * px}px solid var(--color-selection)`,
               pointerEvents: 'none',
             }}
           >
@@ -1201,6 +1207,7 @@ function Selection({
               <span
                 key={h}
                 data-handle={h}
+                data-editor-handle={h}
                 data-testid={`handle-${h}`}
                 style={{
                   position: 'absolute',
@@ -1208,7 +1215,7 @@ function Selection({
                   top: HANDLE_AT[h].y * f.height - size / 2,
                   width: size,
                   height: size,
-                  background: '#ffffff',
+                  ['--handle-px' as string]: `${String(px)}px`,
                   border: `${px}px solid var(--color-selection)`,
                   borderRadius: 2 * px,
                   cursor: CURSOR[h],
@@ -1226,11 +1233,12 @@ function Selection({
                     top: -28 * px,
                     width: px,
                     height: 28 * px,
-                    background: 'var(--color-accent)',
+                    background: 'var(--color-selection)',
                   }}
                 />
                 <span
                   data-handle="rotate"
+                  data-editor-handle="rotate"
                   data-testid="handle-rotate"
                   style={{
                     position: 'absolute',
@@ -1239,9 +1247,8 @@ function Selection({
                     width: size * 1.3,
                     height: size * 1.3,
                     borderRadius: '50%',
-                    background: '#ffffff',
+                    ['--handle-px' as string]: `${String(px)}px`,
                     border: `${px}px solid var(--color-selection)`,
-                    cursor: 'grab',
                     pointerEvents: 'auto',
                   }}
                 />
@@ -1269,7 +1276,7 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
         top: box.y,
         width: box.width,
         height: box.height,
-        outline: `${px}px dashed var(--color-accent)`,
+        outline: `${px}px dashed var(--color-selection)`,
         pointerEvents: 'none',
       }}
     >
@@ -1277,6 +1284,7 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
         <span
           key={h}
           data-handle={h}
+          data-editor-handle={h}
           data-testid={`group-handle-${h}`}
           style={{
             position: 'absolute',
@@ -1284,7 +1292,7 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
             top: HANDLE_AT[h].y * box.height - size / 2,
             width: size,
             height: size,
-            background: '#ffffff',
+            ['--handle-px' as string]: `${String(px)}px`,
             border: `${px}px solid var(--color-selection)`,
             borderRadius: 2 * px,
             cursor: CURSOR[h],
@@ -1300,11 +1308,12 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
           top: -28 * px,
           width: px,
           height: 28 * px,
-          background: 'var(--color-accent)',
+          background: 'var(--color-selection)',
         }}
       />
       <span
         data-handle="rotate"
+        data-editor-handle="rotate"
         data-testid="group-handle-rotate"
         style={{
           position: 'absolute',
@@ -1313,9 +1322,8 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
           width: size * 1.3,
           height: size * 1.3,
           borderRadius: '50%',
-          background: '#ffffff',
+          ['--handle-px' as string]: `${String(px)}px`,
           border: `${px}px solid var(--color-selection)`,
-          cursor: 'grab',
           pointerEvents: 'auto',
         }}
       />

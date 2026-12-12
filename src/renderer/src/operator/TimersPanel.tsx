@@ -1,4 +1,4 @@
-import { openToolCalendar } from './tool-windows';
+import { openToolEditor } from './tool-windows';
 import { useState } from 'react';
 import type { TimerState } from '../../../shared/timers';
 import { TIMER_KIND_NAMES } from '../../../shared/timers';
@@ -11,11 +11,12 @@ import { START_COUNTDOWN_NAME } from '../../../shared/timer-look';
 import { TimerLookDialog } from './TimerLookDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { insetCard } from '../ui/cards';
+import { TOOL_ROW } from './tool-row';
+import { cx } from '../ui/cx';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
-import { dispatch, useNotice } from './actions';
-
-import { TimerForm } from './TimerForm';
+import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
 const NO_TIMERS: TimerState[] = [];
@@ -27,17 +28,7 @@ const NO_TIMERS: TimerState[] = [];
  * wallpaper or over what is up, and the rest); pressed again (Hide), or Clear all, takes it off. Before, Show on the
  * screens put it up alone in the slide's place (the engine's showTimer still does, for the API).
  */
-function TimerRow({
-  t,
-  shown,
-  onEdit,
-  onLook,
-}: {
-  t: TimerState;
-  shown: boolean;
-  onEdit: () => void;
-  onLook: () => void;
-}) {
+function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook: () => void }) {
   const running = t.startedAt !== null;
   const counts = t.kind === 'countdown' || t.kind === 'countup';
   // In Simple Mode (alpha.22, Timers chosen for it): Start, Pause, Reset, Show and Hide; its look and Edit stay Pro
@@ -48,8 +39,10 @@ function TimerRow({
       data-testid="timer-row"
       data-timer-id={t.id}
       data-running={running ? 'true' : undefined}
+      // A tool's row (ui/cards.ts), answering the pointer as its Layout draws it (operator/tools-layout.css).
+      data-tool-row=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
-      className="relative flex items-center gap-1 rounded-md border border-line bg-panel-2 py-1 pr-1 pl-2.5"
+      className={cx(TOOL_ROW, 'relative flex items-center gap-1 py-1 pr-1 pl-2.5')}
     >
       <span className="min-w-0 flex-1">
         <Truncate text={t.name} className="text-sm font-medium" />
@@ -106,7 +99,8 @@ function TimerRow({
             data-testid="timer-look-open"
             onClick={onLook}
           />
-          <Button variant="ghost" size="sm" onClick={onEdit}>
+          {/* Edit opens its own small window (alpha.28, P11), as a lower third's opens the studio. */}
+          <Button variant="ghost" size="sm" onClick={() => void openToolEditor('timers', t.id)}>
             Edit
           </Button>
         </>
@@ -128,7 +122,8 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
   return (
     <form
       data-testid="start-countdown"
-      className="space-y-2 rounded-lg border border-accent/60 bg-panel-2 p-2.5"
+      // An inset card (ui/cards.ts; ui29 audit X2), its edge the solid line (X10: a see-through accent fell under 3:1).
+      {...insetCard('space-y-2')}
       onSubmit={(e) => {
         e.preventDefault();
         void window.drashti.timers.startCountdown(at).then((r) => {
@@ -181,27 +176,22 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
 }
 
 /** Countdowns, count-ups, countdowns to a time of day and clocks: start, pause, reset, edit, show. */
-export function TimersPanel({ standalone = false }: { standalone?: boolean } = {}) {
+export function TimersPanel() {
   const timers = useEngine((s) => s.state?.timers) ?? NO_TIMERS;
   // The timer up for the audience, if one is (Session 55).
   const alone = useEngine((s) => s.state?.layers.timer?.timerId ?? null);
-  const [editing, setEditing] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   // Simple Mode's (alpha.22): the timers run and shown, and Countdown to the start; the calendar, making a timer and
   // changing one stay Pro Mode's.
   const operateOnly = useOperateOnly();
   const lookAt = timers.find((t) => t.id === looking);
-  const done = () => {
-    setEditing(null);
-    useNotice.setState({ text: null });
-  };
   return (
     <Panel
       help="timers"
       title="Timers"
       icon={Timer}
-      {...(standalone ? {} : LIVE_SECTION)}
+      {...LIVE_SECTION}
       remember="timers"
       data-testid="timers"
       bodyClassName="space-y-2 px-3 pb-3"
@@ -213,14 +203,11 @@ export function TimersPanel({ standalone = false }: { standalone?: boolean } = {
               size="sm"
               icon={CalendarDays}
               data-testid="open-calendar"
-              onClick={() => {
-                if (standalone) void openToolCalendar();
-                else openCalendar();
-              }}
+              onClick={() => openCalendar()}
             >
               Calendar
             </Button>
-            <Button variant="ghost" size="sm" icon={Plus} onClick={() => setEditing('new')}>
+            <Button variant="ghost" size="sm" icon={Plus} onClick={() => void openToolEditor('timers', null)}>
               New timer
             </Button>
           </>
@@ -254,29 +241,22 @@ export function TimersPanel({ standalone = false }: { standalone?: boolean } = {
           }}
         />
       )}
-      {editing === 'new' && <TimerForm initial={null} onDone={done} />}
       <ul className="space-y-1">
         {/* Running timers first (Session 26a), the rest in their order. */}
         {[...timers.filter((t) => t.startedAt !== null), ...timers.filter((t) => t.startedAt === null)].map(
-          (t) =>
-            editing === t.id ? (
-              <li key={t.id}>
-                <TimerForm initial={t} onDone={done} />
-              </li>
-            ) : (
-              <TimerRow
-                key={t.id}
-                t={t}
-                shown={alone === t.id}
-                onEdit={() => setEditing(t.id)}
-                onLook={() => {
-                  setLooking(t.id);
-                }}
-              />
-            ),
+          (t) => (
+            <TimerRow
+              key={t.id}
+              t={t}
+              shown={alone === t.id}
+              onLook={() => {
+                setLooking(t.id);
+              }}
+            />
+          ),
         )}
       </ul>
-      {timers.length === 0 && editing !== 'new' && (
+      {timers.length === 0 && (
         <EmptyState icon={Timer} title="No timers yet" compact>
           {operateOnly
             ? 'Timers are made in Pro Mode; Countdown to the start makes its own.'

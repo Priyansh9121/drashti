@@ -1,0 +1,8 @@
+/*
+ * The opening's warm first frame (alpha.28, the owner: "i dont want black at all"; preload/opening-start.ts): while
+ * <html> carries the lamp-light reveal's field, the body's own colour stays out of the way, so the page draws that
+ * field, the window's own first colour, until the opening covers the window (OpeningAtStart.tsx then takes it off).
+ */
+html[data-opening-start] body {
+  background: transparent;
+}

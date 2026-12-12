@@ -1,170 +1,57 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
-import { IconButton } from '../ui/Button';
-import { ChevronDown, ChevronUp } from '../ui/icons';
+import { useRef } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { Button } from '../ui/Button';
+import { Tooltip } from '../ui/Tooltip';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
+import type { ToolDockStatus } from './tool-dock-status';
 import { TOOL_BY_ID } from './live-tools';
+import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
+import { GOLD_BAR } from '../ui/signature';
+import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW, toolGridVars } from './tool-accordion';
 
-/** The rail's padding above its first tool (py-1), a tool's height (a 32 px button), and one tool and its gap. */
-const RAIL_PAD = 4;
-const RAIL_TOOL = 32;
-export const RAIL_STEP = RAIL_TOOL + 2;
-/**
- * The least room the steps show in: the two of them (IconButton `sm`, 28 px, each in a strip of its own) and one whole
- * tool between them with the padding above it, 92 px. LIVE stands down to a 65 px rail (Depth at its 140 px rest, the
- * status line on two rows), where two steps would leave 9 px and no tool whole; under this the rail keeps its wheel,
- * its keys and reveal as it had them (ui3-help-rail's M1).
+/*
+ * The Tools under LIVE (alpha.28, Direction A, ui29 P4): named buttons in a grid, 2 a row below 1360 px wide and 1 a
+ * row above (and in a live column dragged too narrow for two names: below), one toolbar with one Tab stop (roving, the arrow keys, Home and End). They never scroll on their own: the
+ * dock's one box holds them and the open tool's panel (ToolDock), so alpha.27's rail steps went with the icon rail
+ * (P4d, the owner's yes of 10 Dec). Each shows its own status (P4c, ToolStatusMark), where alpha.27's line of rooms
+ * above the tools showed it. The open tool's panel (the drawer, ToolDock's) lies right under its own button's row, the
+ * buttons after it moved down (the owner, 11 Dec 2026: "Right under its button"; tool-accordion.ts): the drawer is the
+ * grid's, after the toolbar, never in it.
  */
-const STEPS_FLOOR = 2 * 28 + RAIL_PAD + RAIL_TOOL;
-
-/** What the rail's two steps do now (alpha.27, N02): drawn at all, and each one able to move the rail. */
-export interface RailSteps {
-  show: boolean;
-  up: boolean;
-  down: boolean;
-}
-
-const NO_STEPS: RailSteps = { show: false, up: false, down: false };
-
-/**
- * The steps, from what the rail measures: its tools' height (`tools`, the scroller's scrollHeight), the room the dock
- * gives the rail (`room`: the column around the scroller and its steps, whose height never depends on whether they are
- * drawn, so drawing them cannot take them away again), how far it is scrolled (`top`) and how much of it is seen
- * (`seen`). Only while LIVE stands does the rail scroll on its own; otherwise the whole column scrolls, with its bar.
- * Never where they would leave no whole tool between them (STEPS_FLOOR): that too is the room's alone.
- */
-export function railSteps(m: {
-  standing: boolean;
-  tools: number;
-  room: number;
-  top: number;
-  seen: number;
-}): RailSteps {
-  if (!m.standing || m.tools <= m.room || m.room < STEPS_FLOOR) return NO_STEPS;
-  return { show: true, up: m.top > 0.5, down: m.top + m.seen < m.tools - 0.5 };
-}
-
-/** Where one step takes the rail: one tool further up or down, never past either end. */
-export function stepTop(m: { top: number; tools: number; seen: number }, way: 'up' | 'down'): number {
-  const end = Math.max(0, m.tools - m.seen);
-  return Math.min(end, Math.max(0, m.top + (way === 'down' ? RAIL_STEP : -RAIL_STEP)));
-}
-
-/** Which of `count` tools are wholly in view with the rail scrolled to `top`, `seen` px of it showing. */
-export function toolsInView(count: number, top: number, seen: number): number[] {
-  const shown: number[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const from = RAIL_PAD + i * RAIL_STEP;
-    if (from >= top && from + RAIL_TOOL <= top + seen) shown.push(i);
-  }
-  return shown;
-}
-
-/**
- * One of the rail's two steps (alpha.27, N02): a route to tools out of view for a mouse without a wheel. Never a Tab
- * stop, and a press takes no focus, so the keyboard stays where it was and the tools' own Tab stop and arrow keys are
- * unchanged. At its end it is disabled, not taken away, so nothing under the pointer moves. Drawn as the tools are, with
- * an edge of the system's own colours in forced colours.
- */
-export function RailStep({
-  way,
-  enabled,
-  onStep,
-}: {
-  way: 'up' | 'down';
-  enabled: boolean;
-  onStep: (way: 'up' | 'down') => void;
-}) {
-  return (
-    <IconButton
-      icon={way === 'up' ? ChevronUp : ChevronDown}
-      label={way === 'up' ? 'Scroll tools up' : 'Scroll tools down'}
-      size="sm"
-      variant="ghost"
-      tooltipSide={way === 'up' ? 'bottom' : 'top'}
-      data-testid={`tool-steps-${way}`}
-      tabIndex={-1}
-      disabled={!enabled}
-      className="forced-colors:border-[ButtonText] forced-colors:disabled:border-[GrayText] forced-colors:disabled:text-[GrayText]"
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
-      onClick={() => onStep(way)}
-    />
-  );
-}
 
 export function ToolRail({
   eligible,
   selected,
+  statuses,
   roving,
-  standing,
   bodyId,
   onFocusTool,
   onSelect,
   registerTrigger,
+  drawer,
 }: {
   eligible: readonly ToolId[];
   selected: ToolId | null;
+  /** What runs, if given (a test's); else the window's own, read here so only the tools redraw as it changes. */
+  statuses?: readonly ToolDockStatus[];
   roving: ToolId;
-  standing: boolean;
   bodyId: (id: ToolId) => string;
   onFocusTool: (id: ToolId) => void;
   onSelect: (id: ToolId) => void;
   registerTrigger: (id: ToolId, node: HTMLButtonElement | null) => void;
+  /** The drawer (ToolDock's): laid in the grid's row after the open tool's (tool-accordion.ts TOOL_PANEL_ROW). */
+  drawer?: ReactNode;
 }) {
-  const column = useRef<HTMLDivElement>(null);
-  const rail = useRef<HTMLDivElement>(null);
   const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
-  const [steps, setSteps] = useState<RailSteps>(NO_STEPS);
-  // Measured as the rail is laid out, and again as its room, its tools or its scroll change (N02).
-  useLayoutEffect(() => {
-    const box = column.current;
-    const scroller = rail.current;
-    if (!box || !scroller) return;
-    const measure = () => {
-      const next = railSteps({
-        standing,
-        tools: scroller.scrollHeight,
-        room: box.clientHeight,
-        top: scroller.scrollTop,
-        seen: scroller.clientHeight,
-      });
-      setSteps((prev) =>
-        prev.show === next.show && prev.up === next.up && prev.down === next.down ? prev : next,
-      );
-    };
-    measure();
-    const resized = new ResizeObserver(measure);
-    resized.observe(box);
-    resized.observe(scroller);
-    scroller.addEventListener('scroll', measure, { passive: true });
-    return () => {
-      resized.disconnect();
-      scroller.removeEventListener('scroll', measure);
-    };
-  }, [standing, eligible.length]);
-  const step = (way: 'up' | 'down') => {
-    const scroller = rail.current;
-    if (!scroller) return;
-    scroller.scrollTop = stepTop(
-      { top: scroller.scrollTop, tools: scroller.scrollHeight, seen: scroller.clientHeight },
-      way,
-    );
-  };
+  // Each running tool's status, shown in its own button (alpha.28, ui29 P4c), read here and not in the dock, so a change
+  // of what runs redraws the tools alone, never the open tool's body (as alpha.27's line of rooms did).
+  const running = useToolStatuses(eligible, statuses);
+  const byTool = new Map(running.map((status) => [status.toolId, status]));
+  // A tool reached by the keys comes into view in the dock's box (the only one that scrolls round it).
   const reveal = (button: HTMLButtonElement) => {
-    const scroller = rail.current;
-    if (!scroller) return;
-    if (!standing) {
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      return;
-    }
-    // Only this named rail moves while LIVE stands; scrollIntoView could scroll an outer ancestor too.
-    const bounds = scroller.getBoundingClientRect();
-    const box = button.getBoundingClientRect();
-    if (box.top < bounds.top + 4) scroller.scrollTop += box.top - bounds.top - 4;
-    else if (box.bottom > bounds.bottom - 4) scroller.scrollTop += box.bottom - bounds.bottom + 4;
+    button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
@@ -189,65 +76,109 @@ export function ToolRail({
     button?.focus({ preventScroll: true });
     if (button) reveal(button);
   };
-  // A step's own 40 px strip continues the rail's edge beside it.
-  const strip = 'flex w-10 shrink-0 justify-center border-r border-line';
   return (
-    // The rail's column: its height is the dock's (it never depends on the steps), the tools scroll inside it.
-    <div ref={column} className={`flex shrink-0 flex-col ${standing ? 'min-h-0' : ''}`}>
-      {steps.show && (
-        <div className={strip}>
-          <RailStep way="up" enabled={steps.up} onStep={step} />
-        </div>
-      )}
+    // Two a row only where every name keeps its words beside its status mark (alpha.28, a28-e2e-base): each button's
+    // icon and padding take 36 px, the longest name ("Picture in Picture") 98 and the mark 20, so 154 a button and a
+    // box (the tools' box, ToolDock) of 336 px (21rem), or of 320 (20rem) with the grid's insets at 4 px (TOOL_GRID):
+    // classic scrollbars beside the box (Windows', CI's Mac VM's) leave it 322 to 336 px at the column's default of 380
+    // (rehearsal 2's CI Mac, a28-ui-tools :20). The live column's defaults (364, 380 and 420) keep two a row; one
+    // dragged narrower (to its least, 300) has one a row, where two left Picture in Picture's name 88 px of its 98.
+    // The grid in the tools' box (ToolDock's @container/tools): the toolbar, then the drawer in the row after the open
+    // tool's (tool-accordion.ts).
+    <div
+      data-testid="tool-grid"
+      className={TOOL_GRID}
+      style={toolGridVars(eligible.length, selected === null ? -1 : eligible.indexOf(selected))}
+    >
       <div
-        ref={rail}
         role="toolbar"
         aria-label="Tools"
         aria-orientation="vertical"
         data-testid="tool-rail-scroll"
         data-space-next=""
-        // While LIVE stands it scrolls up and down on its own, with no bar of its own: Windows' thin bar (11 px) would leave
-        // 22 px across the 40 px rail for its 32 px buttons, and it would scroll sideways (CI run 46808692068). The wheel,
-        // a drag on a trackpad and the arrow keys (reveal) still scroll it, and so do its two steps while it overflows with
-        // room for them.
-        // In its column it fills the dock's height as it did beside the drawer (its edge runs the whole way down).
-        className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]' : 'grow'}`}
+        className={TOOL_BAR_ROWS}
         onKeyDown={keys}
       >
         {eligible.map((id) => {
           const tool = TOOL_BY_ID[id];
           const open = selected === id;
+          const status = byTool.get(id);
+          const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
+          const statusId = `${bodyId(id)}-status`;
+          const press = `${open ? 'Close' : 'Open'} ${tool.name} tool`;
+          // Its tip says what pressing it does, as the icon rail's did, after a running tool's whole status (its words
+          // shown in the button only one a row); hidden from the accessibility tree (its name is the tool's name, its
+          // state aria-expanded, its description the status).
           return (
-            <IconButton
+            <Tooltip
               key={id}
-              icon={tool.icon}
-              label={`${open ? 'Close' : 'Open'} ${tool.name} tool`}
-              aria-label={tool.name}
-              size="md"
-              variant={open ? 'secondary' : 'ghost'}
-              data-testid={`tool-rail-${id}`}
-              aria-expanded={open}
-              aria-controls={open ? bodyId(id) : undefined}
-              tabIndex={roving === id ? 0 : -1}
-              ref={(node) => {
-                if (node) triggers.current.set(id, node);
-                else triggers.current.delete(id);
-                registerTrigger(id, node);
-              }}
-              onFocus={(event) => {
-                onFocusTool(id);
-                reveal(event.currentTarget);
-              }}
-              onClick={() => onSelect(id)}
-            />
+              content={
+                status ? (
+                  <span {...privatePart}>
+                    {status.label}. {press}
+                  </span>
+                ) : (
+                  press
+                )
+              }
+              side="top"
+              describes={false}
+            >
+              <Button
+                icon={tool.icon}
+                aria-label={tool.name}
+                size="sm"
+                variant={open ? 'secondary' : 'ghost'}
+                className="relative w-full min-w-0 justify-start"
+                data-testid={`tool-rail-${id}`}
+                aria-expanded={open}
+                aria-controls={open ? bodyId(id) : undefined}
+                aria-describedby={status ? statusId : undefined}
+                tabIndex={roving === id ? 0 : -1}
+                ref={(node) => {
+                  if (node) triggers.current.set(id, node);
+                  else triggers.current.delete(id);
+                  registerTrigger(id, node);
+                }}
+                onFocus={(event) => {
+                  onFocusTool(id);
+                  reveal(event.currentTarget);
+                }}
+                onClick={() => onSelect(id)}
+              >
+                <span className="min-w-0 truncate">{tool.name}</span>
+                {status && (
+                  <>
+                    <ToolStatusMark status={status} />
+                    <span id={statusId} hidden {...privatePart}>
+                      {status.label}
+                    </span>
+                  </>
+                )}
+                {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies right under its row (the owner,
+                  11 Dec 2026), outside the toolbar (ARIA allows only its items in it), so the open button draws the tie,
+                  a bar along its bottom edge, inside its border. A box of its own, not a shadow, so forced colours draw
+                  it too (Highlight). */}
+                {open && (
+                  <span
+                    aria-hidden="true"
+                    data-tool-open-bar=""
+                    // In the brand's gold (alpha.28, P12 Signature 3: brand.ts), the look's accent where no gold holds.
+                    // In from each side by the button's own corner (ui29 audit TL4), so its ends clear the curve in every
+                    // look and Layout (Parijat's and Ek's rounder corners), never 4 px into a 6–12 px corner.
+                    className={`pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
+                  />
+                )}
+              </Button>
+            </Tooltip>
           );
         })}
+        {/* The room the open panel takes, kept empty here so the buttons after its row move down under it. */}
+        {selected !== null && eligible.includes(selected) && (
+          <div aria-hidden="true" data-tool-room="" className={TOOL_PANEL_ROW} />
+        )}
       </div>
-      {steps.show && (
-        <div className={strip}>
-          <RailStep way="down" enabled={steps.down} onStep={step} />
-        </div>
-      )}
+      {drawer}
     </div>
   );
 }

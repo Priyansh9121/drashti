@@ -447,7 +447,7 @@ test('the native empty-playlist border and column corners reuse warmed drawings'
 });
 
 for (const cold of [false, true]) {
-  test(`native structural paint ${cold ? 'identifies the nested empty-state opacity pipeline without startup warming' : 'reuses warmed pipelines at ordinary display density'}`, async () => {
+  test(`native structural paint ${cold ? 'finds no nested empty-state opacity pipeline without startup warming, the lamp gone (the owner, 11 Dec 2026: “Both of those”)' : 'reuses warmed pipelines at ordinary display density'}`, async () => {
     // CI's ordinary-density native raster differs from this Mac's Retina raster.
     const { app } = await launchApp(
       { DRASHTI_TEST_MOTION_AT_START: 'lively', ...(cold ? { DRASHTI_TEST_SKIP_WARM_UP: '1' } : {}) },
@@ -466,6 +466,15 @@ for (const cold of [false, true]) {
       await expect
         .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
         .toBe(0);
+      // The empty state as the window draws it since 11 Dec 2026 (the owner, of its diya: "Both of those"): its own
+      // icon and words, no picture to wait for (alpha.28's Blender lamp, copied once its cross-fade had ended).
+      const real = win.locator('.lamp-empty').first();
+      await expect(real).toBeVisible();
+      await expect(real.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
+      // Its icon on the empty places' tile, and its way on's (New playlist's): re-pinned 12 Dec 2026 (alpha.28 UI P2,
+      // was one svg in all).
+      await expect(real.locator('[data-empty-tile] svg')).toHaveCount(1);
+      await expect(real.locator('svg')).toHaveCount(2);
       const empty = await win.evaluateHandle(() => {
         const source = document.querySelector<HTMLElement>('.lamp-empty');
         if (!source) throw new Error('No native empty state to isolate');
@@ -497,7 +506,7 @@ for (const cold of [false, true]) {
         border.inert = true;
         border.setAttribute('aria-hidden', 'true');
         border.className =
-          'w-full rounded-md border text-left transition-colors border-transparent bg-panel-3';
+          'd-row w-full rounded-md border text-left transition-colors border-transparent bg-(--state-fill,var(--color-panel-3))';
         Object.assign(border.style, {
           position: 'fixed',
           left: '32px',
@@ -527,7 +536,7 @@ for (const cold of [false, true]) {
         await border.evaluate((element, operation) => {
           if (operation === 'whole-border')
             element.className =
-              'w-full rounded-md border text-left transition-colors border-second/70 bg-panel-3';
+              'd-row w-full rounded-md border text-left transition-colors border-second/70 bg-(--state-fill,var(--color-panel-3))';
           if (operation === 'repaint-border')
             element.style.borderColor = 'color-mix(in oklab, var(--color-second) 69%, transparent)';
           if (operation === 'half-border') {
@@ -546,14 +555,10 @@ for (const cold of [false, true]) {
             element.inert = true;
             element.setAttribute('aria-hidden', 'true');
             element.dataset['motion'] = 'empty';
-            const lamp = element.querySelector('svg');
-            if (!lamp) throw new Error('The native empty state has no lamp');
-            const wisp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            wisp.setAttribute('class', 'lamp-wisp');
-            wisp.setAttribute('d', 'M512 600c-22-24 22-40 0-70');
-            wisp.setAttribute('stroke-width', '14');
-            wisp.setAttribute('opacity', '0.6');
-            lamp.append(wisp);
+            // The arrival as the window draws it: the place's own opacity, its icon and words inside it (no lamp, nor
+            // its wisp's opacity inside the place's, since 11 Dec 2026).
+            if (element.querySelector('[data-art], img, .lamp-wisp'))
+              throw new Error('The native empty state still has a lamp picture');
             for (const node of [element, ...element.querySelectorAll('[data-testid]')])
               node.removeAttribute('data-testid');
             Object.assign(element.style, {
@@ -592,18 +597,20 @@ for (const cold of [false, true]) {
           expect(pipelines(warm), `ordinary-density warm-up covers ${description}`).toContain(description);
       }
       if (cold && process.platform === 'darwin') {
+        // Until 11 Dec 2026 the isolated arrival created this nested-opacity kind: the lamp's wisp, translucent inside
+        // the arriving place (alpha.28 P13's c394e369b measured it). With no lamp in the empty places (the owner: "Both
+        // of those") the arrival is one translucent surface, and creates none of it.
         expect(
           paints.find((paint) => paint.operation === 'native-empty')?.pipelines,
-          'the isolated complete native empty-state arrival creates the observed alpha kind',
-        ).toContain(
+          'the isolated complete native empty-state arrival, with no lamp, creates no nested alpha kind',
+        ).not.toContain(
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
         );
+        // The cold run still sees what it paints (a warmed run, none: below).
         expect(
-          paints.filter((paint) => paint.operation !== 'background').flatMap((paint) => paint.pipelines),
-          'the isolated native painting creates the observed partial-opacity kind',
-        ).toContain(
-          'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
-        );
+          paints.flatMap((paint) => paint.pipelines).length,
+          'the isolated native painting without startup warming creates pipelines of its own',
+        ).toBeGreaterThan(0);
       } else {
         expect(
           paints.flatMap((paint) => paint.pipelines),
@@ -617,7 +624,7 @@ for (const cold of [false, true]) {
   });
 }
 
-test('native warm-up includes the nested empty-state and wisp opacity surfaces without rounded clipping', async () => {
+test('native warm-up includes the empty-state arrival’s opacity surface without rounded clipping, and no lamp (the owner, 11 Dec 2026: “Both of those”)', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_HOLD_WARM_UP: '1' });
   try {
     const win = await operatorPage(app);
@@ -632,32 +639,39 @@ test('native warm-up includes the nested empty-state and wisp opacity surfaces w
     }
     await expect(win.locator('[data-warm-structure]')).toHaveCount(1);
     await expect(win.locator('[data-warm-native-window]')).toHaveCount(1);
+    // The warm-up's copy of an empty place draws what the window's do: no lamp, nor its wisp (the nested surface the
+    // warm-up had to make until 11 Dec 2026), and its icon.
+    await expect(
+      win.locator('[data-chip-warm-up] .lamp-empty :is(.lamp-wisp, [data-testid="unlit-lamp"], [data-art])'),
+    ).toHaveCount(0);
+    // Its icon on the empty places' tile: re-pinned 12 Dec 2026 (alpha.28 UI P2, welcome audit E0a; was the icon a
+    // child of the empty place itself).
     const coverage = await win.evaluate(() =>
-      Array.from(document.querySelectorAll<SVGElement>('[data-chip-warm-up] .lamp-empty .lamp-wisp')).map(
-        (wisp) => {
-          const clips: string[] = [];
-          const opacitySurfaces: number[] = [];
-          for (let node: Element | null = wisp; node; node = node.parentElement) {
-            const style = getComputedStyle(node);
-            if (Number(style.opacity) > 0 && Number(style.opacity) < 1)
-              opacitySurfaces.push(Number(style.opacity));
-            if (style.clipPath !== 'none' || (style.overflow !== 'visible' && style.borderRadius !== '0px'))
-              clips.push(node.tagName + ':' + style.clipPath + ':' + style.borderRadius);
-          }
-          return {
-            clips,
-            opacitySurfaces,
-          };
-        },
-      ),
+      Array.from(
+        document.querySelectorAll<SVGElement>('[data-chip-warm-up] .lamp-empty > [data-empty-tile] > svg'),
+      ).map((icon) => {
+        const clips: string[] = [];
+        const opacitySurfaces: number[] = [];
+        for (let node: Element | null = icon; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (Number(style.opacity) > 0 && Number(style.opacity) < 1)
+            opacitySurfaces.push(Number(style.opacity));
+          if (style.clipPath !== 'none' || (style.overflow !== 'visible' && style.borderRadius !== '0px'))
+            clips.push(node.tagName + ':' + style.clipPath + ':' + style.borderRadius);
+        }
+        return {
+          clips,
+          opacitySurfaces,
+        };
+      }),
     );
     await test.info().attach('native-empty-opacity-coverage', {
       body: JSON.stringify(coverage, null, 2),
       contentType: 'application/json',
     });
     expect(
-      coverage.some((sample) => sample.clips.length === 0 && sample.opacitySurfaces.length >= 2),
-      'the native empty-state arrival and wisp paint nested translucent surfaces without a rounded ancestor clip',
+      coverage.some((sample) => sample.clips.length === 0 && sample.opacitySurfaces.length >= 1),
+      'the native empty-state arrival paints a translucent surface without a rounded ancestor clip',
     ).toBe(true);
   } finally {
     await app.close();

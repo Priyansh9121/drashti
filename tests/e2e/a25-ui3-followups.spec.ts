@@ -83,7 +83,39 @@ const nextBackFit = (win: Page) =>
     const picture = document.querySelector('[data-testid="next-up"]');
     if (!group || !picture) throw new Error('Missing actual Next/Back row or next picture');
     const style = getComputedStyle(group);
+    // Use CSS Grid itself for its engine-specific fractional-track rounding, with the decided ratio and gap as
+    // independent literals. The production row's track declaration is never copied into this oracle. Comparing both
+    // resulting widths exactly catches a changed ratio even when its error is far below half a pixel.
+    const oracle = document.createElement('div');
+    const contentWidth =
+      group.getBoundingClientRect().width -
+      parseFloat(style.borderLeftWidth) -
+      parseFloat(style.borderRightWidth) -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+    Object.assign(oracle.style, {
+      position: 'fixed',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)',
+      columnGap: '8px',
+      width: `${String(contentWidth)}px`,
+      padding: '0',
+      border: '0',
+      boxSizing: 'content-box',
+    });
+    const expectedBack = document.createElement('div');
+    const expectedNext = document.createElement('div');
+    oracle.append(expectedBack, expectedNext);
+    document.body.append(oracle);
+    const expectedWidths = [
+      expectedBack.getBoundingClientRect().width,
+      expectedNext.getBoundingClientRect().width,
+    ];
+    oracle.remove();
     return {
+      expectedWidths,
       contentWidth: group.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
       gap: style.columnGap,
       picture: rect(picture.getBoundingClientRect()),
@@ -91,7 +123,11 @@ const nextBackFit = (win: Page) =>
     };
   });
 
-/** Full supported width sweep in this owned new spec; the original native width guards remain read-only. */
+/**
+ * Full supported width sweep in this owned new spec; the original native width guards remain read-only. Since alpha.28
+ * (UI P5; the owner's "B, picture below", 11 Dec), in Pro and Simple Mode alike: Next 1.8 times as wide as Back, both
+ * keys at every width, the next picture on the line under them from Back's left edge.
+ */
 async function sweepNextBackFit(win: Page) {
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
   await expect(splitter).toHaveAttribute('aria-valuemin', '300');
@@ -111,8 +147,14 @@ async function sweepNextBackFit(win: Page) {
       const fit = await nextBackFit(win);
       const [back, next] = fit.buttons;
       if (!back || !next) throw new Error('Both real navigation buttons must be measured');
-      expect(back.keyShown, `both keys or neither at column ${String(width)}`).toBe(next.keyShown);
-      expect(back.rect.width, `equal navigation targets at column ${String(width)}`).toBe(next.rect.width);
+      expect(back.keyShown, `Back's key at column ${String(width)}`).toBe(true);
+      expect(next.keyShown, `Next's key at column ${String(width)}`).toBe(true);
+      expect(back.rect.width, `Back's exact 1:1.8 grid share at column ${String(width)}`).toBe(
+        fit.expectedWidths[0],
+      );
+      expect(next.rect.width, `Next's exact 1:1.8 grid share at column ${String(width)}`).toBe(
+        fit.expectedWidths[1],
+      );
       for (const button of fit.buttons) {
         expect(
           button.fitsPadding,
@@ -124,10 +166,11 @@ async function sweepNextBackFit(win: Page) {
           `${button.id}'s words and chevron centred at column ${String(width)}`,
         ).toBeLessThanOrEqual(1);
       }
-      // Back, the next picture, Next (alpha.27, the owner's review of 8 Dec, item 2: the pair centred under LIVE).
-      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(fit.picture.x);
-      expect(fit.picture.x + fit.picture.width).toBeLessThanOrEqual(next.rect.x);
-      if (width >= 380) expect(next.keyShown, 'both keys at the default width and wider').toBe(true);
+      // Back, then Next; the next picture on the line under them, from Back's left edge (alpha.28 UI P5; until then
+      // Back, the picture, Next, the pair centred under LIVE: alpha.27, the owner's review of 8 Dec, item 2).
+      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(next.rect.x);
+      expect(fit.picture.y).toBeGreaterThanOrEqual(back.rect.y + back.rect.height);
+      expect(Math.abs(fit.picture.x - back.rect.x)).toBeLessThanOrEqual(0.5);
       records.push({ width, ...fit });
     }
   } finally {
@@ -910,6 +953,18 @@ test('item42: the actual visible cue strip cannot Go or Cancel the hall cue by p
     await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
     await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
     await expect(win.getByTestId('practice-banner')).toBeVisible();
+    // The cued video's sound settles a moment after the cue is ready: the sound pass measures the file, and Main sets
+    // the engine's sound (its even gain) in the same step, one patch 150–180 ms on. Under load it came after the
+    // baseline (rev 9, then 10 at the Go), so the baseline waits for it, by state (a28-fix-cue-rev).
+    const cued = ids[0] ?? '';
+    const measured = async () =>
+      (await win.evaluate((id) => (globalThis as PageGlobals).drashti.sound.file(id), cued))?.measured;
+    await expect
+      .poll(measured, {
+        timeout: 30_000,
+        message: 'the cued video’s sound is measured, the engine’s sound with it',
+      })
+      .toBe(true);
     const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
     expect(before.state.videoCue?.id).toBeTruthy();
     await win.evaluate(script.code);

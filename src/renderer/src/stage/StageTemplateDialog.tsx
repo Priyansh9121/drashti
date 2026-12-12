@@ -23,7 +23,7 @@ import { PlacedInParent } from '../render/Placed';
 import { StageLayoutView } from '../render/StageLayoutView';
 import { connectScreens, useScreens } from '../screens/screens-store';
 import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
+import { choiceCard } from '../ui/choice';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
 import { LayoutTemplate } from '../ui/icons';
@@ -247,15 +247,10 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   onClick={() => {
                     setTemplate(t);
                   }}
-                  className={cx(
-                    'flex flex-col gap-0.5 rounded-lg border px-3 py-1.5 text-left',
-                    chosen ? 'border-accent bg-panel-3' : 'border-line bg-panel-2 hover:bg-panel-3',
-                  )}
+                  // One choice card (X4): it answers the pointer, and choosing never makes the name bold.
+                  {...choiceCard(chosen, 'flex flex-col gap-0.5 px-3 py-1.5')}
                 >
-                  <span
-                    id={`${id}-${t}-name`}
-                    className={cx('text-sm text-fg', chosen ? 'font-bold' : 'font-medium')}
-                  >
+                  <span id={`${id}-${t}-name`} className="text-sm font-medium text-fg">
                     {STAGE_TEMPLATE_NAMES[t]}
                   </span>
                   <span id={`${id}-${t}`} className="text-xs leading-snug text-muted">

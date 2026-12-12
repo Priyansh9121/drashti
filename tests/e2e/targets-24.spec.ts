@@ -12,7 +12,8 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './li
  *   2 px up into the block's padding and 2 px down into the gap under it, so nothing under it moves.
  * - The sound's two sliders (Audio, Video) were 6 px tall. Each is now 24 px tall in the 28 px row its Mute switch
  *   gives the line, so nothing moves.
- * - The column splitters are 24 px targets in a 20 px gap plus 4 px reserved inside the preceding column.
+ * - The column splitters are 24 px targets: alpha.28 UI P1 (Direction A, full-bleed columns) gives each 1 px of layout,
+ *   its line, and keeps the 24 px before it inside the preceding column empty (pr-6), where its target reaches.
  *   Layout budgets both gaps and protects that preceding edge, so neither rows nor customized scrollbar tracks
  *   or thumbs lie beneath a splitter. The owner approved replacing only the old 8 px/zero-space geometry contract.
  * Measured at 1024 × 645, 1280 × 720 and 1410 × 900, Pro and Simple, Depth and Black, both scrolled ends.
@@ -194,8 +195,8 @@ const readGrown = (win: Page, id: string) =>
   );
 
 /**
- * The column splitters: at least 24 × 24 px; 20 px of actual layout space plus 4 px protected in the preceding
- * column; columns and gaps together exactly fill the window. Every pointer edge/length and the prior circle
+ * The column splitters: at least 24 × 24 px; 1 px of actual layout space (their line) plus 24 px protected in the
+ * preceding column (alpha.28 UI P1); columns and lines together exactly fill the window. Every pointer edge/length and the prior circle
  * isolation checks remain, plus full target nonoverlap with all controls and customized scrollbars in every look.
  */
 const readSplitters = (win: Page) =>
@@ -273,11 +274,11 @@ const readSplitters = (win: Page) =>
       if (
         !before ||
         !after ||
-        Math.abs(r.left - (before.right - 4)) > 0.5 ||
+        Math.abs(r.left - (before.right - 24)) > 0.5 ||
         Math.abs(r.right - after.left) > 0.5 ||
-        Math.abs(after.left - before.right - 20) > 0.5
+        Math.abs(after.left - before.right - 1) > 0.5
       )
-        faults.add(`${name} does not fill its 20 px gap and preceding 4 px protected edge`);
+        faults.add(`${name} does not take its 1 px line and the preceding 24 px protected edge`);
       for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 8)
         for (const [x, where] of [
           [r.left + 0.5, 'left edge'],
@@ -356,7 +357,7 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
 });
 
 for (const tool of EXPECTED_LIVE_TOOLS)
-  test(`the column splitters have 24 px targets in protected 20 px gaps, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation, with ${tool.name} selected, in Pro${tool.id === 'audio' ? ' and Simple' : ''}, Depth and Black, at all three sizes and both scrolled ends`, async () => {
+  test(`the column splitters have 24 px targets on their 1 px lines with 24 px protected before them, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation, with ${tool.name} selected, in Pro${tool.id === 'audio' ? ' and Simple' : ''}, Depth and Black, at all three sizes and both scrolled ends`, async () => {
     test.setTimeout(240_000);
     const { app } = await launchApp();
     const win = await operatorPage(app);

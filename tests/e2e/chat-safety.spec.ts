@@ -217,7 +217,16 @@ test('Report a Problem’s emailed picture of the window has the Chat section bl
   await operatorSays(section, 'Placeholder words kept out four');
   await section.getByTestId('chat-people-toggle').click();
   await expect(section.getByTestId('chat-person')).toHaveCount(3);
-  await expect(bubble(section, 'Placeholder words kept out four')).toBeInViewport();
+  // In CI's 1024 × 645 LIVE stands over the open panel, which scrolls in its own room (alpha.28, ui29 P4e: the column
+  // never scrolls and LIVE never moves): the people, opened under the messages, and the messages are not both in its
+  // sight, so the operator's message is brought back into sight in it before the picture.
+  await expect(win.getByTestId('live-column'), 'LIVE stands over the open Chat section').toHaveAttribute(
+    'data-still',
+    'true',
+  );
+  const mine = bubble(section, 'Placeholder words kept out four');
+  await mine.scrollIntoViewIfNeeded();
+  await expect(mine).toBeInViewport();
 
   // Where the section is in sight in the window, as a share of it (the picture is the window, at its own scale).
   const share = await win.evaluate(() => {

@@ -187,7 +187,8 @@ test('a book loads from its file, again unchanged, and updated; references, nons
   // Spelt with v (Session 13), it is found all the same.
   await firstHit('dvitiyah 6', 'Placeholder Granth 6');
   await search.fill('nowhere-to-be-found');
-  await expect(panel.getByText('Nothing found')).toBeVisible();
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, E8, was "Nothing found"): the empty result names what was looked for.
+  await expect(panel.getByText('Nothing has “nowhere-to-be-found”')).toBeVisible();
   await search.fill('');
 
   // Books…: Remove (asking first; each book's theme went with Themes, Session 55). Pro Mode only.

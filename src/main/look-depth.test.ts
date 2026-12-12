@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
-import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
+import { BLACK, BUILT_IN, onOwnGround, WHITE } from '../shared/appearance/appearances';
 import { deriveAppearance } from '../shared/appearance/derive';
 import { oklchToHex } from '../shared/appearance/oklch';
 import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
@@ -388,7 +388,7 @@ describe('B · Depth: styles/look-depth.css', () => {
     for (const name of names) expect(root[name], `${name}: declared invalid default`).toBe('initial');
     for (const a of PALETTES) {
       const emitted = depthStateVars(a);
-      if (a === BLACK || a === WHITE)
+      if (onOwnGround(a))
         expect(
           emitted,
           `${a.name}: clear every prior inline state and retain exact legacy fallbacks`,
@@ -493,7 +493,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       '--radius-row': 'var(--radius-md)',
       '--radius-panel': 'var(--radius-lg)',
       '--radius-pill': '9999px',
-      '--depth-gap': '4px',
+      '--depth-gap': '0px',
       '--type-title': '1.0625rem',
       '--depth-ground': 'var(--color-ink)',
     });
@@ -590,10 +590,10 @@ describe('B · Depth: styles/look-depth.css', () => {
     for (const rule of reaching) expect(rule.decls, `${rule.selector} declares nothing`).not.toEqual({});
   });
 
-  it('rounds the columns with a static under-content ring and square four-pixel inner viewports', () => {
+  it('draws full-bleed square columns: no ring, no inset, no edge of their own (alpha.28 UI, Direction A)', () => {
     // The release lead's review, S1: a rounded overflow clip over a column's scrolling parts may cost a layer drawn
-    // afresh at every frame; a square clip and a no-blur ring in the ground's colour round the corners instead.
-    // Only the static outer ::before ring is rounded; all scrolling viewports stay square.
+    // afresh at every frame, so every viewport stays square. Since alpha.28's UI (ui29 R3) the columns are not panels
+    // at all: no ::before ring, no inset and no edge line; the divider's 1 px line is the one line between them.
     const columns = rules.filter(
       (r) => r.selector.includes("[data-testid='column-middle']") && !r.selector.endsWith('::before'),
     );
@@ -603,18 +603,11 @@ describe('B · Depth: styles/look-depth.css', () => {
       if (r.decls['overflow'] !== undefined) expect(r.decls['overflow'], r.selector).toBe('clip');
     }
     expect(block(`${COLUMNS}::after`)).toEqual({});
-    expect(block(`${COLUMNS}::before`)).toMatchObject({
-      content: "''",
-      position: 'absolute',
-      inset: '0',
-      'z-index': '-1',
-      'border-radius': 'var(--radius-panel)',
-      'box-shadow': '0 0 0 var(--radius-panel) var(--depth-ground)',
-      'pointer-events': 'none',
-    });
+    expect(block(`${COLUMNS}::before`)).toEqual({ content: 'none' });
+    expect(block(COLUMNS)['box-shadow']).toBe('none');
     expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)', overflow: 'clip' });
     expect(block(VIEWPORTS)['border-radius'] ?? '0').toBe('0');
-    expect(block(LIGHT_COLUMNS)['box-shadow']).toContain('inset 0 0 0 1px var(--color-line)');
+    expect(block(LIGHT_COLUMNS)['box-shadow']).toBeUndefined();
     expect(rules.some((rule) => rule.selector.includes('[data-appearance'))).toBe(false);
   });
 
@@ -632,12 +625,12 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(block(`${SCOPE} [data-testid='column-right'] [data-testid='live-preview']`)['margin-inline']).toBe(
       'calc(-1 * var(--depth-gap))',
     );
-    // Back, Next and the next picture's row and Oops's line with it, so they line up with the picture's edges as in a
+    // Back, Next and the next picture's row and Up next's line with it (Oops's line until alpha.28 UI P5), so they line up with the picture's edges as in a
     // flat look (lead 2's lookcheck of a24-lookgap: they were 4 px inside them; look-depth.spec measures it): by their
     // own padding (px-3) less the inner viewport's inset, never a margin beyond the column.
     expect(
       block(
-        `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
+        `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up']))`,
       )['padding-inline'],
     ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
     // And every other line of the LIVE block (alpha.27, ui-live11's audit: each 4 px inside the picture's edges): the
@@ -654,7 +647,8 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(lines?.decls['padding-inline']).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
     for (const part of [
       "[data-testid='sound-levels']",
-      "[data-testid='next-caption']",
+      // Simple Mode's words line (next-caption, its words alone, inside it since alpha.28 UI P5).
+      "[data-testid='next-line']",
       "[data-testid='live-lines']",
       "[data-testid='resume-offer']",
       "[data-testid='marker-jumps']",
@@ -667,18 +661,21 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(lines?.selector, part).toContain(part);
   });
 
-  it('puts the bar’s first and last buttons at the panels’ outer edges, never under a focus ring’s 4 px', () => {
+  it('keeps the bar’s first button a focus ring’s 4 px in from the window’s edge, and its last the usual 12 px', () => {
     // alpha.27, ui-live11's audit: at the bar's own px-1.5 its ends sat 2 px inside the panels above (each at the
-    // inner viewport's --depth-gap). The inset is that gap, which is also the least a focus ring needs (a 2 px outline
-    // 2 px out): a27-bar-centre.spec measures both ends against the panels.
+    // inner viewport's --depth-gap). The start is that gap, which is also the least a focus ring needs (a 2 px outline
+    // 2 px out). The end is the normal 12 px every other look has since alpha.28 (P7's pr-3), so Black-out never meets
+    // the window's corner (the owner's "Yes, 12 px", 11 Dec 2026): a27-bar-centre.spec measures both ends against the
+    // panels.
     expect(
       present(`${SCOPE} :is([data-testid='layer-bar'], [data-testid='simple-buttons'])`)['padding-inline'],
-    ).toBe('var(--depth-gap)');
-    expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('4px');
+    ).toBe('4px 12px');
+    expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('0px');
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
-    expect(BUILT_IN).toHaveLength(68);
+    // 68, and the sixteen colour combos: White's eight and Black's eight (alpha.28).
+    expect(BUILT_IN).toHaveLength(84);
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
     expect(CUSTOM_CANDIDATES).toHaveLength(24);
     for (const base of ['dark', 'light'] as const)
@@ -750,11 +747,13 @@ describe('B · Depth: styles/look-depth.css', () => {
             contrastRatio(a.zones[zone].field, zones[zone][surface]),
             `${zone} ${surface}: control edge`,
           ).toBeGreaterThanOrEqual(3);
-        if (a.id === WHITE.id) {
-          expect(ground).toBe('#ffffff');
-          expect(luminance(ground)).toBe(1);
+        if (onOwnGround(a) && a.base === 'light') {
+          // White and its colour combos (alpha.28): one exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
+          // and the rose-ivory #fdf9f9 before it, pure #FFFFFF before them).
+          expect(ground).toBe('#f3eee3');
+          expect(luminance(ground)).toBe(luminance('#f3eee3'));
           for (const surface of SURFACES)
-            expect(zones[zone][surface], `${zone} ${surface}: pure White`).toBe('#ffffff');
+            expect(zones[zone][surface], `${zone} ${surface}: White's one ground`).toBe('#f3eee3');
           expect(
             contrastRatio(a.zones[zone].line, zones[zone].panel),
             `${zone}: White's crisp column edge`,
@@ -799,7 +798,7 @@ describe('B · Depth: styles/look-depth.css', () => {
           // The live row: its tint over its own surface (--state-live-base, in place of SlideRow.tsx's bg-panel-3).
           live: drawn('var(--state-live-tint)', variables, drawn('var(--state-live-base)', variables, '')),
         };
-        if (a === BLACK || a === WHITE) {
+        if (onOwnGround(a)) {
           const colours = { ...a.colours, ...a.zones[zone], ...zones[zone] };
           expect(places, `${a.name}: ${zone} keeps every original fallback paint`).toEqual({
             rest: base === 'dark' ? colours['panel-3'] : over(colours.fg, 0.1, colours['panel-3']),
@@ -859,14 +858,14 @@ describe('B · Depth: styles/look-depth.css', () => {
         hover: drawn('var(--state-hover)', onRow, row),
         press: drawn('var(--state-press)', onRow, row),
       };
-      if (a === BLACK) {
+      if (onOwnGround(a) && a.base === 'dark') {
         const colours = { ...a.colours, ...a.zones.right, ...zones.right };
         expect(pill, 'Black’s section pills keep their original fallback paints').toEqual({
           rest: over(colours.fg, 0.03, colours['panel-3']),
           hover: colours['panel-3'],
           press: colours.ink,
         });
-      } else if (a === WHITE) {
+      } else if (onOwnGround(a)) {
         const colours = { ...a.colours, ...a.zones.right, ...zones.right };
         expect(pill, 'White’s section pills keep their original fallback paints').toEqual({
           rest: over(colours.fg, 0.1, colours['panel-3']),

@@ -1,4 +1,3 @@
-import { openToolWindow } from '../operator/tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
@@ -10,7 +9,8 @@ import { useAccess } from '../access/access-store';
 import { FileMenu } from '../files/FileMenu';
 import { GuidesDialog } from '../help/GuidesDialog';
 import { ManualDialog } from '../help/ManualDialog';
-import { ReportDialog } from '../help/ReportDialog';
+import { AboutDialog } from '../help/AboutDialog';
+import { ReportDialog } from '../help/LazyReportDialog';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
 import { useLibrary } from '../library/library-store';
 import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';
@@ -69,10 +69,11 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
 import { Band, HeaderStates } from '../ui/Decoration';
-import { WordMark } from '../ui/Mark';
 import { ListMusic } from '../ui/icons';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
 import { Tooltip } from '../ui/Tooltip';
+import { GujaratiName } from '../ui/Mark';
+import { wordmarkClass } from '../operator/top-bar';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
@@ -299,9 +300,13 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         data-header=""
       >
         <LookMotion where="header" />
-        <h1 className="shrink-0 text-base font-bold tracking-wide">
-          <WordMark />
-        </h1>
+        {/* As Pro Mode's top bar: the name, no diya before it (the owner, 11 Dec 2026: "Both of those"), and its Gujarati
+            name after it as there, where the bar has room (alpha.28 UI pass, P1: audit topbar T8; "Drashti" alone until
+            then, in a bar with far more room than Pro Mode's). */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          <h1 className="shrink-0 font-display text-base font-bold tracking-wide">Drashti</h1>
+          <GujaratiName className={wordmarkClass(false)} />
+        </div>
         <HeaderStates>
           {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with
               their border), not a row's 18 px badge (alpha.27, ui-top11's pass 2, ui-live11's finding). Important, as
@@ -320,13 +325,13 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         {/* The way back to Pro Mode (Session 20: small, at the top, far from the show's controls; Windows hides the
             menu bar). With Simple access (Session 55) there is none: one line says so in its place. */}
         {simpleAccess ? (
-          <span
-            className="shrink-0 text-sm text-on-header/80"
-            data-testid="simple-access"
-            title="The person who approves access can give this computer Pro access."
-          >
-            Simple Mode only on this computer
-          </span>
+          // In the header's measured muted words (alpha.28 UI pass, P1: audit topbar T7; 80 % of on-header until then,
+          // under 4.5:1 in looks where on-header sits near the floor), its why in the window's own tooltip.
+          <Tooltip content="The person who approves access can give this computer Pro access." side="bottom">
+            <span className="shrink-0 text-sm text-on-header-muted" data-testid="simple-access">
+              Simple Mode only on this computer
+            </span>
+          </Tooltip>
         ) : (
           <ProModeButton />
         )}
@@ -394,8 +399,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 // None open (Session 56: its open one deleted, or the last one): empty, never a stale one.
                 <CentredPlace data-testid="no-playlist-open">
                   <EmptyState icon={ListMusic} title="No playlist open">
-                    Open one on the left, or make one with New there. Files dropped here ask for a new
-                    playlist or folder to go into; a folder dropped becomes a smart playlist.
+                    Open one on the left, or drop files here to start one.
                   </EmptyState>
                 </CentredPlace>
               )}
@@ -431,20 +435,26 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 {/* Resume where it stopped (alpha.20; the owner's "Yes, all A" to Q60-39: Simple Mode has it too). */}
                 <ResumeOffers />
                 {/* Record (Session 56, the owner's item 19): sound or video, on air or off, under the time bar and above
-                Audio; its folder is chosen in Pro Mode. */}
-                <div className="px-3 pt-2">
-                  <RecordButton />
-                </div>
-                {/* The sound's Audio and Video levels and mutes (X33), as in Pro Mode: the block's last, 6 px over its line
-                (alpha.27, item 1). */}
-                <div className="mt-1.5 border-t border-line">
-                  <SoundLevels />
+                Audio; its folder is chosen in Pro Mode. Then the sound's Audio and Video levels and mutes (X33), as in
+                Pro Mode: the block's last, 6 px over its line (alpha.27, item 1). Below 700 px tall the two share one row
+                under the line, Record its icon alone (alpha.28, ui29 P4e, the owner's "Compact LIVE block", as the mutes
+                are): LIVE's whole picture still leaves the sections their room in Windows' 1008 × 681 and stands in CI's
+                1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). */}
+                <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
+                  <div
+                    className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
+                    data-live-give="row"
+                  >
+                    <RecordButton compact />
+                  </div>
+                  <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
+                    <SoundLevels />
+                  </div>
                 </div>
               </>
             }
             rest={
               <ToolDock
-                openWindow={openToolWindow}
                 mode="simple"
                 renderSlots={(slot) => (
                   <>
@@ -478,6 +488,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       {/* The Drashti Manual (x37, Session 60): Help › Drashti Manual…, as in Pro Mode. */}
       <ManualDialog />
       <ReportDialog />
+      {/* Help › About Drashti (alpha.28, ui29 P13), as in Pro Mode. */}
+      <AboutDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
       {/* What a chosen tool opens from its section (alpha.22): Picture in Picture…. */}

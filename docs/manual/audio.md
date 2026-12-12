@@ -34,7 +34,7 @@ Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a
 
 **How:**
 
-1. In an ordinary playlist, right-click the audio row and choose **Trim (start, end and markers)…**.
+1. In an ordinary playlist, right-click the audio row and choose **Trim (start, end and markers)…**
 2. Set **Start** and **End**. Times can include milliseconds, such as **0:03.500**; the preview is private and silent.
 3. Press **Save trimmed audio**. The row says **Preparing** and tells you why it waits or how far it has gone. Only this row changes to the new file; other rows and the original’s markers stay as they were.
 4. Open Trim again and press **Stop** to cancel work that is still preparing. Accepted work can carry on after Drashti restarts.
@@ -42,7 +42,7 @@ Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a
 6. **Reset to original** puts the original back in that row. Take the row’s audio off before using it, including sound that carries on under a later slide.
 7. **Export…** in the finished row’s Trim saves a copy of the M4A file where you choose. A file already there is kept; Drashti uses a free name beside it.
 
-In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save as M4A…**. Choose Start and End, tick **Also add it to the library** if needed, then choose where to save. This makes a separate audio file. Saving the copy does not apply unsaved marker edits to the original; the dialog’s ordinary **Save** keeps those marker edits for the original’s uses.
+In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save as M4A…** Choose Start and End, tick **Also add it to the library** if needed, then choose where to save. This makes a separate audio file. Saving the copy does not apply unsaved marker edits to the original; the dialog’s ordinary **Save** keeps those marker edits for the original’s uses.
 
 ![Start, end and markers… in Pro Mode: Also add it to the library ticked, and Save as M4A…](../screenshots/audio-save-m4a.png)
 
@@ -56,7 +56,7 @@ In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save 
 
 **How:**
 
-1. Right-click the video or sound (in **Media**, a playlist or **Audio**), then choose **Sound and picture…**.
+1. Right-click the video or sound (in **Media**, a playlist or **Audio**), then choose **Sound and picture…**
 2. Move **Bass** or **Treble**, or tick **Voice boost**; it is heard at once, in the hall and on the stream.
 3. Move **Sound delay** or **Caption delay** until they match the picture; **Reset** puts everything back.
 4. For a video drawn the wrong shape, choose its **Shape**: **16:9 (wide)**, **4:3**, **1:1 (square)** or **21:9 (cinema)**. **As the file says** restores its original shape.

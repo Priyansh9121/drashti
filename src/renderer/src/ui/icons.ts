@@ -31,6 +31,8 @@ export { Crop, FlipHorizontal2, FlipVertical2, ImageDown } from 'lucide-react';
 export { AppWindow, ScreenShare } from 'lucide-react';
 // Picture in picture (Session 50): the box on the screens, and its Swap.
 export { ArrowLeftRight, PictureInPicture2 } from 'lucide-react';
+// ↗: a button that opens a window of its own (alpha.28: Picture in Picture in the top bar, Lower Thirds in the bar).
+export { ArrowUpRight } from 'lucide-react';
 // The Access List (Session 54, E4): the Gmails let in, adding one, and its columns' sorting.
 export { ArrowUpDown, UserPlus, Users } from 'lucide-react';
 // Shastra texts, the arti, the calendar and the idle rotation (Session 12).

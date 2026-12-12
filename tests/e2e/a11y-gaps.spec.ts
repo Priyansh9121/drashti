@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { contrastRatio } from '../../src/shared/contrast';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
   chooseMenuItem,
@@ -86,8 +87,8 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
   await operatorReady(win);
   // The library's tabs (Session 44: in its sheet over the left column).
   await openLibrary(win);
-  // Depth (the default look) paints nothing here: look-depth.css is one `not (forced-colors: active)` block, so a
-  // column's 4 px inner viewport and its ground ring (a ::before) go, though the window keeps its Depth look.
+  // P1 Direction A: full-bleed columns, one divider line (a28-ui-frame; appearance-professional 434ad1d50).
+  // The former inset and ground ring are absent in normal colours too; the divider contrast is checked below.
   const depthPaint = () =>
     win.getByTestId('column-right').evaluate((el) => {
       const room = el.querySelector(':scope > [data-depth-column-content]');
@@ -97,7 +98,7 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
         getComputedStyle(el, '::before').content,
       ];
     });
-  expect(await depthPaint(), "Depth's inset and ring").toEqual(['depth', '4px', '""']);
+  expect(await depthPaint(), "Depth's full-bleed frame (P1 Direction A)").toEqual(['depth', '0px', 'none']);
   await win.emulateMedia({ forcedColors: 'active' });
   expect(await depthPaint(), 'forced colours: none of Depth paints').toEqual(['depth', '0px', 'none']);
   const marks = await tabMarks(win);
@@ -118,6 +119,67 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
     'color-contrast',
   ]);
   await app.close();
+});
+
+// P1 Direction A keeps one divider between full-bleed columns. As in appearance-professional (434ad1d50),
+// Pure White must keep that line at 3:1 against BOTH adjacent native column surfaces.
+test('Depth P1 Direction A: White divider lines meet 3:1 against both neighbours', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'white' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+    const pairs = await win.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('No colour reader');
+      const pixel = () =>
+        `#${[...ctx.getImageData(0, 0, 1, 1).data]
+          .slice(0, 3)
+          .map((c) => c.toString(16).padStart(2, '0'))
+          .join('')}`;
+      const columns = ['left', 'middle', 'right'].map((zone) => {
+        const column = document.querySelector(`[data-testid="column-${zone}"]`);
+        if (!column) throw new Error(`Missing ${zone} column`);
+        return column;
+      });
+      return ['left', 'middle'].flatMap((zone, i) => {
+        const line = document.querySelector(`[data-zone="${zone}"] + [role="separator"] > span`);
+        if (!line) throw new Error(`Missing ${zone} divider line`);
+        return [columns[i], columns[i + 1]].map((column) => {
+          if (!column) throw new Error('Missing divider neighbour');
+          const backgrounds: string[] = [];
+          for (let el: Element | null = column; el; el = el.parentElement)
+            backgrounds.unshift(getComputedStyle(el).backgroundColor);
+          ctx.clearRect(0, 0, 1, 1);
+          for (const background of backgrounds) {
+            ctx.fillStyle = background;
+            ctx.fillRect(0, 0, 1, 1);
+          }
+          if (ctx.getImageData(0, 0, 1, 1).data[3] !== 255)
+            throw new Error('Unresolved native column background');
+          const neighbour = pixel();
+          ctx.fillStyle = getComputedStyle(line).backgroundColor;
+          ctx.fillRect(0, 0, 1, 1);
+          return {
+            divider: zone,
+            neighbour: column.getAttribute('data-testid'),
+            ground: neighbour,
+            line: pixel(),
+          };
+        });
+      });
+    });
+    expect(pairs).toHaveLength(4);
+    for (const pair of pairs)
+      expect(
+        contrastRatio(pair.line, pair.ground),
+        `${pair.divider} divider on ${pair.neighbour ?? ''}`,
+      ).toBeGreaterThanOrEqual(3);
+  } finally {
+    await app.close();
+  }
 });
 
 /*

@@ -271,7 +271,7 @@ export function MakeSlideDialog({
                     onDragEnd={() => {
                       dragging.current = null;
                     }}
-                    className="shrink-0 cursor-grab rounded border border-line bg-black"
+                    className="shrink-0 cursor-grab rounded-sm border border-line bg-black"
                   >
                     <PartPreview doc={base.doc} slideId={picked.slideId} part={picked.part} />
                   </button>

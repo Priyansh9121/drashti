@@ -122,7 +122,7 @@ function Press({
       label={label}
       kbd={kbd}
       size="sm"
-      variant={on ? 'secondary' : 'ghost'}
+      variant="ghost"
       aria-pressed={on}
       disabled={disabled}
       data-testid={testId}

@@ -34,8 +34,9 @@ const TOOLS: readonly { testId: string; name: string; dialog: string; section: L
     dialog: 'video-input-dialog',
     section: 'video-inputs',
   },
-  // Picture in Picture's panel (alpha.27, pipux10): its dialog is the panel's More choices….
-  { testId: 'pip-open', name: 'More choices…', dialog: 'pip-dialog', section: 'picture-in-picture' },
+  // No Picture in Picture: the top bar's alone in Pro Mode since the owner's look of 11 Dec 2026 ~18:27 ("remove picture
+  // in picture from right side. only keep on top."), its panel and More choices… gone with its tool (Tools › Picture in
+  // Picture… still opens its window, below).
   { testId: 'qr-code-open', name: 'QR code…', dialog: 'qr-dialog', section: 'qr-code' },
 ];
 
@@ -117,15 +118,20 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   await sheet.getByTestId('library-tab-media').click();
   await expect(rowOf.getByRole('button')).toHaveText(['Import…', 'New…']);
   for (const tool of TOOLS) await expect(win.getByTestId(tool.testId)).toHaveCount(0);
+  await expect(win.getByTestId('pip-open')).toHaveCount(0);
   await closeLibrary(win);
 
   // Each setup tool in its own section under LIVE (alpha.22; More tools' from alpha.20), after Lower Thirds and before
   // the MIDI controller: folded at the start, then opened, its line and its button, which opens its window.
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
   await expect(win.getByTestId('more-tools')).toHaveCount(0);
+  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it).
   const order = await win.evaluate(
     (ids) =>
-      ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null),
+      ids.map((id) => {
+        const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        return box ? Math.round(box.top) * 10_000 + Math.round(box.left) : null;
+      }),
     ['tool-rail-lower-thirds', ...TOOLS.map((t) => `tool-rail-${t.section}`), 'tool-rail-midi'],
   );
   expect(order, 'every section there').not.toContain(null);
@@ -139,15 +145,22 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await expect(win.getByTestId(`tool-rail-${tool.section}`)).toHaveAttribute('aria-expanded', 'false');
     await expect(section.getByTestId(tool.testId)).toHaveCount(0);
     await openSection(win, tool.section);
-    await expect(section.getByTestId(tool.testId)).toHaveText(tool.name);
     const line = section.getByTestId(`${tool.testId}-line`);
     await expect(line).toBeVisible();
-    expect((await line.innerText()).trim().length, `${tool.name}: its line`).toBeGreaterThan(20);
+    const said = (await line.innerText()).trim();
+    expect(said.length, `${tool.name}: its line`).toBeGreaterThan(20);
+    // One card, the whole of it the button (alpha.28, ui29 audit TL7): named by its name alone, its words its name and
+    // then its line.
+    await expect(section.getByTestId(tool.testId)).toHaveAccessibleName(tool.name);
+    await expect(section.getByTestId(tool.testId)).toHaveText(`${tool.name}${said}`);
     await section.getByTestId(tool.testId).click();
     await opensAndShuts(win, tool.dialog);
     await expectNoSeriousA11yIssues(win, `${tool.name}'s selected section`, '[data-testid="live-rest"]');
   }
   await expectNoSeriousA11yIssues(win, 'the setup tools’ sections, open', '[data-testid="live-rest"]');
+  // Picture in Picture only on top: no tool, no section, no More choices….
+  await expect(win.getByTestId('tool-rail-picture-in-picture')).toHaveCount(0);
+  await expect(live.getByTestId('section-picture-in-picture')).toHaveCount(0);
 
   // The Tools menu, after View and before Window (Mac and Windows): the setup tools, then Lower Thirds, MIDI and OSC,
   // then Ready? (out of the top bar since alpha.27, the owner's review of 8 Dec, item 10; Pro Mode's, as it was).
@@ -173,10 +186,20 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await chooseMenuItem(app, item);
     await opensAndShuts(win, dialog);
   }
-  // Picture in Picture opens its panel beside LIVE, no dialog (alpha.27, pipux10: the lead's answer 3).
+  // Picture in Picture opens its own window (alpha.28 P8; its panel beside LIVE in alpha.27, pipux10), no panel and
+  // no dialog in this one.
+  const isPip = (p: Page) => p.url().includes('pip.html');
   await chooseMenuItem(app, 'tools-picture-in-picture');
-  await expect(live.getByTestId('pip-panel')).toBeVisible();
+  const pipWindow = await windowShowing(app, isPip, 'the Picture in Picture window');
+  await expect(pipWindow.getByRole('main', { name: 'Picture in Picture window' })).toBeVisible();
+  await expect(live.getByTestId('pip-panel')).toHaveCount(0);
   await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => app.windows().some(isPip)).toBe(false);
   await chooseMenuItem(app, 'tools-lower-thirds-studio');
   const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
   const studio = await windowShowing(app, isStudio, 'the Lower Thirds studio');
@@ -194,5 +217,6 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   await expect.poll(async () => (await menus(app)).bar.includes('Tools')).toBe(false);
   for (const tool of TOOLS) await expect(win.getByTestId(tool.testId)).toHaveCount(0);
+  await expect(win.getByTestId('pip-open')).toHaveCount(0);
   await app.close();
 });

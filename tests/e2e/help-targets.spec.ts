@@ -5,7 +5,7 @@ import { settledRead } from './help';
 import { chooseMenuItem, closeLibrary, holdStill, launchApp, operatorPage, operatorReady } from './helpers';
 import { openPanel } from './sabha-flow';
 import { CI_WINDOW } from './window-size';
-import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * Every "What is this?" a target of at least 24 × 24 px (WCAG 2.5.8, the redesign's rule; qtargets, alpha.24): the top
@@ -199,7 +199,7 @@ for (const { mode, phones } of [
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
-      const toolPage = await selectLiveTool(win, tool.id);
+      await selectLiveTool(win, tool.id);
       if (mode === 'pro') {
         await closeLibrary(win);
         const close = win.getByTestId('sabha-flow-close');
@@ -227,10 +227,7 @@ for (const { mode, phones } of [
         expect(
           atRest.live.map((entry) => entry.split(':')[0]),
           `${where}: exact live block and selected root/header`,
-        ).toEqual([
-          'the LIVE block',
-          ...(opensToolWindow(tool.id) ? [] : [tool.name, `${tool.name}'s heading`]),
-        ]);
+        ).toEqual(['the LIVE block', tool.name, `${tool.name}'s heading`]);
         await help.dispatchEvent('click');
         await expect(help).toHaveAttribute('aria-pressed', 'true');
         const on = await layout(win);
@@ -272,7 +269,7 @@ for (const { mode, phones } of [
                 'controls',
                 'nextback',
                 'live',
-                ...(opensToolWindow(tool.id) ? [] : [tool.help]),
+                tool.help,
                 ...(size.width >= 1280 ? ['statusbar'] : []),
               ]
                 .map((id) => `what-is-this-${id}`)
@@ -288,14 +285,6 @@ for (const { mode, phones } of [
             .map((ask) => `${ask.name}: ${ask.width.toFixed(1)} × ${ask.height.toFixed(1)}`),
           `${where}: every ? at least 24 × 24 px`,
         ).toEqual([]);
-        if (toolPage !== win) {
-          const ownHelp = toolPage.getByTestId('help-toggle');
-          if ((await ownHelp.getAttribute('aria-pressed')) !== 'true') await ownHelp.click();
-          const ownAsks = await asksInSight(toolPage);
-          expect(ownAsks.map((ask) => ask.id)).toEqual([`what-is-this-${tool.help}`]);
-          expect(ownAsks.filter((ask) => ask.width < 24 || ask.height < 24)).toEqual([]);
-          expect(await asksOverOthers(toolPage), 'native tool Help targets remain uncovered').toEqual([]);
-        }
         expect(await asksOverOthers(win), `${where}: a ? over another target`).toEqual([]);
         expect(await topBarPastTheEdge(win), `${where}: the top bar fits with Help on`).toEqual([]);
         // The flow's Help belongs to its open space (flowspace27), never a closed-space heading. Keep an exact

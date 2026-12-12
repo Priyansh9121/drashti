@@ -17,6 +17,7 @@ import {
 } from '../../../shared/screens';
 import { SWITCH_NAMES, switchFor } from '../../../shared/screen-switches';
 import { screenLabels } from '../../../shared/screen-labels';
+import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
@@ -49,13 +50,13 @@ import { WidePicture } from './WidePicture';
 // The words are a phone's too (Session 54, the phone as a full Drashti).
 const stateText = SCREEN_STATE_WORDS;
 const stateTone: Record<ScreenState, string> = {
-  showing: 'border-success/60 bg-success-bg text-success-fg',
-  'missing-display': 'border-warning/60 bg-warning-bg text-warning-fg',
+  showing: 'border-success bg-success-bg text-success-fg',
+  'missing-display': 'border-warning bg-warning-bg text-warning-fg',
   unassigned: 'border-line-strong bg-panel-2 text-muted',
   disabled: 'border-line-strong bg-panel-2 text-muted',
   'switched-off': 'border-line-strong bg-panel-2 text-muted',
-  'node-offline': 'border-warning/60 bg-warning-bg text-warning-fg',
-  stopped: 'border-danger/60 bg-danger-bg text-danger-fg',
+  'node-offline': 'border-warning bg-warning-bg text-warning-fg',
+  stopped: 'border-danger bg-danger-bg text-danger-fg',
 };
 
 const bridge = () => window.drashti.screens;
@@ -343,11 +344,7 @@ function GroupCard({
   const [widening, setWidening] = useState(false);
   const canWiden = group.role === 'audience' && group.screens.length >= 2 && group.screens.length <= 4;
   return (
-    <section
-      id={`screen-group-${group.id}`}
-      className="space-y-2 rounded-xl border border-line bg-panel-2 p-3 shadow-card"
-      data-testid="screen-group"
-    >
+    <section id={`screen-group-${group.id}`} {...insetCard('space-y-2')} data-testid="screen-group">
       <div className="flex flex-wrap items-center gap-2">
         <TextInput
           aria-label="Group name"
@@ -582,8 +579,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
         </form>
         {snapshot?.groups.every((g) => g.role === 'stream') && (
           <EmptyState icon={Monitor} title="No screen groups yet" compact>
-            A display plugged in sets itself, or give a display its job above. For a group of its own, add it
-            (for example Main Hall), then press “Use this display” next to each display that feeds it.
+            A group shows one picture on several displays, for example Main Hall. Add one above.
           </EmptyState>
         )}
         {/* The stream's group is YouTube's card, above. */}

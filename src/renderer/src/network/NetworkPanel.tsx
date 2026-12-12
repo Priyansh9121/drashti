@@ -6,6 +6,7 @@ import {
   type DeviceInfo,
   type DeviceKind,
   type NetworkStatus,
+  type SecureAddressView,
 } from '../../../shared/network';
 import { DialogAsk } from '../help/WhatIsThis';
 import { Badge } from '../ui/Badge';
@@ -55,6 +56,14 @@ const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 /** Phones reach Drashti over plain HTTP (security NET-1, disclosed in docs/admin-guide.md and the manual). */
 const NOT_ENCRYPTED =
   'Phones connect without encryption. Pair them only on a Wi-Fi that visitors do not join.';
+/** alpha.28: with the secure address on, what still goes without encryption (the Chat QR's, the move period's). */
+export const SECURE_ON =
+  'Remote and Stage phones paired now connect securely. Chat QR phones, and phones paired before alpha.28, connect without encryption: keep them on a Wi-Fi that visitors do not join.';
+
+/** This computer moved to another network while Phones listened (alpha.28): codes shown before name its old address. */
+export const MOVED = 'This computer moved to another network: scan the new code.';
+/** Its address is an iPhone's Personal Hotspot's (172.20.10.x): a phone on another Wi-Fi cannot reach it. */
+export const HOTSPOT = 'This computer is on a phone’s hotspot: phones must join that same hotspot.';
 
 /** A kind's help after "device:", its first letter small (Pro Mode, PowerPoint and PDF keep their capitals). */
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
@@ -63,6 +72,16 @@ export function OnOff({ status }: { status: NetworkStatus }) {
   const [port, setPort] = useState(String(status.port));
   const notEncryptedId = useId();
   const listening = status.state === 'listening';
+  // alpha.28: while a Remote or Stage pairing will be secure (its address opens at the first one), the secure lines
+  // are there from the moment Phones listens: nothing above a new pairing code grows as the address opens (the
+  // browser's scroll anchoring would then move the code from where Phones brought it).
+  const secureState = status.secure?.state;
+  const secureLines =
+    listening && (secureState === 'waiting' || secureState === 'starting' || secureState === 'on');
+  const firstHost = /^https?:\/\/([^/:]+)/u.exec(status.addresses[0] ?? '')?.[1];
+  const secureAddress =
+    status.secure?.address ??
+    (secureLines && status.secure && firstHost ? `https://${firstHost}:${String(status.secure.port)}` : null);
   return (
     <section className="space-y-3">
       <Toggle
@@ -80,7 +99,11 @@ export function OnOff({ status }: { status: NetworkStatus }) {
           <div className="space-y-1">
             <p className="text-fg">On. On a phone connected to this computer’s Wi-Fi, open:</p>
             <ul className="space-y-0.5" data-testid="network-addresses">
-              {[...status.addresses, ...(status.localName ? [status.localName] : [])].map((a) => (
+              {[
+                ...(secureAddress ? [secureAddress] : []),
+                ...status.addresses,
+                ...(status.localName ? [status.localName] : []),
+              ].map((a) => (
                 <li key={a} className="font-mono text-sm text-fg select-all">
                   {a}
                 </li>
@@ -89,6 +112,13 @@ export function OnOff({ status }: { status: NetworkStatus }) {
                 <li className="text-warning-fg">This computer is not on a network now.</li>
               )}
             </ul>
+            {/* Which network this computer is on now (alpha.28, the owner's 11 Dec "says unreachable"): it follows a
+                move while Phones listens, and the codes below are drawn again at the new address. */}
+            {status.here?.address && (
+              <p className="text-fg" data-testid="network-here">
+                {`This computer is at ${status.here.address} now.`}
+              </p>
+            )}
             {status.localName && (
               <p className="text-xs text-faint">
                 The name ending “.local” keeps working if the number changes, but not every phone knows it.
@@ -98,11 +128,27 @@ export function OnOff({ status }: { status: NetworkStatus }) {
         )}
       </div>
       {status.state === 'failed' && status.message && <Notice tone="warning">{status.message}</Notice>}
+      {listening && status.here?.moved && (
+        <Notice tone="warning" data-testid="network-moved">
+          {MOVED}
+        </Notice>
+      )}
+      {listening && status.here?.hotspot && (
+        <Notice tone="info" role="status" data-testid="network-hotspot">
+          {HOTSPOT}
+        </Notice>
+      )}
       {/* Security NET-1 (alpha.27, option D; the words are the owner's to confirm): always there, on or
           off, and said with the switch. Not a live region: the state line above is the one that changes. */}
       <Notice tone="info" role="none" data-testid="network-not-encrypted">
-        <span id={notEncryptedId}>{NOT_ENCRYPTED}</span>
+        <span id={notEncryptedId}>{secureLines ? SECURE_ON : NOT_ENCRYPTED}</span>
       </Notice>
+      {listening && (status.secure?.state === 'unavailable' || status.secure?.state === 'failed') && (
+        <Notice tone="warning" data-testid="network-secure-problem">
+          {status.secure.message ??
+            'Drashti’s secure address is not open: Remote and Stage phones pair on the plain address.'}
+        </Notice>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -130,10 +176,40 @@ export function OnOff({ status }: { status: NetworkStatus }) {
   );
 }
 
+/**
+ * alpha.28: under a secure pairing QR, closed to one line (a phone needs it once). Open, the trust guide's QR, before
+ * the pairing QR, and the code to compare in the phone's settings. The guide is on the plain address and never holds
+ * a pairing code. Its QR has its own test id, so the pairing QR stays the offer's one "qr-code".
+ */
+function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: string }) {
+  return (
+    <details className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
+      <summary className="cursor-pointer font-medium text-fg">First time on this phone?</summary>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <QrCode text={trustUrl} label="QR code for Drashti’s trust guide" testId="trust-qr-code" />
+        <div className="min-w-0 space-y-1">
+          <p className="text-muted">
+            Scan this first: it shows how to get Drashti’s certificate and trust it. Then scan the pairing QR
+            code.
+          </p>
+          <p className="text-muted">
+            In the phone’s settings, “{secure.authority ?? 'Drashti phones'}” must have a SHA-256 fingerprint
+            starting:
+          </p>
+          <p className="font-mono break-all text-fg select-all" data-testid="secure-fingerprint">
+            {secure.fingerprint}
+          </p>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 function Pairing({ status }: { status: NetworkStatus }) {
   const now = useNow(1000);
   const [name, setName] = useState('');
   const offer = status.pairing;
+  const secure = status.secure;
   // A new code comes into view whole, under step 1's Wi-Fi QR too, by the least scroll, at once (never smoothly, so
   // reduced motion is kept), and in the same frame as it shows; one already whole is left where it is, and the
   // keyboard stays where it was (alpha.27). Only a code that comes while Phones is open: one already standing as it
@@ -181,6 +257,9 @@ function Pairing({ status }: { status: NetworkStatus }) {
             </Button>
           </div>
         </div>
+        {secure?.state === 'on' && secure.trustUrl && offer.url.startsWith('https:') && (
+          <FirstTime secure={secure} trustUrl={secure.trustUrl} />
+        )}
       </section>
     );
   }

@@ -59,7 +59,9 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
       expect(layer).toMatch(/overflow-hidden rounded-lg"><span class="block h-full w-1 bg-black\/60"/u);
       expect(layer).toMatch(/rounded-full[^"]*"><span class="block h-full w-1 bg-success"/u);
       // The sheet's shadow where its box is not: the box just above a clip, its shadow's tail inside it.
-      expect(layer).toMatch(/overflow-hidden"><span class="absolute -top-10 [^"]*shadow-overlay"/u);
+      expect(layer).toMatch(
+        /overflow-hidden"><span class="absolute -top-14 left-2 block h-14 w-14 [^"]*shadow-overlay"/u,
+      );
     }
     expect(withIcons).toContain('<svg');
     expect(withIcons).toContain('animate-spin');
@@ -83,6 +85,21 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
     );
     const [withIcons = '', plain = ''] = layers(markup());
     expect(withIcons + plain).not.toContain('width="320"');
+  });
+
+  it('draws the sheet’s shadow tail whole: its box just above the clip, wider and taller than twice the spread', () => {
+    // A blurred shadow is drawn with its own box cut out; only where the box is outside the tile's clip is it drawn with
+    // no clip (the panel's sheet is as tall as the window: the tail below it). The overlay's spread is -18 px less the
+    // Layouts' grown corners (Ek's 4: -22), and a box no more than twice that has no shadow at all (stream-panel-warm
+    // .spec.ts :107, GA28: "AnalyticBlurRenderStep + SolidColor SrcOver" new as the panel opened).
+    for (const layer of layers(markup())) {
+      const [, top = '0', h = '0', w = '0'] =
+        /overflow-hidden"><span class="absolute -top-(\d+) [^"]*\bh-(\d+) w-(\d+) [^"]*shadow-overlay"/u.exec(
+          layer,
+        ) ?? [];
+      expect(top, 'the box just above the clip').toBe(h);
+      for (const side of [h, w]) expect(Number(side) * 4).toBeGreaterThan(2 * 22);
+    }
   });
 
   it('starts on a whole device pixel', () => {
@@ -220,10 +237,19 @@ describe('structural warm-up draws native operator pixels instead of scaled slid
   });
 });
 
-it('warms the empty playlist’s native dashed rounded border and compact lamp before its first selection', () => {
+// Its icon, as "This playlist is empty" draws it (ListPlus, 20 px, 1.5 stroke): no lamp there since 11 Dec 2026 (the
+// owner, of the diya above "Nothing chosen yet" and in the empty places: "Both of those"); until then the compact lamp
+// (viewBox 240 470 544 410) with its wisp.
+it('warms the empty playlist’s native dashed rounded border and its icon, no lamp, before its first selection', () => {
   const html = renderToStaticMarkup(createElement(StructuralWarmUp));
   expect(html).toContain('border-dashed');
-  expect(html).toContain('viewBox="240 470 544 410"');
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, was the icon straight inside the dashed edge, placed by its own classes): the
+  // icon on the empty places' tile, as every empty place draws it now, the tile placed, the icon with no class of its own.
+  expect(html).toMatch(
+    /border-dashed[^"]*"><span aria-hidden="true" data-empty-tile="" class="[^"]*\bempty-tile\b[^"]*"><svg [^>]*width="20" height="20"[^>]*stroke-width="1\.5"[^>]*class="lucide lucide-list-plus"/,
+  );
+  expect(html).not.toContain('viewBox="240 470 544 410"');
+  expect(html).not.toContain('lamp-wisp');
 });
 
 it('warms the Library’s editable native search decoration without making it reachable', () => {

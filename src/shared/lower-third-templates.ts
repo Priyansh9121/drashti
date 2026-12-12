@@ -1,5 +1,7 @@
 import { type AnimationSpeed, animationById, DEFAULT_ANIMATION } from './lower-third-animations';
+import type { LowerThirdTier } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, isDesignMotion } from './lower-third-design-motions';
+import { ALPHA28_DESIGNS } from './lower-third-designs-28';
 import { LOWER_THIRD_DESIGNS } from './lower-third-designs';
 import { MORE_LOWER_THIRD_DESIGNS, type MoreDesign } from './lower-third-designs-more';
 import { isOffered, OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
@@ -21,10 +23,12 @@ export interface LowerThirdTemplate {
   kind: 'slide' | 'wipe' | 'reveal' | 'pop' | 'letters';
   feel: 'quick' | 'elegant' | 'bold' | 'calm';
   speed: AnimationSpeed;
+  /** The gallery's tier (alpha.28): every template before alpha.28 is Standard. */
+  tier: LowerThirdTier;
   input: LowerThirdInput;
 }
 
-interface TemplateMaking extends Omit<LowerThirdTemplate, 'input' | 'speed'> {
+interface TemplateMaking extends Omit<LowerThirdTemplate, 'input' | 'speed' | 'tier'> {
   lines: [string, string, string];
   look: Partial<LowerThirdLook> & Pick<LowerThirdLook, 'style'>;
   animation: string;
@@ -201,6 +205,7 @@ const STUDIO_TEMPLATES: readonly LowerThirdTemplate[] = MAKINGS.map((m) => {
     kind: animation === m.animation ? m.kind : 'slide',
     feel: m.feel,
     speed: animationById(animation).speed,
+    tier: 'standard',
     input: { lines: [...m.lines], look, where: 'both', animation, ...out },
   };
 });
@@ -226,6 +231,7 @@ const MORE_TEMPLATES: readonly LowerThirdTemplate[] = MORE_LOWER_THIRD_DESIGNS.f
       kind: move?.kind ?? d.kind ?? 'slide',
       feel: d.feel,
       speed: animationById(d.animation).speed,
+      tier: 'standard',
       input: {
         lines: [...(d.lines ?? ['Placeholder name', 'Placeholder role', ''])],
         look: { ...DEFAULT_LOWER_THIRD_LOOK, ...d.look },
@@ -248,6 +254,7 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
       kind,
       feel,
       speed,
+      tier: 'standard',
       input: {
         lines: ['Placeholder name', 'Placeholder role', ''],
         look: { ...DEFAULT_LOWER_THIRD_LOOK, ...look, style: styleOr(look.style) },
@@ -257,7 +264,29 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
     };
   }),
   ...MORE_TEMPLATES,
+  // alpha.28's, in their tiers: each offered only while its style and moving background are.
+  ...ALPHA28_DESIGNS.filter(
+    (d) => OFFERED_STYLES.includes(d.look.style) && OFFERED_MOTIONS.includes(d.look.motion ?? 'none'),
+  ).map((d): LowerThirdTemplate => ({
+    id: d.id,
+    name: d.name,
+    direction: d.direction,
+    kind: d.kind,
+    feel: d.feel,
+    speed: 'steady',
+    tier: d.tier,
+    input: {
+      lines: [...(d.lines ?? ['Placeholder name', 'Placeholder role', ''])],
+      look: { ...DEFAULT_LOWER_THIRD_LOOK, ...d.look },
+      where: 'both',
+      animation: d.animation,
+    },
+  })),
 ];
+
+/** The gallery's templates of one tier (alpha.28), in the gallery's order. */
+export const templatesOfTier = (tier: LowerThirdTier): LowerThirdTemplate[] =>
+  LOWER_THIRD_TEMPLATES.filter((t) => t.tier === tier);
 
 const BEST_IDS = [
   'name-title',

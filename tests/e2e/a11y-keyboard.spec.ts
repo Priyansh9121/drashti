@@ -1,4 +1,3 @@
-import { toolWindow } from './tool-window';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -14,7 +13,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow, WELCOME } from './placeholder-show';
-import { EXPECTED_LIVE_TOOLS } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, messagesArrived } from './live-tools';
 
 /*
  * Accessibility by keyboard (Session 15, WCAG 2.2 AA): a whole sabha run by
@@ -395,17 +394,17 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   }
   await expect(win.getByTestId('tool-rail-messages')).toBeFocused();
   await win.keyboard.press('Enter');
-  await expect
-    .poll(() => app.windows().filter((page) => page.url().includes('tools.html?tool=messages')).length)
-    .toBe(1);
-  const messages = toolWindow(app, 'messages');
-  await expect(messages.getByRole('main', { name: 'Messages window' })).toBeVisible();
-  await tabTo(messages, (f) => f.tag === 'input' && f.name === 'plate');
-  await messages.keyboard.type('KB 123');
-  await messages.keyboard.press('Enter');
+  // On the side, as Lower Thirds is (alpha.28, P11).
+  await expect(win.getByTestId('group-messages-toggle')).toHaveAttribute('aria-expanded', 'true');
+  // Its insides come lazily as it opens (perf2's 84bebbaa5), about 0.4 s after the Enter here. Tab passed its
+  // "Loading the messages…" at once and came back round to it every 58 presses, four times in the 200 (about 0.6 s):
+  // insides later than the fourth, and the walk ran out (a28-fix-a11y340, 12 Dec 2026). It starts once they have come.
+  await messagesArrived(win.getByTestId('messages'));
+  await tabTo(win, (f) => f.tag === 'input' && f.region === 'Live' && f.name === 'plate');
+  await win.keyboard.type('KB 123');
+  await win.keyboard.press('Enter');
   await expect(output.locator('[data-layer="messages"]')).toContainText('Car KB 123 please move');
-  await messages.keyboard.press('Tab');
-  await win.bringToFront();
+  await win.keyboard.press('Tab');
   await win.keyboard.press('F6');
   await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
 
@@ -418,19 +417,14 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   }
   await expect(win.getByTestId('tool-rail-timers')).toBeFocused();
   await win.keyboard.press('Enter');
-  await expect
-    .poll(() => app.windows().filter((page) => page.url().includes('tools.html?tool=timers')).length)
-    .toBe(1);
-  const timers = toolWindow(app, 'timers');
-  await expect(timers.getByRole('main', { name: 'Timers window' })).toBeVisible();
-  await tabTo(timers, (f) => f.tag === 'button' && /^Start\b/u.test(f.name));
-  await timers.keyboard.press('Enter');
+  await expect(win.getByTestId('group-timers-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await tabTo(win, (f) => f.region === 'Live' && f.tag === 'button' && /^Start\b/u.test(f.name));
+  await win.keyboard.press('Enter');
   await expect
     .poll(async () => (await engine(win)).state.timers.some((t) => t.startedAt !== null))
     .toBe(true);
 
   // Clear all, and Put it back from the operator keyboard.
-  await win.bringToFront();
   await win.keyboard.press('F1');
   await expect(output.locator('[data-layer]')).toHaveCount(0);
   await tabTo(win, (f) => f.testid === 'put-back');
@@ -475,8 +469,9 @@ test('Simple Mode: every button by Tab, in order, its focus seen; Enter on them 
   const at = (find: (f: Focus) => boolean) => stops.findIndex(find);
   const addFiles = at((s) => s.testid === 'playlist-add-files');
   const item = at((s) => s.name.includes(WELCOME));
-  const back = at((s) => /^Back\b/u.test(s.name));
-  const next = at((s) => /^Next\b/u.test(s.name));
+  // Back and Next by their own ids (their names are checked below, as a screen reader says them).
+  const back = at((s) => s.testid === 'show-back');
+  const next = at((s) => s.testid === 'show-next');
   const clear = at((s) => s.testid === 'simple-clear-all');
   const blackout = at((s) => s.testid === 'simple-blackout');
   expect([addFiles, item, back, next, clear, blackout].every((i) => i >= 0)).toBe(true);
@@ -485,9 +480,14 @@ test('Simple Mode: every button by Tab, in order, its focus seen; Enter on them 
   expect(back).toBeLessThan(next);
   expect(next).toBeLessThan(clear);
   expect(clear).toBeLessThan(blackout);
+  // What a screen reader says for them: each one's words, then its key as a word of its own (Chromium's own tree reads
+  // "Back ←" and "Next Space", 11 Dec 2026). Since alpha.28 UI P5 (the owner's Back | Next) Next's key is Space, a
+  // word, so it must never run on into "NextSpace". The stops' names above are their text run together, not this.
+  await expect(win.getByTestId('show-back')).toHaveAccessibleName('Back ←');
+  await expect(win.getByTestId('show-next')).toHaveAccessibleName('Next Space');
 
   // Next, by Tab and Enter: on into the kirtan.
-  await tabTo(win, (f) => /^Next\b/u.test(f.name));
+  await tabTo(win, (f) => f.testid === 'show-next');
   await win.keyboard.press('Enter');
   await expect(output.locator('[data-layer="slide"]')).toContainText('Placeholder chorus line');
   await tabTo(win, (f) => f.testid === 'simple-blackout');

@@ -109,10 +109,11 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(ipcChannelAllowed('tools', IPC.tools.open)).toBe(false);
     expect(ipcChannelAllowed('index', IPC.tools.open)).toBe(true);
     expect(ipcChannelAllowed('index', IPC.tools.command)).toBe(false);
-    expect(ipcChannelAllowed('tools', IPC.tools.pinMessage)).toBe(true);
-    expect(ipcChannelAllowed('index', IPC.tools.pinMessage)).toBe(false);
-    expect(ipcChannelAllowed('tools', IPC.tools.calendar)).toBe(true);
-    expect(ipcChannelAllowed('index', IPC.tools.calendar)).toBe(false);
+    // The small New/Edit window (alpha.28 P11) pins nothing and opens no calendar: those channels are gone, and no
+    // page may ask for them (alpha.28 security review, tools-page-methods.test.ts).
+    for (const page of ['tools', 'index'] as const)
+      for (const gone of ['tools:pin-message', 'tools:calendar'])
+        expect(ipcChannelAllowed(page, gone), `${page}: ${gone}`).toBe(false);
     for (const channel of [
       IPC.engine.command,
       IPC.media.remove,
@@ -121,6 +122,83 @@ describe('alpha.24 explicit window/channel policy', () => {
       IPC.playlists.addItems,
       IPC.quickBar.set,
       IPC.access.quit,
+    ])
+      expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
+  });
+
+  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media and the remembered place, and (the P10 join) reading and choosing a layout and asking for the editor; nothing else', () => {
+    for (const channel of [
+      IPC.pip.layouts,
+      IPC.pip.chooseLayout,
+      IPC.pip.openLayoutEditor,
+      IPC.tools.command,
+      IPC.engine.subscribe,
+      IPC.engine.snapshot,
+      IPC.videoInputs.list,
+      IPC.library.listMedia,
+      IPC.pip.place,
+      IPC.app.renderError,
+      IPC.appearance.now,
+    ])
+      expect(ipcChannelAllowed('pip', channel), channel).toBe(true);
+    for (const channel of [
+      IPC.tools.open,
+      IPC.tools.close,
+      // Gone with the small New/Edit window (alpha.28 security review, U2): no page's channel now.
+      'tools:pin-message',
+      'tools:calendar',
+      IPC.pip.savePlace,
+      // Making, changing and deleting a layout stay the operator window's editor's.
+      IPC.pip.saveLayout,
+      IPC.pip.removeLayout,
+      IPC.engine.command,
+      IPC.videoInputs.add,
+      IPC.videoInputs.update,
+      IPC.videoInputs.remove,
+      IPC.videoInputs.choose,
+      IPC.videoInputs.askAccess,
+      IPC.videoInputs.openSettings,
+      IPC.messages.list,
+      IPC.messages.create,
+      IPC.timers.create,
+      IPC.quickBar.view,
+      IPC.media.remove,
+      IPC.library.importPaths,
+      IPC.app.setMode,
+      IPC.app.getInfo,
+      IPC.manual.read,
+      IPC.stream.goLive,
+      IPC.access.quit,
+    ])
+      expect(ipcChannelAllowed('pip', channel), channel).toBe(false);
+    // Its bridge is its own groups, method by method: no Messages, Timers or quick bar of the Tools page.
+    expect([...PAGE_GROUPS.pip].sort()).toEqual(['app', 'engine', 'library', 'pip', 'tools', 'videoInputs']);
+    expect([...PAGE_METHODS.pip].sort()).toEqual(
+      [
+        'app.renderError',
+        'engine.onMessage',
+        'engine.snapshot',
+        'engine.subscribe',
+        'library.listMedia',
+        'library.onChanged',
+        'pip.chooseLayout',
+        'pip.layouts',
+        'pip.onLayoutsChanged',
+        'pip.openLayoutEditor',
+        'pip.place',
+        'tools.command',
+        'videoInputs.list',
+        'videoInputs.onChanged',
+      ].sort(),
+    );
+    // And the Tools page gains nothing of Picture in Picture's.
+    for (const channel of [
+      IPC.pip.place,
+      IPC.pip.layouts,
+      IPC.pip.chooseLayout,
+      IPC.pip.openLayoutEditor,
+      IPC.videoInputs.list,
+      IPC.library.listMedia,
     ])
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });

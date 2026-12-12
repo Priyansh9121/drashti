@@ -109,7 +109,7 @@ describe('choosing what to read', () => {
     // Nothing was chosen by any of them.
     expect(await t.words.read(null, null)).toEqual({
       ok: false,
-      message: 'Choose the pages to read first: Read Words from a Page….',
+      message: 'Choose the pages to read first: Read Words from a Page…',
     });
   });
 });

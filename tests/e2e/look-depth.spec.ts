@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { BLACK, WHITE } from '../../src/shared/appearance/appearances';
+import { brandGold } from '../../src/shared/appearance/brand';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -12,6 +13,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { saralSide } from './saral-sides';
 
 /*
  * Palette-preserving Depth: every appearance uses square-clipped inner rooms and a static under-content corner ring.
@@ -23,9 +25,50 @@ import {
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 const CLEAR = 'rgba(0, 0, 0, 0)';
+/** The status bar's top edge since alpha.28: the brand's gold hairline (brand.ts, at 50%), else the look's own line. */
+const goldLine = (a: Appearance) => {
+  const line = brandGold(a).line;
+  if (line.length === 7) return rgb(line);
+  const alpha = Math.round((parseInt(line.slice(7, 9), 16) / 255) * 100) / 100;
+  return `${rgb(line.slice(0, 7)).replace('rgb(', 'rgba(').replace(')', '')}, ${String(alpha)})`;
+};
+
+/**
+ * The header's bottom edge and the layer bar's top edge in Saral, the default Layout, since the alpha.28 UI pass: its
+ * warm lit line (--d-lit, P1's operator/layout-topbar.css), not the look's own line. Read on the joined head (b3-next),
+ * in each Follow base, exactly as appearance-decoration.spec.ts reads Black's and White's.
+ */
+const SARAL_LIT = new Map([
+  ['white', 'oklab(0.40975 0.0791449 0.0828824 / 0.6)'],
+  ['black', 'oklab(0.75005 0.0841047 0.145295 / 0.6)'],
+]);
+const saralLit = (a: Appearance) => {
+  const lit = SARAL_LIT.get(a.id);
+  if (lit === undefined) throw new Error(`no Saral lit line read for ${a.id}`);
+  return lit;
+};
 
 /** Read actual Chromium computed paints, including CSS color-mix serialization. */
 function channels(colour: string): [number, number, number, number] {
+  // Saral's side columns are a color-mix in oklab, which Chromium gives back as oklab(L a b): turned into sRGB by
+  // Oklab's own matrices and clipped to the screen's range, exactly as appearance-professional.spec.ts reads them.
+  const ok = /^oklab\(([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
+  if (ok) {
+    const [L, a, b] = [Number(ok[1]), Number(ok[2]), Number(ok[3])];
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const linear = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ];
+    const [r = 0, g = 0, bl = 0] = linear.map((v) => {
+      const c = Math.min(1, Math.max(0, v));
+      return (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255;
+    });
+    return [r, g, bl, ok[4] === undefined ? 1 : Number(ok[4])];
+  }
   const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
   if (srgb)
     return [
@@ -145,37 +188,52 @@ function drawnNow(win: Page) {
   });
 }
 
+/**
+ * The side columns in Depth as Saral, the default Layout, warms them (saralSide): re-pinned 12 Dec 2026 (alpha.28 UI P2,
+ * with P0's Layouts; was each its zone's panel-2 as it is).
+ */
+const sidesOf = async (win: Page, a: Appearance) => ({
+  left: await saralSide(win, a.zones.left['panel-2'], a.colours.next),
+  right: await saralSide(win, a.zones.right['panel-2'], a.colours.next),
+});
+
 /** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
-const depthOf = (a: Appearance, ground: string) => {
-  // No border gap: the square inner viewport's 4 px is Depth's only inset (the lead's ruling on run 46805865714).
-  const panel = (bg: string) => [
-    rgb(bg),
+const depthOf = (a: Appearance, ground: string, sides: { left: string; right: string }) => {
+  // alpha.28 UI (Direction A, ui29 R3): full-bleed square columns, no ring (::before content: none), no inset.
+  const panel = (colour: string) => [
+    colour,
     '0px',
     '0px',
     CLEAR,
     '0px',
     'padding-box',
-    '12px',
-    `${ground} 0px 0px 0px 12px`,
-    '-1',
+    '0px',
     'none',
-    '4px 4px 4px 4px',
+    'auto',
+    'auto',
+    '0px 0px 0px 0px',
     'clip clip',
   ];
   return {
     look: 'depth',
     ground,
-    header: [rgb(a.decoration.header), rgb(a.colours.line)],
-    bar: [rgb(a.zones.bar.panel), rgb(a.zones.bar.line)],
-    footer: [ground, CLEAR],
-    left: panel(a.zones.left['panel-2']),
-    middle: panel(a.zones.middle.panel),
-    right: panel(a.zones.right['panel-2']),
+    header: [rgb(a.decoration.header), saralLit(a)],
+    bar: [rgb(a.zones.bar.panel), saralLit(a)],
+    footer: [ground, goldLine(a)],
+    left: panel(sides.left),
+    middle: panel(rgb(a.zones.middle.panel)),
+    right: panel(sides.right),
     // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
     splitter: rgb(a.colours.field),
     // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
-    sections: ['0px 0px 8px 8px'],
-    playlistsAt: 4,
+    // Their edges are the LIVE picture's: px-3, with no inset to take off since alpha.28's full-bleed columns. Their
+    // corner is a row's (--radius-row, --radius-md): Saral's 10 px since the alpha.28 UI pass (styles/layouts.css; 8
+    // before), the Layout CI draws.
+    sections: ['0px 0px 10px 12px'],
+    // The playlists start 24 px in since alpha.28 (0 before): the left column's start, as wide as its divider's reach
+    // at its end, so what it holds runs evenly to both edges, 32 px from each at its default 316 (the owner, 11 Dec
+    // 2026: "the space on the left side is uneven"; kept in his A2, 12 Dec: "Yes, A2"). Layout.tsx leftColumnStart.
+    playlistsAt: 24,
     popDirect: true,
   };
 };
@@ -240,8 +298,9 @@ function newWaysToDraw(win: Page) {
 }
 
 /**
- * Back's and Oops's left edges and Next's right edge, each against the live picture's own (0: in line with it), the
- * next picture's middle against the picture's middle, and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
+ * Back's left edge and Next's right edge, each against the live picture's own (0: in line with it), the next picture's
+ * left edge against the picture's (on the line under Back and Next since alpha.28 UI P5, in Pro and Simple Mode), Oops
+ * on the LIVE word's line, that line's end at the picture's right edge (Oops, or the ? after it), and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
  * 202 in CI's 380 px live column), 4 px past the row under it on each side (lead 2's lookcheck); the row and Oops's
  * line reach the inner viewport's room back too, so they line up with the picture again, as in a flat look.
  */
@@ -258,14 +317,28 @@ function liveEdges(win: Page) {
         ? [picture.x, picture.width, picture.height].map((v) => Math.round(v * 10) / 10)
         : null,
       back: step(box('show-back')?.left, picture?.left),
-      oops: step(box('show-oops')?.left, picture?.left),
+      // Oops beside the LIVE word (alpha.28 UI P5): its line's last control (Oops, or the ? after it with Help on) ends at
+      // the picture's right edge, and Oops's middle is the LIVE word's middle (0 and 0).
+      oops: (() => {
+        const oops = box('show-oops');
+        const word = document
+          .querySelector('[data-testid="column-right"] #live-preview-title')
+          ?.getBoundingClientRect();
+        const ask = box('what-is-this-live');
+        if (!oops || !word || !picture) return null;
+        const end = Math.max(oops.right, ask?.right ?? -Infinity);
+        return [
+          step(picture.right, end),
+          Math.round((oops.top + oops.height / 2 - (word.top + word.height / 2)) * 10) / 10 || 0,
+        ];
+      })(),
       next: step(picture?.right, box('show-next')?.right),
-      // The next picture in the row's middle, between Back and Next: its middle against the picture's (alpha.27,
-      // the owner's review of 8 Dec, item 2; it ended at the picture's right edge, after Next, until then).
+      // The next picture first on the line under Back and Next: its left edge against the picture's (alpha.28 UI P5;
+      // in the row's middle, between Back and Next, from alpha.27, the owner's review of 8 Dec, item 2).
       nextUp: (() => {
         const up = box('next-up');
         if (!picture || !up) return null;
-        return Math.round(((up.left + up.right) / 2 - (picture.left + picture.right) / 2) * 10) / 10 || 0;
+        return Math.round((up.left - picture.left) * 10) / 10 || 0;
       })(),
       // Oops's icon and word in its middle, its see-through key's room given back before them (alpha.27, ui-live11:
       // 15 px left of its middle until then), to the whole pixel.
@@ -292,6 +365,17 @@ function liveEdges(win: Page) {
         step(box(`sound-level-${kind}`)?.left, picture?.left),
         step(picture?.right, box(`sound-mute-${kind}`)?.right),
       ]),
+      // Below 700 px tall the levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block"), Simple Mode's
+      // Record first in it: the row from the picture's left edge (Record's, else Audio's line) to its right (Video's
+      // switch), and Audio's line ending before Video's begins (px between them, more than nothing).
+      levelsRow: [
+        step(
+          (box('start-recording') ?? box('stop-recording') ?? box('sound-level-audio'))?.left,
+          picture?.left,
+        ),
+        step(picture?.right, box('sound-mute-video')?.right),
+      ],
+      levelsApart: step(box('sound-level-video')?.left, box('sound-mute-audio')?.right),
       tools: (() => {
         const sections = document.querySelectorAll(
           '[data-testid="column-right"] [data-testid="live-rest"] > div > *',
@@ -399,7 +483,9 @@ function overCorners(win: Page) {
             px(part.borderTopLeftRadius) > 0,
         );
       if (!ring) {
-        found.push(`${id}: missing generated rounded corner ring`);
+        // alpha.28 UI (Direction A): full-bleed square columns have no corner for anything to draw over (the ring's
+        // absence is pinned by drawnNow/depthOf); only a rounded column with no ring would be a fault.
+        if (px(st.borderTopLeftRadius) > 0) found.push(`${id}: rounded with no corner ring`);
         continue;
       }
       if (ring.pointerEvents !== 'none') {
@@ -492,8 +578,12 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     const pro = await drawnNow(win);
     expect(pro.ground, `${a.name}: native ground`).toBe(rgb(a.colours.ink));
-    if (a.id === 'white') expect(pro.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
-    expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground));
+    if (a.id === 'white')
+      expect(
+        pro.ground,
+        'White stays exactly its light cream (alpha.28, the owner: “this is tooo white”)',
+      ).toBe('rgb(243, 238, 227)');
+    expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground, await sidesOf(win, a)));
     // That style is each section's own: live-rest > div > * is every section under LIVE, with no box round them (the
     // review of s60-rows-ui2, M1: with one, the set above still matched, on one element; alpha.27 U6).
     expect(
@@ -537,7 +627,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     const expectedRing = channels(rgb(a.base === 'dark' ? a.colours['live-edge'] : '#d42a31'));
     for (const index of [0, 1, 2]) expect(paintedRing[index]).toBeCloseTo(expectedRing[index] ?? 0, 2);
     expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.45 : 75 / 255, 3);
-    expect(live.surface, `${a.name}: native right-column surface`).toBe(rgb(a.zones.right['panel-2']));
+    // The right column's surface is Saral's side (sidesOf: P2's layout-left.css, P0's mix), as depthOf's `right` above.
+    expect(live.surface, `${a.name}: native right-column surface`).toBe((await sidesOf(win, a)).right);
     const under = channels(live.surface).slice(0, 3);
     expect(
       computedRatio(composite(ring.colour, under), under),
@@ -555,14 +646,15 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     );
     expect(await newWaysToDraw(win), `${a.name}: in a show`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners in a show`).toEqual([]);
-    // Back, Oops and Next in line with the live picture's edges, the next picture in its middle.
+    // Back and Next in line with the live picture's edges, Oops at the end of the LIVE word's line, the next picture
+    // from the picture's left edge on Up next's line (alpha.28 UI P5).
     const edges = await liveEdges(win);
     expect(
       edges,
-      `${a.name}: Back, Oops and Next at the picture's edges, Next up in its middle`,
+      `${a.name}: Back, Oops and Next at the picture's edges, Next up from its left edge`,
     ).toMatchObject({
       back: 0,
-      oops: 0,
+      oops: [0, 0],
       oopsWords: 0,
       next: 0,
       nextUp: 0,
@@ -575,24 +667,25 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       sideways: 0,
     });
     pictures.push(edges.picture);
-    // At CI's short size the whole LIVE column scrolls: the rows must stay inside its room there too.
+    // At CI's short size the LIVE block is compact and stands (alpha.28, ui29 P4e; until then the whole column scrolled
+    // there): its rows at the picture's edges there too, the levels as one row across them, nothing scrolling sideways.
     await win.setViewportSize({ width: 1024, height: 645 });
     await expect
-      .poll(() => liveEdges(win), { message: `${a.name}: the scrolling LIVE column at 1024 × 645` })
+      .poll(() => liveEdges(win), { message: `${a.name}: the standing compact LIVE column at 1024 × 645` })
       .toMatchObject({
         back: 0,
-        oops: 0,
+        oops: [0, 0],
         oopsWords: 0,
         next: 0,
         nextUp: 0,
         liveWord: 0,
-        levels: [
-          [0, 0],
-          [0, 0],
-        ],
+        levelsRow: [0, 0],
         tools: [0, 0],
         sideways: 0,
       });
+    expect((await liveEdges(win)).levelsApart, `${a.name}: Audio's line ends before Video's`).toBeGreaterThan(
+      0,
+    );
     expect(await overCorners(win), `${a.name}: the columns' corners at 1024 × 645`).toEqual([]);
     await win.setViewportSize({ width: 1280, height: 720 });
     await win.evaluate(() =>
@@ -608,7 +701,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   const simple = await drawnNow(win);
   expect(simple.ground, 'Simple Mode: native ground').toBe(rgb(BLACK.colours.ink));
   expect(simple.popDirect, 'Simple Mode: popup remains the direct last child').toBe(true);
-  const black = depthOf(BLACK, simple.ground);
+  const black = depthOf(BLACK, simple.ground, await sidesOf(win, BLACK));
   expect(simple, 'Simple Mode').toMatchObject({
     look: 'depth',
     header: black.header,
@@ -621,10 +714,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   });
   expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
-  // Simple Mode's Back and Next in line with its live picture, the next picture in its middle (it has no Oops).
+  // Simple Mode's Back and Next in line with its live picture, the next picture from its left edge (it has no Oops).
   expect(
     await liveEdges(win),
-    "Simple Mode: Back and Next at the picture's edges, Next up in its middle",
+    "Simple Mode: Back and Next at the picture's edges, Next up from its left edge",
   ).toMatchObject({
     back: 0,
     oops: null,
@@ -649,7 +742,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       const room = el.querySelector(':scope > [data-depth-column-content]');
       return [getComputedStyle(el).borderLeftWidth, room ? getComputedStyle(room).marginLeft : null];
     });
-  expect(await inset(), 'Depth: no border gap, a 4 px inner viewport').toEqual(['0px', '4px']);
+  // alpha.28 UI (Direction A): full-bleed columns, no border gap and no inset.
+  expect(await inset(), 'Depth: no border gap, no inner inset').toEqual(['0px', '0px']);
   await win.emulateMedia({ forcedColors: 'active' });
   await expect.poll(inset).toEqual(['0px', '0px']);
   await win.emulateMedia({ forcedColors: 'none' });
@@ -659,15 +753,17 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
   const named = await drawnNow(win);
   expect(named.ground, 'named Black: native ground').toBe(rgb(BLACK.colours.ink));
-  expect(named, 'named Black: native palette and full Depth structure').toEqual(depthOf(BLACK, named.ground));
+  expect(named, 'named Black: native palette and full Depth structure').toEqual(
+    depthOf(BLACK, named.ground, await sidesOf(win, BLACK)),
+  );
   expect(await overCorners(win), 'named Black: protected corners').toEqual([]);
   const namedEdges = await liveEdges(win);
   expect(
     namedEdges,
-    'named Black: Back, Oops and Next retain the picture edges, Next up its middle',
+    'named Black: Back, Oops and Next retain the picture edges, Next up from its left edge',
   ).toMatchObject({
     back: 0,
-    oops: 0,
+    oops: [0, 0],
     oopsWords: 0,
     next: 0,
     nextUp: 0,

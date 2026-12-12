@@ -294,9 +294,12 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
 // until a-opener1280, when at 1280 to 1439 px they stood on two lines beside ~190 px of empty bar: one line takes
 // 176 px more, so at 1280 with Help on the bar keeps ~20, more than 1008's 15; under 1280 nothing changed). With
 // nothing up and with every clear lit and both covers on, Help off and on (its ? too: the bar at its widest), the bar
-// is one row, nothing on it cut or scrolling, from Windows' smallest window (1008) up; Picture in Picture's room holds
-// Take off's look too.
-test('Picture in Picture and Lower Thirds show their words at every width: two lines below 1280 px, their icon and one line from 1280; the bar whole from 1008 px', async () => {
+// is one row, nothing on it cut or scrolling, from Windows' smallest window (1008) up. alpha.28 (the owner on 10 Dec):
+// at 1024 px and narrower a short name on one line, a word of its name ("Thirds"), its name for screen readers whole
+// and its tooltip starting with it; from 1025 to 1279 px the two lines, and from 1280 (1920 too) the name as before.
+// alpha.28 P7: Picture in Picture left the bar (the top bar's alone, opening its own window), and Lower Thirds is
+// marked as an opener, its ↗ after its words at every width, inside its edges.
+test('Lower Thirds shows its words and ↗ at every width: a short name on one line at 1024 px and narrower, two lines to 1279 px, its icon and one line from 1280; no Picture in Picture in the bar; the bar whole from 1008 px', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
@@ -304,21 +307,33 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const measure = () =>
       win.locator('[data-zone="bar"]').evaluate((bar) => {
-        const openers = ['bar-pip', 'bar-lower-thirds'].map((id) => {
+        const openers = ['bar-lower-thirds'].map((id) => {
           const button = bar.querySelector<HTMLElement>(`[data-testid="${id}"]`);
           const words = button?.querySelector<HTMLElement>(':scope > span:not([aria-hidden])');
           if (!button || !words) throw new Error(`${id} or its words are missing`);
           const box = button.getBoundingClientRect();
           const said = words.getBoundingClientRect();
           const icon = button.querySelector('svg');
-          const room = button.parentElement?.dataset['barRoom'] === 'pip' ? button.parentElement : null;
+          const arrow = button.querySelector<SVGElement>('svg[data-opens-window]');
+          const arrowBox = arrow?.getBoundingClientRect();
           return {
             id,
+            name: button.getAttribute('aria-label') ?? '',
             words: words.innerText.replace(/\s+/gu, ' ').trim(),
-            lines: new Set([...words.children].map((line) => Math.round(line.getBoundingClientRect().top)))
-              .size,
+            // The lines drawn (a hidden one, the short name or the two lines, has no box).
+            lines: new Set(
+              [...words.children]
+                .filter((line) => line.getClientRects().length > 0)
+                .map((line) => Math.round(line.getBoundingClientRect().top)),
+            ).size,
             size: getComputedStyle(words).fontSize,
-            icon: icon !== null && getComputedStyle(icon).display !== 'none',
+            icon: icon !== null && icon !== arrow && getComputedStyle(icon).display !== 'none',
+            // Its ↗, shown, after its words and inside its edges.
+            arrow:
+              arrowBox !== undefined &&
+              arrowBox.width > 0 &&
+              arrowBox.left >= said.right &&
+              arrowBox.right <= box.right - 1,
             height: box.height,
             width: box.width,
             // Its words inside its edges, whole.
@@ -328,18 +343,15 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
               said.top >= box.top + 1 &&
               said.bottom <= box.bottom - 1,
             cut: button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1,
-            // Picture in Picture's room: as wide as the wider of its looks (Picture in Picture, Take off), its button
-            // filling it.
-            room: room
-              ? {
-                  width: room.getBoundingClientRect().width,
-                  held: [...room.querySelectorAll(':scope > span[aria-hidden="true"]')].map(
-                    (look) => look.getBoundingClientRect().width,
-                  ),
-                }
-              : null,
           };
         });
+        // Picture in Picture is not in the bar (alpha.28 P7): no button, room or name of it.
+        const pip = [...bar.querySelectorAll<HTMLElement>('button, [data-bar-room]')].filter(
+          (el) =>
+            el.dataset['testid'] === 'bar-pip' ||
+            el.dataset['barRoom'] === 'pip' ||
+            (el.getAttribute('aria-label') ?? el.innerText).includes('Picture in Picture'),
+        ).length;
         const buttons = [...bar.querySelectorAll<HTMLElement>('button')].filter(
           (b) => b.offsetParent !== null && !b.getAttribute('aria-label')?.startsWith('What is this?'),
         );
@@ -351,6 +363,7 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
         );
         return {
           openers,
+          pip,
           rows: Math.max(...tops) - Math.min(...tops),
           cut: buttons
             .filter((b) => b.scrollWidth > b.clientWidth + 1)
@@ -361,7 +374,7 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
       });
     const measured = [];
     let rev = 2_000_000;
-    for (const width of [1008, 1024, 1279, 1280, 1439, 1440, 1600] as const) {
+    for (const width of [1008, 1024, 1025, 1279, 1280, 1439, 1440, 1600, 1920] as const) {
       await win.setViewportSize({ width, height: 645 });
       // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
       for (const [what, mask, covers, help] of [
@@ -379,24 +392,42 @@ test('Picture in Picture and Lower Thirds show their words at every width: two l
         expect(now.rows, `${at}: one row`).toBeLessThanOrEqual(2);
         expect(now.cut, `${at}: no button cut`).toEqual([]);
         expect(now.spare ?? -1, `${at}: room to spare before the ?`).toBeGreaterThanOrEqual(0);
+        expect(now.pip, `${at}: no Picture in Picture in the bar`).toBe(0);
         const narrow = width < 1280;
+        const short = width <= 1024;
         for (const opener of now.openers) {
           const where = `${at}: ${opener.id}`;
-          expect(opener.words, where).toBe(opener.id === 'bar-pip' ? 'Picture in Picture' : 'Lower Thirds');
-          expect(opener.lines, `${where}: its lines`).toBe(narrow ? 2 : 1);
+          expect(opener.words, where).toBe(short ? 'Thirds' : 'Lower Thirds');
+          // Its name, whole at every width, holds the words seen (WCAG 2.5.3).
+          expect(opener.name, `${where}: its name`).toBe('Lower Thirds');
+          expect(opener.name.split(' '), `${where}: the words seen in its name`).toEqual(
+            expect.arrayContaining(opener.words.split(' ')),
+          );
+          expect(opener.lines, `${where}: its lines`).toBe(short ? 1 : narrow ? 2 : 1);
           expect(opener.size, `${where}: its type`).toBe(narrow ? '12px' : '14px');
           expect(opener.icon, `${where}: its icon`).toBe(!narrow);
+          expect(opener.arrow, `${where}: its ↗ after its words, inside its edges`).toBe(true);
           expect(opener.height, `${where}: the bar's 32 px`).toBe(32);
           expect(opener.inside, `${where}: its words inside its edges`).toBe(true);
           expect(opener.cut, `${where}: not cut`).toBe(false);
-          if (opener.room) {
-            expect(opener.room.held, `${where}: both looks held`).toHaveLength(2);
-            expect(opener.room.width, `${where}: the wider look's room`).toBe(Math.max(...opener.room.held));
-            expect(opener.width, `${where}: filling it`).toBe(opener.room.width);
-          }
         }
       }
     }
+    // At 1024 × 645 the tooltip still starts with the whole name.
+    await win.setViewportSize({ width: 1024, height: 645 });
+    await helpState(win, false);
+    await sendState(app, win, fixture(0, 0), rev++);
+    for (const [id, name] of [['bar-lower-thirds', 'Lower Thirds']] as const) {
+      await win.mouse.move(0, 0);
+      await win.getByTestId(id).hover();
+      // Its tooltip is aria-hidden (describes={false}: its name already says it), so found by its role attribute.
+      const tip = win.locator('[role="tooltip"]').filter({ hasText: name });
+      await expect(tip, `${id}'s tooltip at 1024`).toBeVisible();
+      expect((await tip.innerText()).startsWith(name), `${id}'s tooltip starts with its whole name`).toBe(
+        true,
+      );
+    }
+    await win.mouse.move(0, 0);
     console.log(
       `A27_OPENERS_MEASURED ${JSON.stringify(measured.map(({ width, what, spare, openers }) => ({ width, what, spare, openers: openers.map((o) => [o.id, o.width]) })))}`,
     );

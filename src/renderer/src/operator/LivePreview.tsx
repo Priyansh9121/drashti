@@ -1,10 +1,11 @@
 import { PreparedTranslationStatus } from './PreparedTranslationStatus';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { PlacedInParent } from '../render/Placed';
 import { Scene } from '../render/Scene';
+import { type PipBand, PIP_NO_BAND } from '../render/pip';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/WarmUp';
 import { pauseClock } from '../render/clock';
@@ -20,7 +21,9 @@ import { stopRepeat } from '../playlists/repeat-actions';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Eraser, Repeat2, Square, Timer } from '../ui/icons';
+import { LIVE_CORNERS, LIVE_CORNERS_BOX, liveCornerClass } from '../ui/signature';
+import './live-corners.css';
+import { AlertTriangle, Eraser, Repeat2, Square, Timer } from '../ui/icons';
 import { dispatch } from './actions';
 import { connectDrawingMode, useDrawingMode } from './drawing-mode';
 import { ZoomablePreview } from './LiveZoom';
@@ -63,10 +66,36 @@ function useLowerThirdShort(state: EngineState | null): { shown: number; total: 
 }
 
 /**
+ * The LIVE word (the LIVE column audit's L10, O2): the column's own label size (12 px; at 11 px it was the column's
+ * smallest word, so the column read the levels first), its words' colour while lit and muted while not, changing in the
+ * same frame as the frame does, never faded. Its red is its dot's (liveDotClass): the frame's red is 3:1, a frame's
+ * colour, not a word's.
+ */
+export const LIVE_WORD = 'relative flex-1 text-xs font-bold tracking-wider uppercase';
+export const liveWordClass = (lit: boolean): string => cx(LIVE_WORD, lit ? 'text-fg' : 'text-muted');
+
+/**
+ * LIVE's dot before its word, as Up next's bhagwa dot is before its own (ui/signature.ts UP_NEXT_DOT): the frame's red
+ * while something is on the screens, its quiet edge while nothing is, in the same frame as the frame and its corners.
+ */
+export const liveDotClass = (lit: boolean): string =>
+  cx(
+    'mr-1.5 inline-block size-1.5 rounded-full align-middle forced-colors:hidden',
+    lit ? 'bg-live-edge' : 'bg-line-strong',
+  );
+
+/**
  * `bars`: the time bar for what plays under the picture (Session 54), as Simple Mode has it. Pro Mode draws it under
  * Next and Back instead (operator/App.tsx), so they never move when something starts playing (Session 54's review).
  */
-export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
+export function LivePreview({
+  bars = false,
+  oops = null,
+}: {
+  bars?: boolean;
+  /** Oops, beside the LIVE word (alpha.28 UI P5, Direction A): Pro Mode's and the practice show's (operator/NextBack.tsx). */
+  oops?: ReactNode;
+} = {}) {
   // The show, or the practice show while it is on (Session 26g: drawn here, never on a screen).
   const state = useShowState('live');
   const rev = useShowRev('live');
@@ -93,6 +122,8 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
   const somethingUp = state
     ? state.layers.slide !== null || state.layers.background !== null || state.layers.pip !== null
     : false;
+  // LIVE's frame red (and its viewfinder's corners): something on the screens, and not Black-out.
+  const lit = somethingUp && !blackout;
   // The GPU warmed up, unseen, in the LIVE picture while it would be black (Session 27, render/WarmUp.tsx):
   // anything up, or put back after a restart, shows at once instead.
   const drawsSomething =
@@ -113,11 +144,20 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
   const warmUpStopped = useCallback(() => {
     setStopped(true);
   }, []);
+  // The Stream panel's warm-up ends as the picture's frames do, before the warm-up's last step (a28-fix-cover-pipelines):
+  // its own layers in the LIVE box have the box's rounded clip drawn apart from the picture, as it never is on air, and
+  // that step draws the first Cover's shade under that clip as the show will (render/WarmUp.tsx settleNativeCover).
+  const [panelWarmUpOver, setPanelWarmUpOver] = useState(false);
+  const panelWarmUpEnded = useCallback(() => {
+    setPanelWarmUpOver(true);
+  }, []);
   const warming = !warmed && !drawsSomething && !practising && !(noGpu && (!began || stopped));
   if (warming && !began) setBegan(true);
   // Release the warm-up's clock before rendering the show's children into the existing preview box.
   // On a cut the warm-up's passive cleanup can run after the show's first render (NG-1).
   const [showReady, setShowReady] = useState(!warming);
+  // The band of standard messages LIVE's picture draws (alpha.28): the box's handle is where the box is drawn, clear of it.
+  const [band, setBand] = useState<PipBand>(PIP_NO_BAND);
   useLayoutEffect(() => {
     if (warming || showReady) return;
     pauseClock(null);
@@ -130,10 +170,10 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
     if (warming) return;
     return preloadStudioFontsOnceDrawn();
   }, [warming]);
-  // Keep the frame at the controls' full width. A short window uses a shallower box, with the whole canvas
-  // fitted inside it, so it releases section room without changing the frame's edges or cropping the picture.
-  const pictureBox =
-    'relative aspect-video w-full [@media(max-height:740px)]:aspect-auto [@media(max-height:740px)]:h-28';
+  // Keep the frame at the controls' full width and always 16:9: alpha.28's UI (Direction A, ui29 R1 and P4e, the owner's
+  // "Compact LIVE block") gave the owner's 1280 × 720 its whole picture back, and CI's 1024 × 645 and Windows' unsized
+  // 1008 × 681 too, the block round it compact there (a28-ui-live-size.spec.ts). alpha.25's 112 px strip is gone.
+  const pictureBox = 'relative aspect-video w-full';
   const picture = (
     <>
       {/* The same scene as the outputs: if it fails as it draws, the preview is black (the rest of
@@ -149,6 +189,7 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
               stop={noGpu}
               chipless={chipless}
               onDone={warmedUp}
+              onEnded={panelWarmUpEnded}
               onStopped={warmUpStopped}
             />
           )}
@@ -164,58 +205,88 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
               translationGroupId={translationGroupId}
               translationOutputId={audienceOutputId}
               {...(audience ? { look: audience.look } : {})}
+              onBand={setBand}
             />
           )}
           {/* The picture-in-picture box, to drag anywhere on the screen (Session 50): the show's, never practice's. */}
           {state && showing && !practising && (
-            <PipDragHandle state={state} canvas={canvas} look={audience?.look ?? DEFAULT_LIVE_GROUP_LOOK} />
+            <PipDragHandle
+              state={state}
+              canvas={canvas}
+              look={audience?.look ?? DEFAULT_LIVE_GROUP_LOOK}
+              band={band}
+            />
           )}
         </PlacedInParent>
       </SceneBoundary>
     </>
   );
   return (
-    <section aria-labelledby="live-preview-title" className="space-y-2 px-3 pt-3">
-      <div className="flex h-6 items-center gap-2">
+    // Its top and the gap under the LIVE word give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
+    <section
+      aria-labelledby="live-preview-title"
+      className="space-y-2 px-3 pt-[calc(0.75rem_-_var(--live-give-top,0px))]"
+      data-live-give="top"
+    >
+      <div
+        className="mb-[calc(0.5rem_-_var(--live-give-gap,0px))] flex h-6 items-center gap-2"
+        data-live-give="gap"
+      >
         {/* LIVE (Session 26a: it said "On the screens now", with a Next preview under it). */}
-        <h2
-          id="live-preview-title"
-          className="relative flex-1 text-2xs font-bold tracking-wider text-muted uppercase"
-        >
+        <h2 id="live-preview-title" className={liveWordClass(lit)} data-lit={lit ? 'true' : 'false'}>
+          <span aria-hidden="true" data-testid="live-dot" className={liveDotClass(lit)} />
           LIVE
           {/* The Stream panel's primary kept in the GPU's cache, unseen (Session 60, X21: operator/PanelWarmUp.tsx). */}
           {!chipless && <PanelKindKeeper />}
         </h2>
+        {/* Oops at the line's end (alpha.28 UI P5): the ? that comes with Help, and Black-out, never move it. */}
         {/* LIVE is said once, by the top bar's badge (alpha.24, uitop): here its red frame says it; Black-out in words. */}
         {blackout && <Badge tone="live">Black-out</Badge>}
         {help.button}
+        {oops}
       </div>
       {/* LIVE's own rows (Repeat Slides, a timer alone, the audience's timer) and lines are under the show controls
           since alpha.24 (lead 2's liverows: LiveLines below), as the cued video's card and the live zoom's buttons are
           (cuestill), so the picture, Back, Next and Oops never move as one comes or goes. */}
-      <div
-        className={cx(
-          // The live border and its red underglow come and go in the same frame as the screens: no fade.
-          // Its full-width frame stays aligned with Back, Oops and Next (Next up in its middle) in every window.
-          'relative overflow-hidden rounded-lg border-2 bg-black',
-          somethingUp && !blackout ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
-        )}
-        data-testid="live-preview"
-        data-show-control
-        data-a11y-picture
-        aria-hidden="true"
-      >
-        {practising ? (
-          picture
-        ) : (
-          <ZoomablePreview canvas={canvas} scaling={scaling}>
-            {picture}
-          </ZoomablePreview>
-        )}
-        {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
+      {/* The frame and its viewfinder's four corners (alpha.28, P12 Signature 3, the owner's "viewfinder corners on
+          LIVE"): just outside the frame's edge, never over the picture, LIVE's red while something is on the screens
+          and the frame's quiet edge while nothing is, changing in the same frame as the screens (ui/signature.ts).
+          The same in the compact LIVE block below 700 px tall: the frame is the same there. */}
+      <div className="relative">
+        <div
+          className={cx(
+            // The live border and its red underglow come and go in the same frame as the screens: no fade.
+            // Its full-width frame stays aligned with Back and Next, and Up next's line under them, in every window.
+            'relative overflow-hidden rounded-lg border-2 bg-black',
+            lit ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
+          )}
+          data-testid="live-preview"
+          data-show-control
+          data-a11y-picture
+          aria-hidden="true"
+        >
+          {practising ? (
+            picture
+          ) : (
+            <ZoomablePreview canvas={canvas} scaling={scaling}>
+              {picture}
+            </ZoomablePreview>
+          )}
+          {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
             60, X21: operator/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip (nothing to
-            warm: the warm-up's last step there draws nothing but black). */}
-        {warming && !chipless && <PanelWarmUp />}
+            warm: the warm-up's last step there draws nothing but black), and before that last step (panelWarmUpOver). */}
+          {warming && !panelWarmUpOver && !chipless && <PanelWarmUp />}
+        </div>
+        <span
+          aria-hidden="true"
+          data-testid="live-corners"
+          data-lit={lit ? 'true' : 'false'}
+          className={LIVE_CORNERS_BOX}
+        >
+          {LIVE_CORNERS.map((corner) => (
+            <span key={corner} data-corner={corner} className={liveCornerClass(corner, lit)} />
+          ))}
+        </span>
       </div>
       {/* The time bar for what plays (Session 54), where a page asks for it under the picture. */}
       {bars && <PlayingBars />}
@@ -281,33 +352,27 @@ export function LiveLines() {
         </p>
       )}
       {missingFonts.length > 0 && (
-        <p className="text-xs text-warning-fg" data-testid="live-missing-font">
-          Font not on this computer: {missingFonts.join(', ')}
-        </p>
+        <WarnLine testId="live-missing-font">Font not on this computer: {missingFonts.join(', ')}</WarnLine>
       )}
       {/* The live slide named a video input this computer has none of (Session 51). */}
       {stillMissing && (
-        <p className="text-xs text-warning-fg" data-testid="live-input-missing">
+        <WarnLine testId="live-input-missing">
           Video input not on this computer: “{inputMissing}”. The background stays as it was.
-        </p>
+        </WarnLine>
       )}
       {/* The live slide's background file is missing (Session 52): not found at import, or deleted from the library. */}
       {fileMissing !== null && (
-        <p className="text-xs text-warning-fg" data-testid="live-file-missing">
+        <WarnLine testId="live-file-missing">
           File missing: “{fileMissing}”. The background stays as it was.
-        </p>
+        </WarnLine>
       )}
       {/* The chosen wallpaper's pictures are missing (QA24-WALLBLACK-1): the screens show black with nothing up. */}
-      {wallpaperGone !== null && (
-        <p className="text-xs text-warning-fg" data-testid="live-wallpaper-missing">
-          {wallpaperGone}
-        </p>
-      )}
+      {wallpaperGone !== null && <WarnLine testId="live-wallpaper-missing">{wallpaperGone}</WarnLine>}
       {/* The live slide's sound file is missing (Session 53): nothing went on the audio layer for it. */}
       {soundMissing !== null && (
-        <p className="text-xs text-warning-fg" data-testid="live-sound-missing">
+        <WarnLine testId="live-sound-missing">
           File missing: “{soundMissing}”. The sound stays as it was.
-        </p>
+        </WarnLine>
       )}
       {/* While a screen waits for a video's first frame (the owner's QA23-HALLDROP-1 (a)). */}
       {notOn.flatMap((e) =>
@@ -325,22 +390,32 @@ export function LiveLines() {
       )}
       {notOn.flatMap((e) =>
         e.lines.map((line) => (
-          <p
-            key={`${e.mediaId}@${String(e.startedAt)}:${line}`}
-            className="text-xs text-warning-fg"
-            data-testid="live-not-on-screens"
-          >
+          <WarnLine key={`${e.mediaId}@${String(e.startedAt)}:${line}`} testId="live-not-on-screens">
             {line}
-          </p>
+          </WarnLine>
         )),
       )}
       {lowerThirdShort && (
-        <p className="text-xs text-warning-fg" data-testid="preview-lower-third">
+        <WarnLine testId="preview-lower-third">
           Lower third shows {lowerThirdShort.shown} of {lowerThirdShort.total} lines
-        </p>
+        </WarnLine>
       )}
       {state?.autoAdvance && <TimeLeft count={state.autoAdvance} />}
     </div>
+  );
+}
+
+/**
+ * A line under LIVE that says what the screens do not show as LIVE does (the LIVE column audit's L11): its warning sign
+ * before its words, as the slide's time left has its timer, so it never rests on colour alone. The sign is 13 px in the
+ * line's 16 px, so the line is no taller; its words are as they were.
+ */
+function WarnLine({ testId, children }: { testId: string; children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-warning-fg" data-testid={testId}>
+      <AlertTriangle size={13} aria-hidden="true" className="mt-px shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }
 
@@ -436,7 +511,11 @@ function TimeLeft({ count }: { count: { startedAt: number; durationMs: number } 
         Moves on by itself in <span className="font-bold text-fg tabular-nums">{formatSeconds(seconds)}</span>
       </p>
       <div className="h-1 overflow-hidden rounded-full bg-panel-3" aria-hidden="true">
-        <div className="h-full bg-accent" style={{ width: `${done * 100}%` }} />
+        {/* Drawn by its transform, not its width (the LIVE column audit's L15): four steps a second, no layout. */}
+        <div
+          className="h-full w-full origin-left bg-accent"
+          style={{ transform: `scaleX(${String(done)})` }}
+        />
       </div>
     </div>
   );

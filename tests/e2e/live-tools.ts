@@ -4,7 +4,20 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect } from '@playwright/test';
 
-/** Test-owned identities: never import the product registry to generate its expected result. */
+/**
+ * Messages' insides (operator/MessagesSection.tsx) come lazily as it opens (perf2's 84bebbaa5): there once its list
+ * stands and its templates have come, no "Loading the messages…" left (the lazy part's stand-in says that too).
+ */
+export async function messagesArrived(messages: Locator): Promise<void> {
+  await expect(messages.getByRole('list')).toHaveCount(1);
+  await expect(messages.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
+}
+
+/**
+ * Test-owned identities: never import the product registry to generate its expected result. Pro Mode's tools, in order:
+ * ten. Picture in Picture is the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
+ * from right side. only keep on top."; it replaced his earlier "Keep both for 28"), so it is no Pro tool here.
+ */
 export const EXPECTED_LIVE_TOOLS = [
   { id: 'audio', name: 'Audio', help: 'audio', body: ['music-panel'] },
   { id: 'stage', name: 'Stage screen', help: 'stage', body: ['stage-preview'] },
@@ -13,18 +26,23 @@ export const EXPECTED_LIVE_TOOLS = [
   { id: 'timers', name: 'Timers', help: 'timers', body: ['open-calendar'] },
   { id: 'lower-thirds', name: 'Lower Thirds', help: 'lowerthirds', body: ['lower-third-new'] },
   { id: 'video-inputs', name: 'Video inputs', help: 'videoinputs', body: ['add-video-input'] },
+  { id: 'qr-code', name: 'QR code', help: 'qrcode', body: ['qr-code-open'] },
+  { id: 'midi', name: 'MIDI controller', help: 'midi', body: ['open-midi'] },
+  { id: 'osc', name: 'OSC control', help: 'osc', body: ['open-osc'] },
+] as const;
+
+/** Simple Mode's chosen Picture in Picture keeps its section among Simple's tools (Edit › Simple Mode Features…). */
+export const SIMPLE_ONLY_LIVE_TOOLS = [
   {
     id: 'picture-in-picture',
     name: 'Picture in Picture',
     help: 'pip',
     body: ['pip-open', 'pip-section-preview'],
   },
-  { id: 'qr-code', name: 'QR code', help: 'qrcode', body: ['qr-code-open'] },
-  { id: 'midi', name: 'MIDI controller', help: 'midi', body: ['open-midi'] },
-  { id: 'osc', name: 'OSC control', help: 'osc', body: ['open-osc'] },
 ] as const;
 
-export type ExpectedLiveTool = (typeof EXPECTED_LIVE_TOOLS)[number]['id'];
+export type ExpectedLiveTool =
+  (typeof EXPECTED_LIVE_TOOLS)[number]['id'] | (typeof SIMPLE_ONLY_LIVE_TOOLS)[number]['id'];
 
 export async function expectProToolInventory(page: Page): Promise<void> {
   const rail = page.getByRole('toolbar', { name: 'Tools', exact: true });
@@ -38,59 +56,12 @@ export async function expectProToolInventory(page: Page): Promise<void> {
   await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 }
 
-/** These owner-requested tools own native windows; the other nine still own one dock body. */
-export function opensToolWindow(id: ExpectedLiveTool): id is 'messages' | 'timers' {
-  return id === 'messages' || id === 'timers';
-}
-
-function matchingToolPages(page: Page, kind: 'messages' | 'timers'): Page[] {
-  return page
-    .context()
-    .pages()
-    .filter((candidate) => {
-      if (candidate.isClosed()) return false;
-      try {
-        const url = new URL(candidate.url());
-        return url.pathname.endsWith('/tools.html') && url.searchParams.get('tool') === kind;
-      } catch {
-        return false;
-      }
-    });
-}
-
 /** Select a real tool and require every original positive body, not just its rail button. */
 export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<Page> {
-  const tool = EXPECTED_LIVE_TOOLS.find((item) => item.id === id);
+  const tool = [...EXPECTED_LIVE_TOOLS, ...SIMPLE_ONLY_LIVE_TOOLS].find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
   await expect(trigger).toBeVisible();
-  if (opensToolWindow(id)) {
-    await trigger.click();
-    await expect.poll(() => matchingToolPages(page, id).length).toBe(1);
-    const toolPage = matchingToolPages(page, id)[0];
-    if (!toolPage) throw new Error(`Missing native ${id} window`);
-    await expect(
-      toolPage.getByRole('main', { name: id === 'messages' ? 'Messages window' : 'Timers window' }),
-    ).toBeVisible();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('[data-tool-body]')).toHaveCount(0);
-    await expect(page.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
-    const panel = toolPage.getByTestId(id);
-    await expect(panel).toBeVisible();
-    for (const target of tool.body) await expect(panel.getByTestId(target)).toBeVisible();
-    const simple = (await page.getByTestId('simple-mode').count()) === 1;
-    if (id === 'messages') {
-      const create = panel.getByRole('button', { name: 'New message', exact: true });
-      if (simple) {
-        await expect(create).toHaveCount(0);
-        await expect(panel.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
-        const rows = panel.locator('ul > li');
-        if ((await rows.count()) > 0) await expect(rows.first()).toBeVisible();
-        else await expect(panel.getByText('Messages are made in Pro Mode.', { exact: true })).toBeVisible();
-      } else await expect(create).toBeVisible();
-    }
-    return toolPage;
-  }
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const slot = page.getByTestId(`tool-slot-${id}`);
@@ -103,6 +74,17 @@ export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<
   for (const target of tool.body) {
     if (simple && id === 'video-inputs' && target === 'add-video-input') continue;
     await expect(slot.getByTestId(target)).toBeVisible();
+  }
+  // Messages and Timers are on the side again (alpha.28, P11), as before alpha.27's windows: only New and Edit open one.
+  if (id === 'messages') {
+    const create = slot.getByRole('button', { name: 'New message', exact: true });
+    if (simple) {
+      await expect(create).toHaveCount(0);
+      await expect(slot.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
+      const rows = slot.locator('[data-tool-body="messages"] > ul > li');
+      if ((await rows.count()) > 0) await expect(rows.first()).toBeVisible();
+      else await expect(slot.getByText('Messages are made in Pro Mode.', { exact: true })).toBeVisible();
+    } else await expect(create).toBeVisible();
   }
   if (simple && id === 'video-inputs') {
     await expect(slot.getByTestId('add-video-input')).toHaveCount(0);
@@ -557,7 +539,7 @@ import { SoundLevels } from ${module('sound/SoundLevels.tsx')};
 import { runAction } from ${module('operator/actions.ts')};
 import { AudioGroup } from ${module('music/AudioGroup.tsx')};
 import { StageMessageControl } from ${module('operator/StageControls.tsx')};
-import { MessagesPanel } from ${module('operator/MessagesPanel.tsx')};
+import { MessagesPanel } from ${module('operator/MessagesSection.tsx')};
 import { ChatSection } from ${module('chat/ChatSection.tsx')};
 import { TimersPanel } from ${module('operator/TimersPanel.tsx')};
 import { LowerThirdsPanel } from ${module('lower-thirds/LowerThirdsPanel.tsx')};
@@ -686,6 +668,10 @@ try {
     await expect(fixture.getByRole('complementary', { name: 'Live', exact: true })).toHaveCount(1);
     await expect(fixture.getByTestId('group-video-inputs-toggle')).toHaveAttribute('aria-expanded', 'false');
     await expect(fixture.getByTestId('group-osc-toggle')).toHaveAttribute('aria-expanded', 'false');
+    // Messages as operator/App.tsx mounts it (MessagesSection.tsx): its header at once; open as it mounts, ready once
+    // its lazy insides have come.
+    if ((await fixture.getByTestId('group-messages-toggle').getAttribute('aria-expanded')) === 'true')
+      await messagesArrived(fixture.getByTestId('messages'));
     console.log('RAIL_LEGACY_GEOMETRY ' + JSON.stringify(before));
     return { root: fixture, dispose };
   } catch (error) {

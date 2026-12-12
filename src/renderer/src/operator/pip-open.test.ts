@@ -4,10 +4,11 @@ import { openPip, PIP_TOOL } from './pip-open';
 import { usePipUi } from './pip-store';
 
 /*
- * Where Picture in Picture opens (alpha.27, pipux10; the lead's answer 3): the top bar's button, the bottom strip's
- * (unlit) and Tools › Picture in Picture… open its panel beside LIVE, not a dialog over everything, so LIVE stays in
- * view and the show's keys keep working. The practice show has no panel: there they open the dialog, which chooses
- * and previews only (rc4 review 9).
+ * Where Picture in Picture opens (alpha.28 P8; the owner, 10 Dec 2026: "not on right side, only on top, i click and a
+ * new window opens"): the top bar's Picture in Picture ↗, Tools › Picture in Picture… and LIVE's Change… open its own
+ * window, never the panel beside LIVE or a dialog over everything (alpha.27's pipux10 opened the panel; the lead's
+ * answer 3). The bottom strip has no Picture in Picture since P7. The practice show has no box: there they open the
+ * dialog, which chooses and previews only (rc4 review 9).
  */
 
 const read = (files: Record<string, string>) => Object.values(files)[0] ?? '';
@@ -26,8 +27,9 @@ const live = read(
 const dialog = read(
   import.meta.glob<string>('./PipDialog.tsx', { query: '?raw', import: 'default', eager: true }),
 );
-
-const dock = (result: 'applied' | 'queued' | 'ignored') => ({ request: vi.fn(() => result) });
+const opener = read(
+  import.meta.glob<string>('./pip-open.ts', { query: '?raw', import: 'default', eager: true }),
+);
 
 afterEach(() => {
   usePractice.setState({ on: false });
@@ -35,36 +37,29 @@ afterEach(() => {
 });
 
 describe('openPip', () => {
-  it('opens the panel beside LIVE, never the dialog, and asks the panel to come into view', () => {
-    const d = dock('applied');
-    openPip(d);
-    expect(d.request).toHaveBeenCalledWith(PIP_TOOL, 'external');
+  it('opens Picture in Picture’s own window, never the dialog, and asks the tool dock for nothing', () => {
+    const open = vi.fn();
+    openPip(open);
+    expect(open).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith('pip');
+    expect(usePipUi.getState().open).toBe(false);
+    expect(usePipUi.getState().asked).toBe(0);
+    // The window as every tool window opens (tool-windows.ts openToolWindow): never the panel's tool dock.
+    expect(opener).toMatch(/open: \(kind: 'pip'\) => unknown = openToolWindow/u);
+    expect(opener).not.toContain('toolDockStore');
     expect(PIP_TOOL).toBe('picture-in-picture');
-    expect(usePipUi.getState().open).toBe(false);
-    expect(usePipUi.getState().asked).toBeGreaterThan(0);
   });
 
-  it('a dialog open meanwhile: the panel opens once it closes (queued), still no dialog', () => {
-    const d = dock('queued');
-    openPip(d);
-    expect(usePipUi.getState().open).toBe(false);
-  });
-
-  it('practising: the dialog, which only chooses and previews there (rc4 review 9)', () => {
+  it('practising: the dialog, which only chooses and previews there (rc4 review 9); no window', () => {
     usePractice.setState({ on: true });
-    const d = dock('applied');
-    openPip(d);
-    expect(d.request).not.toHaveBeenCalled();
-    expect(usePipUi.getState().open).toBe(true);
-  });
-
-  it('no panel to open (the dock refuses it): the dialog, so the button is never dead', () => {
-    openPip(dock('ignored'));
+    const open = vi.fn();
+    openPip(open);
+    expect(open).not.toHaveBeenCalled();
     expect(usePipUi.getState().open).toBe(true);
   });
 });
 
-describe('every way in opens the panel', () => {
+describe('every way in opens the window', () => {
   it('the top bar', () => {
     const at = header.indexOf('data-testid="open-pip"');
     const button = header.slice(header.lastIndexOf('<Button', at), header.indexOf('</Button>', at));
@@ -72,13 +67,10 @@ describe('every way in opens the panel', () => {
     expect(header).not.toContain('openPipDialog');
   });
 
-  it('the bottom strip, unlit (lit, it still takes the box off, as every clear does)', () => {
-    const opener = bar.slice(
-      bar.indexOf('export function PipOpenerButton'),
-      bar.indexOf('function LowerThirdsOpener'),
-    );
-    expect(opener).toMatch(/if \(takeOff\) void takeOffPip\(\);\s*else openPip\(\);/u);
-    expect(opener).not.toContain('openPipDialog');
+  it('never the bottom strip (alpha.28 P7: the top bar only)', () => {
+    expect(bar).not.toContain('openPip');
+    expect(bar).not.toContain('PipOpener');
+    expect(bar).not.toContain('bar-pip');
   });
 
   it('Tools › Picture in Picture…', () => {
@@ -90,7 +82,7 @@ describe('every way in opens the panel', () => {
 describe('LIVE’s line while a box is up', () => {
   const strip = live.slice(live.indexOf('export function PipLiveStrip'), live.indexOf('/** Its edge'));
 
-  it('Pro Mode: Change…, in words, opens the panel (an icon-only gear opening the dialog before)', () => {
+  it('Pro Mode: Change…, in words, opens the window (an icon-only gear opening the dialog before)', () => {
     const at = strip.indexOf('data-testid="live-pip-change"');
     const change = strip.slice(strip.lastIndexOf('<Button', at), strip.indexOf('</Button>', at));
     expect(change).toMatch(/onClick=\{\(\) => \{\s*openPip\(\);\s*\}\}/u);

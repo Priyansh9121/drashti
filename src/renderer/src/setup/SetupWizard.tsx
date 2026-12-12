@@ -497,7 +497,7 @@ export function SetupWizard({ platform }: { platform: string }) {
               The screens set themselves as displays are plugged in; here they can be changed. Done on the
               displays sets the screens at once; the other steps change nothing until you press Finish at the
               end. Each step can be skipped to keep things as they are, and the setup can be run again from
-              View › Set Up Screens…. Drashti never changes a display’s resolution.
+              View › Set Up Screens… Drashti never changes a display’s resolution.
             </p>
           </div>
         ) : name === 'Screens' ? (

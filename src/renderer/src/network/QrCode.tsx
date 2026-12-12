@@ -7,7 +7,17 @@ import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
  * a quiet border, so every phone camera reads it, in dark mode too). Private
  * in Report a Problem's picture (alpha.23): it carries a working code or key.
  */
-export function QrCode({ text, label, size = 192 }: { text: string; label: string; size?: number }) {
+export function QrCode({
+  text,
+  label,
+  size = 192,
+  testId = 'qr-code',
+}: {
+  text: string;
+  label: string;
+  size?: number;
+  testId?: string;
+}) {
   const { n, d } = useMemo(() => {
     const qr = encode(text, { ecc: 'M', border: 2 });
     let path = '';
@@ -34,7 +44,7 @@ export function QrCode({ text, label, size = 192 }: { text: string; label: strin
       height={size}
       shapeRendering="crispEdges"
       className="rounded-md"
-      data-testid="qr-code"
+      data-testid={testId}
       {...{ [REPORT_PRIVATE_ATTR]: '' }}
     >
       <rect width={n} height={n} fill="#ffffff" />

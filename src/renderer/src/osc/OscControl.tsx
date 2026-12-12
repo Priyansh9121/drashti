@@ -4,23 +4,45 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Textarea, TextInput } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { Loading } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
+import { Tooltip } from '../ui/Tooltip';
+import { cx } from '../ui/cx';
 import { useMode } from '../operator/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
 
-/** Keep the enabled door visible even with OSC control's section folded away, in either mode. */
+/**
+ * Keep the enabled door visible even with OSC control's section folded away, in either mode. Drawn as the states
+ * beside it are, as the network's badge is (alpha.28 UI pass, P1: audit topbar T5; a 28 px ghost button in sentence
+ * case until then, read as neither a state nor a button): 22 px, its words in capitals, in a 24 px target that answers
+ * the pointer and a press, with a tooltip saying what it opens.
+ */
 export function OscBadge() {
   const status = useOsc((s) => s.status);
   if (!status?.settings.enabled) return null;
+  const listening = status.state === 'listening';
   return (
-    <Button
-      size="sm"
-      variant={status.state === 'listening' ? 'ghost' : 'warning'}
-      data-testid="osc-badge"
-      onClick={openOsc}
-    >
-      {status.state === 'listening' ? 'OSC on' : 'OSC needs attention'}
-    </Button>
+    <Tooltip content="OSC: opens its settings" side="bottom">
+      <button
+        type="button"
+        data-testid="osc-badge"
+        // It answers the pointer and a press on its badge (operator/layout-topbar.css).
+        data-bar-answer={listening ? 'badge' : 'badge-warning'}
+        onClick={openOsc}
+        className="inline-flex min-h-6 shrink-0 items-center rounded-sm"
+      >
+        <span
+          className={cx(
+            'inline-flex items-center rounded-sm border px-1.5 text-2xs leading-5 font-bold tracking-wide whitespace-nowrap uppercase',
+            listening
+              ? 'border-accent/60 bg-panel-2 text-fg'
+              : 'border-warning/60 bg-warning-bg text-warning-fg',
+          )}
+        >
+          {listening ? 'OSC on' : 'OSC needs attention'}
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -31,7 +53,8 @@ export function OscControl() {
   if (!status)
     return (
       <Dialog title="OSC control" onClose={closeOsc} closeLabel="Close OSC" testId="osc-dialog">
-        {error ? <Notice tone="danger">{error}</Notice> : <p role="status">Loading OSC settings…</p>}
+        {/* The shared Loading (ui29 audit TL12), at once: the wait is for the main process. */}
+        {error ? <Notice tone="danger">{error}</Notice> : <Loading immediate label="Loading OSC settings…" />}
       </Dialog>
     );
   return <OscDialog key={pro ? 'pro' : 'simple'} status={status} error={error} pro={pro} />;
@@ -68,6 +91,34 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
       testId="osc-dialog"
       closeLabel="Close OSC"
       bodyClassName="space-y-4"
+      // Its Save and Turn off in the footer, as most dialogs' (ui29 audit TL12): Turn off first, Save, the main
+      // action, last (ui/dialog-footers.test.ts).
+      footer={
+        <>
+          {status.settings.enabled && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void save(true);
+              }}
+              disabled={!pro || busy}
+              data-testid="osc-off"
+            >
+              Turn OSC off
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            onClick={() => {
+              void save();
+            }}
+            disabled={!pro || busy}
+            data-testid="osc-save"
+          >
+            Save OSC settings
+          </Button>
+        </>
+      }
     >
       <p className="text-sm text-muted">
         OSC has no password. Use a trusted private network and list only the senders you trust. Nothing
@@ -117,30 +168,6 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
         The API guide lists the /drashti/ addresses. Drashti sends no OSC replies. Simple Mode keeps its usual
         limits.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="primary"
-          onClick={() => {
-            void save();
-          }}
-          disabled={!pro || busy}
-          data-testid="osc-save"
-        >
-          Save OSC settings
-        </Button>
-        {status.settings.enabled && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void save(true);
-            }}
-            disabled={!pro || busy}
-            data-testid="osc-off"
-          >
-            Turn OSC off
-          </Button>
-        )}
-      </div>
       <p className="text-xs text-muted" data-testid="osc-counts">
         {status.actions} actions run · {status.dropped} packets or actions refused · {status.pending} waiting
       </p>

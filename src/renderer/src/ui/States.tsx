@@ -4,10 +4,17 @@ import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
 import { CircleAlert, Loader } from './icons';
-import { UnlitLamp } from './Mark';
+import { EMPTY_TILE } from './empty-tile';
 import { useArrival } from './motion';
+import './states.css';
 
-/** Nothing here yet: what this place is for, and how to fill it. */
+/**
+ * Nothing here yet: what this place is for, and how to fill it (alpha.28 UI P2, welcome audit E0): three beats, what is
+ * empty (its title, a heading), why it matters (one line), and ONE way on (`action`, the place's own existing handler).
+ * Its icon sits on a quiet tile (`data-empty-tile`) that each Layout draws its own way (ui/states.css): Saral's warm
+ * tile, Ek's larger one, Rekha's square ruled one. No gradient and no layer of its own: the GPU warm-up draws the same
+ * tile (ui/structure-warm-up.tsx).
+ */
 export function EmptyState({
   icon: IconShape,
   title,
@@ -23,7 +30,10 @@ export function EmptyState({
   children?: ReactNode;
   action?: ReactNode;
   compact?: boolean;
-  /** One of the window's places (the library, the playlists, the slides): the unlit lamp. */
+  /**
+   * One of the window's places (the library, the playlists, an open playlist): it arrives once (`lamp-empty`, named for
+   * the unlit lamp it showed until 11 Dec 2026; the owner, of that diya: "Both of those"). Its icon, as everywhere else.
+   */
   lamp?: boolean;
   className?: string;
 } & DataAttributes) {
@@ -32,33 +42,38 @@ export function EmptyState({
     <div
       className={cx(
         'flex flex-col items-center justify-center text-center text-muted',
-        compact ? 'gap-1 px-3 py-4' : 'gap-2 px-6 py-10',
+        compact ? 'gap-1.5 px-3 py-4' : 'gap-2 px-6 py-10',
         lamp && 'lamp-empty',
         className,
       )}
-      // An empty place settles 14 px as it arrives, once (with its lamp's one wisp of smoke).
+      data-empty={compact ? 'compact' : ''}
+      // An empty place settles as it arrives, once.
       data-motion={arriving}
       {...data}
     >
-      {/* The lamp up by the room over its wick (alpha.27, ui-centre11, as Start here's): it is drawn 212/544 of its
-          size down its box (its drawing's letterbox and its wisp's room: 17.2 px at 44, 24.9 at 64), so what is drawn
-          sat 8.6 px under the centre of a place that centres it (the Library's "The library is empty") and 17 px
-          lower than its padding in one that does not (an empty playlist's dashed box). The wisp rises into the
-          padding above. */}
-      {lamp ? (
-        <UnlitLamp
-          size={compact ? 44 : 64}
-          wisp={arriving !== undefined}
-          className={compact ? '-mt-[17px]' : '-mt-[25px]'}
-        />
-      ) : (
-        IconShape && (
-          <IconShape size={compact ? 20 : 32} aria-hidden="true" strokeWidth={1.5} className="text-faint" />
-        )
+      {IconShape && (
+        <span aria-hidden="true" data-empty-tile="" className={EMPTY_TILE[compact ? 'compact' : 'full']}>
+          <IconShape size={compact ? 20 : 28} aria-hidden="true" strokeWidth={1.5} />
+        </span>
       )}
-      <p className={cx('font-medium text-fg', compact ? 'text-sm' : 'text-base')}>{title}</p>
-      {children && <div className={cx('max-w-sm', compact ? 'text-xs' : 'text-sm')}>{children}</div>}
-      {action && <div className="mt-1">{action}</div>}
+      {/* A heading (E0c), so a screen reader's list of headings finds the place and what it lacks; a sentence-case
+          title, so each Layout draws it in its titles' face (font-display), never as a section label (ruling 16:0x). */}
+      <h3
+        className={cx('font-display font-medium text-balance text-fg', compact ? 'text-sm' : 'text-base')}
+        data-empty-title=""
+      >
+        {title}
+      </h3>
+      {children && (
+        <div className={cx('max-w-sm text-pretty', compact ? 'text-xs' : 'text-sm')} data-empty-body="">
+          {children}
+        </div>
+      )}
+      {action && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2" data-empty-action="">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

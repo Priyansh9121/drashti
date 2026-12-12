@@ -33,6 +33,8 @@ const ENTRIES: Record<BridgePage, string> = {
   'access-list': 'access-list/main.tsx',
   'lower-thirds': 'lower-thirds/studio/main.tsx',
   tools: 'tools/main.tsx',
+  // Picture in Picture's window (alpha.28 P8): a page of its own, its bridge narrower than the Tools page's.
+  pip: 'pip/main.tsx',
   'slide-editor': 'editor/window/main.tsx',
 };
 

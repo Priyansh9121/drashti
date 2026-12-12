@@ -1,3 +1,4 @@
+import { PHONE_UNREACHABLE } from '../../../../shared/network';
 import type { UploadStatus } from '../../../../shared/phone-files';
 import { api, current, toPairing } from '../device';
 import type { Answer, Transport } from './upload-client';
@@ -8,7 +9,7 @@ import type { Answer, Transport } from './upload-client';
  * much of it has gone as it goes (a progress bar that moves within a piece), and stops at once when cancelled.
  */
 
-const UNREACHABLE = 'Drashti cannot be reached. Check this phone is on the same Wi-Fi.';
+const UNREACHABLE = PHONE_UNREACHABLE;
 
 /** A piece's own wait for its answer: a slow Wi-Fi gets smaller pieces after one that runs out. */
 const PIECE_WITHIN_MS = 60_000;

@@ -62,7 +62,7 @@ For a timer box, **Create a separate stage timer** makes a new timer and assigns
 
 **How:**
 
-1. Press **Edit layouts…**, then **New from a Template…**.
+1. Press **Edit layouts…**, then **New from a Template…**
 2. Choose a template, such as **Countdown**, and its length.
 3. Press **Make the layout**: every stage screen shows it at once.
 4. Use **Start**, **Pause** and **Reset** beside it in the **Stage screen** panel.

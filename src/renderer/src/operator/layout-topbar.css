@@ -1,0 +1,150 @@
+/*
+ * The top bar, the layer bar under the columns and the status bar, in each Layout (alpha.28 UI pass, P1; the P0
+ * contract and the art direction, reports/ui29/build/). Every colour is a token of the look's own or one of P0's --d-*
+ * mixes of them, so all 84 looks inherit it; every time is a Sutra token. Layout decoration is drawn only where the
+ * system's contrast colours are not (R2), and Saral is what CI and the fit and look specs draw.
+ *
+ * Nothing here moves: the bars lie over and under the show's controls, so their controls answer by colour alone.
+ * Audience and Stage keep SWITCH_STILL (ScreenSwitches.tsx), and show controls ([data-show-control]) are never named.
+ */
+
+/* ---------- The bars' own controls: how they answer the pointer and a press (audit topbar S4, S5, T5, T6) ----------
+ * [data-bar-answer] is on the status bar's raw buttons (the screens' summary, Sound, the calendar, Help, a node's
+ * warning) and on the header's OSC and Simple Mode network badges (their badge, the button's span, takes it). Before
+ * the alpha.28 UI pass they answered with their words alone, at once, and the warning ones not at all.
+ * - quiet: the Layout's pointed-at fill (--d-hover; panel-2 is the panels' own colour in White's family), the press's
+ *   (--d-press) while held;
+ * - warning and danger: their own fill stays (it says the state), with an inset edge in their words' colour, 1 px
+ *   pointed at and 2 px pressed;
+ * - badge and badge-warning: the same on the badge inside the button, its edge in the field colour as pointed at.
+ * In 120 ms and out in 90 (Rekha 90 and 60), once the window has opened; a press is there at once. Off and reduced
+ * motion end every transition (app.css). A disabled control never answers. */
+@media not (forced-colors: active) {
+  :root[data-opened] [data-bar-answer]:not([data-bar-answer^='badge']),
+  :root[data-opened] [data-bar-answer^='badge'] > span {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: var(--dur-hover-out, var(--dur-hover));
+    transition-timing-function: var(--ease-in);
+  }
+  @media (hover: hover) {
+    :root[data-opened] [data-bar-answer]:not([data-bar-answer^='badge']):enabled:hover,
+    :root[data-opened] [data-bar-answer^='badge']:enabled:hover > span {
+      transition-duration: var(--dur-hover);
+      transition-timing-function: var(--ease-out);
+    }
+    [data-bar-answer='quiet']:enabled:hover {
+      background-color: var(--d-hover, var(--color-panel-2));
+      color: var(--color-fg);
+    }
+    [data-bar-answer='warning']:enabled:hover {
+      box-shadow: inset 0 0 0 1px var(--color-warning-fg);
+    }
+    [data-bar-answer='danger']:enabled:hover {
+      box-shadow: inset 0 0 0 1px var(--color-danger-fg);
+    }
+    [data-bar-answer='badge']:enabled:hover > span {
+      background-color: var(--d-hover, var(--color-panel-3));
+      border-color: var(--color-field);
+    }
+    [data-bar-answer='badge-warning']:enabled:hover > span {
+      box-shadow: inset 0 0 0 1px var(--color-warning-fg);
+    }
+  }
+  :root [data-bar-answer='quiet']:enabled:active {
+    background-color: var(--d-press, var(--color-panel-3));
+    color: var(--color-fg);
+    transition: none;
+  }
+  :root [data-bar-answer='warning']:enabled:active {
+    box-shadow: inset 0 0 0 2px var(--color-warning-fg);
+    transition: none;
+  }
+  :root [data-bar-answer='danger']:enabled:active {
+    box-shadow: inset 0 0 0 2px var(--color-danger-fg);
+    transition: none;
+  }
+  :root [data-bar-answer='badge']:enabled:active > span {
+    background-color: var(--d-press, var(--color-panel-3));
+    border-color: var(--color-field);
+    transition: none;
+  }
+  :root [data-bar-answer='badge-warning']:enabled:active > span {
+    box-shadow: inset 0 0 0 2px var(--color-warning-fg);
+    transition: none;
+  }
+}
+
+/* ---------- Saral (the default): calm and warm ----------
+ * The header's bottom edge is a 2 px lit line in place of its border (never both): the border's own pixel in --d-lit
+ * and one more inside it, so the bar keeps its height and every word its place. The layer bar's top edge is the same
+ * light, 1 px. A look with its own rule under the top bar (the combos, looks-combos.css) keeps it: its rule is the
+ * more particular one. */
+@media not (forced-colors: active) {
+  :root[data-layout='saral'] [data-header] {
+    border-bottom-color: var(--d-lit);
+    box-shadow: inset 0 -1px 0 var(--d-lit);
+  }
+  :root[data-layout='saral'] [data-zone='bar'] {
+    border-top-color: var(--d-lit);
+  }
+}
+
+/* ---------- Ek: open and friendly ----------
+ * The header and the layer bar sit on the ground the floating panels sit on (--d-ground), with no edge: the border
+ * keeps its pixel in the ground's colour. The header's words, edges and keyboard ring then take the window's own
+ * (fg, muted, field, accent: measured on --d-ground by P0's layout-contrast unit), as they are measured against the
+ * header's colour, which Ek does not draw. The bars' buttons are pills, and so the top bar's group around them and
+ * Picture in Picture's lit room (audit topbar §3, D2), so no square shell holds a round button. Badges keep their
+ * corners (they are states, not buttons). A Chromium focus ring follows the pill. */
+@media not (forced-colors: active) {
+  :root[data-layout='ek'] [data-header] {
+    --color-on-header: var(--color-fg);
+    --color-on-header-muted: var(--color-muted);
+    --color-header-field: var(--color-field);
+    --color-header-ring: var(--color-accent);
+    background-color: var(--d-ground);
+    background-image: none;
+    border-bottom-color: var(--d-ground);
+  }
+  :root[data-layout='ek'] [data-zone='bar'] {
+    background-color: var(--d-ground);
+    border-top-color: var(--d-ground);
+  }
+}
+:root[data-layout='ek'] :is([data-header], [data-zone='bar']) [data-variant],
+:root[data-layout='ek'] [data-header] :is([data-top-group], [data-top-pip]) {
+  border-radius: 9999px;
+}
+
+/* ---------- Rekha: crisp and ruled ----------
+ * The header's bottom edge is a double rule: its border in line-strong, 3 px of the header's own colour, then 1 px of
+ * next (a line drawn just inside the header, which is positioned, app.css), never over its words. Under a look's own
+ * rule (the combos) the next line still sits 3 px over it. The layer bar's top edge is the same rule, mirrored. The
+ * bars' buttons take --radius-sm, the group around them --radius-md. */
+@media not (forced-colors: active) {
+  :root[data-layout='rekha'] [data-header] {
+    border-bottom-color: var(--color-line-strong);
+  }
+  :root[data-layout='rekha'] [data-header]::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 3px;
+    left: 0;
+    height: 1px;
+    background-color: var(--color-next);
+    pointer-events: none;
+  }
+  :root[data-layout='rekha'] [data-zone='bar'] {
+    border-top-color: var(--color-line-strong);
+    box-shadow:
+      inset 0 3px 0 var(--color-panel),
+      inset 0 4px 0 var(--color-next);
+  }
+}
+:root[data-layout='rekha'] :is([data-header], [data-zone='bar']) [data-variant] {
+  border-radius: var(--radius-sm);
+}
+:root[data-layout='rekha'] [data-header] :is([data-top-group], [data-top-pip]) {
+  border-radius: var(--radius-md);
+}

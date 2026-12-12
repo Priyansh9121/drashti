@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import {
   FULL_LEVELS,
   silentWords,
@@ -11,6 +11,8 @@ import { useNotice } from '../operator/actions';
 import { cx } from '../ui/cx';
 import { Volume2, VolumeX } from '../ui/icons';
 import { latestSender } from './latest-sender';
+// The sliders' quiet rail and thumb (the LIVE column audit's L6), wherever the levels are drawn.
+import '../operator/layout-live.css';
 
 /*
  * The sound's two levels (X33, the owner's ask of 19 Nov 2026: "a volume button for both audio and video ... including a
@@ -43,8 +45,19 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
 
 export function SoundLevels() {
   const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
+  // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
+  // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
+  // under it (LiveColumn's LIVE_REST_MIN_PX). Each switch is then its icon and colour alone and each percent is said,
+  // not shown: both stay in the accessibility tree (a28-ui-live-size.spec.ts).
   return (
-    <div role="group" aria-label="Sound levels" className="space-y-1.5 px-3 py-2" data-testid="sound-levels">
+    <div
+      role="group"
+      aria-label="Sound levels"
+      // Its top and bottom give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
+      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0"
+      data-testid="sound-levels"
+      data-live-give="levels-top levels-bottom"
+    >
       {SOUND_KINDS.map((kind) => (
         <LevelLine key={kind} kind={kind} level={levels[kind]} />
       ))}
@@ -71,6 +84,11 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
       <span id={`${id}-name`} className="w-10 shrink-0 text-sm font-medium text-fg">
         {NAMES[kind]}
       </span>
+      {/* Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled
+          in the accent up to the thumb's centre, and the look's own 14 px thumb (layout-live.css, from --live-level); the
+          native bar went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the
+          row reads muted beside its red switch (O7). The input is the row's own child and keeps its 24 px target
+          (targets-24.spec.ts). */}
       <input
         id={`${id}-level`}
         type="range"
@@ -92,10 +110,19 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
           }, SETTLE_MS);
         }}
         // 24 px tall, a target (WCAG 2.5.8; targets, alpha.24: 6 px until then) in the 28 px row its Mute switch gives
-        // the line; the track is drawn as before, in the middle (targets-24.spec.ts).
-        className="h-6 min-w-16 flex-1 cursor-pointer accent-primary"
+        // the line; the track is drawn as before, in the middle (targets-24.spec.ts). Below 700 px tall it can
+        // shrink to a 24 px target when 200% zoom leaves the LIVE column at its 300 px minimum: both named levels
+        // and their mute switches then remain reachable beside Record or the video input. It grows with the row.
+        className={cx(
+          'live-level h-6 min-w-16 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
+          level.muted ? '[--live-level-fill:var(--color-muted)]' : '[--live-level-fill:var(--color-accent)]',
+        )}
+        style={{ '--live-level': shown / 100 } as CSSProperties}
       />
-      <output htmlFor={`${id}-level`} className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">
+      <output
+        htmlFor={`${id}-level`}
+        className="w-10 shrink-0 text-right text-xs text-muted tabular-nums [@media(max-height:699px)]:sr-only"
+      >
         {`${String(shown)}%`}
       </output>
       <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />
@@ -119,14 +146,21 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
       data-testid={`sound-mute-${kind}`}
       data-space-next=""
       data-muted={muted ? 'true' : 'false'}
+      // A show control (the LIVE column audit's L5): what the hall hears changes at once. Pointed at, its edge takes its
+      // words' colour; pressed, that edge is drawn twice as thick, inside it: colour only, at once, nothing moves.
+      data-show-control=""
       onClick={() => void setMuted(kind, !muted)}
       className={cx(
-        'inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs font-bold',
-        muted ? 'border-danger bg-danger-bg text-danger-fg' : 'border-success bg-success-bg text-success-fg',
+        'inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs font-bold select-none [@media(max-height:699px)]:w-7',
+        muted
+          ? 'border-danger bg-danger-bg text-danger-fg hover:border-danger-fg active:shadow-[inset_0_0_0_1px_var(--color-danger-fg)]'
+          : 'border-success bg-success-bg text-success-fg hover:border-success-fg active:shadow-[inset_0_0_0_1px_var(--color-success-fg)]',
       )}
     >
       <Icon size={14} aria-hidden="true" className="shrink-0" />
-      <span id={wordsId}>{muted ? 'Muted' : 'Sound on'}</span>
+      <span id={wordsId} className="[@media(max-height:699px)]:sr-only">
+        {muted ? 'Muted' : 'Sound on'}
+      </span>
     </button>
   );
 }

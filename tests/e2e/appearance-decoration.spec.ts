@@ -6,6 +6,7 @@ import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady, sl
 import { helpOn } from './help';
 import { pEvidenceWanted } from './p-evidence';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { saralSide } from './saral-sides';
 
 /*
  * More colourful appearances (Session 42): Dhaja and Tiranga draw their header and their band in their own
@@ -34,11 +35,18 @@ async function inAShow(win: Page) {
 }
 
 /**
- * A panel's heading (a group's heading is in the words' own colour): the right column's first, Stage screen's, the one
- * measured at 9ed5d00 (then the window's first; alpha.23's Sabha flow heading at the top of the left column now comes
- * before it in the window, so it is looked for where it is).
+ * A panel's heading: the right column's first, the one measured at 9ed5d00 (then the window's first; alpha.23's Sabha
+ * flow heading at the top of the left column now comes before it in the window, so it is looked for where it is).
+ * Stage screen's until alpha.28; Audio's since (below), in the same heading colour.
  */
 const PANEL_HEADING = '[data-testid="column-right"] section > header > :is(h2, h3).text-2xs';
+/**
+ * Its words since alpha.28 (UI pass P5, re-pinned exactly as read on the joined head, b3 e84c6de16): Audio's group
+ * heading, above Stage screen's, was bigger and in the words' own colour, so this passed over it; it is now drawn as
+ * every panel's heading (ui29 audit TL3), in the appearance's heading colour, so it is the first. Its colour is pinned
+ * as before: Saral leaves a panel's heading in the appearance's (tools/layout-tools.css).
+ */
+const FIRST_PANEL_HEADING = 'Audio';
 /**
  * The Sabha flow's heading (alpha.23), in its own space since alpha.27 (flowspace27): drawn as the library's heading
  * is, in the measured heading colour.
@@ -164,53 +172,85 @@ for (const id of ['dhaja', 'tiranga']) {
  * 2 × (20 px room + 2 px gap) = 44 px shorter. The group ends where it did, so Screens (after both) stays at 1124, the
  * Stream button (before both) sits 44 px further right, 757 (713 before), and LIVE's line is 44 px longer, 611 (567
  * before). Read on Mac and Windows, Black and White, by run 48208812578; every other number as at 9ed5d00 before.
+ * alpha.28 (Design A, P6) moved three on purpose: the group's buttons with words take Audience and Stage's spacing
+ * (top-bar.ts GROUP_BUTTON), each 10 px narrower, so at 1280 Simple Mode says its words again (125 px for its 32).
+ * Stream is 86 px wide and 53 px further left, 704 (93 − 4 × 10); Screens 90 px wide, 1041, its end 93 px before 1224
+ * (Simple Mode's words after it); LIVE's line 53 px shorter, 558. Read on this Mac, Black and White alike. Joined with
+ * P6-P8's opener of the Picture in Picture window (the ↗ after its words, merged at 9667ecbe0), Picture in Picture is
+ * 18 px wider: Stream sits 18 px further left, 686, and LIVE's line is 18 px shorter, 540; Screens, after them, stays at
+ * 1041. Read on this Mac's joined alpha.28 head (22c914574), Black and White alike. alpha.28 (owner-left, the owner's
+ * look of 11 Dec: the small diya before "Drashti" gone, "Both of those") made the name "Drashti" alone, 61 px (95 with
+ * the diya's 24 px and its 10 px gap). With that room દૃષ્ટિ shows after it at 1280 again (top-bar.ts: from 1280, 1312
+ * before), so LIVE's line starts 8 px further right, 135, and ends where it did, 532 long. Read on this Mac at
+ * 2febdac98 (preci1), Black and White alike; Stream and Screens as they were. The alpha.28 UI pass (P1: audit topbar
+ * T1, and the lead's ruling of 12 Dec that દૃષ્ટિ stays at 1280) gave the whole group one size: below 1376 px, as at this
+ * 1280, its words are 13 px together (14 px from 1376), Audience and Stage's too (12 px before). So the group is
+ * narrower: Stream 83 px wide from 711 (86 from 686), Screens 86 from 1051 (90 from 1041). દૃષ્ટિ still shows, so LIVE's
+ * line still starts at 135, and is 557 long, 25 px longer than before (the group, all at 13 px, is that much narrower
+ * than with Audience and Stage at 12 px and the rest at 14); and it is 22 px tall, as the states beside it (T2: LIVE
+ * and Off were 18 px among 22 px badges). Read on this Mac at s60-a28-ui-p1-topbar (gate 2, 12 Dec), Black and White
+ * alike. Joined with P0's Layouts (db1b76980), the window opens in Saral, the default: the name "Drashti" takes
+ * Saral's title face (P0's --font-display; P1 gave the name font-display), 2 px wider, 63, so LIVE's line starts 2 px
+ * further right, 137, and is 2 px shorter, 555; and the header's edge is Saral's warm lit line (--d-lit, P1's
+ * operator/layout-topbar.css) in place of the look's line. Read on this Mac at s60-a28-ui-p1-topbar rebased on
+ * db1b76980 (gate 7, 12 Dec), Black and White alike.
  */
 const AT_9ED5D00: Record<string, unknown> = {
+  // alpha.28: Black's neutrals are Signature 3's maroon-black (the owner, 11 Dec ~16:1x, after the before/after pictures:
+  // "Yes, take them"; Q60-36's grey-black before): its top bar #190f12, words #f7eeee, line #3b272d, muted #dccbcd and
+  // pressed #311e24, exactly as drawn on the joined alpha.28 head (checks6, 094496e0f). The accent, its 70% edge on the
+  // chosen row and every place are as they were.
   black: {
-    header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
-    name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [757, 8, 96, 32]],
-    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 611, 21]],
+    header: [
+      'rgb(25, 15, 18)',
+      'rgb(247, 238, 238)',
+      'oklab(0.75005 0.0841047 0.145295 / 0.6)',
+      [0, 0, 1280, 48],
+    ],
+    name: ['rgb(247, 238, 238)', [16, 12, 63, 24]],
+    stream: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', [711, 8, 83, 32]],
+    screens: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1051, 8, 86, 32]],
+    live: ['rgb(247, 238, 238)', [137, 13, 555, 22]],
     underline: ['rgb(138, 180, 248)'],
-    row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
-    heading: ['rgb(200, 200, 207)'],
+    row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(49, 30, 36)'],
+    heading: ['rgb(220, 203, 205)'],
     // alpha.24 (the owner's QA24-ACCESS-STRIP A, 27 Nov 2026): the access line is said in the status bar, in place of
     // the version, and its strip under the top bar went, so the column is 24 px higher and taller again, 603 px.
     // alpha.25 (UI1): the left column keeps its last 4 px (pr-1) for the splitter's 24 px target, so its first section
-    // is 296 px wide in the column's 300.
-    under: [0, 48, 296, 603],
+    // is 296 px wide in the column's 300. alpha.28 (Design A) moved it on purpose, in Depth as chosen here: P1
+    // (2999e6865) took Depth's 4 px inset away (full-bleed columns, --depth-gap 0), and P3 (814c4c690) made the
+    // playlists 316 wide with their last 24 px empty (pr-6) for the divider's target, so the section is 292 px wide
+    // from the window's edge, right under the top bar, 603 px tall. alpha.28 (owner-left, the owner's "the space on the
+    // left side is uneven", 11 Dec; kept in his A2, 12 Dec: "Yes, A2") starts the column's content 24 px in, as wide as
+    // the divider's reach at its end, so the section is 268 px wide from 24.
+    under: [24, 48, 268, 603],
     headingText: 'Stage screen',
   },
+  // White's colours as at 9ed5d00, kept for the record only: its test reads White's own colours (WHITE.colours, the
+  // light cream #f3eee3 since alpha.28), so they are exact; only its places come from here.
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
-    name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [757, 8, 96, 32]],
-    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 611, 21]],
+    name: ['rgb(17, 18, 22)', [16, 12, 63, 24]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [711, 8, 83, 32]],
+    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1051, 8, 86, 32]],
+    live: ['rgb(17, 18, 22)', [137, 13, 555, 22]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
     // alpha.24: no access line's strip under the top bar (the owner's QA24-ACCESS-STRIP A), as in Black; alpha.25
-    // (UI1): 296 px wide, the column's last 4 px kept for the splitter's target, as in Black.
-    under: [0, 48, 296, 603],
+    // (UI1): 296 px wide, the column's last 4 px kept for the splitter's target, as in Black; alpha.28 (P1, P3): 292 px
+    // from the window's edge, no inset, as in Black; alpha.28 (owner-left, A2): 268 px from 24, as in Black.
+    under: [24, 48, 268, 603],
     headingText: 'Stage screen',
   },
 };
 
-/**
- * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth now, so the first
- * section under the header lies in its column's square inner viewport, 4 px in from the panel's every edge
- * (styles/look-depth.css). Everything else in the fingerprint is drawn as recorded: Depth keeps each palette's header,
- * tabs, rows and headings. alpha.27 (U03): the column's last 4 px, kept for the splitter (296 of its 300 as recorded),
- * are that inset's own end in Depth, not 4 px more, so the section is 292 px wide there (288 before).
+/*
+ * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth. Until alpha.28
+ * the first section under the header lay 4 px in from its panel's every edge, so this test moved the recorded box by
+ * that inset (inDepth); alpha.28 P1 took the inset away, so `under` above is where Depth draws it, compared as it is.
+ * Everything else in the fingerprint is drawn as recorded: Depth keeps each palette's header, tabs, rows and headings.
  */
-const inDepth = (box: unknown) => {
-  const [x, y, width, height] = box as [number, number, number, number];
-  const gap = 4;
-  const reserve = 4;
-  return [x + gap, y + gap, width + reserve - 2 * gap, height - 2 * gap];
-};
 
 async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
@@ -278,7 +318,7 @@ async function fingerprint(win: Page) {
   }, panelHeading);
 }
 
-test('Black draws exactly as at 9ed5d00: header, chosen tab and row, headings, and where everything sits', async () => {
+test('Black draws exactly as at 9ed5d00, in Signature 3’s maroon-black since alpha.28: header, chosen tab and row, headings, and where everything sits', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -290,7 +330,8 @@ test('Black draws exactly as at 9ed5d00: header, chosen tab and row, headings, a
   const now = await fingerprint(win);
   console.info(`Black: ${JSON.stringify(now)}`);
   const black = AT_9ED5D00['black'] as Record<string, unknown>;
-  expect(now).toEqual({ ...black, under: inDepth(black['under']) });
+  // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
+  expect(now).toEqual({ ...black, headingText: FIRST_PANEL_HEADING });
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -311,6 +352,17 @@ const drawnAs = (win: Page, className: string) =>
     return colour;
   }, className);
 
+/** A fill as the page draws it, from an element filled with this CSS colour (the chosen row's fill's own formula). */
+const filledAs = (win: Page, fill: string) =>
+  win.evaluate((f) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = f;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, fill);
+
 test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours where White always drew everything', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -327,17 +379,24 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
   // Where everything sits: as at 9ed5d00 (the last item of each, or the whole of `under`).
   const at = (key: string) => (was[key] ?? []).at(-1);
   expect(now).toEqual({
-    header: [rgb(c.panel), rgb(c.fg), rgb(c.line), at('header')],
+    // Its edge Saral's warm lit line, the default Layout's (alpha.28 UI pass, P1 on P0), in place of White's line.
+    header: [rgb(c.panel), rgb(c.fg), await filledAs(win, 'var(--d-lit)'), at('header')],
     name: [rgb(c.fg), at('name')],
     stream: [rgb(c.muted), 'rgba(0, 0, 0, 0)', at('stream')],
     // A ghost in the top bar's group since alpha.24 (uitop): Stream's colours.
     screens: [rgb(c.muted), 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', at('screens')],
     live: [rgb(c.fg), at('live')],
     underline: [rgb(c.accent)],
-    row: [await drawnAs(win, 'border border-second/70'), rgb(c['panel-3'])],
+    // The chosen row on White's chosen fill, its state colour (alpha.28 UI pass, P3, audit middle M1): panel-3 is
+    // White's panel, so a chosen row filled with it did not show.
+    row: [
+      await drawnAs(win, 'border border-second/70'),
+      await filledAs(win, 'color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3))'),
+    ],
     heading: [rgb(c.muted)],
-    under: inDepth(was['under']),
-    headingText: 'Stage screen',
+    under: was['under'],
+    // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
+    headingText: FIRST_PANEL_HEADING,
   });
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
@@ -398,10 +457,12 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
     // In Depth (every appearance since alpha.25): the side columns one surface up, the middle its zone's panel
     // (styles/look-depth.css, the surfaces; look-depth.spec.ts's depthOf draws the same).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+    // Re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's Layouts: Saral, the default, warms the side columns 5 % toward
+    // the look's next colour; was each its zone's panel-2 as it is).
     expect(await zonesDrawn(win)).toEqual({
-      left: rgb(a.zones.left['panel-2']),
+      left: await saralSide(win, a.zones.left['panel-2'], a.colours.next),
       middle: rgb(a.zones.middle.panel),
-      right: rgb(a.zones.right['panel-2']),
+      right: await saralSide(win, a.zones.right['panel-2'], a.colours.next),
       bar: rgb(a.zones.bar.panel),
       header: plain ? 'none' : gradient(d.header, d['header-2']),
       strip: plain ? 'none' : gradient(d.strip, d['strip-2']),

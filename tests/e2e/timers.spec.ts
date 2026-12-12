@@ -1,4 +1,4 @@
-import { openToolWindow } from './tool-window';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -38,13 +38,15 @@ test('a countdown on the audience screens stays in step on two windows, with no 
   for (const o of [a, b]) await outputReady(o);
 
   // Make a countdown in the operator window, start it, and show it on the screens.
-  const timerWindow = await openToolWindow(app, win, 'timers');
-  const timers = timerWindow.getByTestId('timers');
-  await timers.getByRole('button', { name: 'New timer' }).click();
-  const form = timers.getByTestId('timer-form');
+  // On the side (alpha.28, P11); New timer opens its own small window.
+  const timers = await openToolPanel(win, 'timers');
+  const form = (
+    await openEditor(app, timers.getByRole('button', { name: 'New timer' }), 'timers')
+  ).getByTestId('timer-form');
   await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder sabha starts in');
   await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
   await form.getByRole('button', { name: 'Save' }).click();
+  await editorClosed(app, 'timers');
   const row = timers.getByTestId('timer-row');
   await expect(row.getByTestId('timer-value')).toHaveText('5:00');
   await row.getByRole('button', { name: 'Start' }).click();

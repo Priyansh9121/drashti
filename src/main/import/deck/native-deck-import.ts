@@ -1,6 +1,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { DeckMotion, DeckSlide } from '../../../shared/deck';
+import { morphPairsExact } from '../../../shared/deck-morph';
 import { deckElementTargets } from '../../../shared/deck-motion';
 import { deckMediaIds, deckSlideSchema, mapDeckMedia } from '../../../shared/deck-schema';
 import type { ImportIssue } from '../../../shared/import';
@@ -28,7 +29,7 @@ export interface NativePptx {
   still: boolean;
 }
 
-function editableMediaIndex(ref: string): number {
+export function editableMediaIndex(ref: string): number {
   return ref.startsWith(MEDIA_REF) ? Number(ref.slice(MEDIA_REF.length)) : -1;
 }
 
@@ -91,6 +92,15 @@ export async function prepareNativePptx(
       continue;
     const transition = deck.transition;
     const motion = nativeMotion(deck, page);
+    // A Morph that pairs a shape of the slide shown before with one of this (moving it from one to the other) is drawn
+    // as PowerPoint draws it only for plain filled rectangles and ellipses (alpha.28, run 8's movie: shared/deck-morph.ts
+    // morphPairsExact); any other pair keeps the slide's PowerPoint video.
+    if (transition?.native?.transition.deckEffect === 'morph') {
+      const before = indices[indices.indexOf(page.sourceIndex) - 1];
+      const previous = editable.slides.find((p) => p.sourceIndex === before);
+      if (before !== undefined && (!previous || !morphPairsExact(previous.elements, page.elements)))
+        motion.approximate = true;
+    }
     // A source that reports visual animation with no readable timing can keep its baked playback.
     if (slide.animated && !deck.motion) motion.approximate = true;
     const native: DeckSlide = {
@@ -132,7 +142,7 @@ export async function prepareNativePptx(
   };
 }
 
-function nativeSlide(
+export function nativeSlide(
   parsed: ParsedPresentation,
   candidate: NativePage,
   input: NativePptx,
@@ -160,7 +170,7 @@ function nativeSlide(
   };
 }
 
-function approximation(index: number): ImportIssue {
+export function approximation(index: number): ImportIssue {
   return {
     severity: 'warning',
     code: 'deck-motion-approximated',

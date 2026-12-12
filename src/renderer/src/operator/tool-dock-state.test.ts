@@ -15,6 +15,7 @@ import {
   eligibleToolIds,
   initialToolDockState,
   nextRovingTool,
+  PRO_TOOL_IDS,
   reduceToolDock,
   TOOL_IDS,
   toolNeedingFocusRecovery,
@@ -49,7 +50,10 @@ function combinations(items: readonly SimpleFeature[], maximum: number): SimpleF
 }
 
 describe('one selected tool with independent run-only Pro and Simple choices', () => {
-  it('starts with eleven Pro identities, Pro closed and Simple Audio', () => {
+  // Picture in Picture is the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
+  // from right side. only keep on top."; this replaces his earlier "Keep both for 28"). Simple Mode's chosen Picture in
+  // Picture keeps its section among Simple's tools (Edit › Simple Mode Features…), so it stays a tool identity.
+  it('starts with ten Pro identities, Picture in Picture only on top, Pro closed and Simple Audio', () => {
     const state = initialToolDockState();
     expect(eligibleToolIds(state)).toEqual([
       'audio',
@@ -59,17 +63,30 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
       'timers',
       'lower-thirds',
       'video-inputs',
-      'picture-in-picture',
       'qr-code',
       'midi',
       'osc',
     ]);
+    expect(eligibleToolIds(state)).not.toContain('picture-in-picture');
+    expect(TOOL_IDS).toContain('picture-in-picture');
+    expect(eligibleToolIds(initialToolDockState('simple', ['picture-in-picture']))).toEqual([
+      'audio',
+      'picture-in-picture',
+    ]);
     expect(state.selected).toEqual({ pro: null, simple: 'audio' });
   });
 
+  it('never opens Picture in Picture in Pro Mode, whoever asks', () => {
+    const state = initialToolDockState();
+    expect(reduceToolDock(state, { type: 'select', id: 'picture-in-picture' })).toBe(state);
+    expect(reduceToolDock(state, { type: 'focus', id: 'picture-in-picture' })).toBe(state);
+  });
+
   it('replaces every directed pair atomically, closes on reactivation and never mutates old state', () => {
-    for (const first of TOOL_IDS)
-      for (const second of TOOL_IDS) {
+    // Every pair of Pro Mode's tools: Picture in Picture is the top bar's alone there since the owner's "only keep on
+    // top" (11 Dec 2026), and never opens in Pro Mode (the test above).
+    for (const first of PRO_TOOL_IDS)
+      for (const second of PRO_TOOL_IDS) {
         const initial = initialToolDockState();
         const opened = reduceToolDock(initial, { type: 'select', id: first });
         const next = reduceToolDock(opened, { type: 'select', id: second, toggle: true });
@@ -329,7 +346,10 @@ describe('root-owned navigation and foundation rendering', () => {
         }),
       );
     const closed = draw();
-    expect(closed.match(/data-tool-slot=/gu)).toHaveLength(11);
+    // Ten in Pro Mode: Picture in Picture only on top (the owner, 11 Dec 2026 ~18:27).
+    expect(closed.match(/data-tool-slot=/gu)).toHaveLength(10);
+    expect(closed).not.toContain('data-tool-slot="picture-in-picture"');
+    expect(closed).not.toContain('data-testid="tool-rail-picture-in-picture"');
     // One Tab stop in the toolbar (its roving tools). Standing (the default verdict) the drawer is one of its own too,
     // named, outside the toolbar (alpha.27's a-drawerfocus; tool-drawer-focus.test).
     expect(closed.match(/<button[^>]*tabindex="0"/gu)).toHaveLength(1);
@@ -361,24 +381,14 @@ describe('root-owned navigation and foundation rendering', () => {
           renderTool: (id) => createElement('p', {}, TOOL_BY_ID[id].name),
         }),
       );
-    const line =
-      /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool from the icons on the left\.<\/p>/u;
+    const line = /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool above\.<\/p>/u;
     // Pro Mode starts with no tool open: the line, in the drawer.
     const closed = draw();
     expect(closed).toMatch(line);
-    // Level with the rail's first row (alpha.27, ui-live11): its first tool's, or its up step's while the steps show;
-    // a27-drawer-line.spec.ts measures it.
+    // Just under the tools (alpha.28, ui29 P4); a27-drawer-line.spec.ts measures it.
     expect(closed).toContain(`class="${EMPTY_LINE}" data-testid="tool-drawer-empty"`);
     expect(closed).toMatch(/data-testid="tool-dock" class="group\/dock /u);
-    expect(EMPTY_LINE.split(' ')).toEqual(
-      expect.arrayContaining([
-        'mt-1',
-        'min-h-8',
-        'items-center',
-        'group-has-[[data-testid=tool-steps-up]]/dock:mt-0',
-        'group-has-[[data-testid=tool-steps-up]]/dock:min-h-7',
-      ]),
-    );
+    expect(EMPTY_LINE.split(' ')).toEqual(expect.arrayContaining(['mt-1', 'min-h-8', 'items-center']));
     expect(closed.indexOf('tool-drawer-empty')).toBeGreaterThan(
       closed.indexOf('data-testid="tool-drawer-scroll"'),
     );

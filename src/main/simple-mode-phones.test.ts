@@ -200,6 +200,7 @@ describe('a paired phone in Simple Mode (Session 55, the owner’s answer of 30 
       'preview',
       'media.picture',
       'media.original',
+      'media.live',
       'shared',
       'shared.items',
       'screens',

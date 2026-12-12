@@ -80,6 +80,9 @@ const pipSourceChoice = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('input'), inputId: id }),
 ]);
 
+/** A Picture in Picture layout's id (alpha.28, P10: shared/pip-layouts.ts), never the layout itself. */
+const pipLayoutId = z.string().min(1).max(128);
+
 /** An audio playlist as the main process reads it from the library (its tracks in play order). */
 export const musicStartSchema = z.object({
   playlistId: id,
@@ -329,10 +332,18 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('showAudienceTimer'), timerId: id }),
   z.object({ type: z.literal('hideAudienceTimer') }),
   /** Picture in picture (Session 50): a box up (or its picture changed), taken off, swapped, or moved. */
-  z.object({ type: z.literal('showPip'), source: pipSourceChoice, place: pipPlaceSchema.optional() }),
+  z.object({
+    type: z.literal('showPip'),
+    source: pipSourceChoice,
+    place: pipPlaceSchema.optional(),
+    // Its layout (alpha.28, P10) by its id, looked up by the main process; left out: the one chosen in the library.
+    layoutId: pipLayoutId.optional(),
+  }),
   z.object({ type: z.literal('hidePip') }),
   z.object({ type: z.literal('swapPip') }),
   z.object({ type: z.literal('placePip'), place: pipPlaceSchema }),
+  // The box up into another layout (alpha.28, P10), by its id: a built-in or one of the operator's own.
+  z.object({ type: z.literal('setPipLayout'), layoutId: pipLayoutId }),
 ]);
 
 export type EngineCommand = z.infer<typeof engineCommandSchema>;

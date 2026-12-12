@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LayerBar, OFF_KEY, PipOpenerButton } from './LayerBar';
+import { LayerBar, OFF_KEY } from './LayerBar';
 
 /*
  * The Wallpaper's and Black-out's icon and word in the middle while they are off (alpha.27, the owner's "i still see a
@@ -87,26 +87,20 @@ describe('Clear all: its key in the flow after its words, its room the look with
 });
 
 /*
- * Picture in Picture lit (Take off), its icon and words in the middle from 1280 px (1440 until a-opener1280; ui-live11's pass 2: 2 px left of the
- * middle at 1920): the shown button's start padding is its dot's end padding there; below 1280 px it keeps 4 (the dot
- * would meet centred words). The room's unseen copies keep theirs, so no box changes (a27-bar-centre.spec.ts).
+ * Picture in Picture lit (Take off) had its own even padding here (alpha.27, ui-live11's pass 2). It left the bar in
+ * alpha.28 (P7: it lives in the top bar alone, opening its own window, P8), so no room of the bar is held for it and
+ * none changes as the box goes up or comes off: the bar's buttons are the same with the box up as without
+ * (a28-ui-pip-window.spec.ts measures that in the window).
  */
-describe('Picture in Picture lit: even padding from 1280 px, on the shown button alone', () => {
-  it('pads the lit button 14 px at both ends from 1280 px, 4 and 12 below', () => {
-    const markup = renderToStaticMarkup(createElement(PipOpenerButton, { takeOff: true }));
-    const button = /<button[^>]*data-testid="bar-pip"[^>]*>/u.exec(markup)?.[0] ?? '';
-    expect(classOf(button)).toEqual(
-      expect.arrayContaining(['pl-3.5', 'pr-3.5', 'max-[1280px]:pl-1', 'max-[1280px]:pr-3']),
-    );
-    expect(button).not.toContain('1440');
-    // The room's two unseen looks keep their own padding: the room, and so the bar, the same.
-    const room = /<span[^>]*data-bar-room="pip"[^>]*>([\s\S]*?)<button/u.exec(markup)?.[1] ?? '';
-    expect(room).not.toContain('pl-3.5');
-    expect(room.match(/aria-hidden="true" class="[^"]*invisible/gu)).toHaveLength(2);
-  });
-  it('leaves the unlit button as it was', () => {
-    const markup = renderToStaticMarkup(createElement(PipOpenerButton, { takeOff: false }));
-    const button = /<button[^>]*data-testid="bar-pip"[^>]*>/u.exec(markup)?.[0] ?? '';
-    expect(classOf(button)).not.toContain('pl-3.5');
+describe('Picture in Picture holds no room in the bar (alpha.28 P7)', () => {
+  it('draws no Picture in Picture button, room or padding of its own in either mode', () => {
+    for (const simple of [false, true]) {
+      const markup = bar(simple);
+      expect(markup).not.toContain('data-bar-room="pip"');
+      expect(markup).not.toContain('bar-pip');
+      // Its lit look's even padding (pl-3.5 at the start, the dot's room at the end) is nowhere in the bar.
+      expect(markup).not.toContain('pl-3.5');
+      expect(markup).not.toContain('max-[1280px]:pl-1');
+    }
   });
 });

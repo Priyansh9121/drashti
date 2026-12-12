@@ -579,6 +579,55 @@ describe('ImportService and pictures (Session 15)', () => {
     await done;
   });
 
+  it('has the main process draw a deck by Quick Look for the worker (alpha.28), stopped with the run', async () => {
+    const asked: { file: string; outDir: string; signal: AbortSignal }[] = [];
+    let answer: (result: { ok: false; message: string }) => void = () => undefined;
+    const { service, workers } = setup({
+      quickLookPictures: (file, outDir, signal) => {
+        asked.push({ file, outDir, signal });
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    const done = service.start(['/decks']);
+    const w = workers[0];
+    if (!w) throw new Error('no worker');
+    w.emit({ type: 'quicklook', requestId: 'q1', file: '/decks/a.key', outDir: '/tmp/ql' });
+    expect(asked.map((a) => [a.file, a.outDir])).toEqual([['/decks/a.key', '/tmp/ql']]);
+    answer({ ok: false, message: 'Placeholder reason.' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(w.sent.at(-1)).toEqual({
+      type: 'drawn',
+      requestId: 'q1',
+      result: { ok: false, message: 'Placeholder reason.' },
+    });
+    w.emit({ type: 'quicklook', requestId: 'q2', file: '/decks/b.ppt', outDir: '/tmp/ql-b' });
+    expect(asked[1]?.signal.aborted).toBe(false);
+    service.cancel(w.runId);
+    expect(asked[1]?.signal.aborted).toBe(true);
+    w.emit({ type: 'finished', run: summary(w.runId) });
+    await done;
+  });
+
+  it('says plainly, as a drawing’s answer, when this process cannot use Quick Look', async () => {
+    const { service, workers } = setup();
+    const done = service.start(['/decks']);
+    const w = workers[0];
+    if (!w) throw new Error('no worker');
+    w.emit({ type: 'quicklook', requestId: 'q1', file: '/decks/a.key', outDir: '/tmp/ql' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(w.sent.at(-1)).toEqual({
+      type: 'drawn',
+      requestId: 'q1',
+      result: { ok: false, message: 'Pictures cannot be made here.' },
+    });
+    w.emit({ type: 'finished', run: summary(w.runId) });
+    await done;
+  });
+
   describe('giving way to the main process’s writes (Session 16)', () => {
     it('lets a write go at once when no import runs', async () => {
       const { service } = setup();

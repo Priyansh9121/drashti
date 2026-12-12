@@ -4,6 +4,7 @@ import { Mark } from '../../ui/Mark';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { api, current, keepPairing, PAGE_OF } from '../device';
+import { PhoneProblem } from '../PhoneStates';
 import { byeReason } from './bye-reason';
 
 /*
@@ -24,6 +25,52 @@ function codeFromAddress(): string | null {
 
 /** Read once, as the page opens. */
 const FROM_QR = codeFromAddress();
+
+/**
+ * How to pair, before the field (alpha.28 UI pass, audit 6 P9: under the button, one paragraph, a new volunteer read
+ * it only after trying): three steps, numbered.
+ */
+const STEPS = [
+  'Ask the operator for a code: in Drashti, Phones, then Pair a device.',
+  'Type its six numbers here. A code works once, for two minutes.',
+  'Keep this phone on the same Wi-Fi as the computer running Drashti.',
+] as const;
+
+function PairSteps() {
+  return (
+    <ol className="space-y-2 text-base text-fg" data-testid="pair-steps">
+      {STEPS.map((step, i) => (
+        <li key={step} className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-7 shrink-0 place-items-center rounded-full bg-next/16 font-semibold text-next-fg"
+          >
+            {i + 1}
+          </span>
+          <span className="min-w-0 flex-1 pt-0.5">{step}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What went wrong, with its icon as well as its colour (audit 6 P11), announced at once. */
+export function PairProblem({ problem }: { problem: string }) {
+  return (
+    <PhoneProblem tone="danger" alert>
+      {problem}
+    </PhoneProblem>
+  );
+}
+
+/** Paired: said in the success tone, with its tick (audit 6 P8), while the device's own page opens. */
+export function PairDone({ done }: { done: { name: string; kind: DeviceKind } }) {
+  return (
+    <Notice tone="success">
+      Paired as {DEVICE_KIND_LABEL[done.kind]} “{done.name}”. Opening…
+    </Notice>
+  );
+}
 
 export function PairPage() {
   const [code, setCode] = useState(FROM_QR ?? '');
@@ -85,45 +132,38 @@ export function PairPage() {
       </header>
       {reason && <Notice tone="warning">{BYE_TEXT[reason]}</Notice>}
       {done ? (
-        <p className="text-lg text-fg" role="status">
-          Paired as {DEVICE_KIND_LABEL[done.kind]} “{done.name}”. Opening…
-        </p>
+        <PairDone done={done} />
       ) : (
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void pair(code);
-          }}
-        >
-          <label className="block space-y-2">
-            <span className="block text-base text-fg">The code Drashti shows</span>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={7}
-              placeholder="123 456"
-              aria-invalid={problem ? true : undefined}
-              data-testid="pair-code"
-              className="h-16 w-full rounded-lg border border-field bg-panel-2 px-4 text-center font-mono text-3xl tracking-widest text-fg placeholder:text-faint aria-invalid:border-danger"
-            />
-          </label>
-          {problem && (
-            <p className="text-base text-danger-fg" role="alert">
-              {problem}
-            </p>
-          )}
-          <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
-            {busy ? 'Pairing…' : 'Pair'}
-          </Button>
-        </form>
+        <>
+          <PairSteps />
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void pair(code);
+            }}
+          >
+            <label className="block space-y-2">
+              <span className="block text-base text-fg">The code Drashti shows</span>
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={7}
+                placeholder="123 456"
+                aria-invalid={problem ? true : undefined}
+                data-testid="pair-code"
+                className="h-16 w-full rounded-md border border-field bg-panel-2 px-4 text-center font-mono text-3xl tracking-widest text-fg placeholder:text-faint aria-invalid:border-danger"
+              />
+            </label>
+            {problem && <PairProblem problem={problem} />}
+            <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
+              {busy ? 'Pairing…' : 'Pair'}
+            </Button>
+          </form>
+        </>
       )}
-      <p className="text-base text-muted">
-        Ask the operator for a code: in Drashti, Phones, then Pair a device. A code works once, for two
-        minutes. This phone must be on the same Wi-Fi as the computer running Drashti.
-      </p>
     </main>
   );
 }

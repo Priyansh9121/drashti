@@ -1,3 +1,4 @@
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { FilePlus, Film, Search } from '../ui/icons';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { PlaylistKind } from '../../../shared/playlists';
@@ -58,9 +59,7 @@ export function AddVideoChoices({
         </p>
       )}
       <section aria-labelledby={`${id}-library`} className="flex min-h-0 flex-col gap-2">
-        <h3 id={`${id}-library`} className="text-sm font-semibold text-fg">
-          From the Library
-        </h3>
+        <DialogSectionTitle id={`${id}-library`}>From the Library</DialogSectionTitle>
         <span className="relative flex items-center">
           <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-faint" />
           <TextInput
@@ -118,9 +117,7 @@ export function AddVideoChoices({
         aria-labelledby={`${id}-new`}
         className="flex flex-col items-start gap-2 border-t border-line pt-3"
       >
-        <h3 id={`${id}-new`} className="text-sm font-semibold text-fg">
-          A new video file
-        </h3>
+        <DialogSectionTitle id={`${id}-new`}>A new video file</DialogSectionTitle>
         <p className="text-xs text-muted">
           Choose a video on this computer: Drashti keeps its own copy in the Library and adds it here. Your
           file stays where it is.

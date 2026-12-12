@@ -7,7 +7,7 @@ import { VolumeX } from '../ui/icons';
  * apart from the slide's LIVE (which means "on the hall's screens"): ON AIR
  * has a colour of its own, REC is a red dot beside the word, and both say
  * so in words. Beside them, No sound (Session 31) when nothing has reached
- * the stream for 20 s, in the warning's amber (NoSoundNotice says why).
+ * the stream for 20 s, in the warning's kesar (NoSoundNotice says why).
  */
 
 export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; className?: string }) {
@@ -49,7 +49,11 @@ export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; cl
             text,
           )}
         >
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-rec" />
+          {/* A state's dot, as LIVE's and the switches' (6 px; alpha.28 UI pass, P1: audit topbar T4), in the bar. */}
+          <span
+            aria-hidden="true"
+            className={cx('rounded-full bg-rec', size === 'lg' ? 'h-2 w-2' : 'h-1.5 w-1.5')}
+          />
           Rec
         </span>
       )}

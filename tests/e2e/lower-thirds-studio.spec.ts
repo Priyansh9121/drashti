@@ -27,7 +27,7 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
-import { holdClock } from './placeholder-slides';
+import { drawPicture, halves, holdClock } from './placeholder-slides';
 import { CI_WINDOW } from './window-size';
 
 /*
@@ -433,6 +433,218 @@ test('a template pressed and let go on is chosen, its picker closing, even when 
     'data-lt-style',
     template.input.look.style ?? 'box',
   );
+  await app.close();
+});
+
+test('under Reduce motion a hovered template stays on its settled frame, and its Play preview button plays it (the lead, 10 Dec 2026)', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  await sizeStudio(app, studio, CI_WINDOW);
+  await studio.emulateMedia({ reducedMotion: 'reduce' });
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  await studio.getByTestId('studio-templates').click();
+  const tile = picker.getByRole('button', { name: 'News band', exact: true });
+  const preview = tile.locator('[data-template-preview]');
+  // Marked if it starts coming in before Play preview is pressed.
+  await tile.evaluate((el) => {
+    const button = el as HTMLElement;
+    const observer = new MutationObserver(() => {
+      if (button.dataset['played'] === undefined && button.querySelector('[data-lt-phase="in"]'))
+        button.dataset['playedOnHover'] = '';
+    });
+    observer.observe(button, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-lt-phase'],
+    });
+  });
+  await tile.hover();
+  await expect(tile.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still');
+  const play = picker.getByRole('button', { name: 'Play preview of News band' });
+  await play.hover();
+  await expect(preview).not.toHaveAttribute('data-preview-playing', 'true');
+  await tile.evaluate((el) => {
+    (el as HTMLElement).dataset['played'] = '';
+  });
+  await play.click();
+  await expect(preview).toHaveAttribute('data-preview-playing', 'true');
+  await expect(tile.locator('[data-lt-phase="in"]')).toHaveCount(1);
+  await expect(tile).not.toHaveAttribute('data-played-on-hover');
+  await app.close();
+});
+
+test('the studio previews a Max template with its Blender light, from the app’s own files only (alpha.28: media-src self)', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  const blocked: string[] = [];
+  studio.on('console', (message) => {
+    if (/Content Security Policy/iu.test(message.text())) blocked.push(message.text());
+  });
+  interface Round {
+    view: string;
+    shown: string[];
+    missed: string[];
+  }
+  interface LightNotes {
+    ltLightLoaded: number[];
+    ltLightRounds: Round[];
+  }
+  // A clip is there only while its lower third is up: a hovered tile plays once (about 2 seconds) and rests on a still
+  // without its light, and the studio's preview draws fresh clips each round. So each light clip in the preview is
+  // noted as it loads, and the check reads what loaded, not what is there when it looks (GA28, CI Mac: -Infinity).
+  await studio.evaluate(() => {
+    const notes = globalThis as unknown as LightNotes;
+    notes.ltLightLoaded = [];
+    notes.ltLightRounds = [];
+    document.addEventListener(
+      'loadeddata',
+      (event) => {
+        const video = event.target;
+        if (
+          video instanceof HTMLVideoElement &&
+          video.matches('[data-testid="lower-third-preview"] video[data-lt-light-clip]')
+        )
+          notes.ltLightLoaded.push(video.readyState);
+      },
+      true,
+    );
+    // Each round's light (its own three clips) as it plays, for the report: each clip shown, or missed (its Pro
+    // flare drawn instead, max-light.ts).
+    const roundOf = new WeakMap<Element, Round>();
+    const look = () => {
+      for (const video of Array.from(
+        document.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]'),
+      )) {
+        const box = video.parentElement;
+        if (!box) continue;
+        let round = roundOf.get(box);
+        if (!round) {
+          round = {
+            view: video.closest('[data-template-preview]') ? 'tile' : 'preview',
+            shown: [],
+            missed: [],
+          };
+          roundOf.set(box, round);
+          notes.ltLightRounds.push(round);
+        }
+        const clip = video.dataset['ltLightClip'] ?? '';
+        if (video.dataset['ltLightMissed'] && !round.missed.includes(clip)) round.missed.push(clip);
+        if (video.style.opacity !== '0' && video.readyState >= 2 && !round.shown.includes(clip))
+          round.shown.push(clip);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await studio.getByTestId('studio-templates').click();
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  await picker.getByRole('button', { name: 'Max', exact: true }).click();
+  const tile = picker.getByRole('button', { name: 'Golden streak', exact: true });
+  await tile.hover();
+  await expect(tile.locator('[data-template-preview]')).toHaveAttribute('data-preview-playing', 'true');
+  const clips = tile.locator('video[data-lt-light-clip]');
+  // A computer without a graphics chip plays its Pro version: no clips, nothing to load.
+  const lit = (await clips.count()) > 0;
+  if (lit) await expect(clips).toHaveCount(3);
+  // Chosen, it plays round and round in the studio's preview, its light loaded from the app's own files.
+  await tile.click();
+  await expect(picker).toHaveCount(0);
+  try {
+    if (lit) {
+      await expect(
+        studio.getByTestId('lower-third-preview').locator('video[data-lt-light-clip]'),
+      ).toHaveCount(3);
+      await expect
+        .poll(() =>
+          studio.evaluate(() => Math.max(-1, ...(globalThis as unknown as LightNotes).ltLightLoaded)),
+        )
+        .toBeGreaterThanOrEqual(2);
+    }
+  } finally {
+    // Report only, passed or not (the lead, GA28): how each round's light went, for the owner.
+    const rounds: Round[] = await studio
+      .evaluate(() => (globalThis as unknown as LightNotes).ltLightRounds.map((r) => ({ ...r })))
+      .catch(() => []);
+    const tell = (view: string) => {
+      const mine = rounds.filter((r) => r.view === view);
+      const clip = (name: string) =>
+        `${name} ${String(mine.filter((r) => r.shown.includes(name)).length)} shown, ${String(mine.filter((r) => r.missed.includes(name)).length)} missed`;
+      return `${view} ${String(mine.length)} round(s): ${['in', 'loop', 'out'].map(clip).join('; ')}`;
+    };
+    const description = `${lit ? 'light clips' : 'no light clips (its Pro version)'} | ${tell('tile')} | ${tell('preview')}`;
+    test.info().annotations.push({ type: 'max-light', description });
+    console.log(`MAX_LIGHT ${description}`);
+  }
+  expect(blocked).toEqual([]);
+  await app.close();
+});
+
+test('a logo (alpha.28): Choose… adds the picture to the library, the preview and the hall’s screen draw it at the panel’s start with the words beside it, and Remove takes it off', async () => {
+  test.setTimeout(150_000);
+  const { app, win, out } = await start();
+  const studio = await openStudio(app, win);
+  const file = await drawPicture(
+    studio,
+    test.info().outputPath('placeholder-logo.png'),
+    halves('255, 153, 0', '16, 24, 40'),
+    { width: 256, height: 256 },
+  );
+  // The open dialog, answered by the test with that picture.
+  await app.evaluate(({ dialog }, picture) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [picture] });
+  }, file);
+  await tab(studio, 'Words');
+  await studio.getByTestId('lower-third-line').nth(0).fill('Placeholder logo name');
+  await studio.getByTestId('lower-third-where').locator('[data-choice="hall"]').click();
+  await tab(studio, 'Style');
+  await studio.getByTestId('lower-third-logo-choose').click();
+  await expect(studio.getByTestId('lower-third-logo-picture')).toBeVisible({ timeout: 30_000 });
+  const preview = studio.getByTestId('lower-third-preview').getByTestId('lower-third-layer');
+  const previewLogo = preview.locator('[data-lt-logo] img');
+  await expect(previewLogo).toHaveAttribute('src', /^drashti-media:\/\/media\/[A-Za-z0-9_-]+$/u);
+  await expect.poll(() => previewLogo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(256);
+
+  // Saved: the logo is kept with it, a picture in the library.
+  await studio.getByTestId('lower-third-save').click();
+  const row = studio.getByTestId('studio-row').filter({ hasText: 'Placeholder logo name' });
+  await expect(row).toHaveAttribute('data-saved', 'true');
+  const kept = async () =>
+    (await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.list())).find(
+      (l) => l.lines[0] === 'Placeholder logo name',
+    );
+  const media = (await kept())?.logo?.media ?? '';
+  expect(media).not.toBe('');
+  const library = await win.evaluate(() => (globalThis as PageGlobals).drashti.library.listMedia());
+  expect(library.some((m) => m.id === media)).toBe(true);
+
+  // On the hall's screen: the picture whole in its square, at rest once in, and the words beside it.
+  await studio.getByTestId('studio-show').click();
+  const onScreen = out.getByTestId('lower-third-layer');
+  await expect(onScreen).toHaveAttribute('data-lt-phase', 'still');
+  const logo = onScreen.locator('[data-lt-logo]');
+  await expect(logo.locator('img')).toHaveAttribute('src', `drashti-media://media/${media}`);
+  await expect
+    .poll(() => logo.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBe(256);
+  expect(await logo.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  const square = await logo.boundingBox();
+  const words = await onScreen.locator('[data-lt-line]').first().boundingBox();
+  expect(square).not.toBeNull();
+  expect(words).not.toBeNull();
+  if (square && words) {
+    expect(Math.abs(square.width - square.height)).toBeLessThan(1);
+    expect(square.x + square.width).toBeLessThanOrEqual(words.x + 0.5);
+  }
+  await studio.getByTestId('studio-show').click();
+  await expect(onScreen).toHaveCount(0);
+
+  // Removed: gone from the preview at once, and from the lower third once saved (the picture stays in the library).
+  await studio.getByTestId('lower-third-logo-remove').click();
+  await expect(studio.getByTestId('lower-third-logo-picture')).toHaveCount(0);
+  await expect(preview.locator('[data-lt-logo]')).toHaveCount(0);
+  await studio.getByTestId('lower-third-save').click();
+  await expect.poll(async () => (await kept())?.logo).toBeUndefined();
   await app.close();
 });
 

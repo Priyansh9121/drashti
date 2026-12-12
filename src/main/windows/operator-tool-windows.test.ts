@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import { messagePinChange, toolCommandAllowed } from '../../shared/tool-windows';
+import { IPC } from '../../shared/ipc';
+import {
+  isToolWindowKind,
+  messagePinChange,
+  toolCommandAllowed,
+  toolWindowPage,
+} from '../../shared/tool-windows';
 
 const fakes = vi.hoisted(() => {
   const windows: FakeWindow[] = [];
@@ -8,7 +14,13 @@ const fakes = vi.hoisted(() => {
     destroyed = false;
     minimized = false;
     events = new Map<string, () => void>();
-    webContents = { isDestroyed: () => this.destroyed, on: vi.fn(), undo: vi.fn(), redo: vi.fn() };
+    webContents = {
+      isDestroyed: () => this.destroyed,
+      on: vi.fn(),
+      undo: vi.fn(),
+      redo: vi.fn(),
+      send: vi.fn(),
+    };
     show = vi.fn();
     focus = vi.fn();
     restore = vi.fn();
@@ -56,30 +68,76 @@ const setup = () =>
 const sender = (at: number) => fakes.windows[at]?.webContents as unknown as WebContents;
 
 describe('independent operator tool windows', () => {
-  it('focuses and restores an existing window and keeps each tool in its own window', () => {
+  // alpha.28 (P11): Messages and Timers are on the side, as Lower Thirds is; only New and Edit open a small window,
+  // on that one message or timer. Before, the tool itself opened in a window of 720 (600) × 680.
+  it('opens a small window to make a new one, or on the one being edited', () => {
     const tools = setup();
-    tools.open('messages');
-    tools.open('timers');
+    expect(tools.open('messages', null)).toEqual({ ok: true });
+    expect(tools.open('timers', 'clock')).toEqual({ ok: true });
     expect(fakes.windows).toHaveLength(2);
-    const first = fakes.windows[0];
-    if (!first) throw new Error('No first window');
-    first.minimized = true;
-    tools.open('messages');
-    expect(fakes.windows).toHaveLength(2);
-    expect(first.restore).toHaveBeenCalledOnce();
-    expect(first.focus).toHaveBeenCalledOnce();
-    expect(fakes.loadPage).toHaveBeenNthCalledWith(1, first, 'tools', { tool: 'messages' });
-    expect(first.options).toMatchObject({
-      width: 720,
-      height: 680,
+    expect(fakes.loadPage).toHaveBeenNthCalledWith(1, fakes.windows[0], 'tools', { tool: 'messages' });
+    expect(fakes.loadPage).toHaveBeenNthCalledWith(2, fakes.windows[1], 'tools', {
+      tool: 'timers',
+      edit: 'clock',
+    });
+    expect(fakes.windows[0]?.options).toMatchObject({
+      title: 'New message',
+      width: 600,
+      height: 700,
       fullscreenable: false,
       webPreferences: { sandbox: true, nodeIntegration: false },
     });
+    expect(fakes.windows[1]?.options).toMatchObject({ title: 'Edit timer', width: 440, height: 400 });
+    tools.close();
+    tools.open('messages', 'notice');
+    tools.open('timers', null);
+    expect(fakes.windows[2]?.options).toMatchObject({ title: 'Edit message' });
+    expect(fakes.loadPage).toHaveBeenNthCalledWith(3, fakes.windows[2], 'tools', {
+      tool: 'messages',
+      edit: 'notice',
+    });
+    expect(fakes.windows[3]?.options).toMatchObject({ title: 'New timer' });
+  });
+  it('never opens larger than the work area', () => {
+    const tools = new OperatorToolWindows({
+      workArea: () => ({ x: 0, y: 0, width: 500, height: 380 }),
+      background: () => '#000000',
+      track: vi.fn(),
+    });
+    tools.open('messages', null);
+    expect(fakes.windows[0]?.options).toMatchObject({ x: 0, y: 0, width: 500, height: 380 });
+  });
+  it('brings an open one forward, and keeps what is being written there: another one waits for it', () => {
+    const tools = setup();
+    tools.open('messages', 'notice');
+    const first = fakes.windows[0];
+    if (!first) throw new Error('No first window');
+    first.minimized = true;
+    expect(tools.open('messages', 'notice')).toEqual({ ok: true });
+    expect(first.restore).toHaveBeenCalledOnce();
+    expect(first.focus).toHaveBeenCalledOnce();
+    first.minimized = false;
+    for (const other of [null, 'other'])
+      expect(tools.open('messages', other)).toEqual({
+        ok: false,
+        message: 'Finish the message open in its window first: save it or cancel it.',
+      });
+    expect(first.focus).toHaveBeenCalledTimes(3);
+    expect(fakes.windows).toHaveLength(1);
+    tools.open('timers', null);
+    expect(tools.open('timers', 'clock')).toEqual({
+      ok: false,
+      message: 'Finish the timer open in its window first: save it or cancel it.',
+    });
+    // Closed, the next opens on its own one.
+    first.destroy();
+    expect(tools.open('messages', 'other')).toEqual({ ok: true });
+    expect(fakes.windows).toHaveLength(3);
   });
   it('authorizes the actual live contents object and each tool’s commands only', () => {
     const tools = setup();
-    tools.open('messages');
-    tools.open('timers');
+    tools.open('messages', null);
+    tools.open('timers', null);
     expect(tools.isPage(sender(0), 'messages')).toBe(true);
     expect(tools.isPage(sender(0), 'timers')).toBe(false);
     expect(tools.isPage(Object.create(sender(0)) as WebContents)).toBe(false);
@@ -94,17 +152,142 @@ describe('independent operator tool windows', () => {
   });
   it('closes only its own windows and can reopen a closed tool', () => {
     const tools = setup();
-    tools.open('messages');
-    tools.open('timers');
+    tools.open('messages', null);
+    tools.open('timers', null);
     tools.close();
     expect(fakes.windows.every((win) => win.destroyed)).toBe(true);
-    tools.open('messages');
+    tools.open('messages', null);
     expect(fakes.windows).toHaveLength(3);
   });
   it('rejects unexpected command types before Main parses their complete payload', () => {
     expect(toolCommandAllowed('timers', { type: 'showTimer' })).toBe(false);
     expect(toolCommandAllowed('timers', { type: 'hideAudienceTimer' })).toBe(true);
     expect(toolCommandAllowed('messages', 'showMessage')).toBe(false);
+  });
+});
+
+/*
+ * Picture in Picture's own window (alpha.28 P8, the owner: "a button in the top bar only, opening a simple window to
+ * go live or off"): a tool window of its own kind, on a page of its own (pip.html: its own narrow bridge), that may send
+ * the box's four engine commands and nothing else, and none of them from the Messages or Timers window.
+ */
+describe('the Picture in Picture window', () => {
+  it('is a tool window of its own kind, on its own page, never the Messages and Timers page', () => {
+    expect(isToolWindowKind('pip')).toBe(true);
+    expect(toolWindowPage('pip')).toBe('pip');
+    expect(toolWindowPage('messages')).toBe('tools');
+    expect(toolWindowPage('timers')).toBe('tools');
+    for (const kind of ['picture-in-picture', 'PIP', 'pip ', 'lower-thirds', '', null, 1])
+      expect(isToolWindowKind(kind), String(kind)).toBe(false);
+  });
+
+  it('opens Picture in Picture’s window on the kind last put in, told in its page’s address; nothing put in yet: none', () => {
+    let last: 'input' | 'media' | 'slides' | null = null;
+    const tools = new OperatorToolWindows({
+      workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
+      background: () => '#000000',
+      track: vi.fn(),
+      pipLast: () => last,
+    });
+    tools.open('pip');
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows[0], 'pip');
+    fakes.windows[0]?.destroy();
+    for (const kind of ['slides', 'media', 'input'] as const) {
+      last = kind;
+      tools.open('pip');
+      const win = fakes.windows.at(-1);
+      expect(fakes.loadPage, kind).toHaveBeenLastCalledWith(win, 'pip', { last: kind });
+      win?.destroy();
+    }
+  });
+
+  it('opens about 600 × 640 in the middle of the work area, named, sandboxed, with nothing but its page', () => {
+    const tools = setup();
+    tools.open('pip');
+    const win = fakes.windows[0];
+    if (!win) throw new Error('No window');
+    expect(fakes.loadPage).toHaveBeenCalledOnce();
+    expect(fakes.loadPage).toHaveBeenCalledWith(win, 'pip');
+    expect(win.options).toMatchObject({
+      x: 300,
+      y: 80,
+      width: 600,
+      height: 640,
+      minWidth: 480,
+      minHeight: 520,
+      show: false,
+      title: 'Drashti Picture in Picture',
+      fullscreenable: false,
+      autoHideMenuBar: true,
+      webPreferences: { sandbox: true, nodeIntegration: false },
+    });
+    // Opened again: the same window, brought forward.
+    tools.open('pip');
+    expect(fakes.windows).toHaveLength(1);
+    expect(win.focus).toHaveBeenCalledOnce();
+  });
+
+  it('fits a small work area', () => {
+    const tools = new OperatorToolWindows({
+      workArea: () => ({ x: 0, y: 0, width: 500, height: 480 }),
+      background: () => '#000000',
+      track: vi.fn(),
+    });
+    tools.open('pip');
+    expect(fakes.windows[0]?.options).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 500,
+      height: 480,
+      minWidth: 480,
+      minHeight: 480,
+    });
+  });
+
+  it('may send only showPip, hidePip, swapPip and placePip; Messages and Timers may send none of them', () => {
+    const tools = setup();
+    tools.open('pip');
+    tools.open('messages');
+    tools.open('timers');
+    expect(tools.isPage(sender(0), 'pip')).toBe(true);
+    expect(tools.isPage(sender(0), 'messages')).toBe(false);
+    expect(tools.isPage(sender(1), 'pip')).toBe(false);
+    for (const type of ['showPip', 'hidePip', 'swapPip', 'placePip']) {
+      expect(tools.allows(sender(0), { type }), type).toBe(true);
+      expect(tools.allows(sender(1), { type }), `messages: ${type}`).toBe(false);
+      expect(tools.allows(sender(2), { type }), `timers: ${type}`).toBe(false);
+    }
+    for (const command of [
+      null,
+      {},
+      'showPip',
+      { type: 'clearLayer', layer: 'pip' },
+      { type: 'clearAll' },
+      { type: 'next' },
+      { type: 'showSlide' },
+      { type: 'showMessage' },
+      { type: 'startTimer' },
+      { type: 'toggleBlackout' },
+      { type: 'showPipLayout' },
+      // A layout changes through pip.chooseLayout (main remembers it and moves the box up), never a bare command.
+      { type: 'setPipLayout', layoutId: 'side-by-side' },
+      { type: ['showPip'] },
+    ])
+      expect(tools.allows(sender(0), command), JSON.stringify(command)).toBe(false);
+    expect(tools.allows(Object.create(sender(0)) as WebContents, { type: 'showPip' })).toBe(false);
+    tools.close();
+    expect(tools.allows(sender(0), { type: 'showPip' })).toBe(false);
+  });
+
+  it('hears what only it needs: a message for one kind of window reaches that window alone', () => {
+    const tools = setup();
+    tools.open('pip');
+    tools.open('messages');
+    tools.sendTo('pip', IPC.videoInputs.changed, { inputs: [] });
+    expect(fakes.windows[0]?.webContents.send).toHaveBeenCalledWith(IPC.videoInputs.changed, { inputs: [] });
+    expect(fakes.windows[1]?.webContents.send).not.toHaveBeenCalled();
+    tools.sendTo('timers', IPC.videoInputs.changed, { inputs: [] });
+    expect(fakes.windows[0]?.webContents.send).toHaveBeenCalledOnce();
   });
 });
 

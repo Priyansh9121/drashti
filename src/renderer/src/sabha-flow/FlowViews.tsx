@@ -161,13 +161,15 @@ export function FlowReadList({
     }
   };
   return (
-    // On the space's line (alpha.27, ui-flows12): the rows' boxes, the PDF's title, Add item and the total start 12 px
-    // in, where the heading's icon, the file's name, Back and the tabs start and the playlists' rows do, and the rows'
-    // buttons end 12 px in, under Replace… and Remove (the rows' boxes had stood out 4 px either side).
+    // On the space's line (alpha.27, ui-flows12): the rows' boxes, the PDF's title, Add item and the total start 6 px
+    // in, where the heading's icon, the file's name, Back and the tabs start, and the rows' buttons end 6 px in, under
+    // Replace… and Remove (the rows' boxes had stood out 4 px either side). 6 px since alpha.28 (12 before): the left
+    // column's even 24 px start left the list 244 px at its default 316, and a row ran to a third line there; at 6 the
+    // Sabha flow's edges are 30 px, as even as the playlists' 32 (the owner's A2, 12 Dec 2026: "Yes, A2").
     <div
       ref={box}
       lang={mixed ? undefined : flow.lang}
-      className="flex flex-col gap-2 px-3 py-2"
+      className="flex flex-col gap-2 px-1.5 py-2"
       data-testid="flow-read-list"
     >
       {(flow.title !== undefined || flow.subtitle !== undefined) && (
@@ -238,12 +240,16 @@ export function FlowReadList({
                       }
                     : undefined
                 }
+                // One radius with every row in the column (alpha.28 UI P2, left audit B1), a press (C1), and one weight
+                // for every row: Now is its accent edge, fill and 3 px tick, never bold, so the list never reflows as
+                // Now moves on Back or Next mid-sabha (D3: bold made a long item a line longer).
                 className={cx(
-                  'flex min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
+                  'flex min-w-0 items-start gap-1.5 rounded-md border px-2 py-1 text-left text-sm break-words',
                   edits ? 'flex-1' : 'w-full',
                   isNow
-                    ? 'border-accent bg-accent/15 font-bold text-fg'
-                    : 'border-transparent text-fg hover:bg-panel-2',
+                    ? 'border-accent bg-accent/15 text-fg shadow-[inset_3px_0_0_var(--color-accent)]'
+                    : // P0's row look (d-row: the Layout's hover field and rail), and a press, colour only.
+                      'd-row border-transparent text-fg hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
                 )}
               >
                 {/* On the first line's middle (alpha.27, ui-flows12): 3 px down its 20 px (was 2, 1 px high). */}

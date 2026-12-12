@@ -10,10 +10,12 @@ import { sep } from 'node:path';
 export const SYSTEM_HELPERS = {
   codesign: '/usr/bin/codesign',
   lsappinfo: '/usr/bin/lsappinfo',
+  nice: '/usr/bin/nice',
   open: '/usr/bin/open',
   osascript: '/usr/bin/osascript',
   pgrep: '/usr/bin/pgrep',
   ps: '/bin/ps',
+  qlmanage: '/usr/bin/qlmanage',
   scutil: '/usr/sbin/scutil',
 } as const;
 

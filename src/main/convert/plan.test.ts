@@ -34,7 +34,7 @@ describe('what FFmpeg says a file holds', () => {
     expect(parseFfmpegInfo(PRORES)).toEqual({
       container: null,
       durationMs: 2000,
-      video: { codec: 'prores', pixFmt: 'yuv422p10le', width: 320, height: 180, still: false },
+      video: { codec: 'prores', pixFmt: 'yuv422p10le', width: 320, height: 180, still: false, fps: 25 },
       audio: { codec: 'pcm_s16le' },
     });
     expect(parseFfmpegInfo(AVI).video).toMatchObject({ codec: 'mpeg4', pixFmt: 'yuv420p', width: 320 });

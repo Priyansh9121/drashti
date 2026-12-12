@@ -15,8 +15,12 @@ it('preserves the entire old warm-up source outside the single four-command bord
   const pattern = /^[\t ]*\/\/ INVCOVER6 BEGIN paint\n([\s\S]*?)^[\t ]*\/\/ INVCOVER6 END paint\n/gmu;
   const blocks = [...source.matchAll(pattern)];
   expect(blocks).toHaveLength(1);
+  // Re-pinned 11 Dec 2026 (was 5c3c030e…): the lamp left the empty places (the owner, of the diya above "Nothing chosen
+  // yet" and in the empty places: "Both of those"), so the warm-up's empty surface and dashed empty playlist draw their
+  // icons, and its wisp's style pulses went with the wisp. Re-pinned 12 Dec 2026 (was d45a60a5…, alpha.28 UI P2): those
+  // two icons sit on the empty places' tile (ui/empty-tile.ts), as every empty place's now does. Nothing else changed.
   expect(hash(source.replace(pattern, ''))).toBe(
-    '5c3c030ec1dadaebae52a54f998f792d4897901e64b68c9c85561a264308e4d0',
+    'a7917e86ffa89f9320b5bbba733869cc615cf6ac85c1ee615dfff847aa2c6f3c',
   );
   const file = ts.createSourceFile('paint.ts', blocks[0]?.[1] ?? '', ts.ScriptTarget.Latest, true);
   expect(file.statements).toHaveLength(4);
@@ -34,7 +38,17 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
     "'RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] + SolidColor SrcOver ',";
   const lines = source.split('\n');
   expect(lines.filter((line) => line.trim() === added)).toHaveLength(2);
+  // Re-pinned 11 Dec 2026 (was 50d686ab…, the P13 re-aim c394e369b's; 38120e34… before it): the empty state's
+  // arrival is copied as the window draws it with no lamp, nor its wisp (the owner: "Both of those"); without startup
+  // warming it creates no nested-opacity kind (it did with the wisp); and the warm-up's copy is checked for one
+  // translucent surface over its icon, the wisp's nested one gone with it. The two warm lists above unchanged.
+  // Re-pinned 12 Dec 2026 (was e812b839…), on the joined tree of alpha.28 UI P3 and P2 (P3 alone 7f31978f…, P2 alone
+  // 31ed4a3f…). P3: the isolated row's two class strings (:506, :536) are rowClass's as it draws now, d-row and the chosen
+  // fill bg-(--state-fill,var(--color-panel-3)) for bg-panel-3. P2: the empty state's icon is found on the empty places'
+  // tile, beside its way on's (New playlist's) icon, and the warm-up copy's icon too, on its tile
+  // (.lamp-empty > [data-empty-tile] > svg, :627's coverage). No other action or assertion changed, and the two warm
+  // lists above unchanged.
   expect(hash(lines.filter((line) => line.trim() !== added).join('\n'))).toBe(
-    '38120e3482939e9330f88469d6f28bebdcbc9cb7a4532565e96e849fa22e87fd',
+    '9347aa69398967081260d7a004b6bfc8c6c775684c75503968dcd3c401407820',
   );
 });

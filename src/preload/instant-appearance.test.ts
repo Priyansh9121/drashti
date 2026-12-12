@@ -65,6 +65,7 @@ describe('the actual own-window preload appearance listener', () => {
       look: [],
       slow: false,
       depth: false,
+      layout: 'saral',
     };
     const changed = listeners.get(IPC.appearance.changed);
     expect(changed).toBeTypeOf('function');
@@ -131,6 +132,7 @@ describe('the actual own-window preload appearance listener', () => {
       look: [],
       slow: false,
       depth: false,
+      layout: 'saral',
     };
     const changed = listeners.get(IPC.appearance.changed);
     changed?.({}, { ...next, windowVisible: true });
@@ -194,6 +196,7 @@ describe('the actual own-window preload appearance listener', () => {
       look: [],
       slow: false,
       depth: false,
+      layout: 'saral',
     };
     const changed = listeners.get(IPC.appearance.changed);
     changed?.({}, { ...next, windowVisible: true });
@@ -203,5 +206,65 @@ describe('the actual own-window preload appearance listener', () => {
     expect(palette.cancel).toHaveBeenCalledTimes(2);
     expect(seeks).toEqual([null]);
     expect(root.dataset['bandSweep']).toBe('a');
+  });
+
+  // alpha.28 UI pass: switching the Layout never animates. It is drawn in the change's own IPC call, its transitions
+  // end in that call as a palette's do, and the band never sweeps for it (only another look sweeps, in Lively).
+  it('draws a change of Layout alone at once: data-layout set, transitions ended in the same call, no band sweep', async () => {
+    vi.resetModules();
+    const root = {
+      dataset: { opened: '', chip: 'yes', interfaceMotion: 'lively' } as Record<string, string>,
+      style: {
+        setProperty: () => undefined,
+        getPropertyValue: () => '',
+        getPropertyPriority: () => '',
+        removeProperty: () => undefined,
+      },
+    };
+    const corners = { transitionProperty: 'border-radius', cancel: vi.fn() };
+    /** The Layout <html> says as each change ends its transitions: drawn first. */
+    const drawnAs: (string | undefined)[] = [];
+    const getAnimations = vi.fn(() => {
+      drawnAs.push(root.dataset['layout']);
+      return [corners];
+    });
+    const startViewTransition = vi.fn(() => {
+      throw new Error('Document capture is forbidden');
+    });
+    vi.stubGlobal('location', { href: 'http://localhost/index.html' });
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        documentElement: root,
+        visibilityState: 'visible',
+        querySelectorAll: () => [],
+        getAnimations,
+        startViewTransition,
+      }),
+    );
+    await import('./index');
+    const next: AppearanceNow = {
+      id: 'white',
+      base: 'light',
+      vars: {},
+      motion: 'lively',
+      chip: 'yes',
+      moving: true,
+      look: [],
+      slow: false,
+      depth: true,
+      layout: 'saral',
+    };
+    const changed = listeners.get(IPC.appearance.changed);
+    changed?.({}, next);
+    expect(root.dataset['layout']).toBe('saral');
+    getAnimations.mockClear();
+    changed?.({}, { ...next, layout: 'rekha' });
+    expect(root.dataset['layout']).toBe('rekha');
+    expect(getAnimations).toHaveBeenCalledTimes(1);
+    expect(drawnAs).toEqual(['saral', 'rekha']);
+    expect(corners.cancel).toHaveBeenCalledTimes(2);
+    expect(root.dataset['bandSweep']).toBeUndefined();
+    expect(startViewTransition).not.toHaveBeenCalled();
   });
 });

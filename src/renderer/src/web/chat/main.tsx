@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../render/fonts.css';
 import '../../styles/app.css';
+import '../layout-phone.css';
 import { ChatApp } from './ChatApp';
 import { reportRenderError } from '../../ui/render-errors';
 

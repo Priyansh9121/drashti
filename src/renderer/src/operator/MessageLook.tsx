@@ -120,7 +120,8 @@ function MessagePreview({
         }}
       >
         <PlacedInParent content={CANVAS} mode="fit" className="absolute inset-0">
-          <div className="relative h-[1080px] w-[1920px] cursor-grab">
+          {/* A grabbing hand while held (ui29 audit TL13), as the picture editor's. */}
+          <div className="relative h-[1080px] w-[1920px] cursor-grab active:cursor-grabbing">
             <HallMessages
               key={String(shownAt)}
               messages={[previewItem(words, look, shownAt)]}

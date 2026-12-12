@@ -102,7 +102,7 @@ export function FindPanel({ onClose }: { onClose: () => void }) {
           size="sm"
           label="Match case"
           aria-pressed={matchCase}
-          variant={matchCase ? 'secondary' : 'ghost'}
+          variant="ghost"
           data-testid="find-case"
           onClick={() => {
             setMatchCase((on) => !on);
@@ -113,7 +113,7 @@ export function FindPanel({ onClose }: { onClose: () => void }) {
           size="sm"
           label="Whole words"
           aria-pressed={wholeWords}
-          variant={wholeWords ? 'secondary' : 'ghost'}
+          variant="ghost"
           data-testid="find-whole"
           onClick={() => {
             setWholeWords((on) => !on);

@@ -1,4 +1,4 @@
-import { openToolWindow, toolWindow } from './tool-window';
+import { openToolPanel } from './tool-window';
 import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,8 +79,7 @@ test('the messages list follows changes made elsewhere, with no reload (the prop
     if (!message.ok) throw new Error('could not make the placeholder');
     return message.id;
   });
-  await openToolWindow(app, win, 'messages');
-  const message = toolWindow(app, 'messages').getByTestId('messages').getByTestId('message-row');
+  const message = (await openToolPanel(win, 'messages')).getByTestId('message-row');
   await expect(message.filter({ hasText: 'Placeholder notice' })).toBeVisible();
   // Removing it elsewhere takes it out of the list too.
   await win.evaluate((id) => (globalThis as PageGlobals).drashti.messages.remove(id), made);

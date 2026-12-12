@@ -1,4 +1,4 @@
-import type { LayerName, Layers, PipLayer } from '../../../shared/engine/state';
+import type { LayerName, Layers } from '../../../shared/engine/state';
 import { isLayerEmpty } from '../../../shared/engine/state';
 import type { KeyBinding, OperatorAction } from '../../../shared/keymap';
 import { KEYMAP } from '../../../shared/keymap';
@@ -48,15 +48,6 @@ export function ariaKeys(
   const mod = platform === 'darwin' ? 'Meta' : 'Control';
   const named = keys.map((k) => k.replace(/\bMod\b/u, mod));
   return named.length > 0 ? named.join(' ') : undefined;
-}
-
-/**
- * What the bar's Picture in Picture does (alpha.27, the owner's review items 11 and 4): with the show's box up, takes
- * it off (hidePip, the box alone), lit as a clear is; with none up, or in the practice show (which never has the box,
- * and leaves the real one alone), opens its window, where the operator chooses what goes in it. Never a source by itself.
- */
-export function pipTakesOff(box: PipLayer | null | undefined, practising: boolean): boolean {
-  return box !== null && box !== undefined && !practising;
 }
 
 /**

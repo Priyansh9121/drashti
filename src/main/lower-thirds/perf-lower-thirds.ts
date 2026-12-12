@@ -70,11 +70,13 @@ async function everyRow(): Promise<Played[]> {
     { LOWER_THIRD_TEMPLATES },
     { LOWER_THIRD_DESIGNS },
     more,
+    alpha28,
   ] = await Promise.all([
     import('../../shared/lower-third-studio'),
     import('../../shared/lower-third-templates'),
     import('../../shared/lower-third-designs'),
     import('../../shared/lower-third-designs-more'),
+    import('../../shared/lower-third-designs-28'),
   ]);
   const made = (
     row: string,
@@ -140,6 +142,9 @@ async function everyRow(): Promise<Played[]> {
     // alpha.17's designs (each a design's move: the studio's own ten templates are measured row by row above).
     ...LOWER_THIRD_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds')),
     ...more.MORE_LOWER_THIRD_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
+    // alpha.28's templates (their choreographies' own in, idle and out). A Max one plays its Blender light where the
+    // computer has a graphics chip, and its Pro version where it has none (render/max-light-allowed.ts).
+    ...alpha28.ALPHA28_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
   ];
 }
 

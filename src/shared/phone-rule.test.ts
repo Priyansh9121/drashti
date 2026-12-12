@@ -36,6 +36,8 @@ describe('the phone rule (QA23-PHONE-1)', () => {
         'hall',
         'me',
         'media.picture',
+        // alpha.28 (a28-phone-4k): the video on the screens, from its own file, only while it is up.
+        'media.live',
         'preview',
         'state',
         'status',
@@ -190,7 +192,7 @@ describe('the phone rule (QA23-PHONE-1)', () => {
     ];
     for (const [op, words] of cases)
       for (const simple of [false, true]) expect(phoneOpRefusal(op, simple), op).toBe(PHONE_REFUSAL[words]);
-    for (const op of ['me', 'status', 'state', 'hall', 'preview', 'media.picture'] as const) {
+    for (const op of ['me', 'status', 'state', 'hall', 'preview', 'media.picture', 'media.live'] as const) {
       expect(phoneOpRefusal(op, false), op).toBeNull();
       expect(phoneOpRefusal(op, true), op).toBeNull();
     }

@@ -22,6 +22,9 @@ import {
   Plus,
 } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
+import { Loading } from '../../ui/States';
+import { PhoneEmpty, PhoneProblem } from '../PhoneStates';
+import { HOVER_TAB, PRESS_TAB } from '../press';
 import {
   closeFlow,
   FAILED,
@@ -90,11 +93,7 @@ export function FlowSection() {
 
 /** Why the flow could not be read again, beside the flow last read. */
 function ReadAgain({ problem }: { problem: string | null }) {
-  return problem ? (
-    <p className="text-base text-muted" role="status" data-testid="remote-flow-problem">
-      {problem}
-    </p>
-  ) : null;
+  return problem ? <PhoneProblem data-testid="remote-flow-problem">{problem}</PhoneProblem> : null;
 }
 
 /** On the Show tab: the flow's file, Now and Next up, and the sheet's button; or plain words. */
@@ -110,23 +109,19 @@ export function FlowSectionView({
   const said = flow ? statusWords(flow.status, flow.tooMuchText === true) : null;
   return (
     <section className="space-y-2" aria-labelledby="remote-flow-title" data-testid="remote-flow">
-      <h2 id="remote-flow-title" className="text-base font-bold tracking-wider text-muted uppercase">
+      <h2 id="remote-flow-title" className="text-base font-semibold text-(--d-heading)">
         {FLOW_PHONE_WORDS.title}
       </h2>
       {snapshot === null ? (
         problem ? (
-          <p className="text-base text-muted" data-testid="remote-flow-problem">
-            {problem}
-          </p>
+          <PhoneProblem data-testid="remote-flow-problem">{problem}</PhoneProblem>
         ) : (
-          <p role="status" className="text-base text-muted">
-            {FLOW_PHONE_WORDS.reading}
-          </p>
+          <Loading label={FLOW_PHONE_WORDS.reading} className="text-base!" />
         )
       ) : flow === null ? (
-        <p className="text-base text-muted" data-testid="remote-flow-none">
+        <PhoneEmpty icon={ListOrdered} data-testid="remote-flow-none">
           {FLOW_PHONE_WORDS.none}
-        </p>
+        </PhoneEmpty>
       ) : (
         <>
           <p
@@ -179,7 +174,10 @@ function ViewSwitch({ views, view }: { views: FlowView[]; view: FlowView }) {
             }}
             className={cx(
               'flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-base',
-              on ? 'border-line-strong bg-panel-3 font-bold text-fg' : 'border-line bg-panel-2 text-muted',
+              PRESS_TAB,
+              on
+                ? 'border-line-strong bg-panel-3 font-bold text-fg'
+                : cx('border-line bg-panel-2 text-muted', HOVER_TAB),
             )}
           >
             <ViewIcon size={18} aria-hidden="true" />
@@ -372,9 +370,7 @@ function PageView({
         data-zoom={zoom}
       >
         {picture === undefined ? (
-          <p role="status" className="p-4 text-base text-muted">
-            {FLOW_PHONE_WORDS.drawing}
-          </p>
+          <Loading label={FLOW_PHONE_WORDS.drawing} className="text-base!" />
         ) : picture === FAILED ? (
           <p className="p-4 text-base text-muted" data-testid="remote-flow-no-page">
             {FLOW_PHONE_WORDS.noPage}
@@ -401,10 +397,18 @@ export function FlowSheetView({ snapshot, problem, view, page, zoom, pictures }:
   const said = flow ? statusWords(flow.status, flow.tooMuchText === true) : null;
   return (
     <PhoneSheet title={FLOW_PHONE_WORDS.title} onClose={closeFlow} testId="remote-flow-sheet">
+      {/* A problem said as one, a wait as a wait, and none as none (alpha.28 UI pass, audit 6 P3: the problem was
+          drawn in the wait's place, in its grey). */}
       {flow === null ? (
-        <p className="text-base text-muted" data-testid="remote-flow-sheet-none">
-          {snapshot === null ? (problem ?? FLOW_PHONE_WORDS.reading) : FLOW_PHONE_WORDS.none}
-        </p>
+        snapshot !== null ? (
+          <PhoneEmpty icon={ListOrdered} data-testid="remote-flow-sheet-none">
+            {FLOW_PHONE_WORDS.none}
+          </PhoneEmpty>
+        ) : problem ? (
+          <PhoneProblem data-testid="remote-flow-problem">{problem}</PhoneProblem>
+        ) : (
+          <Loading label={FLOW_PHONE_WORDS.reading} className="text-base!" />
+        )
       ) : (
         <>
           <p

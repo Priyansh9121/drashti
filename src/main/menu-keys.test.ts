@@ -107,6 +107,13 @@ const ROLE_KEYS: Record<string, RoleKeys> = {
     ],
   },
   help: both(),
+  // The app menu's items, when Drashti gives it its own (the Mac's, with its own About): as appmenu's above.
+  services: both(),
+  hide: both(['hide', 'Command+H']),
+  hideothers: both(['hideothers', 'Command+Alt+H']),
+  unhide: both(),
+  // Exit on Windows, which Electron gives no key.
+  quit: { darwin: [['quit', 'CommandOrControl+Q']], win32: [] },
   cut: both(['cut', 'CommandOrControl+X']),
   copy: both(['copy', 'CommandOrControl+C']),
   paste: both(['paste', 'CommandOrControl+V']),
@@ -276,7 +283,9 @@ function keysOf(template: readonly MenuItemConstructorOptions[], platform: Platf
           unbound,
           answers: !unbound || platform === 'darwin',
         });
-      } else if (item.role !== undefined) {
+      } else if (item.role !== undefined && !Array.isArray(item.submenu)) {
+        // Electron fills a submenu role with its own items only when it is given none: a submenu given replaces
+        // them (the Mac's app menu, whose About opens Drashti's dialog, owner 11 Dec 2026), and is read below.
         const role = ROLE_KEYS[item.role.toLowerCase()];
         expect(role, `the keys Electron gives the ${item.role} role`).toBeDefined();
         for (const [own, key] of role?.[platform] ?? [])

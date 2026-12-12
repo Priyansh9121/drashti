@@ -9,8 +9,11 @@ import { SlideView } from '../../render/SlideView';
 import { groupDocId, groupName, type MiddleRow } from '../../playlists/rows';
 import { LiveBadge } from '../../ui/Badge';
 import { cx } from '../../ui/cx';
-import { ChevronDown, ChevronRight } from '../../ui/icons';
+import { ChevronDown, ChevronRight, FileText, ListMusic } from '../../ui/icons';
+import { Loading } from '../../ui/States';
 import { api } from '../device';
+import { PhoneEmpty } from '../PhoneStates';
+import { PRESS_EDGE, PRESS_SHOW } from '../press';
 import { tap } from '../taps';
 import { TIMER_ALONE_WORDS } from './phone-mode';
 import { phoneRows, rowTap } from './phone-rows';
@@ -126,7 +129,9 @@ function Rows({
                 className={cx(
                   // Its LIVE where its PowerPoint's row has it, 12 px in (alpha.27, ui-phones12: 4 px apart).
                   'flex min-h-14 w-full items-center gap-2 rounded-lg border bg-panel-2 px-3 py-1 text-left text-base select-none disabled:opacity-50',
-                  up ? 'border-live' : 'border-line',
+                  // A touch answers at once, colour only (alpha.28 UI pass, P7): it puts a slide up.
+                  PRESS_SHOW,
+                  up ? 'border-live' : cx('border-line', PRESS_EDGE),
                 )}
               >
                 <SlidePicture row={row} />
@@ -163,7 +168,8 @@ function Rows({
               }}
               className={cx(
                 'flex min-h-12 w-full items-center gap-2 rounded-lg border bg-panel px-3 py-2 text-left text-base select-none',
-                up ? 'border-live' : 'border-line',
+                PRESS_SHOW,
+                up ? 'border-live' : cx('border-line', PRESS_EDGE),
               )}
             >
               <FoldIcon size={18} aria-hidden="true" className="shrink-0 text-muted" />
@@ -236,7 +242,7 @@ export function PlaylistTabView({
   const offered = (playlists ?? []).filter((p) => !p.isFolder);
   return (
     <section className="space-y-3" aria-labelledby="playlist-title">
-      <h2 id="playlist-title" className="text-base font-bold tracking-wider text-muted uppercase">
+      <h2 id="playlist-title" className="text-base font-semibold text-(--d-heading)">
         Playlist
       </h2>
       {playlists && offered.length > 0 ? (
@@ -255,13 +261,11 @@ export function PlaylistTabView({
           ))}
         </select>
       ) : playlists ? (
-        <p className="text-base text-muted">
+        <PhoneEmpty icon={ListMusic} data-testid="remote-playlists-none">
           There are no playlists yet: they are made in Drashti on the computer.
-        </p>
+        </PhoneEmpty>
       ) : (
-        <p role="status" className="text-base text-muted">
-          Loading the playlists…
-        </p>
+        <Loading label="Loading the playlists…" className="text-base!" />
       )}
       {playlistId && decks ? (
         decks.length > 0 ? (
@@ -275,9 +279,9 @@ export function PlaylistTabView({
           </>
         ) : (
           <>
-            <p className="text-base text-muted" data-testid="remote-items-none">
+            <PhoneEmpty icon={FileText} data-testid="remote-items-none">
               No PowerPoint or PDF in this playlist: only those go up from a phone.
-            </p>
+            </PhoneEmpty>
             <ul data-testid="remote-items" />
           </>
         )

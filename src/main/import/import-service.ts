@@ -91,6 +91,8 @@ export interface ImportServiceDeps {
   baker?(): boolean | 'stand-in';
   /** Draw a PDF's pages as pictures for the worker (Session 15): it cannot open the window that draws. */
   drawPdf?(pdf: string, outDir: string, signal: AbortSignal, readPageText?: boolean): Promise<PicturesResult>;
+  /** Draw a deck's slides by macOS's Quick Look for the worker (alpha.28): it cannot open the window that draws. */
+  quickLookPictures?(file: string, outDir: string, signal: AbortSignal): Promise<PicturesResult>;
   /** A new picture remains preparing until Main has its display rendition. */
   prepareDisplay?(candidate: DisplayCandidate, signal: AbortSignal): Promise<DisplayResult>;
   log(level: 'info' | 'warn', message: string): void;
@@ -428,6 +430,17 @@ export class ImportService {
             ? this.deps.drawPdf(m.pdf, m.outDir, active.drawing.signal, m.readPageText)
             : Promise.resolve<PicturesResult>({ ok: false, message: 'Pictures cannot be made here.' });
           void drawn
+            .catch((error: unknown): PicturesResult => ({ ok: false, message: String(error) }))
+            .then((result) => {
+              if (!settled) worker.postMessage({ type: 'drawn', requestId: m.requestId, result });
+            });
+          break;
+        }
+        case 'quicklook': {
+          const looked = this.deps.quickLookPictures
+            ? this.deps.quickLookPictures(m.file, m.outDir, active.drawing.signal)
+            : Promise.resolve<PicturesResult>({ ok: false, message: 'Pictures cannot be made here.' });
+          void looked
             .catch((error: unknown): PicturesResult => ({ ok: false, message: String(error) }))
             .then((result) => {
               if (!settled) worker.postMessage({ type: 'drawn', requestId: m.requestId, result });

@@ -55,15 +55,17 @@ describe('the release gate', () => {
     );
     expect(ciCheck([push], { 7: red }, SHA)).toEqual({
       ok: false,
-      line: 'No CI run from a push of aaaaaaa passed every app job (run 7: macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 success, Windows part 1 failure, Windows part 2 success, Windows part 3 success, Windows in Black part 1 success, Windows in Black part 2 success, Windows in Black part 3 success).',
+      line: 'No CI run from a push of aaaaaaa passed every app job (run 7: macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 success, macOS part 5 success, Windows part 1 failure, Windows part 2 success, Windows part 3 success, Windows in Black part 1 success, Windows in Black part 2 success, Windows in Black part 3 success).',
     });
     // Every part of every system counts (Session 58: each system's suite in three parts side by side; the Black ones
-    // since Session 41, the Mac in parts since Session 55, in four since alpha.27): every one green is the only pass.
+    // since Session 41, the Mac in parts since Session 55, in four since alpha.27, in five since alpha.28): every one
+    // green is the only pass.
     expect(APP_JOBS).toEqual([
       'End-to-end and installers (macos-latest)',
-      'End-to-end, part 2 of 4 (macos-latest)',
-      'End-to-end, part 3 of 4 (macos-latest)',
-      'End-to-end, part 4 of 4 (macos-latest)',
+      'End-to-end, part 2 of 5 (macos-latest)',
+      'End-to-end, part 3 of 5 (macos-latest)',
+      'End-to-end, part 4 of 5 (macos-latest)',
+      'End-to-end, part 5 of 5 (macos-latest)',
       'End-to-end and installers (windows-latest)',
       'End-to-end, part 2 of 3 (windows-latest)',
       'End-to-end, part 3 of 3 (windows-latest)',

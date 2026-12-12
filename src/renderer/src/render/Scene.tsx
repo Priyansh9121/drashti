@@ -30,6 +30,7 @@ import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
 import {
+  type PipBand,
   pipMainPlaces,
   pipOnePlayer,
   type PipPicture,
@@ -39,12 +40,14 @@ import {
   pipShowsHere,
   type PipSlot,
 } from './pip';
+import { pipLayoutFrameAt } from './pip-layout';
 import {
   PipBox,
   type PipHolder,
   pipPlayer,
   PipPlayerSpot,
   PipPlayerView,
+  PipShowFrame,
   PipSourcePicture,
   usePipMainDissolve,
   usePipRun,
@@ -291,6 +294,7 @@ const SceneBody = memo(function SceneBody({
   cueStartFirst = false,
   cueStartTeller = false,
   engineState,
+  onBand,
 }: {
   state: EngineState;
   canvas: Size;
@@ -334,6 +338,11 @@ const SceneBody = memo(function SceneBody({
   engineState?: EngineState;
   translationOutputId?: string;
   translationGroupId?: string | null;
+  /**
+   * LIVE's preview (alpha.28): told the band of standard messages this picture draws as it changes, so the box's drag
+   * handle is where the box is drawn, clear of it (operator/PipLive.tsx).
+   */
+  onBand?: (band: PipBand) => void;
 }) {
   const state = useCuedStart(rawState, cueStartFirst, engineState ?? rawState);
   const captionRoot = useRef<HTMLDivElement>(null);
@@ -446,11 +455,13 @@ const SceneBody = memo(function SceneBody({
   }, [endHold, holdN]);
   // The band of standard messages as tall as it is drawn (alpha.27, ui-output12): a long message takes two lines, and a
   // message with its own look in the same row keeps clear of all of it. One line's guess until it is measured.
+  // Measured again as the canvas changes, before it is drawn (alpha.28, fix-output-places): its lines change with it,
+  // and a ResizeObserver's measure came a frame or more later, the row's band over the band's new line till then.
   const standard = shown('messages') ? layers.messages.filter((m) => !m.look) : [];
   const standardDrawn = useHeightOf(
     captionRoot,
     '[data-layer="messages"]',
-    standard.map((m) => `${m.id}:${m.text}`).join('|'),
+    `${String(canvas.width)}x${String(canvas.height)}|${standard.map((m) => `${m.id}:${m.text}`).join('|')}`,
   );
   const standardBand =
     standard.length === 0 ? 0 : standardDrawn > 0 ? standardDrawn : Math.round(canvas.height * MESSAGE_BAND);
@@ -458,6 +469,13 @@ const SceneBody = memo(function SceneBody({
   const bandTimes = standard.flatMap((m) => (m.shownAt === undefined ? [] : [m.shownAt]));
   const bandSince =
     bandTimes.length > 0 && bandTimes.length === standard.length ? Math.min(...bandTimes) : undefined;
+  // Along the top over a lower third, else along the bottom: a box in a corner along it keeps clear of it (alpha.28).
+  const bandAt = lowerThirds ? 'top' : 'bottom';
+  useEffect(() => {
+    onBand?.({ at: bandAt, height: standardBand });
+  }, [onBand, bandAt, standardBand]);
+  // Under Black-out or the Wallpaper, a box moves to its place with no glide, as a lower third does.
+  const covered = state.blackout || state.wallpaper;
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
@@ -477,7 +495,19 @@ const SceneBody = memo(function SceneBody({
   // the picture that changes there dissolving into the one replacing it in the box's time (Session 52,
   // render/pip.ts pipMainPlaces).
   const upRun = up !== null && run.layer === up ? run : null;
-  const main = pipMainPlaces(up?.source.kind ?? null, upRun, up?.swapped ?? false);
+  // In a layout, or moving into or out of one (alpha.28, P10): the pictures stay in their boxes (a swap moves the
+  // boxes), the slides made smaller into theirs (PipShowFrame), over the layout's colour.
+  const laidRun =
+    boxRun !== null && (boxRun.layer?.layout !== undefined || boxRun.from?.layout !== undefined)
+      ? boxRun
+      : null;
+  const inLayout = up?.layout !== undefined || laidRun !== null;
+  const main = inLayout
+    ? pipMainPlaces(up?.source.kind ?? null, null, false)
+    : pipMainPlaces(up?.source.kind ?? null, upRun, up?.swapped ?? false);
+  const layoutColour = laidRun
+    ? (pipLayoutFrameAt(laidRun, holder.timeOf(laidRun), canvas)?.background ?? null)
+    : null;
   const swap = { run: upRun, canvas, holder };
   // While it dissolves, the main picture's pictures blend with each other only, in a group of their own, then go
   // over the screen's black as one, as a slide's dissolve does.
@@ -542,86 +572,108 @@ const SceneBody = memo(function SceneBody({
           {!off && (
             <>
               <div style={{ ...FULL, isolation: dissolving ? 'isolate' : undefined }}>
-                <MainSlot slot={slotOf('background')} swap={swap}>
-                  {/* What shows with nothing up, in the background's place (above), while a background comes (Q60-51):
+                {/* The main picture and the box, alone in a group of their own while a layout orders them (P10). */}
+                <div data-pip-stack="" style={{ ...FULL, isolation: laidRun ? 'isolate' : undefined }}>
+                  {layoutColour !== null && (
+                    <div data-pip-layout-background="" style={{ ...FULL, background: layoutColour }} />
+                  )}
+                  <PipShowFrame run={laidRun} canvas={canvas} holder={holder}>
+                    <MainSlot slot={slotOf('background')} swap={swap}>
+                      {/* What shows with nothing up, in the background's place (above), while a background comes (Q60-51):
                       UNDER it (alpha.27, a-noblack), the new picture unseen until drawn and coming in over it, as over
                       the picture before. Drawn over it, the new video was hidden while its first frames came, and CI's
                       Windows showed one black frame as the Wallpaper went (Main's read: 31 of 31 tries). */}
-                  {nothingDrawn && (
-                    <div
-                      data-wallpaper-coming={holding ? 'true' : undefined}
-                      style={holding ? FULL_UNSEEN : FULL}
-                    >
-                      <NothingUp
-                        shows={nothingDrawn}
-                        state={state}
-                        canvas={canvas}
-                        onDrawn={wallpaperDrawn}
-                      />
-                    </div>
-                  )}
-                  {/* The canvas, for a turned or cropped picture placed from the first frame (Session 55, Part 5). */}
-                  <BackgroundBox.Provider value={canvas}>
-                    <BackgroundPicture
-                      cue={state.videoCue}
-                      crossfade={state.videoCrossfade}
-                      opaqueCanvas={!keyed}
-                      background={holding ? back.keep : background}
-                      annotate={annotate}
-                      movement={look.movement}
-                      onDrawn={setDrawnKey}
-                      cueStartFirst={cueStartFirst}
-                      cueStartTeller={cueStartTeller}
-                    />
-                  </BackgroundBox.Provider>
-                </MainSlot>
-                {/* The box's own picture in the background's place, once swapped (Session 50), a video between its
+                      {nothingDrawn && (
+                        <div
+                          data-wallpaper-coming={holding ? 'true' : undefined}
+                          style={holding ? FULL_UNSEEN : FULL}
+                        >
+                          <NothingUp
+                            shows={nothingDrawn}
+                            state={state}
+                            canvas={canvas}
+                            onDrawn={wallpaperDrawn}
+                          />
+                        </div>
+                      )}
+                      {/* The canvas, for a turned or cropped picture placed from the first frame (Session 55, Part 5). */}
+                      <BackgroundBox.Provider value={canvas}>
+                        <BackgroundPicture
+                          cue={state.videoCue}
+                          crossfade={state.videoCrossfade}
+                          opaqueCanvas={!keyed}
+                          background={holding ? back.keep : background}
+                          annotate={annotate}
+                          movement={look.movement}
+                          onDrawn={setDrawnKey}
+                          cueStartFirst={cueStartFirst}
+                          cueStartTeller={cueStartTeller}
+                        />
+                      </BackgroundBox.Provider>
+                    </MainSlot>
+                    {/* The box's own picture in the background's place, once swapped (Session 50), a video between its
                     file's start and end points as in the box (Session 53). */}
-                <MainSlot slot={slotOf('source')} swap={swap}>
-                  {up &&
-                    // A video from Media: the one player, whole here from the swap's middle (pip10, A wave).
-                    (player && playedBy(up) ? (
-                      <PipPlayerSpot player={player} shown={slotOf('source')?.shown === true} size={canvas} />
-                    ) : (
-                      <PipSourcePicture
-                        source={up.source}
-                        shownAt={up.shownAt}
-                        clips={up.clips}
-                        seeks={up.seeks}
-                        size={canvas}
+                    <MainSlot slot={slotOf('source')} swap={swap}>
+                      {up &&
+                        // A video from Media: the one player, whole here from the swap's middle (pip10, A wave).
+                        (player && playedBy(up) ? (
+                          <PipPlayerSpot
+                            player={player}
+                            shown={slotOf('source')?.shown === true}
+                            size={canvas}
+                          />
+                        ) : (
+                          <PipSourcePicture
+                            source={up.source}
+                            shownAt={up.shownAt}
+                            clips={up.clips}
+                            seeks={up.seeks}
+                            size={canvas}
+                          />
+                        ))}
+                    </MainSlot>
+                    <MainSlot slot={slotOf('slide')} swap={swap}>
+                      <SlideLayerView
+                        layer={shown('slide') ? layers.slide : null}
+                        canvas={canvas}
+                        scaling={scaling}
+                        languages={look.languages}
+                        slides={look.slides}
+                        movement={look.movement}
+                        // A timer shown alone fades out as it came on; its Timers' time from this state (Session 50).
+                        leaving={shown('slide') ? state.slideOff : null}
+                        timers={state.timers}
+                        // The stream's page and the hall's screens draw a slide only once its pictures can be drawn (X19).
+                        picturesFirst={picturesFirst}
                       />
-                    ))}
-                </MainSlot>
-                <MainSlot slot={slotOf('slide')} swap={swap}>
-                  <SlideLayerView
-                    layer={shown('slide') ? layers.slide : null}
-                    canvas={canvas}
-                    scaling={scaling}
-                    languages={look.languages}
-                    slides={look.slides}
-                    movement={look.movement}
-                    // A timer shown alone fades out as it came on; its Timers' time from this state (Session 50).
-                    leaving={shown('slide') ? state.slideOff : null}
-                    timers={state.timers}
-                    // The stream's page and the hall's screens draw a slide only once its pictures can be drawn (X19).
-                    picturesFirst={picturesFirst}
-                  />
-                  {lowerThirds && shown('slide') && (
-                    <SlideLowerThird
-                      layer={layers.slide}
-                      slideOff={state.slideOff}
-                      languages={look.languages}
+                      {lowerThirds && shown('slide') && (
+                        <SlideLowerThird
+                          layer={layers.slide}
+                          slideOff={state.slideOff}
+                          languages={look.languages}
+                          canvas={canvas}
+                          movement={look.movement}
+                        />
+                      )}
+                    </MainSlot>
+                  </PipShowFrame>
+                  {player && played !== null && playerKey !== null && (
+                    <PipPlayerView key={playerKey} player={player} layer={played} canvas={canvas} />
+                  )}
+                  {boxRun && (
+                    <PipBox
+                      run={boxRun}
+                      onRun={refreshRun}
                       canvas={canvas}
-                      movement={look.movement}
+                      draw={inBox}
+                      holder={holder}
+                      // In a corner along the band of standard messages, clear of it, keeping its margin (alpha.28).
+                      band={{ at: bandAt, height: standardBand }}
+                      bandSince={covered ? undefined : bandSince}
+                      bandOff={!covered && standard.length === 0 ? state.standardBandOff : undefined}
                     />
                   )}
-                </MainSlot>
-                {player && played !== null && playerKey !== null && (
-                  <PipPlayerView key={playerKey} player={player} layer={played} canvas={canvas} />
-                )}
-                {boxRun && (
-                  <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} holder={holder} />
-                )}
+                </div>
                 <LowerThirdView
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}

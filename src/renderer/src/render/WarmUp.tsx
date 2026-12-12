@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   Fragment,
   type ReactNode,
   type RefObject,
@@ -29,6 +30,8 @@ import {
   MOTION_PERIOD_MS,
   motionPieces,
 } from '../../../shared/lower-third-styles';
+import { CHOREOGRAPHIES, type ChoreographyId } from '../../../shared/lower-third-choreographies';
+import { ALPHA28_DESIGNS } from '../../../shared/lower-third-designs-28';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import {
   makeStructurePicture,
@@ -458,6 +461,35 @@ interface NativeCoverCopies {
   width: number;
   height: number;
   copies: NativeCoverCopy[];
+  /** One device pixel, in the copies' own px (settleCoverPlace). */
+  device: number;
+}
+
+/**
+ * Where the painted wide copy draws its incoming slide in each frame of the warm-up's last step (a28-fix-cover-pipelines),
+ * as a Cover's frames fall on air: part-way in (somewhere in its first 60 %) or, every third frame, all the way in, each
+ * time a different share of a device pixel (`device`, in its own px) over.
+ */
+export function settleCoverPlace(turn: number, device: number): string {
+  const share = `translateX(${String(((turn * 0.618034) % 1) * device)}px)`;
+  if (turn % 3 === 2) return share;
+  return `translateX(${String(5 + ((turn * 0.381966) % 1) * 55)}%) ${share}`;
+}
+
+/**
+ * The warm-up's last step, black but for this (a28-fix-cover-pipelines): the painted wide copy alone, unseen under the
+ * black, its shade on and at a Cover's places frame by frame. Since alpha.28 UI P5's 420 px LIVE column (b5dfc3643) the
+ * first wide Cover's shade is drawn without multisampling, under the LIVE box's rounded clip (deck-cover-pipelines
+ * :144: AnalyticRRect, and PerEdgeAA with an analytic clip). Only here does the LIVE box draw it the same way: before,
+ * the warm-up's paths share the copy's every pass, and the Stream panel's warm-up (its own layers in the LIVE box, gone
+ * as this step begins: LivePreview) has that rounded clip drawn apart from it.
+ */
+function settleNativeCover(made: NativeCoverCopies, turn: number): void {
+  const copy = made.copies[2];
+  if (!copy) return;
+  copy.box.style.visibility = 'visible';
+  copy.incoming.style.transform = settleCoverPlace(turn, made.device);
+  copy.incoming.style.filter = turn % 2 ? 'brightness(0.0015)' : 'brightness(0.001)';
 }
 
 /** The inner rounded corner (CSS px) of the nearest box that clips `el`, or 0 where none is rounded. */
@@ -513,11 +545,16 @@ function primeNativeCovers(
       'deck-cover-wide/calm/off-grid',
     ];
     const sources = keys.map((key) => tree.querySelector<HTMLElement>(`[data-warm-scene="${key}"]`));
-    // During's native layers paint from the paused clock before their first copy is taken.
+    // During's native layers paint from the paused clock before their first copy is taken: the incoming slide moved
+    // part-way by the Cover's own move (translateX/Y), as a page with a graphics chip draws it. Its shade there was the
+    // sign until GA28 left it out (deck-cover-pipelines :144); without a chip (X11) the slide moves as a layer in
+    // whole device pixels (translate3d) and its shade was on its shade box, so no copy is taken there, as before.
     if (
       sources.some(
         (source) =>
-          !source?.querySelector<HTMLElement>('[data-slide-in]')?.style.filter.startsWith('brightness('),
+          !/^translate[XY]\(/u.test(
+            source?.querySelector<HTMLElement>('[data-slide-in]')?.style.transform ?? '',
+          ),
       )
     )
       return null;
@@ -559,7 +596,7 @@ function primeNativeCovers(
       const moving = i === 0 ? 'still' : i === 1 ? 'nudge' : 'places';
       return { box, incoming, transform: incoming.style.transform, moving, curve, turns: 0 };
     });
-    made = { root, painted, width, height, copies };
+    made = { root, painted, width, height, copies, device: sx / ratio };
   }
   // Each native Cover has its own turn; the painted wide copy draws all four places before the structural copies.
   const shown = structuralWarmSlot(frame);
@@ -740,6 +777,16 @@ export function warmScenes(): WarmScene[] {
       during ? <WarmBackgrounds at={at} canvas={canvas} matte={matte} /> : null,
     pages: ['output', 'stream'],
   });
+  // alpha.28's flares, on the same pages, in a scene of their own beside the backgrounds (12 Dec, F25: drawn among
+  // them, each a lower third with no moving background, they were counted as one).
+  list.push({
+    key: WARM_FLARES_SCENE,
+    look: look('calm'),
+    state: () => base,
+    draw: (during, at, canvas, matte) =>
+      during ? <WarmFlares at={at} canvas={canvas} matte={matte} /> : null,
+    pages: ['output', 'stream'],
+  });
   // A deck's own Wipe again half a pixel off the grid (Session 58, review-c2 MEDIUM-2), once: its mask drawn as an
   // anti-aliased rect, a kind of drawing of its own (warm-up-deck.ts OFF_GRID). A 4:3 deck's Cover likewise, between
   // bars, off the grid (C24, X12): its slide moved, shaded, drawn with anti-aliased edges under the bars' clip, as on
@@ -870,6 +917,8 @@ function fourThreeScene(t: WarmScene): WarmScene {
 
 /** The scene that draws every moving background (Session 58, Q58-18). */
 export const WARM_BACKGROUNDS_SCENE = 'lower-third-backgrounds';
+/** The scene that draws each kind of alpha.28 flare (12 Dec, F25: until then among the backgrounds). */
+export const WARM_FLARES_SCENE = 'lower-third-flares';
 
 /** Moments of its loop the warm-up may draw a background at (parts of the way round): the first two always. */
 const WARM_MOMENTS = [0.3, 0.8, ...Array.from({ length: 19 }, (_, i) => (i + 1) / 20)];
@@ -901,21 +950,41 @@ export const WARM_BACKGROUNDS: readonly { motion: LowerThirdMotion; part: number
     warmMomentsOf(motion).map((part) => ({ motion, part })),
   );
 
+/**
+ * The flares alpha.28's Pro choreographies draw over their panels (a glint, a block of colour, a frame): one
+ * choreography for each kind, drawn `part` of the way through its in, where its flare shows, so the show's first one
+ * meets a pipeline already made. Each with its design's look but its words in Noto Sans, as every lower third the
+ * warm-up draws: no studio font is asked for as a page starts (Session 55; 12 Dec: they had asked for Montserrat).
+ */
+export const WARM_FLARES: readonly { choreography: ChoreographyId; part: number }[] = [
+  { choreography: 'lt28-glint-plate', part: 0.6 },
+  { choreography: 'lt28-colour-chase', part: 0.3 },
+  { choreography: 'lt28-edge-trace', part: 0.3 },
+];
+
 /** How many lower thirds across, how big each one's words (percent of its own picture's height), and how it came in. */
 const BACKGROUNDS_ACROSS = 5;
 const BACKGROUND_WORDS = 10;
 const BACKGROUND_CAME_IN = 'fade-steady';
 
 /**
- * Each a small lower third in its own fifth of the canvas, one frame at its moment as a template's thumbnail is, drawn
- * as the show draws it: its band, its words in Noto Sans (no studio font is asked for as a page starts) and its
- * moving background's pieces where they are then; on a key page white, under the key's own filter, as Scene draws one.
- * The rows overlap, each lower third clear of the next, all on the canvas (the GPU draws only what is on it).
+ * Where the warm-up's small lower thirds sit: each in its own fifth of the canvas, the backgrounds first and then the
+ * flares, rows overlapping, each clear of the next, all on the canvas (the GPU draws only what is on it).
  */
-function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
+function warmCells(canvas: Size): (n: number) => CSSProperties {
   const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
-  const rows = Math.ceil(WARM_BACKGROUNDS.length / BACKGROUNDS_ACROSS);
+  const rows = Math.ceil((WARM_BACKGROUNDS.length + WARM_FLARES.length) / BACKGROUNDS_ACROSS);
   const step = rows > 1 ? (canvas.height - size.height) / (rows - 1) : 0;
+  return (n) => ({
+    position: 'absolute',
+    left: (n % BACKGROUNDS_ACROSS) * size.width,
+    top: Math.floor(n / BACKGROUNDS_ACROSS) * step,
+    ...size,
+  });
+}
+
+/** A warm-up scene's own box, white under the key's own filter on a key page, as Scene draws its picture there. */
+function WarmMatte({ matte, children }: { matte: 'fill' | 'key' | null; children: ReactNode }) {
   return (
     <div
       data-matte={matte ?? undefined}
@@ -925,19 +994,26 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
         ...(matte === 'key' ? { filter: 'brightness(0) invert(1)' } : {}),
       }}
     >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Each a small lower third in its own cell (warmCells), one frame at its moment as a template's thumbnail is, drawn
+ * as the show draws it: its band, its words in Noto Sans (no studio font is asked for as a page starts) and its
+ * moving background's pieces where they are then; on a key page white, under the key's own filter, as Scene draws one.
+ */
+function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
+  const cell = warmCells(canvas);
+  const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
+  return (
+    <WarmMatte matte={matte}>
       {WARM_BACKGROUNDS.map(({ motion, part }, n) => {
         // Up long enough to be still, and `part` of the way round its loop at `at`.
         const shownAt = at - MOTION_PERIOD_MS[motion] * (10 + part);
         return (
-          <div
-            key={`${motion}/${String(part)}`}
-            style={{
-              position: 'absolute',
-              left: (n % BACKGROUNDS_ACROSS) * size.width,
-              top: Math.floor(n / BACKGROUNDS_ACROSS) * step,
-              ...size,
-            }}
-          >
+          <div key={`${motion}/${String(part)}`} style={cell(n)}>
             <LowerThirdView
               layer={{
                 id: `${W}-background-${motion}`,
@@ -955,7 +1031,47 @@ function WarmBackgrounds({ at, canvas, matte }: { at: number; canvas: Size; matt
           </div>
         );
       })}
-    </div>
+    </WarmMatte>
+  );
+}
+
+/**
+ * Each kind of alpha.28 flare (WARM_FLARES), a small lower third in the cells after the backgrounds', `part` of the way
+ * through its in: its design's look, no moving background, its words in Noto Sans as the backgrounds' are.
+ */
+function WarmFlares({ at, canvas, matte }: { at: number; canvas: Size; matte: 'fill' | 'key' | null }) {
+  const cell = warmCells(canvas);
+  const size = { width: canvas.width / BACKGROUNDS_ACROSS, height: canvas.height / BACKGROUNDS_ACROSS };
+  return (
+    <WarmMatte matte={matte}>
+      {WARM_FLARES.map(({ choreography, part }, k) => {
+        const design = ALPHA28_DESIGNS.find((d) => d.animation === choreography);
+        return (
+          <div key={choreography} style={cell(WARM_BACKGROUNDS.length + k)}>
+            <LowerThirdView
+              layer={{
+                id: `${W}-flare-${choreography}`,
+                lines: ['Placeholder name', 'Placeholder role'],
+                look: {
+                  ...DEFAULT_LOWER_THIRD_LOOK,
+                  ...design?.look,
+                  font: DEFAULT_LOWER_THIRD_LOOK.font,
+                  size: BACKGROUND_WORDS,
+                  motion: 'none',
+                },
+                where: 'both',
+                animation: choreography,
+                shownAt: at - CHOREOGRAPHIES[choreography].inMs * part,
+              }}
+              off={null}
+              canvas={size}
+              place="hall"
+              frozenAt={at}
+            />
+          </div>
+        );
+      })}
+    </WarmMatte>
   );
 }
 
@@ -1071,16 +1187,19 @@ export function NativeWarmUpLayer({
   return (
     page === 'live' &&
     uiParent &&
-    (phase === 'before' || phase === 'during') &&
+    (phase === 'before' || phase === 'during' || (phase === 'settle' && !chipless)) &&
     createPortal(
       <Fragment key={`${String(canvas.width)}x${String(canvas.height)}`}>
-        <div
-          ref={uiDrawing}
-          data-warm-ui-drawing=""
-          aria-hidden="true"
-          inert
-          style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}
-        />
+        {/* Its last step keeps the painted wide copy's own alone (a28-fix-cover-pipelines: settleNativeCover). */}
+        {phase !== 'settle' && (
+          <div
+            ref={uiDrawing}
+            data-warm-ui-drawing=""
+            aria-hidden="true"
+            inert
+            style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}
+          />
+        )}
         {/* The painted wide copy's own: no clip of its own, under the LIVE box's rounded clip alone (a24-coverpipe). */}
         <div
           ref={uiPainted}
@@ -1089,7 +1208,9 @@ export function NativeWarmUpLayer({
           inert
           style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
         />
-        <StructuralWarmUp rootRef={uiStructure} chipless={chipless} picture={structurePicture} />
+        {phase !== 'settle' && (
+          <StructuralWarmUp rootRef={uiStructure} chipless={chipless} picture={structurePicture} />
+        )}
       </Fragment>,
       uiParent,
     )
@@ -1246,6 +1367,8 @@ export function WarmUp({
   const uiPainted = useRef<HTMLDivElement | null>(null);
   const uiStructure = useRef<HTMLDivElement | null>(null);
   const uiCopies = useRef<NativeCoverCopies | null>(null);
+  // The copies its during step made, for its last step (settleNativeCover): only while their painted layer is drawn.
+  const settleCopies = useRef<NativeCoverCopies | null>(null);
   useLayoutEffect(() => {
     uiCopies.current = null;
     return () => {
@@ -1346,11 +1469,15 @@ export function WarmUp({
         try {
           const turn = turns.next();
           uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, turn);
+          settleCopies.current = uiCopies.current;
           if (uiStructure.current) paintStructuralWarmUp(uiStructure.current, turn);
         } catch {
           finish('error');
         }
       }
+      const made = settleCopies.current;
+      if (page === 'live' && step.phase === 'settle' && made && painted && made.painted === painted)
+        settleNativeCover(made, n);
     };
     let settleCap: ReturnType<typeof setTimeout> | undefined;
     if (step.phase === 'settle') {

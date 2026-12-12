@@ -135,7 +135,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Next and Back',
     doc: 'operator',
-    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; the small picture beside it shows what that is. Back goes to the slide before, as the left arrow does. Oops (F9) puts back what was on the screens before the last change, one step a press.',
+    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; Up next, under it, shows what that is, or says to choose a row when nothing follows. Back goes to the slide before, as the left arrow does. Oops (F9), beside LIVE, puts back what was on the screens before the last change, one step a press.',
     guide: '**Next** or **Back** under LIVE',
   },
   stream: {
@@ -151,7 +151,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'Phones and tablets',
     doc: 'operator',
-    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected; they connect without encryption, so pair them only on a Wi-Fi that visitors do not join. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
+    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected; Remote and Stage phones pair at Drashti’s secure address once each trusts its certificate (First time on this phone?, under the pairing QR code), and the others connect without encryption, so keep them on a Wi-Fi that visitors do not join. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
     guide: '**Phones** (if a phone remote or a stage tablet is used)',
   },
   statusbar: {
@@ -184,7 +184,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Show on the screens; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, a red-edged row heads this panel with Swap and Take off, which takes only the box off.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Go live in Picture in Picture; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, LIVE in red heads this window, with Swap big and small and Go off, which takes only the box off.',
     guide: 'Open the **Picture in Picture** tool',
   },
   qrcode: {
@@ -192,7 +192,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'QR code',
     doc: 'operator',
-    text: 'A slide with a large code that phones can scan, made on this computer with no internet, or the code saved as a picture. Press QR code…, paste a link or type words, check the code, then press Make the slide or Download….',
+    text: 'A slide with a large code that phones can scan, made on this computer with no internet, or the code saved as a picture. Press QR code…, paste a link or type words, check the code, then press Make the slide or Download…',
     guide: '**A QR-code slide.**',
   },
   midi: {

@@ -11,7 +11,9 @@ import {
 } from '../../../shared/keymap';
 import { HOLD_FOR_KEYS, keysOn } from '../../../shared/window-keys';
 import { Button } from '../ui/Button';
+import { insetCard } from '../ui/cards';
 import { Dialog } from '../ui/Dialog';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { Kbd } from '../ui/Kbd';
 import { Toggle } from '../ui/Toggle';
 import { useKeymapNow, useSingleKeys } from './single-keys-store';
@@ -31,6 +33,10 @@ export { showKeysSheet, useKeysSheet } from './keys-sheet-store';
 
 /** The hold's row, short enough for one line beside its key at 1280 × 720 (keys-sheet.spec's names on one line). */
 const HOLD_LABEL = 'See the buttons’ keys while you hold it';
+
+/** A key's row: its name and its keys, lit under the pointer so the two read as one across the gap (DG3). */
+const KEY_ROW =
+  '-mx-1 flex items-center justify-between gap-x-4 rounded-sm px-1 hover:bg-[var(--d-hover,var(--color-panel-2))]';
 
 const close = () => {
   useKeysSheet.setState({ open: false });
@@ -61,7 +67,7 @@ export function KeysSheet({ platform, simple = false }: { platform: string; simp
       title="Keyboard shortcuts"
       subtitle={mac ? 'As a Mac writes them: ⌘ is Command, ⌥ Option, ⇧ Shift.' : 'As Windows writes them.'}
       size="lg"
-      bodyFocusable
+      bodyFocusable="first"
       onClose={close}
       closeLabel="Close the list of keys"
       testId="keys-sheet"
@@ -102,7 +108,8 @@ export function KeysList({
           The keys that work in Simple Mode. Pro Mode has more of them.
         </p>
       ) : (
-        <div className="mb-4 flex flex-col gap-1 rounded-md border border-line bg-panel-2 px-3 py-2.5">
+        <div {...insetCard('mb-4 flex flex-col gap-1')}>
+          {/* The sheet's one setting, the keyboard's first stop as it opens (DG1: it was the header's Close). */}
           <Toggle
             checked={singleOn}
             label={`Single-letter keys (${SINGLE_KEYS_TEXT})`}
@@ -130,9 +137,9 @@ export function KeysList({
             data-testid="keys-group"
             className="mb-4 break-inside-avoid"
           >
-            <h3 id={`${ids}-${String(n)}`} className="mb-1.5 text-sm font-bold">
+            <DialogSectionTitle id={`${ids}-${String(n)}`} className="mb-1.5">
               {group.title}
-            </h3>
+            </DialogSectionTitle>
             <dl className="space-y-1 text-sm">
               {group.actions.map((action) => {
                 const binding = KEYMAP.find((b) => b.action === action);
@@ -143,10 +150,11 @@ export function KeysList({
                 const range = action === 'quickBar' && keys.length > 2;
                 const shown = range ? [keys[0] ?? '', keys.at(-1) ?? ''] : keys;
                 // A row of its own: its name as wide as its own keys leave (Session 55: in one grid, the quick bar's
-                // eight keys left every name in Running the show a word a line).
+                // eight keys left every name in Running the show a word a line). The name in the words' own colour and
+                // the row lit under the pointer, so the eye keeps the name with its keys across the gap (DG3).
                 return (
-                  <div key={action} className="flex items-center justify-between gap-x-4">
-                    <dt className="flex-1 text-muted">
+                  <div key={action} className={KEY_ROW}>
+                    <dt className="flex-1 text-fg">
                       {keyLabel(binding, simple)}
                       {binding.scope === 'library' && <span className="text-faint"> (in a list)</span>}
                     </dt>
@@ -171,12 +179,12 @@ export function KeysList({
         ))}
         {/* The key held to see the buttons' keys (a25 item 24; alpha.24 uihelp's Alt hold, help/HelpSwitch.tsx). */}
         <section aria-labelledby={`${ids}-hold`} data-testid="keys-hold" className="mb-4 break-inside-avoid">
-          <h3 id={`${ids}-hold`} className="mb-1.5 text-sm font-bold">
+          <DialogSectionTitle id={`${ids}-hold`} className="mb-1.5">
             Seeing the keys
-          </h3>
+          </DialogSectionTitle>
           <dl className="space-y-1 text-sm">
-            <div className="flex items-center justify-between gap-x-4">
-              <dt className="flex-1 text-muted">{HOLD_LABEL}</dt>
+            <div className={KEY_ROW}>
+              <dt className="flex-1 text-fg">{HOLD_LABEL}</dt>
               <dd className="flex flex-wrap items-center justify-end gap-1">
                 {keysOn(HOLD_FOR_KEYS, platform).map((key) => (
                   <Kbd key={key}>{keyText(key, platform)}</Kbd>
@@ -188,13 +196,17 @@ export function KeysList({
             With Help off, they show while it is held: let go of it, then press the key.
           </p>
         </section>
-        <p className="text-xs text-muted [column-span:all]" data-testid="keys-follow">
-          These keys follow what the operators already press.
-        </p>
-        {/* What this computer's F-keys need (alpha.24, keyplat R4): a Mac's fn and Touch Bar, Windows' Fn Lock. */}
-        <p className="mt-1 text-xs text-muted [column-span:all]" data-testid="keys-fkeys">
-          {fKeyHint(platform)}
-        </p>
+        {/* The sheet's foot, one block ruled off under every group (DG2: the first line sat right under Wallpaper, as if
+            part of Covering the picture, and the F-keys' line ran on under it). */}
+        <div className="mt-3 space-y-1 border-t border-line pt-3 [column-span:all]" data-testid="keys-notes">
+          <p className="text-xs text-muted" data-testid="keys-follow">
+            These keys follow what the operators already press.
+          </p>
+          {/* What this computer's F-keys need (alpha.24, keyplat R4): a Mac's fn and Touch Bar, Windows' Fn Lock. */}
+          <p className="text-xs text-muted" data-testid="keys-fkeys">
+            {fKeyHint(platform)}
+          </p>
+        </div>
       </div>
     </>
   );

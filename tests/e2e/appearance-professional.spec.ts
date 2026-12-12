@@ -14,6 +14,7 @@ import {
 } from './helpers';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { saralSide } from './saral-sides';
 
 const DESKS = [
   ['broadcast', 'Broadcast'],
@@ -27,6 +28,11 @@ const rgb = (hex: string) =>
 
 /** Compare two native palettes in the same Depth structure and six-pixel band. */
 async function controls(win: Page) {
+  // The startup warm-up draws unseen words inside LIVE. Measure the show controls only once both layers have gone;
+  // finite animations settling does not mean the GPU warm-up has finished. Keep every word, box and font in the check.
+  await expect(
+    win.getByTestId('live-preview').locator('[data-warm-up], [data-testid="panel-warm-up"]'),
+  ).toHaveCount(0);
   await settled(win);
   return win.locator('[data-show-control]:visible').evaluateAll((els) =>
     els.map((el) => {
@@ -126,8 +132,29 @@ for (const [id, name] of DESKS) {
   });
 }
 
-/** Read browser colours, including Tailwind's translucent color(srgb ...) values. */
+/**
+ * Read browser colours, including Tailwind's translucent color(srgb ...) values and the Layouts' oklab mixes (alpha.28
+ * UI pass: Saral's side columns (P2) and a row pointed at are color-mix(in oklab, …), which Chromium gives back as
+ * oklab(L a b)), turned into sRGB by Oklab's own matrices and clipped to the screen's range, as Chromium draws it.
+ */
 function channels(colour: string): [number, number, number, number] {
+  const ok = /^oklab\(([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
+  if (ok) {
+    const [L, a, b] = [Number(ok[1]), Number(ok[2]), Number(ok[3])];
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const linear = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ];
+    const [r = 0, g = 0, bl = 0] = linear.map((v) => {
+      const c = Math.min(1, Math.max(0, v));
+      return (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255;
+    });
+    return [r, g, bl, ok[4] === undefined ? 1 : Number(ok[4])];
+  }
   const s = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
   if (s)
     return [
@@ -158,13 +185,21 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Native palette and actual CSS-resolved ring/frame paint on every named appearance and both Follow bases. */
+/**
+ * Native palette and actual CSS-resolved ring/frame paint on every named appearance and both Follow bases. The columns
+ * are Direction A's (alpha.28 UI P1, a28-ui-frame.spec.ts): full-bleed, with no edge, ground ring, rounded panel or
+ * inset of their own; the divider's line between two columns is the one line.
+ */
 async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): Promise<void> {
   const native = await win.evaluate(() => {
     const header = document.querySelector('[data-header]');
     const bar = document.querySelector('[data-zone="bar"]');
     const right = document.querySelector('[data-testid="column-right"]');
-    if (!header || !bar || !right) throw new Error('Missing real operator palette surfaces');
+    const lines = ['left', 'middle'].map((zone) =>
+      document.querySelector(`[data-zone="${zone}"] + [role="separator"] > span`),
+    );
+    if (!header || !bar || !right || lines.some((line) => !line))
+      throw new Error('Missing real operator palette surfaces');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
     Object.assign(rootProbe.style, {
@@ -217,6 +252,7 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
         header: getComputedStyle(header).backgroundColor,
         bar: getComputedStyle(bar).backgroundColor,
         columns,
+        lines: lines.map((line) => (line ? getComputedStyle(line).backgroundColor : '')),
         ring: getComputedStyle(ringProbe).backgroundColor,
         frame: getComputedStyle(ringProbe).borderTopColor,
         surface: getComputedStyle(right).backgroundColor,
@@ -229,40 +265,45 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
   expect(native.look, `${appearance.name}: every named/Follow choice uses Depth`).toBe('depth');
   expect(native.ground, `${appearance.name}: native ground`).toBe(rgb(appearance.colours.ink));
   if (appearance.id === 'white')
-    expect(native.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
+    expect(
+      native.ground,
+      'White stays exactly its light cream (alpha.28, the owner: “this is tooo white”)',
+    ).toBe('rgb(243, 238, 227)');
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
+  // The side columns as Saral, the default Layout, warms them: re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's
+  // Layouts; was each its zone's panel-2 as it is).
+  const sides = {
+    left: await saralSide(win, appearance.zones.left['panel-2'], appearance.colours.next),
+    right: await saralSide(win, appearance.zones.right['panel-2'], appearance.colours.next),
+  };
   for (const column of native.columns) {
     if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
       throw new Error(`Unknown column ${column.zone}`);
     expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(
-      rgb(
-        column.zone === 'middle' ? appearance.zones.middle.panel : appearance.zones[column.zone]['panel-2'],
-      ),
+      column.zone === 'middle' ? rgb(appearance.zones.middle.panel) : sides[column.zone],
     );
-    if (appearance.base === 'light') {
-      expect(column.edgeShadow, `${appearance.name}: ${column.zone} native light edge`).toBe(
-        `${rgb(appearance.zones[column.zone].line)} 0px 0px 0px 1px inset`,
-      );
-      if (appearance.id === 'white')
-        expect(
-          computedRatio(
-            channels(rgb(appearance.zones[column.zone].line)).slice(0, 3),
-            channels(column.paint).slice(0, 3),
-          ),
-          `White: ${column.zone} crisp edge`,
-        ).toBeGreaterThanOrEqual(3);
-    }
-    expect(column.ring.content, `${appearance.name}: ${column.zone} ring exists`).not.toBe('none');
-    expect(column.ring).toMatchObject({ z: '-1', pointer: 'none', radius: '12px' });
-    expect(column.room, `${appearance.name}: ${column.zone} square inner room`).toEqual({
-      margins: ['4px', '4px', '4px', '4px'],
+    expect(column.edgeShadow, `${appearance.name}: ${column.zone} has no edge of its own`).toBe('none');
+    expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
+    expect(column.room, `${appearance.name}: ${column.zone} full-bleed square inner room`).toEqual({
+      margins: ['0px', '0px', '0px', '0px'],
       x: 'clip',
       y: 'clip',
     });
   }
-  expect(native.surface).toBe(rgb(appearance.zones.right['panel-2']));
+  // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
+  if (appearance.id === 'white')
+    for (const [i, line] of native.lines.entries())
+      for (const column of [native.columns[i], native.columns[i + 1]])
+        expect(
+          computedRatio(
+            composite(line, channels(column?.paint ?? '').slice(0, 3)),
+            channels(column?.paint ?? '').slice(0, 3),
+          ),
+          `White: the line between the ${native.columns[i]?.zone ?? ''} column and the next, on the ${column?.zone ?? ''}`,
+        ).toBeGreaterThanOrEqual(3);
+  expect(native.surface).toBe(sides.right);
   const surface = channels(native.surface).slice(0, 3);
   expect(
     computedRatio(composite(native.ring, surface), surface),

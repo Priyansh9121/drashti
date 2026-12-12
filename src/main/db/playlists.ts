@@ -23,6 +23,7 @@ import { SHASTRA_SLOT, timerCuesSchema, type TimerCue } from '../../shared/playl
 import type { RepeatSettings } from '../../shared/repeat';
 import { DEFAULT_REPEAT, REPEAT_REFUSES, repeatSettingsOf } from '../../shared/repeat';
 import type { PassageKey } from '../../shared/shastra';
+import { RECENT_MAX, type RecentPlaylist } from '../../shared/today';
 import { parsePassageId, passageId, passageKeySchema } from '../../shared/shastra';
 import type { VideoInput } from '../../shared/video-inputs';
 import { DEFAULT_WHEN_ENDS, type WhenEnds, whenEndsSchema } from '../../shared/wallpapers';
@@ -1369,6 +1370,21 @@ export class PlaylistRepo {
     if (!row) return false;
     this.db.prepare(`UPDATE playlists SET opened_at = ${NOW} WHERE id = ?`).run(id);
     return (row.latest ?? '') < recentSince;
+  }
+
+  /**
+   * Today's Recent (alpha.28 UI pass, P8; the owner's yes to the pass's one read-only call): the playlists last made,
+   * changed (a row too: the items' triggers move updated_at on) or opened on Main, newest first, RECENT_MAX at most.
+   * Never a folder, a template or a deleted playlist. A read only.
+   */
+  recent(): RecentPlaylist[] {
+    return this.db
+      .prepare(
+        `SELECT id, max(coalesce(created_at, ''), coalesce(updated_at, ''), coalesce(opened_at, '')) AS at
+           FROM playlists WHERE is_folder = 0 AND is_template = 0 AND deleted_at IS NULL
+          ORDER BY at DESC, rowid DESC LIMIT ?`,
+      )
+      .all(RECENT_MAX) as RecentPlaylist[];
   }
 
   rename(id: string, name: string): boolean {

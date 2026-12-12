@@ -7,6 +7,7 @@ import type { MediaElement } from '../../../shared/model';
 import { shapedFrame } from '../../../shared/video-shape';
 import type { Size } from '../../../shared/scaling';
 import { clockHeld, clockJumps, engineNow, onClockJump } from './clock';
+import { liftGlideOffset, liftGlideTransform, useBandGlide } from './lift-glide';
 import {
   keptPipRun,
   NO_PIP_HOLD,
@@ -17,6 +18,9 @@ import {
   type PipPicture,
   pipPlaces,
   pipPlayerHome,
+  type PipBand,
+  pipClearOfBand,
+  PIP_NO_BAND,
   pipPose,
   pipRect,
   type PipRun,
@@ -27,6 +31,7 @@ import {
   samePipRun,
 } from './pip';
 import { KeptVideo } from './KeptVideo';
+import { pipLayoutFrameAt, pipShowTransform } from './pip-layout';
 import { ElementView } from './SlideView';
 import { useInputReport, useVideoInput } from './video-input';
 import { shapeFor, useVideoShapes } from './video-shape';
@@ -137,6 +142,9 @@ export function PipBox({
   canvas,
   draw,
   holder,
+  band = PIP_NO_BAND,
+  bandSince,
+  bandOff,
 }: {
   run: PipRun;
   /** This screen's hold of a swap for its new pictures (usePipRun's, pip10). */
@@ -152,27 +160,66 @@ export function PipBox({
    * (`shown`), or ready unseen for after a swap's middle.
    */
   draw: (picture: PipPicture, size: Size, shown: boolean) => ReactNode;
+  /**
+   * The band of standard messages on this screen (alpha.28, a28-output): a box in a corner along it is laid out
+   * clear of it, keeping its margin from it (render/pip.ts pipRect), where it was drawn partly under it.
+   */
+  band?: PipBand;
+  /**
+   * When the band went up and when it went (the engine's clock, as the lower third has them, Scene's): a box up before
+   * moves clear of it as it comes in, and back as it goes, as a lower third does (render/lift-glide.ts). Left out: no
+   * move.
+   */
+  bandSince?: number | undefined;
+  bandOff?: number | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = canvas;
   const moving = moves(run);
   // The moment this drawing was worked out for (the run with it, by the screen; a swap held for its pictures, held).
   const drawnAt = holder.timeOf(run);
+  // In a layout, or moving into or out of one (alpha.28, P10: render/pip-layout.ts): laid out by it, never the band's.
+  const laid = run.layer?.layout !== undefined || run.from?.layout !== undefined;
+  // Clear of the band: laid out there at once, moved there by a transform from where it was drawn (alpha.28).
+  const { at, height: bandHeight } = band;
+  const edge = run.place && !laid ? pipClearOfBand(run.place, canvas, band) : null;
+  const glide = useBandGlide({
+    shown: edge !== null && run.layer !== null,
+    own: edge?.own ?? 0,
+    bottom: edge?.clear ?? 0,
+    shownAt: run.layer?.shownAt ?? 0,
+    bandSince,
+    bandOff,
+  });
+  const sign = edge?.sign ?? 1;
+  const glideDistance = glide?.distance ?? 0;
+  const glideStart = glide?.start ?? 0;
   const paint = useCallback(
     (now: number) => {
       const el = ref.current;
       if (!el) return;
-      const pose = pipPose(run, now, { width, height });
+      const inLayout = laid ? pipLayoutFrameAt(run, now, { width, height }) : null;
+      const pose = inLayout
+        ? inLayout.boxPose
+        : pipPose(run, now, { width, height }, { at, height: bandHeight });
       const { transform, transformOrigin } = poseTransform(pose);
+      // Over the slides or under them, as the layout has it now (a swap changes it halfway).
+      el.style.zIndex = inLayout ? '1' : '';
+      // Its move clear of the band, by the engine's clock (a swap's hold never holds it), before its own.
+      const offset = liftGlideOffset(
+        glideDistance !== 0 ? { distance: glideDistance, start: glideStart } : null,
+        engineNow(),
+      );
+      const clear = liftGlideTransform(sign * offset);
       el.style.opacity = pose.opacity >= 1 ? '' : String(pose.opacity);
-      el.style.transform = transform;
+      el.style.transform = clear && transform ? `${clear} ${transform}` : clear || transform;
       el.style.transformOrigin = transformOrigin;
       // How far into its move it was drawn (ms), for tests (a held clock).
       el.dataset['pipAt'] = moving
         ? String(Math.round(Math.min(Math.max(0, now - run.start), run.length)))
         : '';
     },
-    [run, moving, width, height],
+    [run, moving, width, height, at, bandHeight, sign, glideDistance, glideStart, laid],
   );
   // Frame by frame from the engine's clock while it moves. At the frame a swap or a move reaches its middle, or it
   // ends, the screen is drawn again at once (flushSync), before that frame is shown: never a frame of the old
@@ -202,6 +249,24 @@ export function PipBox({
       cancelAnimationFrame(frame);
     };
   }, [moving, run, paint, onRun, width, height, holder]);
+  // Its move clear of the band (alpha.28), frame by frame from the engine's clock until it is there, and again when
+  // the clock jumps: as the lower third's (render/lift-glide.ts useLiftGlide), with the box's own pose on it.
+  useEffect(() => {
+    if (glideDistance === 0) return;
+    const clearing = { distance: glideDistance, start: glideStart };
+    let frame = 0;
+    const tick = () => {
+      cancelAnimationFrame(frame);
+      paint(holder.timeOf(run));
+      if (liftGlideOffset(clearing, engineNow()) !== 0) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    const off = onClockJump(tick);
+    return () => {
+      off();
+      cancelAnimationFrame(frame);
+    };
+  }, [glideDistance, glideStart, paint, holder, run]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
     paint(drawnAt);
@@ -218,12 +283,18 @@ export function PipBox({
   );
   const { layer, place } = run;
   if (!layer || !place) return null;
-  const r = pipRect(place, canvas);
+  // In a layout: its box where it goes, its border and corners the layout's (alpha.28, P10).
+  const inLayout = laid ? pipLayoutFrameAt(run, drawnAt, canvas) : null;
+  const r = inLayout ? inLayout.box : pipRect(place, canvas, band);
+  const look = inLayout ? inLayout.boxLook : layer.place;
   const size = { width: r.width, height: r.height };
-  const radius = layer.place.rounded ? Math.round(r.height * 0.05) : 0;
+  const radius = look.rounded ? Math.round(r.height * 0.05) : 0;
   const line = Math.max(2, Math.round(canvas.height * 0.003));
-  // Its pictures as drawn now, and while a swap goes out those for after its middle, ready unseen.
-  const slots = pipPlaces(layer.source.kind, run.swapped, layer.swapped).box;
+  // Its pictures as drawn now, and while a swap goes out those for after its middle, ready unseen. In a layout the
+  // pictures stay in their boxes (a swap moves the boxes).
+  const slots = laid
+    ? pipPlaces(layer.source.kind, false, false).box
+    : pipPlaces(layer.source.kind, run.swapped, layer.swapped).box;
   return (
     <div
       ref={ref}
@@ -236,6 +307,7 @@ export function PipBox({
       data-pip-corner={place.corner ?? 'none'}
       data-pip-size={place.size}
       data-pip-rect={`${String(r.x)},${String(r.y)},${String(r.width)},${String(r.height)}`}
+      data-pip-layout={layer.layout?.id ?? ''}
       style={{ position: 'absolute', left: r.x, top: r.y, width: r.width, height: r.height }}
     >
       <div
@@ -253,7 +325,7 @@ export function PipBox({
           </div>
         ))}
       </div>
-      {layer.place.border && (
+      {look.border && (
         <div
           data-pip-border=""
           style={{
@@ -261,6 +333,107 @@ export function PipBox({
             borderRadius: radius > 0 ? radius : undefined,
             border: `${String(line)}px solid ${BORDER}`,
           }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The slides (the main picture's pictures) in their box of the box up's layout (alpha.28, P10: render/pip-layout.ts):
+ * made smaller whole into it by a transform, gliding there as the box comes in, back to the whole screen as it goes, and
+ * to their new place in a Swap or another layout, frame by frame from the engine's clock; over the box or under it as
+ * the layout has it (a swap changes it halfway). With no layout (`run` null, or a box with none) it is the whole
+ * screen, untouched: no transform, no clip, no layer.
+ */
+export function PipShowFrame({
+  run,
+  canvas,
+  holder,
+  children,
+}: {
+  run: PipRun | null;
+  canvas: Size;
+  holder: PipHolder;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLDivElement>(null);
+  const { width, height } = canvas;
+  const laid =
+    run !== null && (run.layer?.layout !== undefined || run.from?.layout !== undefined) ? run : null;
+  const drawnAt = holder.timeOf(laid);
+  const paint = useCallback(
+    (now: number) => {
+      const el = ref.current;
+      if (!el) return;
+      const frame = laid ? pipLayoutFrameAt(laid, now, { width, height }) : null;
+      if (!frame) {
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+        el.style.zIndex = '';
+        el.style.borderRadius = '';
+        el.style.overflow = '';
+        el.removeAttribute('data-pip-show-rect');
+        return;
+      }
+      const { x, y, scale } = pipShowTransform(frame.show, { width, height });
+      const whole = scale >= 1 && x === 0 && y === 0;
+      el.style.transform = whole ? '' : `translate(${String(x)}px, ${String(y)}px) scale(${String(scale)})`;
+      el.style.transformOrigin = '0 0';
+      el.style.zIndex = frame.front === 'slides' ? '2' : '0';
+      // Rounded corners and the thin line, as drawn (a share of its drawn height), whatever its scale.
+      const drawnHeight = height * scale;
+      const radius = frame.showLook.rounded && !whole ? Math.round(drawnHeight * 0.05) / scale : 0;
+      el.style.borderRadius = radius > 0 ? `${String(radius)}px` : '';
+      el.style.overflow = radius > 0 ? 'hidden' : '';
+      const border = line.current;
+      if (border) {
+        border.style.display = frame.showLook.border && !whole ? '' : 'none';
+        border.style.borderRadius = el.style.borderRadius;
+        border.style.borderWidth = `${String(Math.max(2, Math.round(height * 0.003)) / scale)}px`;
+      }
+      const drawn = { x, y, width: Math.round(width * scale), height: Math.round(height * scale) };
+      el.dataset['pipShowRect'] =
+        `${String(drawn.x)},${String(drawn.y)},${String(drawn.width)},${String(drawn.height)}`;
+    },
+    [laid, width, height],
+  );
+  // Frame by frame while it moves, started and stopped as each drawing is put on the page.
+  useLayoutEffect(() => {
+    if (!laid || !moves(laid)) return;
+    const { start, length } = laid;
+    let frame = 0;
+    const tick = () => {
+      const now = holder.timeOf(laid);
+      paint(now);
+      if (now - start < length) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [laid, paint, holder]);
+  // After every drawing, before it is shown: as at the moment it was worked out for.
+  useLayoutEffect(() => {
+    paint(drawnAt);
+  });
+  // The clock held or set (a test, the warm-up, a node's offset): drawn at once where the time puts it.
+  useEffect(
+    () =>
+      onClockJump(() => {
+        paint(holder.timeOf(laid));
+      }),
+    [laid, paint, holder],
+  );
+  return (
+    <div ref={ref} data-pip-show="" style={FULL}>
+      {children}
+      {laid && (
+        <div
+          ref={line}
+          data-pip-show-border=""
+          style={{ ...FULL, borderStyle: 'solid', borderColor: BORDER, display: 'none' }}
         />
       )}
     </div>

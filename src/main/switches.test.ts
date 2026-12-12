@@ -69,6 +69,8 @@ describe('switches', () => {
       DRASHTI_PERF_SONGS: '50',
       DRASHTI_WINDOWED_OUTPUTS: '1',
       DRASHTI_UPDATE_URL: 'http://127.0.0.1:9',
+      // alpha.28 UI pass: the fit specs' Layout, for the tests only.
+      DRASHTI_E2E_LAYOUT: 'rekha',
     };
     const packaged = switchesFor(true, env);
     expect(packaged('DRASHTI_USER_DATA_DIR')).toBe('/data');
@@ -80,6 +82,7 @@ describe('switches', () => {
       'DRASHTI_PERF_SONGS',
       'DRASHTI_WINDOWED_OUTPUTS',
       'DRASHTI_UPDATE_URL',
+      'DRASHTI_E2E_LAYOUT',
     ] as const)
       expect(packaged(name), name).toBeUndefined();
     const performance = switchesFor(true, { ...env, DRASHTI_SELFTEST: 'performance' });
@@ -87,9 +90,11 @@ describe('switches', () => {
     expect(performance('DRASHTI_WINDOWED_OUTPUTS')).toBe('1');
     expect(performance('DRASHTI_TEST_FAKE_DEVICES')).toBeUndefined();
     expect(performance('DRASHTI_FFMPEG')).toBeUndefined();
+    expect(performance('DRASHTI_E2E_LAYOUT')).toBeUndefined();
     // Unpackaged (development, the tests): everything.
     expect(switchesFor(false, env)('DRASHTI_TEST_FAKE_DEVICES')).toBe('1');
     expect(switchesFor(false, env)('DRASHTI_TEST_SEED_PLACEHOLDERS')).toBe('1');
+    expect(switchesFor(false, env)('DRASHTI_E2E_LAYOUT')).toBe('rekha');
     expect(ADMIN_SWITCHES.size).toBe(9);
   });
 

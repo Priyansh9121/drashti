@@ -55,12 +55,6 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await operatorReady(win);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { space, button, library } = parts(win);
-  // The columns laid out for 1280 before anything is measured: the operator's layout learns the window's width from its
-  // resize event, which a slow Mac VM can bring late (alpha.27 trial6's Mac: the left column still the 1024 window's
-  // 220 px, so Sabha flow went under Library). At 1280 the left column's first width is 300 px (Layout.tsx's LEFT).
-  await expect
-    .poll(() => win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width))
-    .toBe(300);
 
   // Shut to begin with: where both names fit, the two buttons stay side by side in equal halves.
   await expect(space).toHaveCount(0);
@@ -259,7 +253,8 @@ test('the Library and Sabha flow controls keep their complete names and targets 
       const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
       await splitter.focus();
       await splitter.press('Home');
-      await expect(splitter).toHaveAttribute('aria-valuenow', '220');
+      // The playlists' least: 242 px since alpha.28 UI P3 (column-budget.test.ts), 220 before.
+      await expect(splitter).toHaveAttribute('aria-valuenow', '242');
       await win.evaluate(async () => {
         await document.fonts.ready;
       });
@@ -293,7 +288,7 @@ test('the Library and Sabha flow controls keep their complete names and targets 
           out.push('the two controls overlap');
         return out;
       });
-      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 220 px`).toEqual([]);
+      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 242 px`).toEqual([]);
       const { button, library, space } = parts(win);
       const libraryBox = await library.boundingBox();
       const flowBox = await button.boundingBox();

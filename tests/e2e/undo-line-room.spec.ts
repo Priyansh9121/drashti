@@ -177,7 +177,8 @@ test('when the Undo line goes with the pointer over the left column, its room st
 });
 
 /*
- * The same line at CI's 1024 × 645, with the playlists at their least, 220 px (alpha.25, UI1). There the line can
+ * The same line at CI's 1024 × 645, with the playlists at their least, 242 px since alpha.28 UI P3 (220 in alpha.25's
+ * UI1). There the line can
  * bring the wallpapers' card to its most, so their top may move less than the line's height (above). Their bottom is
  * what is anchored: it sits on the line's top and moves up by exactly the line's height.
  */
@@ -188,7 +189,7 @@ test('at 1024 × 645, with the playlists at their least, the wallpapers’ botto
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
     'aria-valuenow',
-    '220',
+    '242',
   );
   await make(win, input(NAMES[0]));
   await openSection(win, 'lower-thirds');
@@ -229,7 +230,7 @@ test('at 1024 × 645, when the line’s own Undo takes it away under the pointer
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
     'aria-valuenow',
-    '220',
+    '242',
   );
   await make(win, input(NAMES[0]));
   await openSection(win, 'lower-thirds');

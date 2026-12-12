@@ -10,6 +10,7 @@ import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag'
 import { MediaStill } from '../render/MediaStill';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { DROP_AREA } from '../ui/drop-area';
 import { Dialog } from '../ui/Dialog';
 import {
   AlertTriangle,
@@ -35,6 +36,7 @@ import {
   watchWallpapers,
 } from './wallpaper-store';
 import { addWhenEndsToMenu } from './when-ends';
+import { GOLD_EDGE, GOLD_SIGN } from '../ui/signature';
 
 /*
  * The wallpapers (Session 55, Part 6), in the Playlists panel itself: under the playlists (and the open folder
@@ -116,10 +118,13 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
           'group flex w-full min-w-0 items-center gap-1 rounded-md border p-0.5 text-left transition-colors',
           '@[15rem]/wallpaper-list:flex-col @[15rem]/wallpaper-list:items-stretch @[15rem]/wallpaper-list:gap-0 @[15rem]/wallpaper-list:p-1',
           over
-            ? 'border-accent bg-panel-3'
+            ? // The one row drop (ui/row-drop.css): warmed by colour, a field line drawn out from its centre.
+              'list-row-drop border-transparent bg-[var(--d-hover,var(--color-panel-2))]'
             : chosen
-              ? 'border-accent bg-panel-3'
-              : 'border-transparent hover:bg-panel-2',
+              ? // Its edge in the brand's gold (alpha.28, P12 Signature 3: brand.ts), its ✓ on gold below.
+                cx(GOLD_EDGE, 'bg-panel-3')
+              : // A press of its own, colour only, as every row's (alpha.28 UI P2, left audit C1).
+                'border-transparent hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
         )}
         onClick={() => void chooseWallpaper(chosen ? null : wallpaper.id)}
         onDragOver={(e) => {
@@ -128,8 +133,9 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
           e.stopPropagation();
           setOver(true);
         }}
-        onDragLeave={() => {
-          setOver(false);
+        // Only on leaving the tile itself, not its picture or name (alpha.28 UI P2, left audit C4).
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
         }}
         onDrop={(e) => {
           setOver(false);
@@ -139,7 +145,8 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
       >
         <span
           className={cx(
-            'relative block shrink-0 overflow-hidden rounded @[15rem]/wallpaper-list:w-full',
+            // Its corners inside the tile's, by the tile's padding (alpha.28 UI P2, left audit B3): 2 px in a row, 4 in a tile.
+            'relative block shrink-0 overflow-hidden rounded-[max(0px,calc(var(--radius-md)-2px))] @[15rem]/wallpaper-list:w-full @[15rem]/wallpaper-list:rounded-[max(0px,calc(var(--radius-md)-4px))]',
             shown
               ? 'aspect-video w-8 bg-black'
               : // Its warning beside the name in a row (up to half of it), as tall as a picture in a tile.
@@ -163,7 +170,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             <span
               data-testid="wallpaper-some-missing"
               aria-hidden="true"
-              className="absolute right-px bottom-px flex items-center gap-0.5 rounded bg-warning-bg px-0.5 text-[10px] leading-3 text-warning-fg tabular-nums @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-auto @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4"
+              className="absolute right-px bottom-px flex items-center gap-0.5 rounded-sm bg-warning-bg px-0.5 text-[10px] leading-3 text-warning-fg tabular-nums @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-auto @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4"
             >
               <FileQuestion size={10} />
               <span className="hidden @[15rem]/wallpaper-list:inline">{missing.count}</span>
@@ -172,7 +179,10 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
           {chosen && (
             <span
               data-testid="wallpaper-chosen"
-              className="absolute top-px left-px flex size-3 items-center justify-center rounded-full bg-accent text-white @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4"
+              className={cx(
+                'absolute top-px left-px flex size-3 items-center justify-center rounded-full @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4',
+                GOLD_SIGN,
+              )}
               aria-hidden="true"
             >
               <Check size={11} strokeWidth={3} className="size-2 @[15rem]/wallpaper-list:size-[11px]" />
@@ -182,7 +192,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             <span
               data-testid="wallpaper-count"
               className={cx(
-                'absolute right-px bottom-px items-center gap-0.5 rounded bg-black/70 px-0.5 text-[10px] leading-3 text-white tabular-nums @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-0.5 @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4',
+                'absolute right-px bottom-px items-center gap-0.5 rounded-sm bg-black/70 px-0.5 text-[10px] leading-3 text-white tabular-nums @[15rem]/wallpaper-list:right-0.5 @[15rem]/wallpaper-list:bottom-0.5 @[15rem]/wallpaper-list:px-1 @[15rem]/wallpaper-list:leading-4',
                 shown && missing ? 'hidden @[15rem]/wallpaper-list:flex' : 'flex',
               )}
             >
@@ -286,7 +296,8 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       className={cx(
         '@container/wallpaper-list flex min-h-0 flex-col',
         fill ? 'flex-1' : 'max-h-[45%] shrink-0 border-t border-line',
-        over && 'bg-panel-2',
+        // The column's one drop language (alpha.28 UI P2, left audit B4): its accent edge, as well as its fill.
+        over && cx('bg-panel-2', DROP_AREA),
       )}
       onDragOver={(e) => {
         if (!takes(e)) return;
@@ -305,8 +316,9 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       {/* Import…'s words only where they fit beside the heading (alpha.21: the owner's column at its least cut the
           heading to "Wallpap"); its icon alone narrower, named Import… either way. On the left column's lines (alpha.27,
           ui-top11): Import… ends 8 px in, where the pills, the rows and the tiles end. */}
-      <div className="@container/wallpapers flex h-9 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
-        <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 text-sm font-bold">
+      {/* One heading height in the column (alpha.28 UI P2, left audit A6): h-10, as the others. */}
+      <div className="@container/wallpapers flex h-10 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
+        <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
           <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />
           Wallpapers
         </h2>
@@ -337,7 +349,8 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           tabIndex={emptyScrolls ? 0 : undefined}
         >
           <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
-            Drop pictures here, or Import…. The one you choose shows on the screens whenever nothing is up.
+            Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
+            screens.
           </EmptyState>
         </div>
       ) : (

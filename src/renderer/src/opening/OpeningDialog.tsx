@@ -3,6 +3,7 @@ import { mediaUrl } from '../../../shared/media';
 import { type OpeningPlan, openingPhotoUrl, openingPlanOf, type OpeningView } from '../../../shared/opening';
 import { MediaPicker } from '../editor/MediaPicker';
 import { MediaStill } from '../render/MediaStill';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FolderOpen, ImagePlus, Play, X } from '../ui/icons';
@@ -41,6 +42,7 @@ function planOf(view: OpeningView): OpeningPlan {
     photo && !photo.gone ? (photo.ready ? openingPhotoUrl(photo.mediaId) : mediaUrl(photo.mediaId)) : null,
     view.sound?.url ?? null,
     view.defaultPhoto,
+    view.defaultMotion === true,
   );
 }
 
@@ -112,9 +114,7 @@ function OpeningForm({ view }: { view: OpeningView }) {
           </Button>
         </section>
         <section aria-labelledby="opening-photo-title" className="space-y-2">
-          <h3 id="opening-photo-title" className="text-sm font-medium">
-            Photo
-          </h3>
+          <DialogSectionTitle id="opening-photo-title">Photo</DialogSectionTitle>
           <div data-testid="opening-photo" className="flex items-center gap-3">
             {chosen ? (
               <>
@@ -157,9 +157,7 @@ function OpeningForm({ view }: { view: OpeningView }) {
           </div>
         </section>
         <section aria-labelledby="opening-sound-title" className="space-y-2">
-          <h3 id="opening-sound-title" className="text-sm font-medium">
-            Sound
-          </h3>
+          <DialogSectionTitle id="opening-sound-title">Sound</DialogSectionTitle>
           <p data-testid="opening-sound" className={view.sound ? 'text-sm' : 'text-sm text-muted'}>
             {view.sound ? (
               <>
@@ -183,9 +181,7 @@ function OpeningForm({ view }: { view: OpeningView }) {
           )}
         </section>
         <section aria-labelledby="opening-pack-title" className="space-y-2">
-          <h3 id="opening-pack-title" className="text-sm font-medium">
-            The opening pack
-          </h3>
+          <DialogSectionTitle id="opening-pack-title">The opening pack</DialogSectionTitle>
           <p className="text-sm text-muted">
             A folder with its photo (photos/1.jpg) and, if it has one, its sound beside the photos folder
             (sound.mp3, sound.m4a or sound.wav). Its photo comes into Media, and it and its sound replace what

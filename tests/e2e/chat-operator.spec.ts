@@ -36,13 +36,18 @@ async function openChat(win: Page): Promise<Locator> {
  * The fit rule for the section in the live column at 1024 × 645 (nothing cut short): the section can be taller than the
  * part of the column in sight (it scrolls, as Audio and Lower Thirds open do), so it is checked part by part: nothing
  * sideways (expectFits' own checks of the window's width and every button's words), and each part, brought into sight
- * by the column's scroll, whole inside the column's visible box and the window.
+ * by its scroller, whole inside that scroller's visible box and the window. Since alpha.28 (ui29 P4e: below 700 px tall
+ * an open panel scrolls in its own room under LIVE, which never moves) that scroller is the room of about 100 px, which
+ * the people's block with its list open outgrows: it is checked line by line (its toggle, the Remove all line, the list
+ * or the line saying no one is in it), each whole, as the messages are (each list no taller than the room there).
  */
 async function expectSectionFits(chat: Locator, what: string): Promise<void> {
-  const parts = ['chat-messages-box', 'chat-composer', 'chat-invite-slot', 'chat-people'];
-  if ((await chat.getByTestId('chat-people-list').count()) > 0) parts.push('chat-people-list');
-  for (const id of parts) {
-    const part = chat.getByTestId(id);
+  const parts: Locator[] = ['chat-messages-box', 'chat-composer', 'chat-invite-slot'].map((id) =>
+    chat.getByTestId(id),
+  );
+  parts.push(...(await chat.getByTestId('chat-people').locator(':scope > *').all()));
+  for (const part of parts) {
+    const id = (await part.getAttribute('data-testid')) ?? `“${(await part.textContent()) ?? ''}”`;
     await part.scrollIntoViewIfNeeded();
     const problems = await part.evaluate((el) => {
       const out: string[] = [];
@@ -95,10 +100,12 @@ test('the Chat section under LIVE: folded after Messages, then Send as the opera
 
   // Under LIVE, after Messages and before Timers, folded at the start.
   await expect(toggle(win)).toHaveAttribute('aria-expanded', 'false');
+  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it).
   const tops = await win.evaluate(() =>
-    ['tool-rail-messages', 'tool-rail-chat', 'tool-rail-timers'].map(
-      (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null,
-    ),
+    ['tool-rail-messages', 'tool-rail-chat', 'tool-rail-timers'].map((id) => {
+      const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return box ? Math.round(box.top) * 10_000 + Math.round(box.left) : null;
+    }),
   );
   expect(tops).not.toContain(null);
   expect((tops[0] ?? 0) < (tops[1] ?? 0) && (tops[1] ?? 0) < (tops[2] ?? 0), 'Messages, Chat, Timers').toBe(
@@ -193,9 +200,11 @@ test('a phone’s message: counted on the folded heading, named above it on the 
     body: { text: 'Placeholder from a phone' },
   });
   expect(sent.status).toBe(200);
+  // The count in Chat's own button (alpha.28, ui29 P4c): its mark seen, its words the button's description.
   const unread = win.getByTestId('tool-status-chat');
   await expect(unread).toBeVisible();
-  await expect(unread).toHaveAccessibleName('Chat: 1 new message');
+  await expect(unread).toHaveAttribute('data-tool-status', 'attention');
+  await expect(toggle(win)).toHaveAccessibleDescription('Chat: 1 new message');
   await expect(toggle(win)).toHaveAccessibleName('Chat');
 
   // Opened: named above, on the left; the count goes.

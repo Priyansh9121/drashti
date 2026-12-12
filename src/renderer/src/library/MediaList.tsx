@@ -12,7 +12,7 @@ import { RowDelete } from '../ui/RowDelete';
 import { requestMediaRemoval } from './media-removal';
 import { Badge, MissingBadge, UnplayableBadge } from '../ui/Badge';
 import type { Icon } from '../ui/icons';
-import { Bookmark, Film, Image, Music, SlidersHorizontal, Wand2, X } from '../ui/icons';
+import { Bookmark, Film, Image, Import, Music, SlidersHorizontal, Wand2, X } from '../ui/icons';
 import { openPictureEditor } from '../pictures/PictureEditor';
 import { rowClass } from '../ui/ListRow';
 import type { ConversionJob } from '../../../shared/convert';
@@ -28,6 +28,7 @@ import {
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState } from '../ui/States';
+import { importWithDialog } from './import-store';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, visibleRows } from '../ui/virtual';
 import {
@@ -40,7 +41,7 @@ import {
 } from '../ui/select-many';
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
-import { SteadyRoom, useSteadyRoom } from './steady-room';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -348,7 +349,7 @@ function MediaFiles({ platform }: { platform: string }) {
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -396,7 +397,7 @@ function MediaFiles({ platform }: { platform: string }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {dropped > 0 && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-xs">
+        <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5 text-xs">
           <Button
             size="sm"
             variant="ghost"
@@ -413,7 +414,7 @@ function MediaFiles({ platform }: { platform: string }) {
       )}
       {(toConvert.length > 0 || going.length > 0 || convertError) && (
         <div
-          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2 text-xs"
+          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-2 py-2 text-xs"
           data-testid="convert-bar"
         >
           <span className="min-w-0 flex-1 text-muted" aria-live="polite">
@@ -519,8 +520,9 @@ function MediaFiles({ platform }: { platform: string }) {
               className="flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:-outline-offset-2"
             >
               <div className="my-auto">
-                <EmptyState icon={Image} title="No media yet" compact lamp>
-                  Import pictures, videos or sound, or presentations that use them.
+                {/* Its way on is Import…'s Files… (welcome audit E6). */}
+                <EmptyState icon={Image} title="No media yet" compact lamp action={<ImportFilesButton />}>
+                  Pictures, videos and sounds live here, with what presentations use.
                 </EmptyState>
               </div>
             </div>
@@ -528,5 +530,22 @@ function MediaFiles({ platform }: { platform: string }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * An empty library's way on (alpha.28 UI P2, welcome audit E3 and E6): Import…'s Files…, its own handler, into the
+ * library only. "Import files…", so it is never a second button named Import… in the same sheet.
+ */
+export function ImportFilesButton() {
+  return (
+    <Button
+      size="sm"
+      icon={Import}
+      data-testid="empty-import-files"
+      onClick={() => void importWithDialog('files', null)}
+    >
+      Import files…
+    </Button>
   );
 }

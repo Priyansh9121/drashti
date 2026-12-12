@@ -1,4 +1,5 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
+import type { ToolWindowKind } from './tool-windows';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type {
   WirelessCameraConfigView,
@@ -42,7 +43,13 @@ import type {
   QrSlideOptions,
 } from './qr-picture';
 import type { QuickBarResult, QuickPin } from './quick-bar';
-import type { AppearanceNow, AppearanceView, InterfaceMotion, OwnAppearance } from './appearance/appearances';
+import type {
+  AppearanceNow,
+  AppearanceView,
+  InterfaceMotion,
+  Layout,
+  OwnAppearance,
+} from './appearance/appearances';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -191,6 +198,7 @@ import type {
   TemplateRequest,
   TimerCue,
 } from './playlists';
+import type { TodayFacts } from './today';
 import type { RepeatSettings } from './repeat';
 import type { GuideId, GuideRead } from './guides';
 import type { ManualPrinted, ManualRead } from './manual';
@@ -232,6 +240,7 @@ import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-
 import type { PendingScreens } from './keep-screens';
 import type { PointAt, PointedClip } from './point-ahead';
 import type { PipSettingsResult } from './pip';
+import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type {
   ReportCopied,
   ReportDraft,
@@ -271,9 +280,9 @@ export const IPC = {
   tools: {
     open: 'tools:open',
     command: 'tools:command',
-    pinMessage: 'tools:pin-message',
-    calendar: 'tools:calendar',
     openCalendar: 'tools:open-calendar',
+    /** main -> operator: a message changed in its own small window (alpha.28, P11), as it was: Undo is here. */
+    messageChanged: 'tools:message-changed',
     /** The operator window closes the Messages and Timers windows as the practice show begins (they work the hall). */
     close: 'tools:close',
   },
@@ -350,6 +359,8 @@ export const IPC = {
     helpChosen: 'app:help-chosen',
     /** main -> operator: Help › Report a Problem… was chosen (x49), in either mode. */
     showReport: 'app:show-report',
+    /** main -> operator: Help › About Drashti was chosen (alpha.28, ui29 P13), in either mode. */
+    showAbout: 'app:show-about',
     /** main -> operator: an item of the Tools menu was chosen (Session 60, x36; Pro Mode): which (shared/setup-tools.ts). */
     showTool: 'app:show-tool',
     /**
@@ -453,10 +464,17 @@ export const IPC = {
     removeSound: 'opening:remove-sound',
     /** A photo's copy at the operator window's size, drawn by the window (as a still is). */
     saveCopy: 'opening:save-copy',
+    /**
+     * The pack's kept sound, its bytes whole, by its sha256 (alpha.28): played by the window's Web Audio from them, never
+     * by a media element a launch's media hold keeps silent (CI's Mac, P10). Null: not the one kept, or none.
+     */
+    sound: 'opening:sound',
     /** main -> operator: a key ended it (main keeps that key from the page and the menu). */
     key: 'opening:key',
     /** main -> operator: every hall screen has drawn its first frame: it may move. */
     screens: 'opening:screens',
+    /** main -> operator: the operator window, covered from its start, is on screen: it may prepare and move. */
+    shown: 'opening:shown',
     /** main -> operator: File › Opening… was chosen. */
     open: 'opening:open',
   },
@@ -910,6 +928,11 @@ export const IPC = {
     /** Presentations' first slides, for the open playlist's cards (Session 26a). */
     firstSlides: 'playlists:first-slides',
     /**
+     * Today (alpha.28 UI pass, P8; the owner's yes to the pass's one read-only call): where the operator left off and
+     * the playlists last made, changed or opened. The operator window's alone; it changes nothing.
+     */
+    today: 'playlists:today',
+    /**
      * The operator opened a playlist: it counts as this week's for output nodes (Session 14); and Pro Mode's window
      * says which it has open, or that it closed it (null), for Simple Mode's one playlist (Session 55, Part 18).
      */
@@ -990,6 +1013,8 @@ export const IPC = {
     remove: 'appearance:remove',
     /** Interface motion (Session 40): calm, lively or off. */
     setMotion: 'appearance:set-motion',
+    /** The Layout (alpha.28 UI pass): saral, ek or rekha. */
+    setLayout: 'appearance:set-layout',
     /** Moving: On or Off (Session 60): whether a live appearance's touch moves at all. */
     setMoving: 'appearance:set-moving',
     /** Star or unstar an appearance (Session 60). */
@@ -1064,6 +1089,8 @@ export const IPC = {
     watchLive: 'lowerthirds:watch-live',
     /** main -> the studio: Live's still (shared/studio-live.ts), or null with nothing to take it from. */
     live: 'lowerthirds:live',
+    /** A logo (alpha.28): Choose…, the system's open dialog; the picture is added to the library as Add files… adds one. */
+    pickLogo: 'lowerthirds:pick-logo',
   },
   /**
    * The slide editor's window (Session 55, Part 17a): the operator window opens it on a presentation (or brings it
@@ -1252,6 +1279,8 @@ export const IPC = {
     /** Public: the window must say the operator confirmed. */
     goLive: 'stream:go-live',
     end: 'stream:end',
+    /** End's wait for the places to take the stream's last seconds is cut now (the owner, 10 Dec 2026). */
+    stopWaiting: 'stream:stop-waiting',
     startRecording: 'stream:start-recording',
     startSoundRecording: 'stream:start-sound-recording',
     stopRecording: 'stream:stop-recording',
@@ -1357,6 +1386,19 @@ export const IPC = {
   pip: {
     place: 'pip:place',
     savePlace: 'pip:save-place',
+    /**
+     * Its layouts (alpha.28, P10): the operator's own and the one chosen for the next box; saving or deleting one of his
+     * own, choosing one (the box up goes into it too), and Edit layouts… (the operator window opens the editor).
+     */
+    layouts: 'pip:layouts',
+    saveLayout: 'pip:save-layout',
+    removeLayout: 'pip:remove-layout',
+    chooseLayout: 'pip:choose-layout',
+    openLayoutEditor: 'pip:open-layout-editor',
+    /** main -> pages: the layouts or the chosen one changed. */
+    layoutsChanged: 'pip:layouts-changed',
+    /** main -> operator: open the layout editor (at this layout, or the chosen one). */
+    editLayouts: 'pip:edit-layouts',
   },
   /** The window for Zoom (Session 48): the stream's picture in a window of its own, for Zoom to share. */
   zoom: {
@@ -1624,11 +1666,9 @@ export const IPC = {
 
 /** Request/response channels: arguments and result for each. */
 export interface InvokeContract {
-  [IPC.tools.pinMessage]: { args: [templateId: string, on: boolean]; result: QuickBarResult };
-  [IPC.tools.calendar]: { args: []; result: boolean };
   [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
-    args: [kind: 'messages' | 'timers'];
+    args: [kind: ToolWindowKind, edit: string | null];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.tools.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
@@ -1647,6 +1687,10 @@ export interface InvokeContract {
   [IPC.appearance.remove]: { args: [id: string]; result: { ok: true } | { ok: false; message: string } };
   [IPC.appearance.setMotion]: {
     args: [motion: InterfaceMotion];
+    result: { ok: true } | { ok: false; message: string };
+  };
+  [IPC.appearance.setLayout]: {
+    args: [layout: Layout];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.appearance.setMoving]: { args: [on: boolean]; result: { ok: true } | { ok: false; message: string } };
@@ -1741,6 +1785,7 @@ export interface InvokeContract {
   [IPC.opening.setChoice]: { args: [choice: OpeningChoice]; result: OpeningResult };
   [IPC.opening.loadPack]: { args: []; result: OpeningResult | null };
   [IPC.opening.removeSound]: { args: []; result: OpeningResult };
+  [IPC.opening.sound]: { args: [sha256: string]; result: Uint8Array | null };
   [IPC.opening.saveCopy]: {
     args: [mediaId: string, bytes: Uint8Array];
     result: { ok: true } | { ok: false; message: string };
@@ -1849,6 +1894,7 @@ export interface InvokeContract {
     result: Record<string, RenderSlide | null>;
   };
   [IPC.playlists.opened]: { args: [playlistId: string | null]; result: null };
+  [IPC.playlists.today]: { args: []; result: TodayFacts };
   [IPC.playlists.create]: {
     args: [name: string, parentId: string | null, isFolder: boolean];
     result: PlaylistResult;
@@ -2142,6 +2188,7 @@ export interface InvokeContract {
   [IPC.lowerThirds.closeStudio]: { args: [why: StudioCloseReason]; result: StudioClosing };
   [IPC.lowerThirds.keepOpen]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
+  [IPC.lowerThirds.pickLogo]: { args: []; result: SlidePictureResult };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
     result: { ok: true } | { ok: false; message: string };
@@ -2259,6 +2306,7 @@ export interface InvokeContract {
   [IPC.stream.removeKey]: { args: [id: string, place?: string]; result: StreamProfilesResult };
   [IPC.stream.goLive]: { args: [confirm: { confirmed: true }]; result: StreamResult };
   [IPC.stream.end]: { args: [confirm: { confirmed: true }]; result: StreamResult };
+  [IPC.stream.stopWaiting]: { args: []; result: StreamResult };
   [IPC.stream.startRecording]: { args: []; result: StreamResult };
   [IPC.stream.startSoundRecording]: { args: []; result: StreamResult };
   [IPC.stream.stopRecording]: { args: []; result: StreamResult };
@@ -2310,6 +2358,11 @@ export interface InvokeContract {
   [IPC.wirelessCameras.release]: { args: [sessionId: string]; result: null };
   [IPC.pip.place]: { args: []; result: PipPlace };
   [IPC.pip.savePlace]: { args: [place: PipPlace]; result: PipSettingsResult };
+  [IPC.pip.layouts]: { args: []; result: PipLayoutsState };
+  [IPC.pip.saveLayout]: { args: [layout: PipLayout]; result: PipLayoutsResult };
+  [IPC.pip.removeLayout]: { args: [layoutId: string]; result: PipLayoutsResult };
+  [IPC.pip.chooseLayout]: { args: [layoutId: string]; result: PipLayoutsResult };
+  [IPC.pip.openLayoutEditor]: { args: [layoutId: string | null]; result: null };
   [IPC.zoom.open]: { args: []; result: null };
   [IPC.zoom.program]: { args: []; result: ZoomProgram | null };
   [IPC.accessList.view]: { args: []; result: AccessListView };
@@ -2380,6 +2433,7 @@ export interface InvokeContract {
 /** main -> renderer event channels and their payloads. */
 export interface EventContract {
   [IPC.tools.openCalendar]: null;
+  [IPC.tools.messageChanged]: MessageTemplate;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
   [IPC.appearance.open]: { at: number };
@@ -2410,6 +2464,7 @@ export interface EventContract {
   [IPC.drop.open]: { at: number };
   [IPC.opening.key]: { at: number };
   [IPC.opening.screens]: { at: number };
+  [IPC.opening.shown]: { at: number };
   [IPC.opening.open]: { at: number };
   [IPC.videoCaptions.changed]: { mediaId: string; view: VideoCaptionChoice };
   [IPC.captions.prototypeChanged]: CaptionReview;
@@ -2428,12 +2483,15 @@ export interface EventContract {
   [IPC.app.showManual]: { at: number };
   [IPC.app.helpChosen]: { on: boolean };
   [IPC.app.showReport]: { at: number };
+  [IPC.app.showAbout]: { at: number };
   [IPC.report.changed]: { at: number };
   [IPC.app.showTool]: { tool: ToolsMenuItem; at: number };
   [IPC.app.simpleFeaturesChanged]: { chosen: SimpleFeature[] };
   [IPC.app.showSimpleFeatures]: { at: number };
   [IPC.screens.changed]: ScreensSnapshot;
   [IPC.stageLayouts.changed]: StageLayout[];
+  [IPC.pip.layoutsChanged]: PipLayoutsState;
+  [IPC.pip.editLayouts]: { layoutId: string | null };
   [IPC.midi.ask]: MidiAsk;
   [IPC.midi.changed]: MidiSettings;
   [IPC.lowerThirds.changed]: LowerThird[];

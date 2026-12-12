@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
-import type { StreamProfile, StreamStatus } from '../../shared/stream';
+import type { StreamProfile, StreamResult, StreamStatus } from '../../shared/stream';
 import { streamEvents } from '../events/sources';
 import { endStream } from './end-stream';
 import { type SecureStorage, StreamKeyStore } from './key-store';
@@ -364,5 +364,52 @@ describe('End’s drain never holds the stream or a quit (endtail27 guards)', ()
       stream.close();
       vi.useRealTimers();
     }
+  });
+});
+
+/*
+ * The owner's ruling of 10 Dec 2026: End stream on a slow computer waits up to 30 s for the recording to finish
+ * draining ('ending', "Finishing the recording…" in the Stream panel), with a way to stop waiting.
+ */
+describe('Stop waiting while End lets the places finish (the owner, 10 Dec 2026)', () => {
+  const stopWaiting = (stream: StreamService) =>
+    (stream as unknown as { stopWaiting: () => StreamResult }).stopWaiting();
+
+  it('RED: the worker is told to stop waiting, the stream is off at once, the worker and the stream’s page go, Events out says the stream ended once, and YouTube’s end goes ahead', async () => {
+    const { stream, worker, program, events } = await onAir();
+    const streamEnded = vi.fn<(profileId: string) => void>();
+    endStream({
+      end: () => stream.end(),
+      profileInUse: () => profile.id,
+      streamEnded,
+      drained: () => stream.drained(),
+      warn: () => undefined,
+    });
+    expect(stream.status().live.state).toBe('ending');
+    expect(stopWaiting(stream)).toMatchObject({ ok: true });
+    expect(worker.told().slice(-2), 'told to cut its drain, then stopped: nothing else wants it').toEqual([
+      'stopWaiting',
+      'stop',
+    ]);
+    expect(stream.status().live.state).toBe('off');
+    expect(program.destroy).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(streamEnded).toHaveBeenCalledExactlyOnceWith(profile.id);
+    });
+    // The worker's late drained answer changes nothing.
+    worker.says({ type: 'drained', id: worker.endId() ?? -1 });
+    expect(events()).toEqual([
+      { kind: 'stream.started', data: { places: 1 } },
+      { kind: 'stream.ended', data: {} },
+    ]);
+    stream.close();
+  });
+
+  it('RED: with nothing ending (its drain over just before), there is nothing to stop waiting for: nothing changes', async () => {
+    const { stream, worker } = await onAir();
+    expect(stopWaiting(stream)).toMatchObject({ ok: true });
+    expect(worker.told()).not.toContain('stopWaiting');
+    expect(stream.status().live.state).toBe('live');
+    stream.close();
   });
 });

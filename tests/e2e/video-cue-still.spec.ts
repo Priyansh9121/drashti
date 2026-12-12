@@ -21,6 +21,10 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
  * neither; the card's Go and Cancel are the keyboard's next stops after Oops (the bars' own first while something
  * plays); and Go stays in sight at 1024 × 645 with a video's bar up and every section open. Placeholder words and
  * generated media only.
+ *
+ * alpha.28 UI P5 (the owner's "B, picture below"): Oops is beside the LIVE word, above the picture, and Up next's line
+ * under Next and Back, so the card's Go and Cancel are the keyboard's next stops after Next (Up next's line has no stop
+ * of its own with Help off and no picture up; the bars' own first while something plays).
  */
 
 interface StillWatch {
@@ -66,42 +70,6 @@ const stillParts = (win: Page, selector: string) =>
     });
     return out;
   }, selector);
-
-/**
- * LIVE's column at the window's own width (the one just set), and its picture at rest. Columns (operator/Layout.tsx)
- * sizes the right column from the window's resize event, which a slow Mac can deliver well after innerWidth has
- * changed: CI's Mac (alpha.27, pend-250) met it during the watch at 1008 × 681, every LIVE control's left edge 16 px
- * on (the column from 1024's 364 px to 1008's 348) and its right edge still. The width a fresh profile gives it, as
- * Columns works it out: RIGHT 380 (300 to 620), MIDDLE_MIN 400, LEFT.min 220, two COLUMN_SPLITTER_SPACE of 20. Here
- * only for 27; sizeOperatorWindow itself waits so in alpha.28.
- */
-async function liveColumnAtWindowWidth(win: Page, width: number, where: string): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        win.evaluate((width) => {
-          const right = document.querySelector('[data-testid="column-right"]');
-          const want = Math.min(380, Math.max(300, Math.min(620, width - 2 * 20 - 400 - 220)));
-          return right === null ? null : Math.round(right.getBoundingClientRect().width) - want;
-        }, width),
-      { message: `${where}: LIVE’s column at the window’s own width (px over it)` },
-    )
-    .toBe(0);
-  // Its picture where it stays: the same x over two frames.
-  await expect
-    .poll(
-      () =>
-        win.evaluate(async () => {
-          const x = () =>
-            document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect().x ?? NaN;
-          const first = x();
-          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-          return first === x();
-        }),
-      { message: `${where}: LIVE’s picture at rest` },
-    )
-    .toBe(true);
-}
 
 /** The still parts once the window has settled at its size and mode: the same at two looks a second apart. */
 async function settledStill(win: Page, selector: string, where: string): Promise<string[]> {
@@ -405,25 +373,48 @@ for (const mode of ['pro', 'simple'] as const)
     }
   });
 
-/** The focused control's name, as a screen reader says it. */
+/**
+ * The focused control's name, as a screen reader says it; one of the sound's levels by its test id (its slider's name
+ * is the level's, by aria-labelledby, not its own).
+ */
 const focusedName = (win: Page) =>
   win.evaluate(() => {
     const el = document.activeElement;
     if (!el || el === document.body) return 'nothing';
+    if (el.closest('[data-testid="sound-levels"]')) return el.getAttribute('data-testid') ?? 'a level';
     return el.getAttribute('aria-label') ?? el.textContent.trim();
   });
+
+/**
+ * The sound's levels, the keyboard's stops between Next and the time bars or the cued video's card in a window 700 px
+ * tall or more since a28-live-steady (the LIVE column audit's L1: right under Up next there, so nothing that comes and
+ * goes moves them); below 700 px tall they are the LIVE block's last, after Go and Cancel, as before (App.tsx,
+ * useCompactWindow).
+ */
+const LEVEL_STOPS = [
+  'sound-level-audio-slider',
+  'sound-mute-audio',
+  'sound-level-video-slider',
+  'sound-mute-video',
+] as const;
+
+/** The levels' stops between Next and Go in `win` as it is now: LEVEL_STOPS from 700 px tall, none below. */
+const levelStopsFirst = async (win: Page): Promise<readonly string[]> =>
+  (await win.evaluate(() => matchMedia('(max-height: 699px)').matches)) ? [] : LEVEL_STOPS;
 
 /** Whether the focused control is one of the time bars' (their Play or Pause, bar, captions or More). */
 const focusInBars = (win: Page) =>
   win.evaluate(() => document.activeElement?.closest('[data-testid="time-bars"]') !== null);
 
 /**
- * Tab from Oops until Cancel (at most 12 presses): each stop's name, and whether every stop before Go was one of the
- * time bars' (the card comes under them, so while something plays they are the stops between Oops and Go).
+ * Tab from Next until Cancel (at most 12 presses): each stop's name, and whether every stop before Go after the first
+ * `skip` (the levels', levelStopsFirst) was one of the time bars' (the card comes under them, so while something plays
+ * they are the stops between Next, or the levels, and Go). From Oops until alpha.28 (UI P5: Oops is beside the LIVE word
+ * now, above the picture); the levels between Next and the bars from 700 px tall since a28-live-steady.
  */
-async function tabFromOops(win: Page): Promise<{ stops: string[]; onlyBarsBeforeGo: boolean }> {
-  await win.getByTestId('show-oops').focus();
-  await expect(win.getByTestId('show-oops')).toBeFocused();
+async function tabFromNext(win: Page, skip: number): Promise<{ stops: string[]; onlyBarsBeforeGo: boolean }> {
+  await win.getByTestId('show-next').focus();
+  await expect(win.getByTestId('show-next')).toBeFocused();
   const stops: string[] = [];
   let onlyBarsBeforeGo = true;
   for (let i = 0; i < 12; i++) {
@@ -431,12 +422,13 @@ async function tabFromOops(win: Page): Promise<{ stops: string[]; onlyBarsBefore
     const name = await focusedName(win);
     stops.push(name);
     if (name === 'Cancel video cue') break;
-    if (!stops.includes('Go cued video') && !(await focusInBars(win))) onlyBarsBeforeGo = false;
+    if (stops.length > skip && !stops.includes('Go cued video') && !(await focusInBars(win)))
+      onlyBarsBeforeGo = false;
   }
   return { stops, onlyBarsBeforeGo };
 }
 
-test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops after Oops, and Enter on each does what it says', async () => {
+test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops after Next and the sound’s levels, and Enter on each does what it says', async () => {
   test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   try {
@@ -445,14 +437,17 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     await slidesUp(win);
     const oops = win.getByTestId('show-oops');
     await expect(oops).toBeEnabled();
-    // Go: nothing playing, so Oops, then Tab, Tab.
+    // Go: nothing playing, so Next, the levels' four stops where the window is 700 px tall or more (a28-live-steady:
+    // right under Up next there), then Go and Cancel.
+    const levels = await levelStopsFirst(win);
     expect((await dispatch(win, { type: 'cueVideo', mediaId: first })).ok).toBe(true);
     await cueReady(win);
     await expect(goButton(win)).toBeEnabled();
-    await oops.focus();
-    await expect(oops).toBeFocused();
+    const next = win.getByTestId('show-next');
+    await next.focus();
+    await expect(next).toBeFocused();
     const order: string[] = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < levels.length + 2; i++) {
       await win.keyboard.press('Tab');
       order.push(await focusedName(win));
     }
@@ -460,35 +455,49 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
       body: Buffer.from(JSON.stringify(order)),
       contentType: 'application/json',
     });
-    expect(order, 'the stops after Oops').toEqual(['Go cued video', 'Cancel video cue']);
+    expect(order, 'the stops after Next').toEqual([...levels, 'Go cued video', 'Cancel video cue']);
     await win.keyboard.press('Shift+Tab');
     await expect(goButton(win)).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('video-cue')).toHaveCount(0);
     await expect.poll(() => backgroundId(win)).toBe(first);
-    // Cancel: cued again while that video plays: from Oops, the time bar's own stops, then Go, then Cancel; Enter on
-    // it: the cue gone, the screens as they were. The video put up again going round, so its end never changes the bar.
+    // Cancel: cued again while that video plays: from Next, the levels (700 px tall or more), the time bar's own stops,
+    // then Go, then Cancel; Enter on it: the cue gone, the screens as they were. The video put up again going round, so
+    // its end never changes the bar.
     const looping = await dispatch(win, {
       type: 'setBackground',
       background: { kind: 'media', mediaId: first, media: 'video', fit: 'fill', loop: true },
     });
     expect(looping.ok).toBe(true);
     await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+    // Cued once Go's start is over: the engine takes no cue while a video is starting or crossfading (show-engine.ts
+    // prepareVideoCue), and the same video put up again keeps Go's start until its moment (video-cue.test.ts, a25 item
+    // 52). Cued at once, a busy computer had it refused (a28-fix-vcs432).
+    await expect
+      .poll(
+        async () => {
+          const state = await snapshot(win);
+          return { starting: state.videoStart ?? null, crossfading: state.videoCrossfade ?? null };
+        },
+        { message: 'nothing starting or crossfading before the next cue' },
+      )
+      .toEqual({ starting: null, crossfading: null });
     expect((await dispatch(win, { type: 'cueVideo', mediaId: second })).ok).toBe(true);
     await cueReady(win);
     await expect(oops).toBeEnabled();
-    const walk = await tabFromOops(win);
+    const walk = await tabFromNext(win, levels.length);
     await test.info().attach('cuestill-tab-order-playing.json', {
       body: Buffer.from(JSON.stringify(walk)),
       contentType: 'application/json',
     });
-    expect(walk.stops.slice(-2), 'the last stops of the walk from Oops').toEqual([
+    expect(walk.stops.slice(-2), 'the last stops of the walk from Next').toEqual([
       'Go cued video',
       'Cancel video cue',
     ]);
+    expect(walk.stops.slice(0, levels.length), 'the first stops of the walk from Next').toEqual([...levels]);
     expect(
       walk.onlyBarsBeforeGo,
-      `nothing but the time bars between Oops and Go: ${walk.stops.join(' | ')}`,
+      `nothing but the levels, then the time bars, between Next and Go: ${walk.stops.join(' | ')}`,
     ).toBe(true);
     await expect(cancelButton(win)).toBeFocused();
     await win.keyboard.press('Enter');
@@ -767,6 +776,91 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       await app.close();
     }
   });
+
+/*
+ * An opened tool is followed into view as its panel settles, until the operator acts (tool-accordion.ts
+ * followOpenTool). Where LIVE gives way and the whole column scrolls (1024 × 645 with a video's bar and LIVE's rows up),
+ * that brought the column down again at any later change of the panel's size, with no hand on the window: LIVE's
+ * picture, Next and Back and a cued video's Go scrolled away while the show changed (a28-fix-vcs696: the Messages tests
+ * above, "live-scroll scrolled 234 / 368", as Messages' list arrived late on a busy, cold app). The follow keeps to the
+ * tools' own box now; it never scrolls LIVE's column.
+ */
+test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s rows up (the whole column scrolls): its panel growing as a message comes from elsewhere never scrolls LIVE’s column', async () => {
+  test.setTimeout(180_000);
+  const { app, win, ids } = await setupVideoCue();
+  try {
+    const timerId = await makeTimer(win);
+    await slidesUp(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    expect(
+      (
+        await dispatch(win, {
+          type: 'setBackground',
+          background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+        })
+      ).ok,
+    ).toBe(true);
+    await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+    await selectLiveTool(win, 'messages');
+    await rowsUp(win, timerId);
+    const live = liveColumn(win);
+    await expect(live, 'LIVE gives way: the whole column scrolls').toHaveAttribute('data-still', 'false');
+    await liveColumnToTop(live);
+    // liveColumnToTop's own scroll is heard a frame later (a scroll event is sent in the next frame's scroll steps): two
+    // frames with LIVE's column at its top first, so only what the message does is heard below, not that scroll.
+    await live.evaluate(
+      (column) =>
+        new Promise<void>((done, failed) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const scroll = column.querySelector('[data-testid="live-scroll"]');
+              if (column.scrollTop !== 0 || (scroll?.scrollTop ?? 0) !== 0)
+                failed(new Error('the live column is not at its top'));
+              else done();
+            });
+          });
+        }),
+    );
+    // Every scroll of LIVE's column from here on, heard as it happens.
+    await live.evaluate((column) => {
+      const seen: number[] = [];
+      (globalThis as unknown as { vcs696Scrolls?: number[] }).vcs696Scrolls = seen;
+      for (const box of [column, column.querySelector('[data-testid="live-scroll"]')])
+        box?.addEventListener('scroll', () => {
+          seen.push(box.scrollTop);
+        });
+    });
+    // A message made elsewhere (a phone, another operator): Messages' list grows by its row.
+    await win.evaluate(async () => {
+      const made = await (globalThis as PageGlobals).drashti.messages.create({
+        name: 'Placeholder arriving',
+        template: 'Placeholder arriving words',
+        fields: {},
+      });
+      if (!made.ok) throw new Error(made.message);
+    });
+    await expect(win.getByTestId('message-row').filter({ hasText: 'Placeholder arriving' })).toHaveCount(1);
+    // Two frames more: a size change is heard before the frame that draws it.
+    await win.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              done();
+            });
+          });
+        }),
+    );
+    const after = await live.evaluate((column) => ({
+      scrolls: (globalThis as unknown as { vcs696Scrolls?: number[] }).vcs696Scrolls ?? null,
+      column: column.scrollTop,
+      scroll: column.querySelector('[data-testid="live-scroll"]')?.scrollTop ?? null,
+    }));
+    expect(after, 'LIVE’s column as the message came').toEqual({ scrolls: [], column: 0, scroll: 0 });
+  } finally {
+    await app.close();
+  }
+});
 
 test('Pro Mode, practising: the show’s cued video’s card is not drawn (its Go would act on the hall’s screens); the cue waits, and its card is back when practice ends', async () => {
   test.setTimeout(150_000);
@@ -1245,7 +1339,6 @@ for (const mode of ['pro', 'simple'] as const)
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
       await sizeOperatorWindow(app, win, { width: 1008, height: 681 });
-      await liveColumnAtWindowWidth(win, 1008, `${mode} at 1008 × 681`);
       await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;
         for (let i = 1; i <= 12; i++) {
@@ -1314,10 +1407,11 @@ for (const mode of ['pro', 'simple'] as const)
         if (picture.width < 280) out.push(`preview width ${String(picture.width)} < 280`);
         if (Math.abs(picture.left - box('show-back').left) > 0.5) out.push('preview left misses Back');
         if (Math.abs(picture.right - box('show-next').right) > 0.5) out.push('preview right misses Next');
-        // Next up in the row's middle, between Back and Next (alpha.27, the owner's review of 8 Dec, item 2).
+        // Next up first on the line under Back and Next, at the preview's left edge (alpha.28 UI P5, the owner's "B,
+        // picture below"; in the row's middle, between Back and Next, from alpha.27, the owner's review of 8 Dec, item 2).
         const up = box('next-up');
-        if (Math.abs((up.left + up.right) / 2 - (picture.left + picture.right) / 2) > 0.5)
-          out.push('Next up misses the preview middle');
+        if (Math.abs(up.left - picture.left) > 0.5) out.push('Next up misses the preview left');
+        if (up.top < box('show-back').bottom - 0.5) out.push('Next up is not under Back and Next');
         return out;
       });
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
@@ -1359,3 +1453,109 @@ for (const mode of ['pro', 'simple'] as const)
       await app.close();
     }
   });
+
+/**
+ * What the hand rests on under Next and Back (a28-live-steady, the LIVE column audit's L1): the sound's levels, their
+ * sliders and mutes, and the chosen video input's button for the audience (a show control). Until alpha.28's L1 the
+ * time bars' room, the cued video's card and LIVE's own rows came above them, so a video going live dropped them 76 px,
+ * and a pointer left on the Audio slider was then over the video's time bar. From 700 px tall (the lead's option 1, 12
+ * Dec): below it they stay under the bars, as before, or the cued video's Go would be under a notice at CI's 1024 × 645
+ * (the Go-in-sight tests above); their jump there is left to the UI pass's live column (P4).
+ */
+const LEVELS = [
+  '[data-testid="sound-levels"]',
+  '[data-testid="sound-level-audio-slider"]',
+  '[data-testid="sound-level-video-slider"]',
+  '[data-testid="sound-mute-audio"]',
+  '[data-testid="sound-mute-video"]',
+  '[data-testid="input-on-audience"]',
+].join(', ');
+
+/**
+ * A window where LIVE's block, with nothing playing, leaves the rest just over LiveColumn's LIVE_REST_MIN_PX, so a video's
+ * bar and LIVE's rows coming under the levels leave it short by less than its empty spacing gives (GIVE_SLOTS): until
+ * P4's fix of 13 Dec the block then gave that spacing, all of it over the levels, which went up 20 px and came back as the
+ * rows went (rehearsal 2's CI met it at 1410 × 900, both tries on the Mac and Windows; this Mac from 820 to 880).
+ */
+const GIVING_WINDOW = { width: 1410, height: 860 } as const;
+
+/** Whether the sound's levels come after the time bars in the LIVE block (the bars up). */
+const levelsUnderBars = (win: Page) =>
+  win.evaluate(() => {
+    const bars = document.querySelector('[data-testid="time-bars"]');
+    const levels = document.querySelector('[data-testid="sound-levels"]');
+    if (!bars || !levels) throw new Error('no time bars or no levels');
+    return (bars.compareDocumentPosition(levels) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  });
+
+test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame; below 700 px tall (1024 × 645) they are under the time bars, as before', async () => {
+  test.setTimeout(180_000);
+  const { app, win, ids } = await setupVideoCue();
+  const rows: Geometry[] = [];
+  try {
+    await win.evaluate(async () => {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const device = all.find((d) => d.kind === 'videoinput' && d.label !== '')?.label ?? 'fake_device_0';
+      const made = await (globalThis as PageGlobals).drashti.videoInputs.add({
+        name: 'Placeholder camera',
+        device,
+        fit: 'fit',
+      });
+      if (!made.ok) throw new Error(made.message);
+    });
+    await expect(win.getByTestId('input-on-audience')).toBeVisible();
+    const timerId = await makeTimer(win);
+    await slidesUp(win);
+    for (const size of [OWNERS_WINDOW, GIVING_WINDOW]) {
+      const where = `Pro Mode at ${sizeName(size)}`;
+      await sizeOperatorWindow(app, win, size);
+      await liveColumnToTop(liveColumn(win));
+      const before = await settledStill(win, LEVELS, where);
+      expect(before.length, `${where}: the levels, their sliders and mutes, and the input's button`).toBe(6);
+      rows.push(await geometry(win, `${where}: before the video`));
+      expect(await startWatching(win, LEVELS)).toBe(before.length);
+      expect(
+        (
+          await dispatch(win, {
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+          })
+        ).ok,
+      ).toBe(true);
+      await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+      await sampleFrames(win, `${where}: the video live`);
+      rows.push(await geometry(win, `${where}: the video live`));
+      expect(await levelsUnderBars(win), `${where}: the levels above the time bars`).toBe(false);
+      await rowsUp(win, timerId);
+      await sampleFrames(win, `${where}: LIVE’s rows up`);
+      rows.push(await geometry(win, `${where}: LIVE's rows up`));
+      await rowsDown(win);
+      expect((await dispatch(win, { type: 'clearLayer', layer: 'background' })).ok).toBe(true);
+      await expect(win.getByTestId('time-bar-row')).toHaveCount(0);
+      await sampleFrames(win, `${where}: the video and the rows gone`);
+      const watched = await stopWatching(win);
+      expect(watched.looks, `${where}: looked at every frame`).toBeGreaterThan(10);
+      expect(watched.moved, `${where}: what moved as the video and LIVE’s rows came and went`).toEqual([]);
+      expect(await stillParts(win, LEVELS), `${where}: all gone`).toEqual(before);
+    }
+    // Below 700 px tall, the old order: the levels under the time bars (and the cued video's card), the block's last.
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    expect(
+      (
+        await dispatch(win, {
+          type: 'setBackground',
+          background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+        })
+      ).ok,
+    ).toBe(true);
+    await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+    rows.push(await geometry(win, `Pro Mode at ${sizeName(CI_WINDOW)}: the video live`));
+    expect(
+      await levelsUnderBars(win),
+      `Pro Mode at ${sizeName(CI_WINDOW)}: the levels under the time bars`,
+    ).toBe(true);
+  } finally {
+    await attachGeometry(rows);
+    await app.close();
+  }
+});

@@ -68,6 +68,11 @@ export interface MediaInfo {
     height: number;
     still: boolean;
     interlaced?: true;
+    /**
+     * Frames a second, as FFmpeg says ("29.97 fps"; a28-seek): what Drashti's own x264 encodes time their keyframes
+     * by (keyframeGapArgs). Left out for a still, or where FFmpeg gives none.
+     */
+    fps?: number;
   } | null;
   audio: { codec: string } | null;
 }
@@ -108,6 +113,9 @@ export function parseFfmpegInfo(text: string): MediaInfo {
         line.includes('attached pic') || !/fps|tbr/u.test(line) || line.includes('Main Still Picture');
       // Interlaced (alpha.20): its fields in turn, the top's or the bottom's first.
       const interlaced = /(^|, )(top|bottom)\b/u.test(v[3] ?? '');
+      // Its frame rate (a28-seek): "25 fps", "29.97 fps", "1k fps".
+      const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(line);
+      const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : NaN;
       video = {
         codec: v[1] ?? '',
         pixFmt: v[2] ?? '',
@@ -115,6 +123,7 @@ export function parseFfmpegInfo(text: string): MediaInfo {
         height: Number(v[5]),
         still,
         ...(interlaced ? { interlaced: true as const } : {}),
+        ...(!still && Number.isFinite(fps) && fps > 0 ? { fps } : {}),
       };
       continue;
     }
@@ -455,6 +464,27 @@ export function chooseTarget(kind: 'image' | 'video' | 'audio', info: MediaInfo)
   return hasAlpha(info) ? 'webm-alpha' : 'mp4';
 }
 
+/** The longest gap between keyframes Drashti's own x264 encodes ask for (s; a28-seek, alpha.28 item 18). */
+export const KEYFRAME_GAP_S = 2;
+
+/**
+ * A keyframe at least every KEYFRAME_GAP_S in a video Drashti encodes with x264 (a28-seek, alpha.28 item 18), at
+ * `fps` frames a second (30 when not known): -g twice the frame rate, and -keyint_min the frame rate (x264 takes at
+ * most half -g, plus one). x264's own default was a keyframe every 250 frames, 10 s at 25 fps, and a jump (Back or
+ * Forward 15 s, a marker, the time bar) decodes every frame from the keyframe before where it lands: on a slower
+ * computer's decoder about 6 ms each, so Drashti's own copies stood still the longest after a jump. Scene cuts are
+ * left on: x264 still puts a keyframe where the picture changes, no nearer than a second after the last.
+ */
+export function keyframeGapArgs(fps: number | null | undefined): string[] {
+  const rate = typeof fps === 'number' && Number.isFinite(fps) && fps > 0 ? Math.min(fps, 240) : 30;
+  return [
+    '-g',
+    String(Math.max(2, Math.round(rate * KEYFRAME_GAP_S))),
+    '-keyint_min',
+    String(Math.max(1, Math.round(rate))),
+  ];
+}
+
 /**
  * FFmpeg's arguments to make `output` from `input` (progress on stderr). `maxHeight` (Session 25b): a
  * video taller than that is made that tall, keeping its shape (a downloaded 2160p video becomes 1080p).
@@ -515,6 +545,8 @@ export function convertArgs(
         'veryfast',
         '-crf',
         '20',
+        // A keyframe at least every 2 s (a28-seek), at its frame rate as FFmpeg read it.
+        ...keyframeGapArgs(info.video?.fps),
         ...(info.audio ? ['-c:a', 'aac', '-b:a', '192k'] : []),
         '-movflags',
         '+faststart',

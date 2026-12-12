@@ -182,11 +182,29 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
               : live.state === 'reconnecting'
                 ? 'Reconnecting…'
                 : live.state === 'ending'
-                  ? // End lets each place take what was encoded before it (endtail27): up to about 33 s.
-                    'Ending: letting each place finish its last seconds…'
+                  ? // End lets each place take what was encoded before it and send it (endtail27; the owner's ruling
+                    // of 10 Dec 2026): up to 30 s, or until Stop waiting.
+                    'Finishing the recording…'
                   : 'Not on air'}
         </span>
+        {live.state === 'ending' && (
+          <Button
+            size="sm"
+            data-testid="stop-waiting"
+            onClick={() =>
+              void streamAction(() => window.drashti.stream.stopWaiting(), STREAM_FAILED.stopWaiting)
+            }
+          >
+            Stop waiting
+          </Button>
+        )}
       </div>
+      {live.state === 'ending' && (
+        <p className="text-xs text-muted" data-testid="stream-ending-note">
+          The stream’s last seconds are still going out, for up to 30 seconds. Stop waiting ends it now,
+          without them.
+        </p>
+      )}
       {noKey && !on && (
         <p className="text-xs text-warning-fg">Paste the stream key in Stream settings to go live.</p>
       )}

@@ -36,18 +36,22 @@ const lineOf = (html: string, testId: string): string => {
   return html.slice(html.lastIndexOf('<div', at));
 };
 
-describe("the live zoom's buttons on Oops's line", () => {
-  it("Pro Mode: after Oops on its line (Oops stays its line's first), the line a width container", () => {
-    const line = lineOf(markup(true), 'show-oops');
-    expect(line).toMatch(/^<div class="[^"]*@container\/oops[^"]*">/u);
+describe("the live zoom's buttons on Up next's line (Oops's until alpha.28)", () => {
+  it("Pro Mode: after Up next's picture and words on its line (alpha.28 UI P5: Oops is beside the LIVE word), the line a width container", () => {
+    const line = lineOf(markup(true), 'next-up');
+    expect(line).toMatch(/^<div class="[^"]*@container\/upnext[^"]*"/u);
     expect(line.indexOf('data-testid="zoom-stand-in"')).toBeGreaterThan(
-      line.indexOf('data-testid="show-oops"'),
+      line.indexOf('data-testid="up-next-words"'),
+    );
+    expect(line.indexOf('data-testid="up-next-words"')).toBeGreaterThan(
+      line.indexOf('data-testid="next-up"'),
     );
   });
 
   it('Simple Mode (no Oops): NextBack draws no line of its own for them', () => {
     const html = markup(false);
     expect(html).not.toContain('show-oops');
+    expect(html).not.toContain('data-testid="up-next"');
     expect(html).not.toContain('zoom-stand-in');
   });
 
@@ -66,14 +70,15 @@ describe("the live zoom's buttons on Oops's line", () => {
     expect(source).toMatch(/<PlayingBars[^>]*\bunder=\{<LiveZoomControls \/>\}/u);
   });
 
-  it("each is 24 px, as the ?, under Oops's 28 px: the line never grows; the level only where it fits", () => {
+  it("each is 24 px, as the ?, under the line's own height: the line never grows; the level only where it fits", () => {
     const source = here('LiveZoom.tsx');
     const zoom = source.slice(source.indexOf('export function LiveZoomControls'));
     expect(zoom.match(/<IconButton\b[^>]*?size="xs"/gu)?.length).toBe(4);
     expect(zoom).not.toMatch(/size="sm"/u);
     expect(zoom).toMatch(/data-testid="live-zoom-level"/u);
-    // 18.75rem since Oops centred its words (alpha.27, ui-live11): Oops 106 px, the ?, Keep this zoom and the level.
-    expect(zoom).toMatch(/@max-\[18\.75rem\]\/oops:hidden/u);
+    // 18.75rem since Oops centred its words (alpha.27, ui-live11): Oops 106 px, the ?, Keep this zoom and the level. On
+    // Up next's line since alpha.28 (P5), the same width leaves its words that room.
+    expect(zoom).toMatch(/@max-\[18\.75rem\]\/upnext:hidden/u);
     const icon = renderToStaticMarkup(
       createElement(IconButton, { icon: ZoomIn, label: 'Zoom in', size: 'xs' }),
     );

@@ -14,6 +14,7 @@ import { leaveItem, selectPresentation, useLibrary } from '../library/library-st
 import { libraryRowsDropped, libraryRowsOver } from '../playlists/DropNewDialog';
 import { OpenPlaylist } from '../playlists/OpenPlaylist';
 import { usePlaylists } from '../playlists/playlist-store';
+import { fromNextKey, isNextRow, nextAt, nextKey } from '../playlists/next-row';
 import { presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
@@ -24,17 +25,24 @@ import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { chooseArrangement, goLive } from './actions';
 import { setJumpRows } from './jump';
-import { StartHere } from './StartHere';
+import { Today } from './Today';
+import { startToday, useToday } from './today-store';
 
 /*
  * The middle of the operator window (Session 55, Part 4: the playlist is where things go live). The bottom slides area
  * went: the open playlist has the whole middle, its presentations' slides as rows under their names. With no playlist
  * open, the library's chosen presentation shows as rows the same way, under its name, with its order, Edit slides and
- * its menu; with nothing chosen, the three steps to start.
+ * its menu; with nothing chosen, Today (alpha.28 UI pass, P8: the welcome, with the three steps for a new library).
  */
 
 export function Middle({ platform }: { platform: string }) {
   const openId = usePlaylists((s) => s.openId);
+  // Today over the middle's own content (alpha.28 UI pass, P8: today-store.ts says when), which stays as it is under
+  // it, hidden, so what it shows (an open playlist's place, its keys) is never let go.
+  const todayUp = useToday((s) => s.shown);
+  useEffect(() => {
+    startToday();
+  }, []);
   return (
     <main
       aria-label="Playlist and slides"
@@ -43,13 +51,16 @@ export function Middle({ platform }: { platform: string }) {
       onDragOver={libraryRowsOver}
       onDrop={libraryRowsDropped}
     >
-      {openId ? (
-        <div className="flex min-h-0 flex-1 flex-col bg-panel" data-testid="centre-playlist">
-          <OpenPlaylist platform={platform} />
-        </div>
-      ) : (
-        <LibraryRows platform={platform} />
-      )}
+      {todayUp && <Today />}
+      <div className={todayUp ? 'hidden' : 'contents'} data-today-under="">
+        {openId ? (
+          <div className="flex min-h-0 flex-1 flex-col bg-panel" data-testid="centre-playlist">
+            <OpenPlaylist platform={platform} />
+          </div>
+        ) : (
+          <LibraryRows platform={platform} />
+        )}
+      </div>
     </main>
   );
 }
@@ -106,7 +117,7 @@ function PresentationUnread({ id }: { id: string }) {
           </Button>
         }
       >
-        The screens keep what they show. If Try again doesn’t open it, choose Help › Report a Problem….
+        The screens keep what they show. If Try again doesn’t open it, choose Help › Report a Problem…
       </ErrorState>
     </CentredPlace>
   );
@@ -117,6 +128,8 @@ function LibraryRows({ platform }: { platform: string }) {
   const doc = useLibrary((s) => s.doc);
   const selectedId = useLibrary((s) => s.selectedId);
   const unreadId = useLibrary((s) => s.unreadId);
+  // Today shown over the middle already: never a second one under it.
+  const todayUp = useToday((s) => s.shown);
   if (!doc)
     return selectedId ? (
       unreadId === selectedId ? (
@@ -124,8 +137,8 @@ function LibraryRows({ platform }: { platform: string }) {
       ) : (
         <Loading label="Opening the presentation…" className="flex-1" />
       )
-    ) : (
-      <StartHere />
+    ) : todayUp ? null : (
+      <Today />
     );
   return <PresentationRows doc={doc} platform={platform} />;
 }
@@ -141,6 +154,9 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
     const shown = s.state?.layers.slide;
     return shown && !shown.timer ? shown.slide.id : null;
   });
+  // The slide Next puts up (alpha.28, P12 Signature 3): its row NEXT here too, as its LIVE is, whatever item plays it.
+  const nextSlide = useEngine((s) => nextKey(nextAt(s.state?.next, s.state?.live)));
+  const nextHere = useMemo(() => fromNextKey(nextSlide), [nextSlide]);
   const order = useMemo(() => playOrder(doc, doc.selectedArrangementId), [doc]);
   const rows = useMemo(() => presentationRows(doc, doc.selectedArrangementId), [doc]);
   // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going moves nothing in the heading.
@@ -191,7 +207,8 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       aria-label={`Slides of ${doc.name}`}
       aria-busy={stale ? 'true' : undefined}
       inert={stale}
-      className="flex min-h-0 flex-1 flex-col bg-panel transition-opacity"
+      // The stale dim is a state: it switches at once, as the show controls and pictures it holds do (audit middle M9).
+      className="flex min-h-0 flex-1 flex-col bg-panel"
       data-testid="slide-grid"
       data-playlist-layout={layout.layout}
       style={{ ...layout.style, ...(stale ? { opacity: 0.4 } : {}) }}
@@ -203,7 +220,9 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       >
         {/* Its name gives way down to 6rem, ending in "…" (alpha.24, middlehelp, as the open playlist's does): from
             10rem, with the ? beside it, the presentation's menu (⋯) had gone to a second row in CI's 1024 × 645. */}
-        <h2 className="min-w-24 flex-[1_1_6rem] text-base font-bold">
+        {/* The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
+            ART-DIRECTION.md §7): one face for the centre's title, a playlist or a presentation open. */}
+        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold rekha:font-sans">
           <Truncate text={doc.name} />
         </h2>
         {help.button}
@@ -260,7 +279,25 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       {/* Its words shrink and scroll in a short place (Session 51). */}
       {rows.length === 0 ? (
         <CentredPlace>
-          <EmptyState icon={Presentation} title="No slides yet">
+          <EmptyState
+            icon={Presentation}
+            title="No slides yet"
+            // Edit slides at hand, as in the strip above (audit middle C2).
+            action={
+              editable ? (
+                <Button
+                  size="sm"
+                  icon={SquarePen}
+                  data-testid="empty-edit-slides"
+                  onClick={() =>
+                    void openSlideEditor(doc.id, doc.name, liveHere ? liveSlideId : focusSlideId)
+                  }
+                >
+                  Edit slides
+                </Button>
+              ) : undefined
+            }
+          >
             Use Edit slides to make its slides.
           </EmptyState>
         </CentredPlace>
@@ -286,6 +323,13 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                     ? r.at.position === live.slideIndex
                     : r.at.slide.id === liveSlideId)
                 }
+                next={isNextRow(nextHere, {
+                  presentationId: doc.id,
+                  itemId: null,
+                  arrangementId: r.arrangementId,
+                  position: r.at.position,
+                  slideId: r.at.slide.id,
+                })}
                 pointAt={{
                   presentationId: doc.id,
                   slideIndex: r.at.position,

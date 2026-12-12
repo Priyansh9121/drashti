@@ -101,17 +101,18 @@ describe('notes for the pages of a PDF', () => {
 
 describe('what saves a file as PDF', () => {
   const all = { keynote: true, powerpoint: true };
-  it('is PowerPoint for its own files, then Keynote on a Mac, and nothing for a PDF', () => {
-    expect(convertersFor('pdf', 'darwin', all)).toEqual([]);
-    expect(convertersFor('pptx', 'darwin', all)).toEqual(['powerpoint', 'keynote']);
-    expect(convertersFor('pptx', 'darwin', { keynote: true, powerpoint: false })).toEqual(['keynote']);
+  it('is PowerPoint on Windows for its own files, by COM, and nothing for a PDF', () => {
+    expect(convertersFor('pdf', 'win32', all)).toEqual([]);
+    expect(convertersFor('pptx', 'win32', all)).toEqual(['powerpoint']);
     expect(convertersFor('ppt', 'win32', all)).toEqual(['powerpoint']);
+    expect(convertersFor('pptx', 'win32', { keynote: true, powerpoint: false })).toEqual([]);
+    expect(convertersFor('key', 'win32', all)).toEqual([]);
     expect(convertersFor('pptx', 'linux', all)).toEqual([]);
   });
-  it('needs Keynote for a Keynote file', () => {
-    expect(convertersFor('key', 'darwin', all)).toEqual(['keynote']);
-    expect(convertersFor('key', 'darwin', { keynote: false, powerpoint: true })).toEqual([]);
-    expect(convertersFor('key', 'win32', all)).toEqual([]);
+  // alpha.28 (the owner: "Never open them"): its decks come in by Drashti's own reading and Quick Look.
+  it('is never PowerPoint or Keynote on a Mac, with both installed', () => {
+    for (const source of ['pptx', 'ppt', 'key', 'pdf'] as const)
+      expect(convertersFor(source, 'darwin', all)).toEqual([]);
   });
   it('says plainly to save it as PDF when there is nothing', () => {
     expect(noConverterMessage('pptx')).toContain('Save As, PDF');

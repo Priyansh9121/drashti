@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { MEDIA_LINK_MS } from '../../shared/device-pictures';
+import { LIVE_LINK_MS } from '../../shared/live-video';
 import { contentTypeOf, parseRange } from '../media/media-protocol';
 import type { PreviewSource } from './previews';
 import { type Rendition, RenditionMaker } from './renditions';
@@ -129,6 +130,11 @@ const SOURCE_MS = 30_000;
 export class MediaServing {
   private readonly renditions: RenditionMaker;
   readonly links: MediaLinks;
+  /**
+   * Links to the video on the screens (alpha.28, a28-phone-4k), with a key of their own: one never opens a file's
+   * original, nor an original's link the video on the screens.
+   */
+  readonly liveLinks: MediaLinks;
   private readonly sources = new Map<string, { source: PreviewSource; at: number }>();
   private readonly sound: (mediaId: string) => Promise<string | null>;
 
@@ -139,6 +145,7 @@ export class MediaServing {
     options: {
       renditions?: RenditionMaker;
       links?: MediaLinks;
+      liveLinks?: MediaLinks;
       /** A sound's file while a playlist shared with phones has it (D3); left out, no sound is ever sent. */
       sound?: (mediaId: string) => Promise<string | null>;
     } = {},
@@ -146,6 +153,7 @@ export class MediaServing {
     // Kept beside the small previews, in a folder of their own.
     this.renditions = options.renditions ?? new RenditionMaker(join(previewDir, 'sized'), ffmpeg);
     this.links = options.links ?? new MediaLinks();
+    this.liveLinks = options.liveLinks ?? new MediaLinks(undefined, undefined, LIVE_LINK_MS);
     this.sound = options.sound ?? (() => Promise.resolve(null));
   }
 
@@ -167,6 +175,12 @@ export class MediaServing {
     if (!source) return 'none';
     const asked = typeof width === 'string' && /^\d{1,5}$/u.test(width) ? Number(width) : 0;
     return this.renditions.get(mediaId, source, asked);
+  }
+
+  /** A video's own file, to play the video on the screens on a device (alpha.28): never a picture's or a sound's. */
+  async liveVideo(mediaId: string): Promise<SentFile | null> {
+    const source = await this.source(mediaId);
+    return source?.kind === 'video' ? { path: source.path, type: contentTypeOf(source.path) } : null;
   }
 
   /**

@@ -68,9 +68,23 @@ describe('End the stream… while the stream ends (endtail27)', () => {
     expect(end).toMatch(/\sdisabled=""/u);
     expect(markup).toContain('End the stream…');
     expect(opening(markup, 'stream-live-state')).toBeTruthy();
-    expect(markup).toContain('Ending: letting each place finish its last seconds…');
+    // The owner's ruling of 10 Dec 2026: up to 30 s, in plain words, with a way to stop waiting.
+    expect(markup).toContain('Finishing the recording…');
+    expect(opening(markup, 'stop-waiting')).not.toMatch(/\sdisabled=""/u);
+    expect(markup).toContain('>Stop waiting<');
+    expect(markup).toContain(
+      'The stream’s last seconds are still going out, for up to 30 seconds. Stop waiting ends it now, without them.',
+    );
     expect(markup).not.toContain('Not on air');
     expect(markup, 'no Go live while ending').not.toContain('data-testid="go-live"');
+  });
+
+  it('offers Stop waiting only while the stream ends', () => {
+    for (const state of ['off', 'starting', 'live', 'reconnecting'] as const) {
+      const markup = render(state);
+      expect(markup, state).not.toContain('data-testid="stop-waiting"');
+      expect(markup, state).not.toContain('Finishing the recording…');
+    }
   });
 
   it('says Not on air when off, beside Go live…', () => {

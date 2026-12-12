@@ -89,7 +89,7 @@ export function KirtanFilters() {
   if (!open && !filtering(f)) return null;
   return (
     <div
-      className="space-y-1.5 px-3 pb-2"
+      className="space-y-1.5 px-2 pb-2"
       data-testid="kirtan-filters"
       role="group"
       aria-label="Filter the kirtans"

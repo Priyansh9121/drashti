@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { device, type Engine, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
 import { expectFits } from './fit';
@@ -178,9 +180,21 @@ test('a new pairing code comes into view whole, at once and the least way, with 
     });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');
+    // Phones slides in as it opens (180 ms, ui/transient-motion.css), here ten times as slowly: Remote below is then
+    // pressed while it still moves unless this test waits for the arrival. Playwright's click retries a control that
+    // moves, scrolling it a new way each time (its third try: to the box's middle), so the panel had moved before the
+    // code came, and the offer came in whole 126 px over the foot (12 Dec, preci1 at 2febdac98; 10 Dec, a28-rc1).
+    await panel.evaluate((p) => {
+      for (const a of p.getAnimations()) a.playbackRate = 0.1;
+    });
     await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();
     await networkOn(win);
     await panel.getByTestId('pair-name').fill('Placeholder phone');
+    // Phones' arrival over: Remote stands still, so Playwright's click presses it at once, where it is, and never
+    // scrolls the panel on a later try.
+    await panel.evaluate((p) =>
+      Promise.all(p.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined),
+    );
     // Remote just whole at the panel's foot, as an operator scrolls to it to press it (Playwright's own scrolling
     // would put it in the middle, and the code with it). Then nothing scrolls the panel but the panel.
     const remote = panel.getByTestId('pair-remote');
@@ -196,6 +210,11 @@ test('a new pairing code comes into view whole, at once and the least way, with 
       };
     });
     await watchSights(panel);
+    // Phones has arrived, so nothing moves Remote as it is pressed, and Playwright presses it where it is.
+    expect(
+      await panel.evaluate((p) => p.getAnimations().filter((a) => a.playState === 'running').length),
+      'Phones still sliding in as Remote is pressed',
+    ).toBe(0);
     await remote.click();
 
     // As it first shows, before a frame is drawn: the code whole in the panel's scroll box. Brought in the least
@@ -383,3 +402,100 @@ for (const engine of ['chromium', 'webkit'] as Engine[]) {
     await app.close();
   });
 }
+
+// GA28 (rehearsal 2's phone-files :275 and remote :419 on Windows Black): CI's Windows refused one of the pairing
+// page's scripts at once (net::ERR_NO_BUFFER_SPACE), so the page never ran: blank for good, never paired. A phone on
+// poor Wi-Fi loses a script the same way. The page now opens itself once more; a second time it says so, with Try again.
+for (const engine of ['chromium', 'webkit'] as Engine[]) {
+  test(`a phone page that could not load one of its scripts opens itself once more and pairs; a second time it says so, with Try again (${engine})`, async () => {
+    test.setTimeout(120_000);
+    const { app } = await launchApp(NETWORK_ENV);
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const { base } = await networkOn(win);
+    // The first script of each of the page's next `openings` openings not loaded (never the small script that
+    // watches the others load); how often the pairing page itself was opened.
+    const losing = async (page: Page, openings: number) => {
+      let left = openings;
+      let lostThisOpening = false;
+      const opened = { times: 0 };
+      page.on('request', (r) => {
+        if (r.resourceType() === 'document' && new URL(r.url()).pathname === '/pair') lostThisOpening = false;
+      });
+      // Opened: the page itself answered (WebKit may start a navigation it then drops, never answered).
+      page.on('response', (r) => {
+        if (r.request().resourceType() === 'document' && new URL(r.url()).pathname === '/pair')
+          opened.times += 1;
+      });
+      await page.route(
+        (url) =>
+          url.pathname.startsWith('/assets/') &&
+          url.pathname.endsWith('.js') &&
+          !url.pathname.startsWith('/assets/recover-'),
+        async (route) => {
+          if (left > 0 && !lostThisOpening) {
+            left -= 1;
+            lostThisOpening = true;
+            await route.abort('failed');
+          } else await route.continue();
+        },
+      );
+      return opened;
+    };
+
+    const once = await device(engine);
+    try {
+      const opened = await losing(once.page, 1);
+      await pairByQr(once.page, base, await pairingCode(win, 'remote', 'Placeholder phone one'), '/remote');
+      await expect(once.page.getByTestId('connection')).toHaveText('Connected');
+      expect(opened.times, 'the pairing page, opened once more by itself').toBe(2);
+    } finally {
+      await once.close();
+    }
+
+    const twice = await device(engine);
+    try {
+      const p = twice.page;
+      const opened = await losing(p, 2);
+      await p.goto(`${base}/pair#c=${await pairingCode(win, 'remote', 'Placeholder phone two')}`);
+      const said = p.getByRole('alert');
+      await expect(said).toHaveText(
+        'This page didn’t load. Check this device is on the same Wi-Fi as the computer running Drashti, then try again.',
+      );
+      expect(opened.times, 'the pairing page, opened once more by itself and no more').toBe(2);
+      await expectNoSeriousA11yIssues(p, `a page that didn’t load (${engine})`);
+      // Try again: opened by the person, it loads and pairs with the code still in its address.
+      await p.getByRole('button', { name: 'Try again' }).click();
+      await p.waitForURL(`${base}/remote`, { timeout: 20_000 });
+      await expect(p.getByTestId('connection')).toHaveText('Connected');
+      expect(opened.times).toBe(3);
+    } finally {
+      await twice.close();
+    }
+    await app.close();
+  });
+}
+
+test('each phone page asks for its recover script before anything else it loads, after its policy; the windows on the computer do not', () => {
+  const built = (page: string) => readFileSync(resolve('out/renderer', page), 'utf8');
+  for (const page of ['pair.html', 'remote.html', 'stage-display.html', 'chat.html']) {
+    const html = built(page);
+    const recover = html.search(/<script src="\.\/assets\/recover-[0-9a-f]{10}\.js"><\/script>/u);
+    expect(recover, `${page}: its recover script`).toBeGreaterThan(
+      html.indexOf('http-equiv="Content-Security-Policy"'),
+    );
+    expect(html.indexOf('http-equiv="Content-Security-Policy"'), `${page}: its policy`).toBeGreaterThan(0);
+    expect(
+      html.indexOf('<script type="module"'),
+      `${page}: its own script after the recover script`,
+    ).toBeGreaterThan(recover);
+    for (const part of ['rel="modulepreload"', 'rel="stylesheet"']) {
+      const at = html.indexOf(part);
+      if (at >= 0) expect(at, `${page}: ${part} after the recover script`).toBeGreaterThan(recover);
+    }
+    // A classic script of its own: the policy still allows no inline script.
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/u);
+  }
+  for (const page of ['index.html', 'output.html', 'tools.html'])
+    expect(built(page)).not.toContain('assets/recover-');
+});

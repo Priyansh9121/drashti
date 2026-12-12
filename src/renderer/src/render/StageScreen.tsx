@@ -163,7 +163,8 @@ export function StageScreen({
         {/* A video's last 10 seconds (Part 6): the time left across the top. */}
         <StageEndsIn left={endsLeft} canvas={canvas} />
         <StageOver state={state} canvas={canvas} banner={false} below={below} />
-        <CaptionsView state={state} canvas={canvas} screen="stage" />
+        {/* Live captions: placed at the top, below the strip while it shows (alpha.28, ui-output12's item 3). */}
+        <CaptionsView state={state} canvas={canvas} screen="stage" below={below} />
       </>
     );
   }
@@ -181,7 +182,7 @@ export function StageScreen({
       </Placed>
       <StageEndsIn left={endsLeft} canvas={canvas} />
       <StageOver state={state} canvas={canvas} banner={stageBanner(layout)} below={below} />
-      <CaptionsView state={state} canvas={canvas} screen="stage" />
+      <CaptionsView state={state} canvas={canvas} screen="stage" below={below} />
     </>
   );
 }

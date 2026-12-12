@@ -10,7 +10,8 @@ import { MIDI_ACTION_NAMES } from '../shared/midi';
  * One name for each action, and the words as they are written (Sessions 31–36, DOC-2): the screens'
  * setup is "Set Up Screens…" everywhere (the menu, its buttons, its own title, the guides); a slide or
  * message that is up is "On the screens", never "On screens"; apostrophes are typographic (’), never
- * &apos; and never a straight one in words people read. Comments and log lines are not words people read.
+ * &apos; and never a straight one in words people read; a sentence that ends on a menu name's "…" has no
+ * full stop after it (alpha.28). Comments and log lines are not words people read.
  */
 
 const app = join(__dirname, '..', '..');
@@ -47,6 +48,33 @@ const guideLines = [
 
 /** Other names the screens' setup has had: only "Set Up Screens" (with "…" where it opens) stands. */
 const SETUP_NAMES = /setup wizard|set up (?:the )?screens|set up drashti/giu;
+
+/**
+ * A full stop after a menu name's "…" (not the first of three dots), also after the bold or code marks that close the
+ * name (`**Check for Updates…**.`): the "…" ends the sentence by itself.
+ */
+const STOP_AFTER_ELLIPSIS = /…[*_`]*\.(?!\.)/u;
+
+/** A Markdown file's lines, each with where it is (its path from the app's folder, and its line number). */
+function markdownLines(path: string): { where: string; line: string }[] {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .map((line, i) => ({ where: `${relative(app, path)}:${String(i + 1)}`, line }));
+}
+
+/** Every Markdown file under docs/ (the guides, the manual and the rest), line by line: the owner's 10 Dec 2026 call. */
+function docsLines(dir = join(app, 'docs')): { where: string; line: string }[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return docsLines(path);
+    return name.endsWith('.md') ? markdownLines(path) : [];
+  });
+}
+
+/** The access list's own files (pasted into Apps Script by the owner), whose words people read on its pages. */
+const accessListFiles = readdirSync(join(app, 'access-list'))
+  .filter((name) => /\.(js|html)$/u.test(name))
+  .map((name) => join(app, 'access-list', name));
 
 /**
  * Straight apostrophes that are not words people read, each named with why: the guides' own words, which
@@ -106,6 +134,31 @@ describe('one name for each action, and the words as written', () => {
         return words.some((w) => /\p{L}'\p{L}/u.test(w)) ? [`${where} a straight apostrophe`] : [];
       });
     });
+    expect(found).toEqual([]);
+  });
+
+  it('a sentence that ends on a menu name’s “…” has no full stop after it (Restore Library…, never Restore Library….)', () => {
+    // The owner, 10 Dec 2026 (alpha.28): "Choose File › Restore Library…", the "…" ends the sentence.
+    expect(STOP_AFTER_ELLIPSIS.test('Restore one with File, Restore Library….')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('Drop pictures here, or Import…. The one you choose')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('Restore one with File, Restore Library…')).toBe(false);
+    expect(STOP_AFTER_ELLIPSIS.test('Drop pictures here, or Import… The one you choose')).toBe(false);
+    // The owner, 10 Dec 2026: the guides' bold form too, "**X…**." becomes "**X…**".
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Help › Check for Updates…**.')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Load a book…**. **Import…** works too.')).toBe(true);
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Load a book…** **Import…** works too.')).toBe(false);
+    expect(STOP_AFTER_ELLIPSIS.test('choose **Help › Check for Updates…**')).toBe(false);
+    const found = [
+      ...[...files(src), ...accessListFiles].flatMap((path) =>
+        codeLines(path)
+          .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
+          .map(({ n }) => `${relative(app, path)}:${String(n)}`),
+      ),
+      // The README too, the project's own page (the lead's call, 10 Dec 2026: every document matches the app).
+      ...[...docsLines(), ...markdownLines(join(app, 'README.md'))]
+        .filter(({ line }) => STOP_AFTER_ELLIPSIS.test(line))
+        .map(({ where }) => where),
+    ];
     expect(found).toEqual([]);
   });
 

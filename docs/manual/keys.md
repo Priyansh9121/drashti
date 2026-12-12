@@ -11,7 +11,7 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 **How:**
 
 1. Press **?** when no field has the keyboard.
-2. Or choose **Help**, then **Keyboard Shortcuts…**.
+2. Or choose **Help**, then **Keyboard Shortcuts…**
 3. Press **Esc** to close it.
 
 ![The keys sheet](../screenshots/keys-sheet.png)
@@ -19,6 +19,8 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 ## Keys for the show
 
 When a control disappears or becomes disabled while it has the keyboard, focus stays in its part of the operator window; press Tab to continue from there. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
+
+**Today** (since alpha.28), the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every **Layout**: Saral, Ek or Rekha.
 
 **What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first).
 
@@ -81,7 +83,7 @@ Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go o
 
 **How:**
 
-1. In Pro Mode, choose **Help**, then **Keyboard Shortcuts…**.
+1. In Pro Mode, choose **Help**, then **Keyboard Shortcuts…**
 2. Turn off **Single-letter keys** at its top.
 3. The list says **Off** beside those three keys. **F12** still puts the wallpaper up.
 
@@ -132,6 +134,8 @@ With the mouse, **Shift**-click chooses a run of rows and **Ctrl**-click (**⌘*
 | Find in a playlist or in the audio: the next found, the one before, close it         | **Enter**, **Shift+Enter**, **Esc** | **↩**, **⇧↩**, **Esc**     | **↩**, **⇧↩**, **Esc**     |
 
 ### Moving round any window: dialogs, menus, tabs and dividers
+
+In the Appearance window, **Layout** is a choice of one: the arrows choose **Saral**, **Ek** or **Rekha**, and the window is drawn that way at once.
 
 | What it does                                                            | Every computer                                |
 | ----------------------------------------------------------------------- | --------------------------------------------- |
@@ -272,7 +276,7 @@ With the mouse, **Shift**-click chooses a run of rows and **Ctrl**-click (**⌘*
 
 ### The Sabha flow and Picture in Picture…
 
-The Picture in Picture panel under **LIVE** has no keys of its own: what to show small, the corner and the size are choices of one, moved with the arrows once you reach them with Tab (see **Moving round any window**, above). After a click on one, the arrows and Space stay **Next** and **Back**, so a clicked corner never moves the box. **More choices…** opens Picture in Picture…, whose keys are below.
+The Picture in Picture window opens only from the top bar. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. With Help on, its **?** opens a card: Esc closes that card before closing the window.
 
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 

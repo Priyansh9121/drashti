@@ -37,6 +37,10 @@ import {
   type NetworkResult,
   type NetworkStatus,
   PAIRING_CODE_TTL_MS,
+  SECURE_COULD_NOT,
+  SECURE_WAIT_MS,
+  type SecureAddressView,
+  securePortFor,
 } from '../../shared/network';
 import {
   type DeviceAnswer,
@@ -69,11 +73,13 @@ import type { PassageResult } from '../../shared/shastra';
 import { referenceInputSchema } from '../../shared/shastra';
 import { type HallGroup, hallPicture } from '../../shared/stage-layouts';
 import type { DeviceRepo, DeviceRow } from '../db/devices';
-import { localInterfaceAddresses } from './addresses';
+import { isPhoneHotspot, localInterfaceAddresses } from './addresses';
 import { RateLimiter } from './limits';
 import type { NetworkWorker } from './network-worker';
 import type { PreviewSource } from './previews';
-import type { ServerOptions } from './server';
+import type { SecureListen, SecureStartResult, ServerOptions } from './server';
+import { type PhoneTlsFiles, type PhoneTlsPrepared, shortFingerprint } from './phone-tls';
+import { authorityName, TRUST_PAGE } from './trust-page';
 import { hashToken, newPairingCode, newToken } from './tokens';
 import type { FromNetworkWorker } from './worker/protocol';
 import { COULD_NOT } from './messages';
@@ -158,6 +164,12 @@ export interface NetworkDeps {
   spawn(): NetworkWorker;
   /** How the server is set up for this port (where the pages are, FFmpeg, the address to listen on). */
   serverOptions(port: number): ServerOptions;
+  /**
+   * The secure address's certificate (alpha.28, phone-tls.ts): `kept` never asks the system's secure storage (the
+   * network starts with it); `prepare` may (only when the operator pairs a Remote or Stage device). Left out: no secure
+   * address (a test of something else).
+   */
+  phoneTls?: { kept(): PhoneTlsFiles | null; prepare(): PhoneTlsPrepared };
   /** This computer's name on the local network as shown (name.local), or null. */
   localName(): string | null;
   /**
@@ -323,6 +335,8 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   // Full quality (Session 54, D1): looking, as a preview is.
   'media.picture': null,
   'media.original': null,
+  // The video on the screens (alpha.28, a28-phone-4k): looking at what is live.
+  'media.live': null,
   // The mirror (Session 54, D5): the window's own reads, and what goes up as the window puts it up.
   keys: IPC.app.singleKeys,
   media: IPC.library.listMedia,
@@ -471,6 +485,20 @@ interface PairingMade {
 const portSchema = z.number().int().min(MIN_NETWORK_PORT).max(MAX_NETWORK_PORT);
 /** A device's name as the operator gives it: cleaned as Rename… cleans a name (C15, FT-1). */
 const nameSchema = cleanNameSchema(DEVICE_NAME_MAX);
+/** After the secure address answers, how long a waiting code holds back so Phones' new lines show first (alpha.28). */
+export const OFFER_SETTLE_MS = 150;
+
+/**
+ * How often Phones looks at this computer's addresses while it listens (alpha.28; the owner, 11 Dec 2026: "phone
+ * connection isnt easy. says unreachable. we on same wifi", after his Mac moved to his iPhone's hotspot). A move
+ * redraws Phones and its codes, and the secure address follows; reading the addresses costs well under a millisecond.
+ */
+export const ADDRESS_LOOK_MS = 2_000;
+/** How long Phones says this computer moved to another network, unless a phone pairs first. */
+export const MOVED_SAID_MS = 10 * 60_000;
+/** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
+export const RESTART_MS = 1_000;
+
 const kindSchema = z.enum(DEVICE_KINDS);
 const showSchema = z
   .object({
@@ -501,6 +529,24 @@ export class NetworkService implements EngineTransport {
   private serverState: NetworkStatus['state'] = 'off';
   private message: string | null = null;
   private boundPort: number | null = null;
+  /** The secure address (alpha.28): its state, why not (in words), its port while on, and its certificate. */
+  private secureState: SecureAddressView['state'] = 'waiting';
+  private secureMessage: string | null = null;
+  private secureBound: number | null = null;
+  private secureFiles: PhoneTlsFiles | null = null;
+  /** Pairings waiting for the secure address to open (startPairingReady), and the timer that ends their wait. */
+  private secureWaiters: (() => void)[] = [];
+  private secureWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The secure address has answered; the code waits OFFER_SETTLE_MS more, so Phones' new lines show first. */
+  private offerHeld = false;
+  /** While listening (alpha.28): this computer's addresses as last looked at, and the look's timer. */
+  private addressKey: string | null = null;
+  private addressTimer: ReturnType<typeof setInterval> | null = null;
+  /** Its last first address on a network (never none): a different one is a move to another network. */
+  private lastFirst: string | null = null;
+  /** It moved to another network, while Phones says so (MOVED_SAID_MS, or until a phone pairs). */
+  private moved = false;
+  private movedTimer: ReturnType<typeof setTimeout> | null = null;
   private connected = new Set<string>();
   private readonly lastSeen = new Map<string, string>();
   private seenSaves = 0;
@@ -520,6 +566,17 @@ export class NetworkService implements EngineTransport {
   /** Phones joining by the Chat QR together (review M2). */
   private readonly chatJoins: RateLimiter;
   private stopping: Promise<void> | null = null;
+  /** A worker that stopped by itself starts again a second later (RESTART_MS): that second's timer, a quit calls it off. */
+  private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Drashti's quit has gone ahead (before-quit), or the network closed for it: a worker that stops now is no problem
+   * and is never started again (the owner, 11 Dec 23:53). A quit called off (cancelQuitting) ends the first, never the
+   * second.
+   */
+  private quitGoing = false;
+  private closed = false;
+  /** The worker stopped while the quit went ahead: started again if the quit is called off. */
+  private stoppedInQuit = false;
   private seenWriter: NodeJS.Timeout | null = null;
   private seenNotice: NodeJS.Timeout | null = null;
   /** The computer's own things a phone sets up (Session 54), or null where it cannot. */
@@ -585,9 +642,8 @@ export class NetworkService implements EngineTransport {
   status(): NetworkStatus {
     const port = this.boundPort ?? this.port;
     const localName = this.deps.localName();
-    const addresses = (this.deps.interfaceAddresses?.() ?? localInterfaceAddresses())
-      .filter((a) => !a.includes(':'))
-      .map((a) => `http://${a}:${port}`);
+    const ipv4 = this.ipv4Now();
+    const addresses = ipv4.map((a) => `http://${a}:${port}`);
     const devices: DeviceInfo[] = this.deps.devices.list().map((d) => ({
       id: d.id,
       name: d.name,
@@ -596,13 +652,20 @@ export class NetworkService implements EngineTransport {
       lastSeenAt: this.lastSeen.get(d.id) ?? d.lastSeenAt,
       connected: this.connected.has(d.id),
     }));
+    const secure = this.secureView(port);
+    // A Remote or Stage device pairs at the secure address while it is on (alpha.28): the code never goes over plain
+    // HTTP. The Chat QR (the hall's phones, which cannot trust a certificate) stays on the plain address.
+    const pairAt = secure?.address ?? addresses[0] ?? `http://localhost:${port}`;
+    // While the secure address opens (the first such pairing, for a moment), the code waits: it then shows once, at
+    // that address, with the panel's secure lines already there, so nothing moves under it.
+    const opening = this.serverState === 'listening' && (this.secureState === 'starting' || this.offerHeld);
     const pairing =
-      this.pairing && this.pairing.expiresAt > this.deps.now()
+      this.pairing && this.pairing.expiresAt > this.deps.now() && !opening
         ? {
             code: this.pairing.code,
             kind: this.pairing.kind,
             name: this.pairing.name,
-            url: `${addresses[0] ?? `http://localhost:${port}`}/pair#c=${this.pairing.code}`,
+            url: `${pairAt}/pair#c=${this.pairing.code}`,
             expiresAt: this.pairing.expiresAt,
           }
         : null;
@@ -627,7 +690,213 @@ export class NetworkService implements EngineTransport {
       pairing,
       ...(this.deps.files ? { addFiles: this.deps.files.view() } : {}),
       ...(this.deps.chat ? { chatInvite } : {}),
+      ...(secure ? { secure } : {}),
+      here: {
+        address: ipv4[0] ?? null,
+        moved: this.moved && ipv4.length > 0,
+        hotspot: ipv4[0] !== undefined && isPhoneHotspot(ipv4[0]),
+      },
     };
+  }
+
+  /** This computer's IPv4 addresses on its networks now, as Phones shows them: the first is the codes' address. */
+  private ipv4Now(): string[] {
+    return (this.deps.interfaceAddresses?.() ?? localInterfaceAddresses()).filter((a) => !a.includes(':'));
+  }
+
+  /**
+   * While Phones listens (alpha.28, the owner's 11 Dec "says unreachable"): this computer's addresses, looked at every
+   * ADDRESS_LOOK_MS. A change redraws Phones, so every code on show (Remote and Stage, the Chat QR, the trust guide)
+   * is drawn again at the new address. A move to another network is said in Phones, and the secure address's
+   * certificate is made for the new address while a code is on offer: the system's secure storage is asked only while
+   * the operator pairs, never by itself (else at the next pairing, as before). The network worker reads the addresses
+   * itself for its Host check (server.ts, allowedNames).
+   */
+  private watchAddresses(): void {
+    this.stopWatchingAddresses();
+    const now = this.ipv4Now();
+    this.addressKey = now.join(' ');
+    this.lastFirst = now[0] ?? this.lastFirst;
+    this.addressTimer = setInterval(() => {
+      this.lookAtAddresses();
+    }, ADDRESS_LOOK_MS);
+  }
+
+  private stopWatchingAddresses(): void {
+    if (this.addressTimer) clearInterval(this.addressTimer);
+    this.addressTimer = null;
+    this.addressKey = null;
+    this.saidHere();
+  }
+
+  /** Phones no longer says this computer moved (a phone paired since, Phones stopped, or MOVED_SAID_MS passed). */
+  private saidHere(): void {
+    if (this.movedTimer) clearTimeout(this.movedTimer);
+    this.movedTimer = null;
+    this.moved = false;
+  }
+
+  private lookAtAddresses(): void {
+    if (this.serverState !== 'listening') return;
+    const now = this.ipv4Now();
+    const key = now.join(' ');
+    if (key === this.addressKey) return;
+    this.addressKey = key;
+    const first = now[0];
+    if (first === undefined) this.deps.log('info', 'Network: this computer is on no network now');
+    else if (first !== this.lastFirst) {
+      this.deps.log(
+        'info',
+        `Network: this computer moved to another network, now at ${first}${this.lastFirst ? ` (was ${this.lastFirst})` : ''}: Phones and its codes follow`,
+      );
+      if (this.lastFirst !== null) {
+        this.saidHere();
+        this.moved = true;
+        this.movedTimer = setTimeout(() => {
+          this.movedTimer = null;
+          this.moved = false;
+          this.changed();
+        }, MOVED_SAID_MS);
+      }
+      this.lastFirst = first;
+      if (this.pairing && this.pairing.expiresAt > this.deps.now()) this.readySecure();
+    }
+    this.changed();
+  }
+
+  /** The secure address as the Phones panel shows it (alpha.28), or null where Drashti offers none. */
+  private secureView(port: number): SecureAddressView | null {
+    if (!this.deps.phoneTls) return null;
+    const securePort = this.secureBound ?? securePortFor(port);
+    const first = this.ipv4Now()[0];
+    const on = this.serverState === 'listening' && this.secureState === 'on' && this.secureFiles !== null;
+    const files = on ? this.secureFiles : null;
+    return {
+      state:
+        this.serverState === 'listening' || this.secureState === 'unavailable' ? this.secureState : 'waiting',
+      port: securePort,
+      address: on ? `https://${first ?? 'localhost'}:${securePort}` : null,
+      trustUrl: on ? `http://${first ?? 'localhost'}:${port}${TRUST_PAGE}` : null,
+      authority: files ? authorityName(files.authority) : null,
+      fingerprint: files ? shortFingerprint(files.fingerprint) : null,
+      message: this.secureMessage,
+    };
+  }
+
+  /** The worker stopped: so did the secure address (a storage that is not there stays said). */
+  private secureClosed(): void {
+    this.secureBound = null;
+    if (this.secureState !== 'unavailable') {
+      this.secureState = 'waiting';
+      this.secureMessage = null;
+    }
+    this.secureAnswered();
+  }
+
+  /** The secure address answered, closed, or did not answer in time: the pairings waiting on it go on. */
+  private secureAnswered(): void {
+    if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
+    this.secureWaitTimer = null;
+    this.offerHeld = false;
+    const waiting = this.secureWaiters;
+    this.secureWaiters = [];
+    for (const go of waiting) go();
+  }
+
+  /** What the network worker listens with at the secure address. */
+  private secureListen(files: PhoneTlsFiles): SecureListen {
+    return {
+      port: securePortFor(this.port),
+      cert: files.cert,
+      key: files.key,
+      authority: files.authority,
+      fingerprint: files.fingerprint,
+    };
+  }
+
+  /** What came of the worker's secure listener (alpha.28). */
+  private secureStarted(result: SecureStartResult | null | undefined): void {
+    if (!result) {
+      // Listening with no word of the secure address it was given: not open, said so; the code is not held back.
+      if (this.serverState === 'listening' && this.secureState === 'starting') {
+        this.secureState = 'failed';
+        this.secureMessage = SECURE_COULD_NOT;
+      }
+      this.secureAnswered();
+      return;
+    }
+    if (result.ok) {
+      this.secureState = 'on';
+      this.secureBound = result.port;
+      this.secureMessage = null;
+      this.deps.log('info', `Network: secure address on port ${result.port}`);
+    } else {
+      this.secureState = 'failed';
+      this.secureBound = null;
+      this.secureMessage = result.message;
+      this.deps.log('warn', `Network: secure address not open (${result.message})`);
+    }
+    this.settleOffer();
+  }
+
+  /**
+   * The secure address answered (or did not, in time) while a code waited: Phones shows its new lines first (the
+   * https address, the notice) and the code a moment later, in a frame of its own, so the code comes into a panel
+   * that no longer moves, as at every later pairing. Shown together, the browser's scroll anchoring could move the
+   * code from where Phones had brought it.
+   */
+  private settleOffer(): void {
+    if (this.secureWaiters.length === 0 && this.pairing === null) {
+      this.secureAnswered();
+      return;
+    }
+    this.offerHeld = true;
+    if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
+    this.secureWaitTimer = setTimeout(() => {
+      this.secureWaitTimer = null;
+      this.secureAnswered();
+      this.changed();
+    }, OFFER_SETTLE_MS);
+  }
+
+  /**
+   * Before a Remote or Stage pairing (alpha.28): a certificate for this computer's addresses now, made or renewed from
+   * Drashti's authority when it is not, which asks the system's secure storage (an explicit act of the operator's,
+   * never at start). Told to the worker when it is new, or the secure address is not open yet.
+   */
+  private readySecure(): void {
+    const tls = this.deps.phoneTls;
+    const worker = this.worker;
+    if (!tls || !worker || this.serverState !== 'listening') return;
+    const prepared = tls.prepare();
+    if (!prepared.ok) {
+      this.secureState = 'unavailable';
+      this.secureMessage = prepared.message;
+      this.deps.log('warn', 'Network: no secure address (no certificate)');
+      return;
+    }
+    if (prepared.made === 'new-authority')
+      this.deps.log('info', 'Network: a new authority for the secure address (phones trust it once)');
+    else if (prepared.made === 'renewed')
+      this.deps.log('info', 'Network: secure address certificate renewed');
+    const fresh = prepared.made !== 'kept' || this.secureFiles === null || this.secureState !== 'on';
+    this.secureFiles = prepared.files;
+    if (!fresh) return;
+    this.secureMessage = null;
+    worker.send({ type: 'secure', secure: this.secureListen(prepared.files) });
+    if (this.secureState === 'on') return;
+    this.secureState = 'starting';
+    // A worker that never answers: the code shows on the plain address after a few seconds, and Phones says why.
+    if (this.secureWaitTimer) clearTimeout(this.secureWaitTimer);
+    this.secureWaitTimer = setTimeout(() => {
+      this.secureWaitTimer = null;
+      if (this.secureState !== 'starting') return;
+      this.secureState = 'failed';
+      this.secureMessage = SECURE_COULD_NOT;
+      this.deps.log('warn', 'Network: the secure address did not answer');
+      this.settleOffer();
+      this.changed();
+    }, SECURE_WAIT_MS);
   }
 
   private changed(): void {
@@ -708,14 +977,21 @@ export class NetworkService implements EngineTransport {
       if (this.worker !== worker) return;
       this.worker = null;
       this.boundPort = null;
+      this.secureClosed();
+      this.stopWatchingAddresses();
       this.connected = new Set();
-      this.serverState = this.on ? 'failed' : 'off';
-      if (this.on) {
-        this.message = 'Drashti’s network stopped unexpectedly; starting it again.';
-        this.deps.log('warn', 'Network: the worker stopped; starting it again');
-        setTimeout(() => {
-          if (this.on && !this.worker) this.startServer();
-        }, 1000);
+      if (this.quitGoing || this.closed) {
+        // Drashti is quitting: no problem, and never started again (the owner, 11 Dec 23:53).
+        this.serverState = 'off';
+        this.stoppedInQuit = this.on;
+        this.deps.log('info', 'Network: the worker stopped as Drashti quits');
+      } else {
+        this.serverState = this.on ? 'failed' : 'off';
+        if (this.on) {
+          this.message = 'Drashti’s network stopped unexpectedly; starting it again.';
+          this.deps.log('warn', 'Network: the worker stopped; starting it again');
+          this.restartSoon();
+        }
       }
       this.changed();
     });
@@ -725,11 +1001,34 @@ export class NetworkService implements EngineTransport {
     this.pushUploads();
     worker.send({ type: 'access', letIn: this.letIn() });
     worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
-    worker.send({ type: 'start', options: this.deps.serverOptions(this.port) });
+    const options = this.deps.serverOptions(this.port);
+    // The secure address with the certificate kept (alpha.28): never the system's secure storage at start.
+    const kept = this.deps.phoneTls?.kept() ?? null;
+    this.secureFiles = kept;
+    this.secureBound = null;
+    if (this.secureState !== 'unavailable') {
+      this.secureState = kept ? 'starting' : 'waiting';
+      this.secureMessage = null;
+    }
+    worker.send({ type: 'start', options: kept ? { ...options, secure: this.secureListen(kept) } : options });
     this.seenWriter ??= setInterval(() => {
       this.saveSeen();
     }, SEEN_WRITE_MS);
     this.changed();
+  }
+
+  /** A worker that stopped by itself starts again RESTART_MS later, unless Drashti is quitting by then. */
+  private restartSoon(): void {
+    this.callOffRestart();
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      if (this.on && !this.worker && !this.quitGoing && !this.closed) this.startServer();
+    }, RESTART_MS);
+  }
+
+  private callOffRestart(): void {
+    if (this.restartTimer) clearTimeout(this.restartTimer);
+    this.restartTimer = null;
   }
 
   /** Tell every device the network is off, stop listening and stop the worker. */
@@ -755,6 +1054,8 @@ export class NetworkService implements EngineTransport {
     this.serverState = 'off';
     this.message = null;
     this.boundPort = null;
+    this.secureClosed();
+    this.stopWatchingAddresses();
     this.connected = new Set();
     this.changed();
     return this.stopping;
@@ -767,6 +1068,8 @@ export class NetworkService implements EngineTransport {
           this.serverState = 'listening';
           this.boundPort = m.result.port;
           this.message = null;
+          this.watchAddresses();
+          this.secureStarted(m.result.secure);
           // Again, in case either changed while it started.
           this.pushDevices();
           this.pushUploads();
@@ -810,6 +1113,10 @@ export class NetworkService implements EngineTransport {
         return;
       case 'resync':
         worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
+        return;
+      case 'secure-started':
+        this.secureStarted(m.result);
+        this.changed();
         return;
       case 'busy':
         this.deps.notice?.(PAIRED_SEATS_NOTICE);
@@ -1002,7 +1309,20 @@ export class NetworkService implements EngineTransport {
       this.changed();
     }, PAIRING_CODE_TTL_MS + 50);
     this.deps.log('info', `Network: offering to pair a ${DEVICE_KIND_LABEL[kind.data]} device`);
+    this.readySecure();
     this.changed();
+    return { ok: true, status: this.status() };
+  }
+
+  /**
+   * startPairing for the operator's window (alpha.28): when the secure address is still opening (the first Remote or
+   * Stage pairing, once), the answer waits for it (milliseconds; SECURE_WAIT_MS at most), so it holds the code at
+   * the address the phone is given.
+   */
+  async startPairingReady(rawKind: unknown, rawName: unknown): Promise<NetworkResult> {
+    const offered = this.startPairing(rawKind, rawName);
+    if (!offered.ok || this.secureState !== 'starting') return offered;
+    await new Promise<void>((go) => this.secureWaiters.push(go));
     return { ok: true, status: this.status() };
   }
 
@@ -1087,6 +1407,8 @@ export class NetworkService implements EngineTransport {
     );
     this.noteSeen(device.id, new Date(this.deps.now()).toISOString());
     this.pushDevices();
+    // A phone found this computer at its new address: Phones no longer says it moved.
+    this.saidHere();
     this.changed();
     return {
       ok: true,
@@ -1623,6 +1945,7 @@ export class NetworkService implements EngineTransport {
       case 'upload.cancel':
       case 'media.picture':
       case 'media.original':
+      case 'media.live':
         return deny(400, 'The network server answers that itself.');
     }
   }
@@ -1662,6 +1985,10 @@ export class NetworkService implements EngineTransport {
     const type = parsed.command.type;
     if (!(REMOTE_COMMANDS as readonly string[]).includes(type))
       return deny(403, 'A Remote device cannot do that.');
+    // The box's layout (alpha.28, P10) is setPipLayout's to choose, which no Remote sends: nor by showPip (alpha.28
+    // security review). Without one, the box comes up in the layout the computer has chosen.
+    if (parsed.command.type === 'showPip' && parsed.command.layoutId !== undefined)
+      return deny(403, 'A Remote device cannot do that.');
     return this.run(parsed.command, who, type);
   }
 
@@ -1681,8 +2008,29 @@ export class NetworkService implements EngineTransport {
     return this.run({ type: 'showMessage', message: filled.message }, who, 'showed a message');
   }
 
+  /**
+   * Drashti's quit goes ahead (before-quit, the owner's 11 Dec 23:53): the worker is stopped by the quit itself
+   * (close, at will-quit). Until then one that stops is no problem and never started again, nor one waiting to be.
+   */
+  quitting(): void {
+    this.quitGoing = true;
+    // One waiting to start again counts as stopped in the quit: started if the quit is called off.
+    if (this.restartTimer) this.stoppedInQuit = true;
+    this.callOffRestart();
+  }
+
+  /** The quit was called off (a window kept open): a worker that stopped meanwhile starts again; one running is left. */
+  cancelQuitting(): void {
+    this.quitGoing = false;
+    if (this.closed || !this.stoppedInQuit) return;
+    this.stoppedInQuit = false;
+    if (this.on && !this.worker) this.startServer();
+  }
+
   /** At quit: let the devices know, and keep when they were last seen. */
   close(): Promise<void> {
+    this.closed = true;
+    this.callOffRestart();
     if (this.seenWriter) clearInterval(this.seenWriter);
     if (this.pairingTimer) clearTimeout(this.pairingTimer);
     if (this.chatInviteTimer) clearTimeout(this.chatInviteTimer);
@@ -1736,6 +2084,7 @@ export class NetworkService implements EngineTransport {
     if (!phone) return { ok: false, status: 409, message: CHAT_REFUSAL.full };
     this.deps.log('info', `Network: paired a chat phone from ${address}`);
     this.pushDevices();
+    this.saidHere();
     this.changed();
     return {
       ok: true,

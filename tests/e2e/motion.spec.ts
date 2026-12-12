@@ -19,7 +19,7 @@ import {
   relaunchApp,
 } from './helpers';
 import { helpOn } from './help';
-import { mountLegacyLiveTools } from './live-tools';
+import { messagesArrived, mountLegacyLiveTools } from './live-tools';
 
 /*
  * Motion in the interface (Session 26g, "Rising"): show controls, thumbnails and the live picture
@@ -726,6 +726,70 @@ test('Lively never moves a show control or the live picture, starts nothing as t
 });
 
 /*
+ * The window opens settled under a resting pointer too (:684 above; a28-prefinal, 12 Dec 2026: started again in Lively
+ * under a pointer resting on a tool's button, the button lifted just after the window opened). Where the pointer rests
+ * as a window opens is the computer's, so this one rests it itself: on a button that is not a show control, the window
+ * as it was while it opened (no data-opened), then opening as ui/motion.ts settle() opens it. Nothing on the button
+ * starts, in Lively or in Calm: what it looks like pointed at is there all along, and only its moving waits.
+ */
+test('a button pointed at while the window opens starts nothing as it opens, in Lively and in Calm (motion :684)', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp(WITH_CHIP);
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1280, height: 720 });
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  const network = win.getByTestId('open-network');
+  const look = () =>
+    network.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.translate} | ${style.boxShadow}`;
+    });
+  const moving = () => network.evaluate((el) => el.getAnimations({ subtree: true }).length);
+  for (const motion of ['lively', 'calm'] as const) {
+    await interfaceMotion(win, motion);
+    await win.mouse.move(2, 2);
+    const away = await look();
+    await network.hover();
+    // Pointed at and settled: Lively's lift or Calm's edge drawn, nothing on it still moving.
+    await expect.poll(look, motion).not.toBe(away);
+    await expect.poll(moving, motion).toBe(0);
+    const pointedAt = await look();
+    // As the window was while it opened, whatever losing data-opened changed done changing.
+    await win.evaluate(() => document.documentElement.removeAttribute('data-opened'));
+    await expect.poll(moving, motion).toBe(0);
+    // The window opens: what starts on the button in the next 400 ms (a transition is said as it is made).
+    const started = await network.evaluate(
+      (el) =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          const note = (event: Event) => {
+            if (!(event.target instanceof Node) || !el.contains(event.target)) return;
+            seen.push(
+              event instanceof TransitionEvent
+                ? `transition ${event.propertyName}`
+                : `animation ${(event as AnimationEvent).animationName}`,
+            );
+          };
+          document.addEventListener('transitionrun', note, true);
+          document.addEventListener('animationstart', note, true);
+          document.documentElement.setAttribute('data-opened', '');
+          setTimeout(() => {
+            document.removeEventListener('transitionrun', note, true);
+            document.removeEventListener('animationstart', note, true);
+            resolve(seen);
+          }, 400);
+        }),
+    );
+    expect(started, motion).toEqual([]);
+    expect(await look(), motion).toBe(pointedAt);
+    await win.mouse.move(2, 2);
+  }
+  await app.close();
+});
+
+/*
  * alpha.24 (uimotion; the owner's QA24-UI-3 "a more interactive and more animated, more transitions"): a section under
  * LIVE folds and unfolds as its heading is pressed. Calm fades its insides in and a copy of them out, every box in its
  * place in the frame the press lands (so nothing that measures the window catches a fold half-open); Lively unrolls
@@ -1197,6 +1261,8 @@ test('a Lively fold at the column’s end: the column scrolls back at once and n
         'true',
       );
     }
+    // Messages' insides come lazily as it opens (MessagesSection.tsx): the column's end is read once they have.
+    await messagesArrived(win.getByTestId('legacy-live-tools').getByTestId('messages'));
     await settled(win);
     const ends = () =>
       win.evaluate(() => {
@@ -1512,7 +1578,7 @@ test('a new install starts in Lively and keeps it; a computer that had Drashti b
   await updated.app.close();
 });
 
-test('the controls that are not show controls answer: a press dims, Lively lifts one pointed at, the focus ring is there at once; a show control never does (alpha.24)', async () => {
+test('the controls that are not show controls answer: a press sinks a pixel (never dims), Lively lifts one pointed at, the focus ring is there at once; a show control never does (alpha.24; the Sutra, alpha.28 UI pass)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -1534,15 +1600,18 @@ test('the controls that are not show controls answer: a press dims, Lively lifts
   await win.keyboard.press('Tab');
   await expect(win.locator(network)).toBeFocused();
   expect(await style(network, 'outline-style', 'outline-width', 'outline-offset')).toBe('solid | 2px | 2px');
-  // A press dims it by its opacity, held (the pointer let go elsewhere, so nothing is pressed).
+  // A press sinks it a pixel, held, at full strength (the Sutra, alpha.28 UI pass: it replaced alpha.24's 0.85 dim): the
+  // pointer let go elsewhere, so nothing is pressed.
   await win.locator(network).hover();
   await win.mouse.down();
-  // Polled: with a chip the dimming takes --dur-hover.
-  await expect.poll(() => style(network, 'opacity', 'filter')).toBe(noChip ? '1 | none' : '0.85 | none');
+  // Polled: with a chip the sink takes --dur-press.
+  await expect
+    .poll(() => style(network, 'opacity', 'filter', 'translate'))
+    .toBe(noChip ? '1 | none | none' : '1 | none | 0px 1px');
   await win.mouse.move(2, 2);
   await win.mouse.up();
   // Let go, it is at once as it was.
-  expect(await style(network, 'opacity')).toBe('1');
+  expect(await style(network, 'opacity', 'translate')).toBe('1 | none');
   // Lively: pointed at, it lifts a pixel (with a chip).
   await interfaceMotion(win, 'lively');
   await win.locator(network).hover();

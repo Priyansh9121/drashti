@@ -117,6 +117,11 @@ describe('a clip of two or more parts of one video', () => {
       'veryfast',
       '-crf',
       '18',
+      // A keyframe at least every 2 s (a28-seek): 30 a second, as its picture says no frame rate.
+      '-g',
+      '60',
+      '-keyint_min',
+      '30',
       '-movflags',
       '+faststart',
       '-c:a',
@@ -203,6 +208,11 @@ describe('a clip of two or more parts of one video', () => {
       'veryfast',
       '-crf',
       '18',
+      // A keyframe at least every 2 s (a28-seek): 30 a second, as its picture says no frame rate.
+      '-g',
+      '60',
+      '-keyint_min',
+      '30',
       '-movflags',
       '+faststart',
       '-c:a',

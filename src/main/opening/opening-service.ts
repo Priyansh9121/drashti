@@ -53,6 +53,8 @@ export interface OpeningServiceDeps {
   hasCopy(sha256: string): boolean;
   /** Whether Drashti's default photo is there (opening-photo.ts). */
   defaultPhoto(): boolean;
+  /** Whether the default photo's push-in clip is there, beside it (alpha.28, opening-photo.ts). */
+  defaultMotion(): boolean;
   /** The media folder: the opening's copies are kept in its opening/. */
   mediaDir: string;
   /** The first start's welcome, or Simple Mode's first steps, show now. */
@@ -86,13 +88,8 @@ export class OpeningService {
     return sound !== null && existsSync(join(this.deps.mediaDir, openingSoundPath(sound)));
   }
 
-  /**
-   * As the operator window opens: what it plays, or null. Asked once at a start; `pageAgain` when its page was
-   * loaded again (or its process ended) since, `sinceWindow` how long after the window was made (ms).
-   */
-  atStart(window: { pageAgain: boolean; sinceWindow: number }): OpeningPlan | null {
-    const kept = this.kept();
-    const decided = openingAtStart({
+  private decide(kept: OpeningSetting, window: { pageAgain: boolean; sinceWindow: number }) {
+    return openingAtStart({
       node: false,
       ...this.deps.boot,
       lastVersion: this.lastVersion,
@@ -102,13 +99,29 @@ export class OpeningService {
       asked: this.asked,
       sinceWindow: window.sinceWindow,
     });
-    // Only the first ask is said: a page loaded again asks again and is simply told no.
-    const first = !this.asked;
-    this.asked = true;
-    if (!decided.play) {
-      if (first) this.deps.log(`Opening: not played (${decided.why})`);
-      return null;
-    }
+  }
+
+  /**
+   * Whether it will play as the operator window, about to be made, opens (alpha.28: that window then opens on the
+   * lamp-light reveal's warm field, never black). Asks nothing and says nothing: atStart still decides, and the log.
+   */
+  coming(): boolean {
+    return this.decide(this.kept(), { pageAgain: false, sinceWindow: 0 }).play;
+  }
+
+  /**
+   * The photo it will play as the operator window, about to be made, opens, or null (none plays, or the lamp alone):
+   * that window paints it from its first frame (the owner, 11 Dec ~23:54: "coulnt see the photo"). Asks nothing and
+   * says nothing, as coming().
+   */
+  comingPhoto(): string | null {
+    const kept = this.kept();
+    if (!this.decide(kept, { pageAgain: false, sinceWindow: 0 }).play) return null;
+    return this.planOf(kept).plan.photo;
+  }
+
+  /** What it plays with the photo and sound kept now, and whether that photo has left Media (atStart says it). */
+  private planOf(kept: OpeningSetting): { plan: OpeningPlan; gone: boolean } {
     const picture = kept.photo === null ? null : this.deps.picture(kept.photo);
     // Its copy at the window's size (backups carry the copies); a photo whose copy is not made yet (File › Opening…
     // closed while it was being made, say) shows its whole file this time, and File › Opening… makes the copy.
@@ -119,11 +132,35 @@ export class OpeningService {
           ? openingPhotoUrl(kept.photo)
           : mediaUrl(kept.photo);
     const sound = photo !== null && this.soundThere(kept.sound) ? openingSoundUrl(kept.sound.sha256) : null;
-    const plan = openingPlanOf(photo, sound, photo === null && this.deps.defaultPhoto());
-    const gone = kept.photo !== null && picture === null ? '; its photo is no longer in Media' : '';
+    const plan = openingPlanOf(
+      photo,
+      sound,
+      photo === null && this.deps.defaultPhoto(),
+      this.deps.defaultMotion(),
+    );
+    return { plan, gone: kept.photo !== null && picture === null };
+  }
+
+  /**
+   * As the operator window opens: what it plays, or null. Asked once at a start; `pageAgain` when its page was
+   * loaded again (or its process ended) since, `sinceWindow` how long after the window was made (ms).
+   */
+  atStart(window: { pageAgain: boolean; sinceWindow: number }): OpeningPlan | null {
+    const kept = this.kept();
+    const decided = this.decide(kept, window);
+    // Only the first ask is said: a page loaded again asks again and is simply told no.
+    const first = !this.asked;
+    this.asked = true;
+    if (!decided.play) {
+      if (first) this.deps.log(`Opening: not played (${decided.why})`);
+      return null;
+    }
+    const made = this.planOf(kept);
+    const plan = made.plan;
+    const gone = made.gone ? '; its photo is no longer in Media' : '';
     this.deps.log(
       plan.defaultPhoto
-        ? `Opening: plays (the default photo${gone})`
+        ? `Opening: plays (the lamp-light reveal over the default photo${plan.motion ? ' and its push-in' : ''}${gone})`
         : plan.photo === null
           ? `Opening: plays (the lamp${gone}; the default photo’s file is missing)`
           : `Opening: plays (its photo${
@@ -164,6 +201,7 @@ export class OpeningService {
         ? { name: kept.sound.name, url: openingSoundUrl(kept.sound.sha256) }
         : null,
       defaultPhoto: this.deps.defaultPhoto(),
+      ...(this.deps.defaultMotion() ? { defaultMotion: true } : {}),
     };
   }
 

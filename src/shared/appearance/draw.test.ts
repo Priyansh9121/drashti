@@ -31,6 +31,7 @@ const now = (depth: boolean): AppearanceNow => ({
   slow: false,
   chip: 'yes',
   depth,
+  layout: 'saral',
 });
 
 describe('drawAppearance', () => {
@@ -49,5 +50,15 @@ describe('drawAppearance', () => {
     expect(root.dataset).toMatchObject({ appearance: 'black', base: 'dark', windowLook: 'depth' });
     drawAppearance(root, now(false));
     expect(root.dataset['windowLook']).toBe('flat');
+  });
+
+  it('says the Layout (alpha.28 UI pass): data-layout, which every Layout rule keys on, changed in place', () => {
+    const root = aRoot();
+    drawAppearance(root, now(true));
+    expect(root.dataset['layout']).toBe('saral');
+    drawAppearance(root, { ...now(true), layout: 'ek' });
+    expect(root.dataset['layout']).toBe('ek');
+    drawAppearance(root, { ...now(true), layout: 'rekha' });
+    expect(root.dataset['layout']).toBe('rekha');
   });
 });

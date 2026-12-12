@@ -37,7 +37,11 @@ test('Books, Templates and the kirtan filters are hidden to begin with; the View
   await expect(shastraTab).toHaveCount(0);
   await expect(templatesTab).toHaveCount(0);
   await expect(filters).toHaveCount(0);
-  await expect(win.getByTestId('playlists').getByRole('heading', { name: 'Playlists' })).toBeVisible();
+  // Its strip's heading alone: exact since 12 Dec 2026 (alpha.28 UI P2, the empty place's title is a heading too, “No
+  // playlists yet”).
+  await expect(
+    win.getByTestId('playlists').getByRole('heading', { name: 'Playlists', exact: true }),
+  ).toBeVisible();
   await expect(win.getByTestId('library-sheet').getByRole('button', { name: 'Import…' })).toBeVisible();
   expect(await menuChecked(app)).toBe(false);
   // A playlist's menu has no slots or templates either.

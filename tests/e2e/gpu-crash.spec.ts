@@ -144,3 +144,116 @@ test('a GPU crash leaves a video background playing again, at the engine’s tim
   ).toBeVisible();
   await app.close();
 });
+
+/**
+ * F17 (alpha.28, an Apple silicon Mac, preci1): Main sent its word that another GPU process started ~65 ms before it
+ * heard the video's own decode error (the test above passes on CI, where the error comes first). Counted from its
+ * error, the video then waited for a later GPU process that never came, and stayed off. Here that order is made on any
+ * computer: Main's own GPU handler runs first (Chromium's event; no GPU process stops), the page has the word, and only
+ * then do its videos say they failed (Main counts an error that soon as the stop's: cannot-play.ts GPU_GONE_GRACE_MS).
+ */
+test('a video whose error comes after the word that another GPU process started still plays again (F17)', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-gpu-'));
+  const loop = await makeTestVideo(win, join(dir, 'Placeholder loop.mp4'), {
+    seconds: 12,
+    hue: 140,
+    h264: true,
+    width: 1280,
+    height: 720,
+  });
+  const clip = await makeTestVideo(win, join(dir, 'Placeholder clip.mp4'), {
+    seconds: 12,
+    hue: 30,
+    h264: true,
+    width: 640,
+    height: 360,
+  });
+  const show = join(dir, 'Placeholder GPU order.pro6');
+  writeFileSync(
+    show,
+    pp6Presentation({
+      uuid: 'E2E-GPU-ORDER',
+      groups: [
+        {
+          name: 'Verse',
+          slides: [
+            {
+              background: { path: loop, kind: 'video', loop: true },
+              video: { path: clip, rect: [1200, 600, 640, 360], loop: true },
+              text: [{ rtf: cocoaRtf([['Placeholder GPU order line', 80, [255, 255, 255]]]) }],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const [presentationId = ''] = await importAndGetIds(win, [show]);
+  const ids = await win.evaluate(async (id) => {
+    const doc = await (globalThis as PageGlobals).drashti.library.getPresentation(id);
+    const slide = doc?.groups[0]?.slides[0];
+    let background = '';
+    for (const cue of slide?.cues ?? [])
+      if (cue.kind === 'background' && cue.background.kind === 'media') background = cue.background.mediaId;
+    const element = slide?.slide.elements.find((el) => el.kind === 'video');
+    return { background, element: element?.kind === 'video' ? element.mediaId : '' };
+  }, presentationId);
+  expect(ids.background).not.toBe('');
+  expect(ids.element).not.toBe('');
+  await setUpScreen(win);
+  const output = await outputPage(app);
+  await win.evaluate(
+    (id) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'goLive',
+        presentationId: id,
+        slideIndex: 0,
+      }),
+    presentationId,
+  );
+  const background = output.locator(`[data-layer="background"] video[data-media-id="${ids.background}"]`);
+  await expect(background).toHaveAttribute('data-state', 'ready');
+  await expect.poll(() => playsOn(output, ids.background), { timeout: 10_000 }).toBeGreaterThan(0.3);
+  const slideVideo = output.locator(`video[data-element][data-media-id="${ids.element}"]`);
+  await expect(slideVideo).toHaveCount(1);
+  const slideSrc = await slideVideo.evaluate((v: HTMLVideoElement) => v.getAttribute('src'));
+  expect(slideSrc).toBeTruthy();
+
+  // The page hears Main's word first, and has drawn with it (two frames) before its videos fail.
+  await output.evaluate(() => {
+    const page = globalThis as PageGlobals & { gpuWordDrawn?: boolean };
+    page.gpuWordDrawn = false;
+    page.drashti.output.onGpuRestarted(() => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          page.gpuWordDrawn = true;
+        }),
+      );
+    });
+  });
+  await app.evaluate(({ app: electronApp }) => {
+    electronApp.emit('child-process-gone', {}, { type: 'GPU', reason: 'crashed', exitCode: 11 });
+  });
+  await expect
+    .poll(() => output.evaluate(() => (globalThis as { gpuWordDrawn?: boolean }).gpuWordDrawn))
+    .toBe(true);
+  // Then each video says it failed, as a decoder the stopped GPU process took with it does.
+  await output.evaluate(
+    (mediaIds) => {
+      for (const id of mediaIds)
+        for (const v of document.querySelectorAll<HTMLVideoElement>(`video[data-media-id="${id}"]`))
+          v.dispatchEvent(new Event('error'));
+    },
+    [ids.background, ids.element],
+  );
+  // Both are tried again: the background plays again, and the slide's video loads its file again.
+  await expect
+    .poll(() => playsOn(output, ids.background), { timeout: 5_000, intervals: [250] })
+    .toBeGreaterThan(0.3);
+  await expect
+    .poll(() => slideVideo.evaluate((v: HTMLVideoElement) => v.getAttribute('src')), { timeout: 5_000 })
+    .not.toBe(slideSrc);
+  await app.close();
+});

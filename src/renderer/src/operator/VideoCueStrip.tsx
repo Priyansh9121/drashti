@@ -57,6 +57,7 @@ function CuedFrame({ id, ready }: { id: string; ready: boolean }) {
       ref={ref}
       width={128}
       height={72}
+      role="img"
       aria-label="Cued first frame"
       className="col-start-1 row-span-2 row-start-1 h-10 w-18 shrink-0 rounded-sm bg-black object-contain @max-[28rem]/cue:row-span-1 @max-[28rem]/cue:row-start-1 @max-[28rem]/cue:h-7 @max-[28rem]/cue:w-12"
     />
@@ -85,6 +86,9 @@ export function VideoCueStrip() {
           'grid grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] grid-rows-[auto_auto] items-start gap-x-2 rounded-md border border-line bg-panel-2 p-2 text-xs',
           '@max-[28rem]/cue:grid-cols-[3rem_minmax(0,1fr)_auto_auto_auto] @max-[28rem]/cue:p-1',
           '@max-[20rem]/cue:grid-rows-[1.75rem_minmax(2.5rem,auto)] @max-[20rem]/cue:gap-y-1',
+          // Ek (the art director's ruling, ART-DIRECTION.md §7, 12 Dec): its face stands taller at the same size, so the
+          // state words lie on 22 px lines there (below) and their two-line room is 2 × 22, one card height for every state.
+          'ek:@max-[20rem]/cue:grid-rows-[1.75rem_minmax(2.75rem,auto)]',
           cue.error && '@max-[28rem]/cue:gap-y-1',
         )}
       >
@@ -100,7 +104,7 @@ export function VideoCueStrip() {
         </div>
         <div
           className={cx(
-            'col-start-2 row-start-2 min-w-0 leading-5',
+            'col-start-2 row-start-2 min-w-0 leading-5 ek:leading-[22px]',
             row
               ? '@max-[28rem]/cue:col-start-3 @max-[28rem]/cue:row-start-1 @max-[28rem]/cue:self-center @max-[28rem]/cue:whitespace-nowrap'
               : '@max-[28rem]/cue:col-span-full @max-[28rem]/cue:col-start-1 @max-[28rem]/cue:row-start-2',

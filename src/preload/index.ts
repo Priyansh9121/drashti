@@ -9,6 +9,7 @@ import { bandSweeps } from './band-sweep';
 import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
+import { markOpeningStart, type OpeningStartRoot } from './opening-start';
 
 /** Typed ipcRenderer.invoke over the shared contract. */
 function invoke<C extends InvokeChannel>(channel: C, ...args: InvokeArgs<C>): Promise<InvokeResult<C>> {
@@ -116,6 +117,10 @@ const bridge: DrashtiBridge = {
       on(IPC.app.showReport, () => {
         listener();
       }),
+    onShowAbout: (listener) =>
+      on(IPC.app.showAbout, () => {
+        listener();
+      }),
     onShowTool: (listener) =>
       on(IPC.app.showTool, ({ tool }) => {
         listener(tool);
@@ -203,6 +208,7 @@ const bridge: DrashtiBridge = {
   },
   opening: {
     atStart: () => invoke(IPC.opening.atStart),
+    sound: (sha256) => invoke(IPC.opening.sound, sha256),
     ended: (how, figures) => invoke(IPC.opening.ended, how, figures),
     onEnd: (listener) =>
       on(IPC.opening.key, () => {
@@ -210,6 +216,10 @@ const bridge: DrashtiBridge = {
       }),
     onScreens: (listener) =>
       on(IPC.opening.screens, () => {
+        listener();
+      }),
+    onShown: (listener) =>
+      on(IPC.opening.shown, () => {
         listener();
       }),
     view: () => invoke(IPC.opening.view),
@@ -432,6 +442,7 @@ const bridge: DrashtiBridge = {
     tree: () => invoke(IPC.playlists.tree),
     items: (playlistId) => invoke(IPC.playlists.items, playlistId),
     firstSlides: (presentationIds) => invoke(IPC.playlists.firstSlides, presentationIds),
+    today: () => invoke(IPC.playlists.today),
     opened: (playlistId) => invoke(IPC.playlists.opened, playlistId),
     create: (name, parentId, isFolder) => invoke(IPC.playlists.create, name, parentId, isFolder),
     rename: (playlistId, name) => invoke(IPC.playlists.rename, playlistId, name),
@@ -483,6 +494,7 @@ const bridge: DrashtiBridge = {
     make: (fields) => invoke(IPC.appearance.make, fields),
     remove: (id) => invoke(IPC.appearance.remove, id),
     setMotion: (motion) => invoke(IPC.appearance.setMotion, motion),
+    setLayout: (layout) => invoke(IPC.appearance.setLayout, layout),
     setMoving: (on) => invoke(IPC.appearance.setMoving, on),
     setFavourite: (id, on) => invoke(IPC.appearance.setFavourite, id, on),
     onOpen: (listener) =>
@@ -495,10 +507,9 @@ const bridge: DrashtiBridge = {
       }),
   },
   tools: {
-    pinMessage: (id, on) => invoke(IPC.tools.pinMessage, id, on),
-    calendar: () => invoke(IPC.tools.calendar),
     onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
-    open: (kind) => invoke(IPC.tools.open, kind),
+    onMessageChanged: (listener) => on(IPC.tools.messageChanged, listener),
+    open: (kind, edit) => invoke(IPC.tools.open, kind, edit),
     command: (command) => invoke(IPC.tools.command, command, engineSeen.current),
     close: () => invoke(IPC.tools.close),
   },
@@ -685,6 +696,7 @@ const bridge: DrashtiBridge = {
     removeKey: (id, place) => invoke(IPC.stream.removeKey, id, place),
     goLive: (confirm) => invoke(IPC.stream.goLive, confirm),
     end: (confirm) => invoke(IPC.stream.end, confirm),
+    stopWaiting: () => invoke(IPC.stream.stopWaiting),
     startRecording: () => invoke(IPC.stream.startRecording),
     startSoundRecording: () => invoke(IPC.stream.startSoundRecording),
     stopRecording: () => invoke(IPC.stream.stopRecording),
@@ -750,6 +762,13 @@ const bridge: DrashtiBridge = {
   pip: {
     place: () => invoke(IPC.pip.place),
     savePlace: (place) => invoke(IPC.pip.savePlace, place),
+    layouts: () => invoke(IPC.pip.layouts),
+    saveLayout: (layout) => invoke(IPC.pip.saveLayout, layout),
+    removeLayout: (layoutId) => invoke(IPC.pip.removeLayout, layoutId),
+    chooseLayout: (layoutId) => invoke(IPC.pip.chooseLayout, layoutId),
+    openLayoutEditor: (layoutId) => invoke(IPC.pip.openLayoutEditor, layoutId),
+    onLayoutsChanged: (listener) => on(IPC.pip.layoutsChanged, listener),
+    onEditLayouts: (listener) => on(IPC.pip.editLayouts, listener),
   },
   zoom: {
     open: () => invoke(IPC.zoom.open),
@@ -816,6 +835,7 @@ const bridge: DrashtiBridge = {
     keepOpen: () => invoke(IPC.lowerThirds.keepOpen),
     watchLive: (on) => invoke(IPC.lowerThirds.watchLive, on),
     onLive: (listener) => on(IPC.lowerThirds.live, listener),
+    pickLogo: () => invoke(IPC.lowerThirds.pickLogo),
   },
   slideEditor: {
     open: (presentationId, slideId) => invoke(IPC.slideEditor.open, presentationId, slideId),
@@ -1026,6 +1046,8 @@ const OWN_WINDOWS: readonly (string | null)[] = [
   'tools',
   // The slide editor's window (Session 55, Part 17a).
   'slide-editor',
+  // Picture in Picture's own window (alpha.28 P8).
+  'pip',
 ];
 /** The page's document and MutationObserver, as far as this needs them (the preload has no DOM types). */
 const dom = globalThis as unknown as {
@@ -1045,6 +1067,22 @@ const dom = globalThis as unknown as {
     disconnect(): void;
   };
 };
+// The opening's warm first frame (alpha.28, opening-start.ts): the operator window's <html>, the moment it is made.
+if (pageOf(here) === 'index') {
+  // A sandboxed preload's own `process` (its wrapper's), whose argv carries the window's additionalArguments.
+  const argv = typeof process === 'undefined' ? [] : process.argv;
+  const mark = () => {
+    const root = dom.document.documentElement;
+    if (root) markOpeningStart(root as unknown as OpeningStartRoot, argv);
+    return root !== null;
+  };
+  if (!mark()) {
+    const made = new dom.MutationObserver(() => {
+      if (mark()) made.disconnect();
+    });
+    made.observe(dom.document, { childList: true });
+  }
+}
 if (OWN_WINDOWS.includes(pageOf(here))) {
   let now: AppearanceNow | null = null;
   try {

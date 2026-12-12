@@ -460,11 +460,11 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     await expect(win.getByTestId('app-info')).toBeVisible();
     await expect(line).toHaveCount(0);
     // The viewport's column constraint must have committed before the unchanged Pro baseline. At CI's 1024 px the
-    // two 20 px splitter gaps (alpha.25, UI1: 24 px splitter targets) leave the playlists at their least, 220 px (244
-    // with no gaps), the live column 364 and the middle its least, 400.
+    // playlists are at their least, 242 px (alpha.28 UI P3: 218 px of content beside the divider's 24), the live column
+    // 380 and the middle its least, 400 (column-budget.test.ts's 1024 row).
     await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
       'aria-valuemax',
-      '220',
+      '242',
     );
     const before = await layout(win);
     expect(before.length).toBeGreaterThan(5);
@@ -703,11 +703,11 @@ test('the line in Simple Mode, in CI’s window: in its status bar in place of t
     await expect(slot).toBeVisible();
     await expect(slot).toHaveAttribute('role', 'status');
     await expect(win.getByTestId('app-info')).toBeVisible();
-    // The viewport is set: its column constraint must have committed before the unchanged baseline (220 px at
-    // 1024: UI1's two 20 px splitter gaps, as in Pro Mode above).
+    // The viewport is set: its column constraint must have committed before the unchanged baseline (242 px at
+    // 1024: the playlists' least since alpha.28 UI P3, as in Pro Mode above).
     await expect(
       simple.getByRole('separator', { name: 'Resize the playlists', exact: true }),
-    ).toHaveAttribute('aria-valuemax', '220');
+    ).toHaveAttribute('aria-valuemax', '242');
     const before = await layout(win);
     await attachLayoutNumbers('simple-layout-baseline-captured');
     expect(before.length).toBeGreaterThan(3);

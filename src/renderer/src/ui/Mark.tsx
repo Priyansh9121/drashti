@@ -1,12 +1,13 @@
 import { useId } from 'react';
+import { GUJARATI_NAME } from '../../../shared/appearance/wordmark-name';
 import { cx } from './cx';
 
 /*
  * Drashti's mark, the lamp (Session 26g): the flame on its tile, drawn from build/icon.svg, the one
- * source every icon is made from (src/main/mark.test.ts keeps these the same). Beside the name in the
- * header, Simple Mode and the phone pages, in the logo's own colours; lit once on the first start, on a
- * tile in the appearance's colours (Sessions 39–40); and unlit, with one wisp of smoke on arrival, in
- * empty places. Decoration only: hidden from screen readers.
+ * source every icon is made from (src/main/mark.test.ts keeps these the same). Beside the name on the
+ * phone pages and the lock screens, in the logo's own colours; lit once on the first start, on a tile in the
+ * appearance's colours (Sessions 39–40). The top bars and the empty places have none since 11 Dec 2026 (the
+ * owner, of the diya there: "Both of those"). Decoration only: hidden from screen readers.
  */
 
 /** The drawing's parts, as in build/icon.svg (the tile's rect is drawn as a rect). */
@@ -90,12 +91,25 @@ export function Mark({ size = 24, className }: { size?: number; className?: stri
   );
 }
 
-/** The name with the mark beside it, as headers show it. */
-export function WordMark({ children = 'Drashti', size = 24 }: { children?: string; size?: number }) {
+/**
+ * Drashti's name in Gujarati, દૃષ્ટિ, beside the heading's "Drashti" in the operator window's top bar (alpha.28,
+ * Signature 3), behind a thin rule: in the brand's maroon and gold where they read on the appearance's top bar
+ * (wordmark.ts, --wordmark and --wordmark-rule), else the top bar's own colours. It repeats the name, so it is
+ * decoration: outside the heading, which still reads "Drashti", and hidden from screen readers. `className` holds
+ * where it gives way (top-bar.ts).
+ */
+export function GujaratiName({ className }: { className?: string }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <Mark size={size} />
-      <span>{children}</span>
+    <span
+      aria-hidden="true"
+      lang="gu"
+      className={cx(
+        'shrink-0 border-l border-(--wordmark-rule) pl-2.5 text-sm leading-5 font-normal text-(--wordmark)',
+        className,
+      )}
+      data-wordmark=""
+    >
+      {GUJARATI_NAME}
     </span>
   );
 }
@@ -130,40 +144,6 @@ export function LitLamp({ size = 96, className }: { size?: number; className?: s
         strokeWidth={30}
         paintOrder="stroke"
       />
-    </svg>
-  );
-}
-
-/**
- * The unlit lamp of an empty place: the bowl and its wick, and one wisp of smoke as it arrives (`wisp`:
- * it is arriving; a place there since the window opened has no smoke).
- */
-export function UnlitLamp({
-  size = 64,
-  className,
-  wisp = true,
-}: {
-  size?: number;
-  className?: string;
-  wisp?: boolean;
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="240 470 544 410"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={22}
-      strokeLinejoin="round"
-      strokeLinecap="round"
-      className={cx('text-faint', className)}
-      data-testid="unlit-lamp"
-    >
-      <path d={MARK.bowl} />
-      <path d="M512 690V626" />
-      {wisp && <path className="lamp-wisp" d="M512 600c-22-24 22-40 0-70" strokeWidth={14} opacity={0.6} />}
     </svg>
   );
 }

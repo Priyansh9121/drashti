@@ -64,5 +64,11 @@ describe('who may reach the network server', () => {
     expect(originAllowed('http://attacker.example', '192.168.1.20:8740')).toBe(false);
     expect(originAllowed('https://192.168.1.20:8740', '192.168.1.20:8740')).toBe(false);
     expect(originAllowed('null', '192.168.1.20:8740')).toBe(false);
+    // The secure address (alpha.28): its pages' origin is https://, and a plain page's is not let in there.
+    expect(originAllowed('https://192.168.1.20:8741', '192.168.1.20:8741', 'https')).toBe(true);
+    expect(originAllowed('http://192.168.1.20:8741', '192.168.1.20:8741', 'https')).toBe(false);
+    expect(hostAllowed('192.168.1.20:8741', 8741, new Set(['192.168.1.20']), 'https')).toBe(true);
+    expect(hostAllowed('192.168.1.20', 443, new Set(['192.168.1.20']), 'https')).toBe(true);
+    expect(hostAllowed('192.168.1.20', 443, new Set(['192.168.1.20']))).toBe(false);
   });
 });

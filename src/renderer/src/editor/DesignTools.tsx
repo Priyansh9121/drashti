@@ -92,7 +92,7 @@ export function DesignTools() {
                 data-testid="design-gradient-from"
                 value={cutText(backdrop.from, 7)}
                 onChange={(e) => gradient({ from: e.target.value })}
-                className="h-7 w-7 rounded border border-field bg-panel"
+                className="h-7 w-7 rounded-sm border border-field bg-panel"
               />
               <input
                 type="color"
@@ -100,7 +100,7 @@ export function DesignTools() {
                 data-testid="design-gradient-to"
                 value={cutText(backdrop.to, 7)}
                 onChange={(e) => gradient({ to: e.target.value })}
-                className="h-7 w-7 rounded border border-field bg-panel"
+                className="h-7 w-7 rounded-sm border border-field bg-panel"
               />
               <NumberInput
                 aria-label="Gradient angle"

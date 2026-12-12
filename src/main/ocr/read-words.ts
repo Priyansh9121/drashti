@@ -82,7 +82,7 @@ export class ReadWords {
   /** Read the chosen pictures, or the chosen PDF's pages `fromPage` to `toPage` (from 1). */
   async read(fromPage: unknown, toPage: unknown): Promise<ReadWordsResult> {
     const chosen = this.chosen;
-    if (!chosen) return { ok: false, message: 'Choose the pages to read first: Read Words from a Page….' };
+    if (!chosen) return { ok: false, message: 'Choose the pages to read first: Read Words from a Page…' };
     if (this.running) return { ok: false, message: BUSY };
     const stop = new AbortController();
     this.running = stop;

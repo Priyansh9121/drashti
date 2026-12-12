@@ -66,9 +66,10 @@ const fixedLiveRects = (win: Page) =>
 
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
-    { width: 1024, height: 645, resetWidth: 364, liveMax: 364 },
+    { width: 1024, height: 645, resetWidth: 380, liveMax: 380 },
     { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
-    { width: 1440, height: 820, resetWidth: 380, liveMax: 620 },
+    // P3b: the live column's default is 420 from 1400 px wide (Layout.tsx).
+    { width: 1440, height: 820, resetWidth: 420, liveMax: 620 },
   ]) {
     for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
       test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected`, async () => {
@@ -85,7 +86,7 @@ for (const mode of ['pro', 'simple'] as const) {
         // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
         const soft = expect.configure({ soft: true });
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-        // UI1's two 20 px splitter spaces (Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 364.
+        // Two 1 px dividers (alpha.28 UI, Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 380.
         await expect(splitter).toHaveAttribute('aria-valuemax', String(size.liveMax));
         for (const [key, columnWidth] of [
           ['Enter', size.resetWidth],
@@ -112,7 +113,7 @@ for (const mode of ['pro', 'simple'] as const) {
                 return {
                   rightWidth: boxes[2]?.width,
                   columnMinima: [
-                    (boxes[0]?.width ?? 0) >= 219.5,
+                    (boxes[0]?.width ?? 0) >= 241.5,
                     (boxes[1]?.width ?? 0) >= 399.5,
                     (boxes[2]?.width ?? 0) >= 299.5,
                   ],
@@ -127,7 +128,8 @@ for (const mode of ['pro', 'simple'] as const) {
                     ];
                   }),
                   fillsViewport:
-                    Math.abs(boxes.reduce((sum, box) => sum + box.width, 0) + 40 - innerWidth) <= 1,
+                    // Two column dividers of 1 px each (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
+                    Math.abs(boxes.reduce((sum, box) => sum + box.width, 0) + 2 - innerWidth) <= 1,
                   noSidewaysScroll: columns.every((el) => el.scrollWidth <= el.clientWidth + 1),
                 };
               }),
@@ -135,9 +137,10 @@ for (const mode of ['pro', 'simple'] as const) {
             .toEqual({
               rightWidth: columnWidth,
               columnMinima: [true, true, true],
+              // Each divider: a 25 px grab area, 24 px over the column before it, 1 px of its own (ui/splitter-targets.css).
               targets: [
-                [24, 4, 20],
-                [24, 4, 20],
+                [25, 24, 1],
+                [25, 24, 1],
               ],
               fillsViewport: true,
               noSidewaysScroll: true,
@@ -167,7 +170,11 @@ for (const mode of ['pro', 'simple'] as const) {
                 'A lower third shows a name, a title or a place across the bottom of the picture.',
                 { exact: true },
               );
-              const heading = await lowerThirds.getByRole('heading', { name: 'Lower Thirds' }).boundingBox();
+              // The panel's own heading by its exact name: the empty state's title is a heading too ("No lower
+              // thirds yet", ui/States.tsx EmptyState), which a name matched as a part would also find.
+              const heading = await lowerThirds
+                .getByRole('heading', { name: 'Lower Thirds', exact: true })
+                .boundingBox();
               const explanation = await note.boundingBox();
               expect.soft(heading).not.toBeNull();
               expect.soft(explanation).not.toBeNull();
@@ -392,8 +399,8 @@ const proBar = (first: string, lit: string[], wallpaper: string, blackout: strin
     if (lit.includes(layer)) return `Clear ${layer} (on screen) ${key}`;
     return `Clear ${layer}`;
   }),
-  // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12); the practice never takes the box off.
-  'Put Picture in Picture',
+  // Pro Mode's since alpha.27 (the owner's review of 8 Dec, item 12); Picture in Picture left the bar in alpha.28
+  // (P7: the top bar's alone, opening its own window).
   'Lower Thirds',
   'What is this? Show controls',
   wallpaper,
@@ -418,7 +425,8 @@ test('Start here at 1024 × 645 and 1024 × 768 in an empty library: centred or 
   for (const size of [CI_WINDOW, { width: 1024, height: 768 }]) {
     const where = `${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
-    await expect.poll(() => placeNow(win, 'start-here'), { message: `Start here at ${where}` }).toEqual([]);
+    // Since the alpha.28 UI pass (P8) the steps stand in Today, the place that scrolls in the middle.
+    await expect.poll(() => placeNow(win, 'today'), { message: `Start here at ${where}` }).toEqual([]);
     await expectClickable(startHere.getByRole('button'), `Start here’s buttons at ${where}`);
     await expect
       .poll(async () => (await barNow(win, 'layer-bar')).problems, { message: `the layer bar at ${where}` })

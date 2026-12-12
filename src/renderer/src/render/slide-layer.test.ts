@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { morphLayers, morphMove } from '../../../shared/deck-morph';
+import type { ShapeElement } from '../../../shared/model';
 import type { DeckNativeTransition } from '../../../shared/deck-transition';
 import type { SlideLayer } from '../../../shared/engine/state';
 import {
@@ -592,7 +594,8 @@ describe('a deck’s own Push, Cover and Uncover drawn on a screen without a gra
       const native: DeckNativeTransition = { kind: 'slide', deckEffect, durationMs: 700, direction: 'left' };
       const { coming, shadeIn } = paint(native, FULL, 1024 / 1920, 0.4);
       expect(coming.style.transform, deckEffect).toMatch(LAYER);
-      if (deckEffect === 'cover') expect(shadeIn.style.filter).toBe('brightness(0.986)');
+      // No shade on a Cover's moving slide since GA28 (deck-cover-pipelines :144): it was brightness(0.986).
+      if (deckEffect === 'cover') expect(shadeIn.style.filter).toBe('');
       paintWaiting({ in: box(), out: coming, shadeOut: shadeIn });
       expect([coming.style.transform, coming.style.filter, shadeIn.style.filter], deckEffect).toEqual([
         '',
@@ -791,5 +794,114 @@ describe('the stream’s page draws a slide only once its pictures can be drawn 
     });
     expect(firstShowing(a, 60_000)).toEqual({ on: a, off: null, fade: null });
     expect(firstShowing(null, 60_000, true)).toEqual(none);
+  });
+});
+
+describe('a deck’s own Morph on a screen (alpha.28): the going slide above until the quiet middle, then the coming one', () => {
+  /** A slide's box holding its slide (its own colour) and one shape, as the Morph's painter reads it. */
+  const slideBox = (colour: string) => {
+    const shape = { style: { filter: '' }, dataset: {} as Record<string, string | undefined>, children: [] };
+    const slide = {
+      style: { filter: '', backgroundColor: colour },
+      dataset: { slide: 's' } as Record<string, string | undefined>,
+      children: [shape],
+    };
+    const view = {
+      style: { opacity: '', transform: '', clipPath: '', maskImage: '', filter: '', zIndex: '' },
+      querySelector: () => slide,
+      querySelectorAll: (selector: string) =>
+        [slide, shape].filter(
+          (p) => p.dataset[selector === '[data-morph-filter]' ? 'morphFilter' : 'morphColour'] !== undefined,
+        ),
+    } as unknown as HTMLDivElement;
+    return { view, slide, shape };
+  };
+  const share = (v: number) => `opacity(${String(Math.round(v * 10000) / 10000)})`;
+  const native: DeckNativeTransition = {
+    kind: 'dissolve',
+    deckEffect: 'morph',
+    durationMs: 750,
+    morph: 'object',
+  };
+
+  it('both slides whole where they stand; the going one above, its shapes fading, then the coming one; nothing left once over', () => {
+    const going = slideBox('rgb(10, 20, 30)');
+    const coming = slideBox('rgb(200, 100, 50)');
+    const els = layersOf(coming.view, going.view);
+    paintLayers(els, deckPaint(native), 0.1);
+    expect([coming.view.style.opacity, going.view.style.opacity, coming.view.style.transform]).toEqual([
+      '1',
+      '1',
+      '',
+    ]);
+    expect([going.view.style.zIndex, going.shape.style.filter, coming.shape.style.filter]).toEqual([
+      '1',
+      share(morphLayers(0.1).shapes),
+      'opacity(0)',
+    ]);
+    paintLayers(els, deckPaint(native), 0.6);
+    expect([going.view.style.zIndex, going.shape.style.filter, coming.shape.style.filter]).toEqual([
+      '',
+      'opacity(0)',
+      share(morphLayers(0.6).shapes),
+    ]);
+    paintLayers(els, { ...deckPaint(native), kind: null, native: undefined }, 0);
+    expect([
+      going.view.style.zIndex,
+      going.shape.style.filter,
+      coming.shape.style.filter,
+      going.slide.style.backgroundColor,
+      coming.slide.style.backgroundColor,
+    ]).toEqual(['', '', '', 'rgb(10, 20, 30)', 'rgb(200, 100, 50)']);
+  });
+
+  it('a pair’s two copies move on the layer above both slides, its shapes hidden on both; nothing left once over', () => {
+    const going = slideBox('rgb(10, 20, 30)');
+    const coming = slideBox('rgb(200, 100, 50)');
+    going.shape.dataset['element'] = 'a';
+    coming.shape.dataset['element'] = 'A';
+    const copy = () => ({ style: { translate: '', rotate: '', scale: '', filter: '' }, dataset: {} });
+    const goingCopy = copy();
+    const comingCopy = copy();
+    const pairs = {
+      querySelector: (selector: string) =>
+        selector.includes('a~morph-from') ? goingCopy : selector.includes('A~morph-to') ? comingCopy : null,
+    } as unknown as HTMLDivElement;
+    const rect = (id: string, x: number, rotation: number): ShapeElement => ({
+      id,
+      kind: 'shape',
+      frame: { x, y: 100, width: 200, height: 100 },
+      rotation,
+      fill: '#ff0000',
+      cornerRadius: 0,
+      opacity: 1,
+    });
+    const els = { ...layersOf(coming.view, going.view), pairs };
+    const how = { ...deckPaint(native), morphPairs: [{ from: rect('a', 100, 0), to: rect('A', 900, 30) }] };
+    paintLayers(els, how, 0.5);
+    expect([going.shape.style.filter, coming.shape.style.filter]).toEqual(['opacity(0)', 'opacity(0)']);
+    // Paired shapes move on PowerPoint's own curve (run 8's movie).
+    const t = morphMove(0.5);
+    expect(comingCopy.style.filter).toBe(`opacity(${String(Math.round(t * 10000) / 10000)})`);
+    expect(goingCopy.style.rotate).toBe(`${String(30 * t)}deg`);
+    paintLayers(els, { ...deckPaint(native), kind: null, native: undefined }, 0);
+    expect([goingCopy.style.translate, comingCopy.style.filter, going.shape.style.filter]).toEqual([
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  it('under a transition of Drashti’s own over it, a dissolve: no part of either slide painted', () => {
+    const going = slideBox('rgb(10, 20, 30)');
+    const coming = slideBox('rgb(200, 100, 50)');
+    const over: DeckNativeTransition = { ...native, over: { kind: 'dissolve', durationMs: 750 } };
+    paintLayers(layersOf(coming.view, going.view), deckPaint(over), 0.1);
+    expect([going.view.style.zIndex, going.shape.style.filter, coming.shape.style.filter]).toEqual([
+      '',
+      '',
+      '',
+    ]);
+    expect(Number(coming.view.style.opacity)).toBeLessThan(1);
   });
 });

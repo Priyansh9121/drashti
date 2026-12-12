@@ -118,6 +118,7 @@ describe('Simple Mode locks', () => {
       'showPip',
       'swapPip',
       'placePip',
+      'setPipLayout',
       'showInput',
       // LIVE's one press for the chosen video input (Session 55), as showInput.
       'toggleInput',
@@ -875,7 +876,7 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
 
   it('each tool’s operate requests are Pro Mode’s until it is chosen: locked, never one of Simple Mode’s own offers', () => {
     expect(Object.keys(SIMPLE_FEATURE_CHANNELS).sort()).toEqual([...ALL].sort());
-    expect(SIMPLE_FEATURE_CHANNELS['picture-in-picture']).toEqual([IPC.pip.savePlace]);
+    expect(SIMPLE_FEATURE_CHANNELS['picture-in-picture']).toEqual([IPC.pip.savePlace, IPC.pip.chooseLayout]);
     expect(SIMPLE_FEATURE_CHANNELS['video-inputs']).toEqual([IPC.videoInputs.choose]);
     expect(SIMPLE_FEATURE_CHANNELS.timers).toEqual([IPC.timers.startCountdown]);
     // Messages, Lower Thirds and the Stage screen's message and timers run through engine commands Simple Mode never
@@ -898,7 +899,7 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
   it('with none chosen (the default), Simple Mode refuses every one of them, as before', () => {
     for (const channels of Object.values(SIMPLE_FEATURE_CHANNELS))
       for (const channel of channels) expect(runs([], channel), channel).toBe(false);
-    for (const type of ['showPip', 'swapPip', 'placePip', 'toggleInput'] as const)
+    for (const type of ['showPip', 'swapPip', 'placePip', 'setPipLayout', 'toggleInput'] as const)
       expect(simpleModeRefuses({ type } as EngineCommand, null), type).toBe(true);
     expect(simpleModeRefuses({ type: 'showPip' } as EngineCommand, null, [])).toBe(true);
   });
@@ -966,13 +967,18 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
   });
 
   it('the engine lets the window run a chosen tool’s commands in Simple Mode: Picture in Picture’s box, the video input’s one press; never the rest of Pro Mode’s', () => {
-    expect(SIMPLE_FEATURE_COMMANDS['picture-in-picture']).toEqual(['showPip', 'swapPip', 'placePip']);
+    expect(SIMPLE_FEATURE_COMMANDS['picture-in-picture']).toEqual([
+      'showPip',
+      'swapPip',
+      'placePip',
+      'setPipLayout',
+    ]);
     expect(SIMPLE_FEATURE_COMMANDS['video-inputs']).toEqual(['toggleInput']);
     for (const f of ALL)
       if (f !== 'picture-in-picture' && f !== 'video-inputs')
         expect(SIMPLE_FEATURE_COMMANDS[f], f).toEqual([]);
     const pip = ['picture-in-picture'] as const;
-    for (const type of ['showPip', 'swapPip', 'placePip'] as const) {
+    for (const type of ['showPip', 'swapPip', 'placePip', 'setPipLayout'] as const) {
       expect(simpleModeRefuses({ type } as EngineCommand, null, pip), type).toBe(false);
       expect(simpleModeRefuses({ type } as EngineCommand, null, ['video-inputs']), type).toBe(true);
     }

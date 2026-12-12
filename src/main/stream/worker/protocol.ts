@@ -31,6 +31,8 @@ export type ToStreamWorker =
   | { type: 'live'; url: string; key: string; more?: { id: string; url: string; key: string }[] }
   /** End (endtail27): the places on air take what was encoded before End, then go; `id` comes back in `drained`. */
   | { type: 'endLive'; id?: number }
+  /** End's drain cut now (the operator's Stop waiting, the owner's ruling of 10 Dec 2026): its places are let go. */
+  | { type: 'stopWaiting' }
   /**
    * Record into this file (a new one each time). Keep this much of the disk free. A part holds at most
    * `partBytes` (3.5 GB unless a test says less), then the recording goes on in the next (Session 31).
@@ -112,8 +114,11 @@ export type FromStreamWorker =
  * second for the worker's answer. Twice the worst backlog measured at End on CI's two-core Windows, rounded up to the
  * second, and at least 10 s: 15,622 ms the worst of three (run 47205481095; 12,735 and 10,271 the others), so 32 s
  * (the lead's ruling of 4 Dec 2026, 09:06). A drain that reaches the End mark is over at once, never waits it out.
+ * 30 s since the owner's ruling of 10 Dec 2026 ("End stream on a slow computer waits up to 30 s for the recording to
+ * finish draining"), which this bound now holds whole: the places taking what was encoded before End, and then sending
+ * it, until their FFmpeg exits. Still near twice that worst backlog.
  */
-export const DRAIN_MS = 32_000;
+export const DRAIN_MS = 30_000;
 
 /** What the stream's page sends on the encoder's port. */
 export type FromProgram =

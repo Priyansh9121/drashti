@@ -91,7 +91,59 @@ export interface NetworkStatus {
   addFiles?: AddFilesView;
   /** The pairing dialog's "Chat" QR while it is shown (alpha.23, shared/chat.ts), or null. */
   chatInvite?: ChatInvite | null;
+  /** The secure address for Remote and Stage phones (alpha.28); left out where Drashti has none to offer. */
+  secure?: SecureAddressView;
+  /** Where this computer is on the network now (alpha.28, the owner's 11 Dec "says unreachable"). */
+  here?: NetworkHere;
 }
+
+/**
+ * Where this computer is on the network now, as Phones says it (alpha.28): it follows a move while Phones listens
+ * (the home Wi-Fi to a phone's hotspot, say), so the codes on show and the secure address follow too.
+ */
+export interface NetworkHere {
+  /** Its first address on its network now (IPv4), or null when it is on none. */
+  address: string | null;
+  /** It moved to another network a short while ago: phones paired at its old address scan the new code. */
+  moved: boolean;
+  /** Its address is one an iPhone's Personal Hotspot gives (172.20.10.x): phones must join that same hotspot. */
+  hotspot: boolean;
+}
+
+/** What a phone's page says when it cannot reach Drashti at all (alpha.28, the owner's 11 Dec "says unreachable"). */
+export const PHONE_UNREACHABLE =
+  'Drashti cannot be reached. Join the same Wi-Fi as the computer, then scan its new code.';
+
+/**
+ * The secure address (alpha.28, src/main/network/phone-tls.ts): HTTPS and WSS on the port after Drashti's own, with a
+ * certificate from Drashti's own authority, which each phone trusts once.
+ *  - waiting: no certificate yet (made when a Remote or Stage device is first paired);
+ *  - starting: opening; on: listening; failed: it could not listen (the port taken);
+ *  - unavailable: no secure storage for the authority's key here, so Remote and Stage pair on the plain address.
+ */
+export interface SecureAddressView {
+  state: 'waiting' | 'starting' | 'on' | 'failed' | 'unavailable';
+  port: number;
+  /** https://address:port while on, else null. */
+  address: string | null;
+  /** The trust guide on the plain address (http://address:port/secure) while on, else null. */
+  trustUrl: string | null;
+  /** The authority's name as a phone lists it ("Drashti phones 9C74"), while on. */
+  authority: string | null;
+  /** The first half of its SHA-256 fingerprint, as a phone shows it ("3F 9A …"), while on. */
+  fingerprint: string | null;
+  message: string | null;
+}
+
+/** The secure address's port: the one after Drashti's (the one before, at the last port there is). */
+export const securePortFor = (port: number): number => (port < MAX_NETWORK_PORT ? port + 1 : port - 1);
+
+/** The secure address did not open (or did not answer): what Phones says. */
+export const SECURE_COULD_NOT =
+  'Drashti could not open its secure address for phones. The plain address still works.';
+
+/** How long a Remote or Stage pairing waits for the secure address to open before it pairs on the plain one. */
+export const SECURE_WAIT_MS = 5000;
 
 export type NetworkResult = { ok: true; status: NetworkStatus } | { ok: false; message: string };
 

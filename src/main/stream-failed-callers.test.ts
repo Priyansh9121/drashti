@@ -9,6 +9,7 @@ const streamDir = join(__dirname, '../renderer/src/stream');
 const CALLERS: { file: string; request: string; words: (keyof typeof STREAM_FAILED)[] }[] = [
   { file: 'StreamControls.tsx', request: 'window.drashti.stream.goLive(', words: ['goLive'] },
   { file: 'StreamControls.tsx', request: 'window.drashti.stream.end(', words: ['end'] },
+  { file: 'StreamControls.tsx', request: 'window.drashti.stream.stopWaiting(', words: ['stopWaiting'] },
   { file: 'LayoutSwitch.tsx', request: 'window.drashti.stream.setLayout(', words: ['layout'] },
   { file: '../screens/ScreenCards.tsx', request: 'window.drashti.stream.setInputs(', words: ['inputs'] },
   {
@@ -107,7 +108,8 @@ describe('every stream button hands on its own words (O29)', () => {
       'RecordButton.tsx',
     ];
     const counted = files.map((f) => (source(f).match(/\b(streamAction|recordAction)\(/g) ?? []).length);
-    // RecordButton: recordAction's definition, the streamAction call inside it, and its five calls (each listed above).
-    expect(counted).toEqual([2, 1, 1, 5, 7]);
+    // StreamControls: Go live, End the stream and Stop waiting (the owner, 10 Dec 2026). RecordButton: recordAction's
+    // definition, the streamAction call inside it, and its five calls (each listed above).
+    expect(counted).toEqual([3, 1, 1, 5, 7]);
   });
 });

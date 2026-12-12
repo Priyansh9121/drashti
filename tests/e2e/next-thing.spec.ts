@@ -9,6 +9,9 @@ import { helpOn } from './help';
  * with its key, Back beside it, and no picture of what comes next; Clear all is a strong secondary
  * in its old place with its old key, and Put it back takes that place. Next and Back by mouse do
  * exactly what their keys do, at once. Placeholder content only.
+ *
+ * alpha.28 UI P5 (Direction A): Next shows Space, the key the operators press for it (→ does the same), 1.8 times as
+ * wide as Back.
  */
 
 const live = (win: Page) =>
@@ -35,7 +38,7 @@ test('in a show, Next under LIVE is the one primary, with its key; Back beside i
   const back = win.getByTestId('show-back');
   await expect(next).toBeVisible();
   await expect(next).toContainText('Next');
-  await expect(next.locator('kbd')).toHaveText('→');
+  await expect(next.locator('kbd')).toHaveText('Space');
   await expect(back.locator('kbd')).toHaveText('←');
   // Under LIVE, Back on the left.
   const [nextBox, backBox, liveBox] = await Promise.all([
@@ -45,15 +48,21 @@ test('in a show, Next under LIVE is the one primary, with its key; Back beside i
   ]);
   expect(nextBox && liveBox && nextBox.y > liveBox.y + liveBox.height - 1).toBe(true);
   expect(backBox && nextBox && backBox.x < nextBox.x).toBe(true);
+  expect(backBox && nextBox && Math.abs(nextBox.width - 1.8 * backBox.width)).toBeLessThanOrEqual(0.5);
   // A presentation is shown, nothing live yet: Next starts it, and is the one primary.
   await expect(back).toBeDisabled();
-  expect(await primaries(win)).toEqual(['Next→']);
+  expect(await primaries(win)).toEqual(['NextSpace']);
   await expect(win.getByTestId('next-preview')).toHaveCount(0);
 
   // Next and Back by mouse do what the keys do.
   await next.click();
   await expect.poll(() => live(win)).toMatchObject({ slide: 0 });
   const presentation = (await live(win)).presentation;
+  // Space does what Next does (its key on the button).
+  await win.keyboard.press('Space');
+  await expect.poll(() => live(win)).toEqual({ presentation, slide: 1 });
+  await win.keyboard.press('ArrowLeft');
+  await expect.poll(() => live(win)).toEqual({ presentation, slide: 0 });
   await next.click();
   await expect.poll(() => live(win)).toEqual({ presentation, slide: 1 });
   await back.click();
@@ -62,7 +71,7 @@ test('in a show, Next under LIVE is the one primary, with its key; Back beside i
   await expect.poll(() => live(win)).toEqual({ presentation, slide: 1 });
   await win.keyboard.press('ArrowLeft');
   await expect.poll(() => live(win)).toEqual({ presentation, slide: 0 });
-  expect(await primaries(win)).toEqual(['Next→']);
+  expect(await primaries(win)).toEqual(['NextSpace']);
   await expectNoSeriousA11yIssues(win, 'the window in a show');
 
   // Clear all: a strong secondary, where it was, with its key; Put it back takes its place.
@@ -94,7 +103,7 @@ test('at the end of the show Next stays the primary and does what → does there
   await expect.poll(() => live(win)).toMatchObject({ slide: last });
   // Never redrawn as slides change (Session 26g: a computer without a graphics chip), Next stays lit.
   await expect(win.getByTestId('show-next')).toBeEnabled();
-  expect(await primaries(win)).toEqual(['Next→']);
+  expect(await primaries(win)).toEqual(['NextSpace']);
   await win.getByTestId('show-next').click();
   await win.keyboard.press('ArrowRight');
   await expect.poll(() => live(win)).toMatchObject({ slide: last });

@@ -173,7 +173,7 @@ function KirtanBundleForm() {
           aria-label="Kirtans to share"
         >
           {shown.map((p) => (
-            <div key={p.id} className="flex min-w-0 flex-col gap-0.5 rounded px-1 py-1.5">
+            <div key={p.id} className="flex min-w-0 flex-col gap-0.5 rounded-sm px-1 py-1.5">
               <Checkbox
                 label={<span className="break-words">{p.name}</span>}
                 checked={selected.has(p.id)}

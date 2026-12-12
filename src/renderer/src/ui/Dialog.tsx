@@ -10,6 +10,7 @@ import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { X } from './icons';
 import { useArrival, useLeaving } from './motion';
 import { focusQuietly } from './quiet-focus';
+import './layout-dialogs.css';
 
 /*
  * Dialogs. While one is open the keyboard stays inside it (Tab wraps round),
@@ -269,8 +270,11 @@ export function Dialog({
   footer?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
-  /** Its body is text only and may scroll: it takes the focus, so the keyboard can scroll it. */
-  bodyFocusable?: boolean;
+  /**
+   * Its body is text only and may scroll: it takes the focus, so the keyboard can scroll it. 'first': it is the first
+   * focus as the dialog opens (the Keys sheet, a28-review-ui #7: a Space there scrolls, never flips a switch or closes).
+   */
+  bodyFocusable?: boolean | 'first';
   /**
    * The id of the text that explains it, said with its title as it opens (alert dialogs; changing a video input,
    * Session 53).
@@ -291,7 +295,8 @@ export function Dialog({
   const panel = useRef<HTMLDivElement>(null);
   useFocusTrap(panel, onClose, onTop);
   const right = placement === 'right';
-  // It arrives (the dim fades, the dialog rises 8 px or a sheet slides 16 px) and leaves as quickly.
+  // It arrives (the dim fades, the dialog rises 4 px, 6 in Lively, or a sheet slides 8 px, 12 in Lively:
+  // ui/transient-motion.css) and leaves more quickly.
   const backdrop = useLeaving<HTMLDivElement>(right ? 'sheet' : 'dialog');
   const scrim = useArrival('scrim');
   const arriving = useArrival(right ? 'sheet' : 'dialog');
@@ -316,18 +321,21 @@ export function Dialog({
         data-testid={testId}
         className={cx(
           'flex flex-col border-line-strong bg-panel text-fg shadow-overlay focus:outline-none',
-          right ? 'h-full border-l' : 'max-h-full rounded-xl border',
+          // The thread it arrives with (layout-dialogs.css) keeps clear of its corners; Rekha's, a hair, runs along
+          // the rule under the title.
+          right ? 'h-full border-l' : 'max-h-full rounded-xl border [--thread-inset:var(--radius-xl)]',
+          'rekha:[--thread-size:calc(var(--thread)/2)] rekha:[--thread-inset:0px] rekha:[--thread-start:auto] rekha:[--thread-end:calc(var(--thread-size)*-1)]',
           widths[size],
           className,
         )}
       >
         <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col">
-          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3">
+          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative rekha:border-line-strong">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
                   lines, so it can always be read whole (alpha.21's fit pass: cut with "…", it could not be read at
                   all). */}
-              <h2 id={titleId} className="text-lg leading-snug font-bold break-words">
+              <h2 id={titleId} className="font-display text-lg leading-snug font-bold break-words">
                 {title}
               </h2>
               {subtitle && <div className="mt-0.5 text-xs text-muted">{subtitle}</div>}
@@ -343,8 +351,15 @@ export function Dialog({
             )}
           </header>
           <div
-            className={cx('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}
-            {...(bodyFocusable ? { tabIndex: 0, role: 'region', 'aria-labelledby': titleId } : {})}
+            className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
+            {...(bodyFocusable
+              ? {
+                  tabIndex: 0,
+                  role: 'region',
+                  'aria-labelledby': titleId,
+                  'data-autofocus': bodyFocusable === 'first' ? '' : undefined,
+                }
+              : {})}
           >
             {children}
           </div>

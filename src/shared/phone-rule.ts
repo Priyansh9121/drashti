@@ -51,6 +51,9 @@ export const REMOTE_PHONE_OPS = {
   hall: 'both',
   preview: 'both',
   'media.picture': 'both',
+  // The video on the screens, played from its own file while it is up (alpha.28, a28-phone-4k; the owner: "the video if
+  // 4k should show in 4k in phone"): what is live, never a video chosen, played, put up or changed (QA23-PHONE-1).
+  'media.live': 'both',
   // The chat (s59-a22-chat) and the Sabha flow (s59-a22-flow), in both modes (the owner: "in simple mode only show the
   // flow, whats running in live, and chat"): reading and writing the chat, reading the flow and its pages.
   chat: 'both',
@@ -320,6 +323,7 @@ export const REMOTE_PHONE_COMMANDS = {
   hidePip: 'never',
   swapPip: 'never',
   placePip: 'never',
+  setPipLayout: 'never',
 } as const satisfies Record<EngineCommandType, 'deck' | 'never'>;
 
 type NeverCommand = {
@@ -384,6 +388,7 @@ export const NEVER_COMMAND_WORDS: Readonly<Record<NeverCommand, PhoneWords>> = {
   hidePip: 'computer',
   swapPip: 'computer',
   placePip: 'computer',
+  setPipLayout: 'computer',
 };
 
 const isNeverOp = (op: DeviceOp): op is NeverOp => REMOTE_PHONE_OPS[op] === 'never';

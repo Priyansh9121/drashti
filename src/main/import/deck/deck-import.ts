@@ -14,7 +14,7 @@ import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
 import { fileNameOf, isNetworkPath, mayLookAt, pathFromReference, shareOf } from '../media-resolver';
 import { realPlaceAsync } from '../../media/contained';
-import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
+import type { BakedDeck, BakeFailure } from './bake';
 import { MAX_OFFSET_MS } from './cut';
 import { type Baker, movieChoice } from './plan';
 import { type PptxMedia, stepOfGroup } from './pptx-deck';
@@ -155,25 +155,6 @@ class MediaRefs {
   }
 }
 
-/** Keynote's own word on a slide's media (its loop, its volume), matched by kind and the nearest place. */
-function keynoteFor(media: PptxMedia, slide: number, told: readonly KeynoteMedia[]): KeynoteMedia | null {
-  const centre = (b: { x: number; y: number; w: number; h: number }) =>
-    [b.x + b.w / 2, b.y + b.h / 2] as const;
-  const [x, y] = centre(media.box);
-  let best: KeynoteMedia | null = null;
-  let bestD = Infinity;
-  for (const k of told) {
-    if (k.slide !== slide || k.kind !== media.kind) continue;
-    const [kx, ky] = k.box ? centre(k.box) : [x, y];
-    const d = Math.hypot(kx - x, ky - y);
-    if (d < bestD) {
-      best = k;
-      bestD = d;
-    }
-  }
-  return best;
-}
-
 /** Every video and sound of the deck's shown slides, taken out of it (or found where it links to). */
 /**
  * Where a deck's linked video or sound is taken from (Session 54, C review): the file it names only when that
@@ -220,7 +201,7 @@ async function takeMedia(
     const deck = slides[index]?.deck;
     if (!deck) continue;
     deck.media.forEach((m, n) => {
-      if (m.part && !wanted.has(m.part))
+      if (m.part && !m.file && !wanted.has(m.part))
         wanted.set(
           m.part,
           fileName({ name: m.name }, m.part, {
@@ -251,11 +232,12 @@ async function takeMedia(
   const media = new Map<string, Taken>();
   for (const index of shown)
     for (const m of slides[index]?.deck?.media ?? []) {
-      const key = m.part ?? m.link ?? '';
+      const key = mediaKey(m);
       if (key === '' || media.has(key)) continue;
-      const path = m.part ? taken.get(m.part) : m.link ? await followLink(m.link, deckDir) : undefined;
+      const path =
+        m.file ?? (m.part ? taken.get(m.part) : m.link ? await followLink(m.link, deckDir) : undefined);
       if (!path) continue;
-      const info = m.part && ffmpeg ? await readInfo(ffmpeg, path).catch(() => null) : null;
+      const info = (m.part || m.file) && ffmpeg ? await readInfo(ffmpeg, path).catch(() => null) : null;
       media.set(key, { path, durationMs: info?.durationMs ?? null });
     }
   const posters = new Map<string, string>();
@@ -267,9 +249,17 @@ async function takeMedia(
   return { media, posters, sounds };
 }
 
-/** The deck's trims as points in the file: `end` is cut from the END (PowerPoint's p14:trim). */
+/** Where a deck's video or sound is found among those taken out: its own file, its part, or its link. */
+const mediaKey = (m: PptxMedia): string => m.file ?? m.part ?? m.link ?? '';
+
+/**
+ * The deck's trims as points in the file: `end` is cut from the END (PowerPoint's p14:trim); a Keynote movie's
+ * `endAtMs` is its end point itself.
+ */
 function clipOf(m: PptxMedia, durationMs: number | null): { startMs: number; endMs: number | null } | null {
   if (!m.trim) return null;
+  if (m.trim.endAtMs !== undefined)
+    return { startMs: m.trim.startMs, endMs: Math.max(m.trim.startMs + 1, m.trim.endAtMs) };
   const endMs =
     m.trim.endMs > 0 && durationMs !== null ? Math.max(m.trim.startMs + 1, durationMs - m.trim.endMs) : null;
   return { startMs: m.trim.startMs, endMs };
@@ -284,7 +274,6 @@ function sourceMedia(
   sourcePath: string,
   start: DeckMedia['start'],
   step: (group: number) => number,
-  keynote: KeynoteMedia | null = null,
 ): DeckMedia {
   const clip = clipOf(m, taken.durationMs);
   const mediaId = refs.ref(
@@ -300,8 +289,8 @@ function sourceMedia(
     box: m.box,
     ...(poster ? { posterId: refs.ref(poster, 'image', `${sourcePath}#${m.poster ?? ''}`) } : {}),
     ...(clip ? { clip } : {}),
-    loop: keynote?.loop ?? m.loop,
-    volume: keynote?.volume ?? m.volume,
+    loop: m.loop,
+    volume: m.volume,
     ...(m.muted ? { muted: true } : {}),
     ...(m.fadeInMs > 0 ? { fadeInMs: m.fadeInMs } : {}),
     ...(m.fadeOutMs > 0 ? { fadeOutMs: m.fadeOutMs } : {}),
@@ -515,13 +504,8 @@ export async function bakedPresentation(
     const cues: ParsedCue[] = [];
     const timeline = (cut?.steps[0]?.fromMs ?? 0) + planned.transitionMs + plan.settleMs;
     for (const m of d?.media ?? []) {
-      const taken = media.get(m.part ?? m.link ?? '');
+      const taken = media.get(mediaKey(m));
       if (!taken) continue;
-      // Keynote's word on a slide's own movie or sound; a sound across slides is its soundtrack, no slide's (its copy's).
-      const told =
-        baked.baker === 'keynote' && m.acrossSlides === null
-          ? keynoteFor(m, planned.index + 1, baked.keynoteMedia)
-          : null;
       // A sound set to play across slides (Session 54): the deck's own, with its slide or at its click, playing on
       // across its slides from the audio layer; one only a click on it starts stays on its slide.
       const isAcross = m.kind === 'audio' && m.acrossSlides !== null;
@@ -538,15 +522,8 @@ export async function bakedPresentation(
         const stepFrom = cut?.steps[step]?.fromMs ?? groupAt;
         start = { step, offsetMs: Math.max(0, Math.round(groupAt - stepFrom + m.start.offsetMs)) };
       }
-      const entry = sourceMedia(
-        m,
-        taken,
-        refs,
-        posters,
-        sourcePath,
-        start,
-        (group) => stepOfGroup(d?.groups ?? [], group),
-        told,
+      const entry = sourceMedia(m, taken, refs, posters, sourcePath, start, (group) =>
+        stepOfGroup(d?.groups ?? [], group),
       );
       if (entry.clip) trimmed++;
       deckMedia.push(entry);
@@ -872,6 +849,47 @@ export function whyPictures(
 }
 
 /** A deck where nothing moves (Session 56): no movie made, its pictures straight away. */
+/**
+ * alpha.28 (the lead, 10 Dec 2026): the slides of a deck Drashti's own reading could not draw (from 1), so the whole
+ * deck came in as its slides' pictures (on a Mac, by Quick Look), never by opening an app.
+ */
+export function ownReadingGapIssue(slides: readonly number[], onlyThose = false): ImportIssue {
+  const list = slideList(slides);
+  const one = slides.length === 1;
+  return {
+    severity: 'warning',
+    code: 'deck-own-reading-gap',
+    // alpha.28 (#9): only those slides came in as their pictures, the others as Drashti's own drawing.
+    message: onlyThose
+      ? `Drashti’s own reading could not draw${list} of this deck, so ${one ? 'it' : 'they'} came in as ${one ? 'its picture' : 'their pictures'}, without ${one ? 'its' : 'their'} animations. Check ${one ? 'that picture looks' : 'those pictures look'} right.`
+      : `Drashti’s own reading could not draw${list || ' every slide'} of this deck, so it came in as its slides’ pictures, without its animations. Check its pictures look right.`,
+    fix: null,
+  };
+}
+
+/**
+ * alpha.28 (#9, the lead, 10 Dec 2026: if Quick Look cannot draw a file, import what own reading can draw and say
+ * plainly which slides it could not): the slides of a deck (from 1) left out, with no picture to stand in for them.
+ */
+export function slidesLeftOutIssue(slides: readonly number[]): ImportIssue {
+  const one = slides.length === 1;
+  return {
+    severity: 'warning',
+    code: 'deck-slides-left-out',
+    message: `Drashti could not draw${slideList(slides)} of this deck, so ${one ? 'it was' : 'they were'} left out. To bring ${one ? 'it' : 'them'} in, save the deck as PDF in PowerPoint or Keynote and import the PDF.`,
+    fix: null,
+  };
+}
+
+/** " slide 4" or " slides 2, 3 and 4" (empty for none). */
+function slideList(slides: readonly number[]): string {
+  return slides.length === 0
+    ? ''
+    : slides.length === 1
+      ? ` slide ${String(slides[0])}`
+      : ` slides ${slides.slice(0, -1).join(', ')} and ${String(slides.at(-1))}`;
+}
+
 export function stillDeckIssue(): ImportIssue {
   return {
     severity: 'info',
@@ -1012,7 +1030,7 @@ export async function addNativeDeckMedia(
     const target = slide.deck;
     const step = (group: number) => stepOfGroup(source.groups, group);
     for (const m of source.media) {
-      const taken = media.get(m.part ?? m.link ?? '');
+      const taken = media.get(mediaKey(m));
       if (!taken) continue;
       const start: DeckMedia['start'] =
         'clicked' in m.start
@@ -1099,11 +1117,11 @@ export async function addDeckMedia(
         m.kind === 'audio' &&
         !('clicked' in m.start) &&
         stepOfGroup(d.groups, m.start.group) === 0 &&
-        media.has(m.part ?? m.link ?? ''),
+        media.has(mediaKey(m)),
     );
     const sound = withSlide.find((m) => m.acrossSlides !== null) ?? withSlide[0];
     for (const m of d.media) {
-      const taken = media.get(m.part ?? m.link ?? '');
+      const taken = media.get(mediaKey(m));
       if (!taken) continue;
       const clip = clipOf(m, taken.durationMs);
       const markers = clip ? { startMs: clip.startMs, endMs: clip.endMs, markers: [] } : undefined;

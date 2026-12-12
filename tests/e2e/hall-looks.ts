@@ -50,6 +50,38 @@ export async function shown(page: Page, root: string): Promise<Seen> {
   return seenOf([rgba[at] ?? 0, rgba[at + 1] ?? 0, rgba[at + 2] ?? 0]);
 }
 
+/**
+ * What a window's scene shows at its middle, in its pixels, read by Main (its readback of the window, capturePage), so a
+ * page the app has loaded again is read too, where Playwright's page crashed for good (alpha.28): 'OTHER' while the
+ * window is down, has no scene, or gives no answer within 2 s. `part` is a part of the window's address.
+ */
+export async function shownByMain(app: ElectronApplication, part: string, root: string): Promise<Seen> {
+  const rgb = await app.evaluate(
+    async ({ BrowserWindow }, { at, scene, ms }) => {
+      // On Main's own turn: its timer is never made inside the call (src/main/e2e-main-evaluate.test.ts).
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const w = BrowserWindow.getAllWindows().find(
+        (b) => !b.isDestroyed() && b.webContents.getURL().includes(at),
+      );
+      if (!w || w.webContents.isCrashed()) return null;
+      const read = async (): Promise<number[] | null> => {
+        const box = (await w.webContents.executeJavaScript(
+          `(() => { const s = document.querySelector(${JSON.stringify(scene)})?.getBoundingClientRect(); return s ? { x: Math.round(s.left + s.width / 2), y: Math.round(s.top + s.height * 0.45) } : null; })()`,
+        )) as { x: number; y: number } | null;
+        if (!box) return null;
+        const b = (await w.webContents.capturePage({ x: box.x, y: box.y, width: 2, height: 2 })).toBitmap();
+        return b.length >= 4 ? [b[2] ?? 0, b[1] ?? 0, b[0] ?? 0] : null;
+      };
+      return Promise.race([
+        read().catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+      ]);
+    },
+    { at: part, scene: `${root} [data-testid="scene"]`, ms: 2000 },
+  );
+  return rgb ? seenOf(rgb) : 'OTHER';
+}
+
 export type Clip = 'h264' | 'h264-moov-at-end' | 'owner';
 
 /**

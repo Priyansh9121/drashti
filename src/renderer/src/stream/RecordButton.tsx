@@ -31,13 +31,23 @@ export function RecordingFolder() {
   );
 }
 
+/**
+ * Below 700 px tall a compact Record is its icon alone (alpha.28, ui29 P4e, the owner's "Compact LIVE block": Simple
+ * Mode's LIVE block), its words said and in its tooltip, as the levels' mutes are (sound/SoundLevels.tsx).
+ */
+const COMPACT_BUTTON = '[@media(max-height:699px)]:w-8 [@media(max-height:699px)]:px-0';
+const COMPACT_WORDS = '[@media(max-height:699px)]:sr-only';
+
 /** The same Record control in Pro and Simple Mode. */
 export function RecordButton({
   size = 'md',
   allowFolderChoice = false,
+  compact = false,
 }: {
   size?: ButtonSize;
   allowFolderChoice?: boolean;
+  /** Its icon alone below 700 px tall (Simple Mode's LIVE block). */
+  compact?: boolean;
 }) {
   const status = useStream((s) => s.status);
   const rec = status?.recording;
@@ -47,6 +57,8 @@ export function RecordButton({
       <Button
         size={size}
         icon={Square}
+        className={compact ? COMPACT_BUTTON : undefined}
+        title={compact ? stopWords(rec.kind) : undefined}
         data-testid="stop-recording"
         onClick={() =>
           recordAction(
@@ -55,7 +67,9 @@ export function RecordButton({
           )
         }
       >
-        {rec.kind === 'sound' ? 'Stop sound recording' : 'Stop video recording'}
+        <Words compact={compact}>
+          {rec.kind === 'sound' ? 'Stop sound recording' : 'Stop video recording'}
+        </Words>
       </Button>
     );
   if (!rec.folder && !allowFolderChoice)
@@ -63,12 +77,14 @@ export function RecordButton({
       <Button
         size={size}
         icon={CircleDot}
+        className={compact ? COMPACT_BUTTON : undefined}
+        title={compact ? 'Record' : undefined}
         data-testid="start-recording"
         onClick={() =>
           useNotice.setState({ text: 'An admin needs to choose a recording folder in Pro Mode.' })
         }
       >
-        Record
+        <Words compact={compact}>Record</Words>
       </Button>
     );
   const entries: MenuEntry[] = [
@@ -104,10 +120,21 @@ export function RecordButton({
       size={size}
       variant="secondary"
       icon={CircleDot}
+      className={compact ? COMPACT_BUTTON : ''}
+      title={compact ? 'Record' : undefined}
       testId="start-recording"
       entries={entries}
     >
-      Record
+      <Words compact={compact}>Record</Words>
     </MenuButton>
   );
+}
+
+function stopWords(kind: 'sound' | 'video'): string {
+  return kind === 'sound' ? 'Stop sound recording' : 'Stop video recording';
+}
+
+/** A compact button's words: said, and shown from 700 px tall. */
+function Words({ compact, children }: { compact: boolean; children: string }) {
+  return compact ? <span className={COMPACT_WORDS}>{children}</span> : <>{children}</>;
 }

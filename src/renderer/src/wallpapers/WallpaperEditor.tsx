@@ -91,7 +91,7 @@ export function WallpaperEditor() {
               className="flex min-w-0 items-center gap-2 rounded-md border border-line px-2 py-1"
             >
               <span className="text-xs text-muted tabular-nums">{i + 1}</span>
-              <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded bg-black">
+              <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm bg-black">
                 {!p.missing && <MediaStill mediaId={p.mediaId} media="image" />}
               </span>
               <span className="min-w-0 flex-1">

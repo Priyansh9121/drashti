@@ -128,4 +128,70 @@ describe('lower thirds in the library', () => {
       look: { ...DEFAULT_LOWER_THIRD_LOOK, style: 'pill' },
     });
   });
+
+  it('keeps a logo beside the look (alpha.28): saved, read, changed, taken off, and gone for good with its lower third', () => {
+    const db = openDatabase(':memory:');
+    const repo = new LowerThirdRepo(db);
+    const logo = { media: 'placeholder-logo' };
+    const id = repo.create({ ...input('Placeholder'), logo });
+    const other = repo.create(input('Placeholder other'));
+    expect(repo.get(id)).toEqual({ id, ...input('Placeholder'), logo });
+    expect(repo.list().find((l) => l.id === id)?.logo).toEqual(logo);
+    expect(repo.get(other)?.logo).toBeUndefined();
+    // Kept in app_meta, never in the look: the look an older Drashti reads is the same as without one.
+    const look = () =>
+      db.prepare<[string], string>('SELECT look FROM lower_thirds WHERE id = ?').pluck().get(id);
+    const lookOfOther = db
+      .prepare<[string], string>('SELECT look FROM lower_thirds WHERE id = ?')
+      .pluck()
+      .get(other);
+    expect(look()).toBe(lookOfOther);
+    expect(look()).not.toContain('logo');
+    // Changed, and kept when an older Drashti changes the lower third's own columns (it knows nothing of the logo).
+    expect(
+      repo.update(id, { ...input('Placeholder'), logo: { media: 'placeholder-logo-2', fit: 'contain' } }),
+    ).toBe(true);
+    expect(repo.get(id)?.logo).toEqual({ media: 'placeholder-logo-2', fit: 'contain' });
+    db.prepare('UPDATE lower_thirds SET lines = ?, look = ? WHERE id = ?').run(
+      JSON.stringify(['Placeholder, changed elsewhere']),
+      JSON.stringify({ ...DEFAULT_LOWER_THIRD_LOOK, align: 'right' }),
+      id,
+    );
+    expect(repo.get(id)).toMatchObject({
+      lines: ['Placeholder, changed elsewhere'],
+      logo: { media: 'placeholder-logo-2', fit: 'contain' },
+    });
+    // Taken off.
+    expect(repo.update(id, input('Placeholder'))).toBe(true);
+    expect(repo.get(id)?.logo).toBeUndefined();
+    const keys = () =>
+      db
+        .prepare<[], string>("SELECT key FROM app_meta WHERE key GLOB 'lower-third.logo.*' ORDER BY key")
+        .pluck()
+        .all();
+    expect(keys()).toEqual([]);
+    // Deleted: Undo brings it back with its logo until the next start, then both go for good.
+    repo.update(id, { ...input('Placeholder'), logo });
+    repo.update(other, { ...input('Placeholder other'), logo: { media: 'placeholder-logo-3' } });
+    repo.remove([id]);
+    repo.restore([id]);
+    expect(repo.get(id)?.logo).toEqual(logo);
+    repo.remove([id]);
+    repo.purge();
+    expect(keys()).toEqual([`lower-third.logo.${other}`]);
+    expect(repo.get(other)?.logo).toEqual({ media: 'placeholder-logo-3' });
+  });
+
+  it('reads a logo it cannot understand as none, and keeps the rest of the lower third', () => {
+    const db = openDatabase(':memory:');
+    const repo = new LowerThirdRepo(db);
+    const id = repo.create(input('Placeholder'));
+    for (const bad of ['{', '{"media":"../outside"}', '{"media":"placeholder","fit":"stretch"}', '7']) {
+      db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run(
+        `lower-third.logo.${id}`,
+        bad,
+      );
+      expect(repo.get(id), bad).toEqual({ id, ...input('Placeholder') });
+    }
+  });
 });

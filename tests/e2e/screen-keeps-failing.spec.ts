@@ -15,7 +15,7 @@ import {
   row,
   SCREENS,
   showPicture,
-  shown,
+  shownByMain,
   soundPlays,
   wallpaperAndPicture,
 } from './hall-looks';
@@ -96,7 +96,7 @@ test('a hall screen whose picture fails each time it draws while a video is up: 
     const [id = ''] = await importAndGetIds(win, [clip]);
     const { item } = await openNewPlaylist(win, 'Placeholder fails as it draws', id);
     await row(win, item).click();
-    await expect.poll(() => shown(hall.page, OUT), { timeout: 30_000 }).toBe('VIDEO');
+    await settledOn(app, screenId, 'VIDEO');
     await expect.poll(() => soundPlays(app), { timeout: 20_000, message: 'its sound plays' }).toBe(true);
 
     const t0 = Date.now();
@@ -157,7 +157,7 @@ test('a hall screen whose picture fails each time it draws with nothing to blame
     const screenId = await screenOf(hall.page);
     const pictureId = await wallpaperAndPicture(win, dir);
     await showPicture(win, pictureId);
-    await expect.poll(() => shown(hall.page, OUT), { timeout: 30_000 }).toBe('BEFORE');
+    await settledOn(app, screenId, 'PIC');
 
     const t0 = Date.now();
     await failWhileUp(app, screenId, pictureId);
@@ -229,7 +229,7 @@ test('a hall screen whose renderer goes down each time it loads a video: after t
     const [id = ''] = await importAndGetIds(win, [clip]);
     const { item } = await openNewPlaylist(win, 'Placeholder brings the screen down', id);
     await row(win, item).click();
-    await expect.poll(() => shown(hall.page, OUT), { timeout: 30_000 }).toBe('VIDEO');
+    await settledOn(app, screenId, 'VIDEO');
 
     // From here the screen's page is read by Main (Playwright cannot follow a page that crashed).
     const t0 = Date.now();
@@ -399,3 +399,16 @@ test('a video on a slide that brings a hall screen down each time it loads: paus
     await app.close();
   }
 });
+
+/**
+ * Before the fault, the hall screen settles on what is up (alpha.28; trial7 pend-254, CI's Mac): read by Main
+ * (screenLook), as the test reads it after the fault, so the app's own stuck rule restarting that screen on a slow
+ * computer ("painted revision 6 of 7, 3 s after the change: restarting it") is followed, not fatal: Playwright's page
+ * crashed for good there ("Target crashed"). Then its pixels show it, by Main's readback of its scene's middle.
+ */
+async function settledOn(app: ElectronApplication, screenId: string, look: 'VIDEO' | 'PIC'): Promise<void> {
+  await expect.poll(() => screenLook(app, screenId), { timeout: 30_000 }).toBe(look);
+  await expect
+    .poll(() => shownByMain(app, `screen=${screenId}`, OUT), { timeout: 15_000 })
+    .toBe(look === 'VIDEO' ? 'VIDEO' : 'BEFORE');
+}

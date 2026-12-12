@@ -64,6 +64,7 @@ export function Tooltip({
   onlyWhen,
   fill = false,
   pointer = true,
+  className,
   children,
 }: {
   content: ReactNode;
@@ -84,6 +85,11 @@ export function Tooltip({
    * under the pointer (a playlist row's whole name, alpha.27).
    */
   pointer?: boolean;
+  /**
+   * Its element's wrapper as a flex item, in place of inline-flex (or fill's): `flex min-w-0` for a status bar item that
+   * cuts its own words with "…" (alpha.28 UI pass, P1), so the wrapper shrinks as the item did before it had one.
+   */
+  className?: string;
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }) {
   const id = useId();
@@ -95,6 +101,10 @@ export function Tooltip({
   const lingering = useRef(false);
   // The pointer on its element, under the words of the tip the pointer opened: it takes over once off them.
   const waiting = useRef(false);
+  // What showed it (the pointer coming onto its element, or the keyboard) came after the window opened (ui/motion.ts,
+  // data-opened). The window opens settled: a tip begun while it was opening is simply there, though its moment is up
+  // after (motion.spec :684: Started again in Lively under a resting pointer, the Lower Thirds tip moved just after).
+  const afterOpening = useRef(true);
   const [open, setOpen] = useState(false);
   // Open only for a screen reader: the keyboard was given quietly (ui/quiet-focus.ts).
   const [quietly, setQuietly] = useState(false);
@@ -113,6 +123,7 @@ export function Tooltip({
   }, []);
   const show = (now: boolean, quiet = false) => {
     clear();
+    afterOpening.current = document.documentElement.hasAttribute('data-opened');
     if (onlyWhen && !onlyWhen(anchor.current)) return;
     if (quiet) {
       if (describes) {
@@ -224,7 +235,7 @@ export function Tooltip({
   }, [open, side, content]);
 
   useLayoutEffect(() => {
-    if (place && !quietly) arriveTransient(tip.current, 'pop');
+    if (place && !quietly) arriveTransient(tip.current, 'pop', afterOpening.current);
   }, [place, quietly]);
 
   const enter = (x: number, y: number) => {
@@ -241,7 +252,10 @@ export function Tooltip({
   return (
     <span
       ref={anchor}
-      className={fill ? 'flex min-w-0 flex-1' : 'inline-flex'}
+      className={className ?? (fill ? 'flex min-w-0 flex-1' : 'inline-flex')}
+      // The words the pointer is shown, for the fit sweep (tests/e2e/fit-sweep.ts): words cut with "…" in its element
+      // are read whole here, in place of a title (alpha.28 UI pass, review #9). Plain words only; nothing is drawn.
+      data-tip-words={pointer && typeof content === 'string' ? content : undefined}
       onPointerEnter={
         pointer
           ? (e) => {

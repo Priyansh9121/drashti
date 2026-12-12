@@ -40,6 +40,7 @@ import type { Movement } from '../../../shared/looks';
 import { Looked } from './picture-looks';
 import { backgroundShowing } from '../../../shared/picture-look';
 import { PreviewPicture, usePreviewsOnly } from './previews';
+import { LiveVideo } from './live-video';
 import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { KeptVideo } from './KeptVideo';
@@ -48,7 +49,7 @@ import { hasNoPicture, tellCannotPlay, tellNoPicture, tellPlaysHere, watchStart 
 import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
 import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from './picture-fade';
-import { quietEndOfWait, untilPresented } from './present-wait';
+import { type FirstFrame, quietEndOfWait, untilPresented, watchFirstFrame } from './present-wait';
 import { cueStillPending, holdsStill } from './still-copy';
 import { watchSlowVideo } from './slow-video-watch';
 import { useEngine } from '../engine/engine-store';
@@ -106,7 +107,8 @@ function VideoSlot({
   const ref = useRef<HTMLVideoElement>(null);
   const { key, layer, attempt } = slot;
   const { mediaId, startedAt } = layer;
-  // Its file's landings and the GPU processes started, as it fails: only later ones try it again (Q60-31).
+  // Its file's landings and the GPU processes started: a try that fails is tried again only for one after that try
+  // began (Q60-31), so one before it never does, and one whose word came before the try's own error still does (F17).
   const landedNow = useMediaAttempt(mediaId) + useGpuRestarts();
   const landed = useRef(landedNow);
   useLayoutEffect(() => {
@@ -127,6 +129,8 @@ function VideoSlot({
     pair.current = fade;
   });
   const playback = useRef<Playback | null>(null);
+  // Whether a frame of its load has been presented yet, for its wait over the picture before (render/present-wait.ts).
+  const firstFrame = useRef<FirstFrame | null>(null);
   // An operator preview's copy (s60-video4k2), read as its playback starts, as privateCue is; and whether it is held
   // still now, as its playback last asked, at its latest check. `preview` never changes for a slot's life: its Scene's
   // cueStartFirst is the bare word at both setters (src/main/still-copy-previews.test.ts refuses any other form), so
@@ -144,6 +148,11 @@ function VideoSlot({
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    // The landings and GPU processes this try began with (F17, alpha.28): a GPU process that stops takes this try's
+    // decoder with it, and Main's word that another started can reach this page before the video's own error does (an
+    // Apple silicon Mac's VideoToolbox, ~65 ms: Main counts an error up to GPU_GONE_GRACE_MS after the stop as the
+    // stop's). Counted from the try's start, that word still tries it again; counted at its error, it waited for none.
+    const triedWith = landed.current;
     let heldNow = false;
     const still = () => {
       const shown = useEngine.getState().state?.layers.background;
@@ -183,9 +192,13 @@ function VideoSlot({
               message:
                 'The cued video’s first frame could not be read. Cancel the cue and check the video in Media.',
             });
-          dispatch({ type: 'failed', key, landed: landed.current });
+          dispatch({ type: 'failed', key, landed: triedWith });
         })
       : null;
+    // Its first presented frame, watched as its file is set (startPlayback, next), so one presented before its wait
+    // over the picture before began counts too (present-wait.ts watchFirstFrame).
+    const first = watchFirstFrame(v);
+    firstFrame.current = first;
     const p = startPlayback(v, {
       mediaId,
       attempt,
@@ -212,7 +225,7 @@ function VideoSlot({
         settled = true;
         reportVideoCue(layer.cueId, 'picture', false);
         if (!privateCue.current) tellCannotPlay(mediaId, startedAt, attempt ?? 0, error);
-        dispatch({ type: 'failed', key, landed: landed.current });
+        dispatch({ type: 'failed', key, landed: triedWith });
       },
     });
     // No first frame (Q60-44, refined by Q60-51, the owner's "Yes, A"): said to Main, which takes it off from a screen's
@@ -245,6 +258,8 @@ function VideoSlot({
       settled = true;
       stopWatch();
       presentation?.stop();
+      first.stop();
+      firstFrame.current = null;
       playback.current = null;
       p();
       unclock?.();
@@ -309,6 +324,9 @@ function VideoSlot({
       // A frame that never comes (a decoder that stopped, a page that draws nothing for long): the no-first-frame watch
       // ends the wait, the picture before going then, never kept for ever; nothing said to Main (present-wait.ts).
       quietEndOfWait(v, mediaId),
+      // Held still, it goes on its timer only once a frame of its load has been presented (CI 48221775238), or at the
+      // short cap with none presented (a28-cut).
+      () => firstFrame.current?.presented() === true,
     );
   }, [presenting, key, mediaId, dispatch]);
 
@@ -579,7 +597,8 @@ function BackgroundPreview({
   }, [onDrawn, key]);
   if (layer?.kind !== 'media') return null;
   // A picture with its look and, once ready, a preview of its sharpened copy (Session 26f), as a slide's
-  // picture is drawn on a phone; a video's still preview as it is.
+  // picture is drawn on a phone; a video's still at the width the phone draws it, and over it (alpha.28,
+  // a28-phone-4k) the video itself from its own file, in step with the screens, on a page that has links to it.
   return (
     <div data-layer="background" data-kind="media" style={{ position: 'absolute', inset: 0 }}>
       {layer.media === 'image' ? (
@@ -591,7 +610,10 @@ function BackgroundPreview({
           {(s, copy) => <PreviewPicture mediaId={copy?.id ?? layer.mediaId} style={s} />}
         </Looked>
       ) : (
-        <PreviewPicture mediaId={layer.mediaId} style={style(layer.fit, true)} />
+        <>
+          <PreviewPicture mediaId={layer.mediaId} style={style(layer.fit, true)} />
+          <LiveVideo layer={layer} style={style(layer.fit, true)} />
+        </>
       )}
     </div>
   );

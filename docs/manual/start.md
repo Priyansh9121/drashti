@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpapers**. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then a strip of tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool beside the strip, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
+**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpapers**, with even edges. Empty places and the top bar use icons rather than the decorative diya. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then named tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool right under its button, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -28,9 +28,24 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 1. Press **Try a practice show first**.
 2. Try **Next**, **Back**, **B** (Black-out), **F12** (the Wallpaper) and **F1** (Clear all). Nothing goes to the hall.
 3. Press **Leave the practice show**, then **Skip for now**.
-4. Follow the three steps in the middle: import what you show, make this week's playlist, check the screens.
+4. Follow the three steps in the middle, in **Today**: import what you show, make this week's playlist, check the screens.
 
 ![The first start: the lamp lit, and three choices](../screenshots/first-start-welcome.png)
+
+## Today
+
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. A new library has the three first steps there instead. Nothing in it moves, and it never covers a show that is on the screens.
+
+**When you would use it.** At the start of a sabha, to pick up where you left off.
+
+**How:**
+
+1. Press **Open playlist** to open where you left off, or **Open at slide** to open it with that slide in sight. Nothing goes up until you choose it.
+2. Or press one of the **Recent** playlists.
+3. Press **Esc**, or choose anything on the left, to go to your work. The show keys work at once.
+4. Press **Drashti** (top left) to come back to Today.
+
+![Today in a new library: the greeting, the date and the three first steps](../screenshots/start-here.png)
 
 ## Letting this computer in
 
@@ -77,7 +92,7 @@ The status bar stays in one row. In a narrow window its screens summary shows th
 3. Click the screens' line (for example "3 screens showing") to open the screens dashboard.
 4. Press **Turn on** beside **Audience off** or **Stage off** to bring those screens back.
 
-![The bottom of the window: the show controls, Picture in Picture and Lower Thirds, and the status bar](../screenshots/bottom-strip.png)
+![Earlier view of the bottom of the window: the show controls, Lower Thirds and the status bar; Picture in Picture is now only in the top bar](../screenshots/bottom-strip.png)
 
 ## Using this manual
 

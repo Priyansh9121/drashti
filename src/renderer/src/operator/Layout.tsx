@@ -4,6 +4,8 @@ import { useElementSize } from '../render/useElementSize';
 import { usePersistentState } from '../ui/persist';
 import { COLUMN_SPLITTER_SPACE, Splitter } from '../ui/Splitter';
 import { popPlaceRef } from './pop-place';
+import './layout-left.css';
+import '../ui/row-drop.css';
 
 /*
  * The operator window's columns (Session 26a): the playlists on the left (Session 44: the whole column, the
@@ -16,12 +18,32 @@ import { popPlaceRef } from './pop-place';
  */
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** The live column's stored width, or null: "the default", which follows the window's width (P3b). */
+const isWidthOrDefault = (v: unknown): v is number | null => v === null || isNumber(v);
 
-const LEFT = { initial: 300, min: 220, max: 520 };
-const RIGHT = { initial: 380, min: 300, max: 620 };
+// alpha.28 UI (Direction A): 316 and at least 242, so the playlists keep 218 px of content at their least beside the
+// divider's empty 24 px (pr-6), and 268 at 316 with as much again at their start (leftColumnStart). The live column is
+// sized first: at 1024 the playlists give way, never LIVE (its 380 still fits there, a28-ui-frame.spec.ts).
+const LEFT = { initial: 316, min: 242, max: 520 };
+/**
+ * The left column's start: as wide as the divider's reach at its end (24 px), so what it holds runs evenly to both
+ * edges, 32 px from each (the owner, 11 Dec 2026: "the space on the left side is uneven"; 8 and 32 before). Given back
+ * to what it holds as the column narrows to its least, none there, so its content is never under the 218 px it had at
+ * 242 (every fit rule at 1024 × 645 as before: the Playlists heading whole, the day playlist's name and its title):
+ * 0 at 242, 24 from 266.
+ */
+export const LEFT_START = 24;
+export const leftColumnStart = (width: number): number => clamp(width - LEFT.min, 0, LEFT_START);
+// P3b (Direction A): the live column's default is 420 in a window 1400 px wide or more, 380 below (liveColumnDefault).
+const RIGHT = { initial: 380, wide: 420, wideFrom: 1400, min: 300, max: 620 };
 const MIDDLE_MIN = 400;
 const PLAYLISTS = { initial: 0.42, min: 0.15, max: 0.8 };
 
+/**
+ * The window's width, from its resize event. A slow Mac can bring that event well after the window has its new width
+ * (alpha.27's CI Mac); the columns say the width they are laid out for (data-window-width), which
+ * sizeOperatorWindow (tests/e2e/window-size.ts) waits for.
+ */
 function useWindowWidth(): number {
   const [width, setWidth] = useState(window.innerWidth);
   useEffect(() => {
@@ -38,27 +60,38 @@ function useWindowWidth(): number {
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), Math.max(min, max));
 
+/**
+ * The live column's default in a window this wide (alpha.28 UI P3b, Direction A): 420 from 1400 px wide, 380 below. It
+ * is stored as null, not as a number (Enter or a double-click on its splitter), so it follows the window as it is
+ * resized; a width the operator chose stays his in every window, shown clamped where it has no room.
+ */
+export const liveColumnDefault = (windowWidth: number): number =>
+  windowWidth >= RIGHT.wideFrom ? RIGHT.wide : RIGHT.initial;
+
 export function Columns({ left, middle, right }: { left: ReactNode; middle: ReactNode; right: ReactNode }) {
   const width = useWindowWidth();
   const [leftWant, setLeft] = usePersistentState('layout.left', LEFT.initial, isNumber);
-  const [rightWant, setRight] = usePersistentState('layout.right', RIGHT.initial, isNumber);
+  const [rightStored, setRight] = usePersistentState<number | null>('layout.right', null, isWidthOrDefault);
+  const rightDefault = liveColumnDefault(width);
+  const rightWant = rightStored ?? rightDefault;
   const room = width - 2 * COLUMN_SPLITTER_SPACE;
   const rightMax = Math.min(RIGHT.max, room - MIDDLE_MIN - LEFT.min);
   const rightWidth = clamp(rightWant, RIGHT.min, rightMax);
   const leftMax = Math.min(LEFT.max, room - MIDDLE_MIN - rightWidth);
   const leftWidth = clamp(leftWant, LEFT.min, leftMax);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1" data-window-width={width}>
       {/* Nothing in it draws outside it, over the layer bar (Session 44): its parts scroll their own, and
           the column clips whatever is left as a last guard. */}
       <div
-        style={{ width: leftWidth }}
-        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel pr-1"
+        style={{ width: leftWidth, paddingLeft: leftColumnStart(leftWidth) }}
+        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel pr-6"
         data-testid="column-left"
         data-zone="left"
       >
-        {/* Its last 4 px (pr-1) are kept for the column splitter's reach, never a row's or a scrollbar's; in Depth
-            the inner viewport's own margin is that edge (look-depth.css). */}
+        {/* Its last 24 px (pr-6) are kept for the column divider's reach, never a row's or a scrollbar's (alpha.28 UI,
+            Direction A: ui/splitter-targets.css); its start matches them where it has the room (leftColumnStart), so
+            what it holds runs evenly to both edges (the owner, 11 Dec 2026: "the space on the left side is uneven"). */}
         <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
           {left}
         </div>
@@ -74,25 +107,27 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
       />
       {/* The window's ink, in the middle's own colour (Session 44: its zone; Black and White their own ink). */}
       <div
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-1"
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-6"
         data-testid="column-middle"
         data-zone="middle"
       >
         {middle}
         {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
-            Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. It
-            reaches over the column's last 4 px (pr-1, the splitter target's) so the card is centred over the whole
-            middle, as the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. In
-            Depth, its main the inner viewport, the column keeps no pr-1 and look-depth.css takes this -mr-1 away
-            with it. */}
-        <div ref={popPlaceRef} className="relative -mr-1 h-0 shrink-0" data-testid="pop-place" />
+            Depth can clip the existing direct main, without moving this anchor into a scrolling wrapper. It reaches
+            over the column's last 24 px (pr-6, the divider target's) so the card is centred over the whole middle, as
+            the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. */}
+        <div ref={popPlaceRef} className="relative -mr-6 h-0 shrink-0" data-testid="pop-place" />
       </div>
       <Splitter
         value={rightWidth}
         onChange={setRight}
         min={RIGHT.min}
         max={Math.max(RIGHT.min, rightMax)}
-        defaultValue={RIGHT.initial}
+        defaultValue={rightDefault}
+        // The default itself, not its width here, so a wider or narrower window brings its own (P3b).
+        onReset={() => {
+          setRight(null);
+        }}
         label="Resize the live column"
         grow={-1}
         variant="column"

@@ -161,9 +161,9 @@ describe('a CI job GitHub never started (Session 58), on runs recorded from GitH
       ok: false,
       line: 'No CI run from a push of 27e8424 passed every app job (run 41497139815: macOS part 1 cancelled by a newer push, Windows part 1 failure, Windows in Black cancelled by a newer push, macOS second half missing).',
     });
-    // Today's gate counts every part of every system (Session 58; the Mac in four since alpha.27, Windows and Black in
-    // three); the names above are the recorded runs' own.
-    expect(APP_JOBS).toHaveLength(10);
+    // Today's gate counts every part of every system (Session 58; the Mac in four since alpha.27, in five since
+    // alpha.28, Windows and Black in three); the names above are the recorded runs' own.
+    expect(APP_JOBS).toHaveLength(11);
     expect(APP_JOBS).toContain(MAC);
   });
 });

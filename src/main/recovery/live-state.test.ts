@@ -22,6 +22,7 @@ import { DEFAULT_LOWER_THIRD_LOOK } from '../../shared/lower-thirds';
 import type { MediaMarkers } from '../../shared/markers';
 import { playbackPosition } from '../../shared/media';
 import { DEFAULT_PIP_PLACE } from '../../shared/pip';
+import { BUILT_IN_PIP_LAYOUTS, builtInPipLayout } from '../../shared/pip-layouts';
 import { RECOVERY_MAX_AGE_MS } from '../../shared/recovery';
 import { LiveStateWriter, savedFrom, startupRecovery, toRestore } from './live-state';
 
@@ -146,6 +147,21 @@ describe('restart recovery', () => {
     }
   });
 
+  it('keeps the box’s layout (alpha.28, P10)', async () => {
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    const layout = builtInPipLayout('side-by-side');
+    const box: PipLayer = {
+      source: { kind: 'slides' },
+      place: DEFAULT_PIP_PLACE,
+      swapped: false,
+      shownAt: 4321,
+      layout,
+    };
+    const nothing = initialEngineState();
+    await saved(writer, { ...nothing, layers: { ...nothing.layers, pip: box } });
+    expect(toRestore(files)?.pip).toEqual(box);
+  });
+
   it('reads a damaged box as none, and files saved before the box as having none', () => {
     const file = (pip: unknown) => {
       // As a run saved it before the box (no `pip` at all), or with this in its place.
@@ -163,6 +179,14 @@ describe('restart recovery', () => {
         shownAt: 1,
       },
       { source: { kind: 'slides' }, place: DEFAULT_PIP_PLACE, swapped: 'yes', shownAt: 1 },
+      // A damaged layout (alpha.28, P10): one box only.
+      {
+        source: { kind: 'slides' },
+        place: DEFAULT_PIP_PLACE,
+        swapped: false,
+        shownAt: 1,
+        layout: { ...BUILT_IN_PIP_LAYOUTS[1], boxes: [BUILT_IN_PIP_LAYOUTS[1]?.boxes[0]] },
+      },
       'box',
     ])
       expect(file(pip)?.pip, JSON.stringify(pip)).toBeNull();

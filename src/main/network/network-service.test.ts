@@ -7,7 +7,13 @@ import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/st
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import { SIMPLE_MODE_REFUSAL, simpleModeRefuses } from '../../shared/mode';
-import { DEVICE_KINDS, type NetworkStatus, PAIRING_CODE_TTL_MS } from '../../shared/network';
+import {
+  DEVICE_KINDS,
+  type NetworkStatus,
+  PAIRING_CODE_TTL_MS,
+  SECURE_COULD_NOT,
+  SECURE_WAIT_MS,
+} from '../../shared/network';
 import { DEVICE_OPS, type DeviceOp, type DeviceRequest, REMOTE_COMMANDS } from '../../shared/network-api';
 import { messageItemId } from '../../shared/messages';
 import { PHONE_REFUSAL, type PhoneWords } from '../../shared/phone-rule';
@@ -19,7 +25,7 @@ import { simpleModeRefusesWhole } from '../simple-mode';
 import type { OscAction } from '../osc/mapping';
 import type { SimplePhoneScope } from '../simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
-import { NetworkService, OP_CHANNEL, type NetworkDeps } from './network-service';
+import { NetworkService, OFFER_SETTLE_MS, OP_CHANNEL, type NetworkDeps } from './network-service';
 import { hashToken } from './tokens';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
@@ -109,6 +115,8 @@ function setup(
     notices?: string[];
     /** The playlists a phone reads and puts up from in Pro Mode (NET-8 reads by them, where it is in). */
     phoneLists?: NetworkDeps['phoneLists'];
+    /** The secure address's certificate (alpha.28), as a test stands it in. */
+    phoneTls?: NetworkDeps['phoneTls'];
   } = {},
 ) {
   const db = openDatabase(':memory:');
@@ -116,12 +124,17 @@ function setup(
   const settings = new Map<string, unknown>();
   const sent: ToNetworkWorker[] = [];
   let toMain: ((m: FromNetworkWorker) => void) | null = null;
+  /** The worker's end as Main hears it ('exit'), and how many workers it started: a test that stops one reads them. */
+  const exits: ((code: number) => void)[] = [];
+  let spawns = 0;
   const worker: NetworkWorker = {
     send: (m) => sent.push(m),
     onMessage: (l) => {
       toMain = l;
     },
-    onExit: () => undefined,
+    onExit: (l) => {
+      exits.push(l);
+    },
     kill: () => undefined,
   };
   const commands: EngineCommand[] = [];
@@ -133,7 +146,10 @@ function setup(
   const service = new NetworkService({
     devices,
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
-    spawn: () => worker,
+    spawn: () => {
+      spawns += 1;
+      return worker;
+    },
     serverOptions: (port) => ({
       port,
       bind: '127.0.0.1',
@@ -237,6 +253,7 @@ function setup(
     // Simple Mode as a phone's request is weighed (Session 55, the owner's answer of 30 Oct 2026).
     simple: () => (options.locked === true ? ONE : null),
     ...(options.phoneLists ? { phoneLists: options.phoneLists } : {}),
+    ...(options.phoneTls ? { phoneTls: options.phoneTls } : {}),
     changed: (s) => statuses.push(s),
     notice: (text) => options.notices?.push(text),
     log: (_level, line) => {
@@ -256,6 +273,11 @@ function setup(
     state,
     switches,
     fromWorker,
+    /** The worker started last stops by itself (a crash, or a signal: the owner's Ctrl-C was code 2). */
+    workerStops: (code: number) => {
+      exits.at(-1)?.(code);
+    },
+    spawns: () => spawns,
     tick: (ms: number) => {
       now += ms;
     },
@@ -678,6 +700,27 @@ describe('the network in the main process', () => {
     expect(commands).toHaveLength(sent.length);
     for (const type of ['showPip', 'swapPip', 'placePip', 'hidePip'])
       expect(REMOTE_COMMANDS as readonly string[]).toContain(type);
+  });
+
+  // alpha.28 security review: a box's layout (alpha.28, P10) is setPipLayout's to choose, which no Remote sends
+  // (REMOTE_COMMANDS; phones 'never'); showPip may name one too, so from a Remote it may not.
+  it('refuses the paired controller and an OSC sender a layout for the box, by showPip as by setPipLayout (alpha.28 security review)', () => {
+    const { service, commands } = setup();
+    const send = (args: Record<string, unknown>) => fromController(service, 'command', args);
+    for (const args of [
+      { type: 'showPip', source: { kind: 'slides' }, layoutId: 'placeholder-layout' },
+      { type: 'showPip', source: { kind: 'input', inputId: 'in-1' }, layoutId: 'placeholder-layout' },
+      { type: 'setPipLayout', layoutId: 'placeholder-layout' },
+    ])
+      expect(send(args), JSON.stringify(args)).toEqual({
+        status: 403,
+        body: { ok: false, message: 'A Remote device cannot do that.' },
+      });
+    expect(commands).toEqual([]);
+    // Without one, the box comes up as before, in the layout the computer has chosen.
+    expect(send({ type: 'showPip', source: { kind: 'slides' } }).status).toBe(200);
+    expect(commands).toEqual([{ type: 'showPip', source: { kind: 'slides' } }]);
+    expect(REMOTE_COMMANDS as readonly string[]).not.toContain('setPipLayout');
   });
 
   it('refuses a Remote the time bar under LIVE (QA23-PHONE-1: no video access); the paired controller moves, pauses and plays on what plays, as the time bar does (Session 54)', () => {
@@ -1741,5 +1784,354 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     tick(60_001);
     fromWorker({ type: 'gave-up', id: 71 });
     expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
+  });
+});
+
+describe('the secure address for Remote and Stage phones (alpha.28)', () => {
+  const files = {
+    cert: 'placeholder server certificate',
+    key: 'placeholder server key',
+    authority: 'placeholder authority',
+    fingerprint: 'ab'.repeat(32),
+    expiresAt: 2_000_000_000_000,
+  };
+  const shown = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+
+  it('starts with the kept certificate (never preparing one at start), and pairs Remote and Stage at the https address', () => {
+    const prepare = vi.fn(() => ({ ok: true as const, files, made: 'kept' as const }));
+    const { service, sent, fromWorker } = setup({ shown, phoneTls: { kept: () => files, prepare } });
+    service.setOn(true);
+    const start = sent.find((m) => m.type === 'start');
+    expect(start?.type === 'start' && start.options.secure).toEqual({
+      port: 8741,
+      cert: files.cert,
+      key: files.key,
+      authority: files.authority,
+      fingerprint: files.fingerprint,
+    });
+    expect(prepare).not.toHaveBeenCalled();
+    fromWorker({ type: 'started', result: { ok: true, port: 8740, secure: { ok: true, port: 8741 } } });
+    expect(service.status().secure).toMatchObject({
+      state: 'on',
+      port: 8741,
+      address: 'https://192.168.1.20:8741',
+      trustUrl: 'http://192.168.1.20:8740/secure',
+      fingerprint: 'AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB',
+    });
+    const offered = service.startPairing('stage', 'Placeholder tablet');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=\d{6}$/u);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    // The Chat QR's phones stay on the plain address (the hall's phones cannot trust a certificate).
+    expect(service.status().addresses).toEqual(['http://192.168.1.20:8740']);
+  });
+
+  it('makes the certificate at the first Remote pairing and tells the worker; the code shows once it listens, at https', async () => {
+    const kept = vi.fn((): typeof files | null => null);
+    const prepare = vi.fn(() => ({ ok: true as const, files, made: 'new-authority' as const }));
+    const { service, sent, fromWorker } = setup({ shown, phoneTls: { kept, prepare } });
+    service.setOn(true);
+    const start = sent.find((m) => m.type === 'start');
+    expect(start?.type === 'start' && start.options.secure).toBeUndefined();
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    expect(service.status().secure).toMatchObject({ state: 'waiting', address: null, trustUrl: null });
+    const answer = service.startPairingReady('remote', 'Placeholder phone');
+    expect(sent.at(-1)).toEqual({
+      type: 'secure',
+      secure: {
+        port: 8741,
+        cert: files.cert,
+        key: files.key,
+        authority: files.authority,
+        fingerprint: files.fingerprint,
+      },
+    });
+    // Until the worker says it listens, the code waits: never offered at an address that is not open, nor shown at the
+    // plain one and then moved (the panel grows its secure lines as it opens).
+    expect(service.status()).toMatchObject({ pairing: null, secure: { state: 'starting' } });
+    fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
+    // Phones' new lines first (the https address), the code a moment later in a frame of its own.
+    expect(service.status()).toMatchObject({
+      pairing: null,
+      secure: { state: 'on', address: 'https://192.168.1.20:8741' },
+    });
+    const offered = await answer;
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
+    expect(service.status().pairing?.url).toBe(offered.status.pairing.url);
+    // The next pairing does not wait: the secure address is open.
+    const next = await service.startPairingReady('stage', 'Placeholder tablet');
+    expect(next.ok && next.status.pairing?.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
+  });
+
+  it('a worker that never answers: after a few seconds the code shows on the plain address, and Phones says why', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, fromWorker } = setup({
+        shown,
+        phoneTls: { kept: () => null, prepare: () => ({ ok: true, files, made: 'new-authority' }) },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      const answer = service.startPairingReady('remote', 'Placeholder phone');
+      vi.advanceTimersByTime(SECURE_WAIT_MS - 1);
+      expect(service.status().pairing).toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(service.status()).toMatchObject({ pairing: null, secure: { state: 'failed' } });
+      vi.advanceTimersByTime(OFFER_SETTLE_MS);
+      const offered = await answer;
+      if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+      expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+      expect(offered.status.secure).toMatchObject({ state: 'failed', message: SECURE_COULD_NOT });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with no secure storage, or the port taken, pairs on the plain address and says why', async () => {
+    const { service, fromWorker } = setup({
+      shown,
+      phoneTls: { kept: () => null, prepare: () => ({ ok: false, message: 'No secure storage here.' }) },
+    });
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+    expect(offered.status.secure).toMatchObject({ state: 'unavailable', message: 'No secure storage here.' });
+    const taken = setup({
+      shown,
+      phoneTls: { kept: () => files, prepare: () => ({ ok: true, files, made: 'kept' }) },
+    });
+    taken.service.setOn(true);
+    taken.fromWorker({
+      type: 'started',
+      result: { ok: true, port: 8740, secure: { ok: false, message: 'Port 8741 is in use.' } },
+    });
+    expect(taken.service.status().secure).toMatchObject({ state: 'failed', message: 'Port 8741 is in use.' });
+    // A pairing tries the secure address again; still taken, the code shows on the plain address.
+    const answer = taken.service.startPairingReady('stage', '');
+    expect(taken.sent.at(-1)?.type).toBe('secure');
+    taken.fromWorker({ type: 'secure-started', result: { ok: false, message: 'Port 8741 is in use.' } });
+    const plain = await answer;
+    if (!plain.ok || !plain.status.pairing) throw new Error('no code');
+    expect(plain.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+    expect(plain.status.secure).toMatchObject({ state: 'failed', message: 'Port 8741 is in use.' });
+  });
+});
+
+/*
+ * The owner, 11 Dec 2026 (~18:40, the second alpha.28 Mac app): "phone connection isnt easy. says unreachable. we on
+ * same wifi". His Mac moved from the home Wi-Fi (192.168.1.x) to his iPhone's hotspot (172.20.10.x) while Phones
+ * listened: the pairing code on show kept the old address, and the secure address's certificate named only the old
+ * one, until he changed the port (a restart). Phones now follows the computer to its new network while it listens.
+ */
+describe('this computer moves to another network while Phones listens (the owner, 11 Dec)', () => {
+  const files = {
+    cert: 'placeholder server certificate',
+    key: 'placeholder server key',
+    authority: 'placeholder authority',
+    fingerprint: 'ab'.repeat(32),
+    expiresAt: 2_000_000_000_000,
+  };
+  const renewed = { ...files, cert: 'placeholder certificate for the new address' };
+  /** A certificate for the addresses it was made at: kept while they stay, renewed once they change. */
+  const tlsFor = (here: { addresses: string[] }) => {
+    let madeFor = here.addresses.join(' ');
+    return vi.fn(() => {
+      if (here.addresses.join(' ') === madeFor) return { ok: true as const, files, made: 'kept' as const };
+      madeFor = here.addresses.join(' ');
+      return { ok: true as const, files: renewed, made: 'renewed' as const };
+    });
+  };
+
+  it('within a few seconds: the address, the code on offer and the secure certificate follow, and Phones says why', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+      const prepare = tlsFor(here);
+      const logs: string[] = [];
+      const { service, sent, statuses, fromWorker } = setup({
+        shown: here,
+        logs,
+        phoneTls: { kept: () => files, prepare },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740, secure: { ok: true, port: 8741 } } });
+      const offered = service.startPairing('remote', 'Placeholder phone');
+      if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+      expect(offered.status.pairing.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=\d{6}$/u);
+      expect(offered.status.here).toEqual({ address: '192.168.1.20', moved: false, hotspot: false });
+      const before = statuses.length;
+      // The Mac joins the phone's hotspot: nothing else happens in Drashti.
+      here.addresses = ['172.20.10.2'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.length, 'Phones hears of it by itself').toBeGreaterThan(before);
+      const now = statuses.at(-1);
+      expect(now?.addresses).toEqual(['http://172.20.10.2:8740']);
+      expect(now?.secure?.address).toBe('https://172.20.10.2:8741');
+      expect(now?.here).toEqual({ address: '172.20.10.2', moved: true, hotspot: true });
+      // The certificate is made again for the new address while the operator pairs, and the worker takes it.
+      expect(prepare).toHaveBeenCalledTimes(2);
+      expect(sent.filter((m) => m.type === 'secure').at(-1)).toMatchObject({
+        type: 'secure',
+        secure: { port: 8741, cert: renewed.cert },
+      });
+      fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
+      vi.advanceTimersByTime(OFFER_SETTLE_MS);
+      // The same code, now at the new address (the QR redraws from it).
+      expect(service.status().pairing?.url).toBe(
+        `https://172.20.10.2:8741/pair#c=${offered.status.pairing.code}`,
+      );
+      expect(logs.some((l) => l.includes('172.20.10.2'))).toBe(true);
+      // A phone pairs at the new address: Phones no longer says it moved.
+      expect(service.pair(offered.status.pairing.code, '172.20.10.1')).toMatchObject({ ok: true });
+      expect(service.status().here).toEqual({ address: '172.20.10.2', moved: false, hotspot: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with no code on offer, the certificate waits for the next pairing (secure storage only when the operator pairs)', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+      const prepare = tlsFor(here);
+      const { service, sent, statuses, fromWorker } = setup({
+        shown: here,
+        phoneTls: { kept: () => files, prepare },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740, secure: { ok: true, port: 8741 } } });
+      here.addresses = ['10.0.0.7'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.addresses).toEqual(['http://10.0.0.7:8740']);
+      expect(statuses.at(-1)?.here).toEqual({ address: '10.0.0.7', moved: true, hotspot: false });
+      expect(prepare).not.toHaveBeenCalled();
+      expect(sent.filter((m) => m.type === 'secure')).toEqual([]);
+      const offered = service.startPairing('stage', 'Placeholder tablet');
+      expect(prepare).toHaveBeenCalledTimes(1);
+      expect(sent.filter((m) => m.type === 'secure').at(-1)).toMatchObject({
+        secure: { cert: renewed.cert },
+      });
+      expect(offered.ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('off the network and back on the same one is no move; the notice ends by itself after a while', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' };
+      const { service, statuses, fromWorker } = setup({ shown: here });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      here.addresses = [];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.here).toEqual({ address: null, moved: false, hotspot: false });
+      here.addresses = ['192.168.1.20'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.here).toEqual({ address: '192.168.1.20', moved: false, hotspot: false });
+      here.addresses = ['172.20.10.3'];
+      vi.advanceTimersByTime(2_000);
+      expect(statuses.at(-1)?.here?.moved).toBe(true);
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(statuses.at(-1)?.here).toEqual({ address: '172.20.10.3', moved: false, hotspot: true });
+      // Off, nothing is looked at.
+      service.setOn(false);
+      const after = statuses.length;
+      here.addresses = ['192.168.1.20'];
+      vi.advanceTimersByTime(4_000);
+      expect(statuses.length).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the network worker as Drashti quits (the owner, 11 Dec 23:53: a false “stopped by the system” at the next start)', () => {
+  /** Phones on and listening, the log read. */
+  const listening = () => {
+    const logs: string[] = [];
+    const s = setup({ logs });
+    s.service.setOn(true);
+    s.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    expect(s.service.status().state).toBe('listening');
+    return { ...s, logs };
+  };
+
+  it('a worker that stops while Drashti runs is said and started again a second later, as before', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, logs, workerStops, spawns } = listening();
+      workerStops(1);
+      expect(logs).toContain('Network: the worker stopped; starting it again');
+      expect(service.status().message).toBe('Drashti’s network stopped unexpectedly; starting it again.');
+      vi.advanceTimersByTime(1_000);
+      expect(spawns()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a worker that stopped just before the quit is never started again as Drashti quits (its second’s wait called off)', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, workerStops, spawns } = listening();
+      workerStops(2);
+      void service.close();
+      vi.advanceTimersByTime(5_000);
+      expect(spawns(), 'no worker started after the quit closed the network').toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('once the quit goes ahead, a worker that stops is no problem: not said as one, never started again', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, logs, statuses, workerStops, spawns } = listening();
+      service.quitting();
+      workerStops(2);
+      vi.advanceTimersByTime(5_000);
+      expect({
+        spawns: spawns(),
+        said: logs.filter((l) => l.includes('starting it again')),
+        message: statuses.at(-1)?.message ?? null,
+      }).toEqual({ spawns: 1, said: [], message: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a quit called off (a window kept open): a worker that stopped meanwhile starts again; one still running is left', () => {
+    vi.useFakeTimers();
+    try {
+      const stopped = listening();
+      stopped.service.quitting();
+      stopped.workerStops(2);
+      stopped.service.cancelQuitting();
+      vi.advanceTimersByTime(1_000);
+      expect(stopped.spawns(), 'the stopped worker started again').toBe(2);
+
+      // One that stopped just before the quit, its second's wait called off by it, starts again too.
+      const before = listening();
+      before.workerStops(2);
+      before.service.quitting();
+      vi.advanceTimersByTime(5_000);
+      expect(before.spawns(), 'not while the quit goes ahead').toBe(1);
+      before.service.cancelQuitting();
+      expect(before.spawns(), 'the worker that stopped before the quit started again').toBe(2);
+
+      const running = listening();
+      running.service.quitting();
+      running.service.cancelQuitting();
+      vi.advanceTimersByTime(1_000);
+      expect(running.spawns(), 'the running worker left as it was').toBe(1);
+      expect(running.service.status().state).toBe('listening');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

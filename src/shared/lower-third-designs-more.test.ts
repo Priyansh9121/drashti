@@ -35,12 +35,15 @@ const linesOf = (d: (typeof made)[number]) =>
   shownLines(d.lines ?? ['Placeholder name', 'Placeholder role', '']);
 
 describe('the templates made since alpha.17', () => {
-  it('come after alpha.17’s 50 in the gallery: part A’s 18, part B’s 11, then the seven measured again, 86 in all, every one offered', () => {
+  it('come after alpha.17’s 50 in the gallery: part A’s 18, part B’s 11, then the seven measured again, 86 before alpha.28’s, every one offered', () => {
     // 30 made; Festival fireworks left out by the final Performance round with no replacement (Q58-35): 29. Then the
     // seven left out under Q57-18, offered again once the stream's frames stopped reaching the main process (C26).
     expect(made).toHaveLength(36);
-    expect(LOWER_THIRD_TEMPLATES).toHaveLength(ALPHA17 + made.length);
-    expect(LOWER_THIRD_TEMPLATES.slice(ALPHA17).map((t) => t.id)).toEqual(made.map((d) => d.id));
+    // alpha.28's templates come after them (lower-third-designs-28.test.ts).
+    expect(LOWER_THIRD_TEMPLATES.length).toBeGreaterThanOrEqual(ALPHA17 + made.length);
+    expect(LOWER_THIRD_TEMPLATES.slice(ALPHA17, ALPHA17 + made.length).map((t) => t.id)).toEqual(
+      made.map((d) => d.id),
+    );
     expect(new Set(LOWER_THIRD_TEMPLATES.map((t) => t.id)).size).toBe(LOWER_THIRD_TEMPLATES.length);
     expect(new Set(LOWER_THIRD_TEMPLATES.map((t) => t.name.toLowerCase())).size).toBe(
       LOWER_THIRD_TEMPLATES.length,

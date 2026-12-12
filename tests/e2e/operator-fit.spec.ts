@@ -1,4 +1,4 @@
-import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool, type ExpectedLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
@@ -6,6 +6,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
+import { simplePlaylistName } from '../../src/main/simple-playlist';
+import type { Layout } from '../../src/shared/appearance/appearances';
 import type { ToDevice } from '../../src/shared/network';
 import { settled } from './a11y';
 import { NETWORK_ENV, networkOn, pairToken } from './devices';
@@ -15,8 +17,8 @@ import { makeTestImage, makeTestTone, makeTestVideo, setWebmDuration } from './t
 import { dispatch, row, slideWithVideos } from './time-bar-helpers';
 import type { MayEndInEllipsis } from './fit';
 import { fitFaults } from './fit';
-import { sizeToolWindow } from './tool-window';
 import { helpOn } from './help';
+import { inLayout, inLayoutTitle, layoutsAt, withEachLayout } from './layouts';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
@@ -233,29 +235,11 @@ async function fitsEverywhere(
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);
   await fill(app, win, mode);
-  const toolPage = await selectLiveTool(win, tool);
+  await selectLiveTool(win, tool);
   // Help on (alpha.24: off at a first start): every ? and every key beside a button's words drawn, as in alpha.23.
   if (help) await helpOn(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
   const findings: string[] = [];
-  if (opensToolWindow(tool)) {
-    const toggle = toolPage.getByTestId('help-toggle');
-    if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.click();
-    await toolPage.evaluate(() => document.fonts.ready.then(() => undefined));
-    for (const popupSize of [{ width: 400, height: 360 }, size]) {
-      await sizeToolWindow(app, tool, popupSize);
-      for (const end of [false, true]) {
-        await scrollAll(toolPage, end);
-        const faults = [...(await fitFaults(toolPage, NAMES)), ...(await smallTargets(toolPage))];
-        findings.push(
-          ...faults.map(
-            (fault) =>
-              `native ${tool}, ${String(popupSize.width)} × ${String(popupSize.height)}, ${end ? 'end' : 'top'}: ${fault}`,
-          ),
-        );
-      }
-    }
-  }
   // Pro Mode's library over the playlists too.
   for (const library of mode === 'pro' ? [false, true] : [false]) {
     if (library) await openLibrary(win);
@@ -285,8 +269,12 @@ async function fitsEverywhere(
 
 for (const mode of ['pro', 'simple'] as const)
   for (const size of SIZES)
-    for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
-      test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected: with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
+    for (const [tool, layout] of withEachLayout(
+      mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]],
+      () => size,
+    ))
+      test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected: with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px${inLayoutTitle(layout)}`, async () => {
+        inLayout(layout);
         test.setTimeout(180_000);
         await fitsEverywhere(mode, size, false, tool.id);
       });
@@ -298,8 +286,12 @@ for (const [mode, size] of [
   ['simple', CI_WINDOW],
   ['pro', OWNERS_WINDOW],
 ] as const)
-  for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
-    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)} with Help on, ${tool.name} selected: every ? and key drawn, with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
+  for (const [tool, layout] of withEachLayout(
+    mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]],
+    () => size,
+  ))
+    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)} with Help on, ${tool.name} selected: every ? and key drawn, with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px${inLayoutTitle(layout)}`, async () => {
+      inLayout(layout);
       test.setTimeout(180_000);
       await fitsEverywhere(mode, size, true, tool.id);
     });
@@ -385,8 +377,9 @@ async function theDaysPlaylist(win: Page): Promise<DaysPlaylist> {
  *   strictly (whole in its title, to a screen reader and in the middle's header).
  */
 for (const mode of ['pro', 'simple'] as const)
-  for (const audience of ['on', 'off'] as const)
-    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, Stage off with a stage tablet connected, Audience ${audience}: ${mode === 'pro' ? 'nothing cut short or past the window’s edge' : 'nothing cut short or past the window’s edge, with the tablet or without; the day playlist’s name alone may end in “…” (the owner’s QA23-STAGE8-5)'}`, async () => {
+  for (const [audience, layout] of withEachLayout(['on', 'off'] as const, () => CI_WINDOW))
+    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, Stage off with a stage tablet connected, Audience ${audience}: ${mode === 'pro' ? 'nothing cut short or past the window’s edge' : 'nothing cut short or past the window’s edge, with the tablet or without; the day playlist’s name alone may end in “…” (the owner’s QA23-STAGE8-5)'}${inLayoutTitle(layout)}`, async () => {
+      inLayout(layout);
       test.setTimeout(120_000);
       const { app } = await launchApp(NETWORK_ENV);
       const win = await operatorPage(app);
@@ -494,7 +487,9 @@ async function dayNameStrictly(win: Page, row: Locator, name: string, where: str
   return left.cut;
 }
 
-test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA23-STAGE8-5): its name in the left column alone may end in “…”, whole in its title, to a screen reader and in the middle’s header; nothing else is cut, over another or out of its column, and every target is 24 px', async () => {
+/** Its test, in each Layout at CI's window (below). */
+async function dayPlaylistOwnName(layout: Layout): Promise<void> {
+  inLayout(layout);
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -504,8 +499,28 @@ test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA
   // (main/simple-playlist.ts).
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
+  const { row } = await theDaysPlaylist(win);
+  const id = (await row.getAttribute('data-node-id')) ?? '';
+  expect(id).not.toBe('');
+  // Named as on 12 Dec 2026, as the main process names a day (alpha.28 UI P2, the lead's ruling B): the day's own name
+  // changes with the date ("Sabha, 30 Sept 2026" is cut where this one is whole, the case below), so the case names one
+  // day, the one measured whole.
+  const name = simplePlaylistName(new Date(2026, 11, 12));
+  expect(name).toBe('Sabha, 12 Dec 2026');
+  expect(
+    await win.evaluate(
+      async ({ id, name }) => (await (globalThis as PageGlobals).drashti.playlists.rename(id, name)).ok,
+      { id, name },
+    ),
+  ).toBe(true);
+  await expect(win.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(name);
   // That one element, with exactly the day's name, may end in "…"; nothing else may that NAMES does not name.
-  const { name, row, mayCut } = await theDaysPlaylist(win);
+  const mayCut = [
+    {
+      selector: `[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"] [data-testid="playlist-node-name"]`,
+      words: name,
+    },
+  ];
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
   const states: [string, { left: string; right: string } | null][] = [
     ['as Simple Mode opens', null],
@@ -534,12 +549,166 @@ test('Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA
     `simple, the day's playlist “${name}”, 1024 × 645: ${String(findings.length)} findings; its name ends in “…” ${cutIn.length > 0 ? cutIn.join('; ') : 'nowhere'}\n${findings.join('\n')}`,
   );
   expect(findings).toEqual([]);
-  // The owner's case itself is met: with the columns at their least the left column cuts the name, so it ends in "…".
-  expect(cutIn, 'the left column cuts the day’s name with the columns at their least').toContain(
-    'both columns at their least',
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B; was cut with both columns at their least, on today's
+  // date): the chevron's slot is kept only where a folder is (the left audit's A4), so this day's name is whole in the
+  // left column in every state. A September date's is still cut (the case below), and so is a longer name (the case after).
+  expect(cutIn, `“${name}” whole in the left column in every state`).toEqual([]);
+  await app.close();
+}
+
+for (const layout of layoutsAt(CI_WINDOW))
+  test(`Simple Mode at 1024 × 645 with the day’s own playlist (the owner’s QA23-STAGE8-5): its name in the left column alone may end in “…”, whole in its title, to a screen reader and in the middle’s header; nothing else is cut, over another or out of its column, and every target is 24 px${inLayoutTitle(layout)}`, () =>
+    dayPlaylistOwnName(layout));
+
+/*
+ * The day's name at its widest (the owner's choice of 11 Dec 2026, "A: trim the header's right padding (Recommended)",
+ * the middle's header row without right padding of its own): September is the one month of four letters ("Sept"; June
+ * and July are "Jun" and "Jul"), so a September date is the widest a day's own playlist is named, about 166 px in the
+ * title's font. Named as the main process names a day (simplePlaylistName), it is whole in the middle's header in Simple
+ * Mode at 1024 × 645 as Simple Mode opens and in every state of the columns, as the day's own name is above. In the
+ * left column, in Saral, it ends in "…" (the owner's QA23-STAGE8-5) as Simple Mode opens and with the playlists at their
+ * least, whole only with the playlists at their most; in Ek and Rekha, whose faces are narrower, whole in every state
+ * (alpha.28 UI P2, the lead's ruling B, measured 12 Dec 2026).
+ */
+/** Its test, in each Layout at CI's window (below). */
+async function dayPlaylistWidest(layout: Layout): Promise<void> {
+  inLayout(layout);
+  test.setTimeout(120_000);
+  const widest = simplePlaylistName(new Date(2026, 8, 30));
+  expect(widest).toBe('Sabha, 30 Sept 2026');
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  const { row } = await theDaysPlaylist(win);
+  const id = await row.getAttribute('data-node-id');
+  expect(id).not.toBeNull();
+  // Today's own playlist, named as on 30 September.
+  expect(
+    await win.evaluate(
+      async ({ id, name }) => (await (globalThis as PageGlobals).drashti.playlists.rename(id, name)).ok,
+      { id: id ?? '', name: widest },
+    ),
+  ).toBe(true);
+  await expect(win.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(widest);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  const states: [string, { left: string; right: string } | null][] = [
+    ['as Simple Mode opens', null],
+    ...Object.entries(COLUMNS),
+  ];
+  const cutIn: string[] = [];
+  for (const [state, columns] of states) {
+    if (columns) await setColumns(win, columns);
+    else await laidOut(win);
+    if (await dayNameStrictly(win, row, widest, `${widest}, ${state}`)) cutIn.push(state);
+  }
+  // Pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B, measured in each Layout): in Saral cut, as the owner
+  // allowed, as Simple Mode opens and with the playlists at their least; in Ek and Rekha, whose faces are narrower
+  // (P0's --font-sans), whole in every state.
+  expect(cutIn, `“${widest}” cut in the left column exactly where it is measured to be`).toEqual(
+    layout === 'saral'
+      ? ['as Simple Mode opens', 'both columns at their least', 'the live column at its most']
+      : [],
   );
   await app.close();
-});
+}
+
+for (const layout of layoutsAt(CI_WINDOW))
+  test(`Simple Mode at 1024 × 645, the day playlist’s name at its widest (a September date): whole in the middle’s header with the columns in every state${inLayoutTitle(layout)}`, () =>
+    dayPlaylistWidest(layout));
+
+/*
+ * The owner's QA23-STAGE8-5 itself (25 Nov 2026, "End it in '…' (Recommended)") with a name the day's own never reaches
+ * (alpha.28 UI P2, the lead's ruling of 12 Dec 2026): the day's playlist renamed as long as the
+ * middle's header still shows whole, longer than the left column's room with both columns at their least. There it ends
+ * in "…", cut by CSS on one line, whole in its title, to a screen reader and in the middle's header; nothing else is
+ * cut, over another or out of its column, and every target is 24 px.
+ */
+/** Its test, in each Layout at CI's window (below). */
+async function dayPlaylistRenamedLong(layout: Layout): Promise<void> {
+  inLayout(layout);
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  const { name: day, row } = await theDaysPlaylist(win);
+  const id = (await row.getAttribute('data-node-id')) ?? '';
+  expect(id).not.toBe('');
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  const state = 'both columns at their least';
+  await setColumns(win, COLUMNS[state]);
+  // The day's name and the most words after it that the middle's header shows whole (8 px to spare), each element
+  // measured in its own font.
+  const long = await win.evaluate(
+    ({ id, day }) => {
+      const el = (sel: string) => {
+        const found = document.querySelector<HTMLElement>(sel);
+        if (!found) throw new Error(`No ${sel}`);
+        return found;
+      };
+      const left = el(
+        `[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"] [data-testid="playlist-node-name"]`,
+      );
+      const header = el('[data-testid="column-middle"] [data-testid="playlist-title"]');
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('no canvas');
+      const width = (text: string, of: HTMLElement) => {
+        context.font = getComputedStyle(of).font;
+        return context.measureText(text).width;
+      };
+      let name = day;
+      for (const word of 'Evening Kirtan and Katha in the Main Hall with Everyone Together'.split(' ')) {
+        if (width(`${name} ${word}`, header) > header.clientWidth - 8) break;
+        name = `${name} ${word}`;
+      }
+      return { name, wide: width(name, left), room: left.clientWidth };
+    },
+    { id, day },
+  );
+  expect(
+    long.wide,
+    `“${long.name}” longer than the left column’s room (${String(long.room)} px)`,
+  ).toBeGreaterThan(long.room + 8);
+  expect(
+    await win.evaluate(
+      async ({ id, name }) => (await (globalThis as PageGlobals).drashti.playlists.rename(id, name)).ok,
+      { id, name: long.name },
+    ),
+  ).toBe(true);
+  await expect(win.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(long.name);
+  await laidOut(win);
+  const mayCut = [
+    {
+      selector: `[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"] [data-testid="playlist-node-name"]`,
+      words: long.name,
+    },
+  ];
+  for (const end of [false, true]) {
+    await scrollAll(win, end);
+    const where = `${state}${end ? ', scrolled to the end' : ''}`;
+    const faults = [...(await fitFaults(win, NAMES, mayCut)), ...(await smallTargets(win))];
+    if (faults.length > 0)
+      await test.info().attach(`simple-day-playlist-renamed-${where}`, {
+        body: await win.screenshot(),
+        contentType: 'image/png',
+      });
+    expect(faults, where).toEqual([]);
+    expect(
+      await dayNameStrictly(win, row, long.name, where),
+      `${where}: the left column cuts “${long.name}”`,
+    ).toBe(true);
+  }
+  await app.close();
+}
+
+for (const layout of layoutsAt(CI_WINDOW))
+  test(`Simple Mode at 1024 × 645, the day’s playlist renamed longer than the left column’s room (the owner’s QA23-STAGE8-5): with both columns at their least its name there alone ends in “…”, whole in its title, to a screen reader and in the middle’s header${inLayoutTitle(layout)}`, () =>
+    dayPlaylistRenamedLong(layout));
 
 /** Five refused files told by the main process, as a watched folder's automatic import tells them, and a notice. */
 const REFUSED = Array.from({ length: 5 }, (_, i) => ({
@@ -547,8 +716,9 @@ const REFUSED = Array.from({ length: 5 }, (_, i) => ({
   reason: 'Drashti doesn’t read .odt files.',
 }));
 
-for (const mode of ['pro', 'simple'] as const)
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode, the notices at their most (four import notices, one more and a notice): Back and Next stay in sight in CI's 1024 × 645, and every Dismiss can be reached whole, there and in Drashti's shortest window`, async () => {
+for (const [mode, layout] of withEachLayout(['pro', 'simple'] as const, () => CI_WINDOW))
+  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode, the notices at their most (four import notices, one more and a notice): Back and Next stay in sight in CI's 1024 × 645, and every Dismiss can be reached whole, there and in Drashti's shortest window${inLayoutTitle(layout)}`, async () => {
+    inLayout(layout);
     test.setTimeout(120_000);
     const { app } = await launchApp();
     const win = await operatorPage(app);
@@ -584,9 +754,24 @@ for (const mode of ['pro', 'simple'] as const)
       // Every Dismiss (the four lines', Dismiss all and the notice's), reached as a person does, whole.
       const dismisses = place.getByRole('button', { name: /^Dismiss/u });
       await expect(dismisses).toHaveCount(6);
+      // In Rekha the notice's lines are its Layout's whole 17 px (StatusBar.tsx): at 12.5 × 1.375 = 17.1875 px the card
+      // was 82.75 px, every Dismiss above it a quarter pixel off whole at 540 px, and Windows' whole-pixel scrolling cut
+      // one by a sixteenth (rehearsal 2, CI 48971904992: 0.996875). So there: the card whole pixels tall, and at 540 each
+      // Dismiss on whole pixels as it is reached.
+      if (layout === 'rekha') {
+        const card = await place.getByTestId('operator-notice').boundingBox();
+        expect(card && card.height % 1, `the notice's card whole pixels tall at ${where} in Rekha`).toBe(0);
+      }
       for (const dismiss of await dismisses.all()) {
         await dismiss.scrollIntoViewIfNeeded();
         await expect(dismiss, `a Dismiss whole at ${where}`).toBeInViewport({ ratio: 1 });
+        if (layout === 'rekha' && size.height === 540) {
+          const box = await dismiss.boundingBox();
+          expect(
+            box && [box.y % 1, (box.y + box.height) % 1],
+            `a Dismiss on whole pixels at ${where} in Rekha`,
+          ).toEqual([0, 0]);
+        }
       }
       // Reaching them moved nothing of LIVE: Back and Next still in sight.
       if (size === CI_WINDOW)

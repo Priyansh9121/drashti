@@ -268,7 +268,7 @@ describe('a row in a list in forced colours (F2)', () => {
     expect(tsx).toMatch(/dropTarget\s*\?\s*'list-row-drop /u);
     expect(tsx).toMatch(/selected\s*\?\s*'list-row-selected /u);
     expect(tsx).toMatch(/marked\s*\?\s*'list-row-marked /u);
-    expect(tsx).toMatch(/:\s*'border-transparent hover:bg-panel-2'/u);
+    expect(tsx).toMatch(/:\s*'border-transparent hover:bg-\(--state-hover,var\(--color-panel-2\)\)'/u);
   });
 
   it('takes the row alone out of the system’s colouring, its insides left to the system', () => {

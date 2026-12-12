@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type DeckEffect, stepCount } from './deck';
 import {
   builtParagraphEffects,
+  deckEdgeShows,
   deckHardClip,
   deckMotionFrame,
   deckParagraphRuns,
@@ -152,7 +153,11 @@ describe('PowerPoint effects from the engine step clock', () => {
   it('wipes away the top edge first when a PowerPoint Wipe up exits', () => {
     const wipe: DeckEffect = { ...effect, kind: 'wipe', phase: 'out', direction: 'up' };
     const middle = at(1, 187.5, [wipe]);
-    expect(deckWipeClip(middle.wipe, bounds, bounds)).toBe('inset(50% 0% 0% 0%)');
+    // A soft edge (PowerPoint's own movie of run 7, 11 Dec 2026), drawn as a mask: half-way, its middle at the box's.
+    expect(deckWipeClip(middle.wipe, bounds, bounds)).toBe('');
+    expect(deckEdgeShows(middle.wipe, 0, -1)).toBe(0);
+    expect(deckEdgeShows(middle.wipe, 0, 0)).toBeCloseTo(0.5, 10);
+    expect(deckEdgeShows(middle.wipe, 0, 1)).toBe(1);
     expect(at(1, 300, [wipe]).opacity).toBe(0);
   });
 
@@ -160,6 +165,30 @@ describe('PowerPoint effects from the engine step clock', () => {
     const zoom: DeckEffect = { ...effect, kind: 'zoom', fade: true };
     expect(at(1, 187.5, [zoom])).toMatchObject({ opacity: 0.5, scale: 0.5, moving: true });
     expect(at(1, 300, [zoom])).toMatchObject({ opacity: 1, scale: 1, moving: false });
+  });
+
+  it('plays a Grow/Shrink that goes and comes back (autoReverse): there at half its length, back where it began', () => {
+    const pulse: DeckEffect = {
+      ...effect,
+      kind: 'grow-shrink',
+      phase: 'emphasis',
+      scale: 1.5,
+      delayMs: 0,
+      durationMs: 1000,
+      autoReverse: true,
+    };
+    expect(
+      deckFromJson(JSON.stringify({ ...deck, motion: { ...motion, effects: [pulse] } }))?.motion?.effects,
+    ).toEqual([pulse]);
+    expect(at(1, 250, [pulse]).scale).toBeCloseTo(1.25, 10);
+    expect(at(1, 500, [pulse]).scale).toBeCloseTo(1.5, 10);
+    expect(at(1, 750, [pulse])).toMatchObject({ moving: true });
+    expect(at(1, 750, [pulse]).scale).toBeCloseTo(1.25, 10);
+    expect(at(1, 1000, [pulse])).toMatchObject({ scale: 1, moving: false });
+    expect(at(2, 0, [pulse])).toMatchObject({ scale: 1, moving: false });
+    // Each way smoothed the same: a quarter in, as far as a quarter from the end.
+    const eased = { ...pulse, decel: 0.5 };
+    expect(at(1, 250, [eased]).scale).toBeCloseTo(at(1, 750, [eased]).scale, 10);
   });
 
   it('round-trips Float, Split and Grow/Shrink, then draws their midpoint and final pose', () => {
@@ -195,9 +224,16 @@ describe('PowerPoint effects from the engine step clock', () => {
   it('wipes a group with one edge across its separately drawn shapes', () => {
     const wipe: DeckEffect = { ...effect, kind: 'wipe', direction: 'left' };
     const frame = at(1, 187.5, [wipe]);
-    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, width: 200 })).toBe('inset(0% 0% 0% 100%)');
-    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, x: 300, width: 200 })).toBe('inset(0% 0% 0% 50%)');
-    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, x: 500, width: 200 })).toBe('inset(0% 0% 0% 0%)');
+    expect(deckWipeClip(frame.wipe, bounds, { ...bounds, width: 200 })).toBe('');
+    expect(deckWipeMask(frame.wipe, bounds, { ...bounds, width: 200 })).toBe(
+      'linear-gradient(to right, rgb(0 0 0 / 0) 128.7%, rgb(0 0 0 / 1) 171.3%)',
+    );
+    expect(deckWipeMask(frame.wipe, bounds, { ...bounds, x: 300, width: 200 })).toBe(
+      'linear-gradient(to right, rgb(0 0 0 / 0) 28.7%, rgb(0 0 0 / 1) 71.3%)',
+    );
+    expect(deckWipeMask(frame.wipe, bounds, { ...bounds, x: 500, width: 200 })).toBe(
+      'linear-gradient(to right, rgb(0 0 0 / 0) -71.3%, rgb(0 0 0 / 1) -28.7%)',
+    );
     expect(at(1, 300, [wipe]).wipe).toBeNull();
   });
 

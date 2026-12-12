@@ -77,7 +77,7 @@ This is where your approver's address lives, and the only place.
 ## 8. Run Drashti › Set up… in the Sheet, then turn on the daily check
 
 1. Go back to the Sheet's browser tab and **reload** it (so the new menu appears). A menu **Drashti** appears after **Help** (it can take a few seconds).
-2. Choose **Drashti › Set up…**. The first time, Google asks you to authorize again: the same steps as in step 7.7. If no window opens after you allow it, choose **Drashti › Set up…** again.
+2. Choose **Drashti › Set up…** The first time, Google asks you to authorize again: the same steps as in step 7.7. If no window opens after you allow it, choose **Drashti › Set up…** again.
 3. The window shows **your approver Gmail, from the script's settings**. If it is not right, close the window, correct it in step 6, and choose **Drashti › Set up…** again.
 4. Paste the **Web app URL** from step 7.8 into **The web app's address**.
 5. Click **Make the keys**. Your browser makes the list's keys; the window checks that Google signs as Drashti checks, then keeps them in the script's settings. This takes a few seconds.
@@ -89,7 +89,7 @@ Claude puts that line into the release of Drashti. Until then, Drashti cannot us
 
 Then turn on **the daily check**, once. Every day, at about 3 in the morning in the Sheet's own time zone, it ends the access of each computer that has not checked in for 15 days (section 10). First check the Sheet's time zone is the mandir's: **File › Settings › Time zone**.
 
-7. Choose **Drashti › Turn on the daily check…**. If Google asks you to authorize again (it does after an update, section 11), do as in step 7.7. Its list then has one more line, "Allow this application to run when you are not present": the daily check runs while you are away. Click **Allow**. If no window opens after, choose **Drashti › Turn on the daily check…** again.
+7. Choose **Drashti › Turn on the daily check…** If Google asks you to authorize again (it does after an update, section 11), do as in step 7.7. Its list then has one more line, "Allow this application to run when you are not present": the daily check runs while you are away. Click **Allow**. If no window opens after, choose **Drashti › Turn on the daily check…** again.
 8. The window **Turn on the daily check** says what it does. Click **OK**.
 9. It says **The daily check is on**. Click **OK**.
 
@@ -162,7 +162,7 @@ The address and the key stay the same, so the line built into Drashti keeps work
   4. **Version:** choose **New version**. Click **Deploy**, then **Done**. (Never **New deployment**: it makes a new address, and every Drashti would stop.)
   5. The next request's email has links starting `https://priyansh9121.github.io/drashti/access/#`. Open its Approve link on your phone with no Google account signed in (or in a private tab): it shows **Approve …?**, how long, what they may use, and one button. Opening it changes nothing; press only if you mean it.
   6. Links in emails sent before step 4 still open Google's own page: open those where only your approver Gmail is signed in, or answer in Drashti's Access List (section 13).
-  7. On your own computer, in Drashti: **Help**, then **Report a Problem…**. Tick a feature, write a few words, tick **Diagnostics** and **A picture of this window**, press **Review…**, then **Send**. Within a minute its email reaches your approver Gmail, from **Drashti**, with both files (no "received" email comes back: it is your own report). Reports anyone sent before step 4 waited on their computers; they go by themselves now.
+  7. On your own computer, in Drashti: **Help**, then **Report a Problem…** Tick a feature, write a few words, tick **Diagnostics** and **A picture of this window**, press **Review…**, then **Send**. Within a minute its email reaches your approver Gmail, from **Drashti**, with both files (no "received" email comes back: it is your own report). Reports anyone sent before step 4 waited on their computers; they go by themselves now.
 
 The [Manual's Report a Problem steps](manual/help.md#report-a-problem) explain choosing features, reviewing optional files and **Your reports**. The [admin's guide, section 12](admin-guide.md#12-checks-diagnostics-and-when-things-go-wrong), explains the received email and a node's report. The steps above update the existing deployment once for both access links and reports.
 
@@ -196,7 +196,7 @@ The list's own limits, so that requests and reports never use up the emails toke
 
 - **No Drashti menu in the Sheet:** reload the Sheet's tab and wait a few seconds; check that all five files were saved (step 5).
 - **No Turn on the daily check… in the Drashti menu:** reload the Sheet's tab; check that alpha.14's `Code.js` was pasted and saved (section 11).
-- **Not sure the daily check is on:** choose **Drashti › Turn on the daily check…**. If it is on, it says **The daily check is on**, and makes no second.
+- **Not sure the daily check is on:** choose **Drashti › Turn on the daily check…** If it is on, it says **The daily check is on**, and makes no second.
 - **Drashti opens online but will not reopen offline just after a check:** check the **published web app version**, even if the pasted files match the release. Saving the files or a script/library version does not publish them. An older published list can still give a valid signed answer for online use without the proof alpha.14 needs to reopen offline. Follow section 11: **Deploy › Manage deployments**, edit the **same deployment**, choose **New version**, then **Deploy**. Keep its address and keys. Reconnect Drashti, let it check access, then try an offline restart again.
 - **The Mode column was deleted or renamed:** the list puts it back empty at its next call, and every Gmail but yours may then use Simple Mode only. For each Gmail that should have Pro, type `Pro` in its **Mode** again, or use **Change the mode…** in the Access List.
 - **Set up… asks for APPROVER_EMAIL:** do step 6, then choose **Drashti › Set up…** again.

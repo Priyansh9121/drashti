@@ -4,7 +4,7 @@
 
 ## The Help menu
 
-**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the status bar's **Help**, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Caption and Translation Models…** (the admin's offline models for captions and translation, Pro Mode) and **Check for Updates…**.
+**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the status bar's **Help**, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Caption and Translation Models…** (the admin's offline models for captions and translation, Pro Mode) and **Check for Updates…**
 
 **When you would use it.** Whenever you need help, or after a problem.
 
@@ -41,7 +41,7 @@ Help and a look at the keys with Alt (Option on a Mac) keep each bottom show con
 
 **How:**
 
-1. Choose **Help**, then **Guides…**.
+1. Choose **Help**, then **Guides…**
 2. Choose a guide's tab, or type in **Search the guides**.
 3. Answers to questions such as "When a screen is black or frozen, what do I do?" come first.
 
@@ -55,7 +55,7 @@ Help and a look at the keys with Alt (Option on a Mac) keep each bottom show con
 
 **How:**
 
-1. Choose **Help**, then **Report a Problem…**.
+1. Choose **Help**, then **Report a Problem…**
 2. Tick the feature the problem is in, in its chapter or by typing its name in **Find a feature**. You can tick up to eight.
 3. Say what went wrong with each, and what you expected if you like.
 4. Tick **Diagnostics**, **Crash files** or **A picture of this window** if they would help. Crash files and a picture may contain what was on the screens: check before sending. The picture greys out the chat, QR codes, pairing codes and an Events Out secret.
@@ -87,7 +87,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 **How:**
 
-1. Choose **Help**, then **Check for Updates…**.
+1. Choose **Help**, then **Check for Updates…**
 2. Read what changed, then press **Download**.
 3. Turn on **Install it when Drashti quits**.
 4. On a Mac, press **Show the file**, quit Drashti, and drag the new Drashti into **Applications**.
@@ -105,6 +105,8 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 1. Press **Cmd+Shift+U** (Ctrl+Shift+U on Windows).
 2. If **Keep these screens?** asks in the middle, press **Esc** to go back.
 3. Then give that display the right job in **Screens**.
+
+On a Mac with one display, if a screen's picture covers the controls as Drashti starts, the opening, when it plays, waits until you uncover them (a minute at most), so you still see it.
 
 ![Screens: the displays, each with its job](../screenshots/screens.png)
 

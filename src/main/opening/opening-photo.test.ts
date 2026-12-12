@@ -1,8 +1,15 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OPENING_PHOTO_FILE, openingPhotoPlace, openingPhotoThere } from './opening-photo';
+import {
+  OPENING_MOTION_FILE,
+  OPENING_MOTION_MAX_BYTES,
+  OPENING_PHOTO_FILE,
+  openingMotionPlace,
+  openingPhotoPlace,
+  openingPhotoThere,
+} from './opening-photo';
 
 /*
  * Drashti's default opening photo (the owner's decision of 5 Nov 2026): where it is, beside an installed Drashti and in
@@ -68,6 +75,31 @@ describe('where the default opening photo is', () => {
     const folder = join(dir, 'a-folder.png');
     mkdirSync(folder);
     expect(openingPhotoThere({ dir, file: folder })).toBe(false);
+  });
+});
+
+describe('the default photo’s push-in clip (alpha.28)', () => {
+  it('is beside the photo, in the same folder (a test’s own picture has none unless the test puts one there)', () => {
+    expect(OPENING_MOTION_FILE).toBe('default-motion.webm');
+    expect(openingMotionPlace({ dir, file: join(dir, 'placeholder.png') })).toEqual({
+      dir,
+      file: join(dir, 'default-motion.webm'),
+    });
+    expect(openingMotionPlace(null)).toBeNull();
+  });
+
+  it('ships beside the photo, packed with it, small: at most a megabyte (its file is only measured, never read)', () => {
+    const yml = readFileSync(join(app, 'electron-builder.yml'), 'utf8');
+    expect(yml).toMatch(/filter:\n\s+- default\.jpg\n\s+- default-motion\.webm\n/u);
+    const size = statSync(join(app, 'resources', 'opening', OPENING_MOTION_FILE)).size;
+    expect(size).toBeGreaterThan(0);
+    expect(size).toBeLessThanOrEqual(OPENING_MOTION_MAX_BYTES);
+    expect(OPENING_MOTION_MAX_BYTES).toBe(1024 * 1024);
+  });
+
+  it('is credited in LICENSES/opening as made from the photo', () => {
+    const credit = readFileSync(join(app, 'LICENSES', 'opening', 'README.md'), 'utf8');
+    expect(credit).toContain('default-motion.webm');
   });
 });
 

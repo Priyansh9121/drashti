@@ -85,6 +85,8 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.appearance.make,
   IPC.appearance.remove,
   IPC.appearance.setMotion,
+  // alpha.28 UI pass: the Layout, as the motion.
+  IPC.appearance.setLayout,
   // Session 60: Moving: On / Off and the favourites, the Appearance window's too.
   IPC.appearance.setMoving,
   IPC.appearance.setFavourite,
@@ -143,6 +145,8 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.lowerThirds.save,
   IPC.lowerThirds.remove,
   IPC.lowerThirds.restore,
+  // A logo (alpha.28): the studio's, Pro Mode's.
+  IPC.lowerThirds.pickLogo,
   // The Lower Thirds studio (Session 55, Part 16): Pro Mode's; it closes in Simple Mode. (The slide editor's window,
   // Part 17a, is Simple Mode's too since Session 56, bounded below.)
   IPC.lowerThirds.studio,
@@ -181,6 +185,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.stream.removeKey,
   IPC.stream.goLive,
   IPC.stream.end,
+  IPC.stream.stopWaiting,
   IPC.stream.pickFolder,
   // Video out (x30): turned on, off or named in Pro Mode only (it keeps sending in Simple Mode).
   IPC.stream.setVideoOut,
@@ -343,6 +348,10 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   // The chosen one (Session 55), as the Stage screen panel chooses it.
   IPC.videoInputs.choose,
   IPC.pip.savePlace,
+  // Picture in Picture's layouts (alpha.28, P10): his own made, changed or deleted, and the one chosen, Pro Mode's.
+  IPC.pip.saveLayout,
+  IPC.pip.removeLayout,
+  IPC.pip.chooseLayout,
   // The quick bar (Session 55, Part 8): Pro Mode's; Simple Mode shows none and never changes its pins.
   IPC.quickBar.set,
   // File › Opening… (Session 55): Pro Mode's; the opening itself plays as Drashti starts in either mode.
@@ -615,7 +624,7 @@ export const SIMPLE_FEATURE_CHANNELS: Readonly<Record<SimpleFeature, readonly In
   // Which video input LIVE's one press puts up (adding, changing and removing one stay Pro Mode's).
   'video-inputs': [IPC.videoInputs.choose],
   // Where the box goes and how it looks, kept for the next box.
-  'picture-in-picture': [IPC.pip.savePlace],
+  'picture-in-picture': [IPC.pip.savePlace, IPC.pip.chooseLayout],
   // The Sabha flow (alpha.23): Now marked from its list, Back and Next; its PDF is chosen, replaced and removed in Pro
   // Mode only (flow:choose and flow:remove stay locked).
   'sabha-flow': [IPC.flow.setNow],

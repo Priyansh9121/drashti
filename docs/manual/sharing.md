@@ -94,7 +94,7 @@ PowerPoint table styles and first-line spacing come across more closely in alpha
 
 **How:**
 
-1. Open the **Library** and press **Export kirtan bundle…**.
+1. Open the **Library** and press **Export kirtan bundle…**
 2. Tick the kirtans to share, and **Include media files** if needed.
 3. Press **Save bundle…** and choose where to save it.
 4. Send the file privately.

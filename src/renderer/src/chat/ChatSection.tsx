@@ -1,6 +1,7 @@
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Badge } from '../ui/Badge';
+import { TOOL_ROW } from '../operator/tool-row';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -11,6 +12,7 @@ import { useScrolls } from '../ui/scrolls';
 import { EmptyState, Loading } from '../ui/States';
 import { useNetwork } from '../network/network-store';
 import { useNow } from '../render/useNow';
+import { useDrawerGutter } from '../operator/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
 import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/chat';
@@ -52,8 +54,15 @@ import {
  * Remove dialog's name: Report a Problem's picture of this window blanks them (main/report/private-parts.ts).
  */
 
-/** The messages' box: one height for a window's size, empty or full (a22-review-chat O-S1). */
-const MESSAGES_BOX = 'h-[clamp(10rem,30vh,20rem)] min-h-0';
+/**
+ * The messages' box: one height for a window's size, empty or full (a22-review-chat O-S1). Up to 740 px tall, while
+ * LIVE stands, no taller than the tools' box it scrolls in (ToolDock's tool-drawer-scroll, a size container there):
+ * the open panel scrolls in its own room and LIVE never moves (live-stand.ts OWN_ROOM_WINDOW: below 700 since alpha.28's
+ * ui29 P4e, the lead's ruling; up to 740 since the owner's "Yes, up to 740", 11 Dec 2026), so the messages are still
+ * seen whole once scrolled to, as alpha.25's C had them (chat-operator.spec.ts). With no such box round it (the whole
+ * column scrolling) the limit is the window's height and changes nothing.
+ */
+const MESSAGES_BOX = 'h-[clamp(10rem,30vh,20rem)] min-h-0 [@media(max-height:740px)]:max-h-[100cqh]';
 
 /** What Report a Problem's picture of the window blanks (the chat's words and names). */
 const PRIVATE = { [REPORT_PRIVATE_ATTR]: '' };
@@ -128,26 +137,29 @@ export function ChatPeople({
         (members.length === 0 ? (
           <p className="text-xs text-muted">No one is in the chat yet.</p>
         ) : (
-          // A height of its own, whoever joins, so nothing under it moves (a22-review-chat O-S1).
+          // A height of its own, whoever joins, so nothing under it moves (a22-review-chat O-S1); up to 740 px tall no
+          // taller than the tools' box it scrolls in, as the messages (MESSAGES_BOX), so seen whole once scrolled to.
           <ul
             ref={list}
             aria-label="People in the chat"
             // Reached by the keyboard while it scrolls (Simple Mode's has no button in it).
             tabIndex={scrolls ? 0 : undefined}
-            className="h-28 space-y-1 overflow-y-auto pr-1"
+            className="h-28 space-y-1 overflow-y-auto pr-1 [@media(max-height:740px)]:max-h-[100cqh]"
             data-testid="chat-people-list"
           >
             {members.map((m) => (
               <li
                 key={m.id}
-                className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-2 py-1"
+                // A tool's row (ui/cards.ts) that answers the pointer as every list's row does (d-row, P0's).
+                className={cx(TOOL_ROW, 'd-row flex items-center gap-2 px-2 py-1')}
                 data-testid="chat-person"
               >
                 <span className="min-w-0 flex-1">
                   <span
                     className={cx(
                       'block text-sm break-words [overflow-wrap:anywhere]',
-                      m.named ? 'text-fg' : 'text-muted italic',
+                      // Without a name, muted, never italic: names may be Gujarati or Hindi (ui29 audit TL9).
+                      m.named ? 'text-fg' : 'text-muted',
                     )}
                   >
                     {listedName(m)}
@@ -361,8 +373,15 @@ export function ChatContentsView({
   const [deleting, setDeleting] = useState<ChatRow | null>(null);
   // Remove all chat phones done (O4 NET-10 C): ChatPeople says so while no chat phone is in.
   const [removedAll, setRemovedAll] = useState(false);
+  // The tools' box's scrollbar's room kept while it does not scroll, so the messages are one width either way (Windows).
+  const gutter = useDrawerGutter();
   return (
-    <div {...PRIVATE} className="space-y-2" data-testid="chat-contents">
+    <div
+      {...PRIVATE}
+      className="space-y-2"
+      data-testid="chat-contents"
+      style={gutter > 0 ? { paddingRight: gutter } : undefined}
+    >
       {view === null ? (
         <Loading label="Loading the chat…" />
       ) : (

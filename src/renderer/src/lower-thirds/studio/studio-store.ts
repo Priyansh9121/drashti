@@ -183,8 +183,8 @@ export function changeLook(patch: Partial<LowerThirdLook>): void {
   useStudio.setState((s) => ({ draft: { ...s.draft, look: { ...s.draft.look, ...patch } } }));
 }
 
-/** Leave a field out of the lower third (its out back to the in played backwards, or until hidden). */
-export function leaveOut(field: 'outAnimation' | 'seconds'): void {
+/** Leave a field out of the lower third (its out back to the in played backwards, until hidden, or no logo). */
+export function leaveOut(field: 'outAnimation' | 'seconds' | 'logo'): void {
   useStudio.setState((s) => ({
     draft: Object.fromEntries(Object.entries(s.draft).filter(([k]) => k !== field)) as LowerThirdInput,
   }));

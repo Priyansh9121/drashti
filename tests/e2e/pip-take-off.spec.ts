@@ -19,6 +19,11 @@ import { drawPicture, engineState, goLive, makeSlides, plain } from './placehold
  * the box with Take off (alpha.27, pipux10: the panel beside LIVE); More choices… (the dialog) has Take off Picture in
  * Picture at its foot. Each takes ONLY the box off (the engine's hidePip):
  * the slide and the background stay up. With no box up, neither is there. Placeholder names only.
+ *
+ * In Simple Mode's chosen Picture in Picture section since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in
+ * picture from right side. only keep on top."): Pro Mode's tool and its panel are gone (its window's Go off takes the box
+ * off there, a28-ui-pip-window.spec.ts), and Simple Mode's section is the one under LIVE that says On with Take off first,
+ * its Picture in Picture… (the dialog) with Take off at its foot.
  */
 
 const dispatch = (win: Page, command: unknown) =>
@@ -26,7 +31,7 @@ const dispatch = (win: Page, command: unknown) =>
 
 const pipNow = async (win: Page) => (await engineState(win)).layers.pip;
 
-test('Take off Picture in Picture where the box was set up: the tool says On with Take off first, More choices… has it at its foot, and only the box comes off', async () => {
+test('Take off Picture in Picture where the box was set up: Simple Mode’s section says On with Take off first, Picture in Picture… has it at its foot, and only the box comes off', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -46,29 +51,41 @@ test('Take off Picture in Picture where the box was set up: the tool says On wit
   });
   await goLive(win, slides, 0);
 
+  // Simple Mode with Picture in Picture chosen (Edit › Simple Mode Features…): its section under LIVE.
+  expect(
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
+    ),
+  ).toMatchObject({ ok: true });
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
   await openSection(win, 'picture-in-picture');
   const section = win.getByTestId('section-picture-in-picture');
   await expect(section.getByTestId('pip-open')).toBeVisible();
   // No box up: no On, no Take off.
   await expect(section.getByTestId('pip-on-badge')).toHaveCount(0);
-  await expect(section.getByTestId('pip-panel-on')).toHaveCount(0);
+  await expect(section.getByTestId('pip-section-now')).toHaveCount(0);
 
-  // A box up: the tool says On and names it, Take off first (before More choices…).
+  // A box up: the tool says On and names it, Take off first (before Picture in Picture…).
   await dispatch(win, { type: 'showPip', source: { kind: 'slides' } });
   await expect.poll(() => pipNow(win)).not.toBeNull();
   await expect(section.getByTestId('pip-on-badge')).toHaveText('On');
-  const now = section.getByTestId('pip-panel-on');
+  const now = section.getByTestId('pip-section-now');
   await expect(now).toContainText('On the screens now');
-  await expect(now).toContainText('The slides');
+  // The box's name as Simple Mode's section words it (PipLive.tsx PipSectionNow, render/pip.ts pipName: "the slides";
+  // Pro's panel began its line with a capital until the owner's "only keep on top").
+  await expect(now).toContainText('the slides');
   const takeOff = now.getByRole('button', { name: 'Take off Picture in Picture', exact: true });
   await expect(takeOff).toHaveAttribute('data-testid', 'pip-section-take-off');
   expect(
     await now.evaluate((line) => {
-      // Within the whole panel: On the screens now sits in its top part, More choices… at its foot.
-      const open = line.closest('[data-testid="pip-panel"]')?.querySelector('[data-testid="pip-open"]');
+      // Within the whole section: On the screens now first, Picture in Picture… after it.
+      const open = line
+        .closest('[data-testid="section-picture-in-picture"]')
+        ?.querySelector('[data-testid="pip-open"]');
       return open ? (line.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 : false;
     }),
-    'Take off comes before More choices…',
+    'Take off comes before Picture in Picture…',
   ).toBe(true);
   await settled(win);
   await expectNoSeriousA11yIssues(win, 'Picture in Picture tool with a box up');
@@ -82,9 +99,9 @@ test('Take off Picture in Picture where the box was set up: the tool says On wit
     mediaId: backdrop,
   });
   await expect(section.getByTestId('pip-on-badge')).toHaveCount(0);
-  await expect(section.getByTestId('pip-panel-on')).toHaveCount(0);
+  await expect(section.getByTestId('pip-section-now')).toHaveCount(0);
 
-  // More choices… (the dialog): Take off at its foot while a box is up; the dialog stays open to put up another.
+  // Picture in Picture… (the dialog): Take off at its foot while a box is up; the dialog stays open to put up another.
   await dispatch(win, { type: 'showPip', source: { kind: 'slides' } });
   await expect.poll(() => pipNow(win)).not.toBeNull();
   await section.getByTestId('pip-open').click();

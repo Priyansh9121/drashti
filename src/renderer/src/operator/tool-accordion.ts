@@ -1,0 +1,167 @@
+import type { CSSProperties } from 'react';
+import { LIVE_BLOCK, SHORT_WINDOW, WHOLE_BOX } from './live-stand';
+
+/*
+ * A tool's panel opens right under its own button (alpha.28; the owner, 11 Dec 2026 ~18:27: "opening audio, and all
+ * features are as it is, but then i realised audio tab opened underneath. why this logic? doesnt make sense."; his card
+ * answer: "Right under its button (Recommended): Audio's panel opens directly below the Audio button and the buttons
+ * under it move down. One open at a time; click again to close."). Until then it opened at the foot of the whole list.
+ *
+ * One grid holds the Tools toolbar and the drawer (ToolRail.tsx). The toolbar is a subgrid over the button rows and,
+ * with a tool open, one row more: the room it keeps empty after the open button's row (aria-hidden), which pushes the
+ * buttons after it down a row. The drawer, the toolbar's next sibling, lies in that row across every column, so the row
+ * is as tall as the open panel: no measuring, the same frame. The toolbar still holds only its buttons (ARIA allows only
+ * its items in it), one Tab stop; the panel follows it in the page, as before. Two a row below 1360 px wide and one a row
+ * from 1360 and in a column too narrow for two names (ToolRail.tsx): the rows are given for both, as CSS variables, and
+ * the grid's own classes pick by the same conditions as its columns.
+ */
+
+/**
+ * The Tools grid: two a row, one a row from 1360 px wide or in a tools box under 20 rem (ToolRail.tsx). Its 12 px
+ * insets go to 4 in a box from 20 to 21 rem (320 to 336 px), so every name keeps its 154 px there: classic scrollbars
+ * beside the box (Windows', CI's Mac VM's, a Mac set to always show them) leave it 322 to 336 px at the live column's
+ * default (rehearsal 2, a28-ui-tools :20 and :343: one a row at 1280 × 720 on CI's Mac).
+ */
+export const TOOL_GRID =
+  'grid grid-cols-2 gap-1 px-3 py-1 @max-[20rem]/tools:grid-cols-1 min-[1360px]:grid-cols-1 max-[1360px]:@min-[20rem]/tools:@max-[21rem]/tools:px-1';
+
+/** The open panel's insets: across the grid's whole width, undoing whatever insets the grid has there (TOOL_GRID). */
+export const TOOL_DRAWER_INSET = '-mx-3 max-[1360px]:@min-[20rem]/tools:@max-[21rem]/tools:-mx-1';
+
+/** The toolbar: a subgrid over the grid's first rows (the buttons', and the room kept for the open panel). */
+export const TOOL_BAR_ROWS =
+  'col-span-full row-start-1 grid grid-cols-subgrid grid-rows-subgrid [grid-row-end:span_var(--tools-span-2)] @max-[20rem]/tools:[grid-row-end:span_var(--tools-span-1)] min-[1360px]:[grid-row-end:span_var(--tools-span-1)]';
+
+/** The open panel's row: the drawer in the grid, and the room the toolbar keeps empty for it. */
+export const TOOL_PANEL_ROW =
+  'col-span-full [grid-row:var(--tools-row-2)] @max-[20rem]/tools:[grid-row:var(--tools-row-1)] min-[1360px]:[grid-row:var(--tools-row-1)]';
+
+/** Where things go for `columns` a row: the toolbar's rows, and the drawer's row (1-based grid lines). */
+export interface ToolGridPlace {
+  /** The rows the toolbar spans: the buttons', and one more (the room) with a tool open. */
+  readonly span: number;
+  /** The drawer's row: right after the open tool's row, or after the last row with none open (its line). */
+  readonly panelRow: number;
+}
+
+/** `count` tools, `columns` a row, the tool at `open` (its place in the list) open, or none (-1). */
+export function toolGridPlace(count: number, open: number, columns: number): ToolGridPlace {
+  const rows = Math.ceil(Math.max(0, count) / columns);
+  if (open < 0 || open >= count) return { span: rows, panelRow: rows + 1 };
+  return { span: rows + 1, panelRow: Math.floor(open / columns) + 2 };
+}
+
+/** The grid's variables for two a row and one a row (TOOL_BAR_ROWS and TOOL_PANEL_ROW read them). */
+export function toolGridVars(count: number, open: number): CSSProperties {
+  const two = toolGridPlace(count, open, 2);
+  const one = toolGridPlace(count, open, 1);
+  return {
+    '--tools-row-2': two.panelRow,
+    '--tools-span-2': two.span,
+    '--tools-row-1': one.panelRow,
+    '--tools-span-1': one.span,
+  } as CSSProperties;
+}
+
+/**
+ * How far to scroll a box (its top and bottom in view) so an opened tool is in view: its button whole and as much of
+ * its panel under it as the box holds, the button never scrolled above the box's top. 0: it is already.
+ */
+export function revealDelta(
+  shown: { top: number; bottom: number },
+  box: { top: number; bottom: number },
+): number {
+  if (shown.top < box.top) return shown.top - box.top;
+  if (shown.bottom > box.bottom) return Math.min(shown.bottom - box.bottom, shown.top - box.top);
+  return 0;
+}
+
+/** The nearest box round `node` that scrolls up and down now, or null. */
+export function scrollingBox(node: HTMLElement): HTMLElement | null {
+  for (let box = node.parentElement; box; box = box.parentElement) {
+    const { overflowY } = getComputedStyle(box);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && box.scrollHeight > box.clientHeight) return box;
+  }
+  return null;
+}
+
+/**
+ * In a short window under a standing LIVE, the part of an opened tool's panel that LIVE measures (data-live-whole:
+ * Chat's newest messages) brought whole into the tools' box, after its button and the top of its panel (the lead, 12
+ * Dec 2026, with the owner's rule that a tool's panel opens under its button and is scrolled into view; as Picture in
+ * Picture's panel brought its first part). There it is no taller than that box (live-stand.ts), so it fits whole, the
+ * button scrolled above it if need be. Only that box scrolls: never the column, and the keyboard stays where it is. In
+ * a taller window, or where the whole column scrolls instead (LIVE giving way), nothing changes.
+ */
+export function revealWholePart(panel: HTMLElement): void {
+  if (typeof matchMedia !== 'function' || !matchMedia(SHORT_WINDOW).matches) return;
+  const part = panel.querySelector<HTMLElement>('[data-live-whole]');
+  if (!part) return;
+  const box = scrollingBox(part);
+  if (!box?.hasAttribute(WHOLE_BOX)) return;
+  const b = box.getBoundingClientRect();
+  const top = b.top + box.clientTop;
+  const shown = part.getBoundingClientRect();
+  const delta = revealDelta(
+    { top: shown.top, bottom: shown.bottom },
+    { top, bottom: top + box.clientHeight },
+  );
+  if (delta !== 0) box.scrollTop += delta;
+}
+
+/** What the operator does that makes the scroll theirs (followOpenTool stops at the first). */
+const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
+
+/**
+ * Follow an opened tool into view as its panel settles: `reveal` again each time the panel or the tools' box it scrolls
+ * in (WHOLE_BOX) changes size, until the operator acts (a wheel, a press, a key, a touch: the scroll is theirs from then)
+ * or what it returns is called (the tool closes, or another opens). What a panel holds can arrive after it opens (OSC's
+ * state, read from the main process; Chat's messages; the inputs the system lists): brought into view only as it opened,
+ * its next frame and its motion's end, a panel that grew between was seen half out of the box until its motion ended
+ * (H28's SOLO run at 1280 × 720: OSC's 96 px under the box). A size change is heard before the frame is drawn, so the
+ * operator never sees it out of view. Without ResizeObserver, nothing is followed. Never in LIVE's whole column
+ * (a28-fix-vcs696): where LIVE gives way and the whole column is the box that scrolls (1024 × 645 with a video's bar and LIVE's rows up), a
+ * later size change (Messages' list arriving late, a message made elsewhere) brought the column down with no hand on the
+ * window, LIVE's picture, Next and Back and a cued video's Go with it, as the show changed. There a size change brings
+ * nothing into view; the operator's own opening still does (ToolDock.tsx), and the tools' own box still follows.
+ */
+export function followOpenTool(
+  panel: HTMLElement,
+  reveal: () => void,
+  events: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
+): () => void {
+  if (typeof ResizeObserver !== 'function') return () => undefined;
+  // Once stopped, never again: not even a size change already heard when the operator acted.
+  let following = true;
+  const seen = new ResizeObserver(() => {
+    if (following && !holdsLive(scrollingBox(panel))) reveal();
+  });
+  seen.observe(panel);
+  const box = panel.closest(`[${WHOLE_BOX}]`);
+  if (box) seen.observe(box);
+  const stop = () => {
+    following = false;
+    seen.disconnect();
+    for (const act of OPERATOR_ACTS) events.removeEventListener(act, stop, true);
+  };
+  for (const act of OPERATOR_ACTS) events.addEventListener(act, stop, { capture: true, passive: true });
+  return stop;
+}
+
+/** Whether `box` holds LIVE's block (live-stand.ts LIVE_BLOCK): LIVE's whole column, as LIVE gives way. */
+function holdsLive(box: HTMLElement | null): boolean {
+  return box !== null && box.querySelector(`[${LIVE_BLOCK}]`) !== null;
+}
+
+/** Scroll the box an opened tool is in so its button and the top of its panel are in view (revealDelta). */
+export function revealOpenTool(button: HTMLElement, panel: HTMLElement): void {
+  const box = scrollingBox(panel);
+  if (!box) return;
+  const b = box.getBoundingClientRect();
+  const top = b.top + box.clientTop;
+  const delta = revealDelta(
+    { top: button.getBoundingClientRect().top, bottom: panel.getBoundingClientRect().bottom },
+    { top, bottom: top + box.clientHeight },
+  );
+  if (delta !== 0) box.scrollTop += delta;
+}

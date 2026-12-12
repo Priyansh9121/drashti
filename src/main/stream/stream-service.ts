@@ -1507,6 +1507,22 @@ export class StreamService {
     return { ok: true, status: this.status() };
   }
 
+  /**
+   * Stop waiting (the owner's ruling of 10 Dec 2026): while End lets the places finish sending the stream's last
+   * seconds ('ending', up to DRAIN_MS), the operator ends it now. The worker cuts its drain (what the places have not
+   * sent is lost), and the stream is off at once, as when the worker says it has drained: the worker and the stream's
+   * page go if nothing else wants them, and YouTube's end of the broadcast goes ahead. With nothing ending (its drain
+   * over just before), there is nothing to stop waiting for: nothing changes.
+   */
+  stopWaiting(): StreamResult {
+    const ending = this.ending;
+    if (!ending) return { ok: true, status: this.status() };
+    this.worker?.send({ type: 'stopWaiting' });
+    this.deps.log('info', 'End: stopped waiting for the stream’s last seconds');
+    this.drainedNow(ending.id);
+    return { ok: true, status: this.status() };
+  }
+
   /** A new recording file's name: Drashti and the local date and time. */
   private nextFile(): string {
     const folder = this.recording.folder ?? '';

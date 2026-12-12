@@ -17,6 +17,7 @@ import type { StageCall } from '../stage-message';
 import type { CaptionsShown } from '../captions';
 import type { VideoCaptionsShown } from '../video-captions';
 import type { ShapeOverride } from '../video-shape';
+import type { PipLayout } from '../pip-layouts';
 
 /**
  * Show engine state. The main process owns it; every renderer (and, later,
@@ -581,8 +582,17 @@ export interface PipLayer {
   swapped: boolean;
   /** When it came on, by the engine's clock: its in plays from then, and a video in it plays from then. */
   shownAt: number;
-  /** The last Swap or move, by the engine's clock, and how it was before: it animates from there. */
-  changed?: { at: number; place: PipPlace; swapped: boolean };
+  /**
+   * The last Swap or move, by the engine's clock, and how it was before: it animates from there. Its `layout` (alpha.28,
+   * P10): the layout it was in, left out for Slides big (none).
+   */
+  changed?: { at: number; place: PipPlace; swapped: boolean; layout?: PipLayout };
+  /**
+   * Its layout (alpha.28, P10, shared/pip-layouts.ts): where the slides and the box's own picture sit, whole, so every
+   * screen draws it without the library; its id is the engine's layoutId. Left out: Slides big, the box as it always
+   * was, at its `place`.
+   */
+  layout?: PipLayout;
   /**
    * Its video's start and end points (Session 53): a video from Media in it plays between them, going round between
    * them, as a slide's does (see VideoClips). Left out for anything else, and for a file without any.

@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import type { Plugin } from 'vite';
+import { type Plugin, transformWithEsbuild } from 'vite';
 import { ocrBuildFiles } from './src/main/ocr/ocr-files';
 
 /**
@@ -75,6 +76,48 @@ function launchGuardChunk(id: string): string | undefined {
   return LAUNCH_GUARD_FILES.some((end) => file.endsWith(end)) ? 'launch-guard' : undefined;
 }
 
+/**
+ * The phone pages' recover script (GA28, src/renderer/src/web/recover-once.ts): a page that could not load one of its
+ * own scripts opens itself once more, then says so. The pages' policy allows no inline script, so it is a classic
+ * script of its own under assets/, named by its contents like the rest, and put before everything the page loads (after
+ * its policy): its listener is there before any of their loads can fail.
+ */
+const PHONE_PAGES = new Set(['pair.html', 'remote.html', 'stage-display.html', 'chat.html']);
+
+function phoneRecover(): Plugin {
+  let made: Promise<{ fileName: string; code: string }> | undefined;
+  const make = () =>
+    (made ??= (async () => {
+      const source = readFileSync(resolve('src/renderer/src/web/recover-once.ts'), 'utf8');
+      const { code } = await transformWithEsbuild(source, resolve('src/renderer/src/web/recover-once.ts'), {
+        loader: 'ts',
+        format: 'iife',
+        minify: true,
+        target: ['chrome140', 'safari16', 'firefox128'],
+      });
+      const hash = createHash('sha256').update(code).digest('hex').slice(0, 10);
+      return { fileName: `assets/recover-${hash}.js`, code };
+    })());
+  return {
+    name: 'drashti-phone-recover',
+    apply: 'build',
+    async generateBundle() {
+      const { fileName, code } = await make();
+      this.emitFile({ type: 'asset', fileName, source: code });
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler: async (html, ctx) => {
+        if (!PHONE_PAGES.has(basename(ctx.filename))) return html;
+        const { fileName } = await make();
+        if (!html.includes('<title>'))
+          throw new Error(`${ctx.filename}: no <title> to put the recover script before`);
+        return html.replace('<title>', `<script src="./${fileName}"></script>\n    <title>`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     plugins: [ocrData()],
@@ -139,8 +182,13 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
-    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData()],
+    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover()],
+    // Functions and classes keep their names when minified, so an error's stack still names where it happened.
+    esbuild: { keepNames: true },
     build: {
+      // Minified (alpha.28, perf28): each window starts with about half the JavaScript to read, and phones fetch less
+      // over the mandir's Wi-Fi (tests/e2e/page-weight.spec.ts). electron-vite leaves the renderer unminified.
+      minify: 'esbuild',
       // The network's pages run in phones' browsers too: Safari 16.4 on an iPhone is the oldest
       // (Tailwind's styles need it), so the code is built for that as well as Electron's Chromium.
       target: ['chrome140', 'safari16', 'firefox128'],
@@ -179,6 +227,8 @@ export default defineConfig({
           // The Lower Thirds studio (Session 55, Part 16): a window of its own for making lower thirds.
           'lower-thirds': resolve('src/renderer/lower-thirds.html'),
           tools: resolve('src/renderer/tools.html'),
+          // Picture in Picture's own window (alpha.28 P8): a page of its own, its bridge narrower than the Tools page's.
+          pip: resolve('src/renderer/pip.html'),
           // The slide editor (Session 55, Part 17a): a window of its own, the show going on in the operator window.
           'slide-editor': resolve('src/renderer/slide-editor.html'),
         },

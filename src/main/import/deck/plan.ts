@@ -10,10 +10,6 @@ import type { PptxGroup } from './pptx-deck';
  *   before it ends, and the slide moves on TAIL_MS after its last group. A group after which something repeats
  *   until the slide ends (a spin) waits one turn more, so a one-turn hold can be cut from the stillness around it.
  *   A slide's own timeline starts about 60 ms after its transition ends (SETTLE_MS, as measured).
- * - Keynote plays the deck itself at its own fixed timing: each click comes 2.0 s after the build before it ends,
- *   automatic builds keep their own delays, the next slide's transition comes 5.0 s after the last build ends (or
- *   after the transition, on a slide with no builds), and there is no transition into the first slide. Builds that
- *   only started a video or sound are gone (Drashti deleted those from Keynote's copy first).
  * - The stand-in (tests) plays the plan PowerPoint's copy has, exactly.
  */
 
@@ -25,10 +21,6 @@ export const TAIL_MS = 800;
 export const POWERPOINT_SETTLE_MS = 60;
 /** After a step that ends with something turning for ever: its own effects' last moment, before its hold. */
 export const HOLD_SETTLE_MS = 100;
-/** Keynote's movie: each click this long after the build before it ends. */
-export const KEYNOTE_CLICK_MS = 2000;
-/** Keynote's movie: the next slide this long after the last build ends. */
-export const KEYNOTE_NEXT_MS = 5000;
 
 export type Baker = 'powerpoint' | 'keynote' | 'stand-in';
 
@@ -206,51 +198,6 @@ export function powerPointPlan(
     });
   }
   return { baker, settleMs: POWERPOINT_SETTLE_MS, slides: planned };
-}
-
-/**
- * The plan of Keynote's own movie of a deck, from what its own PowerPoint copy says (its builds' structure and
- * lengths, and its transitions' lengths): its shown slides, or only those in `only` (Session 56: those in the movie,
- * the rest skipped in Keynote's copy).
- */
-export function keynotePlan(slides: readonly PptxSlide[], only?: ReadonlySet<number>): MoviePlan {
-  const planned: PlannedSlide[] = [];
-  for (const [index, slide] of slides.entries()) {
-    if (slide.hidden || (only && !only.has(index))) continue;
-    const groups = slide.deck?.groups ?? [];
-    let at = 0;
-    let built = false;
-    const times: { startMs: number; endMs: number }[] = [];
-    for (const [i, g] of groups.entries()) {
-      // A build that only started a video or sound is gone from Keynote's copy: no time in its movie.
-      if (g.mediaOnly) {
-        times.push({ startMs: at, endMs: at });
-        continue;
-      }
-      const startMs = i === 0 && !g.byClick ? 0 : g.byClick ? at + KEYNOTE_CLICK_MS : at;
-      const endMs = startMs + g.lengthMs;
-      times.push({ startMs, endMs });
-      at = endMs;
-      built = true;
-    }
-    const transition = slide.deck?.transition;
-    planned.push({
-      index,
-      transitionName: transition?.name ?? '',
-      // No transition into the first slide.
-      transitionMs: planned.length === 0 || !transition?.name ? 0 : transition.durationMs,
-      groups: times,
-      // Keynote's movie keeps nothing turning for ever (C1: a spin repeating until the slide ends turned once).
-      steps: stepsOf(
-        groups,
-        times,
-        groups.map(() => null),
-      ),
-      advanceMs: (built ? at : 0) + KEYNOTE_NEXT_MS,
-      endlessUntilMs: null,
-    });
-  }
-  return { baker: 'keynote', settleMs: 0, slides: planned };
 }
 
 /** Where each shown slide's transition should start in the movie, by the plan alone (ms). */

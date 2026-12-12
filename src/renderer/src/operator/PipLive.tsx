@@ -3,7 +3,7 @@ import type { EngineState } from '../../../shared/engine/state';
 import type { LiveGroupLook } from '../../../shared/looks';
 import type { Size } from '../../../shared/scaling';
 import { usePractice } from '../practice/practice-store';
-import { droppedPlace, pipRect, pipShownFor } from '../render/pip';
+import { droppedPlace, type PipBand, PIP_NO_BAND, pipRect, pipShownFor } from '../render/pip';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ArrowLeftRight, PictureInPicture2, Settings, X } from '../ui/icons';
@@ -54,8 +54,9 @@ export function PipSectionNow() {
 
 /**
  * What is in the box, with Swap and Take off, while one is up. In Pro Mode, Change… (alpha.27, pipux10: an icon-only
- * gear opening the dialog before) opens Picture in Picture's panel beside LIVE, where the corner, the size and what is
- * in the box change; Simple Mode's keeps its gear, opening the dialog, as before.
+ * gear opening the dialog before) opens Picture in Picture's own window (pip-open.ts), where the corner, the size and
+ * what is in the box change; Pro Mode has no Picture in Picture panel since the owner's 11 Dec 2026 "only keep on top".
+ * Simple Mode's keeps its gear, opening the dialog, as before.
  */
 export function PipLiveStrip() {
   const box = usePipBox();
@@ -64,10 +65,14 @@ export function PipLiveStrip() {
   const boxLocked = !useToolHere('picture-in-picture');
   const pro = useMode((s) => s.mode !== 'simple');
   if (!box || practising) return null;
+  // `data-live-own`: in LIVE's block, under its levels, its coming is the operator's own (a box put up), so where it
+  // comes alone what the block gives is judged afresh (LiveColumn.tsx, comingHeight): a box up at 1280 × 740 leaves
+  // LIVE standing at once.
   return (
     <div
       role="status"
       data-testid="live-pip"
+      data-live-own=""
       data-swapped={box.swapped ? 'true' : 'false'}
       className="flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-panel-2 py-1 pr-1 pl-2 text-xs"
     >
@@ -101,7 +106,7 @@ export function PipLiveStrip() {
         <Button
           size="sm"
           data-testid="live-pip-change"
-          title="Change Picture in Picture: its corner, its size or what is in it, in its panel beside LIVE"
+          title="Change Picture in Picture: its corner, its size or what is in it, in its own window"
           onClick={() => {
             openPip();
           }}
@@ -161,10 +166,16 @@ export function PipDragHandle({
   state,
   canvas,
   look,
+  band = PIP_NO_BAND,
 }: {
   state: EngineState;
   canvas: Size;
   look: LiveGroupLook;
+  /**
+   * The band of standard messages LIVE's picture draws (alpha.28): a box in a corner along it is drawn clear of it
+   * (render/pip.ts pipRect), so the handle is there too, and a drag starts from the box as it is seen.
+   */
+  band?: PipBand;
 }) {
   const [drag, setDrag] = useState<{ x: number; y: number; scale: number; dx: number; dy: number } | null>(
     null,
@@ -176,15 +187,19 @@ export function PipDragHandle({
   // Only where LIVE draws it: a box of the slides draws nothing with no slide up.
   const slidesAway = state.layers.slide === null || !look.layers.includes('slide');
   if (!box || !pipShownFor(look) || (box.source.kind === 'slides' && slidesAway)) return null;
-  const rect = pipRect(box.place, canvas);
-  const landing = drag ? droppedPlace(box.place, canvas, drag.dx / drag.scale, drag.dy / drag.scale) : null;
-  const ghost = landing ? pipRect(landing, canvas) : null;
+  // A box in a layout (P10) is placed by its layout (Edit layouts…): a drag would only set the classic box's corner.
+  if (box.layout !== undefined) return null;
+  const rect = pipRect(box.place, canvas, band);
+  const landing = drag
+    ? droppedPlace(box.place, canvas, drag.dx / drag.scale, drag.dy / drag.scale, band)
+    : null;
+  const ghost = landing ? pipRect(landing, canvas, band) : null;
   return (
     <>
       <div
         data-testid="live-pip-handle"
         title="Drag to move the box; let go near a corner to put it there"
-        className="group absolute cursor-move touch-none"
+        className="group absolute cursor-grab touch-none active:cursor-grabbing"
         style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -211,9 +226,11 @@ export function PipDragHandle({
           const dx = e.clientX - drag.x;
           const dy = e.clientY - drag.y;
           if (Math.hypot(dx, dy) < CLICK) return;
-          void placeBox(droppedPlace(box.place, canvas, dx / drag.scale, dy / drag.scale)).then((problem) => {
-            if (problem) useNotice.setState({ text: problem });
-          });
+          void placeBox(droppedPlace(box.place, canvas, dx / drag.scale, dy / drag.scale, band)).then(
+            (problem) => {
+              if (problem) useNotice.setState({ text: problem });
+            },
+          );
         }}
         onPointerCancel={() => {
           setDrag(null);

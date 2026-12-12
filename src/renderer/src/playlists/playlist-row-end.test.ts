@@ -2,7 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistNode } from '../../../shared/playlists';
-import { FORCED_END_GAP, MORE_ROOM, PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
+import {
+  CHOSEN_SHOWN,
+  CHOSEN_SHOWN_ROOM,
+  FORCED_END_GAP,
+  MORE_ROOM,
+  PlaylistPanel,
+  ROW_END_ROOM,
+} from './PlaylistPanel';
 import { usePlaylists } from './playlist-store';
 import type * as PlaylistStore from './playlist-store';
 
@@ -22,8 +29,8 @@ vi.mock('./playlist-store', async (importOriginal) => {
 /*
  * A Repeat Slides row's end room (a25's narrow "Repeat" name): the room Start, Rename, Delete and the mouse's ⋯ sit
  * over is the row's last part, not padding beside its name, so where the name would get less than 3rem the room wraps
- * to a line of its own under the name, and the buttons (at the row's foot) go with it. On one line the row is as it
- * was: the old end padding (8rem) is exactly the row's pr-2, one gap and the end part, so the name is as wide. Every
+ * to a line of its own under the name, and the buttons (at the row's foot) go with it. On one line the row's pr-2, one
+ * gap and the end part are exactly the buttons' reach (7.25rem since alpha.28; the old end padding, 8rem, before). Every
  * other row keeps alpha.25's end padding and its one line (the owner's ruling, 2 Dec 2026: Repeat rows only; a day
  * playlist's name may end in "…", QA23-STAGE8-5). The real layout in a narrow column, on both systems, is
  * tests/e2e/a25-narrow-playlist-names.spec.ts. Placeholder names only.
@@ -114,8 +121,20 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       const classes = classesOf(last);
       expect(classes).toEqual(expect.arrayContaining(['h-7', 'shrink-0']));
       const width = classes.find((c) => c.startsWith('w-[')) ?? '';
-      // The old end padding, exactly: pr-2 (0.5rem) + one gap-x-1.5 (0.375rem) + the end part.
-      expect(rem(width) + 0.5 + 0.375, id).toBe(8);
+      // Exactly the buttons' reach, as every other row's room since alpha.27 (the lead's D2, ROW_END_ROOM): Start, the
+      // furthest in, from 5.5rem and 28 px wide, reaches 7.25rem = pr-2 (0.5rem) + one gap-x-1.5 (0.375rem) + the end
+      // part. The old 8rem left 12 px no button took, and since the left column's even start (alpha.28, the owner's
+      // 11 Dec look) a Repeat Slides row in a folder lost its one line at the default 316 px (a25-narrow:335).
+      expect(rem(width) + 0.5 + 0.375, id).toBe(7.25);
+      // Start's place, which that reach is measured from (and a small IconButton is h-7 w-7, 28 px).
+      const item = itemOf(html, id);
+      const after = item.slice(item.indexOf('</button>') + '</button>'.length);
+      expect(after, id).toMatch(
+        /<span class="absolute right-\[5\.5rem\][^"]*">(?:<[^>]*>)*?<button\b[^>]*\bh-7 w-7\b[^>]*data-testid="repeat-row-start"/u,
+      );
+      // 4 px more in a contrast theme, where the buttons have edges (FORCED_END_GAP's rule for every other row).
+      const forced = classes.find((c) => c.startsWith('forced-colors:w-[')) ?? '';
+      expect(rem(forced.replace('forced-colors:', '')) - rem(width), `${id}: contrast theme`).toBe(0.25);
       // After the count, so the count stays beside the name.
       expect(row.indexOf('tabular-nums'), id).toBeLessThan(row.indexOf('data-row-end'));
     }
@@ -134,8 +153,30 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('keeps the chosen row’s end room exactly the buttons’ (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before)', () => {
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was the chosen row taking pr-22 under the pointer or
+  // the keyboard's focus, so its name moved): Rename and Delete lie over the chosen row's end on a backing; no padding
+  // changes.
+  it('keeps the buttons’ reach (alpha.27, the lead’s D2): Rename from 3.75rem, 28 px wide, reaches 5.5rem, pr-22 (pr-24 before), and lays the chosen row’s backing under all of it while they show, nothing moving (alpha.28 UI P2)', () => {
     expect(ROW_END_ROOM).toBe('pr-22');
+    // From ⋯'s room (2rem) 3.75rem in: 4 px past Rename's reach (5.5rem), 1 px in from the row's edges, never under the
+    // pointer; solid in the chosen fill (re-pinned 12 Dec 2026, the lead: was a 4.5rem backing fading in over 1rem, a
+    // gradient, which appearance-drawing forbids), written as rowClass writes the chosen row's fill since P3 (re-pinned
+    // 12 Dec 2026, a28-review-ui #4: was bg-[color:var(--state-fill,var(--color-panel-3))]); Canvas in a contrast theme.
+    expect(CHOSEN_SHOWN_ROOM.split(' ')).toEqual([
+      'pointer-events-none',
+      'absolute',
+      'inset-y-px',
+      'right-8',
+      'w-[3.75rem]',
+      'bg-(--state-fill,var(--color-panel-3))',
+      'forced-colors:bg-[color:Canvas]',
+    ]);
+    // Shown when, and as, the room is taken: the mouse's ⋯'s classes, and the keyboard's focus in the row.
+    expect(CHOSEN_SHOWN.split(' ')).toEqual([
+      'opacity-0',
+      'group-hover:opacity-100',
+      'group-has-[:focus-visible]:opacity-100',
+    ]);
     const html = markup();
     for (const { id } of others) {
       const item = itemOf(html, id);
@@ -143,6 +184,12 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       // Rename, the furthest in: right-[3.75rem], and a small IconButton is h-7 w-7 (28 px): 60 + 28 = 88 = 5.5rem.
       expect(after, id).toMatch(/<span class="[^"]*\bright-\[3\.75rem\]/u);
       expect(after, id).toContain('h-7 w-7');
+      // The backing, on the chosen row only, shown as its buttons are, before them (under them).
+      const backing = /<span aria-hidden="true" data-row-backing="" class="([^"]*)"/u.exec(after);
+      if (id === ordinary.id) {
+        expect(backing?.[1], id).toBe(`${CHOSEN_SHOWN_ROOM} ${CHOSEN_SHOWN}`);
+        expect(after.indexOf('data-row-backing'), id).toBeLessThan(after.indexOf('right-[3.75rem]'));
+      } else expect(backing, id).toBeNull();
     }
   });
 
@@ -155,10 +202,15 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       expect(classesOf(opening), id).toEqual(
         expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1']),
       );
-      // The chosen row keeps Rename's, Delete's and ⋯'s room; one not chosen only ⋯'s (the owner's 9 Dec answer).
-      const chosen = id === ordinary.id;
-      expect(classesOf(opening), id).toContain(chosen ? ROW_END_ROOM : MORE_ROOM);
-      expect(classesOf(opening), id).not.toContain(chosen ? MORE_ROOM : ROW_END_ROOM);
+      // Every row keeps only ⋯'s room (the owner's 9 Dec answer), the chosen one too, under the pointer and the keyboard
+      // alike (the owner's 10 Dec answer: its name has the whole row). Re-pinned 12 Dec 2026 (alpha.28 UI P2, the
+      // lead's D1 ruling; was the chosen row taking CHOSEN_SHOWN_ROOM's pr-22 then): no padding of any state's.
+      expect(classesOf(opening), id).toContain(MORE_ROOM);
+      expect(classesOf(opening), id).not.toContain(ROW_END_ROOM);
+      expect(
+        classesOf(opening).filter((c) => /^(?:forced-colors:)?group-[^:]+:pr-/u.test(c)),
+        id,
+      ).toEqual([]);
       expect(classesOf(opening), id).not.toContain('flex-wrap');
       const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
@@ -219,12 +271,20 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
               'pointer-events-none',
             );
             expect(room?.[2], `${id}: ${which}'s room drawn`).toBeUndefined();
+            // See-through until the pointer is over the row or the keyboard's focus in it (alpha.28), never unseen:
+            // a Tab stop, and in the accessibility tree (nothing hides it from a screen reader).
+            expect(classesOf(`class="${room?.[1] ?? ''}"`), `${id}: ${which} see-through at rest`).toEqual(
+              expect.arrayContaining(CHOSEN_SHOWN.split(' ')),
+            );
+            expect(button, `${id}: ${which} a Tab stop`).toContain('tabindex="0"');
+            expect(button, `${id}: ${which} to a screen reader`).not.toContain('aria-hidden');
           } else {
             expect(
               classesOf(`class="${room?.[1] ?? ''}"`),
               `${id}: ${which}'s room takes no pointer`,
             ).toContain('pointer-events-none');
             expect(room?.[2], `${id}: ${which}'s room not drawn`).toBe(' hidden=""');
+            expect(classesOf(`class="${room?.[1] ?? ''}"`), `${id}: ${which}`).not.toContain('opacity-0');
           }
         }
         // The mouse's ⋯ still shows under the mouse on every row.
@@ -233,16 +293,21 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-23 on the chosen row, pr-9 on another, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
-    expect(FORCED_END_GAP).toEqual({ chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' });
+  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's D1 ruling; was pr-23 on the chosen row while Rename and Delete
+  // showed): they lie over its end on the backing (Canvas there), so every row keeps pr-9 in every state.
+  it('keeps 4 px between a row’s words and its buttons’ edges in a contrast theme (forced colours), where those buttons have edges: pr-9 on every row in every state, nothing more elsewhere (alpha.27, ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', () => {
+    expect(FORCED_END_GAP).toEqual({ other: 'forced-colors:pr-9' });
     const html = markup();
     for (const { id } of [ordinary, folder]) {
       const opening = /^<button\b[^>]*>/u.exec(buttonOf(itemOf(html, id)))?.[0] ?? '';
-      const chosen = id === ordinary.id;
-      expect(classesOf(opening), id).toContain(chosen ? FORCED_END_GAP.chosen : FORCED_END_GAP.other);
-      expect(classesOf(opening), id).not.toContain(chosen ? FORCED_END_GAP.other : FORCED_END_GAP.chosen);
-      // In the other looks the room is as before: D2's and the owner's answer's.
-      expect(classesOf(opening), id).toContain(chosen ? ROW_END_ROOM : MORE_ROOM);
+      // Every row has ⋯'s gap, at rest and while Rename and Delete show.
+      expect(classesOf(opening), id).toContain(FORCED_END_GAP.other);
+      expect(
+        classesOf(opening).filter((c) => c.startsWith('forced-colors:group-')),
+        id,
+      ).toEqual([]);
+      // In the other looks the room is as before at rest: the owner's answers' (9 and 10 Dec).
+      expect(classesOf(opening), id).toContain(MORE_ROOM);
     }
     // A Repeat Slides row's end is its own part, not padding (a25): none there.
     for (const { id } of [repeat, inFolder]) {

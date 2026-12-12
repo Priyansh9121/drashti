@@ -29,8 +29,9 @@ export interface Slot {
   /** How many times it has been tried again (a node's copy that landed late); left out the first time. */
   attempt?: number;
   /**
-   * Its file's landings and the GPU processes started when it failed, as its page counted them (Q60-31): it is tried
-   * again only for one after that. Left out: as many as its tries (a landing or a restart before it is not told apart).
+   * Its file's landings and the GPU processes started when the try that failed began, as its page counted them (Q60-31;
+   * F17: not when its error came, which can be after the word of a new GPU process): it is tried again only for one
+   * after that. Left out: as many as its tries (a landing or a restart before it is not told apart).
    */
   failedAt?: number;
   /**
@@ -73,7 +74,7 @@ export type SlotEvent =
   | { type: 'loaded'; key: string }
   /** `at`: when it became ready, to time its dissolve. */
   | { type: 'ready'; key: string; at?: number }
-  /** `landed`: its file's landings and the GPU processes started, when it failed (Q60-31: only later ones try it again). */
+  /** `landed`: its file's landings and the GPU processes started, when the try that failed began (Q60-31, F17). */
   | { type: 'failed'; key: string; landed?: number }
   /** The file it failed on can be had now (a node's copy landed): try that playback again. */
   | { type: 'retry'; key: string }

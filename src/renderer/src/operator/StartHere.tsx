@@ -6,33 +6,32 @@ import { openSetup } from '../setup/setup-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { FileText, FolderOpen, Import, Link2, ListPlus, Monitor } from '../ui/icons';
-import { UnlitLamp } from '../ui/Mark';
 import { MenuButton } from '../ui/Menu';
 import { useArrival } from '../ui/motion';
 import { CentredPlace } from '../ui/States';
 
 /*
+ * Unused since the alpha.28 UI pass (P8): Today (Today.tsx) stands in its place. Kept, with its test, until the owner
+ * says it may be deleted (his no-deletion rule).
+ */
+
+/*
  * The middle of the window with nothing chosen (Session 26g, "Skip for now" on the first start
- * leads here): the unlit lamp, and three steps to a sabha. Step 1's Import… is the one primary;
+ * leads here): three steps to a sabha. Step 1's Import… is the one primary;
  * the steps arrive one after another as the place does (a one-off arrival), then nothing moves.
  * Centred while it fits, and from its top, scrolling, when it does not (Session 51: in a 1024 × 645
- * window step 3 had run under the status bar, its Show on out of reach).
+ * window step 3 had run under the status bar, its Show on out of reach). No lamp above its words since
+ * 11 Dec 2026 (the owner, of the diya above "Nothing chosen yet" and in the empty places: "Both of those").
  */
 export function StartHere() {
   const arriving = useArrival('empty');
   return (
     <CentredPlace data-testid="start-here">
       <div className="flex flex-col items-center gap-2 px-6 py-8 text-center text-muted">
-        {/* Up by the room over its wick (alpha.27, ui-centre11): the 72 px lamp is drawn 28 px down its box (the wisp's
-            room) and 11 px up from its foot, so the steps sat 14 px under the middle's centre. Now what is drawn is
-            centred; the wisp rises into the padding above. */}
-        <div data-motion={arriving} style={{ ['--i' as string]: 0 }} className="-mt-7">
-          <UnlitLamp size={72} wisp={arriving !== undefined} />
-        </div>
-        <h2 data-motion={arriving} style={{ ['--i' as string]: 1 }} className="text-lg font-bold text-fg">
+        <h2 data-motion={arriving} style={{ ['--i' as string]: 0 }} className="text-lg font-bold text-fg">
           Nothing chosen yet
         </h2>
-        <p data-motion={arriving} style={{ ['--i' as string]: 2 }} className="max-w-sm text-sm">
+        <p data-motion={arriving} style={{ ['--i' as string]: 1 }} className="max-w-sm text-sm">
           Pick a presentation in the library, or an item in a playlist, to see its slides here. New to
           Drashti? Start here: three steps, and it is ready for a sabha.
         </p>
@@ -104,7 +103,7 @@ function Step({
   return (
     <li
       data-motion={arriving}
-      style={{ ['--i' as string]: n + 2 }}
+      style={{ ['--i' as string]: n + 1 }}
       data-testid="start-step"
       className={cx(
         'flex items-center gap-3 rounded-lg border bg-panel px-3 py-2.5 text-fg',

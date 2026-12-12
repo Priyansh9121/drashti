@@ -12,7 +12,7 @@ Where the top row has no room for all its commands, as at 200% zoom, it wraps on
 
 **How:**
 
-1. Right-click a presentation or one of its slides and choose **Edit slides…**.
+1. Right-click a presentation or one of its slides and choose **Edit slides…**
 2. Choose a slide on the left, then click the box to change.
 3. Double-click a text box to type in it.
 4. Press **Save**. It is one **Undo** in the operator window.
@@ -27,7 +27,7 @@ Where the top row has no room for all its commands, as at 200% zoom, it wraps on
 
 **How:**
 
-1. Open **Edit slides…**, then **Translate…**.
+1. Open **Edit slides…**, then **Translate…**
 2. Choose **Source language** and a different **Target language**. Keep one source language in each text box.
 3. Press **Prepare translations** for drafts of the empty ones. **Stop** ends the run; one **Undo** takes it back. A draft is only a start: read it against its source and correct it.
 4. Or write **Translation words** beside the original. Reserve clear space below the source using **Reserved translation area**. Rearrange the source in the editor first if it fills the slide.
@@ -62,7 +62,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 **How:**
 
 1. Open **Insert**.
-2. Choose what to add, such as a text box or **Picture from computer…**.
+2. Choose what to add, such as a text box or **Picture from computer…**
 3. Drag it into place, and drag its corners to size it.
 
 ![The insert group in the slide editor](../screenshots/editor-insert-1280x720.png)

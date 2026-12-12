@@ -167,8 +167,22 @@ jobs:
       # near part 3's start and secelectron in part 4's first 20 min (each failed late before), and the four parts'
       # tests end together, ~2 h 10 min into their jobs at typical speed, ~10 min before part 1's did. Edges still
       # fall inside spec files.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '409:583:477:612' || '' }}
+      # alpha.28 UI Layouts and GA28 (a28-ci-five, 13 Dec): weighed on GA28's 2286 tests, each spec file's time as
+      # measured in rehearsal 2 (run 48971904992, all five Mac parts; a file run past 95 min into its job keeps run
+      # 270's time). Whole spec files stay together. Known slow-window failure specs and video-cue-still finish by
+      # ~60 min; chat, one-at-a-time and secelectron start before 90 min; WebKit specs finish by 120 min; and the five
+      # that failed or passed only on retry past 95 min in rehearsal 2 (stage-screen, phone-swipes, phone-targets,
+      # help-switch, help-targets) finish by 95 min. The GPU warm-up specs (motionpanels-warm-pipelines,
+      # stream-panel-warm, warm-up) finish by ~63 min. Predicted job ends are 144/127/107/107/77 min, including setup
+      # and part 1's units/installers. Five parts cannot keep ~518 min of test work below 90 min each, so two specs
+      # stay exposed to the slow stretch, explicitly and not as a timing guarantee: lower-thirds-studio ends ~112 min
+      # into part 2 and pip-panel ~101 min into part 3 (neither can finish by 95 under the rules above). Edges sit
+      # inside appearance-professional, motion and status-bar-review; the part 3/4 edge falls exactly at
+      # playlist-drag's first test, and one test more before it moves that 6-test file whole into part 3 (checked:
+      # the rules still hold). Preserve all these safety rules when reweighting. Five Macs use this account's
+      # concurrent Mac allowance; a Release dry run waits until one finishes.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -182,6 +196,8 @@ jobs:
       # this held (WebKit's pages drew once each ~15.4 s, and every test after took 16 s or more). So the user is also
       # counted active for the job's longest life (caffeinate -u lasts 5 s without -t), and every 10 min a note says
       # what holds the Mac awake and how its display is, to a file the job's last step prints.
+      # alpha.28 (a28-cimac): each note also says the load, memory, swap and heat and the busiest processes, so the
+      # next full run shows whether the slowdown from about 2 h in comes from inside the Mac (a process, memory) or not.
       - name: Keep the Mac awake for the whole job (reports, never fails)
         if: runner.os == 'macOS'
         continue-on-error: true
@@ -199,6 +215,10 @@ jobs:
               ioreg -r -d 1 -c IODisplayWrangler | grep -iE "CurrentPowerState|DevicePowerState" || echo "no IODisplayWrangler"
               system_profiler SPDisplaysDataType | grep -iE "display type|resolution|main display|online|asleep|mirror"
               pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+              echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+              memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+              pmset -g therm | grep -v "^$"
+              ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
             } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
             caffeinate -u -t 1
             sleep 600
@@ -470,7 +490,7 @@ jobs:
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in parts side by side
-      # (E2E_PARTS above: the Mac's four since alpha.27, Windows' three), by Playwright's --shard (whole spec files:
+      # (E2E_PARTS above: the Mac's five since alpha.28, Windows' three), by Playwright's --shard (whole spec files:
       # fullyParallel is off); this job takes part 1, app-parts (below) the others. First, the check that the parts hold
       # every test of the whole suite, each spec in exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac
       # in two first, so neither part ran into the stall CI's Mac falls into from about 1 h 50 min on.
@@ -743,16 +763,19 @@ jobs:
             echo "== keep awake at the end, $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
             pmset -g assertions
             pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+            echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+            memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+            pmset -g therm | grep -v "^$"
+            ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
           } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
           cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
-  # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's part 4, alpha.27), beside
-  # part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's Mac stalled
-  # on video). The same runs as the
-  # jobs above, but not a quick check; no unit tests and no packaging (the job above does both). The release gate
-  # counts every part (scripts/release-gate.mjs).
+  # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's parts 4 and 5, alpha.27 and
+  # 28), beside part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's
+  # Mac stalled on video). The same runs as the jobs above, but not a quick check; no unit tests and no packaging (the
+  # job above does both). The release gate counts every part (scripts/release-gate.mjs).
   app-parts:
-    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '4' || '3' }} (${{ matrix.os }})
+    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '5' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
     if: >-
       github.event_name == 'pull_request' ||
@@ -763,17 +786,20 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
-        part: [2, 3, 4]
-        # The Mac's suite in four parts, Windows' in three (alpha.27, macspeed27: why at the app job's E2E_PARTS).
+        part: [2, 3, 4, 5]
+        # The Mac's suite in five parts, Windows' in three (alpha.27's four, alpha.28's five: why at the app job's
+        # E2E_PARTS).
         exclude:
           - os: windows-latest
             part: 4
+          - os: windows-latest
+            part: 5
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '409:583:477:612' || '' }}
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -787,6 +813,8 @@ jobs:
       # this held (WebKit's pages drew once each ~15.4 s, and every test after took 16 s or more). So the user is also
       # counted active for the job's longest life (caffeinate -u lasts 5 s without -t), and every 10 min a note says
       # what holds the Mac awake and how its display is, to a file the job's last step prints.
+      # alpha.28 (a28-cimac): each note also says the load, memory, swap and heat and the busiest processes, so the
+      # next full run shows whether the slowdown from about 2 h in comes from inside the Mac (a process, memory) or not.
       - name: Keep the Mac awake for the whole job (reports, never fails)
         if: runner.os == 'macOS'
         continue-on-error: true
@@ -804,6 +832,10 @@ jobs:
               ioreg -r -d 1 -c IODisplayWrangler | grep -iE "CurrentPowerState|DevicePowerState" || echo "no IODisplayWrangler"
               system_profiler SPDisplaysDataType | grep -iE "display type|resolution|main display|online|asleep|mirror"
               pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+              echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+              memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+              pmset -g therm | grep -v "^$"
+              ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
             } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
             caffeinate -u -t 1
             sleep 600
@@ -919,6 +951,10 @@ jobs:
             echo "== keep awake at the end, $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
             pmset -g assertions
             pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+            echo "load $(sysctl -n vm.loadavg); swap $(sysctl -n vm.swapusage)"
+            memory_pressure | grep -E "free percentage|Swapins|Swapouts|compressor"
+            pmset -g therm | grep -v "^$"
+            ps -Arc -o pid=,pcpu=,rss=,etime=,comm= | head -8
           } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
           cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
@@ -936,7 +972,7 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
       !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
-    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are four since alpha.27).
+    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are five since alpha.28).
     strategy:
       fail-fast: false
       matrix:

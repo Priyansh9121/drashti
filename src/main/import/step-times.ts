@@ -29,6 +29,8 @@ export const IMPORT_STEPS = [
   'deck',
   /** Drawing the PDF's pages as pictures. */
   'pictures',
+  /** macOS's Quick Look drawing a .ppt's or a .key's slides, with no app opened (alpha.28). */
+  'quicklook',
   /** Its media into the library and its rows written. */
   'write',
 ] as const;

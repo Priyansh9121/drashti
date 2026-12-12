@@ -32,6 +32,18 @@ function setup(bytes = 2 * 1024 ** 2) {
   writeFileSync(source, content);
   return { root, source, target, content };
 }
+/**
+ * Every byte of the file is the content's, as strict as toEqual: the same length and the same bytes. Buffer.equals
+ * takes under a millisecond; toEqual walks a 2 MiB Buffer index by index, about 4.5 s of CPU each (11 here), which
+ * passed the 20 s limit beside a whole suite. The 2 MiB stay: two 1 MiB chunks are what the floor and cancel rows test.
+ */
+function expectBytes(file: string, content: Buffer) {
+  const bytes = readFileSync(file);
+  expect({ length: bytes.length, same: bytes.equals(content) }).toEqual({
+    length: content.length,
+    same: true,
+  });
+}
 const enough = () => Promise.resolve(100 * 1024 ** 3);
 
 describe('exclusive link download publication', () => {
@@ -44,7 +56,7 @@ describe('exclusive link download publication', () => {
     });
     expect(published.path).toBe(t.target);
     expect(await published.current()).toBe(true);
-    expect(readFileSync(t.target)).toEqual(t.content);
+    expectBytes(t.target, t.content);
     expect(() => lstatSync(t.source)).toThrow();
   });
 
@@ -55,7 +67,7 @@ describe('exclusive link download publication', () => {
       code: 'EEXIST',
     });
     expect(readFileSync(t.target, 'utf8')).toBe('operator destination');
-    expect(readFileSync(t.source)).toEqual(t.content);
+    expectBytes(t.source, t.content);
   });
 
   it('makes a bounded independent learning copy with the same bytes and its own mark', async () => {
@@ -71,8 +83,8 @@ describe('exclusive link download publication', () => {
       },
     });
     expect(await published.current()).toBe(true);
-    expect(readFileSync(t.source)).toEqual(t.content);
-    expect(readFileSync(t.target)).toEqual(t.content);
+    expectBytes(t.source, t.content);
+    expectBytes(t.target, t.content);
     expect(lstatSync(t.source).ino).not.toBe(lstatSync(t.target).ino);
     expect(marked).toEqual([t.target]);
   });
@@ -81,7 +93,7 @@ describe('exclusive link download publication', () => {
     const t = setup();
     const published = await publishDownload(t.source, t.target, { copy: true, freeBytes: enough });
     expect(await published.current()).toBe(true);
-    expect(readFileSync(t.target)).toEqual(t.content);
+    expectBytes(t.target, t.content);
     expect(() => lstatSync(t.source)).toThrow();
   });
 
@@ -100,7 +112,7 @@ describe('exclusive link download publication', () => {
       }),
     ).rejects.toThrow();
     expect(readFileSync(t.source, 'utf8')).toBe('replacement source');
-    expect(readFileSync(original)).toEqual(t.content);
+    expectBytes(original, t.content);
     expect(lstatSync(t.target).size).toBe(0);
   });
 
@@ -113,7 +125,7 @@ describe('exclusive link download publication', () => {
       }),
     ).rejects.toThrow(/less than 2 GB/u);
     expect(() => lstatSync(t.target)).toThrow();
-    expect(readFileSync(t.source)).toEqual(t.content);
+    expectBytes(t.source, t.content);
   });
 
   it('does not cross the keep-free floor on its next chunk and preserves an uncertain replacement', async () => {
@@ -137,7 +149,7 @@ describe('exclusive link download publication', () => {
     expect(asked).toBe(3);
     expect(readFileSync(t.target, 'utf8')).toBe('operator replacement');
     expect(lstatSync(partial).size).toBe(1024 ** 2);
-    expect(readFileSync(t.source)).toEqual(t.content);
+    expectBytes(t.source, t.content);
   });
 
   it('preserves an exclusive-copy destination replaced during its empty-file mark', async () => {
@@ -156,7 +168,7 @@ describe('exclusive link download publication', () => {
     ).rejects.toBeInstanceOf(PublicationFailure);
     expect(readFileSync(t.target, 'utf8')).toBe('operator replacement');
     expect(lstatSync(owned).size).toBe(0);
-    expect(readFileSync(t.source)).toEqual(t.content);
+    expectBytes(t.source, t.content);
   });
 
   it('rechecks full source identity after an on-air wait before creating a hard link', async () => {
@@ -212,7 +224,7 @@ describe('exclusive link download publication', () => {
     active = false;
     await expect(pending).rejects.toBeInstanceOf(PublicationFailure);
     expect(lstatSync(t.target).size).toBe(1024 ** 2);
-    expect(readFileSync(t.source)).toEqual(t.content);
+    expectBytes(t.source, t.content);
   });
 
   it('marks only the bound canonical destination before a later alias rebind during copying', async () => {
@@ -250,7 +262,7 @@ describe('exclusive link download publication', () => {
       expect(rebound).toBe(true);
       expect(marked).toEqual([t.target]);
       expect(readFileSync(wrong, 'utf8')).toBe('operator unrelated file');
-      expect(readFileSync(t.source)).toEqual(t.content);
+      expectBytes(t.source, t.content);
     } finally {
       if (lstatSync(alias, { throwIfNoEntry: false })) unlinkSync(alias);
     }

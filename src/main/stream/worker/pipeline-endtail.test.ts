@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
 import { MkvWriter } from './mkv';
-import { StreamPipeline } from './pipeline';
+import { STOP_TERM_MS, StreamPipeline } from './pipeline';
 import { DRAIN_MS } from './protocol';
 
 /*
@@ -213,6 +213,15 @@ async function goLive(o: { places?: number; record?: boolean } = {}): Promise<Ru
   return run;
 }
 
+/**
+ * The owner's ruling of 10 Dec 2026: a place given everything in End's drain sends it and exits by itself. Its stand-in
+ * does so now: End is drained only after that.
+ */
+async function sentAll(place: ExitFirstChild): Promise<void> {
+  place.end(0);
+  await turn();
+}
+
 /** A try's FFmpeg says it has written something: the place is on air. */
 async function onAir(attempt: ExitFirstChild): Promise<void> {
   attempt.stderr.write('total_size=100\nprogress=continue\n');
@@ -247,10 +256,13 @@ describe('End lets each place on air take what was encoded before End (endtail27
     await run.writes(cluster(5033));
     expect(run.given(place), 'the first cluster that starts after the End mark is not sent').toBe(before);
     expect(place.stdin.writableEnded, 'its input ends once the encoder has passed the mark').toBe(true);
-    expect(run.drained).toEqual([1]);
-    // Then it is let go as before (robust27 R27-1): asked to end FINISH_MS (3 s) later, and never tried again.
+    // The owner's ruling of 10 Dec 2026: then it sends what it was given, never asked to end 3 s later (FINISH_MS), and
+    // End is drained once its FFmpeg has exited; never tried again.
+    expect(run.drained, 'still sending what it was given').toEqual([]);
     await run.wait(3000);
-    expect(place.signalCode).toBe('SIGTERM');
+    expect(place.signalCode, 'not asked to end while it sends').toBeNull();
+    await sentAll(place);
+    expect(run.drained).toEqual([1]);
     expect(run.tries()).toHaveLength(1);
     expect(run.logs.join('\n')).not.toContain(KEY);
   });
@@ -272,6 +284,7 @@ describe('End lets each place on air take what was encoded before End (endtail27
     expect(place.stdin.writableEnded).toBe(true);
     expect(run.p.status().recording.bytes, 'the recording goes on').toBeGreaterThan(recorded);
     expect(run.p.status().recording.state).toBe('recording');
+    await sentAll(place);
     expect(run.drained).toEqual([7]);
   });
 });
@@ -294,6 +307,7 @@ describe('End’s mark, made exact (endtail27, the lead’s ruling 2 of 4 Dec 20
     await run.writes(cluster(5100));
     expect(run.given(place), 'the next one starts after the mark: not sent').toBe(before);
     expect(place.stdin.writableEnded).toBe(true);
+    await sentAll(place);
     expect(run.drained).toEqual([2]);
   });
 
@@ -310,6 +324,7 @@ describe('End’s mark, made exact (endtail27, the lead’s ruling 2 of 4 Dec 20
     await run.writes(cluster(5033));
     expect(run.given(place), 'the cluster at 5,033 ms starts after it: not sent').toBe(before);
     expect(place.stdin.writableEnded).toBe(true);
+    await sentAll(place);
     expect(run.drained).toEqual([3]);
   });
 
@@ -338,6 +353,7 @@ describe('End’s mark, made exact (endtail27, the lead’s ruling 2 of 4 Dec 20
       '5,500 ms on the encoder’s timeline (3,500 ms on the place’s): after the mark, not sent',
     ).toBe(before);
     expect(place.stdin.writableEnded).toBe(true);
+    await sentAll(place);
     expect(run.drained).toEqual([4]);
   });
 
@@ -388,11 +404,11 @@ function bigCluster(timestamp: number, bytes: number): Buffer {
 }
 
 describe('End’s drain never holds a place or the worker without end (endtail27 guards)', () => {
-  it('DRAIN_MS is 32 s (the lead’s ruling of 4 Dec 2026, 09:06): a place still draining is let go at it, not before', async () => {
+  it('DRAIN_MS is 30 s (the owner’s ruling of 10 Dec 2026: End waits up to 30 s for the recording to finish): a place still draining is let go at it, not before', async () => {
     expect(
       DRAIN_MS,
-      'twice the worst backlog measured at End on CI’s Windows (15,622 ms, run 47205481095), rounded up to the second',
-    ).toBe(32_000);
+      'the owner’s 30 s; near twice the worst backlog measured at End on CI’s Windows (15,622 ms, run 47205481095)',
+    ).toBe(30_000);
     const run = await behind();
     const place = run.try();
     endWith(run.p, 8);
@@ -414,6 +430,7 @@ describe('End’s drain never holds a place or the worker without end (endtail27
     await run.wait(500);
     await run.writes(cluster(4966), cluster(5033));
     expect(place.stdin.writableEnded).toBe(true);
+    await sentAll(place);
     expect(run.drained).toEqual([9]);
     expect(Date.now() - ended, 'over at the first cluster after the mark, not at the bound').toBeLessThan(
       1000,
@@ -492,5 +509,108 @@ describe('End’s drain never holds a place or the worker without end (endtail27
     endWith(run.p, 1);
     await turn();
     expect(run.try().stdin.writableEnded).toBe(true);
+  });
+});
+
+/*
+ * The owner's ruling of 10 Dec 2026: End stream on a slow computer waits up to 30 s for the recording to finish
+ * draining, with a way to stop waiting. On CI (trial6 and trial7, S5, under the full suite's load) the drain was over
+ * about 9.4 s after End ("Stream page: the encoder stops") and the receiver's recording lacked its last 11 to 13 s.
+ * Until now a place's FFmpeg given all from before End was asked to end FINISH_MS (3 s) later, and End was drained at
+ * once, so the worker stopped, whatever the place had not yet sent.
+ */
+describe('End waits up to 30 s for the places to finish sending (the owner, 10 Dec 2026)', () => {
+  it('RED: a place given all from before End sends it until its FFmpeg exits, not asked to end 3 s later; End is drained only then', async () => {
+    const run = await behind();
+    const place = run.try();
+    endWith(run.p, 1);
+    await run.writes(cluster(4966), cluster(5033));
+    expect(place.stdin.writableEnded, 'given everything from before End').toBe(true);
+    expect(run.drained, 'still sending: not drained').toEqual([]);
+    await run.wait(20_000);
+    expect(place.signalCode, 'not asked to end while sending, 20 s on').toBeNull();
+    expect(run.drained).toEqual([]);
+    await sentAll(place);
+    expect(run.drained).toEqual([1]);
+    expect(run.tries()).toHaveLength(1);
+  });
+
+  it('RED: a place on air at End with the encoder already past the mark sends what it has too: drained once it exits, not at once', async () => {
+    const run = await goLive();
+    await run.writes(cluster(0, true));
+    const place = run.try();
+    await onAir(place);
+    endWith(run.p, 2);
+    await turn();
+    expect(place.stdin.writableEnded).toBe(true);
+    expect(run.drained, 'still sending what it was given').toEqual([]);
+    await run.wait(5000);
+    expect(place.signalCode).toBeNull();
+    await sentAll(place);
+    expect(run.drained).toEqual([2]);
+  });
+
+  it('RED: still sending 30 s after End, it is asked to end then, and End is drained: what it has not sent is lost', async () => {
+    const run = await behind();
+    const place = run.try();
+    endWith(run.p, 3);
+    await run.writes(cluster(5033));
+    await run.wait(DRAIN_MS - 1);
+    expect(place.signalCode, 'just inside the 30 s').toBeNull();
+    expect(run.drained).toEqual([]);
+    await run.wait(1);
+    expect(place.signalCode, 'asked to end at the bound').toBe('SIGTERM');
+    expect(run.drained).toEqual([3]);
+  });
+
+  it('RED: Stop waiting cuts it now: a place still sending is asked to end, and End is drained', async () => {
+    const run = await behind();
+    const place = run.try();
+    endWith(run.p, 4);
+    await run.writes(cluster(5033));
+    await run.wait(2000);
+    expect(run.drained).toEqual([]);
+    (run.p as unknown as { stopWaiting: () => void }).stopWaiting();
+    await turn();
+    expect(place.signalCode).toBe('SIGTERM');
+    expect(run.drained).toEqual([4]);
+    expect(run.logs).toContain('info End: the operator stopped waiting for the places to finish sending');
+  });
+
+  it('RED: Stop waiting while a place still takes clusters from before End lets it go, and End is drained', async () => {
+    const run = await behind();
+    const place = run.try();
+    endWith(run.p, 5);
+    await run.writes(cluster(2000));
+    (run.p as unknown as { stopWaiting: () => void }).stopWaiting();
+    await turn();
+    expect(place.stdin.writableEnded).toBe(true);
+    expect(run.drained).toEqual([5]);
+    const given = run.given(place);
+    await run.writes(cluster(3000));
+    expect(run.given(place), 'nothing more after Stop waiting').toBe(given);
+  });
+
+  it('Stop waiting with nothing ending does nothing', async () => {
+    const run = await goLive();
+    await run.writes(cluster(0, true));
+    await onAir(run.try());
+    (run.p as unknown as { stopWaiting?: () => void }).stopWaiting?.();
+    await turn();
+    expect(run.try().stdin.writableEnded).toBe(false);
+    expect(run.drained).toEqual([]);
+  });
+
+  it('a quit while a place finishes sending stops it with everything else, as before (asked to end at STOP_TERM_MS, not at once)', async () => {
+    const run = await behind();
+    const place = run.try();
+    endWith(run.p, 6);
+    await run.writes(cluster(5033));
+    run.p.stop();
+    await turn();
+    expect(place.signalCode, 'not at once').toBeNull();
+    expect(run.drained[0], 'End drained by the quit').toBe(6);
+    await run.wait(STOP_TERM_MS);
+    expect(place.signalCode).toBe('SIGTERM');
   });
 });

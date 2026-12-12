@@ -39,14 +39,28 @@ it('does not admit an oversized object extracted from a document until its displ
   const ready = new Promise<DisplayResult>((done) => {
     release = done;
   });
+  let beginDisplay: () => void = () => undefined;
+  const displayStarted = new Promise<void>((done) => {
+    beginDisplay = done;
+  });
   const prepareDisplay = vi.fn(async (candidate: { path: string; sha256: string }) => {
     expect(w.db.inTransaction).toBe(false);
     expect((await readPictureHeader(join(w.mediaDir, candidate.path)))?.size).toEqual({
       width: 6144,
       height: 3456,
     });
+    beginDisplay();
     return await ready;
   });
+  let beginReading: () => void = () => undefined;
+  const readingStarted = new Promise<void>((done) => {
+    beginReading = done;
+  });
+  let finishReading: () => void = () => undefined;
+  const readingReady = new Promise<void>((done) => {
+    finishReading = done;
+  });
+  let pending: Promise<unknown> | undefined;
   try {
     const imported = await w.importPdf();
     const presentations = new PresentationRepo(w.db);
@@ -54,11 +68,13 @@ it('does not admit an oversized object extracted from a document until its displ
     if (!rows) throw new Error('The generated source was not imported.');
     const { doc } = editDocOf(rows, 'Placeholder document');
     const before = w.db.prepare('SELECT COUNT(*) AS n FROM media').get();
-    const reader: SourceReader = (request) => {
+    const reader: SourceReader = async (request) => {
       mkdirSync(request.outDir, { recursive: true });
       const file = join(request.outDir, 'Placeholder large asset.png');
       writeFileSync(file, picture());
-      return Promise.resolve({
+      beginReading();
+      await readingReady;
+      return {
         ok: true,
         total: 1,
         failed: [],
@@ -81,7 +97,7 @@ it('does not admit an oversized object extracted from a document until its displ
             assets: [{ token: 'placeholder-asset', file, kind: 'image' }],
           },
         ],
-      });
+      };
     };
     const preparation = new ImportedSlides(w.db, w.mediaDir, {
       sourceReader: reader,
@@ -98,7 +114,13 @@ it('does not admit an oversized object extracted from a document until its displ
         finished = true;
         return result;
       });
-    await vi.waitFor(() => expect(prepareDisplay.mock.calls.length > 0 || finished).toBe(true));
+    pending = preparing;
+    await Promise.race([readingStarted, preparing]);
+    expect(prepareDisplay).not.toHaveBeenCalled();
+    finishReading();
+    // Observe the callback itself, with no polling deadline for the preceding disk work.
+    // Finishing preparation without it must still fail the assertions below.
+    await Promise.race([displayStarted, preparing]);
     expect(prepareDisplay).toHaveBeenCalledOnce();
     expect(finished).toBe(false);
     expect(w.db.prepare('SELECT COUNT(*) AS n FROM media').get()).toEqual(before);
@@ -118,7 +140,9 @@ it('does not admit an oversized object extracted from a document until its displ
     expect(prepared.issues).toEqual([]);
     expect(w.db.prepare('SELECT COUNT(*) AS n FROM media').get()).not.toEqual(before);
   } finally {
+    finishReading();
     release({ ok: false, message: 'Test finished.' });
+    await pending?.catch(() => undefined);
     w.clean();
   }
 });

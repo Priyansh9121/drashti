@@ -642,6 +642,99 @@ describe('Help › Keyboard Shortcuts… (Session 25; Simple Mode’s too, a25 i
   );
 });
 
+describe('Help › About Drashti (alpha.28, ui29 P13: its picture drawn in Blender)', () => {
+  it.each(PLATFORMS)(
+    'is last under Help in Pro Mode and in Simple Mode, after a line, and opens the About dialog (%s)',
+    (platform) => {
+      for (const mode of ['pro', 'simple'] as const) {
+        let opened = 0;
+        on(platform, () => {
+          installMenu({
+            ...actions(mode).a,
+            about: () => {
+              opened++;
+            },
+          });
+        });
+        const help = (built.at(-1) ?? []).find((m) => m.role === 'help')?.submenu;
+        const list = Array.isArray(help) ? help : [];
+        expect(
+          list.slice(-2).map((m) => m.id ?? m.type),
+          mode,
+        ).toEqual(['separator', 'about']);
+        expect(item('about'), mode).toEqual({
+          id: 'about',
+          label: 'About Drashti',
+          click: expect.any(Function) as unknown,
+        });
+        (item('about')?.click as (() => void) | undefined)?.();
+        expect(opened, mode).toBe(1);
+      }
+    },
+  );
+
+  it('is left out where there is no About dialog (left out of the actions)', () => {
+    on('win32', () => {
+      installMenu(actions('pro').a);
+    });
+    expect(item('about')).toBeUndefined();
+  });
+
+  it('on a Mac, the app menu’s About Drashti opens the same dialog, not Electron’s own panel, in both modes; the rest of the app menu is Electron’s (owner, 11 Dec 2026)', () => {
+    for (const mode of ['pro', 'simple'] as const) {
+      let opened = 0;
+      on('darwin', () => {
+        installMenu({
+          ...actions(mode).a,
+          about: () => {
+            opened++;
+          },
+        });
+      });
+      const appMenu = (built.at(-1) ?? [])[0];
+      expect(appMenu?.role, mode).toBe('appMenu');
+      const list = Array.isArray(appMenu?.submenu) ? appMenu.submenu : [];
+      // Electron's own app menu in its own order, its About taken by Drashti's.
+      expect(
+        list.map((m) => m.role ?? m.id ?? m.type),
+        mode,
+      ).toEqual([
+        'app-about',
+        'separator',
+        'services',
+        'separator',
+        'hide',
+        'hideOthers',
+        'unhide',
+        'separator',
+        'quit',
+      ]);
+      expect(list[0], mode).toEqual({
+        id: 'app-about',
+        label: 'About Drashti',
+        click: expect.any(Function) as unknown,
+      });
+      (list[0]?.click as (() => void) | undefined)?.();
+      expect(opened, mode).toBe(1);
+    }
+  });
+
+  it('on a Mac with no About dialog, the app menu is Electron’s own, as it was', () => {
+    on('darwin', () => {
+      installMenu(actions('pro').a);
+    });
+    expect((built.at(-1) ?? [])[0]).toEqual({ role: 'appMenu' });
+  });
+
+  it('on Windows there is no app menu, so no second About', () => {
+    on('win32', () => {
+      installMenu({ ...actions('pro').a, about: nothing });
+    });
+    expect(item('app-about')).toBeUndefined();
+    expect(items().filter((i) => i.label === 'About Drashti')).toHaveLength(1);
+  });
+});
+
 describe('Help › Save Diagnostics (alpha.21, logs for 100+ installs (c): the log of a chosen period)', () => {
   it.each(PLATFORMS)(
     'is a submenu in Pro Mode, Simple Mode and on a node: Today… (save-diagnostics, its old id), Yesterday…, The Last 7 Days…, then One Day with each earlier day kept, newest first, each saving its period (%s)',

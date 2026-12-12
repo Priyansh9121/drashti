@@ -12,7 +12,7 @@ import {
   twentySlides,
 } from '../testing/make-deck';
 import { readZipEntries } from '../zip';
-import { inMovie, keynotePlan, leavesOut, movieChoice, plannedLength, powerPointPlan } from './plan';
+import { inMovie, leavesOut, movieChoice, plannedLength, powerPointPlan } from './plan';
 import { placeholderSlides } from '../testing/timing-placeholders';
 import { stepOfGroup, stepsOf } from './pptx-deck';
 import { usingTimings, writeTimedCopy } from './timed-copy';
@@ -190,34 +190,6 @@ describe('the movie’s plan', () => {
     expect(plan.slides[4]?.steps.map((s) => s.still)).toEqual([true, true]);
   });
 
-  it('plans Keynote’s own movie by its rule: each click 2.0 s after the build before ends, the next slide 5.0 s after the last', async () => {
-    const plan = keynotePlan((await readPptxDeck(trial)).slides);
-    expect(plan.settleMs).toBe(0);
-    // No transition into the first slide.
-    expect(plan.slides.map((s) => s.transitionMs)).toEqual([0, 1000, 800, 1000, 1500]);
-    const groups = (i: number) => plan.slides[i]?.groups.map((g) => [g.startMs, g.endMs]);
-    // The trial's Keynote movie: clicks at 2.07, 4.6, 7.1 and 9.57 s, the next slide at 15.03 s.
-    expect(groups(0)).toEqual([
-      [2000, 2500],
-      [4500, 5000],
-      [7000, 7500],
-      [9500, 10000],
-    ]);
-    expect(plan.slides[0]?.advanceMs).toBe(15000);
-    expect(groups(1)).toEqual([
-      [0, 900],
-      [2900, 4900],
-      [6900, 8650],
-    ]);
-    // Builds that only started a video or sound are gone from its movie (Drashti deleted those first).
-    expect(groups(4)).toEqual([
-      [0, 0],
-      [0, 0],
-    ]);
-    expect(plan.slides.map((s) => s.advanceMs)).toEqual([15000, 13650, 9700, 5000, 5000]);
-    expect(plan.slides.every((s) => s.steps.every((st) => st.holdMs === null))).toBe(true);
-  });
-
   it('reads when a video comes in by its entrance and leaves by its exit, as steps', async () => {
     const [, , , video] = TRIAL_SLIDES;
     if (!video) throw new Error('no trial slide');
@@ -329,7 +301,6 @@ describe('which slides go through the movie (Session 56)', () => {
     expect(leavesOut(choice)).toBe(true);
     const plan = powerPointPlan(deck.slides, 'powerpoint', inMovie(choice));
     expect(plan.slides.map((s) => s.index)).toEqual([0, 2, 3]);
-    expect(keynotePlan(deck.slides, inMovie(choice)).slides.map((s) => s.index)).toEqual([0, 2, 3]);
     // The whole trial deck moves: every shown slide goes through the movie, as before.
     expect(leavesOut(movieChoice((await readPptxDeck(trial)).slides))).toBe(false);
     // Its timed copy hides the slides that come in as their pictures, so PowerPoint's movie leaves them out.

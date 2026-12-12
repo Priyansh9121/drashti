@@ -2,6 +2,7 @@ import type { CommandResult, EngineCommand } from '../../shared/engine/commands'
 import type { PipLayer, PipPlace, PipSource } from '../../shared/engine/state';
 import type { Movement } from '../../shared/looks';
 import { DEFAULT_PIP_PLACE, pipSwapMs } from '../../shared/pip';
+import { DEFAULT_PIP_LAYOUT_ID, PIP_SLIDES_BIG, type PipLayout } from '../../shared/pip-layouts';
 import type { VideoInput } from '../../shared/video-inputs';
 import type { EngineAction } from './actions';
 import { sameData } from './reducer';
@@ -35,6 +36,13 @@ export interface PipLookups {
   /** A video input in this computer's list (Session 50), the same lookup showInput uses. */
   videoInput?: (inputId: string) => Pick<VideoInput, 'name' | 'device'> | null;
   pipPlace?: () => PipPlace;
+  /**
+   * A Picture in Picture layout by its id (alpha.28, P10): a built-in or one of the operator's own in the library
+   * (src/main/pip/pip-layouts.ts), or null when there is none of that id.
+   */
+  pipLayout?: (layoutId: string) => PipLayout | null;
+  /** The layout chosen in the library for the next box (Slides big when left out). */
+  pipLayoutChosen?: () => string;
 }
 
 /** The box's picture for a choice, as the main process's own lists have it; or why there is none. */
@@ -65,16 +73,46 @@ export function pipSourceFor(
   }
 }
 
-/** The box as it is, changed at `at`: how it was goes with it, for the animation. */
-const changedAt = (
+/**
+ * The box as it is, changed at `at`: how it was goes with it, for the animation, its layout too (alpha.28, P10). A
+ * layout of `null` takes the box out of any (Slides big, the box as it always was).
+ */
+function changedAt(
   was: PipLayer,
   at: number,
-  to: Partial<Pick<PipLayer, 'place' | 'swapped'>>,
-): PipLayer => ({
-  ...was,
-  ...to,
-  changed: { at, place: was.place, swapped: was.swapped },
-});
+  to: Partial<Pick<PipLayer, 'place' | 'swapped'>> & { layout?: PipLayout | null },
+): PipLayer {
+  const { layout: _was, ...rest } = was;
+  const layout = to.layout === undefined ? was.layout : to.layout;
+  return {
+    ...rest,
+    ...(to.place ? { place: to.place } : {}),
+    ...(to.swapped === undefined ? {} : { swapped: to.swapped }),
+    ...(layout ? { layout } : {}),
+    changed: { at, place: was.place, swapped: was.swapped, ...(was.layout ? { layout: was.layout } : {}) },
+  };
+}
+
+/**
+ * A layout by its id, as the box carries it (alpha.28, P10): null for Slides big (the box as it always was); or why
+ * there is none.
+ */
+function pipLayoutFor(
+  layoutId: string,
+  lookups: PipLookups,
+): { ok: true; layout: PipLayout | null } | Refused {
+  if (layoutId === PIP_SLIDES_BIG) return { ok: true, layout: null };
+  const layout = lookups.pipLayout?.(layoutId) ?? null;
+  return layout
+    ? { ok: true, layout }
+    : {
+        ok: false,
+        error: 'unknown-item',
+        message: 'That Picture in Picture layout is not in the list any more.',
+      };
+}
+
+const sameLayout = (a: PipLayout | undefined, b: PipLayout | null) => sameData(a ?? null, b);
 
 /**
  * Put a box up with this picture, at `place` (else where the box up now is, else where the library remembers).
@@ -87,16 +125,51 @@ export function showPip(
   place: PipPlace | undefined,
   at: number,
   lookups: PipLookups,
+  layoutId?: string,
 ): PipResolved {
   const found = pipSourceFor(choice, lookups);
   if (!found.ok) return found;
+  // In the layout asked for (alpha.28, P10), else the one the box up is in, else the one chosen in the library.
+  const laid =
+    layoutId === undefined && was
+      ? { ok: true as const, layout: was.layout ?? null }
+      : pipLayoutFor(layoutId ?? lookups.pipLayoutChosen?.() ?? DEFAULT_PIP_LAYOUT_ID, lookups);
+  if (!laid.ok) return laid;
   const where = place ?? was?.place ?? lookups.pipPlace?.() ?? DEFAULT_PIP_PLACE;
-  if (was && sameData(was.source, found.source))
-    return sameData(was.place, where)
-      ? { ok: true, actions: [] }
-      : { ok: true, actions: [{ type: 'pip/set', layer: changedAt(was, at, { place: where }) }] };
-  const layer: PipLayer = { source: found.source, place: where, swapped: false, shownAt: at };
+  if (was && sameData(was.source, found.source)) {
+    if (sameData(was.place, where) && sameLayout(was.layout, laid.layout)) return { ok: true, actions: [] };
+    const into = sameLayout(was.layout, laid.layout) ? {} : { layout: laid.layout, swapped: false };
+    return { ok: true, actions: [{ type: 'pip/set', layer: changedAt(was, at, { place: where, ...into }) }] };
+  }
+  const layer: PipLayer = {
+    source: found.source,
+    place: where,
+    swapped: false,
+    shownAt: at,
+    ...(laid.layout ? { layout: laid.layout } : {}),
+  };
   return { ok: true, actions: [{ type: 'pip/set', layer }] };
+}
+
+/**
+ * Change layout (alpha.28, P10): the box up into another, from `at`, both boxes gliding there on every screen. It
+ * starts unswapped (in a layout Swap changes the boxes' places, not their pictures). The same layout again changes
+ * nothing.
+ */
+export function setPipLayout(
+  was: PipLayer | null,
+  layoutId: string,
+  at: number,
+  lookups: PipLookups,
+): PipResolved {
+  if (!was) return noPip('change the layout of');
+  const laid = pipLayoutFor(layoutId, lookups);
+  if (!laid.ok) return laid;
+  if (sameLayout(was.layout, laid.layout)) return { ok: true, actions: [] };
+  return {
+    ok: true,
+    actions: [{ type: 'pip/set', layer: changedAt(was, at, { layout: laid.layout, swapped: false }) }],
+  };
 }
 
 const noPip = (doing: string): Refused => ({

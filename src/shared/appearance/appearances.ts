@@ -1,6 +1,8 @@
 import type { Tints, ZoneColours, Zones } from './zones';
 import { plainZones } from './zones';
 import { PROFESSIONAL_APPEARANCES } from './professional';
+import { COMBOS } from './combos';
+import { AMBER_FALLBACK, type Recoloured } from './signals';
 
 /*
  * Drashti's appearances (Sessions 39–40): the look of its own windows, chosen in the app (View › Appearance)
@@ -11,8 +13,14 @@ import { PROFESSIONAL_APPEARANCES } from './professional';
  * never take one (body.output keeps its own, and body.web is Black, fixed since Session 41: app.css).
  *
  * The states keep their meaning in every appearance: LIVE is always red with its label, ON AIR violet, REC a
- * red dot, a warning amber, success green, danger red, and the slide editor's guide and selection the same
+ * red dot, a warning kesar yellow, success green, danger red, and the slide editor's guide and selection the same
  * on any slide. Each appearance may tune their shades so they meet the rules on its own surfaces.
+ *
+ * alpha.28, Signature 3 (the owner: "mahant swami colours", measured from resources/opening/default.jpg): three
+ * signals, each with one meaning. Kumkum red is on the screens now (LIVE), bhagwa is what goes next (`next`), and
+ * kesar yellow needs a look (`warning`, amber until alpha.28). Every two are kept 10 apart for everyone
+ * (rules.ts). In the light appearances the hue of a signal that cannot be a 3:1 mark there lives in its fill
+ * (`warning-bg`, `next-wash`), with dark shades of it for its marks and words.
  */
 
 /** Every colour an appearance sets: the @theme's --color-* names. */
@@ -40,6 +48,13 @@ export const COLOUR_TOKENS = [
    * LIVE label is always `live` with white words.
    */
   'live-edge',
+  /*
+   * What goes next (alpha.28, Signature 3): bhagwa. `next` marks (the NEXT row's edge, Up next's dot) at 3:1,
+   * `next-fg` is its words at 4.5:1, and `next-wash` the NEXT row's fill.
+   */
+  'next',
+  'next-fg',
+  'next-wash',
   'warning',
   'warning-bg',
   'warning-fg',
@@ -116,6 +131,7 @@ export type AppearanceBase = 'dark' | 'light';
  */
 export const APPEARANCE_FAMILIES = [
   'Plain',
+  'Colour combos',
   'Flags',
   'Dusk',
   'Festivals',
@@ -127,6 +143,8 @@ export const APPEARANCE_FAMILIES = [
 ] as const;
 export type AppearanceFamily = (typeof APPEARANCE_FAMILIES)[number];
 export const OWN_FAMILY = 'Your own';
+/** White's and Black's colour combos (alpha.28, combos.ts): their own colours on White's or Black's own ground. */
+export const COMBO_FAMILY: AppearanceFamily = 'Colour combos';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3) and his motion safety rule): only in the
@@ -195,6 +213,14 @@ export interface Appearance {
 export const familyOf = (a: Appearance): AppearanceFamily | typeof OWN_FAMILY => a.family ?? OWN_FAMILY;
 
 /**
+ * Drawn on Black's or White's own ground: Black, White and their colour combos (alpha.28, combos.ts). Their window,
+ * panels, zones, words and states are their base's exactly (no tinted zones, no band), so rows, hovers and presses
+ * paint as Black's and White's do, and they are measured as Black and White are.
+ */
+export const onOwnGround = (a: Appearance): boolean => OWN_GROUND.has(a.id);
+const OWN_GROUND: ReadonlySet<string> = new Set(['black', 'white', ...COMBOS.map((a) => a.id)]);
+
+/**
  * The decoration of an appearance with no colours of its own there (Black and White): exactly what the window
  * drew before Session 42. The header is a panel, its name in the words' colour and its buttons in the secondary
  * words', with the window's focus ring and controls' edges; the marks are the focus ring's colour; headings are secondary words; and
@@ -226,6 +252,16 @@ export const FOLLOW = 'follow';
 export type InterfaceMotion = 'calm' | 'lively' | 'off';
 export const INTERFACE_MOTIONS: readonly InterfaceMotion[] = ['calm', 'lively', 'off'];
 
+/**
+ * The Layout (alpha.28 UI pass, the owner's "all different layouts put in drashti. we put layout selection as well"):
+ * how Drashti's own windows are drawn, in every appearance. Saral (simple, calm and warm) is the first choice; Ek
+ * (open, with floating panels) and Rekha (ruled and precise) are the others. Only styles follow it (<html data-layout>,
+ * styles/layouts.css): no part of Drashti works differently, and the screens in the hall and the phones never change.
+ */
+export type Layout = 'saral' | 'ek' | 'rekha';
+export const LAYOUTS: readonly Layout[] = ['saral', 'ek', 'rekha'];
+export const DEFAULT_LAYOUT: Layout = 'saral';
+
 /** What a window draws in now: the appearance shown, its custom properties (vars.ts) and the motion. */
 export interface AppearanceNow {
   id: string;
@@ -250,6 +286,8 @@ export interface AppearanceNow {
    * outputs keep their fixed drawing.
    */
   depth: boolean;
+  /** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, said on <html> as data-layout. */
+  layout: Layout;
 }
 
 /** One a person made (Session 40): kept as its name, base and accent; the rest is worked out (derive.ts). */
@@ -277,6 +315,8 @@ export interface AppearanceView {
   /** This computer's own, as kept (their ids are in `list` too). */
   own: readonly OwnAppearance[];
   motion: InterfaceMotion;
+  /** The Layout (alpha.28 UI pass). */
+  layout: Layout;
   /** Moving: On or Off (Session 60). */
   moving: boolean;
   /** The appearances starred on this computer, in the order they were starred (Session 60). */
@@ -290,9 +330,12 @@ const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
 export const DARK_STATES = {
   live: '#d42a31',
   'live-edge': '#d42a31',
-  warning: '#f2b23e',
-  'warning-bg': '#3b2a0a',
-  'warning-fg': '#ffd88f',
+  next: '#f9901f',
+  'next-fg': '#f9901f',
+  'next-wash': '#34190a',
+  warning: '#f6d26f',
+  'warning-bg': '#3a2c08',
+  'warning-fg': '#ffe39a',
   success: '#4cc26a',
   'success-bg': '#0f2b18',
   'success-fg': '#9be8b0',
@@ -319,9 +362,12 @@ export const COMFORT_DARK_STATES = {
 export const LIGHT_STATES = {
   live: '#d42a31',
   'live-edge': '#d42a31',
-  warning: '#b45309',
-  'warning-bg': '#fdf0d5',
-  'warning-fg': '#713f12',
+  next: '#df7212',
+  'next-fg': '#a34b0b',
+  'next-wash': '#fdeee3',
+  warning: '#523900',
+  'warning-bg': '#f7d56b',
+  'warning-fg': '#3d2a00',
   success: '#15803d',
   'success-bg': '#dcf5e3',
   'success-fg': '#14532d',
@@ -334,17 +380,63 @@ export const LIGHT_STATES = {
   ...EDITOR,
 } as const;
 
+/**
+ * The light families' signals under option A (alpha.28, P12): on soft paper a bhagwa or kesar mark at 3:1 is dark,
+ * so the marks are dark shades of their hues and the fills carry the hues. One's own light appearance takes them
+ * too (derive.ts): its palest panels need a darker next than LIGHT_STATES's. So does White on its cream.
+ */
+export const LIGHT_FAMILY_SIGNALS = {
+  next: '#7a3100',
+  'next-fg': '#9e4600',
+  'next-wash': '#fdeee3',
+  warning: '#342300',
+  'warning-bg': '#f7d56b',
+  'warning-fg': '#3d2a00',
+} as const;
+
+/** The light appearances' amber warning until alpha.28 (LIGHT_STATES's then). */
+const LIGHT_AMBER = { warning: '#b45309', 'warning-bg': '#fdf0d5', 'warning-fg': '#713f12' } as const;
+
+/**
+ * Option A's six re-coloured looks as they were until alpha.28 (signals.ts RECOLOURED): their amber warning, and
+ * the heading, second colour or top bar each re-colour moved. A look the owner turns down (AMBER_FALLBACK) keeps it.
+ */
+export const AMBER_BEFORE: Readonly<
+  Record<Recoloured, { colours: Partial<Colours>; decoration: Partial<Decoration> }>
+> = {
+  annakut: { colours: LIGHT_AMBER, decoration: { second: '#3e2e00', heading: '#571b01' } },
+  'guru-purnima': { colours: { ...LIGHT_AMBER, warning: '#752900' }, decoration: { 'header-2': '#eb870e' } },
+  gulmohar: { colours: { ...LIGHT_AMBER, warning: '#752900' }, decoration: { second: '#351b00' } },
+  champa: { colours: { ...LIGHT_AMBER, warning: '#a84b00' }, decoration: {} },
+  moti: { colours: { ...LIGHT_AMBER, warning: '#843300' }, decoration: {} },
+  'gold-leaf': {
+    colours: { ...LIGHT_AMBER, warning: '#813100' },
+    decoration: { second: '#172800', heading: '#1f2000' },
+  },
+};
+
+/** A built-in look, or, if the owner turned its re-colour down, the look as it was until alpha.28. */
+export function withAmberFallback(a: Appearance, fallback: ReadonlySet<string> = AMBER_FALLBACK): Appearance {
+  const before = fallback.has(a.id) ? AMBER_BEFORE[a.id as Recoloured] : undefined;
+  if (before === undefined) return a;
+  return {
+    ...a,
+    colours: { ...a.colours, ...before.colours },
+    decoration: { ...a.decoration, ...before.decoration },
+  };
+}
+
 const BLACK_COLOURS: Colours = {
-  ink: '#09090b',
-  panel: '#121215',
-  'panel-2': '#1b1b1f',
-  'panel-3': '#26262b',
-  line: '#2c2c32',
-  'line-strong': '#42424a',
-  field: '#82828d',
-  fg: '#f5f5f7',
-  muted: '#c8c8cf',
-  faint: '#a1a1ab',
+  ink: '#110a0c',
+  panel: '#190f12',
+  'panel-2': '#211418',
+  'panel-3': '#311e24',
+  line: '#3b272d',
+  'line-strong': '#5b4148',
+  field: '#8a8083',
+  fg: '#f7eeee',
+  muted: '#dccbcd',
+  faint: '#b5a1a4',
   accent: '#8ab4f8',
   'primary-hi': '#ffffff',
   primary: '#ededf0',
@@ -355,7 +447,9 @@ const BLACK_COLOURS: Colours = {
 };
 /**
  * Black: near-black and neutral, with nothing coloured but the states; the next thing to do is the one white
- * button, the clearest thing there can be on black.
+ * button, the clearest thing there can be on black. Its neutrals since alpha.28 are Signature 3's maroon-black (the
+ * owner's P12, "mahant swami colours": sig-swami.css's panel #190f12, its ground, raised and pressed, its lines and
+ * words); before, the same steps in a plain grey-black (#121215; Q60-36).
  */
 export const BLACK: Appearance = {
   id: 'black',
@@ -368,16 +462,16 @@ export const BLACK: Appearance = {
 };
 
 const WHITE_COLOURS: Colours = {
-  ink: '#ffffff',
-  panel: '#ffffff',
-  'panel-2': '#ffffff',
-  'panel-3': '#ffffff',
-  line: '#85898f',
-  'line-strong': '#696e75',
-  field: '#78797a',
-  fg: '#37393c',
-  muted: '#43464b',
-  faint: '#565a61',
+  ink: '#f3eee3',
+  panel: '#f3eee3',
+  'panel-2': '#f3eee3',
+  'panel-3': '#f3eee3',
+  line: '#848077',
+  'line-strong': '#6a665d',
+  field: '#747067',
+  fg: '#34312a',
+  muted: '#413e38',
+  faint: '#55524b',
   accent: '#1b47c9',
   'primary-hi': '#24252a',
   primary: '#1c1d22',
@@ -385,8 +479,22 @@ const WHITE_COLOURS: Colours = {
   'on-primary': '#ffffff',
   'primary-edge': '#24252a',
   ...LIGHT_STATES,
+  ...LIGHT_FAMILY_SIGNALS,
+  // Read at 4.5:1 on Depth's section pills too (look-depth.css: the cream under 6-14% of its words, down to #d8d4c9).
+  danger: '#b41b1b',
+  'danger-strong': '#b41b1b',
+  rec: '#b12020',
 };
-/** White: pure #FFFFFF ground and panels, crisp edges and dark words (QA25-LIVELOOKS-1). */
+/**
+ * White: one ground for the window and every panel, crisp edges and dark words (QA25-LIVELOOKS-1). Since alpha.28 that
+ * ground is a light cream, #f3eee3: the owner's option C, "lighter than now, but still clearly cream" (12 Dec, between
+ * his banner's cream #e8e0cc, not white on a whole screen, and the warm white #fbf8f1: "this is tooo white";
+ * Signature 3's rose-ivory #fdf9f9 before them, pure #FFFFFF before that). Its edges and words are the steps they were
+ * on the rose-ivory, each at the same contrast on the cream, in its own hue (OKLCH chroma about 0.013, hue 87). On it
+ * LIGHT_STATES's bhagwa is 2.8:1, so White takes the paper looks' signals (LIGHT_FAMILY_SIGNALS: the dark bhagwa, and
+ * the darker kesar that keeps 10 from it), as Sandalwood and the rest do. Its danger and REC are its own a hair darker
+ * (#b91c1c, #b42020), so they read at 4.5:1 on Depth's pressed pill as well. One ground still.
+ */
 export const WHITE: Appearance = {
   id: 'white',
   name: 'White',
@@ -427,9 +535,11 @@ const zone = (
  */
 
 /** The built-in appearances, in the menu’s order (after Follow the computer): each one whole in its own entry. */
-export const BUILT_IN: readonly Appearance[] = [
+const AS_WRITTEN: readonly Appearance[] = [
   BLACK,
   WHITE,
+  // The colour combos (alpha.28): White's and Black's own colour combinations, after them.
+  ...COMBOS,
   /**
    * Dhaja (Flags): the mandir flag's red and white stripes and the logo's gold, colours only; red kept in the
    * header and the band, so Next is white. Dark, at the twilight level.
@@ -457,6 +567,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#110f0d',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      next: '#ee8d00',
+      'next-fg': '#ff9a39',
+      warning: '#f6c755',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -510,8 +623,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#190c03',
       'primary-edge': '#6a3600',
       ...LIGHT_STATES,
-      warning: '#bf6800',
-      'warning-fg': '#5c3d00',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#8d7a5b',
     },
     decoration: {
       header: '#000080',
@@ -568,6 +682,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e0d1c',
       'primary-edge': '#c2c2ff',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      warning: '#f5c252',
       danger: '#ff8584',
       rec: '#ff8882',
     },
@@ -626,6 +742,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e0d1c',
       'primary-edge': '#aca9f4',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -684,6 +801,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#03130c',
       'primary-edge': '#8cecc1',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -794,6 +912,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#130d13',
       'primary-edge': '#fff5ff',
       ...COMFORT_DARK_STATES,
+      warning: '#f9d460',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -846,6 +965,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#051210',
       'primary-edge': '#b0f2e6',
       ...COMFORT_DARK_STATES,
+      next: '#f8910e',
+      warning: '#fbce5c',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -898,6 +1019,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e1103',
       'primary-edge': '#e1f6a6',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#fae353',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -956,9 +1079,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#170d02',
       'primary-edge': '#ffb12a',
       ...COMFORT_DARK_STATES,
-      warning: '#fff176',
-      'warning-bg': '#33300a',
-      'warning-fg': '#fff3a6',
+      warning: '#ffed84',
       danger: '#ff8fb8',
       'danger-fg': '#ffc2d8',
       rec: '#ff8882',
@@ -1018,6 +1139,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#945476',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#01697d',
@@ -1074,6 +1198,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#9b165a',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#805a0c',
@@ -1129,6 +1256,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#001316',
       'primary-edge': '#28c4d5',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      'next-fg': '#fe9427',
+      warning: '#eec651',
       success: '#a5d64c',
       'success-bg': '#1d2b0b',
       'success-fg': '#d6f2a6',
@@ -1190,6 +1320,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#140f02',
       'primary-edge': '#4b3d00',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#282100',
     },
     decoration: {
       header: '#12518d',
@@ -1245,6 +1378,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#04130e',
       'primary-edge': '#c1ffe9',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      warning: '#febf12',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -1303,6 +1438,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#10100c',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -1360,6 +1496,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#140e06',
       'primary-edge': '#fadeb5',
       ...COMFORT_DARK_STATES,
+      next: '#ffc38f',
+      'next-fg': '#fe9427',
+      warning: '#d9a00f',
       danger: '#ff908e',
       rec: '#ff918b',
     },
@@ -1412,6 +1551,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#180d02',
       'primary-edge': '#5e3a00',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
     },
     decoration: {
       header: '#2f5f13',
@@ -1463,6 +1605,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0a1209',
       'primary-edge': '#60825b',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#342300',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -1472,8 +1617,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-header-muted': '#ffedd6',
       'header-ring': '#ffffff',
       'header-field': '#ffedd6',
-      second: '#3e2e00',
-      heading: '#571b01',
+      second: '#443c2f', // option A's re-colour (signals.ts)
+      heading: '#5b352f', // option A's re-colour (signals.ts)
       'header-2': '#915d0b',
       strip: '#e2dbc2',
       'strip-2': '#d0e0c9',
@@ -1515,6 +1660,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#781128',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -1567,6 +1715,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#732e0c',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
     },
     decoration: {
       header: '#00511d',
@@ -1617,7 +1768,10 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#1d2b5a',
       ...LIGHT_STATES,
-      warning: '#752900',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
+      'warning-bg': '#ffec9d',
     },
     decoration: {
       header: '#d2660b',
@@ -1627,7 +1781,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'header-field': '#22140a',
       second: '#490012',
       heading: '#440605',
-      'header-2': '#eb870e',
+      'header-2': '#cd6f00', // option A's re-colour (signals.ts)
       strip: '#e2e2c7',
       'strip-2': '#d0e3ee',
       layer: '#c6d3e6',
@@ -1729,6 +1883,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#05101c',
       'primary-edge': '#2ea6ff',
       ...COMFORT_DARK_STATES,
+      next: '#f99000',
+      warning: '#f3c76c',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -1781,8 +1937,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#b63883',
       ...LIGHT_STATES,
-      warning: '#946200',
-      'warning-fg': '#5c3d00',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -1893,6 +2050,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0c0f1a',
       'primary-edge': '#bfccff',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -1945,6 +2103,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0d1104',
       'primary-edge': '#d5eaa6',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#ffd15a',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -2003,6 +2163,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#180b12',
       'primary-edge': '#a76b8e',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#9b4945',
@@ -2053,7 +2216,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#3e7695',
       ...LIGHT_STATES,
-      warning: '#b15103',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#8bcfe8',
@@ -2104,6 +2269,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#752554',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2162,7 +2330,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#4a7695',
       ...LIGHT_STATES,
-      warning: '#752900',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#332400',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2172,7 +2342,7 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-header-muted': '#231110',
       'header-ring': '#000000',
       'header-field': '#231110',
-      second: '#351b00',
+      second: '#593b2e', // option A's re-colour (signals.ts)
       heading: '#006558',
       'header-2': '#ff8560',
       strip: '#f5d3d8',
@@ -2221,6 +2391,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#317474',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#847253',
     },
     decoration: {
       header: '#230b00',
@@ -2277,7 +2450,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#150e02',
       'primary-edge': '#4e3e00',
       ...LIGHT_STATES,
-      warning: '#a84b00',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#271b00',
     },
     decoration: {
       header: '#e2b2b7',
@@ -2392,7 +2567,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#5f75a1',
       ...LIGHT_STATES,
-      warning: '#722700',
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#2588da',
@@ -2449,6 +2626,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#457a9b',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#352300',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2501,6 +2681,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#011312',
       'primary-edge': '#9afef4',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#ffe97e',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2558,6 +2740,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#140d12',
       'primary-edge': '#e9c8de',
       ...COMFORT_DARK_STATES,
+      next: '#fdc495',
+      warning: '#c5aa00',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -2615,7 +2799,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0d1010',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
-      warning: '#fbbb47',
+      next: '#e98b00',
+      'next-fg': '#ff9a39',
+      warning: '#fbc044',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2673,6 +2859,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#111004',
       'primary-edge': '#eeecad',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#ffd661',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -2730,7 +2918,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#55395f',
       ...LIGHT_STATES,
-      warning: '#843300',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#231d00',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2783,6 +2973,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#0e1010',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      next: '#fa8f19',
+      'next-fg': '#ff9a39',
+      warning: '#dfc176',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2892,6 +3085,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#130f08',
       'primary-edge': '#fff6e9',
       ...COMFORT_DARK_STATES,
+      next: '#f58e02',
+      'next-fg': '#ff9a39',
+      warning: '#edbf71',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -2944,6 +3140,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#4e2f15',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -2971,7 +3170,9 @@ export const BUILT_IN: readonly Appearance[] = [
     tints: { left: [119, 0.04], middle: [46, 0.03], right: [158, 0.035], bar: [68, 0.04] },
   },
   /**
-   * Haldi (Crafts and textiles): turmeric's yellow, with marigold and leaf green. Light, at the stone level.
+   * Haldi (Crafts and textiles): turmeric's yellow, with marigold and leaf green. Light, at the stone level. Since
+   * alpha.28 (the owner, 11 Dec: “Haldi a bit more yellow”) its surfaces, middle, layer bar and title strips take
+   * turmeric a little stronger, each at its own luminance, so it stands apart from White's cream.
    */
   {
     id: 'haldi',
@@ -2979,12 +3180,12 @@ export const BUILT_IN: readonly Appearance[] = [
     base: 'light',
     family: 'Crafts and textiles',
     colours: {
-      ink: '#ddddb3',
-      panel: '#e4e4c8',
-      'panel-2': '#eaebcf',
-      'panel-3': '#d6d7bb',
-      line: '#c5c6ad',
-      'line-strong': '#abab97',
+      ink: '#dfdea0',
+      panel: '#e6e5b6',
+      'panel-2': '#ebedbd',
+      'panel-3': '#d7d9a9',
+      line: '#c6c89b',
+      'line-strong': '#adac86',
       field: '#767768',
       fg: '#22231c',
       muted: '#434438',
@@ -2996,8 +3197,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#511177',
       ...LIGHT_STATES,
-      warning: '#9a4a00',
-      'warning-fg': '#5c3000',
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3010,19 +3212,19 @@ export const BUILT_IN: readonly Appearance[] = [
       second: '#30428b',
       heading: '#492802',
       'header-2': '#fcce58',
-      strip: '#d5e0bb',
-      'strip-2': '#e8dbb6',
+      strip: '#d2e3a7',
+      'strip-2': '#eedba2',
       layer: '#e4cfad',
       'layer-edge': '#006576',
       band: ['#f2c230', '#ff9a1f', '#3a8f3a', '#ffffff'],
     },
     zones: {
-      left: zone('#cae1c9', '#d2e9d0', '#d9f0d7', '#c5dbc4', '#b5cab3', '#9ab099', '#677b66'),
-      middle: zone('#e7dab5', '#eee2bd', '#f5e9c4', '#e1d5b0', '#d0c4a0', '#b6a986', '#817554'),
-      right: zone('#ecd6d5', '#f4dddd', '#fbe4e3', '#e7d0cf', '#d5c0bf', '#baa5a4', '#857171'),
-      bar: zone('#eed7c0', '#f6dfc8', '#fde5cf', '#e9d1bb', '#d8c1aa', '#bda690', '#87725e'),
+      left: zone('#cae1c9', '#d2e9d0', '#d9f0d7', '#c6dcc4', '#b5cbb3', '#9ab099', '#677b66'),
+      middle: zone('#eeda9e', '#f7e1a6', '#fee9ac', '#e9d599', '#d8c489', '#bda96e', '#88743b'),
+      right: zone('#ecd6d5', '#f4dedd', '#fbe5e4', '#e7d1d0', '#d6c0bf', '#bba5a4', '#857171'),
+      bar: zone('#f6d5b6', '#fdddbd', '#ffe6cd', '#f1d0b1', '#dfc0a1', '#c3a587', '#8d7054'),
     },
-    tints: { left: [143, 0.04], middle: [91, 0.05], right: [20, 0.025], bar: [66, 0.04] },
+    tints: { left: [143, 0.04], middle: [91, 0.08], right: [20, 0.025], bar: [66, 0.055] },
   },
   /**
    * Bandhani (Crafts and textiles): bandhani tie-dye: red, yellow, green and white dots; colours only. Light, at
@@ -3051,6 +3253,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#2a1899',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#390018',
@@ -3102,6 +3307,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#121005',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      'next-fg': '#ff9a39',
+      warning: '#fbd500',
       danger: '#ff9997',
       rec: '#ff9891',
     },
@@ -3155,6 +3362,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#120c1a',
       'primary-edge': '#dcc7ff',
       ...COMFORT_DARK_STATES,
+      next: '#ffae81',
+      warning: '#c8b222',
       danger: '#ff8786',
       rec: '#ff8882',
     },
@@ -3208,6 +3417,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#8a1710',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3261,6 +3473,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#07101b',
       'primary-edge': '#5880b3',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#203093',
@@ -3312,6 +3527,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#120f0c',
       'primary-edge': '#ffffff',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      warning: '#febf12',
       danger: '#ff8584',
       rec: '#ff8882',
     },
@@ -3365,9 +3582,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#180c03',
       'primary-edge': '#ffaa51',
       ...COMFORT_DARK_STATES,
-      warning: '#fff176',
-      'warning-bg': '#33290a',
-      'warning-fg': '#ffe98a',
+      'next-fg': '#ff9a39',
+      warning: '#feed8c',
       danger: '#ff94bb',
       'danger-fg': '#ffc2d8',
       rec: '#ff9891',
@@ -3422,6 +3638,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#12567a',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
       danger: '#a51616',
       'danger-strong': '#a51616',
     },
@@ -3475,6 +3694,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#093262',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#9e4600',
+      warning: '#352300',
     },
     decoration: {
       header: '#2d3c57',
@@ -3525,6 +3747,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#154c69',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3577,6 +3802,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#091017',
       'primary-edge': '#accef1',
       ...COMFORT_DARK_STATES,
+      next: '#ffae81',
+      'next-fg': '#ff9a39',
+      warning: '#c8b222',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -3634,7 +3862,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#07120f',
       'primary-edge': '#679b8e',
       ...COMFORT_DARK_STATES,
-      warning: '#ffc561',
+      'next-fg': '#ff9a39',
+      warning: '#ffcb70',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -3688,6 +3917,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#130e0c',
       'primary-edge': '#e2cdc0',
       ...COMFORT_DARK_STATES,
+      next: '#e98b00',
+      'next-fg': '#ff9a39',
+      warning: '#f0c45e',
       danger: '#ff9795',
       rec: '#ff9891',
     },
@@ -3745,7 +3977,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#673f44',
       ...LIGHT_STATES,
-      warning: '#813100',
+      next: '#793207',
+      'next-fg': '#984300',
+      warning: '#302500',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3755,8 +3989,8 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-header-muted': '#2f2c1a',
       'header-ring': '#060500',
       'header-field': '#2f2c1a',
-      second: '#172800',
-      heading: '#1f2000',
+      second: '#14241b', // option A's re-colour (signals.ts)
+      heading: '#041300', // option A's re-colour (signals.ts)
       'header-2': '#b09600',
       strip: '#f2d6c6',
       'strip-2': '#f0d6c7',
@@ -3799,6 +4033,9 @@ export const BUILT_IN: readonly Appearance[] = [
       'on-primary': '#ffffff',
       'primary-edge': '#163195',
       ...LIGHT_STATES,
+      next: '#7a3100',
+      'next-fg': '#984300',
+      warning: '#847253',
       danger: '#b51518',
       rec: '#b11c1d',
     },
@@ -3827,6 +4064,8 @@ export const BUILT_IN: readonly Appearance[] = [
   },
   ...PROFESSIONAL_APPEARANCES,
 ];
+/** The built-in appearances, a re-coloured look the owner turned down as it was (signals.ts AMBER_FALLBACK). */
+export const BUILT_IN: readonly Appearance[] = AS_WRITTEN.map((a) => withAmberFallback(a));
 /** A built-in appearance by its id. */
 export const builtIn = (id: string): Appearance | undefined => BUILT_IN.find((a) => a.id === id);
 

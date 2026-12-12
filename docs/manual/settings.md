@@ -4,16 +4,16 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bar of show controls keep the appearance's own colours; buttons in the columns are soft filled pills that change shade under the pointer; under LIVE a strip of tool buttons opens one tool at a time beside it; and what is live has a red frame with a red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring. **Black** stays the true dark, and **White** is pure white with crisp edges. The hall's screens, the stream and the phones never change with it.
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are eighty-four, in families: **Plain** (**Black** and **White**), **Colour combos** (eight on White: **Sinhasan**, **Mayur**, **Galgota**, **Parijat**, **Diya**, **Gulab**, **Jambu** and **Sindoor**, and their twins on Black: **Darbar**, **Neelkanth**, **Genda**, **Raat Rani**, **Jyot**, **Gulkand**, **Jamun** and **Kumkum**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bar of show controls keep the appearance's own colours; buttons in the columns are soft filled pills that change shade under the pointer; under LIVE named tool buttons opens one tool at a time right under its button; and what is live has a red frame with a red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring. **Black** has a maroon-black ground, and **White** is a light cream (#F3EEE3) with crisp edges. A colour combo keeps White's or Black's own ground exactly and puts two or three colours that belong together only on the top bar, the line under it, Next, the chosen thing's mark and the headings, with one small detail of its own (a double rule or a dotted line under the top bar, a pill-shaped Next, rounder or square corners, a frame or a line round the chosen thing, or bolder icons); none of them moves. The hall's screens, the stream and the phones never change with it.
 
 **Show tools** has four still looks for a show desk:
 
-- **Broadcast**: graphite panels, red LIVE, pale green Next and amber warnings, for a clear view of what is up and what comes next.
+- **Broadcast**: graphite panels with the shared red LIVE, bhagwa Next and kesar warnings.
 - **Stage desk**: a very dark ground, dim warm panels and softer cream words, for a dark hall.
 - **Daylight**: light panels, dark words and strong edges, for a bright room or a projector showing the operator window.
 - **Signal**: blue and violet panels, a magenta top bar and lime Next, for a bold desk that is easy to pick out.
 
-Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use **Depth**'s rounded column panels in their own colours, as every appearance does. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
+**Haldi** has a warmer yellow ground. Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use **Depth**'s rounded column panels in their own colours, as every appearance does. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
@@ -34,8 +34,8 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**.
-2. Choose one, then **Make a copy of …**.
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Choose one, then **Make a copy of …**
 3. Give it a name, choose **Dark** or **Light** and the colour.
 4. Press **Save and use it**. It shows under **Your own**.
 
@@ -43,16 +43,30 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## Moving appearances
 
-**What it is.** Twenty-eight of the sixty-eight appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. A slow light also drifts across the left column and the middle, behind their words. LIVE, Next, Back, the clears and the slides stay still.
+**What it is.** Twenty-eight of the eighty-four appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. A slow light also drifts across the left column and the middle, behind their words. LIVE, Next, Back, the clears and the slides stay still.
 
 **When you would use it.** For a festival's look, or turn **Moving** off to keep the window still.
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**.
+1. Choose **View**, **Appearance**, then **Appearance…**
 2. Turn **Moving** on or off. It stays as you leave it.
 3. Moving looks pause while the operator window is hidden or minimised. **Moving** off, or **Interface motion** set to **Off**, keeps them still.
 4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
+
+![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+
+## Layout
+
+**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every appearance, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does. The names are Gujarati and Hindi words: Saral (સરળ, सरल) is simple, Ek (એક, एक) is one, and Rekha (રેખા, रेखा) is a line.
+
+**When you would use it.** Choose the one that is easiest to work in. **Saral** suits most people.
+
+**How:**
+
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Under **Layout**, choose **Saral**, **Ek** or **Rekha**. The window changes at once, with no movement, and stays chosen when Drashti starts again.
+3. Simple Mode shows the layout chosen here, with no way to change it.
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
@@ -64,7 +78,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**.
+1. Choose **View**, **Appearance**, then **Appearance…**
 2. Under **Interface motion**, choose **Calm**, **Lively** or **Off**.
 3. The computer's own setting to reduce motion turns it all off too.
 
@@ -72,13 +86,13 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. Any key, click or tap ends it at once.
+**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. Reduce motion or Interface motion Off keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 
 **How:**
 
-1. Choose **File**, then **Opening…**.
+1. Choose **File**, then **Opening…**
 2. Tick **Play the opening as Drashti starts**.
 3. Press **Choose a photo from Media…** and choose a picture you imported.
 4. Press **Play the preview** to see it.
@@ -93,7 +107,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Scheduled Backups…**.
+1. Choose **File**, then **Scheduled Backups…**
 2. Turn on **Back up by itself**, choose the folder (a USB drive is best), the day and the time.
 3. Press **Save**. **Back up now** makes one at once.
 4. **File › Restore Library…** puts a backup back.
@@ -108,7 +122,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Drop Folder…**.
+1. Choose **File**, then **Drop Folder…**
 2. Press **Choose…** and choose the folder. It is on.
 3. In **Media**, **From the drop folder** shows what came from it.
 4. A file still being copied waits until it is whole. **Not taken** lists one whose copy may have stopped or is damaged, and says why.
@@ -123,7 +137,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 **How:**
 
-1. Choose **File**, then **Events Out…**.
+1. Choose **File**, then **Events Out…**
 2. Type the receiver's address under **Add an address**, then add it.
 3. Press **Copy** beside the secret: it says **Copied**. Paste it into the receiver, then press **Done**. It is shown once.
 4. Tick what that address gets. **Send a test** checks it.
@@ -140,11 +154,11 @@ If the secret was not kept, **New secret** makes another. Copy it into the recei
 
 **How:**
 
-1. Choose **File**, then **Live Captions…**.
+1. Choose **File**, then **Live Captions…**
 2. Turn them on or off there.
 3. When the next speaker uses another language, choose **File**, then **Speaker’s Language**, then that language.
 4. To show the captions in another language (Pro Mode, a trial), choose it under **Captions in** there, or choose **File**, then **Caption Language**. It needs the translation pack, and a reader should check a rehearsal first.
-5. Tell whoever looks after Drashti if they are wrong or lag behind. Misspelt names and terms can be added under **Caption Words…** there, and words to leave out under **Words Left Out…**.
+5. Tell whoever looks after Drashti if they are wrong or lag behind. Misspelt names and terms can be added under **Caption Words…** there, and words to leave out under **Words Left Out…**
 
 ![Live captions off, and the Gujarati trial's warning](../screenshots/captions-off.png)
 
@@ -188,3 +202,5 @@ If the secret was not kept, **New secret** makes another. Copy it into the recei
 2. Open **Edit slides…** and keep the words inside the guides.
 
 ![The slide editor with a placeholder slide](../screenshots/slide-editor-1280x720.png)
+
+**Quitting normally.** Quit Drashti normally from its menu (Cmd+Q on a Mac), or close its window on Windows. A normal quit leaves no false problem notice at the next start. If a real problem notice appears, read it and use Help to save diagnostics.

@@ -38,6 +38,20 @@
  * than before, 15-17 s after the change, only in that case; a silent one, one warming
  * up, one run translated and one drawing again are judged as before.
  *
+ * A page whose videos are healthy gets a second check (the owner's ruling of
+ * 10 Dec 2026, after CI's Mac in trial7: a hall screen whose video played on,
+ * ready state 4, playing, 140 frames decoded, was restarted for a 3.3 s pause
+ * in its painting, and a restart blinks the hall): found behind its show at a
+ * report while every video it names is ready to play on (ready state 3 or 4),
+ * playing, and has decoded more frames than at its report before, it is not
+ * restarted then. It is restarted at its next report if that one is still
+ * behind (healthy or not), or once that report is SECOND_CHECK_MS late, its
+ * page no longer answering: about 5 to 6 s after the change, not 3 s. A page
+ * that paints the change in between is never restarted. Only for the 3 s
+ * limit: a silent page, one whose videos are not healthy at the report that
+ * finds it behind, and one slow to start its video (BEHIND_STARTING_MS) are
+ * judged as before; a crashed page is the watchdog's, as ever.
+ *
  * Measuring only (a-heartlog; macp9's verdict: on CI's late Mac an output's
  * drawing stopped as its video started, its page idle, and a restart did not
  * cure it): a page found behind its show is said once, as that ends, with how
@@ -57,6 +71,11 @@ export const REPORT_STALE_MS = 6000;
 export const WARMING_STALE_MS = 30_000;
 /** A report this long after a change, and it still has not painted it: stuck. */
 export const BEHIND_MS = 3000;
+/**
+ * A page found behind while its videos are healthy (the owner, 10 Dec 2026) is restarted at its next report, still
+ * behind, or once that report is this late after the one that found it (reports come every 2 s): its second check.
+ */
+export const SECOND_CHECK_MS = 3000;
 /**
  * The same, for a page that said its video had no first frame yet (a-watchdog): the open grace. On the gate's late Mac
  * such a page's first paint came 12-14 s after the change, and a reload drew nothing sooner.
@@ -111,6 +130,13 @@ interface Seen {
   drew: boolean;
   /** The videos its last report named (a-heartlog): null, not known. */
   videos: ReportedVideo[] | null;
+  /** The videos its report before that named (the owner, 10 Dec 2026: are they still decoding?). */
+  videosBefore: ReportedVideo[] | null;
+  /**
+   * Found behind its show at the report of this time while its videos were healthy (the owner, 10 Dec 2026): held
+   * for its second check. Null otherwise.
+   */
+  held: number | null;
   /** Found behind its show (a-heartlog), not yet said: null while it is not. */
   behind: Behind | null;
 }
@@ -172,6 +198,23 @@ function videoWords(videos: readonly ReportedVideo[] | null): string {
         }, ${String(v.decoded)} decoded`,
     )
     .join(' | ');
+}
+
+/**
+ * A page's videos healthy (the owner, 10 Dec 2026: ready, playing, frames decoded): one or more, each ready to play on
+ * (ready state 3 or 4), playing, and with more frames decoded than at the page's report before, which named as many.
+ * Not known, none, or anything less: not healthy.
+ */
+export function videosHealthy(
+  videos: readonly ReportedVideo[] | null,
+  before: readonly ReportedVideo[] | null,
+): boolean {
+  if (videos === null || before === null || videos.length === 0 || videos.length !== before.length)
+    return false;
+  return videos.every((v, i) => {
+    const was = before[i];
+    return was !== undefined && v.readyState >= 3 && !v.paused && v.decoded > was.decoded;
+  });
 }
 
 /** Seconds, to a tenth. */
@@ -246,6 +289,8 @@ export class OutputHeartbeat {
       drewAt: null,
       drew: false,
       videos: null,
+      videosBefore: null,
+      held: null,
       behind: null,
     });
   }
@@ -338,12 +383,15 @@ export class OutputHeartbeat {
       drewAt: null,
       drew: false,
       videos: null,
+      videosBefore: null,
+      held: null,
       behind: null,
     };
     const gap = s.reportAt === null ? null : now - s.reportAt;
     s.reportAt = now;
     s.paintedRev = paintedRev;
     s.warming = warming;
+    s.videosBefore = s.videos;
     s.videos = videos;
     this.seen.set(screenId, s);
     // Drawing the show (a23-heartbeat): running, and no change behind by BEHIND_MS or more (one younger is in time,
@@ -411,8 +459,14 @@ export class OutputHeartbeat {
       if (this.kept.has(screenId)) continue;
       const inARow = this.restartsInARow(screenId);
       if (now - s.since < graceAfter(inARow, this.deps.graces?.openMs, this.maxGraceMs)) continue;
-      const reason = this.why(s, now, this.behindLimit(screenId, s, now));
-      if (!reason) continue;
+      const limit = this.behindLimit(screenId, s, now);
+      const reason = this.why(s, now, limit);
+      if (!reason) {
+        s.held = null;
+        continue;
+      }
+      // Its videos healthy as it is found behind (the owner, 10 Dec 2026): restarted only at its second check.
+      if (limit === BEHIND_MS && this.heldForSecondCheck(s, now)) continue;
       // Held for the owner (QA23-HEARTBEAT-1, A): restarted RESTARTS_TOLD times in a row already and not drawing the show
       // since its last restart (the slow page A is for), it is kept as it is. One that drew and then stopped (a hang a
       // reload cures for a while) is restarted as before (review SA1).
@@ -473,6 +527,22 @@ export class OutputHeartbeat {
       s.paintedRev <= word.rev
       ? BEHIND_STARTING_MS
       : BEHIND_MS;
+  }
+
+  /**
+   * Behind its show (why() said so, at BEHIND_MS), held for its second check (the owner, 10 Dec 2026)? Only a page
+   * still reporting: a silent one is restarted as before. Found behind while its videos are healthy, it is held; held,
+   * it is restarted at its next report (why() still says it is behind) or once that report is SECOND_CHECK_MS late.
+   */
+  private heldForSecondCheck(s: Seen, now: number): boolean {
+    const reportAt = s.reportAt;
+    if (reportAt === null || now - reportAt > this.staleLimit(s)) return false;
+    if (s.held === null) {
+      if (!videosHealthy(s.videos, s.videosBefore)) return false;
+      s.held = reportAt;
+      return true;
+    }
+    return reportAt === s.held && now - s.held < SECOND_CHECK_MS;
   }
 
   private why(s: Seen, now: number, behindMs: number): string | null {

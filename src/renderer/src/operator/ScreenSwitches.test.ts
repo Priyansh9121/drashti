@@ -34,6 +34,8 @@ describe('the top bar’s Audience and Stage', () => {
         'transform-none!',
         'transition-none!',
         'active:opacity-100!',
+        // No press shade either (a box-shadow: the alpha.28 UI pass's, and Rekha's inset; audit topbar §2 item 1).
+        'active:shadow-none!',
       ]),
     );
     expect(classes.every((c) => c.endsWith('!'))).toBe(true);

@@ -1,0 +1,11 @@
+/*
+ * LIVE's viewfinder corners (alpha.28, P12 Signature 3; operator/LivePreview.tsx, ui/signature.ts) follow the frame:
+ * in Depth the frame reaches the inset's room back (look-depth.css, `margin-inline: calc(-1 * var(--depth-gap))`), so
+ * their box reaches out the same way and they stay just outside its edge, never over the picture. (The gap is 0 since
+ * alpha.28's full-bleed columns; this keeps them together if it comes back.)
+ */
+@media not (forced-colors: active) {
+  :root[data-window-look='depth'] [data-testid='column-right'] [data-testid='live-corners'] {
+    margin-inline: calc(-1 * var(--depth-gap));
+  }
+}

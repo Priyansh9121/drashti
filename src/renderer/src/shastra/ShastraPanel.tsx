@@ -9,7 +9,7 @@ import { TextInput } from '../ui/Field';
 import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Search } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { EmptyState } from '../ui/States';
-import { plural } from '../ui/text';
+import { nothingHas, plural } from '../ui/text';
 import { TextsDialog } from './TextsDialog';
 import {
   browse,
@@ -229,7 +229,7 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2">
         {query.trim() !== '' ? (
           hits === null ? null : hits.length === 0 ? (
-            <EmptyState icon={Search} title="Nothing found" compact>
+            <EmptyState icon={Search} title={nothingHas(query)} compact>
               Try fewer letters, or a word in another language.
             </EmptyState>
           ) : (
@@ -267,7 +267,7 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
           </div>
         ) : loaded && texts.length === 0 ? (
           <EmptyState icon={BookOpen} title="No books loaded" compact className="flex-1">
-            Load the books the mandir may show: drag a book’s file here, or use Books….
+            Load the books the mandir may show: drag a book’s file here, or use Books…
           </EmptyState>
         ) : (
           <ul className="space-y-1" data-testid="shastra-texts-list">

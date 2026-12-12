@@ -37,9 +37,10 @@ import { makeTestTone } from './test-media';
  */
 
 /**
- * Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key; Picture in
- * Picture and Lower Thirds between the clears and the covers (alpha.27, the owner's review of 8 Dec, items 11 and 12),
- * their words in sight at every width (two lines below 1280 px, read here as one; their icons alone before).
+ * Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key; Lower Thirds
+ * between the clears and the covers (alpha.27, the owner's review of 8 Dec, item 12), its words in sight at every
+ * width (two lines below 1280 px, read here as one; its icon alone before). Picture in Picture stood beside it until
+ * alpha.28 (P7: the top bar's alone since, opening its own window).
  */
 const BAR = [
   'Clear all F1',
@@ -47,7 +48,6 @@ const BAR = [
   'Background F3',
   'Audio F5',
   'Messages F6',
-  'Picture in Picture',
   'Lower Thirds',
   'Wallpaper F12',
   'Black-out B',
@@ -60,11 +60,18 @@ const AT_REST = [
   'Background',
   'Audio',
   'Messages',
-  'Picture in Picture',
   'Lower Thirds',
   'Wallpaper F12',
   'Black-out B',
 ];
+
+/**
+ * The bar's words at this width: at 1024 px and narrower Lower Thirds shows a short name on one line, a word of its
+ * name (alpha.28, the owner on 10 Dec: "Thirds"; Picture in Picture's "Picture" too until it left the bar, P7).
+ */
+const SHORT: Readonly<Record<string, string>> = { 'Lower Thirds': 'Thirds' };
+const atWidth = (words: readonly string[], width: number): string[] =>
+  width > 1024 ? [...words] : words.map((w) => SHORT[w] ?? w);
 
 /** The bar's widths the clears are held to: Windows' smallest operator window, CI's, and 1280 × 720. */
 const SIZES = [
@@ -307,7 +314,7 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   // Nothing up, each clear's word whole in one row from 1008 px too (alpha.27: its icon and its word).
   for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
-    await expect.poll(() => barWords(bar)).toEqual(AT_REST);
+    await expect.poll(() => barWords(bar)).toEqual(atWidth(AT_REST, width));
     const tall = await oneRow(win, `${width} × ${height}`);
     // Smaller than before (Session 54's bar was 57 px tall with its buttons' keys under their words).
     expect(tall, `${width} × ${height}: the bar's height`).toBeLessThanOrEqual(44);
@@ -421,7 +428,9 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   const lit = BAR;
   for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
-    await expect.poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` }).toEqual(lit);
+    await expect
+      .poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` })
+      .toEqual(atWidth(lit, width));
     await oneRow(win, `${width} × ${height}, every layer up`);
   }
   await stayPut(win, bar, atRest, 'every layer up');

@@ -6,13 +6,15 @@ import { appearanceVars, headerImage, stripImage } from './vars';
 import { ZONES } from './zones';
 
 describe('the owner’s exact white appearance', () => {
-  it('draws every ground and panel in pure #FFFFFF, including every zone and the header', () => {
+  // One ground: a light cream since alpha.28 (12 Dec, the owner on the warm white #fbf8f1: “this is tooo white”;
+  // his banner's cream #e8e0cc before it, Signature 3's rose-ivory #fdf9f9 before that, pure #FFFFFF first).
+  it('draws every ground and panel in one exact light cream, #f3eee3, including every zone and the header', () => {
     for (const token of ['ink', 'panel', 'panel-2', 'panel-3'] as const) {
-      expect(WHITE.colours[token], token).toBe('#ffffff');
-      for (const zone of ZONES) expect(WHITE.zones[zone][token], `${zone} ${token}`).toBe('#ffffff');
+      expect(WHITE.colours[token], token).toBe('#f3eee3');
+      for (const zone of ZONES) expect(WHITE.zones[zone][token], `${zone} ${token}`).toBe('#f3eee3');
     }
     for (const token of ['header', 'header-2', 'strip', 'strip-2', 'layer'] as const)
-      expect(WHITE.decoration[token], token).toBe('#ffffff');
+      expect(WHITE.decoration[token], token).toBe('#f3eee3');
     expect(WHITE.moving).toBeUndefined();
     expect(headerImage(WHITE)).toBe('none');
     expect(stripImage(WHITE)).toBe('none');

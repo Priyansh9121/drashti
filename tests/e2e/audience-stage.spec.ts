@@ -463,12 +463,14 @@ async function onAirAndRec(
  * The window at this size once the columns have taken it: Layout.tsx reads the width on `resize`, after Playwright's
  * change (gate4's macOS run 46978121290 measured 1145 > 1024 44 ms after 1280 → 1024). As a25-ui1-depth-targets'
  * sizeColumns waits: the live column's splitter has this width's maximum (Layout.tsx: room − middle − least left).
+ * alpha.28 moved Layout's numbers on purpose: P1 (2999e6865) gave each column divider 1 px of room (20 before) and P3
+ * (814c4c690) the playlists a least of 242 (220 before), so at 1024 the most is 380 (364 before), at 1280 still 620.
  */
 async function atSize(win: Page, width: number, height: number): Promise<void> {
   await win.setViewportSize({ width, height });
   await expect(win.getByRole('separator', { name: 'Resize the live column', exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, width - 400 - 220 - 40)),
+    String(Math.min(620, width - 2 * 1 - 400 - 242)),
   );
 }
 
@@ -566,6 +568,54 @@ test('the top bar’s words come back where top-bar.ts says, Phones off and on, 
         `${phones}: ${b}'s icon alone at ${String(from - 1)} px`,
       ).toBe(32);
     }
+  }
+  await app.close();
+});
+
+/*
+ * Design A (alpha.28, P6; the owner, 10 Dec: "Design A (Recommended)"): at 1280 × 720 with Phones off the top bar says
+ * every button's words, Stream, Phones, Picture in Picture, Screens, Audience On, Stage On and Simple Mode, none of
+ * them an icon alone; and on air as the stream says it longest the bar still fits and what is live keeps 48 px.
+ */
+test('at 1280 × 720 with Phones off every button in the top bar says its words, and on air the bar fits and what is live keeps 48 px (alpha.28, Design A, P6)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await atSize(win, 1280, 720);
+  const header = win.getByTestId('app-header');
+  await expect(header.getByTestId('network-badge')).toHaveCount(0);
+  const words: Record<IconAloneButton, string> = {
+    stream: 'Stream',
+    phones: 'Phones',
+    pip: 'Picture in Picture',
+    simple: 'Simple Mode',
+  };
+  const said = async (where: string) => {
+    for (const b of MAY_SHOW_ICON_ALONE) {
+      const button = TOP_BAR_BUTTON[b](header);
+      expect((await button.boundingBox())?.width ?? 0, `${where}: ${b} with its words`).toBeGreaterThan(40);
+      // Drawn, not for screen readers only (1 × 1 px).
+      const drawn = (await button.getByText(words[b], { exact: true }).boundingBox())?.width ?? 0;
+      expect(drawn, `${where}: ${b}'s words drawn`).toBeGreaterThan(20);
+    }
+    await expect(header.getByRole('button', { name: 'Screens', exact: true })).toContainText('Screens');
+    await expect(header.getByTestId('switch-audience')).toContainText(/On|Off/u);
+    await expect(header.getByTestId('switch-stage')).toContainText(/On|Off/u);
+  };
+  await said('nothing on air');
+  await expectTopBarFits(win, 'the top bar at 1280 × 720, Phones off');
+  for (const stream of [
+    { live: 'live', noSound: false, words: 'on air and recording' },
+    { live: 'reconnecting', noSound: false, words: 'reconnecting and recording' },
+    { live: 'live', noSound: true, words: 'on air and recording, with no sound' },
+  ] as const) {
+    await onAirAndRec(app, win, stream.live, stream.noSound);
+    const where = `the top bar at 1280 × 720, Phones off, ${stream.words}`;
+    await said(where);
+    await expectTopBarFits(win, where);
+    const line = (await win.getByTestId('live-text').boundingBox())?.width ?? 0;
+    expect(line, `${where}: what is live keeps 48 px`).toBeGreaterThanOrEqual(47.5);
   }
   await app.close();
 });

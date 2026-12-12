@@ -5,6 +5,8 @@ import { useEngine } from '../../engine/engine-store';
 import { preloadFonts } from '../../render/fonts';
 import { PlacedInParent } from '../../render/Placed';
 import { PreviewsContext } from '../../render/previews';
+import { LiveVideoLinks } from '../../render/live-video';
+import { liveVideoLink } from '../live-video';
 import { StageScreen } from '../../render/StageScreen';
 import { api } from '../device';
 import { onListsChanged, onOnline, startFeed, useFeed } from '../feed';
@@ -15,6 +17,7 @@ import { useStopFade } from '../../render/StopFade';
 import { PhoneStopped } from '../Stopped';
 import { cx } from '../../ui/cx';
 import { enterFullScreen } from './full-screen';
+import { MoveToSecure } from '../MoveToSecure';
 
 /*
  * The stage display in a browser (a Stage device: a tablet on the stage, a
@@ -120,14 +123,17 @@ export function StageDisplay() {
           {/* Drashti's way of writing the time (Sessions 31–36, I18N-8), its timers' clocks too. */}
           <ClockStyleContext.Provider value={clockStyle}>
             <PreviewsContext.Provider value={previews}>
-              <StageScreen
-                state={state}
-                look={look}
-                canvas={CANVAS}
-                clockStyle={clockStyle}
-                hall={hall}
-                translationGroupId={groupId}
-              />
+              {/* The audience picture box's video, from its own file (alpha.28, a28-phone-4k). */}
+              <LiveVideoLinks.Provider value={liveVideoLink}>
+                <StageScreen
+                  state={state}
+                  look={look}
+                  canvas={CANVAS}
+                  clockStyle={clockStyle}
+                  hall={hall}
+                  translationGroupId={groupId}
+                />
+              </LiveVideoLinks.Provider>
             </PreviewsContext.Provider>
           </ClockStyleContext.Provider>
         </PlacedInParent>
@@ -138,6 +144,11 @@ export function StageDisplay() {
       )}
       {stop.cover}
       <PhoneStopped />
+      {/* The move period's note (alpha.28), out of the way with the Full screen button: a touch brings both back. */}
+      <MoveToSecure
+        shown={buttonShown}
+        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] max-w-[min(32rem,70vw)]"
+      />
       {feed !== 'online' && state && (
         <p
           role="status"

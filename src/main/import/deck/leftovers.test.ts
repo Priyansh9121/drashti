@@ -2,7 +2,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -12,13 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  clearDeckLeftovers,
-  dropOfficeCopy,
-  OfficeCopies,
-  officeCopiesFile,
-  officeCopyFolder,
-} from './leftovers';
+import { clearDeckLeftovers, dropOfficeCopy, OfficeCopies, officeCopiesFile } from './leftovers';
 
 /*
  * What a deck's import left behind when Drashti stopped in the middle (Session 54, C review): the copies in
@@ -28,6 +21,9 @@ import {
  * PowerPoint's folder is another app's, and macOS asks the operator each time Drashti reads it (Session 56): a start
  * touches it only for the copies Drashti's own record names (an import cut short), by name, never listing it. On a
  * Mac a folder keeps when it was last read, which shows a listing.
+ *
+ * alpha.28 (the owner: "Never open them"): a Mac never hands PowerPoint a copy now, so no import makes one; the start
+ * still clears those an earlier version left there, as its record names them.
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-deck-leftovers-'));
@@ -126,7 +122,7 @@ describe('a deck’s leftovers at the start', () => {
     expect(existsSync(join(p.office, 'convert-NotOurs'))).toBe(true);
   });
 
-  it('read the record as they begin: a copy an import writes down meanwhile stays its own', async () => {
+  it('read the record as they begin: a copy written down meanwhile stays as it is', async () => {
     const p = places();
     const left = join(p.office, 'convert-Left01');
     mkdirSync(left);
@@ -137,8 +133,10 @@ describe('a deck’s leftovers at the start', () => {
       temp: p.temp,
       touched: p.touch,
     });
-    // An import that starts as the clearing goes on writes down a copy of its own.
-    const live = await officeCopyFolder(p.copies, p.office);
+    // A copy written down, and its folder made, as the clearing goes on.
+    const live = join(p.office, 'convert-Live02');
+    p.copies.add(live);
+    mkdirSync(live);
     await clearing;
     expect(existsSync(left)).toBe(false);
     expect(existsSync(live)).toBe(true);
@@ -157,31 +155,21 @@ describe('a deck’s leftovers at the start', () => {
   });
 });
 
-describe('a PowerPoint import’s copies', () => {
-  it('are written down in Drashti’s own record before their folder is made in PowerPoint’s, and forgotten once removed', async () => {
+describe('an earlier version’s copies in PowerPoint’s folder', () => {
+  it('are removed and then forgotten, the record going with the last of them', async () => {
     const p = places();
-    const madeWhenWritten: boolean[] = [];
-    class Watched extends OfficeCopies {
-      override add(folder: string): void {
-        madeWhenWritten.push(existsSync(folder));
-        super.add(folder);
-      }
+    const copies = new OfficeCopies(officeCopiesFile(p.userData));
+    const inside = join(p.office, 'convert-Old001');
+    const second = join(p.office, 'convert-Old002');
+    for (const folder of [inside, second]) {
+      copies.add(folder);
+      mkdirSync(folder);
     }
-    const copies = new Watched(officeCopiesFile(p.userData));
-    const inside = await officeCopyFolder(copies, p.office);
-    expect(madeWhenWritten).toEqual([false]);
-    expect(inside.startsWith(join(p.office, 'convert-'))).toBe(true);
-    expect(existsSync(inside)).toBe(true);
-    expect(copies.list()).toEqual([inside]);
     // The record is in Drashti's data folder; PowerPoint's has only the copies' folders.
     expect(JSON.parse(readFileSync(officeCopiesFile(p.userData), 'utf8'))).toEqual({
       version: 1,
-      copies: [inside],
+      copies: [inside, second],
     });
-    const second = await officeCopyFolder(copies, p.office);
-    expect(second).not.toBe(inside);
-    expect(copies.list()).toEqual([inside, second]);
-
     writeFileSync(join(inside, 'Placeholder (Drashti copy 1234).pptx'), 'placeholder');
     expect(await dropOfficeCopy(copies, inside)).toBe(true);
     expect(existsSync(inside)).toBe(false);
@@ -189,15 +177,5 @@ describe('a PowerPoint import’s copies', () => {
     expect(await dropOfficeCopy(copies, second)).toBe(true);
     expect(copies.list()).toEqual([]);
     expect(existsSync(officeCopiesFile(p.userData))).toBe(false);
-  });
-
-  it('are never made where the record cannot be written', async () => {
-    const p = places();
-    // A folder in the record's place: it cannot be written.
-    mkdirSync(officeCopiesFile(p.userData));
-    await expect(
-      officeCopyFolder(new OfficeCopies(officeCopiesFile(p.userData)), p.office),
-    ).rejects.toThrow();
-    expect(readdirSync(p.office).sort()).toEqual(['Placeholder kept', 'convert-NotOurs']);
   });
 });

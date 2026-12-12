@@ -1,10 +1,12 @@
 import { importPlaylistFile, M3uReport } from './m3u-actions';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
+import type { DragEvent, MouseEvent } from 'react';
 import type { PlaylistNode } from '../../../shared/playlists';
 import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { DROP_AREA } from '../ui/drop-area';
+import { GOLD_TICK } from '../ui/signature';
 import {
   BookTemplate,
   ChevronDown,
@@ -39,7 +41,7 @@ import { importWithDialog } from '../library/import-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { droppedPaths, hasFiles } from './drag';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
@@ -173,6 +175,23 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   const many = markedNodes.length > 1;
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
+  // The library's rows over the list itself (not a playlist in it), which takes them as a new playlist or folder: shown
+  // as the column's drop area (alpha.28 UI P2, left audit B4: it took them with no visible target).
+  const [listOver, setListOver] = useState(false);
+  const listDrop = {
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      const taken = e.defaultPrevented;
+      libraryRowsOver(e);
+      setListOver(!taken && e.defaultPrevented);
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setListOver(false);
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      setListOver(false);
+      libraryRowsDropped(e);
+    },
+  };
   // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going never moves New. Before New since
   // alpha.27 (ui-top11), so the held room is never a gap at the column's edge.
   const help = useWhatIsThis('playlists', { keepRoom: true });
@@ -181,7 +200,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   // Lively (Session 40): the chosen row's highlight glides from the row chosen before.
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -210,6 +229,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   // The rows to show: everything not inside a shut folder, with how deep it is.
   /** Folders' names, for a screen reader: a playlist in a folder says which. */
   const nameOf = useMemo(() => new Map(tree.map((n) => [n.id, n.name])), [tree]);
+  /**
+   * Whether the tree holds a folder (alpha.28 UI P2, left audit A4): only then does every row keep the chevron's 16 px
+   * slot, so a flat list's icons sit on the Playlists heading's icon line (40 px in) and its names have the room.
+   */
+  const hasFolder = useMemo(() => tree.some((n) => n.isFolder), [tree]);
   /** Folders with something in them (an open one with nothing says what a folder is for: Session 56). */
   const filled = useMemo(
     () => new Set(tree.flatMap((n) => (n.parentId === null ? [] : [n.parentId]))),
@@ -242,7 +266,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     <>
       {/* On the left column's lines (alpha.27, ui-top11): its heading's icon 16 px in, under the Library and Sabha flow
           pills' icons; New ending 8 px in, where the pills, the rows and the wallpapers' tiles end. */}
-      <div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
+      <div className="flex h-10 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <ViewTabs simple={simple} />
         {/* Its ? before New (alpha.27, ui-top11, the lead's call C): its room, held while Help is off, lies in the
             heading's own free space, so New ends on the column's edge with Help off as on. */}
@@ -290,7 +314,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
       <TabPanel group="playlist-view" id="playlists" className="flex min-h-0 flex-1 flex-col">
         {/* A read that failed is said, with Try again (Session 39): what was read before stays below. */}
         {unread && <PlaylistsUnread what="playlists" className="mx-2 mb-2" />}
-        {/* An empty tree is no tree: the note stands on its own until there are playlists. */}
+        {/* An empty tree is no tree: the note stands on its own until there are playlists. Centred in its place while
+            it fits, from its top when it does not (alpha.28 UI P2, left audit E1: it sat at the top over an empty
+            column, while the Library's, Media's and the Sabha flow's centre theirs). */}
         {tree.length === 0 && !unread && (
           <div
             ref={emptyBox}
@@ -300,21 +326,59 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             tabIndex={emptyScrolls ? 0 : undefined}
             // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
             // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
-            className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
+            className={cx(
+              'flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2',
+              listOver && DROP_AREA,
+            )}
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
-            onDragOver={libraryRowsOver}
-            onDrop={libraryRowsDropped}
+            {...listDrop}
           >
-            <EmptyState icon={ListMusic} title="No playlists yet" compact lamp>
-              {simple
-                ? 'Make one with the New button above, or drop a folder here.'
-                : 'Make one with the New button above, or import a playlist file.'}
-              <span className="mt-2 block space-y-1" data-testid="what-each-is">
-                <span className="block">{WHAT_EACH_IS.playlist.line}</span>
-                <span className="block">{WHAT_EACH_IS.folder.line}</span>
-                <span className="block">{WHAT_EACH_IS.smart.line}</span>
-              </span>
-            </EmptyState>
+            <div className="my-auto">
+              {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
+                  New's own first entry, here; what each kind is, behind "What’s the difference?". */}
+              <EmptyState
+                icon={ListMusic}
+                title="No playlists yet"
+                compact
+                lamp
+                action={
+                  <>
+                    <Button
+                      size="sm"
+                      icon={ListPlus}
+                      data-testid="empty-new-playlist"
+                      onClick={() => void createNode(false)}
+                    >
+                      New playlist
+                    </Button>
+                    {!simple && (
+                      <Button size="sm" variant="ghost" onClick={() => void importPlaylistFile()}>
+                        Import a playlist file…
+                      </Button>
+                    )}
+                  </>
+                }
+              >
+                {simple
+                  ? 'A playlist is the sabha’s running order. Make one, or drop a folder here.'
+                  : 'A playlist is the sabha’s running order.'}
+                {/* Closed, its lines take no box at all, as unseen as a closed details keeps them anyway, so nothing
+                    measures them as lying over New playlist and Import (operator-fit at 1024 × 645). */}
+                <details
+                  className="mt-2 text-left [&:not([open])>:not(summary)]:hidden"
+                  data-testid="what-each-is-more"
+                >
+                  <summary className="mx-auto w-max cursor-pointer rounded-sm text-center font-medium text-fg">
+                    What’s the difference?
+                  </summary>
+                  <span className="mt-1.5 block space-y-1" data-testid="what-each-is">
+                    <span className="block">{WHAT_EACH_IS.playlist.line}</span>
+                    <span className="block">{WHAT_EACH_IS.folder.line}</span>
+                    <span className="block">{WHAT_EACH_IS.smart.line}</span>
+                  </span>
+                </details>
+              </EmptyState>
+            </div>
           </div>
         )}
         {/* A list of buttons, each a Tab stop, not an ARIA tree: a tree's arrow keys would take the
@@ -340,8 +404,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           tabIndex={-1}
           // Outside a playlist's name (which takes them itself), the library's rows dropped with no playlist open: a
           // new playlist or folder for them (Session 60, x36).
-          onDragOver={libraryRowsOver}
-          onDrop={libraryRowsDropped}
+          {...listDrop}
           onPointerDown={box.onPointerDown}
           onKeyDown={(e) => {
             if (!isSelectAll(e, platform)) return;
@@ -351,18 +414,51 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           }}
           // Its top's 4 px room for the keyboard's ring (2 px drawn 2 px outside): the first row's had been cut by the
           // list it scrolls in (alpha.24, middlehelp).
-          className="relative min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-2 focus:outline-none"
+          className={cx(
+            'relative min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-2 focus:outline-none',
+            listOver && DROP_AREA,
+          )}
         >
           <BoxOverlay box={box.box} as="li" />
           {rows.map(({ node, depth }) => {
             const open = node.isFolder && !closed.includes(node.id);
-            const indent = { paddingLeft: 8 + depth * 14 };
+            // 7 px and the row's 1 px edge: its icon 8 px in, on the headings' icon line (left audit A4).
+            const indent = { paddingLeft: 7 + depth * 14 };
+            const chevron = hasFolder && (
+              <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
+                {node.isFolder ? open ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : null}
+              </span>
+            );
+            const icon = (
+              <span aria-hidden="true" className="shrink-0 text-muted">
+                {node.isFolder ? (
+                  <Folder size={15} />
+                ) : node.kind === 'smart' ? (
+                  <FolderSync size={15} />
+                ) : node.kind === 'repeat' ? (
+                  <Repeat2 size={15} />
+                ) : (
+                  <ListMusic size={15} />
+                )}
+              </span>
+            );
+            // Renamed in place, the row keeps its 32 px and its chevron and icon, and the words stay where the name
+            // was (alpha.28 UI P2, left audit D2: a 36 px field in their place dropped every row under it 4 px and
+            // moved the words 35 px left). The field's 4 px padding and 1 px edge sit in the 6 px gap before the name.
             if (renaming === node.id)
               return (
-                <li key={node.id} className="py-0.5" style={indent}>
+                <li
+                  key={node.id}
+                  className="flex min-h-8 items-center gap-1.5 border border-transparent text-sm"
+                  style={indent}
+                  data-testid="playlist-rename-row"
+                >
+                  {chevron}
+                  {icon}
                   <RenameField
                     value={node.name}
                     label={node.isFolder ? 'Folder name' : 'Playlist name'}
+                    className="-ml-[5px] h-7! min-w-0 flex-1 px-1!"
                     onDone={(name) => {
                       if (name === null) stopRenaming();
                       else void renameNode(node.id, name);
@@ -375,10 +471,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               <li
                 key={`${node.id}-empty`}
                 className="py-1 text-xs text-muted"
-                style={{ paddingLeft: 8 + (depth + 1) * 14 + 20 }}
+                // On its child rows' icon line: their 1 px edge, the chevron's slot and its gap (left audit A5).
+                style={{ paddingLeft: 7 + (depth + 1) * 14 + 23 }}
                 data-testid="folder-empty"
               >
-                {WHAT_EACH_IS.folder.line} Right-click it for New playlist here.
+                {WHAT_EACH_IS.folder.line} Use its ⋯ menu (or right-click it) for New playlist here.
               </li>
             );
             return [
@@ -447,8 +544,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       e.dataTransfer.dropEffect = 'copy';
                       setDropOn(node.id);
                     }}
-                    onDragLeave={() => {
-                      setDropOn(null);
+                    // Only on leaving the row itself, never as the pointer crosses into its icon or name (alpha.28 UI P2,
+                    // left audit C4: the mark blinked along the row).
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null);
                     }}
                     onDrop={(e) => {
                       setDropOn(null);
@@ -486,8 +585,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       // (REPEAT_ROW_END), not as padding beside its name: where the name would have less than
                       // 3rem beside it (a narrow column, a folder's depth: a25's narrow "Repeat" name), the room
                       // wraps to a line of its own under the name and the buttons sit on it (bottom-0.5), so
-                      // the name keeps its line and nothing is ever over it. On one line it is as it was (32 px,
-                      // as wide a name): the 28 px room and the row's 1 px border fill its min-h-8, so it has no
+                      // the name keeps its line and nothing is ever over it. On one line it is 32 px: the 28 px
+                      // room and the row's 1 px border fill its min-h-8, so it has no
                       // padding of its own, and a wrapped room keeps a gap-y-0.5 from the name. Every other row
                       // keeps its end padding and its one line (the owner, 2 Dec 2026: Repeat rows only; a day
                       // playlist's name may end in "…", QA23-STAGE8-5). That padding is exactly the buttons' room
@@ -498,27 +597,17 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
                         : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
                       // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
-                      // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
-                      node.kind !== 'repeat' &&
-                        (selectedNodeId === node.id
-                          ? cx(ROW_END_ROOM, FORCED_END_GAP.chosen)
-                          : cx(MORE_ROOM, FORCED_END_GAP.other)),
+                      // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept. The
+                      // chosen row keeps only that room too, and never changes it: its name has the whole row (the
+                      // owner's 10 Dec answer, alpha.28), and Rename and Delete lie over its end while they show
+                      // (CHOSEN_SHOWN_ROOM, alpha.28 UI P2, the lead's D1 ruling: nothing moves).
+                      node.kind !== 'repeat' && cx(MORE_ROOM, FORCED_END_GAP.other),
+                      // The chosen playlist's gold tick (alpha.28, P12 Signature 3: brand, never a signal).
+                      selectedNodeId === node.id && GOLD_TICK,
                     )}
                   >
-                    <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
-                      {node.isFolder ? open ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : null}
-                    </span>
-                    <span aria-hidden="true" className="shrink-0 text-muted">
-                      {node.isFolder ? (
-                        <Folder size={15} />
-                      ) : node.kind === 'smart' ? (
-                        <FolderSync size={15} />
-                      ) : node.kind === 'repeat' ? (
-                        <Repeat2 size={15} />
-                      ) : (
-                        <ListMusic size={15} />
-                      )}
-                    </span>
+                    {chevron}
+                    {icon}
                     {/* Its name ends in "…" where it does not fit, whole in its title and its row's name (the owner's
                         QA23-STAGE8-5: Simple Mode's day playlist at 1024 × 645); its test id is the fit check's. */}
                     <Truncate
@@ -552,16 +641,29 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     )}
                   </button>
                 </Tooltip>
+                {/* The chosen row's end, under Rename and Delete while they show (CHOSEN_SHOWN_ROOM). */}
+                {selectedNodeId === node.id && node.kind !== 'repeat' && (
+                  <span
+                    aria-hidden="true"
+                    data-row-backing=""
+                    className={cx(CHOSEN_SHOWN_ROOM, CHOSEN_SHOWN)}
+                  />
+                )}
                 {/* Repeat Slides: Start, or Stop while it goes round, always shown (Session 26d). */}
                 {node.kind === 'repeat' && <RepeatRowButton playlistId={node.id} name={node.name} />}
-                {/* Rename, and Delete as the Delete key does on the row: shown on the chosen row (Tab stops), and
-                    under the mouse there only since alpha.27 (the owner's 9 Dec answer, "Yes, show only ⋯"; Session
-                    26a's rows showed them under the mouse on every row). Both are in the ⋯ menu too. */}
+                {/* Rename, and Delete as the Delete key does on the row: the chosen row's (Tab stops), and under the
+                    mouse there only since alpha.27 (the owner's 9 Dec answer, "Yes, show only ⋯"; Session 26a's rows
+                    showed them under the mouse on every row). Seen there under the pointer or with the keyboard's
+                    focus in the row since alpha.28 (CHOSEN_SHOWN). Both are in the ⋯ menu too. */}
                 <RowRename
                   label={`Rename ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
                   underMouse={false}
-                  className={cx('absolute right-[3.75rem]', node.kind === 'repeat' && 'bottom-0.5')}
+                  className={cx(
+                    'absolute right-[3.75rem]',
+                    node.kind === 'repeat' && 'bottom-0.5',
+                    selectedNodeId === node.id && CHOSEN_SHOWN,
+                  )}
                   onRename={() => {
                     selectNode(node.id);
                     startRenaming(node.id);
@@ -571,7 +673,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   label={`Delete ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
                   underMouse={false}
-                  className={cx('absolute right-8', node.kind === 'repeat' && 'bottom-0.5')}
+                  className={cx(
+                    'absolute right-8',
+                    node.kind === 'repeat' && 'bottom-0.5',
+                    selectedNodeId === node.id && CHOSEN_SHOWN,
+                  )}
                   onDelete={() => {
                     selectNode(node.id);
                     if (markedNodes.length > 1 && markedNodes.includes(node.id))
@@ -632,24 +738,54 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
 
 /**
  * A Repeat Slides row's last part: the room its end buttons sit over (Start, Rename, Delete and the mouse's ⋯),
- * as tall as they are. It is the old end padding (8rem) less the row's own pr-2 and one gap, so a row on one
- * line keeps its name exactly as wide as before. It wraps under the name when the name would get less than its
- * 3rem, and the buttons (at the row's foot) go with it.
+ * as tall as they are. With the row's own pr-2 and one gap it is exactly the buttons' reach, as every other row's
+ * room is since alpha.27 (ROW_END_ROOM): Start, the furthest in, from 5.5rem and 28 px wide, reaches 7.25rem. It was
+ * 8rem, 12 px that no button took; since the left column's even start (alpha.28, the owner's 11 Dec look: 24 px less
+ * room at his default 316 px) a Repeat Slides row in a folder wrapped there (a25-narrow:335). 4 px more in a contrast
+ * theme, where the buttons have edges (FORCED_END_GAP's rule). It wraps under the name when the name would get less
+ * than its 3rem, and the buttons (at the row's foot) go with it.
  */
-const REPEAT_ROW_END = 'h-7 w-[7.125rem] shrink-0';
+const REPEAT_ROW_END = 'h-7 w-[6.375rem] forced-colors:w-[6.625rem] shrink-0';
 
 /**
- * Every other row's end padding: the room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem)
- * take at its end, each a small IconButton (28 px), so they reach 5.5rem: pr-22 (alpha.27, ui-top11's pass 2, the
- * lead's D2; pr-24 before, 8 px more than they need).
+ * The room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem) take at a row's end, each a small
+ * IconButton (28 px), so they reach 5.5rem: pr-22 (alpha.27, ui-top11's pass 2, the lead's D2; pr-24 before, 8 px more
+ * than they need). Since alpha.28 the chosen row takes it only while they show (CHOSEN_SHOWN_ROOM).
  */
 export const ROW_END_ROOM = 'pr-22';
 
 /**
- * A row not chosen keeps only the mouse's ⋯'s room (from 0.25rem, 28 px: 2rem), as Rename and Delete show on the
- * chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too).
+ * Every row but a Repeat Slides one keeps only the mouse's ⋯'s room (from 0.25rem, 28 px: 2rem): Rename and Delete
+ * show on the chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too),
+ * and there only while wanted (alpha.28, CHOSEN_SHOWN).
  */
 export const MORE_ROOM = 'pr-8';
+
+/**
+ * The chosen row's Rename and Delete (alpha.28, the owner's 10 Dec answer: "The chosen playlist's name uses the full
+ * width, and its Rename and Delete buttons appear on hover or keyboard focus, as list rows already do"): see-through
+ * at rest, so its name has the room every row's has (MORE_ROOM; before, it lost 56 px to them and was cut even at
+ * 1920 × 1080), and seen under the pointer, as the mouse's ⋯ is (its classes), or with the keyboard's focus anywhere
+ * in the row (on the row, Rename or Delete). See-through, not unseen (visibility): they stay Tab stops and in the
+ * accessibility tree, so Tab reaches them from the row and Shift+Tab from the row after, and a screen reader finds both.
+ * The pointer cannot meet them see-through: over the row, they show.
+ */
+export const CHOSEN_SHOWN = 'opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100';
+
+/**
+ * While CHOSEN_SHOWN shows them, Rename and Delete lie over the chosen row's end, on a backing in the chosen row's own
+ * fill, written as rowClass writes a chosen row's (P3: the look's --state-fill, panel-3 where it has none), and pressed
+ * the row's pressed fill with it (operator/layout-left.css; a28-review-ui #4), solid (alpha.28 UI P2, the lead's D1
+ * ruling, the left audit's overlay): from ⋯'s room (right-8) 4 px past
+ * Rename's reach (5.5rem, ROW_END_ROOM), 1 px in from the row's top and foot so its edge shows. Solid, with no fade at
+ * its start: a fade is a gradient, a new way of drawing that the window never paints (appearance-drawing; its
+ * pipeline is not warmed). Nothing moves: the row keeps its padding and its size (a row that changes under the pointer
+ * cancels a drag), and its name keeps the whole row at rest (the owner's 10 Dec answer); under them its end is
+ * covered, and whole in its title. Never under the pointer itself. In a contrast theme (forced colours) the backing is
+ * the system's Canvas.
+ */
+export const CHOSEN_SHOWN_ROOM =
+  'pointer-events-none absolute inset-y-px right-8 w-[3.75rem] bg-(--state-fill,var(--color-panel-3)) forced-colors:bg-[color:Canvas]';
 
 /** A row's name ends in "…": wider than its room. */
 const nameCut = (row: HTMLElement | null) => {
@@ -658,11 +794,12 @@ const nameCut = (row: HTMLElement | null) => {
 };
 
 /**
- * 4 px more of each in a contrast theme (forced colours), where Rename, Delete and ⋯ are drawn with edges: there a
+ * 4 px more of ⋯'s room in a contrast theme (forced colours), where Rename, Delete and ⋯ are drawn with edges: there a
  * row's count, or its name's "…", touched the edge of the button beside it (alpha.27, ui-top11's A pass; in the other
- * looks those buttons have no edge and their icons sit 7 px in).
+ * looks those buttons have no edge and their icons sit 7 px in). The chosen row's took pr-23 while Rename and Delete
+ * showed until they lay over its end (alpha.28 UI P2, CHOSEN_SHOWN_ROOM).
  */
-export const FORCED_END_GAP = { chosen: 'forced-colors:pr-23', other: 'forced-colors:pr-9' } as const;
+export const FORCED_END_GAP = { other: 'forced-colors:pr-9' } as const;
 
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
@@ -695,7 +832,7 @@ function ViewTabs({ simple }: { simple: boolean }) {
   // Simple Mode (Session 56) has the playlists, never the templates.
   if (!extras || simple)
     return (
-      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-sm font-bold">
+      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
         <ListMusic size={15} aria-hidden="true" className="shrink-0 text-muted" />
         Playlists
       </h2>
@@ -725,7 +862,7 @@ function TemplateList() {
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
+      <div className="flex h-10 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <ViewTabs simple={false} />
       </div>
       <TabPanel group="playlist-view" id="templates" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

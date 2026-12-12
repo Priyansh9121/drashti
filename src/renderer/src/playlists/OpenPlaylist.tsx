@@ -72,18 +72,19 @@ import { practisePlaylist } from '../practice/practice-store';
 import { useCardSlides, wantSlides } from './card-slides';
 import { useDocs, readDocAgain, useWantDocs } from './docs-store';
 import { unfold, useFolded } from './fold-store';
+import { fromNextKey, isNextRow, nextAt, nextKey } from './next-row';
 import { groupDocId, groupName, type MiddleRow, playlistRows, repeatRows } from './rows';
 import { SlideRow } from './SlideRow';
 import { PresentationPreparing, TrimPreparing } from './PreparingMark';
 import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
-import { RowDelete } from '../ui/RowDelete';
+import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import {
   afterDrag,
   draggedSlide,
@@ -136,6 +137,10 @@ import {
   templateOpen,
   usePlaylists,
 } from './playlist-store';
+import { GOLD_LINE_BG } from '../ui/signature';
+// The middle in each Layout (alpha.28 UI pass, P3), and the one drop line its rows share.
+import './layout-middle.css';
+import '../ui/drop-line.css';
 
 /*
  * The open playlist in the centre of the operator window (Session 26a; it
@@ -300,10 +305,13 @@ export function ItemBody({
           data-label
           title={item.label}
           // A name the operator typed, perhaps in Gujarati or Hindi: as typed, never capitals or spaced letters.
-          className="min-w-0 flex-1 truncate text-xs font-bold text-muted"
+          className="min-w-0 truncate text-xs font-bold text-muted"
         >
           {item.label}
         </span>
+        {/* The group's gold hairline to the row's end (alpha.28, P12 Signature 3: brand.ts), the look's own line where
+            no gold holds: it only divides, so it is drawn, never read. */}
+        <span aria-hidden="true" data-group-line="" className={cx('h-px min-w-4 flex-1', GOLD_LINE_BG)} />
       </span>
     );
   const name = item.kind === 'presentation' ? (item.presentationName ?? item.label) : item.label;
@@ -529,6 +537,43 @@ function keepSlideFocus(
 }
 
 /**
+ * Make it an item of its own from the keyboard (Part 4b), under way: the keyboard on the new item's row (the item that
+ * comes straight after the deck's) in the commit that draws it, as a move's is. A frame later lost it to the focus
+ * keeper (ui/focus-keeper.ts) when one of its looks two frames on was already half done as the deck's row went (Undo
+ * clicked just before, on a busy Mac's slow frames): that look ran first in the same frame, gave the keyboard to the
+ * playlist, and the row never had it (a28-fix-rows484, 12 Dec 2026). Kept here, not in a ref: the menu's choice is made
+ * while the rows are drawn (react-hooks/refs).
+ */
+interface MadeFocus {
+  /** The deck's item. */
+  readonly from: string;
+  /** The open playlist's items as the choice was made. */
+  readonly before: ReadonlySet<string>;
+  readonly row: SlideRowAt;
+  readonly still: (now: Element) => boolean;
+}
+let madeFocus: MadeFocus | null = null;
+
+function wantMadeFocus(want: MadeFocus): MadeFocus {
+  madeFocus = want;
+  return want;
+}
+
+/** Its split settled: no longer looked for (unless another has come since). */
+function dropMadeFocus(want: MadeFocus): void {
+  if (madeFocus === want) madeFocus = null;
+}
+
+/** In each commit of a new order (the open playlist's layout effect): the new item's row, once it is drawn. */
+function keepMadeFocus(items: readonly PlaylistItemInfo[]): void {
+  const made = madeFocus;
+  if (!made) return;
+  const from = items.findIndex((i) => i.id === made.from);
+  const after = from < 0 ? undefined : items[from + 1];
+  if (after && !made.before.has(after.id) && keepSlideFocus(after.id, made.row, made.still)) madeFocus = null;
+}
+
+/**
  * Up and Down on the chosen item, on a line under it so its name keeps its room: it moves a place,
  * as one Undo step, without dragging (Alt+↑ ↓ too: ⌥↑ ↓ on a Mac).
  */
@@ -655,10 +700,14 @@ const KEY_CLICK: CardClick = { metaKey: false, ctrlKey: false, shiftKey: false, 
 /** Under a presentation's name: why its slides are not there (still being read, unread, gone). */
 function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
   if (row.read === 'ready' || row.folded) return null;
-  if (row.read === 'loading') return <p className="py-1 pl-10 text-xs text-muted">Reading its slides…</p>;
+  // On the slide pictures' line, 70 px in (audit middle C4), as the slides it stands for will be.
+  if (row.read === 'loading') return <p className="py-1 pl-[70px] text-xs text-muted">Reading its slides…</p>;
   if (row.read === 'unread')
     return (
-      <p className="flex items-center gap-2 py-1 pl-10 text-xs text-warning-fg" data-testid="group-unread">
+      <p
+        className="flex items-center gap-2 py-1 pl-[70px] text-xs text-warning-fg"
+        data-testid="group-unread"
+      >
         Drashti couldn’t read its slides.
         <Button size="sm" icon={RotateCcw} onClick={() => void readDocAgain(groupDocId(row.item))}>
           Try again
@@ -671,12 +720,13 @@ function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
 /**
  * Add files…'s and From a Link…'s words in the open playlist's header, wherever its one row has room for them beside a
  * name (alpha.24, hdrwrap): From a Link…'s go first, then Add files…'s; each says its name to a screen reader and its
- * title on hover either way. The row's inside is at least 368 px (the narrowest middle, a 1008- or 1024-wide window).
+ * title on hover either way. The row's inside is at least 364 px (the narrowest middle, 400 px in a 1008- or 1024-wide
+ * window, less the 24 its divider keeps and the row's own 12 at its start: alpha.28, the owner's "A" below).
  * Pro Mode: the icon 16, the name at its least 96 (6rem), View 28 (one icon since J1, 8 Dec 2026), Add files… about 95
  * (32 alone), From a Link… 113 (32), Find 28, the ? 24, ⋯ 28, × 28 and eight 6 px gaps: with both words about 504 px
  * (from 35rem), with Add files…'s alone 423 (from 29.5rem), with neither 360; each threshold leaves about a tenth to
  * spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name (about 166
- * px at its longest, "Sabha, 30 Sept 2026") has 173 beside the icon, View, Add files… and From a Link…'s icon at 368;
+ * px at its longest, "Sabha, 30 Sept 2026") has 169 beside the icon, View, Add files… and From a Link…'s icon at 364;
  * From a Link… says its words from 29.5rem, where the name still has 196 beside them.
  */
 const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[29.5rem]/playlist-head:inline');
@@ -713,6 +763,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     if (keep) keepFocus(keep.id, keep.on);
     const slide = slideFocus.current;
     if (slide) slide.on = keepSlideFocus(slide.itemId, slide.row, (now) => now === slide.on) ?? slide.on;
+    keepMadeFocus(items);
   }, [items]);
   const marked = usePlaylists((s) => s.marked);
   const anchorId = usePlaylists((s) => s.anchorId);
@@ -747,7 +798,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const dragging = useDragging((s) => s.on);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list, Cmd-A, Shift and Cmd.
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -922,6 +973,20 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     },
     [liveSlide, isRepeat],
   );
+  // The slide Next puts up, to mark its row NEXT (alpha.28, P12 Signature 3), read as a string as LIVE's is.
+  const nextSlide = useEngine((s) => nextKey(nextAt(s.state?.next, s.state?.live)));
+  const isSlideNext = useMemo(() => {
+    const at = fromNextKey(nextSlide);
+    return (r: Extract<MiddleRow, { kind: 'slide' }>): boolean =>
+      isNextRow(at, {
+        presentationId: r.presentationId,
+        itemId: r.item?.id ?? null,
+        arrangementId: r.arrangementId,
+        position: r.at.position,
+        slideId: r.at.slide.id,
+        repeat: isRepeat,
+      });
+  }, [nextSlide, isRepeat]);
   // The item on the screens now: the playlist's place, while something of it is up (not after Clear all).
   const liveItem = useEngine((s) => {
     const st = s.state;
@@ -1094,9 +1159,12 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       {/* One row (alpha.24, hdrwrap): in CI's 1024 × 645 it had wrapped, Add files… alone on a first row. Its name gives
           way down to 6rem; From a Link…, then Add files…, show their icons alone where the row has no room for their
           words beside a name of that width (fromLinkWords, addFilesWords), named and titled either way. View is one
-          icon with its menu (J1): the earlier list and slider had wrapped it again. */}
+          icon with its menu (J1): the earlier list and slider had wrapped it again. No right padding of its own (the
+          owner’s “A: trim the header’s right padding (Recommended)”, 11 Dec 2026): the 24 px the middle keeps before its
+          divider end the row, its last button 24 px off the line, so a day's name at its widest is whole in Simple Mode
+          at 1024 × 645. */}
       <div
-        className="@container/playlist-head flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-2"
+        className="@container/playlist-head flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line py-2 pl-3"
         data-strip=""
       >
         {node?.kind === 'smart' ? (
@@ -1119,7 +1187,10 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </span>
         ) : (
           <h2
-            className="min-w-24 flex-1 truncate text-base font-bold"
+            // The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
+            // ART-DIRECTION.md §7): Montserrat cut "Sabha, 30 Sept 2026" by 3 px in Simple Mode at 1024 wide
+            // (operator-fit.spec.ts, "the middle's header whole"; a28-qa-joined).
+            className="min-w-24 flex-1 truncate font-display text-base font-bold rekha:font-sans"
             data-testid="playlist-title"
             // Simple Mode renames playlists too since Session 56 (its left column has them).
             title={`${node?.name ?? ''} (double-click to rename)`}
@@ -1349,12 +1420,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         {rows.map(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
           const isLive = liveItem === item.id;
+          // Where a dragged item lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
           const line =
-            lineAt === index
-              ? 'shadow-[0_-2px_0_0_var(--color-accent)]'
-              : lineAt === end.at && row === rows.length - 1
-                ? 'shadow-[0_2px_0_0_var(--color-accent)]'
-                : '';
+            lineAt === index ? 'before' : lineAt === end.at && row === rows.length - 1 ? 'after' : undefined;
           const filling = spot !== null && 'fill' in spot && spot.fill === item.id;
           if (renaming === item.id && item.kind === 'header')
             return (
@@ -1395,16 +1463,24 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             });
           };
           // Make it an item of its own, from the row's menu: the keyboard goes with the row to the new item (the menu
-          // gave it back to the row it was opened on, which now shows another slide, or is gone).
+          // gave it back to the row it was opened on, which now shows another slide, or is gone), in the commit that
+          // draws the new item (madeFocus); a frame later still, should that commit not have had its row.
           const makeOwnItem = (position: number) => {
             const at = item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
             if (!at) return;
+            const row = { slideId: at.slideId, time: 0 };
+            const still = (now: Element) => Boolean(slideRowsOf(item.id)?.contains(now));
+            const want = wantMadeFocus({
+              from: item.id,
+              before: new Set(items.map((i) => i.id)),
+              row,
+              still,
+            });
             void slideOutBelow(item.id, position).then((made) => {
+              dropMadeFocus(want);
               if (made === null) return;
               requestAnimationFrame(() => {
-                keepSlideFocus(made, { slideId: at.slideId, time: 0 }, (now) =>
-                  Boolean(slideRowsOf(item.id)?.contains(now)),
-                );
+                keepSlideFocus(made, row, still);
               });
             });
           };
@@ -1448,8 +1524,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               data-item-kind={item.kind}
               data-item-group={group ? 'true' : undefined}
               data-select-id={item.id}
+              data-drop={line}
               // Its own row's name for the trash to centre on (anchor-scope: each row's, never another's).
-              className={cx('group relative rounded-md [anchor-scope:--item-row]', line)}
+              className="group relative rounded-md [anchor-scope:--item-row]"
               onKeyDown={(e) => {
                 // A key a slide's row has used itself (Part 4b: Alt+↑ ↓ moves the row within its deck) moves no item.
                 if (e.defaultPrevented) return;
@@ -1528,7 +1605,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   'relative pr-10 pl-2.5 [anchor-name:--item-row]',
                   item.kind === 'header' ? 'min-h-8 pt-2 pb-1' : 'min-h-11 py-1.5',
                   look,
-                  itemFound && !isLive && 'border-accent! bg-panel-2',
+                  // Kesar, never the focus ring's accent (audit middle M8), on the hover fill White's family can see (M2).
+                  itemFound && !isLive && 'border-warning! bg-(--state-hover,var(--color-panel-2))',
                   endingItem === item.id && 'border-warning! bg-warning-bg!',
                 )}
               >
@@ -1561,6 +1639,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 <RowDelete
                   label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
                   chosen={isMarked && anchorId === item.id}
+                  // Shown with its own card under the mouse, never with its deck's slides (audit middle J2).
+                  shownWith={CARD_UNDER_MOUSE}
                   // On the row's middle in the list (alpha.27, ui-centre11): at 8 px from its top it sat on the name's
                   // line, 7.5 px above the live dot, the number and the picture in a two- or three-line row. The grid's
                   // and the cards' keep it in their corner.
@@ -1581,7 +1661,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               {group && <GroupNote row={group} />}
               {group && !group.folded && slides.length > 0 && (
                 <ul
-                  className="space-y-0.5 pt-0.5 pb-1 pl-4"
+                  // The slides' numbers in the cards' column, their pictures nested (audit middle M5): 35 px + 8 + 15 + 4
+                  // + 8, their pictures start 70 px in, where a deck's reading note starts too (C4).
+                  className="space-y-0.5 pt-0.5 pb-1 [--drop-gap:2px] [--slide-indent:15px]"
                   data-testid="slide-rows"
                   aria-label={`Slides of ${itemName(item)}`}
                 >
@@ -1633,6 +1715,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                         at={r.at}
                         firstOfRun={r.firstOfRun}
                         live={isSlideLive(r)}
+                        next={isSlideNext(r)}
                         found={found?.key === r.key}
                         itemId={item.id}
                         // A click on it goes live but in a template (C3, Session 58): pointed at, its clip loads ahead.
@@ -1701,13 +1784,37 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           <li
             className={cx(
               'rounded-lg border border-dashed',
-              lineAt !== null ? 'border-accent' : 'border-line-strong',
+              // A drag over it warms its fill too, colour only (audit middle C1, 2-F).
+              lineAt !== null ? 'border-accent bg-(--d-hover,var(--state-hover))' : 'border-line-strong',
             )}
           >
-            <EmptyState icon={ListPlus} title="This playlist is empty" compact lamp>
+            <EmptyState
+              icon={ListPlus}
+              title="This playlist is empty"
+              compact
+              lamp
+              // The header's own Add files… and From a Link…, at hand where the eye is (audit middle C1).
+              action={
+                isTemplate ? undefined : (
+                  <span className="flex flex-wrap justify-center gap-2">
+                    <Button
+                      size="sm"
+                      icon={FilePlus}
+                      data-testid="empty-add-files"
+                      onClick={() => void addFilesTo(openId)}
+                    >
+                      Add files…
+                    </Button>
+                    <Button size="sm" icon={Link2} data-testid="empty-from-link" onClick={openLinkDialog}>
+                      From a Link…
+                    </Button>
+                  </span>
+                )
+              }
+            >
               {simple
-                ? 'Drop files here (sounds, videos, pictures, PDFs and PowerPoint or Keynote decks), or use Add files… or From a Link… above.'
-                : 'Drag presentations, pictures, videos or files here, use Add files… or From a Link… above, or choose one in the library and press Add to playlist.'}
+                ? 'Drop files here: sounds, videos, pictures, PDFs, and PowerPoint or Keynote decks.'
+                : 'Drag presentations, pictures, videos or files here, or choose one in the library and press Add to playlist.'}
             </EmptyState>
           </li>
         )}

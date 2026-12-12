@@ -5,39 +5,73 @@ import { loadPage } from './renderer';
 import { pageAlive, sendToPage } from './send';
 import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
-import { toolCommandAllowed, type ToolWindowKind } from '../../shared/tool-windows';
+import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/tool-windows';
 
-/** One independent control window per tool; closing it never stops its messages or timers. */
+/**
+ * Each window's size (Picture in Picture's, alpha.28 P8: about the mockup's 600 × 640; Messages' and Timers', alpha.28
+ * P11: the small window to write one message or timer in).
+ */
+const LOOKS: Readonly<Record<ToolWindowKind, { width: number; height: number; min: [number, number] }>> = {
+  messages: { width: 600, height: 700, min: [400, 360] },
+  timers: { width: 440, height: 400, min: [400, 360] },
+  pip: { width: 600, height: 640, min: [480, 520] },
+};
+
+/** Each window's title: Picture in Picture's own, or what Messages' and Timers' small window writes. */
+function windowTitle(kind: ToolWindowKind, edit: string | null): string {
+  if (kind === 'pip') return 'Drashti Picture in Picture';
+  return `${edit === null ? 'New' : 'Edit'} ${kind === 'messages' ? 'message' : 'timer'}`;
+}
+
+/**
+ * One independent control window per tool; closing it never stops its messages, timers or the box on the screens.
+ * Since alpha.28 (P11) Messages and Timers are on the side, as Lower Thirds is, and their window is a small one to
+ * write a message or make a timer in: a new one (edit null), or the one being edited (its id). Picture in Picture's
+ * (alpha.28 P8) loads a page of its own (toolWindowPage), the others the Tools page.
+ */
 export class OperatorToolWindows {
   private readonly windows = new Map<ToolWindowKind, BrowserWindow>();
+  /** What each open window is writing: the id it edits, or null for a new one. */
+  private readonly editing = new Map<ToolWindowKind, string | null>();
   constructor(
     private readonly deps: {
       workArea(): Rectangle;
       background(): string;
       track(win: BrowserWindow): void;
+      /**
+       * The kind last put in Picture in Picture's box while Drashti runs (main/pip/pip-places.ts lastKind): its window
+       * opens on it, told in its page's address, as Messages and Timers are told which.
+       */
+      pipLast?: () => 'input' | 'media' | 'slides' | null;
     },
   ) {}
 
-  open(kind: ToolWindowKind): void {
+  /** Open, or bring forward; another one while it is open waits for it, so nothing written there is lost. */
+  open(kind: ToolWindowKind, edit: string | null = null): { ok: true } | { ok: false; message: string } {
     const existing = this.windows.get(kind);
     if (pageAlive(existing)) {
       if (existing.isMinimized()) existing.restore();
       existing.show();
       existing.focus();
-      return;
+      if (this.editing.get(kind) === edit) return { ok: true };
+      return {
+        ok: false,
+        message: `Finish the ${kind === 'messages' ? 'message' : 'timer'} open in its window first: save it or cancel it.`,
+      };
     }
     const area = this.deps.workArea();
-    const width = Math.min(kind === 'timers' ? 600 : 720, area.width);
-    const height = Math.min(680, area.height);
+    const look = LOOKS[kind];
+    const width = Math.min(look.width, area.width);
+    const height = Math.min(look.height, area.height);
     const win = new BrowserWindow({
       x: area.x + Math.round((area.width - width) / 2),
       y: area.y + Math.round((area.height - height) / 2),
       width,
       height,
-      minWidth: Math.min(400, width),
-      minHeight: Math.min(360, height),
+      minWidth: Math.min(look.min[0], width),
+      minHeight: Math.min(look.min[1], height),
       show: false,
-      title: kind === 'messages' ? 'Drashti Messages' : 'Drashti Timers',
+      title: windowTitle(kind, edit),
       backgroundColor: this.deps.background(),
       fullscreenable: false,
       autoHideMenuBar: true,
@@ -45,6 +79,7 @@ export class OperatorToolWindows {
       webPreferences: secureWebPreferences(),
     });
     this.windows.set(kind, win);
+    this.editing.set(kind, edit);
     this.deps.track(win);
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
@@ -58,7 +93,14 @@ export class OperatorToolWindows {
       else if (key === 'undo') win.webContents.undo();
       else if (key === 'redo') win.webContents.redo();
     });
-    void loadPage(win, 'tools', { tool: kind });
+    const page = toolWindowPage(kind);
+    // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it). Messages and
+    // Timers share the Tools page, told which and, editing one, which.
+    const last = kind === 'pip' ? (this.deps.pipLast?.() ?? null) : null;
+    if (page === 'tools') void loadPage(win, page, edit === null ? { tool: kind } : { tool: kind, edit });
+    else if (last !== null) void loadPage(win, page, { last });
+    else void loadPage(win, page);
+    return { ok: true };
   }
 
   isPage(sender: WebContents | null, kind?: ToolWindowKind): boolean {
@@ -78,6 +120,11 @@ export class OperatorToolWindows {
 
   send<C extends EventChannel>(channel: C, payload: EventContract[C]): void {
     for (const win of this.windows.values()) sendToPage(win, channel, payload);
+  }
+
+  /** To one kind's window alone (the cameras' list to Picture in Picture's, which no other tool window reads). */
+  sendTo<C extends EventChannel>(kind: ToolWindowKind, channel: C, payload: EventContract[C]): void {
+    sendToPage(this.windows.get(kind), channel, payload);
   }
 
   close(): void {

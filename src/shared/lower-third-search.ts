@@ -159,6 +159,8 @@ function templateWords(t: LowerThirdTemplate): readonly string[] {
     ...wordsOf(KIND_WORDS, t.kind),
     ...wordsOf(FEEL_WORDS, t.feel),
     ...wordsOf(SPEED_WORDS, t.speed),
+    // Its tier (alpha.28): "pro", "max", "standard".
+    t.tier,
   ];
 }
 

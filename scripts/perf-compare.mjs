@@ -60,21 +60,48 @@ export function verdict({ low, high }) {
   return 'no change';
 }
 
+/** Median and p95 share the same seeded draws: rank each draw once, then read both positions. */
+function bootstrapPercentiles(base, head, { iterations = 2000, seed = 31 } = {}) {
+  const rank = (values) => [...values].sort((a, b) => a - b);
+  const at = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))] ?? NaN;
+  const rankedBase = rank(base);
+  const rankedHead = rank(head);
+  const stats = [0.5, 0.95].map((p) => ({
+    p,
+    base: at(rankedBase, p),
+    head: at(rankedHead, p),
+    diffs: [],
+  }));
+  if (base.length === 0 || head.length === 0)
+    return stats.map((s) => ({ ...s, diff: NaN, low: NaN, high: NaN }));
+  const random = seeded(seed);
+  const resample = (values) => values.map(() => values[Math.floor(random() * values.length)]);
+  for (let i = 0; i < iterations; i++) {
+    // Match bootstrapDifference's draw order exactly, including when the input sizes differ.
+    const drawnHead = rank(resample(head));
+    const drawnBase = rank(resample(base));
+    for (const s of stats) s.diffs.push(at(drawnHead, s.p) - at(drawnBase, s.p));
+  }
+  return stats.map((s) => {
+    const diffs = rank(s.diffs);
+    return { ...s, diff: s.head - s.base, low: at(diffs, 0.025), high: at(diffs, 0.975) };
+  });
+}
+
 /** The comparison, a line per segment and statistic. */
 export function compare(baseChanges, headChanges, options) {
   const base = segmentValues(baseChanges);
   const head = segmentValues(headChanges);
   const lines = [];
-  for (const segment of Object.keys(base))
-    for (const [name, stat] of [
-      ['median', (v) => percentile(v, 0.5)],
-      ['p95', (v) => percentile(v, 0.95)],
-    ]) {
-      const d = bootstrapDifference(base[segment], head[segment], stat, options);
+  for (const segment of Object.keys(base)) {
+    const stats = bootstrapPercentiles(base[segment], head[segment], options);
+    for (const [i, name] of ['median', 'p95'].entries()) {
+      const d = stats[i];
       lines.push(
-        `${segment}, ${name}: base ${ms(stat(base[segment]))} (n=${base[segment].length}), head ${ms(stat(head[segment]))} (n=${head[segment].length}): ${d.diff >= 0 ? '+' : ''}${ms(d.diff)} [${ms(d.low)}, ${ms(d.high)}]: ${verdict(d)}`,
+        `${segment}, ${name}: base ${ms(d.base)} (n=${base[segment].length}), head ${ms(d.head)} (n=${head[segment].length}): ${d.diff >= 0 ? '+' : ''}${ms(d.diff)} [${ms(d.low)}, ${ms(d.high)}]: ${verdict(d)}`,
       );
     }
+  }
   return lines;
 }
 

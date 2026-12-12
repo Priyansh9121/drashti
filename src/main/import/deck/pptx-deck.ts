@@ -60,12 +60,20 @@ export interface PptxMedia {
   part: string | null;
   /** A linked file outside the deck: the path or file URL the deck names, or null. */
   link: string | null;
+  /**
+   * A file Drashti made of the deck's own parts, used as it is (alpha.28, #8: a Keynote soundtrack's songs joined into
+   * one, ./key-soundtrack.ts); left out for every other.
+   */
+  file?: string;
   /** Where it sits, as fractions of the slide's width and height. */
   box: { x: number; y: number; w: number; h: number };
   /** The picture shown before it plays (a part of the deck), or null. */
   poster: string | null;
-  /** PowerPoint's trims: ms cut from its start, and ms cut from its END (p14:trim's `end`). */
-  trim: { startMs: number; endMs: number } | null;
+  /**
+   * PowerPoint's trims: ms cut from its start, and ms cut from its END (p14:trim's `end`). A Keynote movie says where it
+   * ends instead (alpha.28, #8): `endAtMs`, ms into the file.
+   */
+  trim: { startMs: number; endMs: number; endAtMs?: number } | null;
   fadeInMs: number;
   fadeOutMs: number;
   /** 0 to 1. */
@@ -288,6 +296,8 @@ interface NativeSchedule {
   step: number;
   windows: Map<string, TimeWindow>;
   byNode: Map<XmlNode, TimeWindow>;
+  /** Behaviours that go there and back (autoRev, alpha.28), their windows twice their own length. */
+  reversed: Set<XmlNode>;
   effects: DeckEffect[];
   approximate: boolean;
 }
@@ -339,6 +349,7 @@ type NativeLook = Pick<
   | 'distance'
   | 'splitAxis'
   | 'scale'
+  | 'scaleFrom'
   | 'shape'
   | 'inward'
   | 'spokes'
@@ -625,6 +636,87 @@ function filterLook(filter: string | undefined): NativeLook | null {
   return bars ? { kind: 'bars', bars, partial: true } : null;
 }
 
+/** A number as a motion path writes one. */
+const PATH_NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/iu;
+
+/**
+ * A motion path's way as PowerPoint writes it (ECMA-376 §19.5.4, p:animMotion's path): M (where it starts), then L
+ * (straight lines), C (cubic curves: two control points and an end) and Z (back to the start), ended by E; its points
+ * shares of the slide's width and height. As DeckEffect.path keeps it; null for anything else (another command, a
+ * second start, no way at all).
+ */
+function motionPath(written: string | undefined): number[][] | null {
+  const tokens = (written ?? '')
+    .replace(/([A-Za-z])/gu, ' $1 ')
+    .trim()
+    .split(/[\s,]+/u);
+  const path: number[][] = [];
+  let i = 0;
+  const numbers = (count: number): number[] | null => {
+    const out: number[] = [];
+    for (let k = 0; k < count; k++) {
+      const token = tokens[i++];
+      const value = Number(token);
+      if (token === undefined || !PATH_NUMBER.test(token) || !(Math.abs(value) <= 100)) return null;
+      out.push(value);
+    }
+    return out;
+  };
+  const more = () => PATH_NUMBER.test(tokens[i] ?? '');
+  let start: number[] | null = null;
+  let ended = false;
+  while (i < tokens.length && !ended) {
+    const command = tokens[i++];
+    if (command === 'E') ended = true;
+    else if (command === 'M') {
+      if (start) return null;
+      start = numbers(2);
+      if (!start) return null;
+      path.push(start);
+    } else if (!start) return null;
+    else if (command === 'L' || command === 'C')
+      do {
+        const point = numbers(command === 'L' ? 2 : 6);
+        if (!point) return null;
+        path.push(point);
+      } while (more());
+    else if (command === 'Z') path.push([...start]);
+    else return null;
+  }
+  return i === tokens.length && path.length >= 2 && path.length <= 1000 ? path : null;
+}
+
+/**
+ * A motion path (p:animMotion) Drashti draws: its way from the shape's own place; null when it cannot read it (from,
+ * to or by in place of a path, or a path it cannot read). `partial` when it is drawn as written but PowerPoint's own
+ * movie has not yet shown it so: any way but one straight line (Drashti paces turns, curves and a close evenly, as
+ * SMIL's animateMotion does), drawn from elsewhere than the shape's own place (origin other than "layout"), or turned.
+ */
+function motionOf(node: XmlNode): { path: number[][]; partial: boolean } | null {
+  if (kid(node, 'p:by') || kid(node, 'p:from') || kid(node, 'p:to')) return null;
+  const path = motionPath(node.attrs['path']);
+  if (!path) return null;
+  const straight = path.length === 2 && path[1]?.length === 2;
+  const turned = (num(node.attrs['rAng']) ?? 0) !== 0;
+  return { path, partial: !straight || turned || node.attrs['origin'] !== 'layout' };
+}
+
+/**
+ * The words' colour as a p:animClr gives it (ECMA-376 §19.5.2): to one sRGB colour of the deck's own ("RRGGBB"), on
+ * the text (style.color), in its RGB space. Null for anything else: a theme's colour or one changed by a modifier,
+ * from or by, a fill's or a line's colour, or HSL.
+ */
+function textColourOf(node: XmlNode): string | null {
+  const space = node.attrs['clrSpc'];
+  if ((space !== undefined && space !== 'rgb') || animationProperty(node) !== 'style.color') return null;
+  if (kid(node, 'p:from') || kid(node, 'p:by')) return null;
+  const to = kids(kid(node, 'p:to') ?? NONE);
+  const [colour] = to;
+  if (to.length !== 1 || colour?.name !== 'a:srgbClr' || kids(colour).length > 0) return null;
+  const value = colour.attrs['val'] ?? '';
+  return /^[0-9A-Fa-f]{6}$/u.test(value) ? value.toUpperCase() : null;
+}
+
 function nativeLook(
   tn: XmlNode,
   phase: DeckEffect['phase'],
@@ -638,16 +730,19 @@ function nativeLook(
     if (preset === '8' && degrees !== null) return { kind: 'spin', degrees: degrees / 60_000 };
     if (preset === '6') {
       const scale = behaviours.find((node) => node.name === 'p:animScale');
-      const amount = uniformScale(kid(scale, 'p:by'));
-      if (
-        amount !== null &&
-        amount > 0 &&
-        kid(scale, 'p:from') === undefined &&
-        kid(scale, 'p:to') === undefined &&
-        cTnOf(scale ?? NONE)?.attrs['fill'] !== 'remove'
-      )
+      if (!scale || cTnOf(scale)?.attrs['fill'] === 'remove') return null;
+      const by = kid(scale, 'p:by');
+      const from = kid(scale, 'p:from');
+      const to = kid(scale, 'p:to');
+      const amount = uniformScale(by);
+      if (by && !from && !to)
         // As PowerPoint's own movie shows it (13 Nov 2026): an even scale about its centre, within half a pixel.
-        return { kind: 'grow-shrink', scale: amount };
+        return amount !== null && amount > 0 ? { kind: 'grow-shrink', scale: amount } : null;
+      // From a size (its own when none is given) to another, as the owner's decks write it (alpha.28): the same scale.
+      const end = uniformScale(to);
+      const start = from ? uniformScale(from) : 1;
+      if (!by && end !== null && start !== null)
+        return { kind: 'grow-shrink', scale: end, ...(start === 1 ? {} : { scaleFrom: start }) };
     }
     return null;
   }
@@ -666,10 +761,20 @@ function nativeLook(
   }
   if (preset === '22') {
     const direction = WIPE.get(filter ?? '');
-    return direction ? { kind: 'wipe', direction } : null;
+    // PowerPoint's own movies (11 Dec 2026): an entrance's wipe(right) comes in from the box's right side, its edge
+    // travelling left (Drashti's direction: run 7); an exit's wipe(down) hides the box's bottom first and wipe(left) its
+    // left (run 8), as read before.
+    return direction ? { kind: 'wipe', direction: phase === 'in' ? OPPOSITE[direction] : direction } : null;
   }
-  if (preset === '23' && behaviours.some((n) => n.name === 'p:anim' || n.name === 'p:animScale'))
+  if (preset === '23' && behaviours.some((n) => n.name === 'p:anim' || n.name === 'p:animScale')) {
+    // Zoom as the owner's deck writes it (alpha.28): one p:animScale from a size to its own (or back), with a fade or
+    // none, on one clock: drawn as written, the gallery Zoom's way.
+    const scaled = behaviours.filter((n) => n.name === 'p:animScale');
+    const far = zoomLimit(behaviours, phase === 'in');
+    if (scaled.length === 1 && !behaviours.some((n) => n.name === 'p:anim') && far !== null && far > 0)
+      return { kind: 'zoom', scale: far, ...(filter === 'fade' ? { fade: true as const } : {}) };
     return basicZoom(behaviours, phase === 'in');
+  }
   if (preset === '53' && filter === 'fade') {
     const scale = zoomLimit(behaviours, phase === 'in');
     return scale === null ? { kind: 'zoom', fade: true, partial: true } : { kind: 'zoom', fade: true, scale };
@@ -709,6 +814,21 @@ function unsupportedTiming(tn: XmlNode): boolean {
     autoRev === 'true' ||
     kid(tn, 'p:endCondLst') !== undefined ||
     kid(tn, 'p:iterate') !== undefined
+  );
+}
+
+/**
+ * There and back, and nothing else unusual (alpha.28): ECMA-376 autoRev plays the node's own length forward, then the
+ * same backwards (SMIL's autoReverse), each way smoothed by its accel and decel.
+ */
+function onlyReverses(tn: XmlNode): boolean {
+  const { repeatCount, repeatDur, autoRev } = tn.attrs;
+  return (
+    (autoRev === '1' || autoRev === 'true') &&
+    (repeatCount === undefined || repeatCount === '1000') &&
+    repeatDur === undefined &&
+    kid(tn, 'p:endCondLst') === undefined &&
+    kid(tn, 'p:iterate') === undefined
   );
 }
 
@@ -766,9 +886,6 @@ function matchesVisibilitySet(
   return phase === 'out' && value === 'hidden' && (clock.start === end || clock.end === end);
 }
 
-/** The effects whose smooth start and end were compared with PowerPoint's own movie (runs 1 and 2, 13 Nov 2026). */
-const EASED_AS_POWERPOINT: ReadonlySet<DeckEffect['kind']> = new Set(['fly', 'float', 'grow-shrink']);
-
 function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedule: NativeSchedule): void {
   const behaviours = [
     ...(VISUAL_BEHAVIOURS.has(node.name) ? [node] : []),
@@ -804,10 +921,19 @@ function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedul
     ? { kind: native?.kind === 'appear' ? 'appear' : 'fade' }
     : (native ?? { kind: phase === 'emphasis' ? 'pulse' : 'fade' });
   const { partial, ...look } = selected;
-  const played =
-    look.kind === 'zoom' && look.fade
+  // A motion path and the words' colour go with an effect Drashti draws itself, whatever it is (alpha.28): one of each.
+  const extras = native && !paragraphs && look.kind !== 'bounce';
+  const ways = extras ? behaviours.filter((b) => b.name === 'p:animMotion') : [];
+  const way = ways.length === 1 && ways[0] ? motionOf(ways[0]) : null;
+  const tints = extras ? behaviours.filter((b) => b.name === 'p:animClr') : [];
+  const color = tints.length === 1 && tints[0] ? textColourOf(tints[0]) : null;
+  const played = [
+    ...(look.kind === 'zoom' && look.fade
       ? [...PLAYED_BEHAVIOURS.zoom, 'p:animEffect']
-      : PLAYED_BEHAVIOURS[look.kind];
+      : PLAYED_BEHAVIOURS[look.kind]),
+    ...(way ? ['p:animMotion'] : []),
+    ...(color ? ['p:animClr'] : []),
+  ];
   const clocks = behaviours
     .filter((b) => played.includes(b.name))
     .map((b) => schedule.byNode.get(b))
@@ -820,20 +946,24 @@ function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedul
     schedule.approximate = true;
     return;
   }
-  const ease = smoothing(
-    tn,
-    behaviours.filter((b) => b.name !== 'p:set' && played.includes(b.name)),
-  );
+  const moving = behaviours.filter((b) => b.name !== 'p:set' && played.includes(b.name));
+  const ease = smoothing(tn, moving);
+  // There and back: an emphasis whose every moving behaviour goes and comes back; any mix keeps PowerPoint's video.
+  const reversing = moving.filter((b) => schedule.reversed.has(b)).length;
+  const autoReverse = reversing > 0 && reversing === moving.length && phase === 'emphasis';
+  if (reversing > 0 && !autoReverse) schedule.approximate = true;
   if (
     !native ||
     partial ||
+    way?.partial === true ||
     background ||
-    paragraphs ||
+    // A paragraph build is drawn exactly when each paragraph only shows at its click (Appear): its own opacity.
+    (paragraphs && native.kind !== 'appear') ||
+    // A smooth start or end (accel, decel) is the timing node's own clock (ECMA-376 p:cTn): every behaviour under it
+    // runs on the same smoothed time, whatever the effect, as Drashti plays it (shared/deck-motion.ts, smoothedProgress:
+    // PowerPoint's half-cosine ramps, compared with its movie for a Fly, a Float and a Grow/Shrink on 13 Nov 2026;
+    // alpha.28's run 7 compares a Fade, a Grow/Shrink and a Wipe so eased).
     !ease ||
-    // A smooth start or end is played with PowerPoint's own ramps (shared/deck-motion.ts, smoothedProgress), compared
-    // with its movie for a Fly, a Float and a Grow/Shrink (13 Nov 2026, runs 1 and 2); any other effect so eased keeps
-    // PowerPoint's video until its own is.
-    ((ease[0] > 0 || ease[1] > 0) && !EASED_AS_POWERPOINT.has(look.kind)) ||
     durationMs < 0 ||
     (durationMs === 0 && look.kind !== 'appear') ||
     behaviours.some(
@@ -853,6 +983,9 @@ function addNativeEffect(node: XmlNode, tn: XmlNode, window: TimeWindow, schedul
     durationMs: Math.max(0, durationMs),
     ...(ease && ease[0] > 0 ? { accel: ease[0] } : {}),
     ...(ease && ease[1] > 0 ? { decel: ease[1] } : {}),
+    ...(autoReverse ? { autoReverse: true } : {}),
+    ...(way ? { path: way.path } : {}),
+    ...(color ? { color } : {}),
     ...(paragraphs ? { paragraphs } : {}),
   };
   schedule.effects.push(effect);
@@ -900,7 +1033,10 @@ function scheduleNative(
   // An effect's own smooth start and end, and its behaviours', are played; any other node's are not.
   if ((accel > 0 || decel > 0) && !effect && !(insideEffect && VISUAL_BEHAVIOURS.has(node.name)))
     schedule.approximate = true;
-  if (unsupportedTiming(tn)) {
+  if (insideEffect && VISUAL_BEHAVIOURS.has(node.name) && duration !== null && onlyReverses(tn)) {
+    window.end = start + 2 * Math.max(0, duration);
+    schedule.reversed.add(node);
+  } else if (unsupportedTiming(tn)) {
     schedule.approximate = true;
     window.end = start + runLength(node, true);
   }
@@ -920,6 +1056,7 @@ function readNativeMotion(timing: XmlNode | undefined): PptxDeckSlide['motion'] 
     step: 0,
     windows: new Map(anchors),
     byNode: new Map(),
+    reversed: new Set(),
     effects: [],
     approximate: false,
   };

@@ -49,6 +49,17 @@ export interface ToolDockStatus {
   private: boolean;
 }
 
+/**
+ * A status's words in its own tool's button (alpha.28, ui29 P4c): its label after the tool's name, begun with a capital
+ * ("Timers: 1 running" → "1 running"), so the button shows the same words the status region says and its description
+ * holds, without the name already beside them.
+ */
+export function statusWords(status: ToolDockStatus): string {
+  const at = status.label.indexOf(': ');
+  const words = at < 0 ? status.label : status.label.slice(at + 2);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** New nested objects on every call, with no inferred service connection or engine readiness. */
 export function emptyToolDockFacts(): ToolDockStatusFacts {
   return {

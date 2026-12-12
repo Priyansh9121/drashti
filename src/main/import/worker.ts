@@ -106,6 +106,13 @@ const drawPdf = (pdf: string, outDir: string, readPageText?: boolean): Promise<P
     drawing.set(requestId, resolve);
     post({ type: 'draw-pdf', requestId, pdf, outDir, readPageText });
   });
+/** A deck's slides drawn by macOS's Quick Look in the main process (alpha.28); answered as 'drawn' too. */
+const quickLookPictures = (file: string, outDir: string): Promise<PicturesResult> =>
+  new Promise((resolve) => {
+    const requestId = randomUUID();
+    drawing.set(requestId, resolve);
+    post({ type: 'quicklook', requestId, file, outDir });
+  });
 
 const displayPreparing = new Map<string, (result: DisplayResult) => void>();
 const prepareDisplay = (candidate: DisplayCandidate): Promise<DisplayResult> =>
@@ -202,6 +209,8 @@ async function start(message: StartMessage): Promise<void> {
             // On Windows at normal priority while it holds the library's write lock (Session 58, lock-priority.ts).
             ...lockHold(),
             converters: message.converters ?? true,
+            // A .ppt or a .key on a Mac by Quick Look (alpha.28); not where tests play a computer with no app for decks.
+            ...((message.converters ?? true) === true ? { quickLookPictures } : {}),
             // A deck with its animations (Session 54, C2): FFmpeg cuts its movie, never while on air.
             baker: message.baker ?? true,
             // The copies a PowerPoint import puts in PowerPoint for Mac's folder, in Drashti's own record (Session 56).

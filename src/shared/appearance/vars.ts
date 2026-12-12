@@ -1,5 +1,8 @@
 import type { Appearance } from './appearances';
 import { BAND_MAX, COLOUR_TOKENS, DECORATION_TOKENS } from './appearances';
+import { brandGold } from './brand';
+import { nextFlame } from './flame';
+import { wordmarkColours } from './wordmark';
 import { ZONE_TOKENS, ZONES } from './zones';
 
 /*
@@ -16,6 +19,14 @@ import { ZONE_TOKENS, ZONES } from './zones';
  * Session 44: each zone's colours (--zone-<zone>-<token>, which app.css's [data-zone] sets over the window's own
  * there), and the two gradients: --header-image, from the header's colour to its far end (none when they are the
  * same), and --strip-image for the panels' title strips (none where both ends are the panel's, Black and White).
+ *
+ * alpha.28, Signature 3: the Gujarati name's colours in the top bar (--wordmark, --wordmark-rule; wordmark.ts), the
+ * brand's maroon and gold wherever they read there.
+ *
+ * alpha.28, Signature 3's drawn details: the brand's gold for the ticks, their sign and the hairlines (--brand-gold,
+ * --brand-gold-on, --brand-gold-line; brand.ts), and Next's bhagwa flame (flame.ts): --next-flame along its foot inside
+ * it where a bhagwa reads on its fill, else --next-flame-under, the look's own `next`, along its foot under it on the
+ * panel; the other of the two transparent.
  */
 
 /** The band's height, when there is one. */
@@ -48,6 +59,16 @@ export function appearanceVars(a: Appearance): Record<string, string> {
     for (const name of ZONE_TOKENS) vars[`--zone-${zone}-${name}`] = a.zones[zone][name];
   vars['--header-image'] = headerImage(a);
   vars['--strip-image'] = stripImage(a);
+  const wordmark = wordmarkColours(a);
+  vars['--wordmark'] = wordmark.name;
+  vars['--wordmark-rule'] = wordmark.rule;
+  const gold = brandGold(a);
+  vars['--brand-gold'] = gold.tick;
+  vars['--brand-gold-on'] = gold.on;
+  vars['--brand-gold-line'] = gold.line;
+  const flame = nextFlame(a);
+  vars['--next-flame'] = flame ?? 'transparent';
+  vars['--next-flame-under'] = flame === null ? a.colours.next : 'transparent';
   // Session 60: a live look's touch colour (measured with the header's words, rules.ts) and the band's light.
   vars['--look-touch'] = a.moving?.touch ?? 'transparent';
   vars['--look-light'] = tint('#ffffff', a.base === 'dark' ? 0.5 : 0.75);

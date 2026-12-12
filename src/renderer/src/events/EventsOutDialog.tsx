@@ -9,6 +9,7 @@ import {
   WORDY_KINDS,
 } from '../../../shared/events-out';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -104,10 +105,7 @@ function Address({
     setWords(on ? [...words, kind] : [...words].filter((k) => k !== kind));
   };
   return (
-    <li
-      data-testid={`events-address-${String(index)}`}
-      className="space-y-3 rounded-sm border border-line p-3"
-    >
+    <li data-testid={`events-address-${String(index)}`} {...insetCard('space-y-3')}>
       <div className="flex flex-wrap items-center gap-2">
         {a.secure && <Lock size={14} aria-label="https" />}
         <span className="font-medium" data-testid={`events-host-${String(index)}`}>

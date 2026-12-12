@@ -69,7 +69,7 @@ On each computer that schedules or streams, in Pro Mode:
 
 ## 6. Sign in
 
-1. Press **Sign in to YouTube…**. Your browser opens Google's page.
+1. Press **Sign in to YouTube…** Your browser opens Google's page.
 2. Choose the account that manages the channel (and the channel, if Google asks which), and allow Drashti.
 3. The browser says "Signed in to YouTube. You can close this tab and go back to Drashti." Drashti says **Signed in to
    YouTube** with the channel's name.

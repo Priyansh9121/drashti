@@ -1,7 +1,7 @@
 import { basename, extname } from 'node:path';
 import { COMBINE_MOST, COMBINE_TRANSITION_MS, type CombineTransition } from '../../shared/video-copies';
 import { libraryInput } from '../media/ffmpeg-input';
-import { hasAlpha, PLAYER, type MediaInfo } from './plan';
+import { hasAlpha, keyframeGapArgs, PLAYER, type MediaInfo } from './plan';
 
 /*
  * Combine videos… (alpha.22; the owner, 24 Nov 2026: "new feature, combine 2 videos", "Yes, one after other"): the
@@ -260,6 +260,8 @@ export function combinePlan(
       'veryfast',
       '-crf',
       '18',
+      // A keyframe at least every 2 s (a28-seek), at the combined video's own rate.
+      ...keyframeGapArgs(rateNumber(rate)),
       '-movflags',
       '+faststart',
       '-c:a',
@@ -277,6 +279,13 @@ export function combinePlan(
       dest,
     ],
   };
+}
+
+/** A rate as FFmpeg's fps filter takes it ("25", "30000/1001") in frames a second; null when it is none. */
+function rateNumber(rate: string): number | null {
+  const [top = Number.NaN, bottom = 1] = rate.split('/').map(Number);
+  const fps = top / bottom;
+  return Number.isFinite(fps) && fps > 0 ? fps : null;
 }
 
 /** The new video's name: the ones it joins, in order ("Opening + Talk.mp4"), or the first and how many more. */

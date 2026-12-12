@@ -259,6 +259,8 @@ describe('the secrets it narrows', () => {
       'node-show.json',
       'stream-keys.json',
       'camera-tls.json',
+      'phone-tls/certificate.json',
+      'phone-tls/authority-key.json',
       'events-out.json',
       'youtube-sign-in.json',
       'automatic-error-reports/state.json',
@@ -278,6 +280,13 @@ describe('the secrets it narrows', () => {
     expect(readFileSync(join(__dirname, 'nodes', 'identity.ts'), 'utf8')).toContain(
       `join(userData, 'node-link')`,
     );
+    // The secure phone address's (alpha.28): phone-tls/ in the data folder, as phone-tls.ts names it.
+    const phoneTls = readFileSync(join(__dirname, 'network', 'phone-tls.ts'), 'utf8');
+    expect(phoneTls).toContain(`export const PHONE_TLS_DIR = 'phone-tls';`);
+    expect(phoneTls).toContain(`const CERTIFICATE_FILE = 'certificate.json';`);
+    expect(phoneTls).toContain(`const AUTHORITY_KEY_FILE = 'authority-key.json';`);
+    expect(phoneTls).toContain('this.dir = join(userData, PHONE_TLS_DIR);');
+    expect(main).toContain("new PhoneTlsStore(app.getPath('userData'), safeStorage, noSafeStorage)");
     const node = readFileSync(join(__dirname, 'node-mode', 'node-state.ts'), 'utf8');
     expect(node).toContain(`join(dir, 'node.json')`);
     expect(node).toContain(`join(dir, 'node-show.json')`);

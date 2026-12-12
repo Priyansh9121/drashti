@@ -1,4 +1,3 @@
-import { openToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
@@ -156,32 +155,21 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   // From the keyboard as in Pro Mode: Enter opens and folds a heading; Space stays Next, the heading as it was.
   await toggleOf('messages').focus();
   await win.keyboard.press('Enter');
-  await expect
-    .poll(() => app.windows().filter((page) => page.url().includes('tools.html?tool=messages')).length)
-    .toBe(1);
-  const firstMessages = toolWindow(app, 'messages');
-  await expect(firstMessages.getByRole('main', { name: 'Messages window' })).toBeVisible();
-  await expect(toggleOf('messages')).toHaveAttribute('aria-expanded', 'false');
-  const windows = app.windows().length;
-  await win.bringToFront();
-  await toggleOf('messages').focus();
+  await expect(toggleOf('messages')).toHaveAttribute('aria-expanded', 'true');
   await win.keyboard.press('Enter');
-  await expect.poll(() => app.windows().length).toBe(windows);
-  await expect(firstMessages.getByRole('main', { name: 'Messages window' })).toBeVisible();
-  await firstMessages.close();
-  await win.bringToFront();
-  await toggleOf('messages').focus();
+  await expect(toggleOf('messages')).toHaveAttribute('aria-expanded', 'false');
   await win.keyboard.press('Space');
   await expect(toggleOf('messages')).toHaveAttribute('aria-expanded', 'false');
 
-  // Messages: Show and Take off; nothing to make, change, delete or pin.
-  const messageWindow = await openToolWindow(app, win, 'messages');
-  const messages = messageWindow.getByTestId('messages');
+  // Messages, on the side (alpha.28, P11): Show and Take off; nothing to make, change, delete or pin.
+  await toggleOf('messages').click();
+  const messages = live.getByTestId('messages');
   const row = messages.getByTestId('message-row').filter({ hasText: 'Placeholder notice' });
   await expect(row).toBeVisible();
   await expect(messages.getByRole('button', { name: 'New message' })).toHaveCount(0);
   await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await expect(row.getByTestId('message-pin')).toHaveCount(0);
+  await expect(row.getByTestId('message-delete')).toHaveCount(0);
   await row.getByRole('button', { name: 'Show', exact: true }).click();
   await expect.poll(async () => (await engineState(win)).layers.messages.length).toBe(1);
   await row.getByRole('button', { name: 'Take off' }).click();

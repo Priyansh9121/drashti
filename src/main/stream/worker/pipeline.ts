@@ -114,6 +114,19 @@ export const STOP_TERM_MS = 2500;
 export const STOP_KILL_MS = 3250;
 export const STOP_EXIT_MS = 3500;
 
+/** End's drain (endtail27; the owner's ruling of 10 Dec 2026): see StreamPipeline.drain. */
+interface Drain {
+  id: number;
+  mark: number;
+  /** Still taking the encoder's clusters from before End. */
+  places: Connection[];
+  /** Given all they will be given, their input ended: still sending it, until their FFmpeg exits. */
+  finishing: Set<ChildProcess>;
+  /** When DRAIN_MS from End is up (Date.now()'s clock), and its timer. */
+  endsAt: number;
+  bound: NodeJS.Timeout;
+}
+
 export function reconnectDelay(attempt: number): number {
   return RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ?? 30_000;
 }
@@ -345,8 +358,15 @@ export class StreamPipeline {
    * most DRAIN_MS; End's number is told when it is over (hooks.drained). The mark is in ms on the encoder's own
    * timeline: its output clusters' times as the splitter reads them (lastOut's), before consumerTake counts them
    * from a place's own start (Consumer.offset). An encoder started again starts a new timeline: the drain ends.
+   *
+   * The owner's ruling of 10 Dec 2026 ("End stream waits up to 30 s for the recording to finish"): a place given all
+   * that, or on air at End with the encoder already past the mark, is not let go FINISH_MS later as before. Its input
+   * ends and it is let finish sending what it was given, on its own (`finishing`): its FFmpeg exits once it has. The
+   * drain is over once every place is done, or at DRAIN_MS from End, or cut (Stop waiting, Go live, the encoder
+   * starting again, a quit); then each place still sending is asked to end. On CI (trial6 and trial7, S5, under the full
+   * suite's load) the drain was over about 9.4 s after End and the stream's last 11 to 13 s never reached the receiver.
    */
-  private drain: { id: number; mark: number; places: Connection[]; bound: NodeJS.Timeout } | null = null;
+  private drain: Drain | null = null;
 
   // ---- recording
   private recordFile: WriteStream | null = null;
@@ -1333,47 +1353,97 @@ export class StreamPipeline {
     this.connections = [];
     const mark = Math.round((this.samples * 1000) / SAMPLE_RATE);
     const behind = this.encodeProcess !== null && !this.stopping && this.lastOut < mark;
-    const places: Connection[] = [];
-    for (const c of all) {
-      if (behind && c.live.state === 'live' && c.consumer?.started && c.pusher) {
-        if (c.retryTimer) clearTimeout(c.retryTimer);
-        c.retryTimer = null;
-        places.push(c);
-      } else this.drop(c);
-    }
-    if (all.length > 0) this.log('info', 'The stream ended');
     const bound = setTimeout(() => {
       // Past its bound: what was not sent is lost (the lead's ruling: today's words, no new ones).
       this.log('info', 'The stream ended');
       this.drainOver();
     }, DRAIN_MS);
     bound.unref();
-    this.drain = { id, mark, places, bound };
-    if (places.length === 0) this.drainOver();
+    const drain: Drain = { id, mark, places: [], finishing: new Set(), endsAt: Date.now() + DRAIN_MS, bound };
+    this.drain = drain;
+    for (const c of all) {
+      // On air at End: it takes what was encoded before End (the encoder behind), or finishes sending what it has. A
+      // quit (stop()) lets every place go as before: stop() asks each FFmpeg to end by STOP_TERM_MS.
+      if (!this.stopping && c.live.state === 'live' && c.consumer?.started && c.pusher) {
+        if (behind) {
+          if (c.retryTimer) clearTimeout(c.retryTimer);
+          c.retryTimer = null;
+          drain.places.push(c);
+        } else this.letFinish(c, drain);
+      } else this.drop(c);
+    }
+    if (all.length > 0) this.log('info', 'The stream ended');
+    this.drainMaybeOver(drain);
     if (all.length > 0) {
       this.quietIfIdle();
       this.report();
     }
   }
 
-  /** A place's part of End's drain is over: it is let go as at End; the drain is over once none is left. */
+  /**
+   * A place's part of End's drain is over (the encoder past the mark, too far behind to take more, or its connection
+   * gone): it finishes sending what it has (letFinish); the drain is over once none is left.
+   */
   private drained(c: Connection): void {
     const drain = this.drain;
     const at = drain?.places.indexOf(c) ?? -1;
     if (!drain || at < 0) return;
     drain.places.splice(at, 1);
-    this.drop(c);
-    if (drain.places.length === 0) this.drainOver();
+    this.letFinish(c, drain);
+    this.drainMaybeOver(drain);
   }
 
-  /** End's drain is over (or cut: a quit, Go live, the encoder starting again): each place left is let go, End's number told. */
-  private drainOver(): void {
+  /**
+   * The owner's ruling of 10 Dec 2026: a place given everything it will be given in End's drain. Its input ends, and
+   * its FFmpeg sends what it has and exits by itself; it is asked to end only at the drain's bound, or when the drain
+   * is cut (drainOver), never FINISH_MS later as a place let go is.
+   */
+  private letFinish(c: Connection, drain: Drain): void {
+    if (c.retryTimer) clearTimeout(c.retryTimer);
+    c.retryTimer = null;
+    const child = c.pusher;
+    c.pusher = null;
+    c.consumer = null;
+    if (!child) return;
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    drain.finishing.add(child);
+    const done = () => {
+      if (drain.finishing.delete(child)) this.drainMaybeOver(drain);
+    };
+    child.once('exit', done);
+    child.once('close', done);
+    this.letGo(child, Math.max(0, drain.endsAt - Date.now()));
+  }
+
+  /** End's drain is over once no place is still taking clusters or sending what it has. */
+  private drainMaybeOver(drain: Drain): void {
+    if (this.drain === drain && drain.places.length === 0 && drain.finishing.size === 0) this.drainOver();
+  }
+
+  /**
+   * End's drain is over (or cut: its bound, Stop waiting, a quit, Go live, the encoder starting again): each place
+   * still taking clusters is let go, each still sending is asked to end now (by a quit, `quit`: when stop() asks every
+   * FFmpeg, as before), and End's number is told.
+   */
+  private drainOver(quit = false): void {
     const drain = this.drain;
     if (!drain) return;
     this.drain = null;
     clearTimeout(drain.bound);
     for (const c of drain.places.splice(0)) this.drop(c);
+    if (!quit) for (const child of drain.finishing) this.letGone.get(child)?.ask();
+    drain.finishing.clear();
     this.hooks.drained?.(drain.id);
+  }
+
+  /**
+   * Stop waiting (the owner's ruling of 10 Dec 2026), from the Stream panel while End lets the places finish: the
+   * drain is cut now, what the places have not sent is lost.
+   */
+  stopWaiting(): void {
+    if (!this.drain) return;
+    this.log('info', 'End: the operator stopped waiting for the places to finish sending');
+    this.drainOver();
   }
 
   /** Neither on air nor recording: the sound's quiet count starts afresh next time (No sound). */
@@ -1524,7 +1594,7 @@ export class StreamPipeline {
     if (this.stopped) return;
     this.stopping = true;
     // A quit cuts End's drain at once (endtail27): its places are let go with the rest.
-    this.drainOver();
+    this.drainOver(true);
     this.endLive();
     this.stopRecording();
     if (this.silenceTimer) clearInterval(this.silenceTimer);

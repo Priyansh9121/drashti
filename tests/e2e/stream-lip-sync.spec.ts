@@ -9,6 +9,7 @@ import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
 import { streamPage, streamSoundPage, testFfmpeg } from './stream-helpers';
 import { dispatch } from './time-bar-helpers';
+import { PHASE_LEVEL, measurementWindows, readPhaseTimes } from './lip-sync-phases';
 
 /*
  * The stream's own lip sync across its two processes (a22-review-x86 S6). Since alpha.23 the stream's picture is drawn
@@ -100,6 +101,21 @@ async function pagesTrail(
   return seen.length >= 3 ? median(seen) : null;
 }
 
+/** A small independent phase tag, captured with the real stream picture. */
+async function markPhase(page: Page, phase: keyof typeof PHASE_LEVEL): Promise<void> {
+  await page.evaluate((level) => {
+    let marker = document.getElementById('lip-sync-phase');
+    if (!marker) {
+      marker = document.createElement('div');
+      marker.id = 'lip-sync-phase';
+      marker.style.cssText =
+        'position:fixed;left:0;top:0;width:32px;height:32px;z-index:2147483647;pointer-events:none';
+      document.body.append(marker);
+    }
+    marker.style.backgroundColor = `rgb(${String(level)}, ${String(level)}, ${String(level)})`;
+  }, PHASE_LEVEL[phase]);
+}
+
 test('the stream’s own picture and sound stay together in what it records, across its picture and sound pages', async () => {
   test.setTimeout(240_000);
   expect(ffmpeg, 'CI supplies the bundled encoder').not.toBeNull();
@@ -182,6 +198,7 @@ test('the stream’s own picture and sound stay together in what it records, acr
       .poll(() => timeOf(picturePage, picture), { message: 'the preview plays the video' })
       .not.toBeNull();
     const clockBefore = await picturePage.locator(picture).getAttribute('data-cue-clock');
+    await markPhase(picturePage, 'before');
     // One recording (its sound output held awake all through), the sound delay changed half-way; each half judged from
     // the moment its pages are in step while recording.
     expect((await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.startRecording())).ok).toBe(
@@ -191,11 +208,13 @@ test('the stream’s own picture and sound stay together in what it records, acr
     const { file: name, since } = (await status()).recording;
     await inStep(0, 'no sound delay');
     const steadyAt = Date.now();
+    await markPhase(picturePage, 'steady');
     await letTimePass(win, RECORD_MS, 'about ten flashes and beeps with no sound delay');
     // Recording: on the page's silent graph, the output device's own clock (a22-x86sync; judged at the end).
     const clockWhile = await picturePage.locator(picture).getAttribute('data-cue-clock');
     // The control: the video's own sound delay of +200 ms (Sound and picture…) must come out 0.2 s later, so a fault
     // that put the stream's sound off its picture would be seen.
+    await markPhase(picturePage, 'change');
     const changedAt = Date.now();
     const settings = await win.evaluate((v) => (globalThis as PageGlobals).drashti.media.playback(v), id);
     if (!settings) throw new Error('The generated video has no Sound and picture… settings');
@@ -209,6 +228,7 @@ test('the stream’s own picture and sound stay together in what it records, acr
     ).toBe(true);
     await inStep(0.2, 'sound delay +200 ms');
     const settledAt = Date.now();
+    await markPhase(picturePage, 'settled');
     await letTimePass(win, RECORD_MS, 'about ten flashes and beeps with +200 ms of sound delay');
     expect((await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording())).ok).toBe(
       true,
@@ -221,21 +241,24 @@ test('the stream’s own picture and sound stay together in what it records, acr
     const flashes = flashTimes(frames);
     const sound = readSound(ffmpeg ?? '', recording);
     const beeps = beepTimes(sound);
-    // The file's clock runs with its sound from the encoder's start, a moment after the recording's (since): these
-    // margins leave out the flashes near the settle and the change whichever way that moment falls.
-    const fileTime = (at: number) => sound.start + (at - (since ?? 0)) / 1000;
-    const halves = [
-      { why: 'no sound delay', trail: 0, from: fileTime(steadyAt) + 0.5, to: fileTime(changedAt) - 1.5 },
-      {
-        why: 'sound delay +200 ms',
-        trail: 0.2,
-        from: fileTime(settledAt) + 0.5,
-        to: Number.POSITIVE_INFINITY,
-      },
-    ];
+    // Phase tags travel through the same capture and encoder as the flashes. File-open wall time is not
+    // their PTS origin: encoder startup can lag it. Keep the old mapping as diagnostic evidence only.
+    const phases = readPhaseTimes(ffmpeg ?? '', recording);
+    const { windows: halves, wallWindows } = measurementWindows(phases, {
+      since: since ?? 0,
+      steadyAt,
+      changedAt,
+      settledAt,
+      soundStart: sound.start,
+    });
+    console.log('Lip sync, recorded phase times (s):', JSON.stringify({ phases, halves, wallWindows }));
     const parts = halves.map((h) => ({ ...h, flashes: flashes.filter((t) => t > h.from && t < h.to) }));
     await test.info().attach('lip-sync.json', {
-      body: JSON.stringify({ since, steadyAt, changedAt, settledAt, readings, flashes, beeps }, null, 2),
+      body: JSON.stringify(
+        { since, steadyAt, changedAt, settledAt, phases, halves, wallWindows, readings, flashes, beeps },
+        null,
+        2,
+      ),
       contentType: 'application/json',
     });
     for (const part of parts) {

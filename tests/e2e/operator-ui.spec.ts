@@ -15,7 +15,8 @@ import {
   relaunchApp,
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 
 /*
  * The redesigned operator window: no serious or critical accessibility
@@ -114,12 +115,12 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       const win = await operatorPage(app);
       await setUpPlaceholderShow(win);
       await showRunning(win);
-      const toolPage = await selectLiveTool(win, tool.id);
+      await selectLiveTool(win, tool.id);
       await expectNoSeriousA11yIssues(win, `${tool.name}: the entire tool dock`, '[data-testid="tool-dock"]');
       await expectNoSeriousA11yIssues(
-        toolPage,
+        win,
         `${tool.name}: its selected real root`,
-        opensToolWindow(tool.id) ? 'main' : `[data-testid="tool-slot-${tool.id}"]`,
+        `[data-testid="tool-slot-${tool.id}"]`,
       );
     } finally {
       await app.close();
@@ -156,16 +157,19 @@ test('the operator window and every panel pass the accessibility checks', async 
   await expect(win.getByTestId('open-playlist')).toBeVisible();
   await expectNoSeriousA11yIssues(win, 'the tool dock under LIVE', '[data-testid="tool-dock"]');
 
-  // The panels on the right, with their forms open (Props' too until Session 55). Since alpha.27 Messages and Timers
-  // each open in a window of their own (the owner's item 5): checked there, where selectLiveTool finds them.
+  // The panels on the right, with their forms open (Props' too until Session 55). Since alpha.28 (UI P11, the owner's
+  // "Messages and Timers on the side") each panel is under LIVE again, checked there, and its form is in the small
+  // window New message (New timer) opens: checked there too, then Cancel closes it.
   for (const [panel, button] of [
     ['messages', 'New message'],
     ['timers', 'New timer'],
   ] as const) {
-    const panelPage = await selectLiveTool(win, panel);
-    await panelPage.getByTestId(panel).getByRole('button', { name: button }).click();
-    await expectNoSeriousA11yIssues(panelPage, `the ${panel} panel`, `[data-testid="${panel}"]`);
-    await panelPage.getByTestId(panel).getByRole('button', { name: 'Cancel' }).click();
+    const side = await openToolPanel(win, panel);
+    await expectNoSeriousA11yIssues(win, `the ${panel} panel`, `[data-testid="tool-slot-${panel}"]`);
+    const editor = await openEditor(app, side.getByRole('button', { name: button, exact: true }), panel);
+    await expectNoSeriousA11yIssues(editor, `the ${panel} panel's form, in its small window`, 'main');
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await editorClosed(app, panel);
   }
 
   // Menus.
@@ -245,6 +249,49 @@ async function expectLaidOut(win: Page, what: string) {
         for (const other of boxes.slice(i + 1)) {
           const a = one.r;
           const b = other.r;
+          // One inside the other is one thing drawn, not two overlapping: the name "Drashti" is its heading's button,
+          // the way back to Today (alpha.28 UI pass, P8's 860882227). Which holds which is the page's own nesting, never
+          // where they are drawn. The inner must sit whole inside its holder, and lie over nothing else the holder
+          // draws: its other elements, and its words (a Range over each text node, words straight in the holder too).
+          const nest = one.el.contains(other.el)
+            ? { outer: one, inner: other }
+            : other.el.contains(one.el)
+              ? { outer: other, inner: one }
+              : null;
+          if (nest) {
+            const { outer, inner } = nest;
+            const o = outer.r;
+            const n = inner.r;
+            if (
+              n.left < o.left - 0.5 ||
+              n.top < o.top - 0.5 ||
+              n.right > o.right + 0.5 ||
+              n.bottom > o.bottom + 0.5
+            )
+              out.push(`${name(inner.el)} sticks out of ${name(outer.el)}`);
+            const walk = document.createTreeWalker(outer.el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              // The inner itself, what it holds, and what holds it inside the holder are it, not beside it.
+              if (node.contains(inner.el) || inner.el.contains(node)) continue;
+              const words = (node.textContent ?? '').trim();
+              let drawn: DOMRect[] = [];
+              if (node instanceof Element) drawn = [node.getBoundingClientRect()];
+              else if (words !== '') {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                drawn = [...range.getClientRects()];
+              }
+              for (const c of drawn)
+                if (
+                  Math.min(n.right, c.right) - Math.max(n.left, c.left) > 1 &&
+                  Math.min(n.bottom, c.bottom) - Math.max(n.top, c.top) > 1
+                )
+                  out.push(
+                    `${name(inner.el)} overlaps ${node instanceof Element ? name(node) : `“${words.slice(0, 40)}”`} in ${name(outer.el)}`,
+                  );
+            }
+            continue;
+          }
           const overlap =
             Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
             Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
@@ -322,13 +369,14 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await library.focus();
   // The focus ring shows where the keyboard is.
   await expect(library).toBeFocused();
+  // From Direction A's first widths at 1600 (alpha.28 UI P3 and P3b): the playlists 316, the live column 420.
   await win.keyboard.press('Shift+ArrowRight');
-  await expect(library).toHaveAttribute('aria-valuenow', '364');
+  await expect(library).toHaveAttribute('aria-valuenow', '380');
   await live.focus();
   await win.keyboard.press('ArrowLeft');
-  await expect(live).toHaveAttribute('aria-valuenow', '396');
+  await expect(live).toHaveAttribute('aria-valuenow', '436');
   const leftWidth = await win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width);
-  expect(leftWidth).toBe(364);
+  expect(leftWidth).toBe(380);
   // A button shows a visible focus ring.
   await win.getByRole('button', { name: 'Screens', exact: true }).focus();
   await win.keyboard.press('Shift+Tab');
@@ -347,11 +395,11 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await expectSlideRows(win2, 'the slides after a restart');
   await expect(win2.getByRole('separator', { name: 'Resize the playlists' })).toHaveAttribute(
     'aria-valuenow',
-    '364',
+    '380',
   );
   await expect(win2.getByRole('separator', { name: 'Resize the live column' })).toHaveAttribute(
     'aria-valuenow',
-    '396',
+    '436',
   );
   expect(
     await win2.evaluate(async () => (await (globalThis as PageGlobals).drashti.app.getInfo()).name),

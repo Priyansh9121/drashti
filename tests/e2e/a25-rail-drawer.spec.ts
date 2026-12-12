@@ -15,7 +15,8 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 
 // Current-product red: these assertions target the production operator window, never an injected fixture UI.
-test('Pro has eleven real tools beside LIVE with one dock body or a separate native window after every switch', async () => {
+// Ten since Picture in Picture became the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture from right side. only keep on top.").
+test('Pro has ten real tools beside LIVE with one dock body or a separate native window after every switch', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -59,9 +60,9 @@ for (const motion of ['calm', 'lively'] as const)
       // The inert pop/dialog/other-fold nodes are ownership negative controls, not native popup-animation evidence.
       const race = await win.evaluate(() => {
         const header = document.querySelector<HTMLButtonElement>('[data-testid="group-video-inputs-toggle"]');
-        const next = document.querySelector<HTMLButtonElement>(
-          '[data-testid="tool-rail-picture-in-picture"]',
-        );
+        // The tool after Video inputs: QR code since Picture in Picture became the top bar's alone in Pro Mode (the
+        // owner, 11 Dec 2026: "only keep on top"), a panel root as Picture in Picture's was.
+        const next = document.querySelector<HTMLButtonElement>('[data-testid="tool-rail-qr-code"]');
         if (!header || !next) throw new Error('Both production controls are required for the race');
         const unrelated = ['pop', 'dialog', 'fold'].map((kind) => {
           const node = document.createElement('div');
@@ -98,7 +99,7 @@ for (const motion of ['calm', 'lively'] as const)
       expect(race.aliveBeforeNavigation).toBe(true);
       expect(race.ownedRemaining).toBe(0);
       expect(race.unrelatedPreserved).toEqual([true, true, true]);
-      await selectLiveTool(win, 'picture-in-picture');
+      await selectLiveTool(win, 'qr-code');
       for (const id of ['show-next', 'show-back']) {
         const control = win.getByTestId(id);
         await expect(control).toBeInViewport({ ratio: 1 });
@@ -241,21 +242,19 @@ test('actual mode changes hand owned field, Help, Menu and Dialog focus to the i
     await mode('pro', 'chat');
     await expect(win.getByTestId('chat-text-box')).toHaveValue('Placeholder mode draft');
 
-    const timers = await selectLiveTool(win, 'timers');
-    await helpOn(timers);
-    await timers.getByTestId('what-is-this-timers').click();
+    // Timers is on the side again (alpha.28 UI P11, the owner's "Messages and Timers on the side"), so its ? is the
+    // operator window's and a mode change hands its focus to the incoming rail's Timers, as before alpha.27's windows.
+    await helpOn(win);
+    await selectLiveTool(win, 'timers');
+    await win.getByTestId('what-is-this-timers').click();
     await expect(
-      timers.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
+      win.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
     ).toBeFocused();
-    for (const next of ['simple', 'pro'] as const) {
-      expect(
-        await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), next),
-      ).toMatchObject({ ok: true, mode: next });
-      await expect(win.getByTestId('simple-mode')).toHaveCount(next === 'simple' ? 1 : 0);
-      await expect(timers.getByTestId('what-is-this')).toHaveCount(0);
-      await expect(timers.getByTestId('help-toggle')).toBeFocused();
-    }
-    await expect(timers.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
+    await mode('simple', 'timers');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+    await mode('pro', 'timers');
+    await expect(win.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
 
     await selectLiveTool(win, 'audio');
     await win.getByTestId('audio-add').click();
@@ -378,22 +377,41 @@ test('rail keys keep Space as real Next and a running timer survives body switch
       .filter({ hasText: 'Sabha starts in' })
       .getByRole('button', { name: 'Start', exact: true })
       .click();
+    // The running timer's status is in its own button since alpha.28 (ui29 P4c), not a fixed line above the tools: the
+    // grid scrolls in the dock's box to show a later tool, and the mark goes with its button, never moving within it.
     const status = win.getByTestId('tool-status-timers');
     await expect(status).toHaveAttribute('data-tool-status', 'running');
-    const statusBox = await status.boundingBox();
+    const inItsButton = () =>
+      status.evaluate((mark) => {
+        const button = mark.closest('[data-testid="tool-rail-timers"]');
+        if (!button) throw new Error('The timer status mark is in the Timers button');
+        const own = mark.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return {
+          x: own.x - box.x,
+          y: own.y - box.y,
+          width: own.width,
+          height: own.height,
+          inside:
+            own.left >= box.left && own.right <= box.right && own.top >= box.top && own.bottom <= box.bottom,
+        };
+      });
+    const statusBox = await inItsButton();
+    expect(statusBox.inside).toBe(true);
     const running = await state();
     const liveWithTimer = await controls();
     for (const id of ['qr-code', 'midi', 'osc'] as const) {
       await selectLiveTool(win, id);
       await expect(win.getByTestId('timer-row')).toHaveCount(0);
       await expect(status).toHaveAttribute('data-tool-status', 'running');
-      expect(await status.boundingBox()).toEqual(statusBox);
+      expect(await inItsButton()).toEqual(statusBox);
       expect(await controls()).toEqual(liveWithTimer);
       expect(await state()).toEqual(running);
     }
+    // A press on the mark is a press on its button: Timers opens, on the side again (alpha.28 UI P11; alpha.27 opened
+    // it in its own window), its timer still running there.
     await status.click();
-    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'false');
-    await expect(win.getByTestId('timer-row')).toHaveCount(0);
+    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'true');
     await expect(
       timers
         .getByTestId('timer-row')
@@ -407,23 +425,79 @@ test('rail keys keep Space as real Next and a running timer survives body switch
 });
 
 /*
- * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead). Its
- * messages scroll in the rail's drawer, under the status line (and Depth's gaps), not in the room under LIVE. So
- * wherever the drawer would be shorter than the messages, LIVE stops standing and the whole column scrolls
- * (live-stand.ts, wholeNeeds), and the operator's newest message is in sight, as chat-safety.spec.ts checks. The two
- * sizes are short windows where the room under LIVE holds the messages but the drawer does not: CI Windows' unsized
- * 1008 × 681, and 1280 × 690. 1280 × 720 was the second until alpha.27, when LIVE's levels came 6 px closer and the
- * drawer's status line went from 50 px to 24 (the owner's review of 8 Dec, item 1): there the drawer now holds the
- * messages with 3 px to spare, and LIVE stands. 1280 × 690 has 18 px either way (measured on a Mac at b87cc4a79: the
- * room 225 px for the messages' 207, the drawer 18 px short of them). The messages' box is one height, however many
- * messages it holds (ChatSection.tsx), so it is the window's height that decides, not their number. The operator may
- * send five messages at once (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
+ * The case above's buttons, where the system draws a scrollbar that takes room (GA28 rehearsal 2, Windows: the Timers
+ * mark 277 px into its button for 129, every button gone from two a row to one once a taller panel opened). The tools'
+ * box is a container, two a row from 21rem (tool-accordion.ts); it lies in the box the open panel scrolls in, so a
+ * bar taking room as a panel overflows narrowed it, and at 1024 × 645 so did one on LIVE's room above it (live-rest,
+ * as MIDI's and OSC's panels overflow it). Mac draws its bars over the content, so here LIVE's three scrollers draw
+ * theirs as Windows does (11 px, as a25-ui1-depth-targets draws them). Each keeps a bar's room whether it overflows or
+ * not (LiveColumn.tsx, ToolDock.tsx), so every tool opened leaves the tools' box and each button as they were, at
+ * CI's window, and at least one panel overflows.
+ */
+test('a taller panel never moves the tools: with a scrollbar that takes room, their box and buttons stay as they were at CI’s window', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.addStyleTag({
+      content: `
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"]) { scrollbar-width: auto; scrollbar-color: auto; }
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar { width: 11px; }
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-track { background: var(--color-panel); }
+        :is([data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-drawer-scroll"])::-webkit-scrollbar-thumb { background: var(--color-field); }`,
+    });
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await setUpPlaceholderShow(win);
+    const read = () =>
+      win.getByTestId('tool-drawer-scroll').evaluate((scroll) => {
+        const box = scroll.querySelector<HTMLElement>(':scope > div');
+        const buttons = [...scroll.querySelectorAll<HTMLElement>('[data-testid^="tool-rail-"]')];
+        if (!box || buttons.length === 0) throw new Error('The tools are in their box');
+        return {
+          box: box.clientWidth,
+          buttons: buttons.map(
+            (b) => `${b.dataset['testid'] ?? ''} ${String(b.getBoundingClientRect().width)}`,
+          ),
+          overflows: scroll.scrollHeight > scroll.clientHeight,
+        };
+      });
+    const opened: boolean[] = [];
+    await selectLiveTool(win, 'timers');
+    const first = await read();
+    opened.push(first.overflows);
+    for (const id of ['qr-code', 'midi', 'osc'] as const) {
+      await selectLiveTool(win, id);
+      const now = await read();
+      opened.push(now.overflows);
+      expect({ box: now.box, buttons: now.buttons }, `${id} open, as with Timers open`).toEqual({
+        box: first.box,
+        buttons: first.buttons,
+      });
+    }
+    expect(opened, 'a panel overflows the box, so its bar is drawn').toContain(true);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead), measured
+ * again for alpha.28's UI (ui29 P4e): below 700 px tall an open tool panel scrolls in its own room under LIVE, the
+ * column never scrolls and LIVE never moves (the owner's "Compact LIVE block" and the lead's ruling). Until then,
+ * wherever the drawer was shorter than the messages, LIVE stopped standing and the whole column scrolled (live-stand.ts,
+ * wholeNeeds). Now LIVE stands, its picture where it was, the messages are no taller than the drawer (ChatSection.tsx),
+ * so seen whole in it once scrolled to, and the operator's newest message is in sight without scrolling, as
+ * chat-safety.spec.ts checks. The two sizes are short windows: CI Windows' unsized 1008 × 681, and 1280 × 690. Since
+ * alpha.28 (ui29 P4c, the owner's design) each tool's status is in its own button, so nothing stands over the messages
+ * in the room but its own edges (checked here too). The messages' box is one height, however many messages it holds,
+ * so it is the window's height that decides, not their number. The operator may send five messages at once
+ * (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
  */
 for (const size of [
   { width: 1008, height: 681 },
   { width: 1280, height: 690 },
 ] as const)
-  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: the whole column scrolls, the newest own message in sight`, async () => {
+  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: LIVE stands still, the messages seen whole in the drawer, the newest own message in sight`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -432,6 +506,8 @@ for (const size of [
       await expect(win.getByTestId('simple-mode')).toHaveCount(0);
       const live = win.getByRole('complementary', { name: 'Live', exact: true });
       await expect(live, 'nothing chosen yet: LIVE stands').toHaveAttribute('data-still', 'true');
+      const picture = win.getByTestId('live-preview');
+      const before = await picture.boundingBox();
       const section = await openChatSection(win);
       for (let i = 1; i <= 5; i++)
         await operatorSays(
@@ -439,11 +515,32 @@ for (const size of [
           `Placeholder rail drawer message ${String(i)}, with words enough to wrap onto more lines in the drawer`,
         );
       await expect(section.getByTestId('chat-message')).toHaveCount(5);
-      await expect(live, 'the drawer is shorter than the messages: LIVE does not stand').toHaveAttribute(
+      await expect(live, 'the panel scrolls in its own room: LIVE stands').toHaveAttribute(
         'data-still',
-        'false',
+        'true',
       );
-      await expect(bubble(section, 'Placeholder rail drawer message 5')).toBeInViewport();
+      // No status line over the messages: each tool's status is in its own button (P4c).
+      await expect(win.getByTestId('tool-dock-status')).toHaveCount(0);
+      const newest = bubble(section, 'Placeholder rail drawer message 5');
+      await expect(newest).toBeInViewport();
+      expect(await picture.boundingBox(), 'LIVE never moves').toEqual(before);
+      // The messages, scrolled to in the drawer: whole inside it, the newest still in sight.
+      const messages = section.getByTestId('chat-messages-box');
+      await messages.scrollIntoViewIfNeeded();
+      const cut = await messages.evaluate((el) => {
+        const drawer = el.closest('[data-testid="tool-drawer-scroll"]');
+        if (!drawer) return null;
+        const r = el.getBoundingClientRect();
+        const d = drawer.getBoundingClientRect();
+        return {
+          above: Math.max(0, Math.round(d.top - r.top)),
+          below: Math.max(0, Math.round(r.bottom - d.bottom)),
+        };
+      });
+      expect(cut, 'the messages are seen whole in the drawer').toEqual({ above: 0, below: 0 });
+      await expect(newest).toBeInViewport();
+      await expect(live).toHaveAttribute('data-still', 'true');
+      expect(await picture.boundingBox(), 'LIVE never moves').toEqual(before);
     } finally {
       await app.close();
     }

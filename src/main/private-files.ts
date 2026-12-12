@@ -37,6 +37,10 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['a node’s last picture', ['node-show.json']],
   ['the stream keys', ['stream-keys.json']],
   ['the wireless camera certificate', ['camera-tls.json']],
+  // The secure address for Remote and Stage phones (alpha.28, network/phone-tls.ts): its server certificate's key, and
+  // its authority's key (sealed by the system's secure storage, as stream keys are).
+  ['the secure phone address’s certificate', ['phone-tls', 'certificate.json']],
+  ['the secure phone address’s authority', ['phone-tls', 'authority-key.json']],
   ['events out’s addresses', ['events-out.json']],
   ['YouTube’s sign-in', ['youtube-sign-in.json']],
   ['automatic error reports', ['automatic-error-reports', 'state.json']],

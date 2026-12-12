@@ -17,12 +17,11 @@ import {
 } from './helpers';
 import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { sizeToolWindow } from './tool-window';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
 import {
   EXPECTED_LIVE_TOOLS,
-  opensToolWindow,
+  SIMPLE_ONLY_LIVE_TOOLS,
   selectLiveTool,
   visitEachLiveTool,
   mountLegacyLiveTools,
@@ -72,7 +71,13 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'phones',
     'statusbar',
   ] as const;
-  const expectedTopics = [...globalTopics, ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help)].sort();
+  // Picture in Picture's topic is its window's since the owner's "only keep on top" (11 Dec 2026): still one of the
+  // union, visited there below.
+  const expectedTopics = [
+    ...globalTopics,
+    ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help),
+    ...SIMPLE_ONLY_LIVE_TOOLS.map((tool) => tool.help),
+  ].sort();
   // Stream's and Phones' ? are in their panels' headers since alpha.27 (ui-top11, the lead's call A), not the window's.
   const inPanels = ['stream', 'phones'] as const;
   const inWindow = globalTopics.filter((id) => !(inPanels as readonly string[]).includes(id));
@@ -83,8 +88,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'the complete original Help topic union',
   ).toEqual(expectedTopics);
   const coveredTopics = new Set<string>();
-  await visitEachLiveTool(win, async (tool, toolPage) => {
-    if (toolPage !== win) await helpOn(toolPage);
+  await visitEachLiveTool(win, async (tool) => {
     await openLibrary(win);
     for (const state of ['library', 'flow'] as const) {
       if (state === 'flow') {
@@ -97,9 +101,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
         .locator('[data-what-is-this]')
         .evaluateAll((asks) => asks.map((ask) => ask.getAttribute('data-testid') ?? '').sort());
       expect(identities, `${tool.name}, ${state} open: exact Help identity set`).toEqual(
-        [...topics, ...(opensToolWindow(tool.id) ? [] : [tool.help])]
-          .map((id) => `what-is-this-${id}`)
-          .sort(),
+        [...topics, tool.help].map((id) => `what-is-this-${id}`).sort(),
       );
       expect(await win.getByTestId(`what-is-this-${absent}`).count(), `${state}: other space absent`).toBe(0);
       for (const id of topics) {
@@ -110,15 +112,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
         await expect(
           win.getByTestId(`what-is-this-${root.help}`),
           `${tool.name}: only its own root Help is present`,
-        ).toHaveCount(root.id === tool.id && toolPage === win ? 1 : 0);
-      if (toolPage !== win) {
-        expect(
-          await toolPage
-            .locator('[data-what-is-this]')
-            .evaluateAll((all) => all.map((node) => node.getAttribute('data-testid')).sort()),
-        ).toEqual([`what-is-this-${tool.help}`]);
-        await expect(toolPage.getByTestId(`what-is-this-${tool.help}`)).toBeVisible();
-      }
+        ).toHaveCount(root.id === tool.id ? 1 : 0);
       coveredTopics.add(tool.help);
       if (state === 'flow') {
         await win.getByTestId('sabha-flow-close').click();
@@ -138,6 +132,39 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     await dialog.getByRole('button', { name: close }).click();
     await expect(dialog).toHaveCount(0);
   }
+  // Picture in Picture's ? was on Pro Mode's panel heading. Since the owner's "only keep on top" (11 Dec 2026) Pro Mode
+  // has no such panel: its window, from the top bar, is its panel, and its ? is in the window's own header (as Stream's
+  // and Phones' are in their panels'), drawn with Help on; none in the main window. It opens the topic's words, Got it
+  // on the keyboard, and Got it gives the keyboard back to the ?.
+  const opening = app.waitForEvent('window');
+  await win.getByTestId('open-pip').click();
+  const pip = await opening;
+  await pip.waitForURL(/pip\.html/u);
+  for (const tool of SIMPLE_ONLY_LIVE_TOOLS) {
+    const pipAsk = pip.getByTestId(`what-is-this-${tool.help}`);
+    await expect(pipAsk, `${tool.name}: its ? in its window's header`).toHaveCount(1);
+    await expect(pipAsk).toBeVisible();
+    await expect(pipAsk).toHaveAccessibleName(`What is this? ${PANEL_HELP[tool.help].title}`);
+    expect(
+      await win.getByTestId(`what-is-this-${tool.help}`).count(),
+      `${tool.name}: none in the main window`,
+    ).toBe(0);
+    await pipAsk.click();
+    const pipCard = pip.getByTestId('what-is-this');
+    await expect(pipCard).toContainText(PANEL_HELP[tool.help].text);
+    await expect(pipCard.getByRole('button', { name: 'Got it' })).toBeFocused();
+    await expect(pipAsk).toHaveAttribute('aria-expanded', 'true');
+    await pip.keyboard.press('Enter');
+    await expect(pipCard).toHaveCount(0);
+    await expect(pipAsk).toBeFocused();
+    coveredTopics.add(tool.help);
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('/pip.html'))
+      ?.close();
+  });
+  await expect.poll(() => app.windows().filter((page) => page.url().includes('/pip.html')).length).toBe(0);
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
     expectedTopics,
   );
@@ -344,8 +371,7 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     await setUpPlaceholderShow(win);
     await networkOn(win);
     await showRunning(win);
-    const toolPage = await selectLiveTool(win, tool.id);
-    if (toolPage !== win) await helpOn(toolPage);
+    await selectLiveTool(win, tool.id);
     const set = await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.quickBar.set([
         { kind: 'message', templateId: 'placeholder-message-1', label: 'Placeholder hello' },
@@ -354,42 +380,6 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     expect(set.ok).toBe(true);
     await expect(win.getByTestId('quick-bar').getByRole('button')).toHaveCount(1);
     const card = win.getByTestId('what-is-this');
-    if (opensToolWindow(tool.id)) {
-      const nativeCard = toolPage.getByTestId('what-is-this');
-      const nativeAsk = toolPage.getByTestId(`what-is-this-${tool.help}`);
-      const nativeGeometry = () =>
-        toolPage.getByRole('main').evaluate((root) =>
-          [...root.querySelectorAll('h2, h3, button, input, select')]
-            .filter(
-              (node) => node.getClientRects().length > 0 && !node.closest('[data-testid="what-is-this"]'),
-            )
-            .map((node) => {
-              const box = node.getBoundingClientRect();
-              return [box.x, box.y, box.width, box.height];
-            }),
-        );
-      for (const size of [{ width: 400, height: 360 }, CI_WINDOW, { width: 1410, height: 900 }]) {
-        await sizeToolWindow(app, tool.id, size);
-        const before = await nativeGeometry();
-        expect(before.length).toBeGreaterThan(1);
-        const operatorBefore = await steadyLayout(win);
-        await nativeAsk.click();
-        await expect(nativeCard).toContainText(PANEL_HELP[tool.help].text);
-        await expect(nativeCard.getByRole('button', { name: 'Got it', exact: true })).toBeFocused();
-        expect(await nativeGeometry()).toEqual(before);
-        await holdStill(
-          async () => JSON.stringify(await nativeGeometry()) === JSON.stringify(before),
-          300,
-          'native tool Help never moves its controls',
-        );
-        expect(await cardFaults(toolPage)).toEqual([]);
-        expect(await layout(win)).toEqual(operatorBefore);
-        await expect(nativeAsk).toHaveAccessibleDescription('');
-        await toolPage.keyboard.press('Escape');
-        await expect(nativeCard).toHaveCount(0);
-        await expect(nativeAsk).toBeFocused();
-      }
-    }
     for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
       const at = `${String(size.width)} × ${String(size.height)}`;
       await win.setViewportSize(size);
@@ -406,7 +396,7 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         'controls',
         'nextback',
         'live',
-        ...(opensToolWindow(tool.id) ? [] : [tool.help]),
+        tool.help,
         // Stream's and Phones' in their panels since alpha.27 (ui-top11, call A); the status bar's from 1280 px.
         ...(size.width >= 1280 ? ['statusbar'] : []),
       ]
@@ -472,12 +462,11 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       );
       expect(closedIds, `${at}: exact closed identities restored`).toEqual(expected);
     }
-    // An inline tool loses its owned Help portal as its root goes. A separate native window keeps its own Help
-    // until its user closes it; the operator's dialog still returns focus through its normal modal boundary.
-    const ownAsk = toolPage.getByTestId(`what-is-this-${tool.help}`);
-    const ownCard = toolPage.getByTestId('what-is-this');
+    // An inline tool loses its owned Help portal as its root goes; the operator's dialog still returns focus through
+    // its normal modal boundary.
+    const ownAsk = win.getByTestId(`what-is-this-${tool.help}`);
+    const ownCard = win.getByTestId('what-is-this');
     const trigger = win.getByTestId(`tool-rail-${tool.id}`);
-    if (opensToolWindow(tool.id)) await trigger.focus();
     await ownAsk.click();
     await expect(ownCard.getByRole('button', { name: 'Got it' })).toBeFocused();
     // Another tool whose Tools item opens a dialog (Picture in Picture's opens its panel since alpha.27, pipux10).
@@ -485,19 +474,12 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     // The Tools menu's own item (menu.ts: tools-<tool>); a bare tool name names no item, and nothing opens.
     await chooseMenuItem(app, `tools-${other}`);
     await expect(card).toHaveCount(0);
-    await expect(ownAsk).toHaveCount(opensToolWindow(tool.id) ? 1 : 0);
-    if (opensToolWindow(tool.id)) await expect(ownCard).toBeVisible();
+    await expect(ownAsk).toHaveCount(0);
     const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'midi-dialog');
     await expect(dialog).toBeVisible();
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
-    if (opensToolWindow(tool.id)) {
-      await expect(ownCard, 'the operator dialog leaves the independent tool Help intact').toBeVisible();
-      await toolPage.keyboard.press('Escape');
-      await expect(ownCard).toHaveCount(0);
-      await expect(ownAsk).toBeFocused();
-    }
     await selectLiveTool(win, tool.id);
     await expect(ownCard, 'reopening a stable root never resurrects its old card').toHaveCount(0);
     await expect(ownAsk).toHaveAttribute('aria-expanded', 'false');
@@ -793,19 +775,25 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(card).toContainText(PANEL_HELP.midi.text);
     await expect(midi).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-    // While LIVE stands the tool drawer is a Tab stop of its own between the rail and the open tool (ToolDock,
-    // alpha.27's a-drawerfocus); its own tabindex says whether it is one here.
+    // While LIVE stands the tool drawer is a Tab stop of its own (ToolDock, alpha.27's a-drawerfocus); its own tabindex
+    // says whether it is one here. Since alpha.28's labelled tools (ui29 P4) it is the one box the tools and the open
+    // tool scroll in, so its stop comes before the tools, not between them and the open tool.
     const drawer = win.getByTestId('tool-drawer-scroll');
     const drawerStop = async () => ((await drawer.getAttribute('tabindex')) === '0' ? [drawer] : []);
     for (const target of [
       card.getByRole('button', { name: 'Open the manual' }),
       midi,
       win.getByTestId('group-midi-toggle'),
-      ...(await drawerStop()),
       win.getByTestId('tool-rail-midi'),
+      ...(await drawerStop()),
     ]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
+    }
+    // Back from the drawer's own stop to the tools.
+    for (const _stop of await drawerStop()) {
+      await win.keyboard.press('Tab');
+      await expect(win.getByTestId('tool-rail-midi')).toBeFocused();
     }
     await win.keyboard.press('ArrowDown');
     const oscRail = win.getByTestId('tool-rail-osc');
@@ -817,10 +805,6 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(midi).toHaveCount(0);
     const oscToggle = win.getByTestId('group-osc-toggle');
     const osc = win.getByTestId('what-is-this-osc');
-    for (const stop of await drawerStop()) {
-      await win.keyboard.press('Tab');
-      await expect(stop).toBeFocused();
-    }
     await win.keyboard.press('Tab');
     await expect(oscToggle).toBeFocused();
     await win.keyboard.press('Tab');
@@ -831,7 +815,7 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(osc).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
     const backward = [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle];
-    for (const target of [...backward, ...(await drawerStop()), oscRail]) {
+    for (const target of [...backward, oscRail, ...(await drawerStop())]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
       // The drawer is a box round the tool, not an action: the card may stand over its middle.

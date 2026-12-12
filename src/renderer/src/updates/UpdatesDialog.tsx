@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { UpdateView } from '../../../shared/updates';
 import { formatBytes } from '../../../shared/format';
+import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -78,7 +79,7 @@ export function UpdatesDialog() {
           {view.phase === 'up-to-date' && 'It is the newest.'}
         </p>
         {offer && view.phase !== 'up-to-date' && (
-          <div className="space-y-2 rounded-lg border border-line p-3" data-testid="updates-offer">
+          <div {...insetCard('space-y-2')} data-testid="updates-offer">
             <p className="flex items-center gap-2">
               <Badge tone="info">New</Badge>
               <span>

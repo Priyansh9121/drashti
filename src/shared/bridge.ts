@@ -1,6 +1,7 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
+import type { ToolWindowKind } from './tool-windows';
 
 import type {
   ClipExportRequest,
@@ -28,7 +29,7 @@ import type { SimpleFeature, SimpleFeatureResult } from './simple-features';
 import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source';
 import type { PdfCopyFinished, PdfCopyJob, PdfCopyResult, PdfPrintPage } from './pdf-copy';
 import type { QuickBarResult, QuickPin } from './quick-bar';
-import type { AppearanceView, InterfaceMotion, OwnAppearance } from './appearance/appearances';
+import type { AppearanceView, InterfaceMotion, Layout, OwnAppearance } from './appearance/appearances';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -188,6 +189,7 @@ import type {
 import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-switches';
 import type { PendingScreens } from './keep-screens';
 import type { PipSettingsResult } from './pip';
+import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type { PipPlace } from './engine/state';
 import type { SavePictureResult, SaveStillResult } from './media';
 import type { MediaDetailsResult } from './media-details';
@@ -212,6 +214,7 @@ import type {
   TemplateRequest,
   TimerCue,
 } from './playlists';
+import type { TodayFacts } from './today';
 import type { RepeatSettings } from './repeat';
 import type {
   KeyframeResult,
@@ -325,6 +328,8 @@ export interface DrashtiBridge {
     onHelpChosen(listener: (on: boolean) => void): () => void;
     /** Help › Report a Problem… was chosen (x49), in either mode. */
     onShowReport(listener: () => void): () => void;
+    /** Help › About Drashti was chosen (alpha.28, ui29 P13), in either mode. */
+    onShowAbout(listener: () => void): () => void;
     /** An item of the Tools menu was chosen (Session 60, x36; Pro Mode): which. */
     onShowTool(listener: (tool: ToolsMenuItem) => void): () => void;
     /**
@@ -431,12 +436,16 @@ export interface DrashtiBridge {
   opening: {
     /** What to play as the window opens, or null (main decides, once). */
     atStart(): Promise<OpeningPlan | null>;
+    /** The pack's kept sound's bytes, by its sha256, for Web Audio (alpha.28); null: not the one kept. */
+    sound(sha256: string): Promise<Uint8Array | null>;
     /** It ended; with the window's figures for it, for the log (Session 58). */
     ended(how: OpeningEnd, figures?: OpeningFigures): Promise<null>;
     /** A key ended it (main kept that key from the show). */
     onEnd(listener: () => void): () => void;
     /** Every hall screen has drawn its first frame. */
     onScreens(listener: () => void): () => void;
+    /** The operator window, covered from its start (a Mac, one display), is on screen (alpha.28, a-openshown). */
+    onShown(listener: () => void): () => void;
     view(): Promise<OpeningView>;
     setOn(on: boolean): Promise<OpeningResult>;
     setChoice(choice: OpeningChoice): Promise<OpeningResult>;
@@ -755,6 +764,8 @@ export interface DrashtiBridge {
     items(playlistId: string): Promise<PlaylistItemInfo[]>;
     /** Presentations' first slides, for the open playlist's cards (Session 26a). */
     firstSlides(presentationIds: string[]): Promise<Record<string, RenderSlide | null>>;
+    /** Today (alpha.28 UI pass, P8): where the operator left off, and the recent playlists. Read only. */
+    today(): Promise<TodayFacts>;
     /**
      * The operator opened it: it counts as this week's for output nodes (Session 14); null, Pro Mode's window closed it
      * (Session 55, Part 18: Simple Mode then takes a new playlist).
@@ -845,6 +856,8 @@ export interface DrashtiBridge {
     remove(id: string): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Interface motion: Calm, Lively or Off (Session 40). */
     setMotion(motion: InterfaceMotion): Promise<{ ok: true } | { ok: false; message: string }>;
+    /** The Layout: Saral, Ek or Rekha (alpha.28 UI pass). */
+    setLayout(layout: Layout): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Moving: On or Off (Session 60). */
     setMoving(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Star or unstar an appearance (Session 60). */
@@ -856,12 +869,16 @@ export interface DrashtiBridge {
   };
   /** Message templates ("Car {plate} please move"). Showing one goes through the engine. */
   tools: {
-    pinMessage(templateId: string, on: boolean): Promise<QuickBarResult>;
-    calendar(): Promise<boolean>;
     onCalendar(listener: () => void): () => void;
-    open(kind: 'messages' | 'timers'): Promise<{ ok: true } | { ok: false; message: string }>;
+    /** A message changed in its own small window (alpha.28, P11), as it was before: the operator window's Undo. */
+    onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
+    /**
+     * Open a tool's window, or bring it forward: Picture in Picture's (edit null), or a small window to write a new
+     * message or timer in (edit null) or to change the one with this id.
+     */
+    open(kind: ToolWindowKind, edit: string | null): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
-    /** Close the Messages and Timers windows at once (the operator window, as the practice show begins). */
+    /** Close the tool windows at once, Picture in Picture's too (the operator window, as the practice show begins). */
     close(): Promise<null>;
   };
   messages: {
@@ -1078,6 +1095,8 @@ export interface DrashtiBridge {
     removeKey(id: string, place?: string): Promise<StreamProfilesResult>;
     goLive(confirm: { confirmed: true }): Promise<StreamResult>;
     end(confirm: { confirmed: true }): Promise<StreamResult>;
+    /** While End lets the places take the stream's last seconds: stop waiting, and end it now (the owner, 10 Dec 2026). */
+    stopWaiting(): Promise<StreamResult>;
     startRecording(): Promise<StreamResult>;
     startSoundRecording(): Promise<StreamResult>;
     stopRecording(): Promise<StreamResult>;
@@ -1149,6 +1168,19 @@ export interface DrashtiBridge {
   pip: {
     place(): Promise<PipPlace>;
     savePlace(place: PipPlace): Promise<PipSettingsResult>;
+    /** Its layouts (alpha.28, P10): the operator's own and the one chosen for the next box. */
+    layouts(): Promise<PipLayoutsState>;
+    /** Save one of his own (an id not among his: a new one, under a new id). Pro Mode. */
+    saveLayout(layout: PipLayout): Promise<PipLayoutsResult>;
+    /** Delete one of his own (never a built-in). Pro Mode. */
+    removeLayout(layoutId: string): Promise<PipLayoutsResult>;
+    /** The layout for the next box; the box up goes into it too. Pro Mode. */
+    chooseLayout(layoutId: string): Promise<PipLayoutsResult>;
+    /** Edit layouts…: the operator window opens the editor, at this layout or the chosen one. */
+    openLayoutEditor(layoutId: string | null): Promise<null>;
+    onLayoutsChanged(listener: (state: PipLayoutsState) => void): () => void;
+    /** The operator window: open the layout editor (asked by Edit layouts… in any window). */
+    onEditLayouts(listener: (ask: { layoutId: string | null }) => void): () => void;
   };
   /** The window for Zoom (Session 48). */
   zoom: {
@@ -1364,6 +1396,11 @@ export interface DrashtiBridge {
     watchLive(on: boolean): Promise<null>;
     /** Live's still, about once a second while it is watched (null: nothing on this computer to take it from). */
     onLive(listener: (live: StudioLiveMessage) => void): () => void;
+    /**
+     * A logo (alpha.28): a picture chosen in the system's open dialog, added to the library. Its media id; null when
+     * none was chosen.
+     */
+    pickLogo(): Promise<SlidePictureResult>;
   };
   /** OSC: explicitly allowed local UDP senders, independent of Phones. */
   osc: {
