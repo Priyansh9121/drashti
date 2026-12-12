@@ -8,11 +8,11 @@ import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW } from './tool-accordion';
  * always show them does, and two of them stand beside the tools' box at the live column's default (380 px): the live
  * column's kept gutter and the box's own while it scrolls (a short window, LIVE standing). Measured on this Mac at
  * 1280 × 720 (a28-fix-tools-row): the box is 356 px with overlay scrollbars, 334 with 11 px ones (CI's Mac VM) and 326
- * with 15 px ones, against two a row's 336 (21rem). Each button still keeps the 154 px every name needs beside its
+ * with 15 px ones, against two a row's 336 (21rem); 17 px ones (Windows' widest) leave it 322. Each button still keeps the 154 px every name needs beside its
  * status mark (ToolRail.tsx: the icon and padding 36, Picture in Picture's name 98, the mark 20): the grid's insets give
  * way first, and the drawer, across the grid's whole width, undoes the same insets.
  */
-const BOX_CLASSIC_15 = 326;
+const BOX_CLASSIC_17 = 322;
 const BUTTON = 154;
 const GAP = 4; // gap-1
 
@@ -43,10 +43,10 @@ function inset(width: number, list: readonly string[], prop: 'px' | '-mx'): numb
 }
 
 describe('the tools keep two a row where scrollbars take room (rehearsal 2, a28-ui-tools :20 and :343)', () => {
-  it('two a row down to a tools box of 326 px: 1280 × 720 with two classic 15 px scrollbars beside it', () => {
+  it('two a row down to a tools box of 322 px: 1280 × 720 with two classic 17 px scrollbars beside it', () => {
     const below = oneARowBelow(TOOL_GRID);
     expect(below).toHaveLength(1);
-    expect(below[0]).toBeLessThanOrEqual(BOX_CLASSIC_15);
+    expect(below[0]).toBeLessThanOrEqual(BOX_CLASSIC_17);
   });
 
   it('the toolbar’s rows and the open panel’s row change at that same width', () => {
