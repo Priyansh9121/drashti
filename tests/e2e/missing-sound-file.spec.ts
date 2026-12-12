@@ -131,10 +131,19 @@ async function expectInWindow(
               `${id} (${at(r)}) is not inside the window (${String(innerWidth)} × ${String(innerHeight)})`,
             );
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          if (!hit || (hit !== el && !el.contains(hit)))
+          if (!hit || (hit !== el && !el.contains(hit))) {
+            // Where Up next's line and LIVE's two lines lie, and where what covers it starts: CI's window draws them
+            // as this computer may not, and its failure said only "under", not which line grew (a28-fix-sound292).
+            const over = hit?.closest('[data-testid]');
+            const lies = ['next-line', 'live-file-missing', 'live-sound-missing'].map((other) => {
+              const o = document.querySelector(`[data-testid="${other}"]`);
+              return o ? `${other} ${at(o.getBoundingClientRect())}` : `no ${other}`;
+            });
+            const top = over ? `, its top ${String(Math.round(over.getBoundingClientRect().top))}` : '';
             out.push(
-              `${id} is under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? hit?.tagName.toLowerCase() ?? 'nothing'}`,
+              `${id} is under ${over?.getAttribute('data-testid') ?? hit?.tagName.toLowerCase() ?? 'nothing'}${top} (${lies.join('; ')})`,
             );
+          }
           if (a && r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom)
             out.push(`${clearOf ?? ''} (${at(a)}) overlaps ${id} (${at(r)})`);
         }
