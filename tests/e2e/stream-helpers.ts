@@ -28,6 +28,19 @@ export function testFfmpeg(): string | null {
  */
 export const TEST_PORTS = { from: 10_000, to: 19_999 } as const;
 
+/**
+ * The ports the phones' browsers refuse to open, whatever listens there. Playwright's WebKit (26.6) refuses these 82,
+ * its Chromium (153) all but 4190 and 6679 (Chromium's net/base/port_util.cc), and neither any other up to 20000 (a
+ * probe through x.invalid, 13 Dec 2026). A phone page on one never loads: GA28's Black ×3, phone-files :214's page.goto failed with
+ * net::ERR_UNSAFE_PORT at 127.0.0.1:10080, a port freePort had chosen.
+ */
+export const BROWSERS_REFUSE: ReadonlySet<number> = new Set([
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104,
+  109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515,
+  526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049,
+  3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
+]);
+
 /** Ports freePort has given in this process: never given again. */
 const given = new Set<number>();
 
@@ -64,7 +77,8 @@ function letGo(servers: Server[]): Promise<void> {
  * given again in that moment to any program, and the server would not start: a28-prefinal-run's shastra :434, "The
  * phone server did not start (EADDRINUSE)" on 59289 with four lanes running. So the ports come from TEST_PORTS, which
  * a system never gives by itself, and none is given twice in a run's process. One held already, or kept back by the
- * system (Windows' excluded ranges), is passed over; 100 tries end it, saying the last passed over. `random` says
+ * system (Windows' excluded ranges), is passed over, as is one the phones' browsers refuse to open (BROWSERS_REFUSE);
+ * 100 tries end it, saying the last passed over. `random` says
  * where to look each try (a test gives its own, to look at a port it names).
  */
 export async function freePort(span = 1, random: () => number = Math.random): Promise<number> {
@@ -72,7 +86,7 @@ export async function freePort(span = 1, random: () => number = Math.random): Pr
   for (let n = 0; n < 100; n++) {
     const first = TEST_PORTS.from + Math.floor(random() * (TEST_PORTS.to - span + 2 - TEST_PORTS.from));
     const ports = Array.from({ length: span }, (_, i) => first + i);
-    if (ports.some((port) => given.has(port))) continue;
+    if (ports.some((port) => given.has(port) || BROWSERS_REFUSE.has(port))) continue;
     const held: Server[] = [];
     try {
       for (const port of ports) {

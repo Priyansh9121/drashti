@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:net';
 import { NETWORK_ENV } from './devices';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { freePort, TEST_PORTS } from './stream-helpers';
+import { BROWSERS_REFUSE, freePort, TEST_PORTS } from './stream-helpers';
 
 /*
  * freePort's ports (a28-fix-freeport, 12 Dec 2026). A test chooses a port with freePort, lets it go, and Drashti (or a
@@ -132,5 +132,20 @@ test('freePort never gives a port the phones’ browsers refuse to open, 10080 a
     const first = await freePort(2, pair.random);
     expect([first, first + 1], `freePort(2) looking first at ${String(at)}`).not.toContain(10_080);
     expect(pair.looks(), `it looked at ${String(at)} first, then on`).toBeGreaterThan(1);
+  }
+});
+
+test('freePort passes over every port the phones’ browsers refuse that its ports reach, and the one before each', async () => {
+  const reached = [...BROWSERS_REFUSE].filter((port) => port >= TEST_PORTS.from && port <= TEST_PORTS.to);
+  expect(reached, 'the browsers refuse 10080, one of freePort’s ports').toContain(10_080);
+  for (const refused of reached) {
+    expect(
+      await freePort(1, lookingFirstAt(1, refused).random),
+      `freePort(1) at ${String(refused)}`,
+    ).not.toBe(refused);
+    for (const at of [refused - 1, refused]) {
+      const first = await freePort(2, lookingFirstAt(2, at).random);
+      expect([first, first + 1], `freePort(2) at ${String(at)}`).not.toContain(refused);
+    }
   }
 });
