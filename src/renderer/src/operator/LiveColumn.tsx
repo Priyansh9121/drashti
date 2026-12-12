@@ -108,7 +108,10 @@ export function remainderGive(room: number): number {
  * video's card, LIVE's lines, resume offers and marker jumps follow the levels there, and each takes no room at rest.
  * While anything has, what the block gives stays as it was (P4, 13 Dec; choose): as nothing moves while live content
  * changes, neither its coming and going nor a notice then changes it, and it is judged again once nothing is under the
- * levels. Until then a video's bar and LIVE's rows coming could leave the rest just short and the block gave its empty
+ * levels, or on the room as it is when the operator changes it: the window's size, a tool opened or closed, or a line of
+ * their own coming there alone (`data-live-own`, Picture in Picture's: a box put up with nothing that plays under the
+ * levels, ownAlone; P4, 13 Dec: held, a box up at 1280 × 740 left LIVE 6 px short and not standing, pip-panel's box-up
+ * tests; with a video's bar there it stays held, video-cue-still's never-move test). Until then a video's bar and LIVE's rows coming could leave the rest just short and the block gave its empty
  * spacing, all of it over the levels, which went up 20 px (rehearsal 2, video-cue-still's never-move test); judging it
  * on the block without them instead (2769a25be) made a long notice stack give it under a cued video's card, Go 22 px up
  * (a25-ui3-followups' stacked notices). Nothing where the levels are not in the block or are its last (below 700 px,
@@ -120,6 +123,26 @@ function comingHeight(block: HTMLElement): number {
   while (part && part.parentElement !== block) part = part.parentElement;
   if (!part) return 0;
   return Math.max(0, block.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom);
+}
+
+/**
+ * Whether the operator's own line (`data-live-own`) is all that has come under the levels in the block: nothing else
+ * there (a video's bar or card, LIVE's other rows, resume offers, marker jumps), each of which takes no room while it is
+ * not (comingHeight).
+ */
+function ownAlone(block: HTMLElement): boolean {
+  const own = block.querySelector('[data-live-own]');
+  let part = block.querySelector('[data-live-give~="levels-bottom"]');
+  while (part && part.parentElement !== block) part = part.parentElement;
+  if (!own || !part) return false;
+  const shown = (box: Element) => box.getBoundingClientRect().height > 0.5;
+  for (let next = part.nextElementSibling; next; next = next.nextElementSibling) {
+    if (next.contains(own)) {
+      for (let node: Element = own; node !== next && node.parentElement; node = node.parentElement)
+        for (const beside of node.parentElement.children) if (beside !== node && shown(beside)) return false;
+    } else if (shown(next)) return false;
+  }
+  return true;
 }
 
 /** The slots in the block (each element's `data-live-give`, in its order). */
@@ -215,15 +238,20 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
   const [wholeFits, setWholeFits] = useState(true);
   const judged = useRef(true);
   const carried = useRef<number | null>(null);
-  // What the block gives now (choose): kept while anything has come under its levels (comingHeight).
+  // What the block gives now (choose): kept while anything has come under its levels (comingHeight), until the column's
+  // size (`judgedAt`, as width × height) changes, or a tool opens or closes or the operator's own line comes alone
+  // (`turned`).
   const given = useRef({ give: false, spacing: 0, under: 0 });
+  const judgedAt = useRef<string | null>(null);
+  const turned = useRef(false);
   const standing = stands && wholeFits;
   useLayoutEffect(() => {
     const c = column.current;
     const s = scroller.current;
     const b = block.current;
     const f = foot.current;
-    if (!c || !s || !b || !f) return;
+    const r = room.current;
+    if (!c || !s || !b || !f || !r) return;
     // The scroller keeps its gutter in both layouts (alpha.25). Standing or scrolling therefore gives the
     // picture and show controls exactly the same width, and the measured block height needs no scrollbar estimate.
     const compact = window.matchMedia(COMPACT_WINDOW);
@@ -236,13 +264,17 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - f.offsetHeight - height;
-      // While anything has come under its levels, what it gives stays as it was (comingHeight); whether it stands is
-      // still judged on the room as it is.
-      if (!compact.matches && comingHeight(b) > 0.5) {
+      // While anything has come under its levels, what it gives stays as it was (comingHeight), unless the window's size
+      // has changed, a tool opened or closed or the operator's own line came alone since; whether it stands is still
+      // judged on the room as it is.
+      const size = `${String(c.clientWidth)} × ${String(c.clientHeight)}`;
+      if (!compact.matches && size === judgedAt.current && !turned.current && comingHeight(b) > 0.5) {
         const was = given.current;
         setStands(was.under > 0 || left + (was.give ? LIVE_GIVE_PX : 0) + was.spacing >= LIVE_REST_MIN_PX);
         return;
       }
+      judgedAt.current = size;
+      turned.current = false;
       const give = givesRoom(left);
       // Its empty spacing: never below 700 px tall, where the block is compact (P4e) and nothing changes, and only
       // where the slots there can give all that is short (else the whole column scrolls, as before).
@@ -279,12 +311,37 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     // A notice coming or going, which may not change the place's own size once it is at its most.
     const told = new MutationObserver(choose);
     told.observe(f, { childList: true, subtree: true });
+    // A tool opened or closed (ToolDock's slots, kept and hidden): the operator's own change, judged afresh.
+    const tools = new MutationObserver((records) => {
+      if (
+        !records.some(
+          (record) => record.target instanceof Element && record.target.hasAttribute('data-tool-slot'),
+        )
+      )
+        return;
+      turned.current = true;
+      choose();
+    });
+    tools.observe(r, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+    // The operator's own line in the block (`data-live-own`) coming there alone: judged afresh, as a tool (ownAlone).
+    let own = b.querySelector('[data-live-own]') !== null;
+    const owned = new MutationObserver(() => {
+      const now = b.querySelector('[data-live-own]') !== null;
+      if (now === own) return;
+      own = now;
+      if (!now || !ownAlone(b)) return;
+      turned.current = true;
+      choose();
+    });
+    owned.observe(b, { childList: true, subtree: true });
     compact.addEventListener('change', choose);
     // The notices' place while this column is up.
     useNoticePlace.setState({ place: f });
     return () => {
       seen.disconnect();
       told.disconnect();
+      tools.disconnect();
+      owned.disconnect();
       compact.removeEventListener('change', choose);
       if (useNoticePlace.getState().place === f) useNoticePlace.setState({ place: null });
     };

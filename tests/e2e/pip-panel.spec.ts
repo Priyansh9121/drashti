@@ -1652,6 +1652,54 @@ test('with a box up (its line in LIVE’s block), LIVE stands over the tallest o
   await app.close();
 });
 
+test('with Chat open at 1280 × 740, a box going up alone (no resize, no tool opened or closed) leaves LIVE standing at once, its block giving the 6 px short, and taken off it still stands', async () => {
+  // The box-up test above judges LIVE once Chat is closed and opened again and the window resized; an operator who puts
+  // a box up from its window does neither (a28-integ-trial and the lead, 13 Dec 2026 ~04:0x). LIVE's block holds what it
+  // gives while anything is under its levels, so live content never moves it (video-cue-still's never-move test, a box
+  // going up there with a video's bar), and judges it afresh as the operator's own line, the box's, comes there alone
+  // (LiveColumn.tsx, comingHeight).
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const live = win.getByTestId('live-column');
+  /** LIVE's verdict once settled (the same twice, 300 ms apart). */
+  const settled = async (where: string): Promise<string | null> => {
+    let was: string | null | undefined;
+    await expect
+      .poll(
+        async () => {
+          const now = await live.getAttribute('data-still');
+          const same = now === was;
+          was = now;
+          return same;
+        },
+        { intervals: [300], message: `${where}: LIVE's verdict settles` },
+      )
+      .toBe(true);
+    return was ?? null;
+  };
+  await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
+  await closeChat(win);
+  await openChat(win);
+  expect(await settled('1280 × 740, Chat open'), '1280 × 740, Chat open: LIVE stands').toBe('true');
+  const pip = windowParts(await openWindow(app, win));
+  await pip.goLive.click();
+  await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
+  await expect(win.getByTestId('live-pip')).toBeVisible();
+  const where = '1280 × 740, Chat open, a box gone up alone';
+  expect(await settled(where), `${where}: LIVE stands, its block giving the 6 px short`).toBe('true');
+  await pip.goOff.click();
+  await expect.poll(() => pipNow(win)).toBeNull();
+  await expect(win.getByTestId('live-pip')).toHaveCount(0);
+  expect(await settled('1280 × 740, the box taken off'), '1280 × 740, the box taken off: LIVE stands').toBe(
+    'true',
+  );
+  await app.close();
+});
+
 test('with a video input chosen (the mandir’s mixer), below 700 px tall its button on the audience is its icon in the levels’ row, its words said and in its tooltip, and LIVE stands at 1024 × 645 and 1008 × 681, Picture in Picture’s window open too', async () => {
   // The chosen input's "… on the audience" was a row of its own in LIVE's block (36 px): at 1024 × 645 it left 113 px
   // under the whole picture, under the 140 LIVE needs, so the whole column scrolled with nothing open. Below 700 px it
