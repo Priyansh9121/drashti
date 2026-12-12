@@ -65,10 +65,14 @@ export function PipLiveStrip() {
   const boxLocked = !useToolHere('picture-in-picture');
   const pro = useMode((s) => s.mode !== 'simple');
   if (!box || practising) return null;
+  // `data-live-own`: in LIVE's block, under its levels, its coming is the operator's own (a box put up), so where it
+  // comes alone what the block gives is judged afresh (LiveColumn.tsx, comingHeight): a box up at 1280 × 740 leaves
+  // LIVE standing at once.
   return (
     <div
       role="status"
       data-testid="live-pip"
+      data-live-own=""
       data-swapped={box.swapped ? 'true' : 'false'}
       className="flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-panel-2 py-1 pr-1 pl-2 text-xs"
     >
