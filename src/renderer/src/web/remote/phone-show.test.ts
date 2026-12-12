@@ -9,6 +9,7 @@ import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlist
 import { phoneControls } from './phone-mode';
 import { PlaylistTabView } from './PlaylistTab';
 import { BackNext, ShowColumn, SlidesView, type SlidesShown } from './RemoteApp';
+import { useRemote } from './remote-store';
 
 /*
  * A paired phone's page by the computer's mode, drawn (alpha.23, QA23-PHONE-1; the owner's words: "no video access in
@@ -416,5 +417,113 @@ describe('the Playlist tab in Pro Mode (QA23-PHONE-1)', () => {
     const html = tab(ITEMS.filter((i) => i.id !== 'i-deck'));
     expect(html).toContain('No PowerPoint or PDF in this playlist: only those go up from a phone.');
     expect(html).not.toContain('Placeholder kirtan');
+  });
+});
+
+describe('the remote in the UI pass (alpha.28, P7; audit 6 P1, P2, P5, P6, P12)', () => {
+  /** Each element of a kind (by its test id), its opening tag. */
+  const tags = (html: string, id: string) =>
+    [...html.matchAll(new RegExp(`<[a-z]+[^>]*data-testid="${id}"[^>]*>`, 'gu'))].map((m) => m[0]);
+  const classOf = (tag: string) => /class="([^"]*)"/u.exec(tag)?.[1] ?? '';
+  const playlistTab = (over: Partial<Parameters<typeof PlaylistTabView>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(PlaylistTabView, {
+        playlists: [PLAYLIST],
+        playlistId: 'one',
+        items: ITEMS,
+        docs: new Map([['deck', PDF]]),
+        folded: [],
+        timerAlone: false,
+        ...over,
+      }),
+    );
+
+  it('a slide’s tile and a playlist’s rows answer a touch at once with a pressed fill, colour only, and a live one keeps its live frame', () => {
+    const slides = renderToStaticMarkup(createElement(SlidesView, slidesOf('deck')));
+    const shown = tags(slides, 'remote-slide');
+    expect(shown).toHaveLength(2);
+    const rows = [...tags(playlistTab(), 'remote-row'), ...tags(playlistTab(), 'remote-item')];
+    expect(rows.length).toBeGreaterThan(1);
+    for (const tag of [...shown, ...rows]) {
+      const c = classOf(tag);
+      expect(c, tag).toMatch(/\benabled:active:bg-\(--d-press\)/u);
+      // A show control: nothing moves, and nothing fades (in the same frame as the finger).
+      expect(c, tag).not.toMatch(/\b(translate|scale|transition|duration)-/u);
+    }
+    // The live tile's red frame stays under the finger; another's edge comes forward.
+    const [live, other] = shown;
+    expect(live).toContain('data-live="true"');
+    expect(classOf(live ?? '')).toContain('border-live');
+    expect(classOf(live ?? '')).not.toMatch(/active:border-/u);
+    expect(classOf(other ?? '')).toMatch(/\benabled:active:border-line-strong\b/u);
+  });
+
+  it('a tab answers a press with a pressed fill and eases back as the finger lifts; the tab shown keeps its fill', () => {
+    const bar = renderToStaticMarkup(
+      createElement(BackNext, { layout: 'phone', controls: phoneControls(null, false) }),
+    );
+    const tabs = [...bar.matchAll(/<button[^>]*role="tab"[^>]*>/gu)].map((m) => m[0]);
+    expect(tabs).toHaveLength(3);
+    for (const tab of tabs) {
+      const c = classOf(tab);
+      expect(c, tab).toMatch(/\bactive:bg-\(--d-press\)/u);
+      expect(c, tab).toMatch(/\bactive:duration-0\b/u);
+      expect(c, tab).not.toMatch(/\b(translate|scale)-/u);
+    }
+    const chosen = tabs.find((t) => t.includes('aria-selected="true"')) ?? '';
+    expect(classOf(chosen)).toMatch(/(^| )bg-panel-3( |$)/u);
+  });
+
+  it('a group with no colour of its own is marked in the look’s strong line, never a fixed grey', () => {
+    const slides = renderToStaticMarkup(createElement(SlidesView, slidesOf('deck')));
+    expect(slides).not.toContain('#4b5563');
+    expect(slides).toContain('background:var(--color-line-strong)');
+  });
+
+  it('with nothing after this, says “Next” once: the Next row says it, the notes do not again', () => {
+    useRemote.setState({ notesOpen: true });
+    const html = show(showing('deck'), null, true);
+    expect(has(html, 'remote-notes')).toBe(true);
+    expect(has(html, 'remote-next-caption')).toBe(true);
+    expect(has(html, 'remote-notes-next')).toBe(false);
+  });
+
+  it('an empty section is a small card of its own with a quiet icon, its words as they were', () => {
+    const none = renderToStaticMarkup(
+      createElement(SlidesView, { ...slidesOf('deck'), viewing: null, doc: null }),
+    );
+    const noDecks = playlistTab({ items: ITEMS.filter((i) => i.id !== 'i-deck') });
+    const noPlaylists = playlistTab({ playlists: [], playlistId: null, items: null });
+    for (const [html, id, said] of [
+      [
+        none,
+        'remote-slides-none',
+        'No PowerPoint or PDF is on the screens: put one up from the playlist first.',
+      ],
+      [noDecks, 'remote-items-none', 'No PowerPoint or PDF in this playlist: only those go up from a phone.'],
+      [
+        noPlaylists,
+        'remote-playlists-none',
+        'There are no playlists yet: they are made in Drashti on the computer.',
+      ],
+    ] as const) {
+      expect(html, id).toMatch(new RegExp(`<div data-empty="true"[^>]*data-testid="${id}"`, 'u'));
+      expect(html, id).toMatch(
+        new RegExp(`data-testid="${id}"[^>]*><span aria-hidden="true" data-empty-tile="true"[^>]*><svg`, 'u'),
+      );
+      expect(html, id).toContain(said);
+    }
+  });
+
+  it('names its sections in sentence case, without the capitals’ wide spacing (audit 6 P12)', () => {
+    useRemote.setState({ notesOpen: true });
+    for (const html of [show(showing('deck'), null, true), playlistTab()]) {
+      const titles = [...html.matchAll(/<h2 [^>]*class="([^"]*)"/gu)].map((m) => m[1] ?? '');
+      expect(titles.length).toBeGreaterThan(0);
+      for (const c of titles) expect(c).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
+    }
+    const next = /<span class="([^"]*)">Next<\/span>/u.exec(show(showing('deck'), null, true))?.[1] ?? '';
+    expect(next).toContain('font-semibold');
+    expect(next).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
   });
 });

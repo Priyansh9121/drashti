@@ -1,8 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import type { ChatMessage } from '../../../../shared/chat';
-import { ChatBannerView, ChatList, ChatNameForm, DeleteOwn, KEPT_WORDS, MIC_HINT } from './ChatView';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ChatMessage, ChatPhoneView } from '../../../../shared/chat';
+import { useChat } from './chat-store';
+import {
+  ChatBannerView,
+  ChatList,
+  ChatNameForm,
+  ChatPanel,
+  DeleteOwn,
+  KEPT_WORDS,
+  MIC_HINT,
+} from './ChatView';
 
 const ME = 'phone-me';
 const AT = Date.UTC(2026, 10, 25, 8, 5);
@@ -45,7 +54,7 @@ describe('the chat list, WhatsApp-style', () => {
   });
 
   it('says plainly when there are no messages yet', () => {
-    expect(list([])).toContain('No messages yet today.');
+    expect(list([])).toContain('>No messages yet today<');
   });
 });
 
@@ -179,5 +188,77 @@ describe('the chat log on the computer, said plainly on the phone (alpha.27, sec
     expect(html).toContain(KEPT_WORDS.deleteAsk);
     expect(html).toContain('It goes from every screen, but stays in the chat log on the Drashti computer.');
     expect(html).toContain('Keep');
+  });
+});
+
+describe('the chat’s wait, problem and empty day, each said as what it is (alpha.28 UI pass, P7; audit 6 P3, P4, P7)', () => {
+  /** An empty day as Drashti answers it, for this phone. */
+  const day = (name: string | null): ChatPhoneView => ({
+    day: '2026-11-25',
+    messages: [],
+    people: [],
+    you: { id: ME, name },
+    since: null,
+    deleted: [],
+  });
+  const panel = (problem: string | null) => {
+    useChat.setState({ chat: null, me: ME, name: 'Placeholder Me', problem });
+    return renderToStaticMarkup(createElement(ChatPanel, { fill: true }));
+  };
+  afterEach(() => {
+    useChat.setState({ chat: null, me: null, name: null, problem: null });
+  });
+
+  it('a chat that could not be read says why once, as a warning announced at once, never in the words of a wait', () => {
+    const html = panel('Placeholder refusal.');
+    expect(html.match(/Placeholder refusal\./gu)).toHaveLength(1);
+    expect(html).toMatch(
+      /<div[^>]*role="alert"[^>]*data-testid="chat-read-problem"[^>]*>.*Placeholder refusal\./su,
+    );
+    expect(html).not.toContain('Reading the chat…');
+  });
+
+  it('while it is read, says so only after half a second, in the page’s one way of waiting (ui/States Loading)', () => {
+    const html = panel(null);
+    expect(html).toMatch(/role="status"[^>]*><span class="[^"]*\binvisible\b[^"]*">.*Reading the chat…/su);
+    expect(html).not.toContain('data-testid="chat-read-problem"');
+  });
+
+  it('an empty day is a small card with a quiet icon: what is empty, and who writes here (no button: the text box is right under it)', () => {
+    const html = list([]);
+    expect(html).toMatch(
+      /<div data-empty="true"[^>]*data-testid="chat-empty"[^>]*><span aria-hidden="true" data-empty-tile="true"[^>]*><svg/u,
+    );
+    expect(html).toContain('>No messages yet today<');
+    expect(html).toContain('>Messages from the operator and the team show here.<');
+    expect(html).not.toContain('<button');
+  });
+
+  it('names the chat in sentence case, without the capitals’ wide spacing (audit 6 P12)', () => {
+    for (const name of [null, 'Placeholder Me']) {
+      useChat.setState({ chat: day(name), me: ME, name });
+      const html = renderToStaticMarkup(createElement(ChatPanel, { fill: true }));
+      const title = /<h2 id="chat-title" class="([^"]*)"/u.exec(html)?.[1] ?? '';
+      expect(title, String(name)).toContain('font-semibold');
+      expect(title, String(name)).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
+    }
+  });
+
+  it('its text box and the name’s are the phone’s one field shape: the field radius, heights by their job', () => {
+    useChat.setState({ chat: day('Placeholder Me'), me: ME, name: 'Placeholder Me' });
+    const box =
+      /<textarea[^>]*class="([^"]*)"/u.exec(
+        renderToStaticMarkup(createElement(ChatPanel, { fill: true })),
+      )?.[1] ?? '';
+    const name =
+      /data-testid="chat-name"[^>]*class="([^"]*)"/u.exec(
+        renderToStaticMarkup(
+          createElement(ChatNameForm, { onName: () => Promise.resolve(null), problem: null, initial: '' }),
+        ),
+      )?.[1] ?? '';
+    expect(box).toMatch(/(^| )rounded-md( |$)/u);
+    expect(box).toMatch(/(^| )min-h-12( |$)/u);
+    expect(name).toMatch(/(^| )rounded-md( |$)/u);
+    expect(name).toMatch(/(^| )h-14( |$)/u);
   });
 });

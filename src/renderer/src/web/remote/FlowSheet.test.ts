@@ -164,3 +164,49 @@ describe('Sabha flow on a phone (alpha.23), drawn', () => {
     expect(words(sheet())).toContain('There is no Sabha flow yet');
   });
 });
+
+describe('Sabha flow on a phone in the UI pass (alpha.28, P7; audit 6 P3, P4, P6, P12)', () => {
+  it('says there is none in a small card of its own, with a quiet icon, so it never reads as a line of the section above', () => {
+    showing({ flow: null, state: null });
+    const html = section();
+    expect(html).toMatch(/<div data-empty="true"[^>]*data-testid="remote-flow-none"/u);
+    expect(html).toMatch(
+      /data-testid="remote-flow-none"[^>]*><span aria-hidden="true" data-empty-tile="true"[^>]*><svg/u,
+    );
+    expect(words(html)).toContain(FLOW_PHONE_WORDS.none);
+  });
+
+  it('says it is reading only after half a second, in the page’s one way of waiting (ui/States Loading)', () => {
+    showing(null);
+    for (const html of [section(), sheet()]) {
+      expect(html).toMatch(
+        /role="status"[^>]*><span class="[^"]*\binvisible\b[^"]*">.*Reading the Sabha flow…/su,
+      );
+    }
+  });
+
+  it('a flow that could not be read says why as a problem, never in the words of a wait', () => {
+    showing(null, { problem: 'Placeholder words: not now.' });
+    for (const html of [section(), sheet()]) {
+      expect(html).toMatch(/data-problem="true"[^>]*>.*Placeholder words: not now\./su);
+      expect(words(html)).not.toContain(FLOW_PHONE_WORDS.reading);
+    }
+  });
+
+  it('names its section in sentence case, without the capitals’ wide spacing (they shouted louder than the content)', () => {
+    showing({ flow: FLOW, state: { flowId: FLOW.id, now: 0 } });
+    const title = /<h2 id="remote-flow-title" class="([^"]*)"/u.exec(section())?.[1] ?? '';
+    expect(title).toContain('font-semibold');
+    expect(title).not.toMatch(/\b(uppercase|tracking-wider)\b/u);
+  });
+
+  it('its read list and page tabs answer a press with a pressed fill, colour only (audit 6 P1)', () => {
+    showing({ flow: FLOW, state: { flowId: FLOW.id, now: 0 } });
+    const tabs = [...sheet().matchAll(/<button[^>]*role="tab"[^>]*>/gu)].map((m) => m[0]);
+    expect(tabs).toHaveLength(2);
+    for (const tab of tabs) {
+      expect(tab).toMatch(/\bactive:bg-\(--d-press\)/u);
+      expect(tab).not.toMatch(/\b(translate|scale)-/u);
+    }
+  });
+});
