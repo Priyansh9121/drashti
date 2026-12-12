@@ -154,10 +154,8 @@ type LatchGlobals = typeof globalThis & {
     releasedAt: number | null;
     photosAtRelease: number | null;
     wordsAndSparklesAtRelease: number | null;
-    /** How many frames the motion probe had looked at as it let go (null without the probe). */
+    /** How many frames the motion probe had looked at as it let go (null without the probe): recordAfterRelease. */
     framesAtRelease: number | null;
-    /** The motion probe's record as it let go, before any frame could show it (red: GA28b's order, forced). */
-    recordAtRelease: ProbeRead | null;
   };
 };
 
@@ -176,7 +174,6 @@ const latchOpening = (win: Page) =>
       photosAtRelease: null,
       wordsAndSparklesAtRelease: null,
       framesAtRelease: null,
-      recordAtRelease: null,
     };
     (globalThis as LatchGlobals).openingLatch = latch;
     const sample = () => {
@@ -190,7 +187,6 @@ const latchOpening = (win: Page) =>
         latch.wordsAndSparklesAtRelease = player.querySelectorAll(wordsAndSparkles).length;
         const record = window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER);
         latch.framesAtRelease = record ? record.frames.length : null;
-        latch.recordAtRelease = record ?? null;
         observer.disconnect();
       }
     };
@@ -304,6 +300,34 @@ async function latched(win: Page, moment: 'stillAt' | 'releasedAt', message: str
   const latch = await win.evaluate(() => (globalThis as LatchGlobals).openingLatch);
   if (!latch) throw new Error('The page noted nothing of the opening.');
   return latch;
+}
+
+/**
+ * The motion probe's record from its start, read once the probe has looked at a frame drawn after the opening let go
+ * (latchOpening counted its frames as it let go). The latch comes in the release's own task, before the next frame,
+ * and the probe notes a state only at a frame it looks at: read at once, on a computer whose frames came far apart
+ * (12 by the screens' limit), the record had no frame showing the release yet (GA28b's Windows Black p2, 12 Dec, job
+ * 150778389381: "its hand-off waited until then", -1). That frame is the hand-off's first: it lets go in that frame
+ * and goes into the window from there (OpeningPlayer.tsx), so the opening is still there to be seen in it.
+ */
+async function recordAfterRelease(
+  win: Page,
+  release: NonNullable<LatchGlobals['openingLatch']>,
+): Promise<ProbeRead> {
+  const framesAtRelease = release.framesAtRelease;
+  if (framesAtRelease === null) throw new Error('The motion probe kept no record.');
+  await expect
+    .poll(
+      () =>
+        win.evaluate(() => window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER).frames.length ?? 0),
+      { message: 'the motion probe looked at a frame drawn after the opening let go' },
+    )
+    .toBeGreaterThan(framesAtRelease);
+  const record: ProbeRead | undefined = await win.evaluate(() =>
+    window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
+  );
+  if (!record) throw new Error('The motion probe kept no record.');
+  return record;
 }
 
 /**
@@ -685,10 +709,8 @@ test('while the hall’s screens are still getting ready its photo is up at once
   expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
   // Frame by frame from its start: its photo there from its first frame while the screens warmed (it waited for them
   // before, OP-2: the owner, 11 Dec ~23:54, "coulnt see the photo"), still from the frame their limit came; and its
-  // hand-off waited until then. Read as it let go, before any frame could show it: the order GA28b's Windows Black p2
-  // met (12 Dec, job 150778389381: the latch came before the next frame, "Received: -1"), forced (red).
-  const record = release.recordAtRelease;
-  if (!record) throw new Error('The motion probe kept no record.');
+  // hand-off waited until then. Read once the probe has looked at a frame drawn after it let go (recordAfterRelease).
+  const record = await recordAfterRelease(win, release);
   const photoStates = record.states['opening-photo'] ?? [];
   const wentStill = photoStates.indexOf('1,still');
   expect(photoStates[0], 'it came with its photo, moving').toBe('1,full');
@@ -1603,10 +1625,7 @@ test('the same covered start while the hall’s screens are still getting ready:
   const release = await latched(win, 'releasedAt', 'the opening let go of its hold');
   expect(release.photosAtRelease, 'its photo as it let go').toBe(1);
   expect(release.wordsAndSparklesAtRelease, 'no words or sparkles as it let go').toBe(0);
-  const record: ProbeRead | undefined = await win.evaluate(() =>
-    window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
-  );
-  if (!record) throw new Error('The motion probe kept no record.');
+  const record = await recordAfterRelease(win, release);
   const photoStates = record.states['opening-photo'] ?? [];
   // Covered, its photo is not prepared (its sound made in a window on screen, P10); once on screen, at once, never after
   // the screens (the owner, 11 Dec ~23:54). Only a Mac waits for a covered window to be seen (openingWaitsToBeSeen:
