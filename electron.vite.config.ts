@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import type { Plugin } from 'vite';
+import { type Plugin, transformWithEsbuild } from 'vite';
 import { ocrBuildFiles } from './src/main/ocr/ocr-files';
 
 /**
@@ -75,6 +76,48 @@ function launchGuardChunk(id: string): string | undefined {
   return LAUNCH_GUARD_FILES.some((end) => file.endsWith(end)) ? 'launch-guard' : undefined;
 }
 
+/**
+ * The phone pages' recover script (GA28, src/renderer/src/web/recover-once.ts): a page that could not load one of its
+ * own scripts opens itself once more, then says so. The pages' policy allows no inline script, so it is a classic
+ * script of its own under assets/, named by its contents like the rest, and put before everything the page loads (after
+ * its policy): its listener is there before any of their loads can fail.
+ */
+const PHONE_PAGES = new Set(['pair.html', 'remote.html', 'stage-display.html', 'chat.html']);
+
+function phoneRecover(): Plugin {
+  let made: Promise<{ fileName: string; code: string }> | undefined;
+  const make = () =>
+    (made ??= (async () => {
+      const source = readFileSync(resolve('src/renderer/src/web/recover-once.ts'), 'utf8');
+      const { code } = await transformWithEsbuild(source, resolve('src/renderer/src/web/recover-once.ts'), {
+        loader: 'ts',
+        format: 'iife',
+        minify: true,
+        target: ['chrome140', 'safari16', 'firefox128'],
+      });
+      const hash = createHash('sha256').update(code).digest('hex').slice(0, 10);
+      return { fileName: `assets/recover-${hash}.js`, code };
+    })());
+  return {
+    name: 'drashti-phone-recover',
+    apply: 'build',
+    async generateBundle() {
+      const { fileName, code } = await make();
+      this.emitFile({ type: 'asset', fileName, source: code });
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler: async (html, ctx) => {
+        if (!PHONE_PAGES.has(basename(ctx.filename))) return html;
+        const { fileName } = await make();
+        if (!html.includes('<title>'))
+          throw new Error(`${ctx.filename}: no <title> to put the recover script before`);
+        return html.replace('<title>', `<script src="./${fileName}"></script>\n    <title>`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     plugins: [ocrData()],
@@ -139,7 +182,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
-    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData()],
+    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover()],
     // Functions and classes keep their names when minified, so an error's stack still names where it happened.
     esbuild: { keepNames: true },
     build: {
