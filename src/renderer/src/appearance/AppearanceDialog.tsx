@@ -9,15 +9,18 @@ import {
   WHITE,
   type Appearance,
 } from '../../../shared/appearance/appearances';
-import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { listCard } from '../ui/cards';
+import { ChosenMark, choiceCard } from '../ui/choice';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { TextInput } from '../ui/Field';
-import { Copy, Search, Star, Trash2 } from '../ui/icons';
+import { Copy, Search, Star } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
+import { TrashButton } from '../ui/TrashButton';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
 import { LayoutChoice } from './LayoutChoice';
@@ -41,6 +44,11 @@ import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
  * library's. The screens in the hall, the stream and the phones never change with it. Session 40: a copy of
  * any appearance can be made one's own (a name, a base and an accent, every rule checked as it is made), and
  * one's own deleted (asked first); a built-in one can't be.
+ *
+ * alpha.28 UI pass (P6, reports/ui29/audit/tools.md AP2–AP8): the short settings first (Interface motion and Moving,
+ * which sat under all 84 cards), then the looks; the star beside the search; one choice card for every choice, whose
+ * chosen mark has its own slot (choosing resizes nothing) and whose note always holds two lines; Follow the computer
+ * over two columns, its two pictures full size; and the chosen look the keyboard's first stop as the sheet opens.
  */
 
 /**
@@ -78,9 +86,7 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
   const name = shown?.name ?? 'This appearance';
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-moving-section">
-      <h3 id={titleId} className="text-2xs font-bold tracking-wider text-heading uppercase">
-        Moving
-      </h3>
+      <DialogSectionTitle id={titleId}>Moving</DialogSectionTitle>
       <Toggle
         checked={on}
         onChange={(next) => void chooseMoving(next)}
@@ -125,9 +131,7 @@ function MotionChoice({ motion }: { motion: InterfaceMotion }) {
   };
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-motion">
-      <h3 id={titleId} className="text-2xs font-bold tracking-wider text-heading uppercase">
-        Interface motion
-      </h3>
+      <DialogSectionTitle id={titleId}>Interface motion</DialogSectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}
@@ -148,15 +152,12 @@ function MotionChoice({ motion }: { motion: InterfaceMotion }) {
               onClick={() => {
                 choose(m.id);
               }}
-              className={cx(
-                'flex flex-col gap-1 rounded-lg border-2 bg-panel-2 p-2 text-left transition-colors',
-                checked ? 'border-accent' : 'border-line hover:border-field',
-              )}
+              {...choiceCard(checked, 'flex flex-col gap-1 p-2')}
             >
               <MotionPreview motion={m.id} />
               <span className="flex items-center gap-2">
-                <span className="font-bold text-fg">{m.name}</span>
-                {checked && <Badge tone="info">Chosen</Badge>}
+                <span className="min-w-0 flex-1 font-bold text-fg">{m.name}</span>
+                <ChosenMark chosen={checked} />
               </span>
               <span className="text-xs text-muted">{m.words}</span>
             </button>
@@ -224,8 +225,12 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const choose = (id: string) => {
     if (id !== chosen) void chooseAppearance(id);
   };
-  /** One choice's card: a small picture of the window in it, its name and its note. */
-  const choiceCard = (c: Choice, i: number) => {
+  /**
+   * One choice's card: a small picture of the window in it, its name and its note. The chosen one is the keyboard's
+   * first stop as the sheet opens (DG1: it was the header's Close, the way out). Follow the computer spans two columns,
+   * so its two pictures are full size (AP8).
+   */
+  const card = (c: Choice, i: number) => {
     const checked = c.id === chosen;
     return (
       <button
@@ -236,20 +241,18 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         tabIndex={radioTabIndex(checked, i, ids.includes(chosen))}
         data-testid="appearance-choice"
         data-choice={c.id}
+        data-autofocus={checked ? '' : undefined}
         onClick={() => {
           choose(c.id);
         }}
-        className={cx(
-          'flex flex-col gap-2 rounded-lg border-2 bg-panel-2 p-2 text-left transition-colors',
-          checked ? 'border-accent' : 'border-line hover:border-field',
-        )}
+        {...choiceCard(checked, cx('flex flex-col gap-2 p-2', c.id === FOLLOW && 'col-span-2'))}
       >
         {c.appearance ? <AppearancePreview appearance={c.appearance} depth /> : <FollowPreview />}
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-bold text-fg">{c.name}</span>
-          {checked && <Badge tone="info">Chosen</Badge>}
+          <span className="min-w-0 flex-1 truncate font-bold text-fg">{c.name}</span>
+          <ChosenMark chosen={checked} />
         </span>
-        <span className="text-xs text-muted">{c.note}</span>
+        <span className="min-h-[2lh] text-xs text-muted">{c.note}</span>
       </button>
     );
   };
@@ -277,24 +280,40 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       onClose={closeAppearance}
       testId="appearance-dialog"
     >
-      <div className="space-y-4">
-        <h3 id="appearance-choose" className="text-2xs font-bold tracking-wider text-heading uppercase">
-          Choose one
-        </h3>
-        <span className="relative flex items-center">
-          <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-faint" />
-          <TextInput
-            type="search"
-            aria-label="Find an appearance"
-            data-testid="appearance-search"
-            className="w-full pl-7"
-            placeholder="A name or a family: Dusk, Jewels, Festivals…"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-            }}
-          />
-        </span>
+      <div className="space-y-5">
+        {/* The short settings first (AP2): they sat under all 84 cards. */}
+        <LayoutChoice layout={view?.layout ?? 'saral'} />
+        <MotionChoice motion={view?.motion ?? 'calm'} />
+        <MovingChoice on={view?.moving ?? true} shown={shown} />
+        <DialogSectionTitle id="appearance-choose">Choose one</DialogSectionTitle>
+        {/* The star beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
+        <div className="flex items-center gap-2">
+          <span className="relative flex min-w-0 flex-1 items-center">
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-faint" />
+            <TextInput
+              type="search"
+              aria-label="Find an appearance"
+              data-testid="appearance-search"
+              className="w-full pl-7"
+              placeholder="A name or a family: Dusk, Jewels, Festivals…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+            />
+          </span>
+          {shown && !following && (
+            <Button
+              icon={Star}
+              aria-pressed={isStarred}
+              aria-label={`Favourite: ${shown.name}`}
+              data-testid="appearance-favourite"
+              onClick={() => void starAppearance(shown.id, !isStarred)}
+            >
+              Favourite
+            </Button>
+          )}
+        </div>
         <div
           role="radiogroup"
           aria-labelledby="appearance-choose"
@@ -305,15 +324,13 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           data-testid="appearance-choices"
         >
           {followShown && (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-              {choiceCard(follow, ids.indexOf(FOLLOW))}
-            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{card(follow, ids.indexOf(FOLLOW))}</div>
           )}
           {groups.map((g) => (
             <div key={g.name} className="space-y-2" data-testid="appearance-family" data-family={g.name}>
-              <h4 className="text-2xs font-bold tracking-wider text-heading uppercase">{g.name}</h4>
+              <DialogSectionTitle level={4}>{g.name}</DialogSectionTitle>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                {g.choices.map((c) => choiceCard(c, ids.indexOf(c.id)))}
+                {g.choices.map((c) => card(c, ids.indexOf(c.id)))}
               </div>
             </div>
           ))}
@@ -323,20 +340,6 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
             No appearance is called that.
           </p>
         )}
-        {shown && !following && (
-          <Button
-            icon={Star}
-            aria-pressed={isStarred}
-            aria-label={`Favourite: ${shown.name}`}
-            data-testid="appearance-favourite"
-            onClick={() => void starAppearance(shown.id, !isStarred)}
-          >
-            Favourite
-          </Button>
-        )}
-        <MovingChoice on={view?.moving ?? true} shown={shown} />
-        <LayoutChoice layout={view?.layout ?? 'saral'} />
-        <MotionChoice motion={view?.motion ?? 'calm'} />
         {problem && (
           <Notice tone="danger" data-testid="appearance-problem">
             {problem}
@@ -364,30 +367,24 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         )}
         {view && view.own.length > 0 && (
           <section aria-labelledby="appearance-own" className="space-y-2" data-testid="appearance-own">
-            <h3 id="appearance-own" className="text-2xs font-bold tracking-wider text-heading uppercase">
-              Your own
-            </h3>
-            <ul className="space-y-1">
+            <DialogSectionTitle id="appearance-own">Your own</DialogSectionTitle>
+            <ul {...listCard()}>
               {view.own.map((o) => (
-                <li key={o.id} className="flex items-center gap-2 rounded-md bg-panel-2 px-2 py-1">
+                <li key={o.id} className="flex items-center gap-2 px-2 py-1">
                   <span
                     aria-hidden="true"
                     className="h-4 w-4 shrink-0 rounded-sm border border-field"
                     style={{ background: o.accent }}
                   />
                   <span className="min-w-0 flex-1 truncate text-sm text-fg">{o.name}</span>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    icon={Trash2}
-                    data-testid="appearance-delete"
-                    aria-label={`Delete “${o.name}”`}
-                    onClick={() => {
+                  {/* The list's own trash, as every other list's (AP6): it still asks first. */}
+                  <TrashButton
+                    label={`Delete “${o.name}”`}
+                    testId="appearance-delete"
+                    onPress={() => {
                       setDeleting(o);
                     }}
-                  >
-                    Delete…
-                  </Button>
+                  />
                 </li>
               ))}
             </ul>

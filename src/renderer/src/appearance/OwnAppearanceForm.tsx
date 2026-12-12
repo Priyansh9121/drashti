@@ -3,7 +3,9 @@ import type { AppearanceBase } from '../../../shared/appearance/appearances';
 import { checkAccent, madeAppearance, OWN_NAME_MAX } from '../../../shared/appearance/derive';
 import { cutText } from '../../../shared/text';
 import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
+import { insetCard } from '../ui/cards';
+import { choiceCard } from '../ui/choice';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { ColorInput, Field, TextInput } from '../ui/Field';
 import { Toggle } from '../ui/Toggle';
 import { Notice } from '../ui/Notice';
@@ -63,14 +65,8 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
     if (id) onDone();
   };
   return (
-    <section
-      aria-labelledby={titleId}
-      className="space-y-3 rounded-lg border border-line-strong bg-panel-2 p-3"
-      data-testid="appearance-make"
-    >
-      <h3 id={titleId} className="text-sm font-bold text-fg">
-        Make your own
-      </h3>
+    <section aria-labelledby={titleId} {...insetCard('space-y-3')} data-testid="appearance-make">
+      <DialogSectionTitle id={titleId}>Make your own</DialogSectionTitle>
       <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
         <div className="space-y-3">
           <Field label="Name" error={named ? null : 'Give it a name.'}>
@@ -84,7 +80,8 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
             />
           </Field>
           <div className="space-y-1">
-            <span id={baseId} className="block text-sm font-medium text-fg">
+            {/* Labelled as every Field is (AP7). */}
+            <span id={baseId} className="block text-xs font-medium text-muted">
               Base
             </span>
             <div
@@ -104,10 +101,8 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
                   onClick={() => {
                     setBase(b);
                   }}
-                  className={cx(
-                    'h-8 rounded-md border px-3 text-sm',
-                    b === base ? 'border-accent bg-panel-3 font-bold text-fg' : 'border-field text-muted',
-                  )}
+                  // One choice card (X4, AP7): it answers the pointer, and choosing never makes its word bold.
+                  {...choiceCard(b === base, 'h-8 px-3 text-sm text-fg')}
                 >
                   {b === 'dark' ? 'Dark' : 'Light'}
                 </button>

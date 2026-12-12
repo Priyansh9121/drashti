@@ -33,6 +33,12 @@ describe('a choice card (X4)', () => {
     expect(className).toMatch(/(?:^| )bg-panel-2(?: |$)/u);
   });
 
+  it('a chip is the same, at a control’s corner', () => {
+    expect(choiceCard(true, 'h-7', 'chip').className).toBe(choiceCard(false, 'h-7', 'chip').className);
+    expect(choiceCard(false, 'h-7', 'chip').className).toMatch(/^rounded-md /u);
+    expect(choiceCard(false, 'h-7', 'chip').className).not.toMatch(/\brounded-lg\b/u);
+  });
+
   it('keeps the caller’s own layout classes after its own', () => {
     expect(choiceCard(false, 'flex flex-col gap-2 p-2').className).toMatch(/ flex flex-col gap-2 p-2$/u);
   });
@@ -57,6 +63,10 @@ describe('an inset card (X2)', () => {
     expect(INSET_CARD).toBe('rounded-lg border border-line bg-panel-2 p-3');
     expect(insetCard()).toEqual({ className: INSET_CARD, 'data-inset-card': '' });
     expect(insetCard('space-y-2').className).toBe(`${INSET_CARD} space-y-2`);
+    // One that sets its own padding has none of the card's.
+    expect(insetCard('px-3 py-2', false).className).toBe(
+      'rounded-lg border border-line bg-panel-2 px-3 py-2',
+    );
   });
 
   it('a list card is the same box, its rows ruled', () => {

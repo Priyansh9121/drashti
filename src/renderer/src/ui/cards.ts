@@ -7,11 +7,14 @@ import { cx } from './cx';
  * ruled groups). Spread onto the element: `<div {...insetCard('space-y-2')}>`.
  */
 
-export const INSET_CARD = 'rounded-lg border border-line bg-panel-2 p-3';
-export const LIST_CARD = 'divide-y divide-line rounded-lg border border-line bg-panel-2';
+/** The box: one radius, one edge, one fill. */
+export const INSET_BOX = 'rounded-lg border border-line bg-panel-2';
+export const INSET_CARD = `${INSET_BOX} p-3`;
+export const LIST_CARD = `divide-y divide-line ${INSET_BOX}`;
 
-export function insetCard(className?: string): { className: string; 'data-inset-card': '' } {
-  return { className: cx(INSET_CARD, className), 'data-inset-card': '' };
+/** An inset card; `padded` false for one that sets its own padding (a row-like card: px-3 py-2). */
+export function insetCard(className?: string, padded = true): { className: string; 'data-inset-card': '' } {
+  return { className: cx(padded ? INSET_CARD : INSET_BOX, className), 'data-inset-card': '' };
 }
 
 export function listCard(className?: string): { className: string; 'data-list-card': '' } {

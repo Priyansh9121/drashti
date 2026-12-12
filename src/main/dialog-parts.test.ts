@@ -123,7 +123,7 @@ describe('one choice card (X4, O5)', () => {
 
   it('says chosen by a ring inside its edge, never bold words or a thicker edge', () => {
     const chosen = drawing((sel) => sel.includes('[data-chosen]') && !sel.includes(':hover')).join('\n');
-    expect(chosen).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--color-accent\)/u);
+    expect(chosen).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--color-second\)/u);
     const all = sheet.map((r) => r.body).join('\n');
     expect(all).not.toMatch(/font-weight|border-width|(?:^|;)\s*border:\s*[2-9]/u);
   });
