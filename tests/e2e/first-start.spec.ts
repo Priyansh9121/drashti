@@ -73,11 +73,26 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
   // (the drawing's 1.7 × 1.25 its size) at the same place in the welcome: nothing moves.
   const panel = async () => (await welcome.boundingBox()) ?? { x: 0, y: 0 };
   const lampBox = welcome.locator('[data-art="emblem-welcome"]');
-  const at = async () => {
-    const [p, b] = [await panel(), await lampBox.boundingBox()];
+  const at = async (between?: () => Promise<unknown>) => {
+    const p = await panel();
+    await between?.();
+    const b = await lampBox.boundingBox();
     return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
   };
-  const drawn = await at();
+  // The welcome still coming in as the lamp is first measured, and moving on between the panel's look and the lamp's
+  // (GA28b's Windows installed job, 12 Dec, 150778389326: 32.935 against 33), forced (red): its entrance held at its
+  // start, then finished between the two looks.
+  await welcome.evaluate((el) => {
+    for (const a of el.getAnimations()) {
+      a.pause();
+      a.currentTime = 0;
+    }
+  });
+  const drawn = await at(() =>
+    welcome.evaluate((el) => {
+      for (const a of el.getAnimations()) a.finish();
+    }),
+  );
   expect(drawn?.width).toBeCloseTo(72 * 1.7, 1);
   expect(drawn?.height).toBeCloseTo(90, 1);
   await expect(lamp).toHaveCount(0, { timeout: 10_000 });
