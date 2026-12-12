@@ -105,11 +105,14 @@ export function remainderGive(room: number): number {
 
 /**
  * What has come under the levels in the block (px): from 700 px tall (a28-live-steady's L1) the time bars and the cued
- * video's card, LIVE's lines, resume offers and marker jumps follow the levels there, and each takes no room at rest. So
- * what the block gives is judged on it without them (P4, 13 Dec): their coming and going never changes it, as nothing
- * moves while live content changes. Until then a video's bar and LIVE's rows coming could leave the rest just short and
- * the block gave its empty spacing, all of it over the levels, which went up 20 px (rehearsal 2, video-cue-still's
- * never-move test). Nothing where the levels are not in the block or are its last (below 700 px, Simple Mode).
+ * video's card, LIVE's lines, resume offers and marker jumps follow the levels there, and each takes no room at rest.
+ * While anything has, what the block gives stays as it was (P4, 13 Dec; choose): as nothing moves while live content
+ * changes, neither its coming and going nor a notice then changes it, and it is judged again once nothing is under the
+ * levels. Until then a video's bar and LIVE's rows coming could leave the rest just short and the block gave its empty
+ * spacing, all of it over the levels, which went up 20 px (rehearsal 2, video-cue-still's never-move test); judging it
+ * on the block without them instead (2769a25be) made a long notice stack give it under a cued video's card, Go 22 px up
+ * (a25-ui3-followups' stacked notices). Nothing where the levels are not in the block or are its last (below 700 px,
+ * Simple Mode).
  */
 function comingHeight(block: HTMLElement): number {
   const levels = block.querySelector('[data-live-give~="levels-bottom"]');
@@ -212,6 +215,8 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
   const [wholeFits, setWholeFits] = useState(true);
   const judged = useRef(true);
   const carried = useRef<number | null>(null);
+  // What the block gives now (choose): kept while anything has come under its levels (comingHeight).
+  const given = useRef({ give: false, spacing: 0, under: 0 });
   const standing = stands && wholeFits;
   useLayoutEffect(() => {
     const c = column.current;
@@ -231,13 +236,17 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - f.offsetHeight - height;
-      // What it gives is judged on it as it stands, without what has come under its levels (comingHeight).
-      const coming = comingHeight(b);
-      const room = left + coming;
-      const give = givesRoom(room);
+      // While anything has come under its levels, what it gives stays as it was (comingHeight); whether it stands is
+      // still judged on the room as it is.
+      if (!compact.matches && comingHeight(b) > 0.5) {
+        const was = given.current;
+        setStands(was.under > 0 || left + (was.give ? LIVE_GIVE_PX : 0) + was.spacing >= LIVE_REST_MIN_PX);
+        return;
+      }
+      const give = givesRoom(left);
       // Its empty spacing: never below 700 px tall, where the block is compact (P4e) and nothing changes, and only
       // where the slots there can give all that is short (else the whole column scrolls, as before).
-      let wanted = compact.matches ? 0 : spacingGive(room);
+      let wanted = compact.matches ? 0 : spacingGive(left);
       // At the cap's edge only (all of it, or more than all of it, as LIVE judges in whole pixels): what is left under a
       // pixel, measured to the fraction of one, from the gap under Back and Next where the block has it.
       const edge =
@@ -248,7 +257,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         ? remainderGive(
             c.getBoundingClientRect().height -
               f.getBoundingClientRect().height -
-              (b.getBoundingClientRect().height + now - coming),
+              (b.getBoundingClientRect().height + now),
           )
         : 0;
       if (rest > 0) wanted = LIVE_SPACING_GIVE_MAX_PX;
@@ -257,6 +266,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       const spacing = whole ? wanted : 0;
       const under = whole ? rest : 0;
       giveSpacing(b, spacing > 0 ? takes : {}, under);
+      given.current = { give, spacing, under };
       setGives(give);
       setStands(under > 0 || left + (give ? LIVE_GIVE_PX : 0) + spacing >= LIVE_REST_MIN_PX);
     };
