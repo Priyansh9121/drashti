@@ -588,4 +588,16 @@ describe('the Layouts’ motion and the rows’ rails', () => {
       'animation: d-rail-draw var(--dur-hover) var(--ease-glide);',
     ]);
   });
+
+  it('a lit control or row (data-live) keeps its own fill pointed at and pressed: the warm field never lies under its red mark', () => {
+    // a28-a11y.spec :207: Teak's lit PiP opener, pointed at, took the warm --d-hover under its red dot (2.96:1 on its
+    // header, under the floor of 3). Red means now; a lit thing keeps the fill it was measured on, as it keeps no rail.
+    const fields = rules(motionCss).filter((r) => /:\s*var\(--d-(?:hover|press)\);/u.test(r.body));
+    expect(fields.length).toBe(4);
+    for (const r of fields)
+      for (const sel of r.selectors)
+        expect(sel.replace(/\(\s+/gu, '(').replace(/\s+\)/gu, ')'), sel).toContain(
+          ":not([data-live='true'])",
+        );
+  });
 });

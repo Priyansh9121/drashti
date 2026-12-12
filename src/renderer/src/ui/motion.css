@@ -130,17 +130,23 @@
  * one. A button that is not a show control takes the Layout's warm field (--d-hover, styles/layouts.css) in place of its
  * own raised fill, B · Depth's included; a press, the show controls' too, takes the deeper --d-press (colour only, at
  * once on a show control, which never moves: app.css). Audience and Stage keep their switch's stillness (SWITCH_STILL).
+ * A lit one (data-live: the PiP opener while PiP is up, a live row) keeps its own fills: red means now, and its red mark
+ * keeps the contrast it was measured on (a28-a11y.spec, Teak's PiP dot on the warm field was 2.96:1).
  */
 @media (hover: hover) {
   [data-variant]:where(
-      :not([data-show-control]):not([data-show-control] *):not(:disabled):not([aria-disabled='true'])
+      :not([data-show-control]):not([data-show-control] *):not(:disabled):not([aria-disabled='true']):not(
+          [data-live='true']
+        )
     ):hover {
     --color-panel-2: var(--d-hover);
     --color-panel-3: var(--d-hover);
     --state-hover: var(--d-hover);
   }
 }
-[data-variant]:not(:disabled):not([aria-disabled='true']):not([role='switch']):active {
+[data-variant]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
+    [data-live='true']
+  ):active {
   --color-panel-2: var(--d-press);
   --color-panel-3: var(--d-press);
   --state-press: var(--d-press);
@@ -204,8 +210,8 @@
 }
 @media (hover: hover) and (forced-colors: none) {
   /* A row's own raised fill pointed at (hover:bg-panel-2, or B · Depth's --state-hover) is the Layout's warm field; a
-     chosen one keeps its own. */
-  .d-row:not(:disabled):not([aria-disabled='true']):hover {
+     chosen one keeps its own, and a lit one (data-live) its own too. */
+  .d-row:not(:disabled):not([aria-disabled='true']):not([data-live='true']):hover {
     --color-panel-2: var(--d-hover);
     --state-hover: var(--d-hover);
   }
@@ -221,8 +227,9 @@
     animation: d-rail-draw var(--dur-hover) var(--ease-glide);
   }
 }
-/* Pressed, a row takes the deeper --d-press: colour only, so it holds in Off and reduced motion too. */
-.d-row:not(:disabled):not([aria-disabled='true']):active {
+/* Pressed, a row takes the deeper --d-press: colour only, so it holds in Off and reduced motion too (a lit one keeps
+   its own). */
+.d-row:not(:disabled):not([aria-disabled='true']):not([data-live='true']):active {
   --color-panel-2: var(--d-press);
   --color-panel-3: var(--d-press);
   --state-press: var(--d-press);
