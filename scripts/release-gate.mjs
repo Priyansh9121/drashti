@@ -24,10 +24,11 @@ import { fileURLToPath } from 'node:url';
  */
 export const APP_JOBS = [
   'End-to-end and installers (macos-latest)',
-  // The Mac's suite in four parts since alpha.27 (macspeed27), Windows' in three (ci.yml's E2E_PARTS).
-  'End-to-end, part 2 of 4 (macos-latest)',
-  'End-to-end, part 3 of 4 (macos-latest)',
-  'End-to-end, part 4 of 4 (macos-latest)',
+  // The Mac's suite in five parts since alpha.28 (a28-ci-five; four in 27), Windows' in three (ci.yml's E2E_PARTS).
+  'End-to-end, part 2 of 5 (macos-latest)',
+  'End-to-end, part 3 of 5 (macos-latest)',
+  'End-to-end, part 4 of 5 (macos-latest)',
+  'End-to-end, part 5 of 5 (macos-latest)',
   'End-to-end and installers (windows-latest)',
   'End-to-end, part 2 of 3 (windows-latest)',
   'End-to-end, part 3 of 3 (windows-latest)',
@@ -38,6 +39,10 @@ export const APP_JOBS = [
 /** How the gate's lines name each job: today's, and the jobs before Session 58 (so a run from before reads right). */
 const JOB_SAYS = {
   'End-to-end and installers (macos-latest)': 'macOS part 1',
+  'End-to-end, part 2 of 5 (macos-latest)': 'macOS part 2',
+  'End-to-end, part 3 of 5 (macos-latest)': 'macOS part 3',
+  'End-to-end, part 4 of 5 (macos-latest)': 'macOS part 4',
+  'End-to-end, part 5 of 5 (macos-latest)': 'macOS part 5',
   'End-to-end, part 2 of 4 (macos-latest)': 'macOS part 2',
   'End-to-end, part 3 of 4 (macos-latest)': 'macOS part 3',
   'End-to-end, part 4 of 4 (macos-latest)': 'macOS part 4',

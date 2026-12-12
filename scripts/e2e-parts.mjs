@@ -12,8 +12,11 @@ import { fileURLToPath } from 'node:url';
 
 /** How many parts each system's end-to-end suite runs in (ci.yml's jobs and the release gate's APP_JOBS agree). */
 export const PARTS = 3;
-/** The Mac's suite runs in more (alpha.27, macspeed27: its parts were the gate's longest jobs); ci.yml's E2E_PARTS. */
-export const MAC_PARTS = 4;
+/**
+ * The Mac's suite runs in more (alpha.27, macspeed27: its parts were the gate's longest jobs; five since alpha.28,
+ * a28-ci-five, so none runs into CI's Mac's slow stretch); ci.yml's E2E_PARTS.
+ */
+export const MAC_PARTS = 5;
 
 /** The parts this run's system uses: ci.yml's E2E_PARTS where it gives one, else PARTS. */
 export function partsHere(env = process.env) {
