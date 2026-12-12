@@ -33,8 +33,42 @@ const goldLine = (a: Appearance) => {
   return `${rgb(line.slice(0, 7)).replace('rgb(', 'rgba(').replace(')', '')}, ${String(alpha)})`;
 };
 
+/**
+ * The header's bottom edge and the layer bar's top edge in Saral, the default Layout, since the alpha.28 UI pass: its
+ * warm lit line (--d-lit, P1's operator/layout-topbar.css), not the look's own line. Read on the joined head (b3-next),
+ * in each Follow base, exactly as appearance-decoration.spec.ts reads Black's and White's.
+ */
+const SARAL_LIT = new Map([
+  ['white', 'oklab(0.40975 0.0791449 0.0828824 / 0.6)'],
+  ['black', 'oklab(0.75005 0.0841047 0.145295 / 0.6)'],
+]);
+const saralLit = (a: Appearance) => {
+  const lit = SARAL_LIT.get(a.id);
+  if (lit === undefined) throw new Error(`no Saral lit line read for ${a.id}`);
+  return lit;
+};
+
 /** Read actual Chromium computed paints, including CSS color-mix serialization. */
 function channels(colour: string): [number, number, number, number] {
+  // Saral's side columns are a color-mix in oklab, which Chromium gives back as oklab(L a b): turned into sRGB by
+  // Oklab's own matrices and clipped to the screen's range, exactly as appearance-professional.spec.ts reads them.
+  const ok = /^oklab\(([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
+  if (ok) {
+    const [L, a, b] = [Number(ok[1]), Number(ok[2]), Number(ok[3])];
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const linear = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ];
+    const [r = 0, g = 0, bl = 0] = linear.map((v) => {
+      const c = Math.min(1, Math.max(0, v));
+      return (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255;
+    });
+    return [r, g, bl, ok[4] === undefined ? 1 : Number(ok[4])];
+  }
   const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
   if (srgb)
     return [
@@ -183,8 +217,8 @@ const depthOf = (a: Appearance, ground: string, sides: { left: string; right: st
   return {
     look: 'depth',
     ground,
-    header: [rgb(a.decoration.header), rgb(a.colours.line)],
-    bar: [rgb(a.zones.bar.panel), rgb(a.zones.bar.line)],
+    header: [rgb(a.decoration.header), saralLit(a)],
+    bar: [rgb(a.zones.bar.panel), saralLit(a)],
     footer: [ground, goldLine(a)],
     left: panel(sides.left),
     middle: panel(rgb(a.zones.middle.panel)),
@@ -593,7 +627,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     const expectedRing = channels(rgb(a.base === 'dark' ? a.colours['live-edge'] : '#d42a31'));
     for (const index of [0, 1, 2]) expect(paintedRing[index]).toBeCloseTo(expectedRing[index] ?? 0, 2);
     expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.45 : 75 / 255, 3);
-    expect(live.surface, `${a.name}: native right-column surface`).toBe(rgb(a.zones.right['panel-2']));
+    // The right column's surface is Saral's side (sidesOf: P2's layout-left.css, P0's mix), as depthOf's `right` above.
+    expect(live.surface, `${a.name}: native right-column surface`).toBe((await sidesOf(win, a)).right);
     const under = channels(live.surface).slice(0, 3);
     expect(
       computedRatio(composite(ring.colour, under), under),
