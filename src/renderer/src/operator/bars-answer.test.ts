@@ -184,13 +184,13 @@ describe('the area audit’s defects (reports/ui29/audit/topbar.md)', () => {
     expect(SWITCH_STILL.split(' ')).toContain('active:shadow-none!');
   });
 
-  it('S1: the screens’ summary and Sound in their compact rooms only below 1280 px; the calendar’s room as before', () => {
+  it('S1: the screens’ summary and Sound in their compact rooms only below 1344 px; the calendar’s room as before', () => {
     const status = rules(file('status-bar.css'));
     const compact = status.filter(
       (r) => /\.status-(?:summary|sound)$/u.test(r.selector) && /width:\s*(?:36|72)px/u.test(r.body),
     );
     expect(compact.length).toBe(2);
-    for (const r of compact) expect(r.within).toEqual(['@media (width < 1280px)']);
+    for (const r of compact) expect(r.within).toEqual(['@media (width < 1344px)']);
     const calendar = status.find(
       (r) => r.selector.endsWith('.status-calendar-slot') && /width:\s*24px/u.test(r.body),
     );

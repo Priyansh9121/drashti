@@ -26,7 +26,8 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * IPC fixtures deliver real production payloads to the operator only; no output or show-engine code is replaced.
  */
 const WIDE = { width: 1410, height: 900 } as const;
-const SIZES = [CI_WINDOW, { width: 1280, height: 720 }, WIDE];
+// 1344 (alpha.28 UI pass, P1: audit topbar S1): the least width with the screens' summary and Sound in their full rooms.
+const SIZES = [CI_WINDOW, { width: 1280, height: 720 }, { width: 1344, height: 720 }, WIDE];
 const QUICK = {
   DRASHTI_TEST_ACCESS_CHECK_MS: '2000',
   DRASHTI_TEST_ACCESS_TIMEOUT_MS: '1000',
@@ -34,6 +35,21 @@ const QUICK = {
   DRASHTI_TEST_ACCESS_STOP_MS: '600000',
 };
 const bar = (win: Page) => win.locator('footer[aria-label="Status"]');
+
+/**
+ * A status bar control's tooltip, the window's own since the alpha.28 UI pass (P1: audit topbar S3; the system's, its
+ * title, before): pointed at and read, then the pointer away to the window's corner and the tip gone, so nothing of it
+ * is left over the bar for the checks after. It repeats the control's name, so it is hidden from screen readers.
+ */
+async function tipOf(win: Page, control: Locator): Promise<string> {
+  await control.hover();
+  const tip = win.getByRole('tooltip', { includeHidden: true });
+  await expect(tip).toBeVisible();
+  const words = (await tip.textContent()) ?? '';
+  await win.mouse.move(1, 1);
+  await expect(tip).toHaveCount(0);
+  return words;
+}
 
 async function tell<C extends EventChannel>(app: ElectronApplication, channel: C, value: EventContract[C]) {
   await app.evaluate(
@@ -252,7 +268,7 @@ for (const mode of ['pro', 'simple'] as const)
             : 'Sound: System default';
           await expect(sound).toHaveAccessibleName(soundWords);
           expect
-            .soft(await sound.getAttribute('title'))
+            .soft(await tipOf(win, sound))
             .toMatch(new RegExp(missing ? 'Placeholder Mixer.*not connected' : 'Sound: System default'));
           for (const [audience, stage] of [
             [false, false],
@@ -332,7 +348,7 @@ for (const mode of ['pro', 'simple'] as const)
       await expect(calendar).toBeVisible();
       const calendarWords = 'Samvat 1001, Month Half Day';
       await expect.soft(calendar).toHaveAccessibleName(calendarWords);
-      expect.soft(await calendar.getAttribute('title')).toContain(calendarWords);
+      expect.soft(await tipOf(win, calendar)).toContain(calendarWords);
       expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
       // The compact calendar's place exists before its date arrives, so Help and the show controls stay put.
       expect
@@ -369,9 +385,7 @@ for (const mode of ['pro', 'simple'] as const)
               : 'display not connected';
           await expect(win.getByTestId('screens-summary')).toContainText(words);
           await expect(win.getByTestId('screens-summary')).toHaveAccessibleName(new RegExp(words));
-          expect
-            .soft(await win.getByTestId('screens-summary').getAttribute('title'))
-            .toMatch(new RegExp(words));
+          expect.soft(await tipOf(win, win.getByTestId('screens-summary'))).toMatch(new RegExp(words));
           // The separate, existing top-of-window stopped-screen notice is outside this footer regression.
           // Close it as an operator may, leaving the stopped state and every position/fit assertion intact.
           if (fault.state === 'stopped') await dismissStoppedNotice(win, before);
@@ -573,7 +587,7 @@ for (const mode of ['pro', 'simple'] as const)
           const words = `${samvatLine(day, 'en')}${festivalsLine(day, 'en') ? ` · ${festivalsLine(day, 'en')}` : ''}`;
           const calendar = win.getByTestId('today-calendar');
           await expect(calendar).toHaveAccessibleName(words);
-          expect.soft(await calendar.getAttribute('title')).toContain(words);
+          expect.soft(await tipOf(win, calendar)).toContain(words);
           await expect.poll(neighbours).toEqual(before);
           expect.soft(await neighbours()).toEqual(before);
           expect.soft(await afterHelp()).toEqual(controls);
