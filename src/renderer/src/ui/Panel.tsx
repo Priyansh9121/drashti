@@ -35,6 +35,17 @@ export const PANEL_HEADING = 'text-2xs font-bold tracking-wider text-heading upp
  * screen reader), then its ? and actions at the end, on one line (TL2: nothing wraps under a title).
  */
 const TOOL_STRIP = 'flex min-h-8 shrink-0 items-center gap-1 py-0.5 pr-3 pl-2';
+/**
+ * The strip's heading holds only its fold button, so it never gives way: where the strip is short (CI Windows' 10 px
+ * scrollbars, LIVE's kept gutter, live-rest's and the drawer's own, beside a live column at its least: rehearsal 2's
+ * operator-fit:293, Timers' fold button left 10.5 px under its ?), its actions give way instead (STRIP_ACTIONS).
+ */
+const STRIP_HEADING = 'mr-auto shrink-0';
+/**
+ * A panel's actions in the strip: on its one line while they fit, and narrower than all of them, onto a second line at
+ * the strip's end, every word kept (TL2's strip still never wraps: nothing goes under a title, and it shows none).
+ */
+const STRIP_ACTIONS = 'flex min-w-0 flex-wrap items-center justify-end gap-1';
 /** The strip's fold button: the chevron, 24 px square at least (WCAG 2.5.8), answering the pointer as a ghost button. */
 const STRIP_TOGGLE =
   'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 tracking-wider text-muted uppercase transition-colors hover:bg-(--d-hover) hover:text-fg';
@@ -269,7 +280,7 @@ export function Panel({
           id={`${id}-title`}
           label={collapsible ? undefined : title}
           labelledBy={!collapsible && badged ? `${named} ${id}-badge` : undefined}
-          className={cx(strip ? 'mr-auto min-w-0' : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
+          className={cx(strip ? STRIP_HEADING : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
         >
           {collapsible ? (
             <button
@@ -309,7 +320,7 @@ export function Panel({
         </Heading>
         {help.button}
         {shown && actions && (
-          <div className={cx(!strip && 'ml-auto', 'flex shrink-0 items-center gap-1')}>{actions}</div>
+          <div className={strip ? STRIP_ACTIONS : 'ml-auto flex shrink-0 items-center gap-1'}>{actions}</div>
         )}
       </header>
       {shown && (
@@ -464,7 +475,7 @@ export function PanelGroup({
           id={`${id}-title`}
           data-section-title=""
           data-panel-heading=""
-          className={cx(strip ? 'mr-auto min-w-0' : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
+          className={cx(strip ? STRIP_HEADING : 'min-w-0 flex-1 basis-40', PANEL_HEADING)}
         >
           <button
             type="button"

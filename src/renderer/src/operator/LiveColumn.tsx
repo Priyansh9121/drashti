@@ -318,10 +318,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       data-testid="live-column"
       data-still={standing ? 'true' : 'false'}
     >
+      {/* Both scrollers (this and live-rest) keep a pixel of scroll padding at each edge: LIVE's 16:9 picture leaves the
+          rest under it starting on a fraction of a pixel at most widths, and Windows scrolls by whole pixels only, so a
+          section brought into view at an edge (Panel's block: 'nearest') stayed that fraction under it (rehearsal 2's
+          motion.spec:1133). Stopping a pixel inside, the whole pixel it lands on can only bring it further in. */}
       <div
         ref={scroller}
         className={cx(
-          'relative flex min-h-0 flex-1 flex-col [scrollbar-gutter:stable]',
+          'relative flex min-h-0 flex-1 flex-col scroll-py-px [scrollbar-gutter:stable]',
           standing ? 'overflow-hidden' : 'overflow-y-auto pb-3',
         )}
         data-testid="live-scroll"
@@ -342,7 +346,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         <div
           ref={room}
           className={cx(
-            'relative border-t border-line',
+            'relative scroll-py-px border-t border-line',
             standing ? 'min-h-0 flex-1 overflow-y-auto pb-3' : 'shrink-0',
           )}
           data-testid="live-rest"
