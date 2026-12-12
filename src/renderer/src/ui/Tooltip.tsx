@@ -95,6 +95,10 @@ export function Tooltip({
   const lingering = useRef(false);
   // The pointer on its element, under the words of the tip the pointer opened: it takes over once off them.
   const waiting = useRef(false);
+  // What showed it (the pointer coming onto its element, or the keyboard) came after the window opened (ui/motion.ts,
+  // data-opened). The window opens settled: a tip begun while it was opening is simply there, though its moment is up
+  // after (motion.spec :684: Started again in Lively under a resting pointer, the Lower Thirds tip moved just after).
+  const afterOpening = useRef(true);
   const [open, setOpen] = useState(false);
   // Open only for a screen reader: the keyboard was given quietly (ui/quiet-focus.ts).
   const [quietly, setQuietly] = useState(false);
@@ -113,6 +117,7 @@ export function Tooltip({
   }, []);
   const show = (now: boolean, quiet = false) => {
     clear();
+    afterOpening.current = document.documentElement.hasAttribute('data-opened');
     if (onlyWhen && !onlyWhen(anchor.current)) return;
     if (quiet) {
       if (describes) {
@@ -224,7 +229,7 @@ export function Tooltip({
   }, [open, side, content]);
 
   useLayoutEffect(() => {
-    if (place && !quietly) arriveTransient(tip.current, 'pop');
+    if (place && !quietly) arriveTransient(tip.current, 'pop', afterOpening.current);
   }, [place, quietly]);
 
   const enter = (x: number, y: number) => {
