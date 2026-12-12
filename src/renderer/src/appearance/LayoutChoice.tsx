@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { Layout } from '../../../shared/appearance/appearances';
-import { Badge } from '../ui/Badge';
-import { cx } from '../ui/cx';
+import { ChosenMark, choiceCard } from '../ui/choice';
+import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { chooseLayout } from './appearance-store';
 import { LayoutPreview } from './LayoutPreview';
@@ -27,7 +27,9 @@ const LAYOUT_CHOICES: readonly { id: Layout; name: string; words: string }[] = [
 /**
  * The Layout (alpha.28 UI pass, the owner's "we put layout selection as well"): how Drashti's own windows are drawn,
  * in whichever appearance. Saral is the first choice. It changes at once, never moving, and changes no part of how
- * Drashti works; the screens in the hall, the stream and the phones never change with it.
+ * Drashti works; the screens in the hall, the stream and the phones never change with it. Its cards are the window's
+ * one choice card (P6, ui/choice.ts: chosen by a ring in the look's second colour and a tick, never bold), under the
+ * window's section title, first among the short settings (AppearanceDialog's top block).
  */
 export function LayoutChoice({ layout }: { layout: Layout }) {
   const titleId = useId();
@@ -37,13 +39,7 @@ export function LayoutChoice({ layout }: { layout: Layout }) {
   };
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-layout">
-      <h3
-        id={titleId}
-        data-section-title=""
-        className="text-2xs font-bold tracking-wider text-heading uppercase"
-      >
-        Layout
-      </h3>
+      <DialogSectionTitle id={titleId}>Layout</DialogSectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}
@@ -64,15 +60,12 @@ export function LayoutChoice({ layout }: { layout: Layout }) {
               onClick={() => {
                 choose(l.id);
               }}
-              className={cx(
-                'flex flex-col gap-1 rounded-lg border-2 bg-panel-2 p-2 text-left transition-colors',
-                checked ? 'border-accent' : 'border-line hover:border-field',
-              )}
+              {...choiceCard(checked, 'flex flex-col gap-1 p-2')}
             >
               <LayoutPreview layout={l.id} />
               <span className="flex items-center gap-2">
-                <span className="font-bold text-fg">{l.name}</span>
-                {checked && <Badge tone="info">Chosen</Badge>}
+                <span className="min-w-0 flex-1 font-bold text-fg">{l.name}</span>
+                <ChosenMark chosen={checked} />
               </span>
               <span className="text-xs text-muted">{l.words}</span>
             </button>
