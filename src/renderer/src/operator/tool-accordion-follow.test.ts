@@ -29,6 +29,21 @@ class FakeResizeObserver {
   }
 }
 
+class FakeMutationObserver {
+  static made: FakeMutationObserver[] = [];
+  observed: { node: object; options: MutationObserverInit }[] = [];
+  disconnected = false;
+  constructor(readonly changed: () => void) {
+    FakeMutationObserver.made.push(this);
+  }
+  observe(node: object, options: MutationObserverInit): void {
+    this.observed.push({ node, options });
+  }
+  disconnect(): void {
+    this.disconnected = true;
+  }
+}
+
 function events() {
   const listeners = new Map<string, Set<Listener>>();
   return {
@@ -57,6 +72,7 @@ function panelIn() {
 
 afterEach(() => {
   FakeResizeObserver.made = [];
+  FakeMutationObserver.made = [];
   vi.unstubAllGlobals();
 });
 
@@ -75,9 +91,11 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     stop();
   });
 
-  it('stops for good once the operator acts, by wheel, press, key or touch: the scroll is theirs', () => {
+  it('stops for good once the operator acts, by wheel, press, key, touch or click: the scroll is theirs', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-    for (const act of ['wheel', 'pointerdown', 'keydown', 'touchstart']) {
+    // A click alone too: what a screen reader's or Voice Control's press sends, with no press or key before it, as Help's
+    // switch turned on that way grew QR code's panel and the tools' box scrolled 100 px (GA28b's help-switch :456).
+    for (const act of ['wheel', 'pointerdown', 'keydown', 'touchstart', 'click']) {
       FakeResizeObserver.made = [];
       const { panel } = panelIn();
       const reveal = vi.fn();
@@ -147,5 +165,73 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     expect(() => {
       accordion.followOpenTool(lone, vi.fn(), events())();
     }).not.toThrow();
+  });
+  it('brings it into view at once, with no frame, when a change in the page moves its panel’s size or the box it scrolls in, and not for one that moves nothing', () => {
+    // A size change is heard only as a frame is drawn; what a panel holds and the box it scrolls in can change in the
+    // task that opens it, a commit after its opening's reveal (LiveColumn judging whether LIVE stands, the tool's own
+    // first layout). Where no frame came in time (GA28b on CI's Mac VM: a28-ui-tools :343, Audio at 1512 × 982 left
+    // 3.5 px under the tools' box), a change in the page is heard before the task ends.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('MutationObserver', FakeMutationObserver);
+    let height = 120;
+    const { box, panel } = panelIn();
+    Object.assign(panel, { getBoundingClientRect: () => ({ height }) });
+    const reveal = vi.fn();
+    const stop = accordion.followOpenTool(panel, reveal, events());
+    const changes = FakeMutationObserver.made[0];
+    expect(changes?.observed).toEqual([
+      { node: panel, options: { childList: true, subtree: true, attributes: true, characterData: true } },
+      { node: box, options: { attributes: true } },
+    ]);
+    changes?.changed();
+    expect(reveal, 'nothing moved').not.toHaveBeenCalled();
+    height = 383;
+    changes?.changed();
+    expect(reveal, 'its panel grew').toHaveBeenCalledTimes(1);
+    changes?.changed();
+    expect(reveal, 'nothing more moved').toHaveBeenCalledTimes(1);
+    stop();
+    height = 400;
+    changes?.changed();
+    expect(reveal, 'stopped').toHaveBeenCalledTimes(1);
+    expect(changes?.disconnected).toBe(true);
+  });
+  it('hears the page only until its first frame, then reads nothing as what the panel shows changes (Timers’ time, Chat’s messages), and cancels that frame if it stops first', () => {
+    // The lead's check of the frame-free follow: a panel whose words change many times a second must cost no read of
+    // the page once it has been drawn; from its first frame its ResizeObserver hears what changes a size.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('MutationObserver', FakeMutationObserver);
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    const cancelled: number[] = [];
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => cancelled.push(id));
+    let height = 120;
+    let reads = 0;
+    const { panel } = panelIn();
+    Object.assign(panel, {
+      getBoundingClientRect: () => {
+        reads += 1;
+        return { height };
+      },
+    });
+    const reveal = vi.fn();
+    const stop = accordion.followOpenTool(panel, reveal, events());
+    const changes = FakeMutationObserver.made[0];
+    expect(frames).toHaveLength(1);
+    frames[0]?.(0);
+    expect(changes?.disconnected, 'its first frame').toBe(true);
+    const before = reads;
+    height = 383;
+    changes?.changed();
+    expect(reveal, 'after its first frame').not.toHaveBeenCalled();
+    expect(reads, 'no read of the page after its first frame').toBe(before);
+    stop();
+
+    // Stopped before its first frame: that frame is cancelled.
+    FakeMutationObserver.made = [];
+    const again = accordion.followOpenTool(panel, vi.fn(), events());
+    again();
+    expect(FakeMutationObserver.made[0]?.disconnected).toBe(true);
+    expect(cancelled).toEqual([2]);
   });
 });

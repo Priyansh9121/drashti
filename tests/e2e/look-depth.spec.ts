@@ -190,11 +190,11 @@ function drawnNow(win: Page) {
 
 /**
  * The side columns in Depth as Saral, the default Layout, warms them (saralSide): re-pinned 12 Dec 2026 (alpha.28 UI P2,
- * with P0's Layouts; was each its zone's panel-2 as it is).
+ * with P0's Layouts; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
  */
 const sidesOf = async (win: Page, a: Appearance) => ({
-  left: await saralSide(win, a.zones.left['panel-2'], a.colours.next),
-  right: await saralSide(win, a.zones.right['panel-2'], a.colours.next),
+  left: await saralSide(win, a.id, a.zones.left['panel-2'], a.colours.next),
+  right: await saralSide(win, a.id, a.zones.right['panel-2'], a.colours.next),
 });
 
 /** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
@@ -605,11 +605,16 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       const column = preview?.closest('[data-testid="column-right"]');
       if (!preview || !column) throw new Error('Missing real LIVE picture or column');
       const style = getComputedStyle(preview);
+      // LIVE's frame line, drawn above the picture by the corners' box since GA28b (warm-up.spec :491): the frame's
+      // own 2 px border under the picture paints nothing.
+      const line = document.querySelector('[data-testid="live-corners"]');
+      if (!line) throw new Error('Missing LIVE frame line');
+      const frame = getComputedStyle(line, '::before');
       return {
         picture: style.boxShadow,
-        frame: style.borderTopColor,
-        frameWidth: style.borderTopWidth,
-        frameStyle: style.borderTopStyle,
+        frame: frame.borderTopColor,
+        frameWidth: frame.borderTopWidth,
+        frameStyle: frame.borderTopStyle,
         surface: getComputedStyle(column).backgroundColor,
         row: getComputedStyle(
           document.querySelector('[data-testid="slide-thumb"][aria-current="true"]') ?? document.body,

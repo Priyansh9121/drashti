@@ -21,6 +21,8 @@ import { sizeOperatorWindow } from './window-size';
  *
  * - LIVE's four corners lie just outside its frame, never over the picture, seen (nothing over them, nothing clipping
  *   them), hidden from screen readers, in the frame's quiet edge while nothing is up and its red once something is;
+ * - LIVE's frame line drawn above the picture by the corners' box, on the frame's box in its radius, the frame's own
+ *   border under the picture painting nothing (GA28b, warm-up.spec :491), the corners in its colour;
  * - Next's flame along its foot, in its colour inside Next or under it, only while there is a next slide;
  * - Up next's dot, 6 px, in next's colour;
  * - the brand's gold on the status bar's top edge.
@@ -71,10 +73,35 @@ const corners = (win: Page) =>
     const box = column?.querySelector('[data-testid="live-corners"]');
     if (!frame || !box) return null;
     const f = frame.getBoundingClientRect();
-    const frameEdge = getComputedStyle(frame).borderTopColor;
+    const b = box.getBoundingClientRect();
+    const fs = getComputedStyle(frame);
+    // The line is the box's ::before, on its whole box (a border on the box would move the corners in).
+    const bs = getComputedStyle(box, '::before');
+    // The frame's edge colour: its line's, drawn above the picture since GA28b (the frame's own border paints nothing).
+    const frameEdge = bs.borderTopColor;
     return {
       hidden: box.getAttribute('aria-hidden'),
       lit: box.getAttribute('data-lit'),
+      // The frame's line, drawn above the picture by the corners' box (GA28b, warm-up.spec :491): on the frame's own
+      // box, 2 px and its radius, in one colour all round, while the frame's own border under the picture paints
+      // nothing. Drawn under the picture, the picture's rounded clip covered its inner curve's antialiased pixels one way
+      // in one frame and another in the next.
+      line: {
+        onFrame:
+          [b.left - f.left, b.top - f.top, b.right - f.right, b.bottom - f.bottom].every(
+            (d) => Math.abs(d) < 0.01,
+          ) &&
+          bs.content !== 'none' &&
+          bs.position === 'absolute' &&
+          [bs.top, bs.right, bs.bottom, bs.left].every((at) => at === '0px'),
+        width: [bs.borderTopWidth, bs.borderRightWidth, bs.borderBottomWidth, bs.borderLeftWidth],
+        style: bs.borderTopStyle,
+        radius: bs.borderTopLeftRadius === fs.borderTopLeftRadius,
+        colours: new Set([bs.borderTopColor, bs.borderRightColor, bs.borderBottomColor, bs.borderLeftColor])
+          .size,
+        colour: bs.borderTopColor,
+        under: [fs.borderTopWidth, fs.borderTopColor],
+      },
       list: [...box.querySelectorAll<HTMLElement>('[data-corner]')].map((el) => {
         const c = el.getBoundingClientRect();
         const style = getComputedStyle(el);
@@ -176,8 +203,21 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
         drawn?.list.map((c) => c.corner),
         `${where}: four`,
       ).toEqual(['top-left', 'top-right', 'bottom-right', 'bottom-left']);
+      const line = drawn?.line;
+      const state = `${where}, ${lit ? 'lit' : 'quiet'}`;
+      expect(line?.onFrame, `${state}: the frame's line on the frame's box`).toBe(true);
+      expect(line?.width, `${state}: the frame's line, 2 px all round`).toEqual(['2px', '2px', '2px', '2px']);
+      expect(line?.style, `${state}: the frame's line, solid`).toBe('solid');
+      expect(line?.radius, `${state}: the frame's line, in the frame's radius`).toBe(true);
+      expect(line?.colours, `${state}: the frame's line, one colour all round`).toBe(1);
+      expect(line?.colour, `${state}: the frame's line, drawn`).not.toBe(CLEAR);
+      expect(line?.under, `${state}: the frame's own border, under the picture, paints nothing`).toEqual([
+        '2px',
+        CLEAR,
+      ]);
       for (const c of drawn?.list ?? []) {
         const what = `${where}, ${lit ? 'lit' : 'quiet'}: the ${c.corner} corner`;
+        expect(c.colour, `${what}: the frame line's colour`).toBe(line?.colour);
         expect(c.size, `${what}: 14 px each way`).toEqual([14, 14]);
         expect(c.strokes, `${what}: 2 px strokes`).toEqual([2, 2]);
         expect(c.outside, `${what}: outside the frame, never over the picture`).toBe(true);

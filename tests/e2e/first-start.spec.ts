@@ -71,12 +71,16 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
   expect(flame.delays.split(', ')[1]).toBe('1.4s');
   // Lit and breathed, the drawn lamp gives way to Drashti's Blender lamp (alpha.28, ui29 P13), 72 × 72, in the same box
   // (the drawing's 1.7 × 1.25 its size) at the same place in the welcome: nothing moves.
-  const panel = async () => (await welcome.boundingBox()) ?? { x: 0, y: 0 };
+  // Its place in the welcome, the panel's box and the lamp's read in one look: the welcome comes in with a rise (4 px
+  // over 180 ms, transient-motion.css), and two looks a moment apart could fall either side of a frame of it (GA28b's
+  // Windows installed job, 12 Dec, 150778389326: the panel's then the lamp's, 32.935 against 33).
   const lampBox = welcome.locator('[data-art="emblem-welcome"]');
-  const at = async () => {
-    const [p, b] = [await panel(), await lampBox.boundingBox()];
-    return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
-  };
+  const at = () =>
+    welcome.evaluate((panel) => {
+      const p = panel.getBoundingClientRect();
+      const b = panel.querySelector('[data-art="emblem-welcome"]')?.getBoundingClientRect();
+      return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
+    });
   const drawn = await at();
   expect(drawn?.width).toBeCloseTo(72 * 1.7, 1);
   expect(drawn?.height).toBeCloseTo(90, 1);

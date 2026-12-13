@@ -273,10 +273,10 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
   // The side columns as Saral, the default Layout, warms them: re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's
-  // Layouts; was each its zone's panel-2 as it is).
+  // Layouts; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
   const sides = {
-    left: await saralSide(win, appearance.zones.left['panel-2'], appearance.colours.next),
-    right: await saralSide(win, appearance.zones.right['panel-2'], appearance.colours.next),
+    left: await saralSide(win, appearance.id, appearance.zones.left['panel-2'], appearance.colours.next),
+    right: await saralSide(win, appearance.id, appearance.zones.right['panel-2'], appearance.colours.next),
   };
   for (const column of native.columns) {
     if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')

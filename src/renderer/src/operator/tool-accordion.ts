@@ -109,12 +109,17 @@ export function revealWholePart(panel: HTMLElement): void {
   if (delta !== 0) box.scrollTop += delta;
 }
 
-/** What the operator does that makes the scroll theirs (followOpenTool stops at the first). */
-const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
+/**
+ * What the operator does that makes the scroll theirs (followOpenTool stops at the first). A click alone too: what a
+ * screen reader's or Voice Control's press sends, with no press or key before it. Help switched so with QR code open at
+ * 1024 × 645 left the follow on, and the next size change scrolled the tools' box 100 px (GA28b's help-switch :456).
+ * The click that opens a tool is over before its follow starts (ToolDock.tsx follows from the opening's layout).
+ */
+const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart', 'click'] as const;
 
 /**
  * Follow an opened tool into view as its panel settles: `reveal` again each time the panel or the tools' box it scrolls
- * in (WHOLE_BOX) changes size, until the operator acts (a wheel, a press, a key, a touch: the scroll is theirs from then)
+ * in (WHOLE_BOX) changes size, until the operator acts (a wheel, a press, a key, a touch, a click: the scroll is theirs from then)
  * or what it returns is called (the tool closes, or another opens). What a panel holds can arrive after it opens (OSC's
  * state, read from the main process; Chat's messages; the inputs the system lists): brought into view only as it opened,
  * its next frame and its motion's end, a panel that grew between was seen half out of the box until its motion ended
@@ -139,9 +144,45 @@ export function followOpenTool(
   seen.observe(panel);
   const box = panel.closest(`[${WHOLE_BOX}]`);
   if (box) seen.observe(box);
+  // And before its first frame: a size change is heard only as a frame is drawn, and what the panel holds and the box
+  // it scrolls in can change in the task that opens it, after its opening's reveal (ToolDock.tsx's layout effect runs
+  // before LiveColumn's, which judges whether LIVE stands and so whether the tools' box scrolls). Where no frame came in
+  // time (GA28b on CI's Mac VM: a28-ui-tools :343, Audio's panel left 3.5 px under the box at 1512 × 982, the box never
+  // scrolled), a change in the page, heard before the task ends, brings it into view where it moved the panel's height,
+  // the box it scrolls in or that box's height; a change that moves none of them brings nothing. Only until that first
+  // frame, when the ResizeObserver above has them: from then on nothing here reads the page as what a panel shows
+  // changes (Timers' time, Chat's messages, many times a second), and only a size change is heard.
+  let changes: MutationObserver | null = null;
+  let firstFrame = 0;
+  if (typeof MutationObserver === 'function') {
+    const measure = () => {
+      const scroller = scrollingBox(panel);
+      return { scroller, panel: panel.getBoundingClientRect().height, view: scroller?.clientHeight ?? 0 };
+    };
+    let last = measure();
+    const observer = new MutationObserver(() => {
+      if (!following || changes !== observer) return;
+      const now = measure();
+      if (now.scroller === last.scroller && now.panel === last.panel && now.view === last.view) return;
+      last = now;
+      if (!holdsLive(now.scroller)) reveal();
+    });
+    observer.observe(panel, { childList: true, subtree: true, attributes: true, characterData: true });
+    if (box) observer.observe(box, { attributes: true });
+    changes = observer;
+    if (typeof requestAnimationFrame === 'function')
+      firstFrame = requestAnimationFrame(() => {
+        firstFrame = 0;
+        observer.disconnect();
+        changes = null;
+      });
+  }
   const stop = () => {
     following = false;
     seen.disconnect();
+    changes?.disconnect();
+    changes = null;
+    if (firstFrame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(firstFrame);
     for (const act of OPERATOR_ACTS) events.removeEventListener(act, stop, true);
   };
   for (const act of OPERATOR_ACTS) events.addEventListener(act, stop, { capture: true, passive: true });

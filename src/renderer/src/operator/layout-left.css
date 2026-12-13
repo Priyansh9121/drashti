@@ -13,17 +13,21 @@
    * a cooler box over a warm column (left audit, D1 notes). Mixed from the zone's own surface, never from a --d-* token
    * (P0's --d-side is this mix, so its contrast check holds for it). Depth draws a side column one surface up (its
    * panel-2): the same warmth over that one, one step more specific than its own rule (styles/look-depth.css).
+   * White keeps its one exact light cream on every surface, the side columns too (live-appearances.spec.ts, the owner's
+   * own words: "one exact ground, header and panels"; the lead, 13 Dec 2026, GA28b): no warmth there, in any base.
    */
-  :root[data-layout='saral'] [data-zone='left'] {
+  :root[data-layout='saral']:not([data-appearance='white']) [data-zone='left'] {
     --color-panel: color-mix(in oklab, var(--zone-left-panel) 95%, var(--d-warm, var(--color-next)) 5%);
   }
-  :root[data-layout='saral'] [data-zone='right'] {
+  :root[data-layout='saral']:not([data-appearance='white']) [data-zone='right'] {
     --color-panel: color-mix(in oklab, var(--zone-right-panel) 95%, var(--d-warm, var(--color-next)) 5%);
   }
-  :root[data-layout='saral'][data-window-look='depth'][data-base] [data-zone='left'] {
+  :root[data-layout='saral'][data-window-look='depth'][data-base]:not([data-appearance='white'])
+    [data-zone='left'] {
     --color-panel: color-mix(in oklab, var(--zone-left-panel-2) 95%, var(--d-warm, var(--color-next)) 5%);
   }
-  :root[data-layout='saral'][data-window-look='depth'][data-base] [data-zone='right'] {
+  :root[data-layout='saral'][data-window-look='depth'][data-base]:not([data-appearance='white'])
+    [data-zone='right'] {
     --color-panel: color-mix(in oklab, var(--zone-right-panel-2) 95%, var(--d-warm, var(--color-next)) 5%);
   }
 

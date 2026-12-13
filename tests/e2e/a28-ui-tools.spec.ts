@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
-import { sizeOperatorWindow } from './window-size';
+import { liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * The tools under LIVE are labelled (alpha.28 UI, Direction A; ui29 R2): each shows its name, not an icon alone, in two
@@ -520,3 +520,146 @@ test('an opened tool stays in view with its button as its panel grows after open
     await app.close();
   }
 });
+
+/*
+ * Help's switch moves nothing in the tools' box however it is pressed (help-switch.spec.ts). A screen reader's or Voice
+ * Control's press is a click alone, with no press or key before it, as help-switch.spec.ts's own dispatchEvent('click').
+ * GA28b's help-switch :456 (CI's Mac VM, try 1, QR code open at 1024 × 645) turned Help on so, and the tools' box
+ * scrolled 100 px: exactly QR code's button's distance under the box's top, where liveColumnToTop had put it back. The
+ * follow that keeps an opened tool in view as its panel settles (tool-accordion.ts followOpenTool) was still on, as no
+ * press, key, wheel or touch had come, and a size change heard as Help switched brought the button up to the box's top.
+ * A click ends the follow, as a press or a key does: after it, a size change brings nothing into view. Here the size
+ * change is 1 px of late content in the open panel (on this Mac Help's words change no size: on CI's they did), and
+ * each step waits for drawn frames, so the order is the same each run.
+ */
+test('after a click alone (a screen reader’s press on Help), a size change in the open panel scrolls nothing in the tools’ box, QR code open at 1024 × 645', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await selectLiveTool(win, 'qr-code');
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    const frames = () =>
+      win.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+    await frames();
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+    await frames();
+    const where = () =>
+      win.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+        const panel = document.querySelector('[data-tool-slot]:not([hidden])');
+        const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
+        const button = document.querySelector('[data-testid="tool-rail-qr-code"]');
+        if (!box || !panel || !rail || !button) throw new Error('No tools’ box, rail, button or open panel');
+        const top = box.getBoundingClientRect().top + box.clientTop;
+        return {
+          scrollTop: box.scrollTop,
+          rail: rail.getBoundingClientRect().top,
+          panel: panel.getBoundingClientRect().top,
+          under: button.getBoundingClientRect().top - top,
+          past: panel.getBoundingClientRect().bottom - (top + box.clientHeight),
+        };
+      });
+    const before = await where();
+    // The premise: the box at its top, the button under its top and the panel past its bottom, so bringing the tool
+    // into view would move them.
+    expect(before.scrollTop, 'the box at its top').toBe(0);
+    expect(before.under, 'the button under the box’s top').toBeGreaterThan(0);
+    expect(before.past, 'the panel past the box’s bottom').toBeGreaterThan(0);
+    const help = win.getByTestId('help-toggle');
+    await help.dispatchEvent('click');
+    await expect(help).toHaveAttribute('aria-pressed', 'true');
+    await expect(win.getByTestId('what-is-this-qrcode')).toBeVisible();
+    await frames();
+    await win.evaluate(() => {
+      const slot = document.querySelector('[data-tool-slot]:not([hidden])');
+      if (!slot) throw new Error('No open panel');
+      const late = document.createElement('div');
+      late.dataset['lateContent'] = '';
+      late.style.height = '1px';
+      slot.append(late);
+    });
+    await frames();
+    const after = await where();
+    expect(
+      { scrollTop: after.scrollTop, rail: after.rail, panel: after.panel },
+      'nothing in the tools’ box moved',
+    ).toEqual({ scrollTop: before.scrollTop, rail: before.rail, panel: before.panel });
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * The case above with no frame after each press: the app's frame callbacks and ResizeObserver held from the start, as
+ * GA28b's CI Mac VM gave none in time (a28-ui-tools :343 at 1512 × 982, both tries: Audio's panel 901.3125, 3.5 px under
+ * the box's 897.8125, the box never scrolled). Opening a tool brings it into view as it opens, in the dock's layout
+ * effect, which runs before LiveColumn's (LIVE standing or giving way, and with it whether the tools' box scrolls); what
+ * changed after it in that task was brought into view only by a frame (its next frame's reveal, the follow's
+ * ResizeObserver). Held here, the panel stood where it opened, the box never scrolled: 901.31 on this Mac too. A change in the page is heard before the task ends (tool-accordion.ts followOpenTool),
+ * so nothing waits for a frame. Each read is taken once two reads agree; no frame ever comes to change them.
+ */
+for (const size of [
+  { width: 1512, height: 982 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 645 },
+]) {
+  test(`with no frame after each press, a tool's panel still opens in view under its button, at ${String(size.width)} × ${String(size.height)}`, async () => {
+    test.setTimeout(150_000);
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, size);
+      await win.evaluate(() => document.fonts.ready.then(() => undefined));
+      await win.evaluate(() => {
+        const held = globalThis as unknown as {
+          requestAnimationFrame: (callback: FrameRequestCallback) => number;
+          ResizeObserver: unknown;
+        };
+        held.requestAnimationFrame = () => 0;
+        held.ResizeObserver = class {
+          observe(): void {
+            return undefined;
+          }
+          unobserve(): void {
+            return undefined;
+          }
+          disconnect(): void {
+            return undefined;
+          }
+        };
+      });
+      for (const id of ['audio', 'timers', 'lower-thirds', 'osc']) {
+        const trigger = win.getByTestId(`tool-rail-${id}`);
+        await trigger.click();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
+        await expect.poll(async () => (await accordion(win)).panel?.tool, `${id}: its panel shown`).toBe(id);
+        let now = JSON.stringify(await accordion(win));
+        await expect
+          .poll(async () => {
+            const last = now;
+            now = JSON.stringify(await accordion(win));
+            return now === last;
+          })
+          .toBe(true);
+        const got = JSON.parse(now) as Awaited<ReturnType<typeof accordion>>;
+        const panel = got.panel;
+        const own = got.buttons.find((b) => b.id === id);
+        if (!panel || !own) throw new Error(`${id}: no panel or button`);
+        expect(panel.top - own.bottom, `${id}: right under its button`).toBeGreaterThanOrEqual(3);
+        expect(panel.top - own.bottom, `${id}: right under its button`).toBeLessThanOrEqual(5);
+        expect(own.top, `${id}: its button in view`).toBeGreaterThanOrEqual(got.view.top - 0.5);
+        expect(own.bottom, `${id}: its button in view`).toBeLessThanOrEqual(got.view.bottom + 0.5);
+        expect(panel.top, `${id}: its panel's top in view`).toBeLessThan(got.view.bottom - 24);
+        if (panel.bottom - own.top <= got.view.bottom - got.view.top)
+          expect(panel.bottom, `${id}: all of its panel in view`).toBeLessThanOrEqual(got.view.bottom + 0.5);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+}

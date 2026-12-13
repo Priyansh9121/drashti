@@ -433,10 +433,11 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
           ref={room}
           className={cx(
             'relative scroll-py-px border-t border-line',
-            // Standing, it keeps a scrollbar's room whether it overflows or not, as live-scroll does: where the system
-            // draws a bar that takes room (Windows), a tool's panel overflowing it at 1024 × 645 (MIDI, OSC) drew one and
-            // narrowed the tools' box under it, so the tools moved (GA28 rehearsal 2, a25-rail-drawer :330).
-            standing ? 'min-h-0 flex-1 overflow-y-auto pb-3 [scrollbar-gutter:stable]' : 'shrink-0',
+            // Standing, it keeps no scrollbar's room: the tools' box fills it (ToolDock.tsx, h-full), and what scrolls is
+            // the box inside (tool-drawer-scroll), which keeps what it holds, so this never scrolls, nor draws a bar where
+            // bars take room (Windows, CI's Mac VM), and the tools line up with LIVE's picture at both edges (GA28b's
+            // look-depth :563: a bar's room kept here put them 10 px inside it; a25-rail-drawer's bars cases).
+            standing ? 'min-h-0 flex-1 overflow-y-auto pb-3' : 'shrink-0',
           )}
           data-testid="live-rest"
         >

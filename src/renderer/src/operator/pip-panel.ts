@@ -186,6 +186,9 @@ export function thinBarWidth(doc: ProbeDocument): number {
  * (wholeFitsUnderLive): in a taller one it never is, so where LIVE gives way there for another reason (the notices
  * taking the room under it), the room kept would only be empty, about 11 px at the panel's right on Windows (review12's
  * E1, alpha.27).
+ * The drawer's is the only bar: LIVE's room (live-rest, LiveColumn.tsx) keeps none of its own, as it never scrolls
+ * (GA28b: with a bar's room kept there too, Chat was a bar narrower while LIVE stood, pip-panel.spec.ts's one-width
+ * test, and the tools a bar inside LIVE's picture, look-depth.spec.ts).
  */
 export function gutterWhileScrolling(standing: boolean, short: boolean, bar: number): number {
   return standing || !short ? 0 : bar;

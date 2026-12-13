@@ -458,11 +458,11 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
     // (styles/look-depth.css, the surfaces; look-depth.spec.ts's depthOf draws the same).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     // Re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's Layouts: Saral, the default, warms the side columns 5 % toward
-    // the look's next colour; was each its zone's panel-2 as it is).
+    // the look's next colour; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
     expect(await zonesDrawn(win)).toEqual({
-      left: await saralSide(win, a.zones.left['panel-2'], a.colours.next),
+      left: await saralSide(win, a.id, a.zones.left['panel-2'], a.colours.next),
       middle: rgb(a.zones.middle.panel),
-      right: await saralSide(win, a.zones.right['panel-2'], a.colours.next),
+      right: await saralSide(win, a.id, a.zones.right['panel-2'], a.colours.next),
       bar: rgb(a.zones.bar.panel),
       header: plain ? 'none' : gradient(d.header, d['header-2']),
       strip: plain ? 'none' : gradient(d.strip, d['strip-2']),
