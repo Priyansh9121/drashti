@@ -927,6 +927,9 @@ test('in forced colours the window keeps its controls whole in system colours, s
   await w.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
   await expect(w.state).toHaveAttribute('data-live', 'true');
+  // Go live's own command answered: the window holds Swap while a command of its is on its way, and hears the box go up
+  // a frame before that command's answer (LIVE and Go off in that frame, Swap in the next).
+  await expect(w.goLive, 'Go live’s own command answered').not.toHaveAttribute('disabled');
   const edge = await w.state.evaluate((el) => {
     const s = getComputedStyle(el);
     return { style: s.borderBottomStyle, width: Number.parseFloat(s.borderBottomWidth) };

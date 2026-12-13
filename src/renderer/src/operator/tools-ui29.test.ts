@@ -13,7 +13,7 @@ import { TOOL_ROW } from './tool-row';
  * tools' markup, before any Layout's CSS draws it (tools/layout-tools.css):
  * - TL1: the open tool's panel no longer says its name twice. Its button in the grid says "Audio" with the gold bar; in
  *   the drawer the panel's own header is an action strip: its fold button stays (Panel.tsx's admitted-root check needs it
- *   mounted, and the specs press it), drawn as its chevron alone, the name kept for a screen reader.
+ *   mounted, and the specs press it), drawn as its chevron alone, named by its aria-label alone.
  * - TL3: Panel's and PanelGroup's headings are one class, and every section title carries data-section-title, the hook a
  *   Layout styles (never h3.uppercase: the tools' headings are h2).
  * - TL5 and O4: rows in the tools answer the pointer.
@@ -135,10 +135,10 @@ describe('TL1: in the drawer, a tool’s own header is an action strip, never it
       expect(openingTag(header, `data-testid="group-${id}-toggle"`)).toContain(`aria-label="${name}"`);
       expect(openingTag(header, `data-testid="group-${id}-toggle"`)).toContain('aria-expanded="true"');
       expect(toggle, 'its chevron').toContain('data-fold-chevron');
-      // Its name is there for a screen reader only: not drawn a second time under the button that says it.
-      const words = element(toggle, `>${name}<`);
-      expect(words, 'its name inside it').not.toBe('');
-      expect(classesOf(toggle, `>${name}<`)).toContain('sr-only');
+      // Its name is its aria-label alone (above): no words inside it, not even hidden ones, whose unseen line ran from
+      // the chevron's middle across the ? and the actions beside it (GA28c's small-window :75).
+      expect(element(toggle, `>${name}<`), 'no words of its own inside it').toBe('');
+      expect(toggle, 'no hidden name inside it').not.toContain('sr-only');
       // The ? keeps its room at the strip's end (the actions join it once the drawer has prepared the panel, after a
       // static render: the e2e specs press them).
       expect(header).toContain('data-what-is-this-room');

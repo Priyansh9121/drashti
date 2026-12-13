@@ -246,11 +246,11 @@ export function Panel({
     </span>
   );
   const heading = strip ? (
-    // Its name for a screen reader alone; a badge still seen (Chat's new messages, Picture in Picture's On).
-    <>
-      <span className="sr-only">{title}</span>
-      {badgeShown}
-    </>
+    // Its name is the fold button's own (its aria-label, below), never a hidden span's words: unseen, they are still laid
+    // out, a line from the chevron's middle across the ? and the actions beside it (GA28c's small-window :75: Chat's,
+    // Timers' and Lower Thirds' strips, whose actions leave the ? next to the chevron, as the tools' box scrolls them in
+    // its frame). A badge still seen (Chat's new messages, Picture in Picture's On).
+    badgeShown
   ) : (
     <span className="flex min-w-0 items-center gap-1.5">
       {IconShape && <IconShape size={14} aria-hidden="true" className="shrink-0 text-heading" />}
@@ -502,10 +502,9 @@ export function PanelGroup({
             }
           >
             <FoldChevron open={expanded} turning={turnedTo === expanded} />
-            {strip ? (
-              // Its name for a screen reader alone: the open button above says it (TL1).
-              <span className="sr-only">{title}</span>
-            ) : (
+            {/* In the strip, its name is its aria-label alone (the open button above says it, TL1), never a hidden span's
+                words laid out across the ? and the actions beside it (Panel's strip above). */}
+            {!strip && (
               <span className="flex min-w-0 items-center gap-1.5">
                 {IconShape && <IconShape size={14} aria-hidden="true" className="shrink-0 text-heading" />}
                 <span className="truncate">{title}</span>
