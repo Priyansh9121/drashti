@@ -313,7 +313,11 @@ async function fingerprint(win: Page) {
       heading: [css(heading, 'color')],
       // What comes under the header: where the first panel sits (a band of 0 px must move nothing).
       under: box(document.querySelector('section')),
-      headingText: heading?.textContent ?? null,
+      // Its name as a screen reader hears it: its fold button's (in the drawer a tool's strip holds no words of its own,
+      // only the button named by its aria-label: ui/Panel.tsx, GA28c's small-window :75), else its words.
+      headingText: heading
+        ? (heading.querySelector('button[aria-label]')?.getAttribute('aria-label') ?? heading.textContent)
+        : null,
     };
   }, panelHeading);
 }

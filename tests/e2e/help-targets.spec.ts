@@ -65,7 +65,12 @@ const layout = (win: Page) =>
         // A drawn screen is not a section of LIVE's column: the Stage screen's preview (an aria-hidden
         // [data-a11y-picture]) draws the stage screen itself, whose NOW part is a <section> (StageView.tsx).
         if (section.closest('[data-a11y-picture][aria-hidden="true"]')) continue;
-        const title = section.querySelector('h2')?.textContent.trim() ?? nameOf(section);
+        // Its name as a screen reader hears it: its fold button's (in the drawer a tool's strip holds no words of its
+        // own, only the button named by its aria-label: ui/Panel.tsx, GA28c's small-window :75), else its words.
+        const h2 = section.querySelector('h2');
+        const title = h2
+          ? (h2.querySelector('button[aria-label]')?.getAttribute('aria-label') ?? h2.textContent.trim())
+          : nameOf(section);
         const heading = section.querySelector(':scope > header');
         live.push(`${title}: ${at(section.getBoundingClientRect())}`);
         if (heading) live.push(`${title}'s heading: ${at(heading.getBoundingClientRect())}`);
