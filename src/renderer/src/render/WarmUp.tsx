@@ -57,6 +57,7 @@ import {
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
+import { TransitionSweep } from './transition-effects';
 
 /*
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
@@ -1631,6 +1632,8 @@ export function WarmUp({
                       <PictureStrip jpeg={pictures[PICTURE.a] ?? ''} png={pictures[PICTURE.png] ?? ''} />
                     </div>
                     {page === 'live' && <LiveAppearanceWarmUp />}
+                    {/* Warm T8's one gradient even when local reduced motion makes every sampled scene a Fade. */}
+                    <TransitionSweep width={canvas.width} warm />
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
                         page={page}
