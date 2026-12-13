@@ -87,6 +87,14 @@ function pipelines(file: string): string[] {
     .map((event) => event.args?.desc ?? 'unnamed pipeline');
 }
 
+function expectClearedEvenOddPipelines(file: string): void {
+  const warmed = new Set(pipelines(file));
+  const missing = ['MiddleOutFan', 'TessellateCurves']
+    .map((kind) => `RP((BGRA8+D24_S8 x4->1).rgba) + ${kind}RenderStep[EvenOdd] + (empty)`)
+    .filter((description) => !warmed.has(description));
+  expect(missing, 'startup warmed both large even-odd stencils in a cleared native pass').toEqual([]);
+}
+
 const structuralPaint = async (app: ElectronApplication, win: Page) => {
   let marker: ReturnType<typeof prepareStructuralFrameMarker> | undefined;
   await waitForStructuralPaint(win, async () => {
@@ -302,6 +310,7 @@ for (const scene of [
         contentType: 'application/json',
       });
       if (process.platform === 'darwin') {
+        expectClearedEvenOddPipelines(warm);
         for (const description of [
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
           'RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + TessellateStrokesRenderStep + SolidColor SrcOver AnalyticClip ',
@@ -589,6 +598,7 @@ for (const cold of [false, true]) {
         contentType: 'application/json',
       });
       if (!cold && process.platform === 'darwin') {
+        expectClearedEvenOddPipelines(warm);
         for (const description of [
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
           'RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + TessellateStrokesRenderStep + SolidColor SrcOver AnalyticClip ',
