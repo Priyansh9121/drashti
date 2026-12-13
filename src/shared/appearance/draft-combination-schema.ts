@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import {
   COLOUR_RULES,
+  CORE_COMBINATIONS,
   DRAFT_ARRANGEMENTS,
-  REFERENCE_DEFAULTS,
+  SYSTEM_DEFAULT_IDS,
   combinationManifest,
 } from './combination-manifest';
 import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN, generateTokenCatalogue } from './layout-token-generator';
 
 const idSchema = z.string().max(80).regex(new RegExp(COMBINATION_ID_PATTERN, 'u'));
+const systemIdsSchema = z.object({ dark: z.literal('black'), light: z.literal('white') }).strict();
 const entrySchema = z
   .object({
     id: idSchema,
@@ -20,12 +22,22 @@ const entrySchema = z
   })
   .strict()
   .superRefine((entry, ctx) => {
-    const reference = REFERENCE_DEFAULTS[entry.arrangement];
-    if (entry.id === reference.id && entry.name !== reference.name)
+    const core = CORE_COMBINATIONS.find((item) => item.id === entry.id);
+    if (core && entry.name !== core.name)
       ctx.addIssue({
         code: 'custom',
         path: ['name'],
-        message: 'The reference candidate needs its exact declared name.',
+        message: 'A core combination needs its exact declared name.',
+      });
+    if (
+      (entry.id === 'black' && entry.base !== 'dark') ||
+      (entry.id === 'white' && entry.base !== 'light') ||
+      (entry.id === 'rich-gold' && entry.base !== 'dark')
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['base'],
+        message: 'Black and Rich gold are dark; White is light.',
       });
     try {
       generateTokenCatalogue(combinationManifest(entry.arrangement), [
@@ -40,9 +52,9 @@ const entrySchema = z
     }
   });
 export type DraftCombination = z.infer<typeof entrySchema>;
-
+export type SystemDefaultIds = z.infer<typeof systemIdsSchema>;
 const commonFields = {
-  version: z.literal(2),
+  version: z.literal(3),
   status: z.literal('draft'),
   arrangement: z.enum(DRAFT_ARRANGEMENTS),
   combinations: z.array(entrySchema).min(1),
@@ -50,42 +62,55 @@ const commonFields = {
 
 function checkCollection(
   data: { arrangement: DraftCombination['arrangement']; combinations: DraftCombination[] },
-  intendedId: string,
+  ids: SystemDefaultIds,
   ctx: z.RefinementCtx,
 ): void {
-  if (intendedId !== REFERENCE_DEFAULTS[data.arrangement].id)
-    ctx.addIssue({ code: 'custom', message: 'The intended default must use the arrangement reference id.' });
-  if (!data.combinations.some((entry) => entry.id === intendedId))
-    ctx.addIssue({ code: 'custom', message: 'The intended default is unknown; no fallback is selected.' });
   if (data.combinations.some((entry) => entry.arrangement !== data.arrangement))
     ctx.addIssue({ code: 'custom', message: 'Every combination must belong to the declared arrangement.' });
   if (new Set(data.combinations.map((entry) => entry.id)).size !== data.combinations.length)
     ctx.addIssue({ code: 'custom', message: 'Combination ids must be unique within the arrangement.' });
+  for (const base of ['dark', 'light'] as const) {
+    const entry = data.combinations.find((item) => item.id === ids[base]);
+    if (entry?.base !== base)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Both explicit system defaults must exist with the correct id and base; no fallback.',
+      });
+  }
 }
 
 const candidateSchema = z
-  .object({ ...commonFields, intendedDefaultId: idSchema })
+  .object({ ...commonFields, intendedDefaultIds: systemIdsSchema })
   .strict()
   .superRefine((data, ctx) => {
-    checkCollection(data, data.intendedDefaultId, ctx);
+    checkCollection(data, data.intendedDefaultIds, ctx);
     if (data.combinations.some((entry) => entry.default))
       ctx.addIssue({
         code: 'custom',
-        message: 'Candidate analysis requires every default flag to be false.',
+        message: 'Candidate analysis requires every promoted default flag to be false.',
       });
   });
 export type DraftCandidateCatalogue = z.infer<typeof candidateSchema>;
 
 const catalogueSchema = z
-  .object({ ...commonFields, defaultId: idSchema })
+  .object({ ...commonFields, defaultIds: systemIdsSchema })
   .strict()
   .superRefine((data, ctx) => {
-    checkCollection(data, data.defaultId, ctx);
-    const defaults = data.combinations.filter((entry) => entry.default);
-    if (defaults.length !== 1 || defaults[0]?.id !== data.defaultId)
+    checkCollection(data, data.defaultIds, ctx);
+    const marked = data.combinations.filter((entry) => entry.default);
+    if (
+      marked.length !== 2 ||
+      !marked.some((entry) => entry.id === 'black' && entry.base === 'dark') ||
+      !marked.some((entry) => entry.id === 'white' && entry.base === 'light')
+    )
       ctx.addIssue({
         code: 'custom',
-        message: 'Exactly one promoted default must match the explicit default id.',
+        message: 'Exactly Black/dark and White/light must be promoted; no additional defaults.',
+      });
+    if (CORE_COMBINATIONS.some((item, index) => data.combinations[index]?.id !== item.id))
+      ctx.addIssue({
+        code: 'custom',
+        message: 'The ten core combinations must come first in their declared order.',
       });
     if (data.combinations.length < COLOUR_RULES.R8.minEntries)
       ctx.addIssue({ code: 'custom', message: 'A ready catalogue needs at least 50 combinations.' });
@@ -97,24 +122,32 @@ const catalogueSchema = z
     if (families.size < COLOUR_RULES.R8.minFamilies)
       ctx.addIssue({ code: 'custom', message: 'A ready catalogue needs at least eight families.' });
     if ([...families.values()].some((count) => count > COLOUR_RULES.R8.maxPerFamily))
-      ctx.addIssue({ code: 'custom', message: 'A family may contain at most ten combinations.' });
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A family may contain at most ten combinations, including core entries.',
+      });
     for (const base of ['dark', 'light'])
-      if (data.combinations.filter((entry) => entry.base === base).length < 15)
+      if (
+        data.combinations.filter((entry) => entry.base === base).length <
+        COLOUR_RULES.R8[base === 'dark' ? 'minDark' : 'minLight']
+      )
         ctx.addIssue({ code: 'custom', message: 'A ready catalogue needs at least fifteen of each base.' });
   });
 export type DraftCatalogue = z.infer<typeof catalogueSchema>;
 
-/** Structural parsing does not certify a candidate or authorize an installed default. */
+/** Structural parsing never certifies numeric acceptance or authorizes installation. */
 export function parseDraftCombination(input: unknown): DraftCombination {
   return entrySchema.parse(input);
 }
-
-/** Strict promoted structure; the sole common checker must still FULL-check R1–R8 after this step. */
+/** After strict parsing, the sole common checker must FULL-check R1–R8 again. */
 export function parseDraftCatalogue(input: unknown): DraftCatalogue {
   return catalogueSchema.parse(input);
 }
-
-/** Diagnostic pre-promotion input. The common checker still runs and reports all numeric/spread failures. */
+/** Diagnostics still run every numeric and spread rule, even when this structure fails. */
 export function parseDraftCandidateCatalogue(input: unknown): DraftCandidateCatalogue {
   return candidateSchema.parse(input);
+}
+/** The caller supplies the actual system preference through the existing application path. */
+export function systemDefaultId(dark: boolean): 'black' | 'white' {
+  return SYSTEM_DEFAULT_IDS[dark ? 'dark' : 'light'];
 }

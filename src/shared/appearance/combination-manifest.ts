@@ -1,7 +1,15 @@
+import { ARRANGEMENT_IDS, isArrangementId, type ArrangementId } from './arrangements';
+import {
+  SHARED_COLOUR_PALETTE_SOURCE,
+  SHARED_COLOUR_PALETTE_VERSION,
+  SHARED_TOOL_PALETTE,
+  SHARED_GROUP_PALETTE,
+} from './shared-colour-palette';
 import {
   CLEAR_COLOUR_IDS,
   COMBINATION_TOOL_IDS,
   FRAME_ON_CARD_TOKENS,
+  WALLPAPER_COLOUR_TOKENS,
   GROUP_COLOUR_CONTEXTS,
   GROUP_COLOUR_SLUGS,
   TOOL_COLOUR_CONTEXTS,
@@ -11,15 +19,30 @@ import {
 } from './combination-contract';
 import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-generator';
 
-/** BUILD-SPEC v2's draft-data arrangements; unrelated to the preserved type/density Layout setting. */
-export const DRAFT_ARRANGEMENTS = ['console', 'night', 'daylight'] as const;
-export type DraftArrangement = (typeof DRAFT_ARRANGEMENTS)[number];
+/** All eight window grids; unrelated to the preserved type/density Layout setting. */
+export const DRAFT_ARRANGEMENTS = ARRANGEMENT_IDS;
+export type DraftArrangement = ArrangementId;
 
-export const REFERENCE_DEFAULTS = {
+/** Ordinary reference names only; these are no longer arrangement defaults. */
+export const REFERENCE_COMBINATIONS = {
   console: { id: 'console', name: 'Console' },
   night: { id: 'night-studio', name: 'Night studio' },
   daylight: { id: 'daylight-bands', name: 'Daylight bands' },
 } as const;
+
+export const SYSTEM_DEFAULT_IDS = { dark: 'black', light: 'white' } as const;
+export const CORE_COMBINATIONS = [
+  { id: 'black', name: 'Black' },
+  { id: 'white', name: 'White' },
+  { id: 'graphite', name: 'Graphite' },
+  { id: 'slate', name: 'Slate' },
+  { id: 'ash', name: 'Ash' },
+  { id: 'saffron', name: 'Saffron' },
+  { id: 'teal', name: 'Teal' },
+  { id: 'indigo', name: 'Indigo' },
+  { id: 'plum', name: 'Plum' },
+  { id: 'rich-gold', name: 'Rich gold' },
+] as const;
 
 export const COMBINATION_ZONES = ['top', 'left', 'middle', 'right', 'desk', 'bar'] as const;
 const zoneRole = (zone: string, role: string) => `--zone-${zone}-${role}`;
@@ -42,7 +65,7 @@ export const COLOUR_RULES = {
     cvdAnyDeltaE: 3,
     reservedDeltaE: 15,
     hueTolerance: 12,
-    chromaMin: 30,
+    chromaMinByShade: { light: 30, deep: 20 },
     slateChromaMax: 10,
   },
   R5: { deltaE: 10, blankChromaMax: 10 },
@@ -101,23 +124,34 @@ export interface ZonePair {
 
 /** Pure metadata only. Palette values and the common numerical acceptance implementation are not here. */
 export function combinationManifest(arrangement: DraftArrangement) {
-  const roles = COMBINATION_ZONES.flatMap((zone) => zoneBase.map((role) => zoneRole(zone, role)));
+  if (!isArrangementId(arrangement)) throw new Error('Unknown arrangement; no palette is borrowed.');
+  const side = arrangement === 'studio' || arrangement === 'big-live';
+  const zones: readonly string[] = side ? [...COMBINATION_ZONES, 'side'] : COMBINATION_ZONES;
+  const roles = zones.flatMap((zone) => zoneBase.map((role) => zoneRole(zone, role)));
   for (const [zone, names] of Object.entries(extraRoles))
     roles.push(...names.map((role) => zoneRole(zone, role)));
   for (const tool of COMBINATION_TOOL_IDS)
     roles.push(...TOOL_COLOUR_CONTEXTS.map((context) => toolTokenName(tool, context)));
   for (const slug of Object.values(GROUP_COLOUR_SLUGS))
     roles.push(...GROUP_COLOUR_CONTEXTS.map((context) => groupTokenName(slug, context)));
-  roles.push(...CLEAR_COLOUR_IDS.map(clearTokenName), ...Object.values(FRAME_ON_CARD_TOKENS));
+  roles.push(
+    ...CLEAR_COLOUR_IDS.map(clearTokenName),
+    ...Object.values(FRAME_ON_CARD_TOKENS),
+    ...Object.values(WALLPAPER_COLOUR_TOKENS),
+  );
   const stripes = arrangement === 'night' ? ['left', 'middle', 'right', 'desk'] : [];
   roles.push(...stripes.map((zone) => zoneRole(zone, 'stripe')));
+  if (arrangement === 'studio')
+    roles.push(zoneRole('right', 'next-edge'), zoneRole('right', 'on-next-label'));
+  if (arrangement === 'cue-list')
+    roles.push(...['row-alt', 'live-row', 'next-row'].map((role) => zoneRole('middle', role)));
   roles.sort();
 
   const aaPairs: AaPair[] = [];
   const aa = (id: string, foreground: string, background: string, floor: 3 | 4.5) => {
     aaPairs.push({ id, rule: 'R1', foreground, background, floor });
   };
-  for (const zone of COMBINATION_ZONES) {
+  for (const zone of zones) {
     for (const word of ['text', 'muted'])
       aa(`${zone}-${word}`, zoneRole(zone, word), zoneRole(zone, 'surface'), 4.5);
     aa(`${zone}-band-words`, zoneRole(zone, 'on-band'), zoneRole(zone, 'band'), 4.5);
@@ -145,7 +179,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     aa(`${tool}-glyph`, toolTokenName(tool, 'on-chrome'), toolTokenName(tool, 'chrome'), 4.5);
     aa(`${tool}-list`, toolTokenName(tool, 'list'), zoneRole('left', 'surface'), 3);
     aa(`${tool}-selected-list`, toolTokenName(tool, 'list'), zoneRole('left', 'selected'), 3);
-    aa(`${tool}-open-band`, toolTokenName(tool, 'live'), zoneRole('right', 'band'), 3);
+    aa(`${tool}-open-band`, toolTokenName(tool, 'live'), zoneRole(side ? 'side' : 'right', 'band'), 3);
     aa(`${tool}-desk`, toolTokenName(tool, 'desk'), zoneRole('desk', 'surface'), 3);
   }
   for (const slug of Object.values(GROUP_COLOUR_SLUGS)) {
@@ -154,10 +188,32 @@ export function combinationManifest(arrangement: DraftArrangement) {
   }
   for (const clear of CLEAR_COLOUR_IDS)
     aa(`clear-${clear}`, clearTokenName(clear), zoneRole('bar', 'surface'), 3);
-  aa('wallpaper-edge', clearTokenName('background'), zoneRole('left', 'surface'), 3);
+  aa(
+    'wallpaper-edge',
+    clearTokenName('background'),
+    zoneRole(arrangement === 'mirror' ? 'right' : 'left', 'surface'),
+    3,
+  );
   for (const [state, role] of Object.entries(FRAME_ON_CARD_TOKENS))
     aa(`card-frame-${state}`, role, zoneRole('middle', 'card'), 3);
   for (const zone of stripes) aa(`${zone}-stripe`, zoneRole(zone, 'stripe'), zoneRole(zone, 'band'), 3);
+
+  const wallpaperColumn = arrangement === 'mirror' ? 'right' : 'left';
+  aa('wallpaper-chosen-frame', WALLPAPER_COLOUR_TOKENS.chosenEdge, zoneRole(wallpaperColumn, 'surface'), 3);
+  aa('wallpaper-chosen-words', WALLPAPER_COLOUR_TOKENS.onChosen, WALLPAPER_COLOUR_TOKENS.chosenEdge, 4.5);
+  aa('wallpaper-on-toggle', zoneRole('right', 'live-label'), zoneRole(wallpaperColumn, 'surface'), 3);
+  aa('wallpaper-on-toggle-words', zoneRole('right', 'on-live-label'), zoneRole('right', 'live-label'), 4.5);
+
+  if (arrangement === 'studio') {
+    aa('preview-next-edge', zoneRole('right', 'next-edge'), zoneRole('right', 'surface'), 3);
+    aa('preview-next-label', zoneRole('right', 'on-next-label'), zoneRole('right', 'next-edge'), 4.5);
+  }
+  if (arrangement === 'cue-list') {
+    for (const word of ['text', 'muted'])
+      aa(`alternate-row-${word}`, zoneRole('middle', word), zoneRole('middle', 'row-alt'), 4.5);
+    for (const state of ['live', 'next'])
+      aa(`${state}-row-mark`, zoneRole('middle', `${state}-row`), zoneRole('middle', 'surface'), 3);
+  }
 
   const zonePairs: ZonePair[] = [];
   const main = (a: string, b: string) =>
@@ -171,13 +227,34 @@ export function combinationManifest(arrangement: DraftArrangement) {
       deltaEMin: COLOUR_RULES.R2.deltaE,
       divider: null,
     });
-  main('left', 'middle');
-  main('middle', 'right');
-  main('right', 'desk');
-  if (arrangement === 'night') {
-    main('right', 'top');
-    main('desk', 'top');
-  }
+  const baseMain = [
+    ['left', 'middle'],
+    ['middle', 'right'],
+    ['right', 'desk'],
+  ] as const;
+  const sideMain = [
+    ['left', 'right'],
+    ['left', 'middle'],
+    ['right', 'middle'],
+    ['right', 'side'],
+    ['middle', 'side'],
+    ['side', 'desk'],
+  ] as const;
+  const touching: Record<ArrangementId, readonly (readonly [string, string])[]> = {
+    console: baseMain,
+    night: [...baseMain, ['right', 'top'], ['desk', 'top']],
+    daylight: baseMain,
+    mirror: [
+      ['right', 'middle'],
+      ['middle', 'left'],
+      ['right', 'desk'],
+    ],
+    'slides-first': baseMain,
+    studio: [...sideMain, ['side', 'top'], ['desk', 'top']],
+    'big-live': sideMain,
+    'cue-list': baseMain,
+  };
+  for (const [a, b] of touching[arrangement]) main(a, b);
   const bar = (a: 'top' | 'bar', b: string, role: 'band' | 'surface') =>
     zonePairs.push({
       id: `${a}-${b}`,
@@ -189,23 +266,28 @@ export function combinationManifest(arrangement: DraftArrangement) {
       deltaEMin: COLOUR_RULES.R2.deltaE,
       divider: { role: zoneRole(a, 'line'), widthPx: 2, contrastMin: 3 },
     });
-  for (const zone of ['left', 'middle', 'right']) bar('top', zone, 'band');
-  for (const zone of ['left', 'middle', 'desk']) bar('bar', zone, 'surface');
+  for (const zone of side ? ['left', 'right', 'side'] : ['left', 'middle', 'right']) bar('top', zone, 'band');
+  for (const zone of arrangement === 'mirror' ? ['right', 'middle', 'left'] : ['left', 'middle', 'desk'])
+    bar('bar', zone, 'surface');
 
   const hueContexts = ['chrome', 'list', 'live', 'desk'] as const;
   const reserved = {
     red: [zoneRole('right', 'live-label'), zoneRole('right', 'live-edge'), FRAME_ON_CARD_TOKENS.live],
-    saffron: [zoneRole('right', 'next-text'), FRAME_ON_CARD_TOKENS.next],
+    saffron: [
+      zoneRole('right', 'next-text'),
+      FRAME_ON_CARD_TOKENS.next,
+      ...(arrangement === 'studio' ? [zoneRole('right', 'next-edge')] : []),
+    ],
     amber: [zoneRole('desk', 'meter-hot')],
   };
   return {
-    version: 2,
+    version: 3,
     arrangement,
     roles,
     aaPairs,
     zonePairs,
     signalAnchors: { warning: zoneRole('desk', 'meter-hot'), success: zoneRole('desk', 'meter') },
-    bandPairs: COMBINATION_ZONES.map((zone) => ({
+    bandPairs: zones.map((zone) => ({
       id: `${zone}-band`,
       rule: 'R3',
       band: zoneRole(zone, 'band'),
@@ -214,6 +296,13 @@ export function combinationManifest(arrangement: DraftArrangement) {
       deltaEMin: 5,
     })),
     tools: {
+      paletteRef: 'sharedPalette.tools',
+      grounds: {
+        chrome: [zoneRole(arrangement === 'daylight' ? 'right' : 'top', 'surface')],
+        list: [zoneRole('left', 'surface'), zoneRole('left', 'selected')],
+        live: [zoneRole(side ? 'side' : 'right', 'band')],
+        desk: [zoneRole('desk', 'surface')],
+      },
       order: TOOL_IDENTITY_ORDER,
       contexts: Object.fromEntries(
         hueContexts.map((context) => [
@@ -263,13 +352,28 @@ export function combinationManifest(arrangement: DraftArrangement) {
         nextStyle: 'dashed',
         widthPx: 2,
       },
+      ...(arrangement === 'studio'
+        ? [
+            {
+              id: 'preview-live-next',
+              rule: 'R6',
+              live: zoneRole('right', 'live-edge'),
+              next: zoneRole('right', 'next-edge'),
+              deltaEMin: 20,
+              cvdDeltaEMin: 8,
+              liveStyle: 'solid',
+              nextStyle: 'dashed',
+              widthPx: 2,
+            },
+          ]
+        : []),
     ],
     mainSurfaces: ['top', 'left', 'middle', 'right', 'desk'].map((zone) => zoneRole(zone, 'surface')),
     tintChroma:
       arrangement === 'daylight'
         ? { roles: ['left', 'middle', 'right'].map((zone) => zoneRole(zone, 'surface')), min: 4 }
         : null,
-    default: REFERENCE_DEFAULTS[arrangement],
+    systemDefaultIds: SYSTEM_DEFAULT_IDS,
     rules: COLOUR_RULES,
     math: {
       contrast: 'WCAG 2.2',
@@ -288,27 +392,59 @@ export function combinationManifest(arrangement: DraftArrangement) {
 export function serializeCombinationManifests(): string {
   return `${JSON.stringify(
     {
-      version: 2,
+      version: 3,
       source: {
-        spec: 'BUILD-SPEC v2 sections 3, 4, 8 and confirmed pair/promotion rulings',
-        sha256: '7a3422849532edeba165c1ab59a8ddac27af7302a0252b7fe1540964c75d1769',
+        spec: 'BUILD-SPEC v2 sections 3, 4, 8 plus 14 Dec all-eight/core/system-pair rulings',
+        sha256: '6d60f618b61acbf44642568c78746a82dd9a0b87a37cf10141be3e6e7bd25f4e',
+        wallpaper: {
+          section: 'BUILD-SPEC 1b',
+          sha256: 'ac3b50e403c8463c131839fdea0343dfd414efdbaac6a011b6f8140014a4fa4c',
+          approval: '14 Dec: Approve as shown',
+        },
+        rulesReference: {
+          file: 'rules.py',
+          sha256: '9f208371d821030358151314a70ef93ce5a00f119ecab7b20485d58f29d98d7f',
+        },
       },
       metadata: {
         status: 'draft',
+        catalogueVersion: 3,
         idPattern: COMBINATION_ID_PATTERN,
         idMaxLength: 80,
         opaqueHexPattern: OPAQUE_HEX_PATTERN,
         entryFields: ['id', 'name', 'family', 'arrangement', 'base', 'default', 'tokens'],
-        candidateFields: ['version', 'status', 'arrangement', 'intendedDefaultId', 'combinations'],
-        promotedFields: ['version', 'status', 'arrangement', 'defaultId', 'combinations'],
-        defaults: REFERENCE_DEFAULTS,
+        candidateFields: ['version', 'status', 'arrangement', 'intendedDefaultIds', 'combinations'],
+        promotedFields: ['version', 'status', 'arrangement', 'defaultIds', 'combinations'],
+        systemDefaultIds: SYSTEM_DEFAULT_IDS,
+        ordinaryReferenceCombinations: REFERENCE_COMBINATIONS,
+        core: {
+          group: 'Default',
+          entries: CORE_COMBINATIONS,
+          firstInOrder: true,
+          valuesStatus: 'pending-BUILD-SPEC-8.8',
+          richGoldBase: 'dark',
+        },
         familyCountCaseInsensitive: true,
         promotion: {
           numericAndSpreadAnalysisBeforePromotion: true,
           strictParseAfterPromotion: true,
           fullRulesAfterPromotion: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'],
           fallbackDefault: false,
+          defaultIds: SYSTEM_DEFAULT_IDS,
+          markedEntries: 2,
+          requireBothDefaultsPassing: true,
+          requirePublishedCoreValues: true,
         },
+      },
+      sharedPalette: {
+        version: SHARED_COLOUR_PALETTE_VERSION,
+        source: SHARED_COLOUR_PALETTE_SOURCE,
+        selection: 'higher-contrast-on-every-actual-ground',
+        shadeVariantFrom: 'actual-role-value-not-combination-base',
+        tieBreak: 'light',
+        chromaMinByShade: COLOUR_RULES.R4.chromaMinByShade,
+        tools: SHARED_TOOL_PALETTE,
+        groups: SHARED_GROUP_PALETTE,
       },
       arrangements: Object.fromEntries(
         DRAFT_ARRANGEMENTS.map((arrangement) => [arrangement, combinationManifest(arrangement)]),
