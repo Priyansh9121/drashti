@@ -5,6 +5,7 @@ import { BADGE_IN_ROOM } from './StatusLine';
 
 /*
  * The top bar, the status bar and the menus in the alpha.28 UI pass (P1): the sources' half of the area audit's defects
+ * (the status bar's parts in their own homes since alpha.28.1: the owner's "also remove this line from bottom")
  * (reports/ui29/audit/topbar.md). Read as written: unit tests run without a page. The CSS (every Layout's bars,
  * operator/layout-topbar.css, and the status bar's rooms) is src/main/layout-topbar.test.ts's, as a renderer test is
  * handed no CSS; the pictures are the e2e specs' (top-bar-still, status-bar-review, bar-looks, menus).
@@ -16,6 +17,8 @@ const raw = import.meta.glob<string>(
     './StatusLine.tsx',
     './Header.tsx',
     '../help/HelpSwitch.tsx',
+    '../sound/SoundLevels.tsx',
+    '../access/AccessOfflineNotice.tsx',
     '../osc/OscControl.tsx',
     '../network/NetworkBadge.tsx',
     '../simple/SimpleApp.tsx',
@@ -30,10 +33,16 @@ const file = (name: string): string => {
 };
 
 describe('the bars’ own controls answer the pointer and a press (audit topbar S4, S5, T5, T6)', () => {
-  it('every raw control in the status bar, and the header’s OSC and Simple Mode network badges, carry the hook', () => {
+  it('every raw control the status bar had, in its home since alpha.28.1, and the header’s OSC and Simple Mode network badges, carry the hook', () => {
     const bar = file('StatusBar.tsx');
-    for (const id of ['sound-warning', 'today-calendar', 'node-warning']) expect(bar, id).toContain(id);
-    expect(bar.match(/data-bar-answer=/gu)?.length).toBe(3);
+    // The calendar (the left column's and the Sabha flow's) and a node's warning (with the notices).
+    for (const id of ['today-calendar', 'node-warning']) expect(bar, id).toContain(id);
+    expect(bar.match(/data-bar-answer=/gu)?.length).toBe(2);
+    // Sound, on LIVE's Audio row.
+    const sound = file('SoundLevels.tsx');
+    expect(sound).toContain("data-testid={missing ? 'sound-warning' : 'sound-status'}");
+    expect(sound.match(/data-bar-answer=/gu)?.length).toBe(1);
+    expect(sound).toContain("data-bar-answer={missing ? 'warning' : 'quiet'}");
     expect(file('StatusLine.tsx')).toMatch(/data-bar-answer=\{tone === 'muted' \? 'quiet' : tone\}/u);
     expect(file('HelpSwitch.tsx')).toMatch(/data-bar-answer="quiet"/u);
     expect(file('OscControl.tsx')).toMatch(/data-bar-answer=\{listening \? 'badge' : 'badge-warning'\}/u);
@@ -54,7 +63,14 @@ describe('the area audit’s defects (reports/ui29/audit/topbar.md)', () => {
   });
 
   it('S3: no system tooltip (title) in the status bar or on the header’s states: the window’s own Tooltip says it', () => {
-    for (const name of ['StatusBar.tsx', 'StatusLine.tsx', 'NetworkBadge.tsx', 'HelpSwitch.tsx'])
+    for (const name of [
+      'StatusBar.tsx',
+      'StatusLine.tsx',
+      'NetworkBadge.tsx',
+      'HelpSwitch.tsx',
+      'SoundLevels.tsx',
+      'AccessOfflineNotice.tsx',
+    ])
       expect(file(name), name).not.toMatch(/\stitle=/u);
     const simple = file('SimpleApp.tsx');
     const access = simple.indexOf('data-testid="simple-access"');
@@ -63,10 +79,8 @@ describe('the area audit’s defects (reports/ui29/audit/topbar.md)', () => {
 
   it('S3: the screens’ warning, cut with “…” in a narrow bar, whole in its tooltip; what it opens still its description', () => {
     const bar = file('StatusBar.tsx');
-    const warning = bar.slice(
-      bar.indexOf('function NodeWarnings'),
-      bar.indexOf('export function StatusBar('),
-    );
+    const warning = bar.slice(bar.indexOf('function NodeWarnings'), bar.indexOf('function StatusCards('));
+    expect(warning.length).toBeGreaterThan(0);
     expect(warning).toContain('<Tooltip content={`${words} · Open the screens dashboard`} describes={false}');
     expect(warning).toContain('aria-description="Open the screens dashboard"');
     expect(warning).toContain('<span className="truncate">{words}</span>');

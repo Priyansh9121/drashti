@@ -429,7 +429,9 @@ export async function operatorReady(win: Page): Promise<void> {
   // never passed over in silence; here one takes under a second.
   const asked = Date.now();
   try {
-    await expect(win.getByRole('contentinfo', { name: 'Status' })).toContainText(/Electron \d/u, {
+    // The window's own line of what it runs on (Electron's version in it), never seen since the status bar went in
+    // alpha.28.1 (operator/StatusBar.tsx's AppInfoMark): there once the main process has told the window.
+    await expect(win.locator('span[hidden][data-testid="app-info"]')).toContainText(/Electron \d/u, {
       timeout: 30_000,
     });
   } catch (error) {

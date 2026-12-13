@@ -163,7 +163,8 @@ test('in CI’s 1024 × 645 window, all of the column can be reached under a sti
   }
   // OSC remains the final selected tool, with its actual last button in reach.
   await expect(live.getByTestId('section-osc').getByRole('button').last()).toBeInViewport();
-  await expect(win.getByRole('contentinfo', { name: 'Status' })).toBeInViewport({ ratio: 1 });
+  // The window's last row whole in sight: the show controls' strip since alpha.28.1 (the status bar until then).
+  await expect(win.getByRole('region', { name: 'Show controls' })).toBeInViewport({ ratio: 1 });
   await app.close();
 });
 

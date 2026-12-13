@@ -16,11 +16,11 @@ async function drawn(mode: OperatorMode, helpOn: boolean) {
   freshWindow(mode, helpOn);
   const { useWhatIsThis } = await import('./WhatIsThis');
   const { Panel } = await import('../ui/Panel');
-  function Asker({ topic }: { topic: 'live' | 'statusbar' }) {
+  function Asker({ topic }: { topic: 'live' | 'controls' }) {
     return useWhatIsThis(topic).button;
   }
   return {
-    asker: (topic: 'live' | 'statusbar') => renderToStaticMarkup(createElement(Asker, { topic })),
+    asker: (topic: 'live' | 'controls') => renderToStaticMarkup(createElement(Asker, { topic })),
     section: renderToStaticMarkup(
       createElement(Panel, { title: 'Messages', help: 'messages', children: 'Placeholder' }),
     ),
@@ -48,7 +48,7 @@ describe('the ? with Help off and on', () => {
   it('draws no ? while Help is off, in Pro Mode, a panel’s heading included', async () => {
     const { asker, section } = await drawn('pro', false);
     expect(asker('live')).toBe('');
-    expect(asker('statusbar')).toBe('');
+    expect(asker('controls')).toBe('');
     expect(section).not.toContain('data-what-is-this=');
     expect(section).not.toContain('<button type="button" aria-label="What is this?');
     expect(section).toContain('Messages');
@@ -82,7 +82,7 @@ describe('the ? with Help off and on', () => {
     // ...and no title: a screen reader read the same words again as its description, on all 23 of them. Its tip is
     // the window's own tooltip (ui/Tooltip.tsx), not linked to it, as an icon button's is.
     expect(asker('live')).not.toContain('title=');
-    expect(asker('statusbar')).not.toContain('title=');
+    expect(asker('controls')).not.toContain('title=');
     expect(section).not.toContain('title="What is this?');
   });
 

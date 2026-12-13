@@ -238,8 +238,10 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  // In the show controls' strip since alpha.28.1 (the status bar's until then: the owner, "also remove this line from
+  // bottom").
   const help = win
-    .getByRole('contentinfo', { name: 'Status' })
+    .getByRole('region', { name: 'Show controls' })
     .getByRole('button', { name: 'Help', exact: true });
   await expect(help).toHaveAttribute('data-testid', 'help-toggle');
   await expect(help).toHaveAttribute('aria-pressed', 'false');
@@ -269,12 +271,12 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   await help.click();
   await expect(help).toHaveAttribute('aria-pressed', 'true');
   await expect(win.getByTestId('what-is-this-live')).toBeVisible();
-  await expect(win.getByTestId('what-is-this-statusbar')).toBeVisible();
+  // No status bar, so no ? of its own (alpha.28.1); the strip's ?, just before Help there, as before.
+  await expect(win.getByTestId('what-is-this-statusbar')).toHaveCount(0);
   await expect(win.getByTestId('what-is-this-controls')).toBeVisible();
-  // In CI's 1024 × 645 the switch is its round ? alone, in the ?'s own 24 px, and the bar's own ? goes (as the
-  // header's did below 1280 px until alpha.27), so the bar holds no more than before: nothing runs past the window.
+  // In CI's 1024 × 645 the switch is its round ? alone, in the ?'s own 24 px, so the strip it is in holds no more than
+  // it can: nothing runs past the window, and the strip does not scroll sideways.
   await win.setViewportSize({ width: 1024, height: 645 });
-  await expect(win.getByTestId('what-is-this-statusbar')).toBeHidden();
   await expect.poll(async () => (await help.boundingBox())?.width).toBe(24);
   await expect(help).toHaveAccessibleName('Help');
   await expect
@@ -282,8 +284,17 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
       message: 'the page does not scroll sideways at 1024 × 645',
     })
     .toBe(true);
+  await expect
+    .poll(
+      () =>
+        win
+          .getByRole('region', { name: 'Show controls' })
+          .evaluate((strip) => strip.scrollWidth <= strip.clientWidth),
+      { message: 'the strip of show controls does not scroll sideways at 1024 × 645, Help on' },
+    )
+    .toBe(true);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await expect(win.getByTestId('what-is-this-statusbar')).toBeVisible();
+  await expect(win.getByTestId('what-is-this-controls')).toBeVisible();
   await expect.poll(() => seen(nextKey)).toBe(true);
   await expect.poll(() => seen(clearAllKey)).toBe(true);
   await expect(next).toHaveAccessibleName(/^Next\s*Space$/u);
@@ -333,7 +344,7 @@ test('Simple Mode: the keys hidden at rest, Alt held shows them, Help on shows t
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   const help = win
-    .getByRole('contentinfo', { name: 'Status' })
+    .getByRole('region', { name: 'Show controls' })
     .getByRole('button', { name: 'Help', exact: true });
   await expect(help).toHaveAttribute('aria-pressed', 'false');
   const blackout = win.getByTestId('simple-blackout');
@@ -469,11 +480,12 @@ test('in forced colours (a contrast theme), Help pressed and not pressed look di
   await help.dispatchEvent('click');
   await expect(help).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(ground, { message: 'Help on draws a ground of its own' }).not.toBe(off);
-  // And one that is not the status bar's own (the system paints both its Canvas without help.css's highlight: the
-  // release lead's re-review, SHOULD-R1, as a see-through Canvas and an opaque one already differ).
+  // And one that is not the bar's own it stands on (the system paints both its Canvas without help.css's highlight:
+  // the release lead's re-review, SHOULD-R1, as a see-through Canvas and an opaque one already differ): the show
+  // controls' strip since alpha.28.1, the status bar's until then.
   const bar = () =>
-    win.locator('footer[aria-label="Status"]').evaluate((f) => getComputedStyle(f).backgroundColor);
-  expect(await ground(), 'Help on, against the status bar’s ground').not.toBe(await bar());
+    win.getByRole('region', { name: 'Show controls' }).evaluate((f) => getComputedStyle(f).backgroundColor);
+  expect(await ground(), 'Help on, against the show controls’ ground').not.toBe(await bar());
   await win.emulateMedia({ forcedColors: 'none' });
   await app.close();
 });

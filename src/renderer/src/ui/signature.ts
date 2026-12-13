@@ -63,6 +63,9 @@ export const GOLD_BAR = 'bg-(--brand-gold) forced-colors:bg-[Highlight]';
 export const GOLD_EDGE = 'border-(--brand-gold)';
 export const GOLD_SIGN = 'bg-(--brand-gold) text-(--brand-gold-on)';
 
-/** A gold hairline (brand.ts, see-through): a group's line in the running order, the status bar's top edge. */
+/**
+ * A gold hairline (brand.ts, see-through): a group's line in the running order (and the status bar's top edge until
+ * alpha.28.1, when the bar went: the strip under it keeps its Layout's own line, operator/layout-topbar.css).
+ */
 export const GOLD_LINE_BG = 'bg-(--brand-gold-line)';
 export const GOLD_LINE_BORDER = 'border-(--brand-gold-line)';
