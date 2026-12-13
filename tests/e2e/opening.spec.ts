@@ -332,7 +332,11 @@ async function recordAfterRelease(
 
 /**
  * Hold the opening where it is (every part paused as soon as they have started), so a test can act while it plays:
- * the two seconds are over sooner than a slow computer readies the window under it.
+ * the two seconds are over sooner than a slow computer readies the window under it. Held, a part cannot be played
+ * on: a hold that comes after the opening has stopped itself at its hand-off (held there while the window underneath
+ * starts) was played on with every part as it let go (OpeningPlayer.tsx: once the window is ready, or at its limit),
+ * and the opening went (GA28e's Mac p3, 13 Dec, :659 both tries: gone between :674 and :675). A hold before its
+ * hand-off was never played on.
  */
 async function holdOpening(win: Page): Promise<void> {
   const player = win.getByTestId('opening');
@@ -341,7 +345,10 @@ async function holdOpening(win: Page): Promise<void> {
       () =>
         player.evaluate((root) => {
           const all = root.getAnimations({ subtree: true });
-          for (const a of all) a.pause();
+          for (const a of all) {
+            a.pause();
+            a.play = () => undefined;
+          }
           return all.length;
         }),
       { intervals: [50], timeout: 15_000 },
