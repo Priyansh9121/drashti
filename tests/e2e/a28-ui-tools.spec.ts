@@ -593,6 +593,94 @@ test('after a click alone (a screen reader’s press on Help), a size change in 
 });
 
 /*
+ * The opening's own reveals bring nothing after the operator acts. Opening a tool brings it into view at once, in its
+ * next frame and as its motion ends (ToolDock.tsx); the follow stops at the operator's first act, and those two did not.
+ * GA28c to GA28f's help-switch :456 on CI's Mac VM (pro Mode at 1024 × 645; Audio, Stage, Chat, Lower Thirds, QR code):
+ * the test put the box back at its top, Help's press came, and then the box scrolled by the reveal's own distance (Audio
+ * 4 px, Lower Thirds 68, QR code 100: the tool's button at the box's top), where that opening's frame came late. Here
+ * the page's frame callbacks are held from before the opening until after Help's press, so its next frame comes after
+ * it each run; its motion has ended before the box is put back.
+ */
+test('the opening’s own reveals bring nothing after the operator acts: Audio opened at 1024 × 645, its next frame held until after Help’s press', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    await win.evaluate(() => {
+      const page = globalThis as unknown as {
+        requestAnimationFrame: (callback: FrameRequestCallback) => number;
+        cancelAnimationFrame: (id: number) => void;
+        zzHeld: (FrameRequestCallback | null)[];
+      };
+      page.zzHeld = [];
+      page.requestAnimationFrame = (callback) => page.zzHeld.push(callback);
+      page.cancelAnimationFrame = (id) => {
+        page.zzHeld[id - 1] = null;
+      };
+    });
+    const trigger = win.getByTestId('tool-rail-audio');
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const slot = win.getByTestId('tool-slot-audio');
+    await expect(slot).toBeVisible();
+    // Its opening motion over, as on CI before the box was put back.
+    await slot.evaluate((panel) =>
+      Promise.allSettled(panel.getAnimations({ subtree: true }).map((motion) => motion.finished)).then(
+        () => undefined,
+      ),
+    );
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+    const where = () =>
+      win.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+        const panel = document.querySelector('[data-tool-slot]:not([hidden])');
+        const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
+        const button = document.querySelector('[data-testid="tool-rail-audio"]');
+        if (!box || !panel || !rail || !button) throw new Error('No tools’ box, rail, button or open panel');
+        const top = box.getBoundingClientRect().top + box.clientTop;
+        return {
+          scrollTop: box.scrollTop,
+          rail: rail.getBoundingClientRect().top,
+          panel: panel.getBoundingClientRect().top,
+          under: button.getBoundingClientRect().top - top,
+          past: panel.getBoundingClientRect().bottom - (top + box.clientHeight),
+        };
+      });
+    const before = await where();
+    // The premise: the box at its top, Audio's button under its top and its panel past its bottom, so bringing Audio
+    // into view would move them; and its opening's next frame still to come.
+    expect(before.scrollTop, 'the box at its top').toBe(0);
+    expect(before.under, 'the button under the box’s top').toBeGreaterThan(0);
+    expect(before.past, 'the panel past the box’s bottom').toBeGreaterThan(0);
+    expect(
+      await win.evaluate(
+        () => (globalThis as unknown as { zzHeld: unknown[] }).zzHeld.filter(Boolean).length,
+      ),
+      'its next frame held',
+    ).toBeGreaterThan(0);
+    const help = win.getByTestId('help-toggle');
+    await help.dispatchEvent('click');
+    await expect(help).toHaveAttribute('aria-pressed', 'true');
+    // The held frame comes, after Help's press.
+    await win.evaluate(() => {
+      const page = globalThis as unknown as { zzHeld: (FrameRequestCallback | null)[] };
+      const held = page.zzHeld;
+      page.zzHeld = [];
+      for (const callback of held) callback?.(performance.now());
+    });
+    const after = await where();
+    expect(
+      { scrollTop: after.scrollTop, rail: after.rail, panel: after.panel },
+      'nothing in the tools’ box moved',
+    ).toEqual({ scrollTop: before.scrollTop, rail: before.rail, panel: before.panel });
+  } finally {
+    await app.close();
+  }
+});
+
+/*
  * The case above with no frame after each press: the app's frame callbacks and ResizeObserver held from the start, as
  * GA28b's CI Mac VM gave none in time (a28-ui-tools :343 at 1512 × 982, both tries: Audio's panel 901.3125, 3.5 px under
  * the box's 897.8125, the box never scrolled). Opening a tool brings it into view as it opens, in the dock's layout

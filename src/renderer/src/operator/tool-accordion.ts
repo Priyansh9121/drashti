@@ -129,13 +129,28 @@ const OPERATOR_ACTS = ['wheel', 'pointerdown', 'keydown', 'touchstart', 'click']
  * later size change (Messages' list arriving late, a message made elsewhere) brought the column down with no hand on the
  * window, LIVE's picture, Next and Back and a cued video's Go with it, as the show changed. There a size change brings
  * nothing into view; the operator's own opening still does (ToolDock.tsx), and the tools' own box still follows.
+ *
+ * `acted` is told at the operator's first act, once (not when what it returns is called): the opening's own reveals, in
+ * its next frame and as its motion ends (ToolDock.tsx), bring nothing after it either. Where that frame or that end came
+ * late (GA28c to GA28f's help-switch :456 on CI's Mac VM, pro Mode at 1024 × 645), they came after Help's press and
+ * scrolled the tools' box by the reveal's distance (Audio 4 px, Lower Thirds 68, QR code 100), against the operator.
  */
 export function followOpenTool(
   panel: HTMLElement,
   reveal: () => void,
   events: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
+  acted: () => void = () => undefined,
 ): () => void {
-  if (typeof ResizeObserver !== 'function') return () => undefined;
+  if (typeof ResizeObserver !== 'function') {
+    const act = () => {
+      for (const kind of OPERATOR_ACTS) events.removeEventListener(kind, act, true);
+      acted();
+    };
+    for (const kind of OPERATOR_ACTS) events.addEventListener(kind, act, { capture: true, passive: true });
+    return () => {
+      for (const kind of OPERATOR_ACTS) events.removeEventListener(kind, act, true);
+    };
+  }
   // Once stopped, never again: not even a size change already heard when the operator acted.
   let following = true;
   const seen = new ResizeObserver(() => {
@@ -183,9 +198,13 @@ export function followOpenTool(
     changes?.disconnect();
     changes = null;
     if (firstFrame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(firstFrame);
-    for (const act of OPERATOR_ACTS) events.removeEventListener(act, stop, true);
+    for (const kind of OPERATOR_ACTS) events.removeEventListener(kind, act, true);
   };
-  for (const act of OPERATOR_ACTS) events.addEventListener(act, stop, { capture: true, passive: true });
+  const act = () => {
+    stop();
+    acted();
+  };
+  for (const kind of OPERATOR_ACTS) events.addEventListener(kind, act, { capture: true, passive: true });
   return stop;
 }
 

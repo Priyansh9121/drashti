@@ -234,4 +234,30 @@ describe('an opened tool followed into view as its panel settles (followOpenTool
     expect(FakeMutationObserver.made[0]?.disconnected).toBe(true);
     expect(cancelled).toEqual([2]);
   });
+  it('tells the opening at the operator’s first act, once, so none of its own reveals comes after it; a stop that is no act tells nothing (help-switch :456)', () => {
+    // An opening brings its tool into view at once, in its next frame and as its motion ends (ToolDock.tsx), and those
+    // came after the operator had acted where a frame or a motion's end came late: GA28c to GA28f's help-switch :456 on
+    // CI's Mac VM, the box scrolled back by the reveal's distance (Audio 4 px, Lower Thirds 68, QR code 100) after Help's
+    // press. The follow hears the operator's acts; it tells its opening too.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    const { panel } = panelIn();
+    const acts = events();
+    const acted = vi.fn();
+    accordion.followOpenTool(panel, vi.fn(), acts, acted);
+    expect(acted).not.toHaveBeenCalled();
+    acts.act('click');
+    expect(acted, 'at the first act').toHaveBeenCalledTimes(1);
+    acts.act('wheel');
+    expect(acted, 'once').toHaveBeenCalledTimes(1);
+    const closed = vi.fn();
+    const stop = accordion.followOpenTool(panel, vi.fn(), events(), closed);
+    stop();
+    expect(closed, 'closed or another opened: no act').not.toHaveBeenCalled();
+    vi.stubGlobal('ResizeObserver', undefined);
+    const bare = events();
+    const heard = vi.fn();
+    accordion.followOpenTool(panel, vi.fn(), bare, heard);
+    bare.act('keydown');
+    expect(heard, 'with no ResizeObserver too').toHaveBeenCalledTimes(1);
+  });
 });

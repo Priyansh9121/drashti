@@ -150,6 +150,33 @@ async function stillFor(read: () => Promise<string[]>, where: string): Promise<s
   return got;
 }
 
+/**
+ * What the open tool still owes once the window has its new size, done: every reveal an opening has left comes with a
+ * drawn frame (ToolDock.tsx: its next frame, its motion's end, and its follow as the panel or the tools' box changes
+ * size), so LIVE is at rest only after two frames drawn at that size and its motions' end. Read before them, a frame that
+ * came late on CI's Mac VM brought the open tool into view after the at-rest read, before Help's press (GA28c to GA28f's
+ * :456 at 1024 × 645: the rail 4 px up for Audio, 68 for Lower Thirds, 100 for QR code). It waits for those events, not
+ * for time; nothing the reads compare is loosened.
+ */
+const drawn = async (win: Page): Promise<void> => {
+  const frames = () =>
+    win.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+  await frames();
+  await win.evaluate(() =>
+    Promise.allSettled(
+      [...document.querySelectorAll('[data-tool-slot]:not([hidden])')].flatMap((slot) =>
+        slot
+          .getAnimations({ subtree: true })
+          .filter((motion) => motion.effect?.getComputedTiming().iterations !== Infinity)
+          .map((motion) => motion.finished),
+      ),
+    ).then(() => undefined),
+  );
+  await frames();
+};
+
 /** Exact selected root/header/actions and persistent show controls, measured independently of disclosure metadata. */
 const liveParts = (win: Page) =>
   win.evaluate(() => {
@@ -488,7 +515,10 @@ for (const mode of ['pro', 'simple'] as const)
         await expect
           .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
           .toEqual([size.width, size.height]);
+        // The open tool's reveals at this size done (drawn), then LIVE's column put back at its top, and that drawn.
+        await drawn(win);
         await liveColumnToTop(live);
+        await drawn(win);
         await expect(help).toHaveAttribute('aria-pressed', 'false');
         const atRest = await stillFor(() => liveParts(win), `under LIVE, ${where}`);
         const keys = atRest.map((entry) => entry.split(' = ')[0]);
