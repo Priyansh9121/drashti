@@ -2,7 +2,11 @@ import type { DeckNativeTransition } from '../../../shared/deck-transition';
 import type { Movement } from '../../../shared/looks';
 import type { Transition, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_MS, SLOW_ZOOM_SCALE } from '../../../shared/model';
+import { isAddedTransition } from '../../../shared/transition-registry';
 import { EASE, lerp } from './easing';
+import type { PartFrame } from './transition-parts';
+
+export type { PartFrame } from './transition-parts';
 
 /*
  * How a transition draws its two slides at a point in it (Session 26d), as
@@ -87,14 +91,6 @@ export interface WipeBand {
   split?: 'out' | 'in';
 }
 
-/** A part of a slide while a move runs (its words): its opacity, transform and clip ('' for none). */
-export interface PartFrame {
-  opacity: number;
-  transform: string;
-  /** A CSS clip-path ('' for none). */
-  clip: string;
-}
-
 export interface TransitionFrame {
   in: SlideFrame;
   out: SlideFrame;
@@ -119,6 +115,8 @@ export function transitionFrame(
   p: number,
   movement: Movement = 'calm',
 ): TransitionFrame {
+  // Catalogue parts are drawn separately; their picture channel is always the existing dissolve.
+  if (isAddedTransition(kind)) return transitionFrame('dissolve', p, movement);
   const q = clamp(p);
   switch (kind) {
     case 'fade-black':
@@ -636,6 +634,7 @@ export type WordsMove = 'settle' | 'wipe' | 'push' | 'zoom' | 'lines' | 'words';
  * and the Bold kinds on Calm screens, which fade).
  */
 export function wordsMove(kind: TransitionKind, movement: Movement, kirtan = false): WordsMove | null {
+  if (isAddedTransition(kind)) return null;
   const bold = movement === 'bold';
   switch (kind) {
     case 'lines':
