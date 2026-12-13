@@ -1,0 +1,149 @@
+import { useLayoutEffect, useRef } from 'react';
+import type { CSSProperties } from 'react';
+import type { CombinationToolId, GroupColourContext } from '../../../shared/appearance/combination-contract';
+import { over } from '../../../shared/contrast';
+import type { Icon } from './icons';
+import {
+  displayGroupColour,
+  groupIdentityStyle,
+  playlistIdentityColour,
+  surfaceColour,
+  toolIdentityStyle,
+  type PlaylistIdentity,
+} from './identity-colours';
+import './identity-colours.css';
+
+/** Shared by top bars, rails and grids. Its parent retains the tool's name and interaction. */
+export function ToolIdentityIcon({
+  id,
+  icon: Shape,
+  size = 18,
+  shape = 'round',
+}: {
+  id: CombinationToolId;
+  icon: Icon;
+  /** The arrangement owns geometry; the identity remains the same in a top bar, rail or grid. */
+  size?: number;
+  shape?: 'round' | 'square';
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-tool-icon={id}
+      style={{
+        ...toolIdentityStyle(id),
+        width: size,
+        height: size,
+        borderRadius: shape === 'square' ? 'var(--radius-md)' : '50%',
+      }}
+    >
+      <Shape size={(size * 2) / 3} />
+    </span>
+  );
+}
+
+/** Beside the existing name and kind, never replacing either. */
+export function PlaylistIdentityDot({ id }: { id: PlaylistIdentity }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-playlist-identity={id}
+      style={{ '--identity-list-dot': playlistIdentityColour(id) } as CSSProperties}
+    />
+  );
+}
+
+interface SurfaceWatch {
+  listeners: Set<() => void>;
+  observer: MutationObserver;
+}
+const surfaceWatches = new WeakMap<Element, SurfaceWatch>();
+
+/** One shared observer per root/view, rather than one observer per slide. */
+function watchSurfaceChanges(element: Element, draw: () => void): () => void {
+  let watch = surfaceWatches.get(element);
+  if (!watch) {
+    const listeners = new Set<() => void>();
+    const observer = new MutationObserver(() => {
+      for (const listener of listeners) listener();
+    });
+    observer.observe(element, { attributes: true });
+    watch = { listeners, observer };
+    surfaceWatches.set(element, watch);
+  }
+  watch.listeners.add(draw);
+  return () => {
+    watch.listeners.delete(draw);
+    if (watch.listeners.size === 0) {
+      watch.observer.disconnect();
+      surfaceWatches.delete(element);
+    }
+  };
+}
+
+/** Actual adjacent background, including translucent layers; no guessed zone or legacy colour. */
+function adjacentSurface(node: HTMLElement): string | null {
+  const layers: { colour: string; alpha: number }[] = [];
+  for (let at = node.parentElement; at; at = at.parentElement) {
+    const found = surfaceColour(getComputedStyle(at).backgroundColor);
+    if (!found) return null;
+    const { colour, alpha } = found;
+    if (alpha === 1) return layers.reduceRight((bg, layer) => over(layer.colour, layer.alpha, bg), colour);
+    if (alpha > 0) layers.push({ colour, alpha });
+  }
+  return null;
+}
+
+/** Saved/imported colour takes precedence; AA correction is display-only and measured against this mark's surface. */
+export function GroupColourBar({
+  name,
+  saved,
+  context = 'stage',
+  surfaceKey,
+  className,
+}: {
+  name: string;
+  saved: string | null;
+  context?: GroupColourContext;
+  /** LIVE/NEXT/found change the surrounding card at once. */
+  surfaceKey?: string;
+  className?: string;
+}) {
+  const bar = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = bar.current;
+    if (!node) return;
+    if (saved === null) {
+      node.style.removeProperty('--identity-group-display');
+      return;
+    }
+    const draw = () => {
+      const surface = adjacentSurface(node);
+      if (surface) node.style.setProperty('--identity-group-display', displayGroupColour(saved, surface));
+    };
+    draw();
+    const stop = watchSurfaceChanges(node.ownerDocument.documentElement, draw);
+    const view = node.closest('[data-playlist-layout]');
+    const stopView = view ? watchSurfaceChanges(view, draw) : () => undefined;
+    const button = node.closest('button');
+    const events = ['pointerenter', 'pointerleave', 'focusin', 'focusout'] as const;
+    for (const event of events) button?.addEventListener(event, draw);
+    return () => {
+      stop();
+      stopView();
+      for (const event of events) button?.removeEventListener(event, draw);
+    };
+  }, [saved, surfaceKey]);
+  return (
+    <span
+      ref={bar}
+      aria-hidden="true"
+      data-testid={context === 'stage' ? 'group-color' : undefined}
+      data-group-colour-bar={context}
+      data-group-name={name}
+      title={name || undefined}
+      className={className}
+      style={groupIdentityStyle(name, saved)}
+    />
+  );
+}
