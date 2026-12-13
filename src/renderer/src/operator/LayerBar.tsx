@@ -28,6 +28,8 @@ import {
 } from '../ui/icons';
 import { Kbd } from '../ui/Kbd';
 import { Tooltip } from '../ui/Tooltip';
+import { clearIdentityProps } from '../ui/identity-colours';
+import '../ui/identity-colours.css';
 
 /*
  * Along the bottom (Session 55, Part 13: smaller, one row): Clear all F1, a clear for each layer in the order of
@@ -216,6 +218,7 @@ function LayerClear({
           disabled={!simple && !on}
           aria-disabled={simple && !on ? true : undefined}
           data-testid={simple ? `simple-clear-${layer}` : undefined}
+          {...clearIdentityProps(layer)}
           data-lit={on ? 'true' : undefined}
           data-dimmed={on ? undefined : 'true'}
           data-show-control
@@ -228,6 +231,7 @@ function LayerClear({
           // the whole room's (forced colours draw it there too).
           className={cx(BAR_BUTTON, ROOM_FILL, on ? cx('pr-3.5', LIT) : cx(DIMMED, 'cursor-not-allowed'))}
         >
+          <span aria-hidden="true" data-clear-identity-dot="" />
           {on ? (
             <>
               <WordsAndKey words={label} keyText={keyText} />
@@ -509,6 +513,7 @@ export function LayerBar({
       data-show-control
       data-variant="strong"
       data-testid={simple ? 'simple-clear-all' : undefined}
+      {...clearIdentityProps('all')}
       aria-keyshortcuts={otherKeys('clearAll')}
       // Simple Mode's stays a Tab stop, dimmed (Part 13's answer); Pro Mode's is not pressable.
       disabled={!simple && !anything}

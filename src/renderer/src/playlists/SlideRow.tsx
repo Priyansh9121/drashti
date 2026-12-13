@@ -14,6 +14,7 @@ import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
 import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
+import { GroupColourBar } from '../ui/Identity';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
@@ -318,7 +319,7 @@ function useRowBody({
         data-next={isNext ? 'true' : undefined}
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
-        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
+        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${group.name !== '' ? `, ${group.name}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
         onClick={handlers.onClick}
         onDoubleClick={opens ? handlers.onDoubleClick : undefined}
         onContextMenu={menu ? handlers.onContextMenu : undefined}
@@ -360,18 +361,19 @@ function useRowBody({
         >
           {number}
         </span>
-        <span
-          aria-hidden="true"
-          data-testid="group-color"
+        <GroupColourBar
+          name={group.name}
+          saved={group.color}
+          surfaceKey={`${live}/${isNext}/${found}`}
           // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
           className="ml-(--slide-indent,0px) h-9 w-1 shrink-0 rounded-sm"
-          style={{ background: group.color ?? 'transparent' }}
         />
         <span
           className="pointer-events-none relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
           data-slide-preview
         >
+          <GroupColourBar name={group.name} saved={group.color} context="card" />
           {background && behind?.kind === 'media' && <CueBackground cue={background} background={behind} />}
           <PlacedInParent content={info.slide} mode="fit" className="absolute inset-0">
             <OversetWatch onChange={setOver}>
