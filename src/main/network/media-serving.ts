@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { MEDIA_LINK_MS } from '../../shared/device-pictures';
 import { LIVE_LINK_MS } from '../../shared/live-video';
 import { contentTypeOf, parseRange } from '../media/media-protocol';
+import type { letGo } from '../system/let-go';
 import type { PreviewSource } from './previews';
 import { type Rendition, RenditionMaker } from './renditions';
 
@@ -151,10 +152,13 @@ export class MediaServing {
       liveLinks?: MediaLinks;
       /** A sound's file while a playlist shared with phones has it (D3); left out, no sound is ever sent. */
       sound?: (mediaId: string) => Promise<string | null>;
+      /** This worker's handling of a rendition child let go at its deadline. */
+      letGo?: typeof letGo;
     } = {},
   ) {
     // Kept beside the small previews, in a folder of their own.
-    this.renditions = options.renditions ?? new RenditionMaker(join(previewDir, 'sized'), ffmpeg);
+    this.renditions =
+      options.renditions ?? new RenditionMaker(join(previewDir, 'sized'), ffmpeg, { letGo: options.letGo });
     this.links = options.links ?? new MediaLinks();
     this.liveLinks = options.liveLinks ?? new MediaLinks(undefined, undefined, LIVE_LINK_MS);
     this.sound = options.sound ?? (() => Promise.resolve(null));

@@ -43,6 +43,8 @@ export const FAILED_MS = 5 * 60_000;
 export type RenditionRun = (args: string[]) => Promise<boolean>;
 
 export interface RenditionOptions {
+  /** This worker's handling of a native child let go at its deadline. */
+  letGo?: typeof letGo;
   /** The most kept in the folder (RENDITIONS_MAX_BYTES unless given). */
   maxBytes?: number;
   run?: RenditionRun;
@@ -85,7 +87,7 @@ export function renditionArgs(source: PreviewSource, step: number, out: string):
   ];
 }
 
-function runFfmpeg(ffmpeg: string): RenditionRun {
+function runFfmpeg(ffmpeg: string, letGoChild: typeof letGo): RenditionRun {
   return (args) =>
     new Promise((resolve) => {
       const child = spawn(ffmpeg, args, { windowsHide: true, stdio: 'ignore', env: ffmpegEnv() });
@@ -97,7 +99,7 @@ function runFfmpeg(ffmpeg: string): RenditionRun {
       // Too long: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1), so its exit
       // settles this whatever it was stuck in.
       const timer = setTimeout(() => {
-        letGo(child);
+        letGoChild(child);
       }, TIMEOUT_MS);
       child.on('error', () => {
         clearTimeout(timer);
@@ -129,7 +131,7 @@ export class RenditionMaker {
     ffmpeg: string | null,
     options: RenditionOptions = {},
   ) {
-    this.run = options.run ?? (ffmpeg ? runFfmpeg(ffmpeg) : null);
+    this.run = options.run ?? (ffmpeg ? runFfmpeg(ffmpeg, options.letGo ?? letGo) : null);
     this.maxBytes = options.maxBytes ?? RENDITIONS_MAX_BYTES;
     this.now = options.now ?? (() => Date.now());
     this.freeBytes = options.freeBytes ?? freeBytesOf;
