@@ -6,6 +6,7 @@ import { LookMotion } from '../appearance/LookMotion';
 import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
+import { toolIdentityStyle } from '../ui/identity-colours';
 import { GujaratiName } from '../ui/Mark';
 import { ArrowUpRight, LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
@@ -187,6 +188,8 @@ export function Header({
                   openPip();
                 }}
                 data-testid="open-pip"
+                data-tool-icon-owner="picture-in-picture"
+                style={toolIdentityStyle('picture-in-picture')}
                 data-live={pipOn ? 'true' : undefined}
                 className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
               >
