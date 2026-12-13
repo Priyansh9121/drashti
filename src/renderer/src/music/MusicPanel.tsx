@@ -109,7 +109,13 @@ function CannotPlay({ mediaId }: { mediaId: string }) {
 }
 
 /** The audio playlists, straight under Audio (Session 55, Part 13: no heading of their own). */
-export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) {
+export function MusicPanel({
+  platform = 'darwin',
+  presentation = 'legacy',
+}: {
+  platform?: string;
+  presentation?: 'legacy' | 'desk';
+} = {}) {
   const pro = useMode((s) => s.mode === 'pro');
   const view = useMusic((s) => s.view);
   const shownId = useMusic((s) => s.shownId);
@@ -128,14 +134,14 @@ export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) 
   const playWords = useRef<HTMLSpanElement>(null);
   return (
     <div className="space-y-2 px-3 pb-3" data-testid="music-panel">
-      {playing && (
+      {presentation === 'legacy' && playing && (
         <p className="flex items-center gap-1.5 text-xs" role="status" data-testid="music-now">
           {paused ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
           <Truncate text={`${paused ? 'Paused: ' : ''}${playing.title}`} className="min-w-0 flex-1" />
         </p>
       )}
       {/* The track's time bar (Session 54), its elapsed time and time left: a click or a drag moves it. */}
-      {playing && <TrackBar />}
+      {presentation === 'legacy' && playing && <TrackBar />}
       {!shown ? (
         // None yet: it asks for one (Session 55, Part 13), each way in a button, and sounds dropped here start one.
         <AudioDrop playlistId={null} className="rounded-md border border-dashed border-line-strong">
@@ -201,7 +207,7 @@ export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) 
             />
             {/* Play or Pause: its words where the row has their room, else its icon in a 32 px square, named by its
                 label and its tooltip (shown only then) as previous and next are (play-words.ts). */}
-            {isShownPlaying && !paused ? (
+            {presentation === 'desk' && isShownPlaying ? null : isShownPlaying && !paused ? (
               <Tooltip content="Pause" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>
                 <Button
                   variant="secondary"

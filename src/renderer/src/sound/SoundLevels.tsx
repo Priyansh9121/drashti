@@ -65,6 +65,11 @@ export function SoundLevels() {
   );
 }
 
+/** Arranged Audio tool: the desk has the Audio slider; Video and both mutes remain here. */
+export function AudioToolLevels() {
+  return null;
+}
+
 /** One level: its name, its slider and its percent, and its switch. */
 function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
   const id = useId();

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { AudioToolLevels } from '../sound/SoundLevels';
 import { MusicStepsAside } from '../sound/MusicStepsAside';
 import { LIVE_SECTION, PanelGroup } from '../ui/Panel';
 import { Music } from '../ui/icons';
@@ -12,7 +13,18 @@ import { connectMusic } from './music-store';
  * Its changes go through Simple Mode's guards on Main (main/simple-mode.ts), within their bounds. Pro Mode's is the
  * first of the sections under LIVE (alpha.22), folded at each start as they all are; Simple Mode's opens as before.
  */
-export function AudioGroup({ platform, section = false }: { platform: string; section?: boolean }) {
+export function AudioGroup({
+  platform,
+  section = false,
+  presentation = 'legacy',
+  secondary,
+}: {
+  platform: string;
+  section?: boolean;
+  presentation?: 'legacy' | 'desk';
+  /** Existing audio-specific extras, supplied by the LIVE owner when its audio row moves here. */
+  secondary?: ReactNode;
+}) {
   // The lists are known while the heading shows, folded or not: its + names a new list past them and imports into the
   // list shown (alpha.22's review: folded at the start, the + acted on no lists at all).
   useEffect(() => {
@@ -29,7 +41,9 @@ export function AudioGroup({ platform, section = false }: { platform: string; se
       actions={<AudioAddMenu />}
       data-testid="audio-group"
     >
-      <MusicPanel platform={platform} />
+      <MusicPanel platform={platform} presentation={presentation} />
+      {presentation === 'desk' && <AudioToolLevels />}
+      {secondary}
       {/* Music steps aside under a video with sound (Session 55, Part 7). */}
       <MusicStepsAside />
     </PanelGroup>
