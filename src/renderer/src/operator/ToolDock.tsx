@@ -107,9 +107,11 @@ export function ToolDock({
     const panel = slots.current.get(selected);
     if (!button || !panel) return;
     let live = true;
+    // Until the operator acts: after it, none of this opening's reveals comes (tool-accordion.ts followOpenTool).
+    let acted = false;
     const reveal = () => {
       const now = controller.getSnapshot().state;
-      if (live && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
+      if (live && !acted && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
         revealOpenTool(button, panel);
         // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
         revealWholePart(panel);
@@ -123,7 +125,9 @@ export function ToolDock({
     if (motions.length > 0) void Promise.allSettled(motions.map((motion) => motion.finished)).then(reveal);
     // And as it settles: what it holds can arrive after it opens (OSC's state, Chat's messages), until the operator
     // acts (tool-accordion.ts followOpenTool).
-    const stop = followOpenTool(panel, reveal);
+    const stop = followOpenTool(panel, reveal, window, () => {
+      acted = true;
+    });
     return () => {
       live = false;
       cancelAnimationFrame(frame);
