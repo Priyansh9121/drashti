@@ -14,6 +14,9 @@ values. `readMotionMode` reads that dataset and the system preference at use tim
 the system preference. `motionColour(element, '--token')` reads a CSS token on the actual zone, with no palette of
 its own. Missing tokens return an empty string so callers can omit that decoration.
 
+`subscribeReducedMotion(changed)` subscribes to the computer preference and returns its listener cleanup. The
+Motion setting uses it with React's external-store hook so its note updates while the sheet stays open.
+
 `createMotionController()` owns one independent effect. `replace(start)` synchronously commits the old effect and
 starts the new one. Each handle must implement synchronous `commit()` (draw the end state and release playback)
 and `cancel()` (release playback). Neither is a promise. `commit()` and `cancel()` detach first and are idempotent;

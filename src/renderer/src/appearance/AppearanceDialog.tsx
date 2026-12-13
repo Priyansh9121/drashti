@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
 import {
   APPEARANCE_FAMILIES,
@@ -34,7 +34,8 @@ import {
   starAppearance,
   useAppearance,
 } from './appearance-store';
-import { motionOff } from '../ui/motion';
+import { systemPrefersReducedMotion } from '../motion/policy';
+import { subscribeReducedMotion } from '../motion/preference';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
 
 /*
@@ -105,33 +106,32 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
 
 const MOTIONS: readonly { id: InterfaceMotion; name: string; words: string }[] = [
   {
+    id: 'lively',
+    name: 'Bold',
+    words: 'Panels, tabs, selections and moved rows glide into place.',
+  },
+  {
     id: 'calm',
     name: 'Calm',
     words: 'Dialogs, sheets, menus and notices arrive and leave gently.',
   },
-  {
-    id: 'lively',
-    name: 'Lively',
-    words:
-      'More: the Library slides in, tabs, the chosen playlist and moved rows glide, buttons answer a press, panels open smoothly, and one appearance fades into the next.',
-  },
-  { id: 'off', name: 'Off', words: 'Nothing in Drashti’s windows moves.' },
+  { id: 'off', name: 'Reduced', words: 'The interface stays still.' },
 ];
 
 /**
  * Interface motion (Session 40): how Drashti's own windows move. In every one, the show's controls, the slides'
  * thumbnails and the live picture never move, and the screens in the hall keep their own transitions.
  */
-function MotionChoice({ motion }: { motion: InterfaceMotion }) {
+export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
   const titleId = useId();
   const ids = MOTIONS.map((m) => m.id);
-  const reduced = motionOff() && motion !== 'off';
+  const reduced = useSyncExternalStore(subscribeReducedMotion, systemPrefersReducedMotion, () => false);
   const choose = (id: InterfaceMotion) => {
     if (id !== motion) void chooseMotion(id);
   };
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-motion">
-      <DialogSectionTitle id={titleId}>Interface motion</DialogSectionTitle>
+      <DialogSectionTitle id={titleId}>Motion</DialogSectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}
@@ -165,9 +165,8 @@ function MotionChoice({ motion }: { motion: InterfaceMotion }) {
         })}
       </div>
       <p className="text-xs text-muted">
-        Whichever is chosen, the show’s controls, the slides and the live picture never move, and the screens
-        in the hall keep their own transitions.
-        {reduced && ' This computer is set to reduce motion, so nothing moves now.'}
+        The show’s controls, thumbnails and live preview stay in place.
+        {reduced && ' This computer is set to reduce motion, so the interface stays still.'}
       </p>
     </section>
   );

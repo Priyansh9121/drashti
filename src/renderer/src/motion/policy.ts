@@ -12,7 +12,11 @@ export function interfaceMotionFromMode(mode: MotionMode): InterfaceMotion {
 }
 
 export function systemPrefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
 /** Read at the point of use; a computer preference never overwrites the saved choice. */
