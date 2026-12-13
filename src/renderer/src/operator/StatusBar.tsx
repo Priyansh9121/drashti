@@ -506,17 +506,18 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   const arriving = useArrival('notice');
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
-  // Its words leading-snug; in Rekha on the Layout's own whole 17 px text-xs line instead (P4, 13 Dec): there snug is
-  // 17.1875 px, so a long notice's card ended a fraction of a pixel off and, in LIVE's notices scrolled from their end,
-  // Windows' whole-pixel scrolling left the line above it a sixteenth of a pixel short of whole (operator-fit, the
-  // notices at their most, in Rekha). Saral's and Ek's lines as they were.
+  // Its words on the Layout's own whole text-xs line (Saral's 16 px, Ek's 18, Rekha's 17), never leading-snug: 1.375
+  // times the font size gave Rekha 17.1875 px lines (P4, 13 Dec: operator-fit's notices at their most, a Dismiss cut a
+  // sixteenth of a pixel by Windows' whole-pixel scrolling), and Saral 16.5 and Ek 17.875 (GA28b: a25-ui3-followups
+  // :699 on CI's Mac VM and Windows, which draw a device pixel to a CSS pixel and scroll in whole pixels: a long
+  // notice's lines sat on half pixels in LIVE's notices, so its first words could never be scrolled whole into sight).
   return (
     <div
       ref={ref}
       role="alert"
       data-testid="operator-notice"
       data-motion={arriving}
-      className="pointer-events-none flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-snug text-fg rekha:leading-(--text-xs--line-height)"
+      className="pointer-events-none flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-(--text-xs--line-height) text-fg"
     >
       <Info size={13} aria-hidden="true" className="mt-px shrink-0 text-accent" />
       <p className="min-w-0 flex-1 break-words">{notice}</p>
