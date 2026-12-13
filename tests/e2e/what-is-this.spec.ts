@@ -69,7 +69,6 @@ test('What is this? opens a panel’s words by its heading, never over the show 
     'nextback',
     'stream',
     'phones',
-    'statusbar',
   ] as const;
   // Picture in Picture's topic is its window's since the owner's "only keep on top" (11 Dec 2026): still one of the
   // union, visited there below.
@@ -300,8 +299,9 @@ const layout = (win: Page) =>
       const el = document.querySelector(`[data-testid="${id}"]`);
       if (el && el.getClientRects().length > 0) put(id, el);
     }
-    const status = document.querySelector('footer[aria-label="Status"]');
-    if (status) put('the status bar', status);
+    // The status bar until alpha.28.1; its news since in cards with the notices, each one a whole that a ? may not cover.
+    for (const card of document.querySelectorAll('[data-notice-card]'))
+      if (card.getClientRects().length > 0) put('a status card', card);
     for (const zone of document.querySelectorAll('[data-zone]'))
       for (const el of zone.querySelectorAll(controls)) {
         if (card?.contains(el) || el.getClientRects().length === 0) continue;
@@ -397,8 +397,8 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         'nextback',
         'live',
         tool.help,
-        // Stream's and Phones' in their panels since alpha.27 (ui-top11, call A); the status bar's from 1280 px.
-        ...(size.width >= 1280 ? ['statusbar'] : []),
+        // Stream's and Phones' in their panels since alpha.27 (ui-top11, call A); the status bar's went with the bar
+        // (alpha.28.1).
       ]
         .map((id) => `what-is-this-${id}`)
         .sort();
@@ -678,12 +678,15 @@ test('an open card has exactly one position in a whole Tab circuit, through ever
   });
   const before = await cardTabCircuit(win);
   const initialControls = await tabControlSnapshot(win);
-  const expectedRegions = ['header', 'Playlists', 'Slides', 'Live', 'Show controls', 'Status'];
+  // Every region in the window, in order: no Status region since alpha.28.1 (the status bar's, gone: the owner's "also
+  // remove this line from bottom"); its controls are in the regions here now, and no other region may stand in for it.
+  const expectedRegions = ['header', 'Playlists', 'Slides', 'Live', 'Show controls'];
   expect(
     [...new Set(before.map((s) => s.region.replace(/^Slides of .*/u, 'Slides')))].filter((r) =>
       expectedRegions.includes(r),
     ),
   ).toEqual(expectedRegions);
+  expect(before.map((s) => s.region)).not.toContain('Status');
   const ask = win.getByTestId('what-is-this-live');
   const askId = await ask.getAttribute('data-helpcards-tab');
   await ask.focus();

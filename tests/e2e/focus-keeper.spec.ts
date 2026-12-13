@@ -116,7 +116,7 @@ test('Pro Mode: Close the playlist from the keyboard leaves the keyboard in the 
   }
 });
 
-test('Pro Mode, Stage on with no Stage screen: the status bar’s Turn on Stage, the screens line’s Set up Stage screen… (Screens, then Esc) and its X each leave the keyboard in the status bar, never on the window’s body', async () => {
+test('Pro Mode, Stage on with no Stage screen: Stage off’s Turn on Stage, the screens line’s Set up Stage screen… (Screens, then Esc) and its X each leave the keyboard in the LIVE column, where their status cards are (the status bar until alpha.28.1), never on the window’s body', async () => {
   test.setTimeout(90_000);
   const { app } = await launchApp(STAGE_OFF);
   try {
@@ -130,10 +130,11 @@ test('Pro Mode, Stage on with no Stage screen: the status bar’s Turn on Stage,
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('switch-off-stage')).toHaveCount(0);
     await expect(line).toHaveCount(1);
-    await expect.poll(() => keyboardAt(win), { message: 'after Turn on Stage' }).toBe('Status');
+    // In the LIVE column, whose foot holds the status cards since alpha.28.1 (the Status region, the bar, until then).
+    await expect.poll(() => keyboardAt(win), { message: 'after Turn on Stage' }).toBe('Live');
     expect(await keyboardOn(win)).not.toMatch(/BODY|show control|field/u);
     // Set up Stage screen…: the line goes as Screens opens; Esc closes Screens, and the keyboard comes back to the
-    // status bar, where what opened it was (item 18).
+    // LIVE column, where what opened it was (item 18; the status bar until alpha.28.1).
     await line.getByTestId('screens-said-set-up-stage').focus();
     await win.keyboard.press('Enter');
     const screens = win.getByRole('dialog', { name: 'Screens' });
@@ -141,7 +142,7 @@ test('Pro Mode, Stage on with no Stage screen: the status bar’s Turn on Stage,
     await expect(line).toHaveCount(0);
     await win.keyboard.press('Escape');
     await expect(screens).toHaveCount(0);
-    await expect.poll(() => keyboardAt(win), { message: 'after Screens closed' }).toBe('Status');
+    await expect.poll(() => keyboardAt(win), { message: 'after Screens closed' }).toBe('Live');
     expect(await keyboardOn(win)).not.toMatch(/BODY|show control|field/u);
     // Stage off and on again: the line again; its X closes it.
     const off = await win.evaluate(() =>
@@ -154,7 +155,7 @@ test('Pro Mode, Stage on with no Stage screen: the status bar’s Turn on Stage,
     await line.getByRole('button', { name: 'Dismiss' }).focus();
     await win.keyboard.press('Enter');
     await expect(line).toHaveCount(0);
-    await expect.poll(() => keyboardAt(win), { message: 'after the X' }).toBe('Status');
+    await expect.poll(() => keyboardAt(win), { message: 'after the X' }).toBe('Live');
     expect(await keyboardOn(win)).not.toMatch(/BODY|show control|field/u);
   } finally {
     await app.close();
@@ -244,6 +245,8 @@ const LIVE_STILL_TAB_CONTROLS: readonly LiveTabFixtureControl[] = [
   { key: 'show-back', selector: '[data-testid="show-back"]' },
   { key: 'show-next', selector: '[data-testid="show-next"]' },
   { key: 'show-oops', selector: '[data-testid="show-oops"]' },
+  // Where the sound goes, on the Audio row before its name (alpha.28.1: the status bar's until then); it opens Screens.
+  { key: 'sound-status', selector: '[data-testid="sound-status"]' },
   { key: 'sound-level-audio-slider', selector: '[data-testid="sound-level-audio-slider"]' },
   { key: 'sound-mute-audio', selector: '[data-testid="sound-mute-audio"]' },
   { key: 'sound-level-video-slider', selector: '[data-testid="sound-level-video-slider"]' },

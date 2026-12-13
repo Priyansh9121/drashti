@@ -233,7 +233,8 @@ async function expectLaidOut(win: Page, what: string) {
     const groups = [
       [...document.querySelectorAll('[data-testid="app-header"] button, [data-testid="app-header"] h1')],
       [...document.querySelectorAll('[data-testid="layer-bar"] button')],
-      [...document.querySelectorAll('footer[aria-label="Status"] > *')],
+      // The status bar's parts until alpha.28.1; since, what comes and goes of them is a card with the notices.
+      [...document.querySelectorAll('[data-notice-card]')],
       [...document.querySelectorAll('[data-testid^="column-"]')],
     ];
     for (const group of groups) {

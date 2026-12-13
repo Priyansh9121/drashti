@@ -7,7 +7,9 @@ import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { GujaratiName } from '../ui/Mark';
-import { ArrowUpRight, LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
+import { ArrowUpRight, LayoutGrid, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
+import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
+import { openDashboard } from '../nodes/nodes-store';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
@@ -21,7 +23,7 @@ import { usePipOn } from './pip-store';
 import { usePractice } from '../practice/practice-store';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
-import { LiveStatus } from './StatusLine';
+import { LiveStatus, ScreensSummary } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
 import {
   COMPACT_HEADER_GAP,
@@ -130,6 +132,9 @@ export function Header({
           <div className="min-w-0 flex-1 overflow-hidden">
             <LiveStatus />
           </div>
+          {/* The access list not answering (alpha.28.1: in the status bar until then), last of the states: what is live
+              gives it its room, so nothing else moves as it comes and goes (access-stop.spec.ts). */}
+          <AccessOfflineNotice />
         </HeaderStates>
         <div
           className="flex shrink-0 items-center gap-0.5 rounded-lg border border-header-field/40 p-0.5"
@@ -208,9 +213,12 @@ export function Header({
             </Tooltip>
           </span>
           <Divider />
-          {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. */}
+          {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
+              alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
+              the screens dashboard, in the warning colours while a screen is in trouble. */}
+          <ScreensSummary onOpen={openDashboard} />
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
-            <Button variant="ghost" icon={Monitor} onClick={onOpenScreens} className={GROUP_BUTTON}>
+            <Button variant="ghost" onClick={onOpenScreens} className={`${GROUP_BUTTON} pl-0.5!`}>
               Screens
             </Button>
           </Tooltip>
