@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 
 /*
  * Notices (the owner, 11 Nov 2026: "small and see-through, in the bottom-right corner, in both modes"), such as "plays
@@ -102,5 +102,50 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
     win.getByTestId('simple-mode').locator('aside[aria-label="Live"]'),
     win.getByTestId('simple-buttons'),
   );
+  await app.close();
+});
+
+// A notice's words on whole pixels in every Layout (GA28b, a25-ui3-followups :699 on CI's Mac VM and Windows, which draw
+// one device pixel to a CSS pixel): leading-snug gave Saral 16.5 px lines and Ek 17.875 px, so a long notice's lines sat
+// on half pixels in LIVE's notices, and scrolling there, in whole pixels, could never bring its first words whole into
+// sight. Each line, its words and so the card, a whole number of pixels tall, in Saral, Ek and Rekha.
+test('a long notice’s lines and its card are whole pixels tall in every Layout', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const words = 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(6);
+  await app.evaluate(({ BrowserWindow }, text) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('index.html'))
+      ?.webContents.send('app:notice', { text });
+  }, words);
+  const notice = win.getByTestId('operator-notice');
+  await expect(notice.locator('p')).toHaveText(words);
+  const html = win.locator('html');
+  for (const layout of ['saral', 'ek', 'rekha'] as const) {
+    await chooseMenuItem(app, 'appearance-window');
+    const sheet = win.getByTestId('appearance-dialog');
+    await expect(sheet).toBeVisible();
+    await sheet.getByTestId(`layout-choice-${layout}`).click();
+    await expect(html).toHaveAttribute('data-layout', layout);
+    await win.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    // The line, the words' block of whole lines and the card (a glyph's own box is the font's, not the line's).
+    const measured = await notice.evaluate((card) => {
+      const p = card.querySelector('p');
+      if (!p) return null;
+      return {
+        line: Number.parseFloat(getComputedStyle(p).lineHeight),
+        words: p.getBoundingClientRect().height,
+        card: card.getBoundingClientRect().height,
+      };
+    });
+    expect(measured, layout).not.toBeNull();
+    if (!measured) return;
+    expect(measured.words / measured.line, `${layout}: several lines`).toBeGreaterThan(2);
+    for (const [part, px] of Object.entries(measured))
+      expect(Number.isInteger(px), `${layout}: the ${part} ${String(px)} px, whole`).toBe(true);
+  }
   await app.close();
 });
