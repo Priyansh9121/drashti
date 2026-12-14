@@ -105,7 +105,7 @@
 
 .arrangement-grid
   [data-playlist-filmstrip='compact']
-  :is([data-testid='row-number'], [data-next-tag], [data-testid='live-dot']) {
+  :is([data-testid='row-number'], [data-next-tag], [data-live-dot]) {
   position: absolute;
   z-index: 1;
   margin: 0;
@@ -122,9 +122,15 @@
   background-color: var(--zone-middle-surface, var(--color-panel));
 }
 
-.arrangement-grid [data-playlist-filmstrip='compact'] :is([data-next-tag], [data-testid='live-dot']) {
+.arrangement-grid [data-playlist-filmstrip='compact'] :is([data-next-tag], [data-live-dot]) {
   right: 4px;
   bottom: 4px;
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-live-dot] {
+  width: 12px;
+  min-width: 12px;
+  height: 12px;
 }
 
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-next-tag] {

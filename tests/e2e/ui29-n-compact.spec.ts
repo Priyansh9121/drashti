@@ -157,8 +157,11 @@ async function proveStrip(win: Page, host: Locator, name: string) {
   await cards.first().click();
   await expect(cards.first()).toHaveAttribute('aria-current', 'true');
   await expect(cards.nth(1)).toHaveAttribute('data-next', 'true');
-  await expect(cards.first().getByTestId('live-dot')).toBeVisible();
+  const liveMark = cards.first().locator('[data-live-dot]');
+  await expect(liveMark).toBeVisible();
+  expect(await cutOff(liveMark)).toMatchObject({ height: 0, width: 0 });
   await expect(cards.nth(1).locator('[data-next-tag]')).toBeVisible();
+  expect(await cutOff(cards.nth(1).locator('[data-next-tag]'))).toMatchObject({ height: 0, width: 0 });
   expect(await cards.first().evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe('2px');
   expect(await cards.nth(1).evaluate((node) => getComputedStyle(node).borderTopStyle)).toBe('dashed');
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });
