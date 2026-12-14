@@ -97,6 +97,11 @@ def complete_tokens(arrangement, supplied):
     wallpaper_ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == 'wallpaper-chosen-frame')
     tokens.setdefault('--wallpaper-chosen-edge', _pick(palette['tools']['messages'], tokens[wallpaper_ground]))
     tokens.setdefault('--wallpaper-on-chosen', _glyph(tokens['--wallpaper-chosen-edge']))
+    edge_ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == 'wallpaper-edge')
+    tokens.setdefault('--wallpaper-edge', _pick(palette['tools'][config['tools']['clearIdentities']['background']],
+                                               tokens[edge_ground]))
+    tokens.setdefault('--wallpaper-toggle-fill', tokens['--zone-right-live-label'])
+    tokens.setdefault('--wallpaper-on-toggle', _glyph(tokens['--wallpaper-toggle-fill']))
     if set(tokens) != set(config['roles']):
         raise ValueError('Constructed roles differ from the exact canonical inventory: ' + str(set(tokens) ^ set(config['roles'])))
     return dict(sorted(tokens.items()))

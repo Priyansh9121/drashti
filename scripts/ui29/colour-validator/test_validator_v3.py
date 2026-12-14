@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ui29_validator_v3', HERE / 'validator.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-MANIFEST = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r2.json').read_text())
+MANIFEST = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json').read_text())
 
 
 def pool(arrangement='console'):
@@ -41,12 +41,12 @@ class SharedPaletteV3Tests(unittest.TestCase):
 
     def test_public_manifest_is_the_exact_committed_v3_input(self):
         self.assertEqual(subject.load_manifest()['version'], 3)
-        self.assertEqual(subject.load_manifest().get('revision'), 2)
+        self.assertEqual(subject.load_manifest().get('revision'), 3)
         self.assertEqual(subject.load_manifest(), MANIFEST)
 
     def test_every_arrangement_runs_every_actual_aa_pair_and_all_rules(self):
-        expected = {'console': 131, 'night': 137, 'daylight': 131, 'mirror': 131,
-                    'slides-first': 131, 'studio': 137, 'big-live': 135, 'cue-list': 135}
+        expected = {'console': 135, 'night': 141, 'daylight': 135, 'mirror': 136,
+                    'slides-first': 135, 'studio': 141, 'big-live': 139, 'cue-list': 139}
         for arrangement, count in expected.items():
             with self.subTest(arrangement=arrangement):
                 report = self.run_rules(pool(arrangement))
@@ -126,7 +126,7 @@ class SharedPaletteV3Tests(unittest.TestCase):
         self.assertTrue(check['passed'])
         self.assertTrue(self.check(report, 'R4', 'clear-audio-shared-shade')['passed'])
 
-    def test_current_pending_core_source_cannot_promote(self):
+    def test_unmatched_core_source_cannot_promote(self):
         data = pool()
         # The numeric double tests the gate only, never these synthetic colours.
         from unittest import mock
@@ -135,12 +135,12 @@ class SharedPaletteV3Tests(unittest.TestCase):
         with mock.patch.object(subject, '_run_rules', return_value=numeric):
             try:
                 result = subject.promote_catalogue(copy.deepcopy(data))
-                blockers = result['analysis']['promotionBlockers']
+                source = result['analysis']['coreSource']
             except (KeyError, TypeError, ValueError) as error:
-                self.fail('The required published-core promotion gate is absent: ' + str(error))
+                self.fail('The required canonical-core promotion gate is absent: ' + str(error))
         self.assertFalse(result['promoted'])
         self.assertNotIn('catalogue', result)
-        self.assertTrue(blockers)
+        self.assertFalse(source['passed'])
         self.assertFalse(result['analysis']['eligibleForPromotion'])
 
     def test_r5_named_group_pairs_match_the_sanctioned_reference_and_blank_stays_neutral(self):

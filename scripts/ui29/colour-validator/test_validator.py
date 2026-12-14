@@ -64,7 +64,7 @@ class ValidatorTests(unittest.TestCase):
                        "--zone-bar-blackout": "#000000", "--zone-bar-on-blackout": "#ffffff"})
         report = subject.analyze_catalogue(data, MANIFEST)
         checks = [item for item in report["checks"] if item["rule"] == "R1"]
-        self.assertEqual(len(checks), 131 * 2)
+        self.assertEqual(len(checks), 135 * 2)
         grey = self.check(report, "R1", "top-text")
         self.assertFalse(grey["passed"])
         self.assertLess(grey["value"], 4.5)
@@ -82,7 +82,7 @@ class ValidatorTests(unittest.TestCase):
         report = subject.analyze_catalogue(pool(), MANIFEST)
         checks = [item for item in report["checks"] if item["rule"] == "R4"
                   and item.get("subrule") == "reserved" and "--zone-desk-meter-hot" in item.get("roles", [])]
-        self.assertEqual(len(checks), 2 * 4 * 9)
+        self.assertEqual(len(checks), 2 * 4 * 8)
         self.assertTrue(all(not item["passed"] and item["floor"] == 15 for item in checks))
 
     def test_b_rail_pairs_are_strict_while_declared_bar_divider_can_pass(self):
@@ -174,7 +174,7 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             subject.strict_parse(data, "promoted")
 
-    def test_pending_core_source_cannot_promote_even_after_real_parser_and_all_numeric_rules(self):
+    def test_unmatched_core_source_cannot_promote_even_after_real_parser_and_all_numeric_rules(self):
         data = pool(count=50)
         original = copy.deepcopy(data)
         with mock.patch.object(subject, "_run_rules", return_value=numeric_double()) as rules:
@@ -187,7 +187,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertNotIn("catalogue", result)
         self.assertTrue(result["analysis"]["structure"]["passed"])
         self.assertEqual(set(result["analysis"]["rulesExecuted"]), RULES)
-        self.assertTrue(result["analysis"]["promotionBlockers"])
+        self.assertFalse(result["analysis"]["coreSource"]["passed"])
         self.assertEqual(data, original)
 
     def test_single_flag_promoted_input_still_runs_all_rules_when_v3_rejects_it(self):
@@ -200,7 +200,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertFalse(result["promoted"])
         self.assertFalse(result["structure"]["passed"])
         self.assertEqual(set(result["rulesExecuted"]), RULES)
-        self.assertTrue(result["promotionBlockers"])
+        self.assertFalse(result["coreSource"]["passed"])
 
     def test_changed_manifest_cannot_weaken_a_floor(self):
         changed = copy.deepcopy(MANIFEST)
