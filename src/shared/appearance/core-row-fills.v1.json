@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "source": {
+    "approval": "14 Dec direct Claude-lead user instruction: apply the five new unsupplied O row fills only if needed for the bar/row rules. All five original LIVE-row marks fail the unchanged R1 3:1 pair on actual middle surfaces; these exact proposed fills pass.",
+    "proposalSha256": "db40e8cb8e0332adb449bfcb6863395f23c19a11ab11302692399cb8bc653838",
+    "consumerCommit": "cb1cb8e8573b789764b05bb435de7e39033d463c",
+    "previousCanonicalCommit": "030cd26300d0e7e032c1b6909700b988cfcab0d1",
+    "scope": "Five NEW O fields only, not provided-ground corrections, bar-divider changes, unrelated labels or an R1 waiver."
+  },
+  "arrangement": "stage-cues",
+  "role": "--zone-middle-live-row",
+  "rule": { "id": "live-row-mark", "background": "--zone-middle-surface", "floor": 3 },
+  "fills": {
+    "black": "#ff7f79",
+    "white": "#cf242e",
+    "teal": "#fd7671",
+    "plum": "#ff706c",
+    "rich-gold": "#fd7671"
+  }
+}

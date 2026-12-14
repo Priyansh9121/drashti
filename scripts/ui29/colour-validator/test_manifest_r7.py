@@ -26,10 +26,13 @@ class ManifestRevision7Tests(unittest.TestCase):
                          'The sole checker must consume the canonical twenty actual IDs first.')
         return manifest
 
-    def test_exact_revision7_pin_preserves_every_prior_numeric_contract_and_snapshot(self):
-        current = self.manifest()
+    def test_current_pin_retains_exact_revision7_snapshot_and_every_prior_numeric_contract(self):
+        latest = self.manifest()
+        self.assertEqual((latest['version'], latest['revision']), (3, 9))
+        self.assertEqual(subject.MANIFEST_SHA256, 'c509c7414308f6b9dc0e0ac6ca4cce50c1c096cd7c96af34649a98f73f4dcc47')
+        current = json.loads((SOURCE / 'combination-manifest.v3-r7.json').read_text())
         self.assertEqual((current['version'], current['revision']), (3, 7))
-        self.assertEqual(subject.MANIFEST_SHA256, PIN)
+        self.assertEqual(hashlib.sha256((SOURCE / 'combination-manifest.v3-r7.json').read_bytes()).hexdigest(), PIN)
         previous = json.loads((SOURCE / 'combination-manifest.v3-r6.json').read_text())
         self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
         self.assertEqual(current['metadata']['roleInventoryRevision'], 5)
