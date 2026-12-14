@@ -678,6 +678,8 @@ const SceneBody = memo(function SceneBody({
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}
                   canvas={canvas}
+                  // The room's Movement, as the preview and every other layer here (owner ruling 15 Dec 2026).
+                  movement={look.movement}
                   place={matte === null ? place : 'stream'}
                   // Clear of the band of standard messages along the bottom, a little above it.
                   lift={

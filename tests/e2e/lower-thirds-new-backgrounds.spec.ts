@@ -10,7 +10,7 @@ import {
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
-import { engineState, holdClock } from './placeholder-slides';
+import { engineState, holdClock, setMovement } from './placeholder-slides';
 
 /*
  * The Lower Thirds studio's moving backgrounds added since alpha.17 (Session 58, alpha.18, lower-third-styles.ts):
@@ -41,6 +41,9 @@ test('every moving background added since alpha.17 draws on a hall screen as it 
     await operatorReady(win);
     await setUpScreen(win, 'Main Hall', 0);
     const out = await outputPage(app);
+    // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+    await setMovement(app, 'bold');
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
     await outputReady(out);
     const layer = out.getByTestId('lower-third-layer');
     for (const motion of added) {

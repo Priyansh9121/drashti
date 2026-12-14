@@ -313,6 +313,9 @@ test('a lower third finishes its entrance when the held clock is let go', async 
 
 test('the motion probe sees a design’s accent move before its words and panel', async () => {
   const { app, win, out } = await startHeldOutput({ DRASHTI_TEST_MOTION_PROBE: '1' });
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   try {
     const design = LOWER_THIRD_TEMPLATES.find((template) => template.id === 'gold-underline');
     if (!design) throw new Error('The Gold underline fixture is missing');

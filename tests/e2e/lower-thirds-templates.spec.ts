@@ -14,6 +14,7 @@ import {
   windowShowing,
 } from './helpers';
 import { CI_WINDOW } from './window-size';
+import { setMovement } from './placeholder-slides';
 
 /*
  * The templates made since alpha.17 (Session 58, C14): every one in the Lower Thirds studio's gallery, under All
@@ -104,6 +105,9 @@ test('All templates lists every template made since alpha.17 by its name, after 
 test('each new layout makes a lower third as designed, saved and shown on the hall screen: three lines, one line, a Gujarati name, a moving background moving, one of alpha.18’s too', async () => {
   test.setTimeout(240_000);
   const { app, win, out } = await start();
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   const studio = await openStudio(app, win);
   const chosen = [
     first('three lines', (t) => shownLines(t.input.lines).length === 3),

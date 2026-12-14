@@ -27,7 +27,7 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
-import { drawPicture, halves, holdClock } from './placeholder-slides';
+import { drawPicture, halves, holdClock, setMovement } from './placeholder-slides';
 import { CI_WINDOW } from './window-size';
 
 /*
@@ -160,6 +160,9 @@ async function expectInView(locator: Locator, what: string): Promise<void> {
 test('Lower Thirds opens the studio, a window of its own with a live preview: one made from a template, its style, background, font, in and out chosen, saved, and shown from the studio as made; axe passes', async () => {
   test.setTimeout(180_000);
   const { app, win, out } = await start();
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   const studio = await openStudio(app, win);
   await expectNoSeriousA11yIssues(studio, 'the studio, with no lower thirds yet');
 
@@ -838,6 +841,9 @@ test('one search box where an animation is chosen: it finds the ways in and out 
 
 test('a name and role design saves, draws its parts in order and hides at the exact end of its exit', async () => {
   const { app, win, out } = await start({ DRASHTI_TEST_CLOCK_HOLD: '1' });
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   const studio = await openStudio(app, win);
   await studio.getByTestId('studio-templates').click();
   await studio.getByRole('button', { name: 'Gold underline', exact: true }).click();
@@ -998,6 +1004,9 @@ const drawnWithAndWithoutRoom = (out: Page): Promise<{ drawn: number[]; withoutR
 test('a design’s words keep the marks above and below their letters: their box has room past them on every side, nothing moves for it, and rising or dropping words still start hidden behind its edge (Gujarati and Hindi placeholders)', async () => {
   test.setTimeout(150_000);
   const { app, win, out } = await start({ DRASHTI_TEST_CLOCK_HOLD: '1' });
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   const onScreen = out.getByTestId('lower-third-layer');
   // A line box is 1.25 em of the design's Latin font, and Gujarati and Hindi vowel signs (ૈ ે િ ી above, ુ ૂ ु ू below)
   // reach up to about 0.19 em past it: the box keeps 0.3 em at least past the words, and the words' first visible
