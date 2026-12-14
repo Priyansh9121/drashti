@@ -27,7 +27,9 @@ describe('Picture in Picture in the top bar', () => {
       'data-testid="open-stream"',
       'data-testid="open-network"',
       'data-testid="open-pip"',
-      'icon={Monitor} onClick={onOpenScreens}',
+      // Screens' count first since alpha.28.1 (in its icon's place), then Screens.
+      '<ScreensSummary onOpen={openDashboard} />',
+      'onClick={onOpenScreens}',
     ].map((mark) => source.indexOf(mark));
     expect(
       at.every((i) => i >= 0),

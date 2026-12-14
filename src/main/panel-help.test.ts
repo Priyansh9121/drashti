@@ -95,10 +95,11 @@ describe('"What is this?" on the operator panels', () => {
     }
   });
 
-  it('has a ? where the guides were asked for: the open playlist, the show controls, Next and Back, Stream and Phones (their panels’ headers since alpha.27, the header’s until then), the status bar, and the Audio group', () => {
+  it('has a ? where the guides were asked for: the open playlist, the show controls, Next and Back, Stream and Phones (their panels’ headers since alpha.27, the header’s until then), and the Audio group (the status bar’s went with the bar in alpha.28.1)', () => {
     expect(Object.keys(PANEL_HELP)).toEqual(
-      expect.arrayContaining(['playlist', 'controls', 'nextback', 'stream', 'phones', 'statusbar', 'audio']),
+      expect.arrayContaining(['playlist', 'controls', 'nextback', 'stream', 'phones', 'audio']),
     );
+    expect(Object.keys(PANEL_HELP)).not.toContain('statusbar');
   });
 
   it('has a ? of its own for each tool’s section under LIVE, and none for More tools, which went (alpha.22)', () => {

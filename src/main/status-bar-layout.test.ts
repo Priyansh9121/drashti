@@ -3,65 +3,73 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Layout contracts checked without starting the app. Windows exercises the actual glyphs and controls.
-const operator = join(__dirname, '../renderer/src/operator');
-const source = readFileSync(join(operator, 'StatusBar.tsx'), 'utf8');
-const css = readFileSync(join(operator, 'status-bar.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
-const declarations = (selector: string) => {
-  const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)];
-  return Object.fromEntries(
-    blocks
-      .filter((m) => m[1]?.trim() === selector)
-      .flatMap((m) => (m[2] ?? '').split(';'))
-      .filter((s) => s.includes(':'))
-      .map((s) => {
-        const colon = s.indexOf(':');
-        return [s.slice(0, colon).trim(), s.slice(colon + 1).trim()];
-      }),
-  );
+// The status bar went in alpha.28.1 (the owner: "also remove this line from bottom"; the file keeps its name): what it
+// held is checked in its home. What is muted is a status card with the notices (sound/SoundLevels.tsx); the calendar
+// a 24 px button last of the left column's space buttons (operator/StatusBar.tsx, operator/LibrarySheet.tsx).
+const renderer = join(__dirname, '../renderer/src');
+const read = (path: string) => readFileSync(join(renderer, path), 'utf8');
+const between = (text: string, from: string, to: string) => {
+  const start = text.indexOf(from);
+  const end = text.indexOf(to, start);
+  expect(start, from).toBeGreaterThanOrEqual(0);
+  expect(end, to).toBeGreaterThan(start);
+  return text.slice(start, end);
 };
+const statusBar = read('operator/StatusBar.tsx');
+const today = between(statusBar, 'export function TodayCalendar', 'function NodeWarnings');
 
-describe('the one-row status budget', () => {
-  it('fits the reviewed 1024 px combined case with the full two-kind silence notice', () => {
-    // The review's conservative DOM/font ledger: 991.51 with Audio muted (110.36 px), plus the omitted news gap.
-    const other = 991.51 - 110.36 + 8;
-    const mute = declarations("footer[aria-label='Status'] [data-testid='sound-muted-status']");
-    const width = Number.parseFloat(mute['max-width'] ?? 'Infinity');
-    expect(other + width).toBeLessThanOrEqual(1024);
-    // All original words must remain readable within the SAME 28 px footer, without reducing their 12 px type.
-    expect(Number.parseFloat(mute['line-height'] ?? '16') * 2 + 2).toBeLessThanOrEqual(27);
-    expect(mute['white-space']).toBe('normal');
-    expect(mute['overflow']).not.toBe('hidden');
-    expect(mute['font-size']).toBeUndefined();
+describe('what was the one-row status budget', () => {
+  it('shows the full two-kind silence notice whole, in its 12 px type, in a card of its own', () => {
+    const muted = between(
+      read('sound/SoundLevels.tsx'),
+      'export function MutedStatus',
+      'export function SoundStatus',
+    );
+    // All its words readable (they had to fit the bar's 28 px row in two lines): a card that wraps, never cut.
+    expect(muted).toContain('data-notice-card=""');
+    expect(muted).toContain('text-xs');
+    expect(muted).not.toMatch(/\b(truncate|whitespace-nowrap|overflow-hidden|line-clamp-\d)\b/u);
+    expect(muted).not.toMatch(/\btext-(\[|2xs|3xs)/u);
+    expect(muted).toContain('role="status"');
+    // The card comes with the notices, in their place at the LIVE column's foot.
+    const cards = between(statusBar, 'function StatusCards', 'function StatusCard(');
+    expect(cards).toContain('<MutedStatus />');
   });
 
-  it('reserves a bounded calendar room before a date exists, on either side of 1536 px', () => {
-    const room = declarations("footer[aria-label='Status'] .status-calendar-slot");
-    expect(room['width']).toBeDefined();
-    // A room must be present before the conditional button, rather than a narrow-only placeholder.
-    const today = source.slice(
-      source.indexOf('function TodayStatus'),
-      source.indexOf('function NodeWarnings'),
+  it('reserves the calendar’s 24 px room before a date exists, at the end of Pro Mode’s space buttons and in Simple Mode’s top bar, at every width', () => {
+    // Its room held where it comes, so nothing beside it moves when it does.
+    expect(today).toMatch(
+      /if \(!day\) return <span aria-hidden="true" className="h-6 w-6 shrink-0" data-testid="today-calendar-room" \/>;/u,
     );
-    expect(today).not.toMatch(/if\s*\(!day\)/u);
-    expect(today).not.toContain('max-[1536px]:block');
-    expect(today.indexOf('status-calendar-slot')).toBeLessThan(today.indexOf('data-testid="today-calendar"'));
-    expect(today).not.toContain('max-[1536px]:sr-only');
+    expect(today).not.toMatch(/max-\[1536px\]|min-\[1536px\]/u);
+    const sheet = read('operator/LibrarySheet.tsx');
+    const space = between(sheet, 'export function SpaceButtons', '\n}\n');
+    expect(space).toMatch(
+      /\{flow && <SabhaFlowButton \/>\}[\s\S]*\{calendar && \(\s*<span className="ml-auto flex">\s*<TodayCalendar \/>\s*<\/span>\s*\)\}\s*<\/div>/u,
+    );
+    expect(space).toContain('calendar = true,');
+    // And in the heading of each of Pro Mode's spaces that hides the buttons while open: the library's and the Sabha
+    // flow's.
+    expect(between(sheet, 'id="library-sheet-title"', 'data-testid="library-close"')).toContain(
+      '<TodayCalendar />',
+    );
+    expect(read('sabha-flow/SabhaFlowPanel.tsx')).toMatch(
+      /\{help\.button\}[\s\S]{0,300}\{setup && <TodayCalendar \/>\}/u,
+    );
+    // Simple Mode: always in its top bar, after the screens' count; never in its Sabha flow's row or heading too.
+    const simple = read('simple/SimpleApp.tsx');
+    expect(simple).toMatch(/<ScreensSummary onOpen=\{openDashboard\} \/>[\s\S]{0,400}<TodayCalendar \/>/u);
+    expect(simple).toContain('<SpaceButtons library={false} flow calendar={false} />');
   });
 
-  it('chooses the 24 px calendar from measured words, retaining a separate steady room', () => {
-    const today = source.slice(
-      source.indexOf('function TodayStatus'),
-      source.indexOf('function NodeWarnings'),
-    );
-    expect(today).toContain('useStatusPriority(');
-    expect(today).toContain('ref={slotRef}');
-    expect(today).toContain('ref={wordsRef}');
-    const compact = declarations("footer[aria-label='Status'] .status-calendar[data-compact='true']");
-    expect(compact['width']).toBe('24px');
-    expect(compact['padding-inline']).toBe('0');
+  it('is the 24 px calendar at every width, its words its name and tooltip', () => {
+    expect(today).toContain("'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm'");
     expect(today).toContain('aria-label={words}');
+    expect(today).toContain('<span className="sr-only">{words}</span>');
     // Its words in the window's own tooltip since the alpha.28 UI pass (P1: audit topbar S3), the system's before.
     expect(today).toContain("content={`${words}${onOpen ? ' · The calendar' : ''}`}");
     expect(today).not.toContain('title=');
+    // No words drawn beside its icon (the bar's from 1536 px wide), so its box never changes with them.
+    expect(today).not.toContain('truncate');
   });
 });

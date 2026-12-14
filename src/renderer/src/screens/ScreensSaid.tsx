@@ -123,8 +123,10 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
     <div
       data-testid="screens-said"
       data-kind={said.kind}
+      data-notice-card=""
       className={cx(
-        'mr-3 flex h-6 shrink-0 items-center gap-1.5 rounded-sm pl-1.5 whitespace-nowrap',
+        // Since alpha.28.1 a card with the notices (operator/StatusBar.tsx's NoticeArea), 4 px above it as theirs.
+        'pointer-events-auto mt-1 flex h-6 shrink-0 items-center gap-1.5 rounded-sm pl-1.5 whitespace-nowrap',
         warning ? 'bg-warning-bg text-warning-fg' : 'bg-panel-2 text-fg',
       )}
     >

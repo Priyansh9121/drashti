@@ -86,8 +86,15 @@ const PX = {
    */
   smallWords: { simple: 120, pip: 163, phones: 85, stream: 84 } as Record<IconAloneButton, number>,
   icon: 32,
-  screens: 90,
-  smallScreens: 88,
+  /**
+   * Screens since alpha.28.1, when the status bar went: the screens' count before it in its icon's place (24 px, its
+   * button's and pill's least width, one digit in it; operator/StatusLine.tsx), then its words with 2 px before them and 8 after, and
+   * its 2 px edge (no icon, no gap): 51.9 + 12 at 14 px and 48.2 + 12 at 13 px, rounded up with a pixel to spare, so
+   * with the gap between the two the group is as wide as before (Screens 90 and 88 with its icon until then).
+   */
+  screensCount: 24,
+  screens: 64,
+  smallScreens: 62,
   /**
    * Audience On and Stage On, each with its dot, and the gap between them. Their words at the group's 14 px since the
    * alpha.28 UI pass (P1: audit topbar T1; 103 and 82 at 12 px before): a 6 px dot, two 4 px gaps, the name and the
@@ -127,6 +134,7 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
     PX.divider,
     button('pip'),
     PX.divider,
+    PX.screensCount,
     small ? PX.smallScreens : PX.screens,
     small ? PX.smallSwitches : PX.switches,
     PX.divider,
@@ -327,11 +335,26 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
   it('the group’s buttons with words, Stream, Phones, Picture in Picture, Screens and Simple Mode, have Audience and Stage’s spacing, as the widths above are measured (alpha.28, Design A, P6)', async () => {
     for (const { crowded, words } of MODES) {
       const { group } = await topBar(false, crowded);
-      const buttons = [...group.matchAll(/<button\b[^>]*>/gu)].map((m) => m[0]);
+      const all = [...group.matchAll(/<button\b[^>]*>/gu)].map((m) => m[0]);
+      // The screens' count before Screens (alpha.28.1, the status bar's summary until then): a button of its own, as tall
+      // as the group's (32 px) and 24 px wide at least, its 24 px pill inside.
+      const count = all.filter((b) => b.includes('data-testid="screens-summary"'));
+      expect(count, `${words}: the screens’ count`).toHaveLength(1);
+      expect(count[0], words).toContain('inline-flex h-8 min-w-6 shrink-0');
+      expect(count[0], words).not.toContain(GROUP_BUTTON);
+      expect(group, words).toContain(
+        'inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full',
+      );
+      const buttons = all.filter((b) => !b.includes('data-testid="screens-summary"'));
       const switches = buttons.filter((b) => b.includes('role="switch"'));
       const worded = buttons.filter((b) => !b.includes('role="switch"'));
       expect(switches, `${words}: Audience and Stage`).toHaveLength(2);
       expect(worded, `${words}: the others`).toHaveLength(5);
+      // Screens with its words alone, 2 px before them (its icon's place the count's).
+      expect(
+        worded.filter((b) => b.includes(`${GROUP_BUTTON} pl-0.5!`)),
+        `${words}: Screens`,
+      ).toHaveLength(1);
       for (const b of worded) expect(b, words).toContain(GROUP_BUTTON);
       // Audience and Stage have it as Button's sm size, not from here.
       for (const b of switches) expect(b, words).not.toContain(GROUP_BUTTON);
