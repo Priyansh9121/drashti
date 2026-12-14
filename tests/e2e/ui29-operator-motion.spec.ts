@@ -428,7 +428,11 @@ test('the native Undo line receives approved notice paint and restores the real 
     await editor.getByTestId('words-text').fill('Placeholder words\nપરીક્ષણ પંક્તિ');
     await editor.getByRole('button', { name: 'Make slides' }).click();
     await expect(editor).toHaveCount(0);
-    await expect(library.getByTestId('presentation-row')).toContainText(name);
+    const allRows = library.getByTestId('presentation-row');
+    const presentation = allRows.filter({ hasText: name });
+    await expect(presentation).toHaveCount(1);
+    await expect(presentation).toContainText(name);
+    const beforeRows = await allRows.count();
     await expect.poll(async () => (await observation(win)).activeTransient).toBe(0);
     expect(await observation(win)).toMatchObject({ mode: 'lively', finePointer: true });
     await trackPaint(win);
@@ -436,7 +440,8 @@ test('the native Undo line receives approved notice paint and restores the real 
     await library.getByRole('button', { name: `Delete “${name}”`, exact: true }).click();
     const undo = win.getByTestId('undo-removal');
     await expect(undo).toContainText(name);
-    await expect(library.getByTestId('presentation-row')).toHaveCount(0);
+    await expect(presentation).toHaveCount(0);
+    await expect(allRows).toHaveCount(beforeRows - 1);
     const calls = await recordPaintCalls(win, 'native-undo-before-assertion');
     const undoCalls = calls.filter((call) => call.target.hostTestId === 'undo-removal');
     expect(undoCalls.length, 'the actual UndoBar is an M1-09 host, not only ordinary Notice').toBeGreaterThan(
@@ -449,7 +454,9 @@ test('the native Undo line receives approved notice paint and restores the real 
       expect(call.properties.every((property) => ['transform', 'opacity'].includes(property))).toBe(true);
     }
     await undo.getByRole('button', { name: 'Undo' }).click();
-    await expect(library.getByTestId('presentation-row')).toContainText(name);
+    await expect(presentation).toHaveCount(1);
+    await expect(presentation).toContainText(name);
+    await expect(allRows).toHaveCount(beforeRows);
     await expect.poll(async () => (await observation(win)).paintNodes).toBe(0);
   } finally {
     try {
