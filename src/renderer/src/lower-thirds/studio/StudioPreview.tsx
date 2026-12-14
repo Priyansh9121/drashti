@@ -4,6 +4,7 @@ import { animationById, animationLength } from '../../../../shared/lower-third-a
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
 import { LowerThirdView, outAnimationOf, unitCount } from '../../render/LowerThirdView';
+import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { ScreenPictures } from '../../render/picture-looks';
 import { useElementSize } from '../../render/useElementSize';
 import { WallpaperView } from '../../render/WallpaperView';
@@ -110,9 +111,11 @@ export function StudioPreview({
   const [round, setRound] = useState(0);
   const [played, setPlayed] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const animation = animationById(input.animation);
+  const environment = useReviewedEnvironment(true, true, 'bold');
   const lines = input.lines.some((l) => l.trim() !== '') ? input.lines : SAMPLE;
   // Asked to play (`play` changed), or round again: up from now. Typing a line or changing a colour changes it in place.
-  const pausedOrIdle = paused || thumbnail === 'still';
+  const pausedOrIdle = paused || thumbnail === 'still' || environment.frozen;
   const key = pausedOrIdle ? null : String(play) + '/' + String(round);
   if (played !== key) {
     setPlayed(key);
@@ -126,18 +129,19 @@ export function StudioPreview({
     const a = animationById(layer.animation);
     let hold = HOLD_MS;
     if (thumbnail === 'play') hold = 700;
-    else if ((layer.look.motion ?? 'none') !== 'none') hold = HOLD_MOVING_MS;
+    else if ((layer.look.motion ?? 'none') !== 'none' && (!a.reviewed || environment.movement === 'bold'))
+      hold = HOLD_MOVING_MS;
     const out = window.setTimeout(
       () => {
         setLayer(null);
         setOff({ layer, at: engineNow() });
       },
-      animationLength(a, 'in', unitCount(layer.lines, a)) + hold,
+      animationLength(a, 'in', unitCount(layer.lines, a), environment.movement) + hold,
     );
     return () => {
       window.clearTimeout(out);
     };
-  }, [layer, thumbnail]);
+  }, [layer, thumbnail, environment.movement]);
   useEffect(() => {
     if (!off) return;
     const a = outAnimationOf(off.layer);
@@ -146,16 +150,18 @@ export function StudioPreview({
         if (thumbnail === 'play') setFinished(true);
         else setRound((n) => n + 1);
       },
-      animationLength(a, 'out', unitCount(off.layer.lines, a)) + (thumbnail === 'play' ? 0 : GAP_MS),
+      animationLength(a, 'out', unitCount(off.layer.lines, a), environment.movement) +
+        (thumbnail === 'play' ? 0 : GAP_MS),
     );
     return () => {
       window.clearTimeout(again);
     };
-  }, [off, thumbnail]);
+  }, [off, thumbnail, environment.movement]);
   // The words and look as they are now, while it is up.
   const still = pausedOrIdle || finished;
-  const animation = animationById(input.animation);
-  const frozenAt = still ? animationLength(animation, 'in', unitCount(lines, animation)) + 700 : undefined;
+  const frozenAt = still
+    ? animationLength(animation, 'in', unitCount(lines, animation), environment.movement) + 700
+    : undefined;
   // Only its id and time from the one playing: a field left out since (a logo removed, alpha.28) is out of it too.
   const now = still
     ? { id: 'preview', ...input, lines, shownAt: 0 }
@@ -184,6 +190,8 @@ export function StudioPreview({
       <Behind draw={backdrop} />
       {width > 0 && (
         <LowerThirdView
+          preview
+          movement={environment.movement}
           layer={now}
           off={going}
           frozenAt={frozenAt}
