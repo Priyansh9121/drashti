@@ -91,7 +91,10 @@ export function lowerThirdLiveFrame(
       animation.reviewed?.tier === 'max' ||
       animation.choreography?.light !== undefined;
     return {
-      frame: maxWords ? boundedMaxWords(animation, phase, t, units, length, frame) : frame,
+      frame:
+        maxWords || animation.reviewed
+          ? readableWords(animation, phase, t, units, length, frame, maxWords)
+          : frame,
       ornament: null,
       needsFrame: t < length,
     };
@@ -151,19 +154,22 @@ function boundedMaxWord(pose: Pose): Pose {
   return { ...pose, transform: x === 0 && y === 0 ? '' : `translate(${pixel(x)}, ${pixel(y)})` };
 }
 
-function boundedMaxWords(
+function readableWords(
   animation: LowerThirdAnimation,
   phase: 'in' | 'out',
   t: number,
   units: number,
   length: number,
   frame: AnimationFrame,
+  boundTravel: boolean,
 ): AnimationFrame {
   const textAt = phase === 'in' ? (Math.max(0, t) * length) / Math.min(600, length) : t;
   const text = phase === 'in' ? animationFrame(animation, phase, textAt, units, 'bold') : frame;
+  const word = (pose: Pose) => (boundTravel ? boundedMaxWord(pose) : pose);
   return {
     ...frame,
-    unit: (i, context) => boundedMaxWord(text.unit(i, context)),
+    logo: text.logo,
+    unit: (i, context) => word(text.unit(i, context)),
     ...(frame.reviewed &&
       text.reviewed && {
         reviewed: {
@@ -174,7 +180,7 @@ function boundedMaxWords(
             nu: text.reviewed.parts.nu,
             ru: text.reviewed.parts.ru,
           },
-          words: (line) => boundedMaxWord(text.reviewed?.words(line) ?? REST),
+          words: (line) => word(text.reviewed?.words(line) ?? REST),
         },
       }),
   };
