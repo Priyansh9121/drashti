@@ -95,6 +95,16 @@ describe('all fixed G/N strip cards, including offscreen geometry', () => {
 });
 
 describe('fluid1fr card-box exemption is narrow', () => {
+  it('does not turn an unavailable fluid-card coordinate into a pass', () => {
+    const observation = sample('big-live');
+    observation.checks.push({
+      kind: 'rest-pixel',
+      element: '#fluid-card',
+      actual: Number.NaN,
+      fluidGridCard: true,
+    });
+    expect(basicsFaults(observation)).toContainEqual(expect.objectContaining({ measure: 'unmeasured' }));
+  });
   it('exempts fractional card borders, but not unrelated controls', () => {
     const observation = sample('big-live');
     observation.checks.push({

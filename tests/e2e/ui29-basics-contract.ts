@@ -242,7 +242,8 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
   ]);
   const partial: BasicsCheck[] = [];
   for (const check of observation.checks) {
-    if (check.kind === 'rest-pixel' && check.fluidGridCard === true) continue;
+    if (check.kind === 'rest-pixel' && check.fluidGridCard === true && Number.isFinite(check.actual))
+      continue;
     if (check.kind === 'strip-partial-horizontal') {
       partial.push(check);
       continue;
