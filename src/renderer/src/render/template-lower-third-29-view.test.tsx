@@ -7,7 +7,9 @@ import { lowerThirdInputSchema } from '../../../shared/lower-thirds';
 import { LowerThirdView } from './LowerThirdView';
 import { loadTemplateDesigns29 } from './template-designs-29';
 import { templateFrameAt29, templatePhase29 } from './template-lower-third-29';
-import { animationById } from '../../../shared/lower-third-animations';
+import { animationById, LOWER_THIRD_ANIMATIONS } from '../../../shared/lower-third-animations';
+import { LOWER_THIRD_MOTIONS } from '../../../shared/lower-third-styles';
+import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 import { lowerThirdLiveLength } from '../../../shared/lower-third-live';
 import { templateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
 
@@ -89,4 +91,23 @@ describe('each later frame of an alpha.29 template, from the screen frame loop',
       expect(templateFrameAt29(style, 'in', 100, pro)).toEqual(templateSceneFrame29(design, 'in', 100, pro));
     },
   );
+});
+
+describe('a template never left undrawn on a screen', () => {
+  it('keeps its own drawing with any offered animation in or out, and any background motion', () => {
+    for (const design of TEMPLATE_DESIGNS_29) {
+      const input = design.template.input;
+      expect(resolveLowerThirdTier(input).drawing, design.id).toBe('tiered');
+    }
+    const input = TEMPLATE_DESIGNS_29[0]?.template.input;
+    if (!input) throw new Error('Expected a template design');
+    for (const animation of LOWER_THIRD_ANIMATIONS) {
+      const saved = { ...input, animation: animation.id, outAnimation: animation.id };
+      expect(resolveLowerThirdTier(saved).drawing, animation.id).toBe('tiered');
+    }
+    for (const motion of LOWER_THIRD_MOTIONS)
+      expect(resolveLowerThirdTier({ ...input, look: { ...input.look, motion } }).drawing, motion).toBe(
+        'tiered',
+      );
+  });
 });
