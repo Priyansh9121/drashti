@@ -32,7 +32,16 @@ import { PresentationList } from './PresentationList';
  * back, with the keyboard, as it closes. Kept gone while the library's sheet stands aside for a drag from it, so nothing
  * under the pointer moves.
  */
-export function SpaceButtons({ library, flow }: { library: boolean; flow: boolean }) {
+export function SpaceButtons({
+  library,
+  flow,
+  arrangement = false,
+}: {
+  library: boolean;
+  flow: boolean;
+  /** The approved arrangement head; the default keeps the existing Simple Mode behavior. */
+  arrangement?: boolean;
+}) {
   const libraryOpen = useLibraryTab((s) => s.open);
   const flowOpen = useFlowPanel((s) => s.open);
   if (!spaceButtonsShown({ library, flow }, { library: libraryOpen, flow: flowOpen })) return null;
@@ -41,7 +50,12 @@ export function SpaceButtons({ library, flow }: { library: boolean; flow: boolea
   // (its 7 px start padding and 1 px edge: SPACE_PILL). Until then the pills were 4 px narrower on each side than the
   // rows and their icons 9 px right of the headings'.
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1">
+    <div
+      data-list-column-head={arrangement ? '' : undefined}
+      className={
+        arrangement ? 'arrangement-list-head' : 'flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1'
+      }
+    >
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
     </div>
