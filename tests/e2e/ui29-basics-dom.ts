@@ -727,12 +727,18 @@ export async function basicsNativeMetric(page: Page, result: DomBasicsResult, se
 }
 
 /** Keyboard modality first; rings are measured on the actual focused element and its clipping ancestors. */
-export async function measureBasicsFocus(page: Page, result: DomBasicsResult) {
+export async function measureBasicsFocus(
+  page: Page,
+  result: DomBasicsResult,
+  afterKeyboardEntrance?: () => Promise<void>,
+) {
   if (result.focusTargets.length === 0) {
     result.observation.unmeasured.push('no enabled keyboard target');
     return;
   }
   await page.keyboard.press('Tab');
+  // Diagnostic boundary for the granted real-App pilot; default sweep behavior is unchanged.
+  await afterKeyboardEntrance?.();
   for (const selector of result.focusTargets) {
     const node = page.locator(selector);
     await node.focus();

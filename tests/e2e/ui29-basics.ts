@@ -21,6 +21,9 @@ import {
 import { basicsNativeMetric, measureBasicsDom, measureBasicsFocus } from './ui29-basics-dom';
 import { startBasicsLayoutWatch, waitBasicsTokens } from './ui29-basics-motion';
 
+/** Reuse the actual palette/mode/fixture routes in allocated probes; never create a second App or seed protocol. */
+export { chooseBasicsCell as chooseBasicsCellForQa, runStep as runBasicsStepForQa };
+
 const hash = z.string().regex(/^[0-9a-f]{64}$/u);
 const sha = z.string().regex(/^[0-9a-f]{40}$/u);
 const selector = z.string().min(1);
