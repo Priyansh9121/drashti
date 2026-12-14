@@ -24,6 +24,7 @@ import { TrashButton } from '../ui/TrashButton';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
 import { LayoutChoice } from './LayoutChoice';
+import { ArrangementChoice } from './ArrangementChoice';
 import { MotionPreview } from './MotionPreview';
 import {
   chooseAppearance,
@@ -33,6 +34,7 @@ import {
   removeAppearance,
   starAppearance,
   useAppearance,
+  useArrangementSelection,
 } from './appearance-store';
 import { motionOff } from '../ui/motion';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
@@ -181,6 +183,7 @@ export function AppearanceDialog() {
 }
 
 function AppearanceSheet({ view }: { view: AppearanceView | null }) {
+  const { arrangement, chooseArrangement } = useArrangementSelection();
   const problem = useAppearance((s) => s.problem);
   const [making, setMaking] = useState<OwnStart | null>(null);
   const [deleting, setDeleting] = useState<OwnAppearance | null>(null);
@@ -281,11 +284,12 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       testId="appearance-dialog"
     >
       <div className="space-y-5">
+        <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
         {/* The short settings first (AP2): they sat under all 84 cards. */}
         <LayoutChoice layout={view?.layout ?? 'saral'} />
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
-        <DialogSectionTitle id="appearance-choose">Choose one</DialogSectionTitle>
+        <DialogSectionTitle id="appearance-choose">Colours</DialogSectionTitle>
         {/* The star beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
           <span className="relative flex min-w-0 flex-1 items-center">
