@@ -6,6 +6,7 @@ import { isDesignMotion } from '../../shared/lower-third-design-motions';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../shared/lower-thirds';
 import { TEMPLATE_DESIGNS_29 } from '../../shared/lower-third-template-data-29';
 import { TEMPLATE_REGISTRATIONS_29 } from '../../shared/lower-third-template-registration-29';
+import reference from '../../shared/__fixtures__/ui29-lower-third-reference.json';
 import { engineForAlpha17Phone, engineForAlpha18Phone } from './phone-lower-third-motion';
 
 /*
@@ -167,13 +168,14 @@ describe('engineForAlpha18Phone', () => {
     }
   });
 
-  it('keeps what those pages know: backgrounds, choreographies, reviewed poses and every other animation', () => {
+  it('keeps what those pages know: backgrounds, choreographies, alpha.28’s two reviewed IDs and every other animation', () => {
     for (const id of [
       ...CHOREOGRAPHY_IDS,
       'design-lift',
       'slide-left-steady',
       'fade-steady',
       'letter-drop',
+      'letter-rise',
     ]) {
       const message = snapshot(layer(id), layer(id));
       const sent = engineForAlpha18Phone(message, message.state);
@@ -181,6 +183,22 @@ describe('engineForAlpha18Phone', () => {
       // The very same lower thirds, up and going (the new handover field is all that is left out).
       expect(sent.state.layers.lowerThird, id).toBe(message.state.layers.lowerThird);
       expect(sent.state.lowerThirdOff, id).toBe(message.state.lowerThirdOff);
+    }
+  });
+
+  it('sends every reviewed animation alpha.28 did not have, in or out, as the whole-box Fade (second review)', () => {
+    const reviewed = reference.items.map((item) => item.id);
+    expect(reviewed).toHaveLength(48);
+    for (const id of reviewed.filter((x) => x !== 'letter-rise' && x !== 'letter-drop')) {
+      const up = { ...layer(id), outAnimation: id };
+      const message = snapshot(up, null);
+      const sent = engineForAlpha18Phone(message, message.state);
+      if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
+      expect(sent.state.layers.lowerThird, id).toEqual({
+        ...up,
+        animation: 'fade-steady',
+        outAnimation: 'fade-steady',
+      });
     }
   });
 
