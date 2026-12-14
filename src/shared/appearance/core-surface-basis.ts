@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { applyStCoreConsumerBindings } from './st-core-consumer-bindings';
 import type { ReferenceArrangementId } from './arrangements';
 import { CORE_COMBINATIONS, combinationManifest, type DraftArrangement } from './combination-manifest';
 import {
@@ -10,6 +11,9 @@ import { OPAQUE_HEX_PATTERN } from './layout-token-generator';
 import snapshot from './core-surface-basis.v1.json';
 import { NIGHT_BAND_STRIPE_TOKENS, WALLPAPER_COLOUR_TOKENS } from './combination-contract';
 import derived from './core-derived-roles.v3.json';
+import { applyCoreConsumerBindings } from './core-consumer-bindings';
+import { applyMopCoreConsumerBindings } from './mop-core-consumer-bindings';
+import rowFills from './core-row-fills.v1.json';
 
 export type CoreCombinationId = (typeof CORE_COMBINATIONS)[number]['id'];
 export interface CoreSurfaceBasis {
@@ -116,6 +120,19 @@ export function coreSurfaceBasis(layout: DraftArrangement, id: CoreCombinationId
       if (value !== undefined) tokens[role] = value;
     }
   }
+  Object.assign(tokens, applyCoreConsumerBindings(layout, id, tokens));
+  Object.assign(tokens, applyMopCoreConsumerBindings(layout, id, tokens));
+  if (layout === 'stage-cues') {
+    const approvedRows: Readonly<Partial<Record<CoreCombinationId, string>>> = rowFills.fills;
+    const fill = approvedRows[id];
+    if (fill !== undefined) {
+      const role = '--zone-middle-live-row';
+      if (Object.hasOwn(tokens, role))
+        throw new Error('A new row fill cannot replace a provided core value.');
+      tokens[role] = opaque.parse(fill);
+    }
+  }
+  Object.assign(tokens, applyStCoreConsumerBindings(layout, id, tokens));
   const manifest = combinationManifest(layout);
   if (Object.keys(tokens).some((role) => !manifest.roles.includes(role)))
     throw new Error('The published basis contains an unsupported role; no alias is substituted.');

@@ -1,4 +1,8 @@
 import type { ReferenceArrangementId } from './arrangements';
+import jklConsumerPolicy from './core-consumer-bindings.v1.json';
+import mopConsumerPolicy from './mop-core-consumer-bindings.v1.json';
+import rowFillPolicy from './core-row-fills.v1.json';
+import stConsumerPolicy from './st-core-consumer-bindings.v1.json';
 import {
   APPROVED_ARRANGEMENT_IDS,
   isApprovedArrangementId,
@@ -32,7 +36,7 @@ import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-gener
 /** All twenty approved grids; unrelated to the preserved type/density Layout setting. */
 export const DRAFT_ARRANGEMENTS = APPROVED_ARRANGEMENT_IDS;
 export type DraftArrangement = ApprovedArrangementId;
-export const COMBINATION_MANIFEST_REVISION = 7;
+export const COMBINATION_MANIFEST_REVISION = 10;
 export const ROLE_INVENTORY_REVISION = 5;
 export const CORE_DISPLAY_GROUP = 'Default';
 
@@ -482,6 +486,12 @@ export function serializeCombinationManifests(): string {
           '14 Dec final: smallest passing derived selected/muted/edge and reserved-red fill corrections; shared palette unchanged',
         daylightTintRuling:
           '14 Dec answer to 12:20: minimal C-only failing core zone-surface tints; other seven arrangements grounds and all bands, identity and tool palette byte-exact',
+        coreConsumerBindingRuling:
+          '14 Dec direct lead: J/K/L and M/O/P same-core existing-ground consumer bindings first; only local minimum tints L White side #313433 and P Ash right #1c2c1f; original donor maps and unrelated completed paints preserved; no rule or role inventory change',
+        coreRowFillRuling:
+          '14 Dec direct lead conditional authority satisfied: five NEW unsupplied O LIVE-row fills needed for the existing actual middle-surface R1 3:1 mark rule; no provided ground, bar divider, label or floor changes',
+        coreStConsumerBindingRuling:
+          '14 Dec direct lead approval: S/T13 same-core ground bindings,7 minimum one-ground tints and2 existing Wallpaper outline shade selections; preserve original donor maps/marks/glyphs and add only3 required omitted T count words from own original glyph anchors; rules/roles unchanged',
         displayGroupRuling: '14 Dec: Default is a display group, never a family or an R8 waiver',
         approvedExpansion: {
           source: 'layouts-2/ARRANGEMENTS-I-P.json',
@@ -529,6 +539,17 @@ export function serializeCombinationManifests(): string {
           valuesStatus: 'published-8.8-plus-authorized-derived-r3-unpromoted',
           derivedRevision: 3,
           richGoldBase: 'dark',
+        },
+        coreConsumerBindings: {
+          revision: 1,
+          jkl: { producerCommit: '387a17a176ffadc45bcc70446e6eb820a13f6893', policy: jklConsumerPolicy },
+          mop: { producerCommit: 'd4e6c2304142451f1c4d48f7ab0a39dfae1be7bd', policy: mopConsumerPolicy },
+        },
+        coreRowFills: { revision: 1, policy: rowFillPolicy },
+        coreStConsumerBindings: {
+          revision: 1,
+          producerCommit: 'a75a9271191c3a04f70c17420893639a65ab1999',
+          policy: stConsumerPolicy,
         },
         familyCountCaseInsensitive: true,
         familyReservedDisplayGroups: [CORE_DISPLAY_GROUP],

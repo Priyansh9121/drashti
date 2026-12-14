@@ -1,3 +1,4 @@
+import { baseline, expected as approvedReference } from './fixtures/core-consumer-corrections.fixture';
 import { describe, expect, it } from 'vitest';
 import previous from './combination-manifest.v3-r5.json';
 import { A_H_ARRANGEMENT_IDS } from './arrangements';
@@ -111,7 +112,7 @@ describe('canonical sixteen-ID manifest from approved I-P physical consumers', (
     expect(Object.keys(data['arrangements'] as object)).toEqual(APPROVED_ARRANGEMENT_IDS);
     expect(data).toMatchObject({
       version: 3,
-      revision: 7,
+      revision: 10,
       metadata: { catalogueVersion: 3, roleInventoryRevision: 5, promotion: previous.metadata.promotion },
     });
   });
@@ -227,7 +228,10 @@ describe('canonical sixteen-ID manifest from approved I-P physical consumers', (
         const expected = coreSurfaceBasis(source, core.id);
         for (const [role, value] of Object.entries(expected.tokens)) {
           if (id === 'stage-cues' && role.startsWith('--wallpaper-')) continue;
-          expect(result.tokens[role], `${id}/${core.id}/${role}`).toBe(value);
+          expect(baseline(id, core.id).tokens[role], `original/${id}/${core.id}/${role}`).toBe(value);
+          expect(result.tokens[role], `${id}/${core.id}/${role}`).toBe(
+            approvedReference(id, core.id).tokens[role],
+          );
         }
         if (id === 'stage-cues')
           for (const [role, value] of Object.entries(coreSurfaceBasis('mirror', core.id).tokens))
