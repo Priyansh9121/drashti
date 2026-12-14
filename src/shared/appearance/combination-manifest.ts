@@ -23,7 +23,7 @@ import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-gener
 /** All eight window grids; unrelated to the preserved type/density Layout setting. */
 export const DRAFT_ARRANGEMENTS = ARRANGEMENT_IDS;
 export type DraftArrangement = ArrangementId;
-export const COMBINATION_MANIFEST_REVISION = 4;
+export const COMBINATION_MANIFEST_REVISION = 5;
 export const ROLE_INVENTORY_REVISION = 3;
 export const CORE_DISPLAY_GROUP = 'Default';
 
@@ -464,7 +464,9 @@ export function serializeCombinationManifests(): string {
         wallpaperGroundRuling:
           '14 Dec 12:09: actual picker grounds; Mirror text/band, own-column muted/band; names/hint/F12 on surface, all words 4.5:1',
         derivedRoleRuling:
-          '14 Dec final: smallest passing changes to failing derived selected/muted/edge roles; shared palette, approved grounds and bands unchanged',
+          '14 Dec final: smallest passing derived selected/muted/edge and reserved-red fill corrections; shared palette unchanged',
+        daylightTintRuling:
+          '14 Dec answer to 12:20: minimal C-only failing core zone-surface tints; other seven arrangements grounds and all bands, identity and tool palette byte-exact',
         displayGroupRuling: '14 Dec: Default is a display group, never a family or an R8 waiver',
         wallpaperBindingCorrections: {
           '--clear-background-edge': WALLPAPER_COLOUR_TOKENS.edge,
@@ -492,8 +494,8 @@ export function serializeCombinationManifests(): string {
           group: CORE_DISPLAY_GROUP,
           entries: CORE_COMBINATIONS,
           firstInOrder: true,
-          valuesStatus: 'published-8.8-plus-authorized-derived-r2-unpromoted',
-          derivedRevision: 2,
+          valuesStatus: 'published-8.8-plus-authorized-derived-r3-unpromoted',
+          derivedRevision: 3,
           richGoldBase: 'dark',
         },
         familyCountCaseInsensitive: true,
