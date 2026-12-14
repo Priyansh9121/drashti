@@ -56,6 +56,8 @@ on:
             bold-transitions,
             lower-thirds,
             lower-thirds-more,
+            lower-thirds-29,
+            lower-thirds-29-more,
             animations,
           ]
         default: none

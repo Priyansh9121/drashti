@@ -28,11 +28,14 @@ import { plural } from '../../shared/text';
  * backgrounds, and the 40 designs (lower-third-designs.ts). lower-thirds-more plays every row added since: the moving
  * backgrounds after those seven, and the templates made since (lower-third-designs-more.ts). Each run's rows stay
  * under five minutes as it plays them (the unit test holds it): a row added later goes to lower-thirds-more, and when
- * that set reaches five minutes, a third set is made (never a shorter hold).
+ * that set reaches five minutes, a third set is made (never a shorter hold). The 200 alpha.29 templates
+ * (lower-third-designs-29.ts, owner ruling 15 Dec 2026) are sets of their own, each its complete design: about six
+ * minutes in all, so half in lower-thirds-29 and half in lower-thirds-29-more.
  */
 
-/** The two scenarios, each with its own rows. */
-export type LowerThirdsSet = 'lower-thirds' | 'lower-thirds-more';
+/** The four scenarios, each with its own rows. */
+export type LowerThirdsSet =
+  'lower-thirds' | 'lower-thirds-more' | 'lower-thirds-29' | 'lower-thirds-29-more';
 
 /** One row of OFFERED, as the lower third the scenario plays for it. */
 interface Played {
@@ -71,12 +74,14 @@ async function everyRow(): Promise<Played[]> {
     { LOWER_THIRD_DESIGNS },
     more,
     alpha28,
+    alpha29,
   ] = await Promise.all([
     import('../../shared/lower-third-studio'),
     import('../../shared/lower-third-templates'),
     import('../../shared/lower-third-designs'),
     import('../../shared/lower-third-designs-more'),
     import('../../shared/lower-third-designs-28'),
+    import('../../shared/lower-third-designs-29'),
   ]);
   const made = (
     row: string,
@@ -145,6 +150,10 @@ async function everyRow(): Promise<Played[]> {
     // alpha.28's templates (their choreographies' own in, idle and out). A Max one plays its Blender light where the
     // computer has a graphics chip, and its Pro version where it has none (render/max-light-allowed.ts).
     ...alpha28.ALPHA28_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
+    // alpha.29's 200 templates in sets of their own: the first half in lower-thirds-29, the rest after.
+    ...alpha29.NEW_LOWER_THIRD_TEMPLATES_29.flatMap((d, i, all) =>
+      template(d.id, i < Math.ceil(all.length / 2) ? 'lower-thirds-29' : 'lower-thirds-29-more'),
+    ),
   ];
 }
 
