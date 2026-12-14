@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
 import { ToolIdentityIcon } from '../ui/Identity';
+import { GOLD_BAR } from '../ui/signature';
 import { toolIdentityStyle } from '../ui/identity-colours';
 import { Tooltip } from '../ui/Tooltip';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
@@ -167,7 +168,7 @@ export function ToolRail({
                     data-tool-open-bar=""
                     // In from each side by the button's own corner (ui29 audit TL4), so its ends clear the curve in every
                     // look and Layout (Parijat's and Ek's rounder corners), never 4 px into a 6–12 px corner.
-                    className="pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full bg-(--identity-live) forced-colors:bg-[Highlight]"
+                    className={`pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
                   />
                 )}
               </Button>
