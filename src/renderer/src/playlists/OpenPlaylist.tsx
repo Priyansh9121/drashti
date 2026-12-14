@@ -65,6 +65,8 @@ import {
 } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { Field, Select } from '../ui/Field';
+import { PlaylistIdentityDot } from '../ui/Identity';
+import { playlistIdentity } from '../ui/identity-colours';
 import { fileMenuProps } from '../files/FileMenu';
 import { playlistRow, slideOutEntry, slideRowTarget } from '../files/targets';
 import { setJumpRows } from '../operator/jump';
@@ -317,6 +319,7 @@ export function ItemBody({
   const name = item.kind === 'presentation' ? (item.presentationName ?? item.label) : item.label;
   const size = sizeWord(item);
   const problem = item.kind === 'media' ? mediaProblem(item, conversion) : null;
+  const identity = playlistIdentity(item);
   const Chevron = fold ? ChevronRight : ChevronDown;
   return (
     <span className="flex items-center gap-2.5" data-item-body>
@@ -329,6 +332,7 @@ export function ItemBody({
         </span>
       )}
       <ItemPicture item={item} />
+      {identity !== null && <PlaylistIdentityDot id={identity} />}
       <span className="min-w-0 flex-1">
         <span
           data-label

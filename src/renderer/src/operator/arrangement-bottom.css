@@ -1,0 +1,130 @@
+/* The grid owns column widths. Existing state rooms keep their boxes when a layer changes. */
+:root [data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true'] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  padding: 4px 6px;
+  gap: 4px;
+  border-top-width: 2px;
+}
+
+[data-arrangement-bottom='true'] > [data-bar-room='clear-all'] {
+  flex: 0 0 calc(var(--arrangement-first-column) - 12px);
+  min-width: 0;
+}
+
+[data-arrangement-bottom='true'] > [role='group'] {
+  flex: none;
+  gap: 4px;
+}
+
+[data-arrangement-bottom='true'] button,
+[data-arrangement-bottom='true'] [data-bar-room] > [aria-hidden='true'],
+[data-arrangement-bottom='true'] [data-clear-room] > [aria-hidden='true'] {
+  font-size: 12px;
+  line-height: 16px;
+  gap: 3px;
+}
+
+[data-arrangement-bottom='true'] [data-clear-room] > :is(button, span) {
+  padding-inline: 8px;
+}
+
+/* The inherited dot is the layer mark in the compact strip; its complete word stays visible. */
+[data-arrangement-bottom='true'] [data-clear-room] svg {
+  display: none;
+}
+
+[data-arrangement-bottom='true'] [data-clear-room] > button[data-lit] > span[aria-hidden='true']:last-child {
+  top: 2px;
+  right: 2px;
+  width: 4px;
+  height: 4px;
+}
+
+/* Help still reveals the real key in the same fixed room, and never changes the button's box. */
+:root[data-keys-hidden] [data-arrangement-bottom='true'] [data-clear-room] > button[data-lit] {
+  padding-inline: 8px;
+}
+
+[data-arrangement-bottom='true'] kbd {
+  min-width: 16px;
+  padding-inline: 1px;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+[data-arrangement-bottom='true'] [data-bar-divider] {
+  margin-inline: 2px;
+}
+
+[data-arrangement-bottom='true'] [data-testid='bar-lower-thirds'] {
+  padding-inline: 8px;
+}
+
+[data-arrangement-bottom='true'] [data-bar-help] {
+  flex: none;
+}
+
+@media not (forced-colors: active) {
+  :root [data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true'] {
+    background: var(--zone-bar-surface);
+    color: var(--zone-bar-text);
+    border-color: var(--zone-bar-line);
+  }
+
+  [data-arrangement-bottom='true'] [data-clear-room] > button,
+  [data-arrangement-bottom='true'] [data-testid='bar-lower-thirds'] {
+    background: transparent;
+    color: var(--zone-bar-text);
+  }
+
+  [data-arrangement-bottom='true'] [data-clear-room] > button[data-dimmed] {
+    color: var(--zone-bar-muted);
+  }
+
+  [data-arrangement-bottom='true'] [data-bar-room='clear-all'] > button:not([data-variant='warning']) {
+    border: 2px solid var(--zone-bar-text);
+    background: transparent;
+    color: var(--zone-bar-text);
+    font-weight: 700;
+  }
+
+  [data-arrangement-bottom='true'] [data-bar-room='clear-all'] > button[data-dimmed] {
+    color: var(--zone-bar-muted);
+  }
+
+  [data-arrangement-bottom='true']
+    [data-clear-room]
+    > button[data-lit]
+    > span[aria-hidden='true']:last-child {
+    background: var(--zone-right-live-edge);
+  }
+
+  [data-arrangement-bottom='true'] [data-bar-divider] {
+    background: var(--zone-bar-edge);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='blackout-button'] {
+    border-color: var(--zone-bar-edge);
+    background: var(--zone-bar-blackout);
+    color: var(--zone-bar-on-blackout);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] {
+    border-color: var(--zone-right-live-edge);
+    background: var(--zone-right-live-label);
+    color: var(--zone-right-on-live-label);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='help-toggle'] {
+    color: var(--zone-bar-text);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='help-toggle'][aria-pressed='true'] {
+    border-color: var(--zone-bar-edge);
+    background: var(--zone-bar-band);
+    color: var(--zone-bar-on-band);
+  }
+}
