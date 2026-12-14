@@ -94,6 +94,23 @@ describe('Sounddesk body', () => {
     expect(html).toContain('Sound output');
   });
 
+  it('places the Sound output control after the playlist at the heading right end', () => {
+    const html = renderToStaticMarkup(
+      createElement(SoundDesk, {
+        ...props,
+        soundOutput: createElement(
+          'button',
+          { type: 'button', 'data-testid': 'placeholder-sound-output' },
+          'Sound output',
+        ),
+      }),
+    );
+    const playlistAt = html.indexOf('class="sound-desk__playlist"');
+    const outputAt = html.indexOf('data-testid="placeholder-sound-output"');
+    expect(playlistAt).toBeGreaterThan(-1);
+    expect(outputAt).toBeGreaterThan(playlistAt);
+  });
+
   it('retains the current-track and Paused announcements while its meter stays quiet', () => {
     if (!props.track) throw new Error('The fixture requires a track');
     const html = renderToStaticMarkup(

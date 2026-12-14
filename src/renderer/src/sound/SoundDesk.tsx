@@ -47,11 +47,15 @@ export function SoundDesk({
       <div className="sound-desk__band">
         <span className="sound-desk__heading">
           <strong>Sound</strong>
-          {soundOutput}
         </span>
         <span className="sound-desk__playlist" title={playlistName ?? undefined}>
           {playlistName}
         </span>
+        {soundOutput !== undefined && soundOutput !== null && (
+          <span className="sound-desk__output" data-testid="sound-desk-output">
+            {soundOutput}
+          </span>
+        )}
       </div>
       <div className="sound-desk__playing">
         <button

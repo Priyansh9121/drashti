@@ -30,8 +30,19 @@
   gap: 4px;
 }
 
-.sound-desk__heading [data-bar-answer='quiet'] {
+.sound-desk__output {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.sound-desk__output [data-bar-answer='quiet'] {
   color: var(--zone-desk-on-band);
+}
+
+.sound-desk__playlist {
+  flex: 1;
+  text-align: right;
 }
 
 .sound-desk__playlist,
