@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
-import {
-  OFFLINE_SHORT_ROOM,
-  OFFLINE_SHORT_TEXT,
-  offlineLine,
-  offlineShortLeft,
-} from '../../../shared/access';
+import { OFFLINE_SHORT_TEXT, offlineLine, offlineShortLeft } from '../../../shared/access';
 import { cx } from '../ui/cx';
 import { AlertTriangle } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
 import { useAccess } from './access-store';
 
 /*
@@ -17,8 +12,8 @@ import { useAccess } from './access-store';
  * has been no answer for about 2 minutes, three checks in a row (service.ts), so a check now and then that misses on a
  * working network says nothing.
  *
- * One line in the status bar, in Pro and Simple Mode alike, in place of the version (alpha.24, the owner's
- * QA24-ACCESS-STRIP A, 27 Nov 2026; Session 55 had kept a 24 px strip for it under the top bar, in every look): the
+ * One line in the top bar's states since alpha.28.1 (the status bar went); in the status bar until then, in place of the
+ * version (alpha.24, the owner's QA24-ACCESS-STRIP A, 27 Nov 2026; Session 55 had kept a 24 px strip for it under the top bar, in every look): the
  * version keeps its room, unseen, and the line takes that room and no more, so nothing in the window or the status bar
  * moves when the line comes or goes, and it is never over a control. That room holds only a few words, so the eye gets
  * the short form, whole (OFFLINE_SHORT_TEXT, lead 2's decision inside the owner's A), with the time left after it
@@ -29,7 +24,7 @@ import { useAccess } from './access-store';
  * window's own monotonic clock. It is read out politely (its place is a status region, there always).
  */
 
-/** The line's look: the status bar's warning (as Sound output not connected's), its words on one line. */
+/** The line's look: a warning chip (as Sound output not connected's), its words on one line. */
 const LOOK = 'flex h-5 items-center gap-1 rounded-sm px-1 whitespace-nowrap';
 
 /**
@@ -49,31 +44,22 @@ function ShortWords({ left, shown }: { left: string; shown: boolean }) {
   );
 }
 
-export function AccessOfflineNotice({ children }: { children: ReactNode }) {
+/**
+ * In the top bar's states, beside the network's chip (alpha.28.1, the owner's "also remove this line from bottom": the
+ * status bar went), in Pro and Simple Mode alike: drawn only while the list does not answer, its short words and the
+ * time left in sight, its whole line read out. Its place is a status region, there always, so it is read out politely.
+ */
+export function AccessOfflineNotice() {
   const view = useAccess((s) => s.view);
   const left = view?.phase === 'warning' ? view.stopsInMs : null;
   return (
-    // The version's place: as tall as the bar, so the line has the bar's height; as wide as the version, and never
-    // narrower than the line's short words with the widest time left (their unseen copies below), always, so nothing
-    // moves when the line comes, nor as its count runs down. The version fills the place, its words at its end.
-    <div className="relative grid items-center self-stretch">
-      <div className={cx('col-start-1 row-start-1 flex items-center *:flex-1', left !== null && 'invisible')}>
-        {children}
-      </div>
-      {OFFLINE_SHORT_ROOM.map((widest) => (
-        <span key={widest} aria-hidden="true" className={cx(LOOK, 'invisible col-start-1 row-start-1')}>
-          <AlertTriangle size={13} className="shrink-0" />
-          <ShortWords left={widest} shown={false} />
-        </span>
-      ))}
-      <div
-        role="status"
-        className="pointer-events-none absolute inset-0 flex items-center overflow-hidden"
-        data-testid="access-offline-notices"
-      >
-        {/* A new count at each change the main process sends (a sleep, say), from what it says is left. */}
-        {left !== null && <OfflineLine key={left} stopsInMs={left} />}
-      </div>
+    <div
+      role="status"
+      className="flex shrink-0 items-center empty:hidden"
+      data-testid="access-offline-notices"
+    >
+      {/* A new count at each change the main process sends (a sleep, say), from what it says is left. */}
+      {left !== null && <OfflineLine key={left} stopsInMs={left} />}
     </div>
   );
 }
@@ -92,20 +78,19 @@ function OfflineLine({ stopsInMs }: { stopsInMs: number }) {
   const ms = Math.max(0, from.left - (now - from.at));
   const words = offlineLine(ms);
   return (
-    <p
-      // The whole line where the mouse rests on it; only its tooltip takes the mouse, nothing else here.
-      title={words}
-      className={cx(LOOK, 'pointer-events-auto w-full bg-warning-bg text-warning-fg')}
-      data-testid="access-offline-notice"
-    >
-      <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
-      {/* In sight, the short form and the time left; read out, the whole line. */}
-      <span aria-hidden="true" className="flex min-w-0">
-        <ShortWords left={offlineShortLeft(ms)} shown />
-      </span>
-      <span className="sr-only" data-testid="access-offline-words">
-        {words}
-      </span>
-    </p>
+    // The whole line where the mouse rests on it, in the window's own tooltip (alpha.28.1: in the top bar's states,
+    // which have no system tooltip, audit topbar S3); the system's (title) until then.
+    <Tooltip content={words} describes={false} side="bottom">
+      <p className={cx(LOOK, 'bg-warning-bg text-warning-fg')} data-testid="access-offline-notice">
+        <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
+        {/* In sight, the short form and the time left; read out, the whole line. */}
+        <span aria-hidden="true" className="flex min-w-0">
+          <ShortWords left={offlineShortLeft(ms)} shown />
+        </span>
+        <span className="sr-only" data-testid="access-offline-words">
+          {words}
+        </span>
+      </p>
+    </Tooltip>
   );
 }

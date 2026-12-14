@@ -25,7 +25,7 @@ import { sizeOperatorWindow } from './window-size';
  *   border under the picture painting nothing (GA28b, warm-up.spec :491), the corners in its colour;
  * - Next's flame along its foot, in its colour inside Next or under it, only while there is a next slide;
  * - Up next's dot, 6 px, in next's colour;
- * - the brand's gold on the status bar's top edge.
+ * - (the brand's gold on the status bar's top edge until alpha.28.1, when the bar went).
  *
  * LIVE's height and Next's width against Back's stay a28-ui-live-nextback.spec.ts's and a28-ui-live-size.spec.ts's:
  * none of these takes room. Placeholder content only.
@@ -47,15 +47,6 @@ const said = (hex: string) => {
   const alpha = Math.round((parseInt(hex.slice(7, 9), 16) / 255) * 100) / 100;
   return `rgba(${r ?? ''}, ${g ?? ''}, ${b ?? ''}, ${String(alpha)})`;
 };
-
-/** Chromium's rgba() alpha to the hundredth, as said() writes it. */
-const hundredths = (colour: string) =>
-  colour.replace(
-    /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/u,
-    (_m, r: string, g: string, b: string, a: string) => {
-      return `rgba(${r}, ${g}, ${b}, ${String(Math.round(Number(a) * 100) / 100)})`;
-    },
-  );
 
 const goLive = (win: Page, slideIndex: number | 'last') =>
   win.evaluate(async (at) => {
@@ -173,15 +164,8 @@ const nextMarks = (win: Page) =>
     };
   });
 
-const statusEdge = (win: Page) =>
-  win.locator('footer[aria-label="Status"]').evaluate((el) => {
-    const style = getComputedStyle(el);
-    return { width: style.borderTopWidth, colour: style.borderTopColor };
-  });
-
 async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
   const flame = nextFlame(a);
-  const gold = brandGold(a);
   for (const size of SIZES) {
     const where = `${a.name}, ${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
@@ -252,15 +236,14 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
       })
       .toBeNull();
     expect((await nextMarks(win))?.under, `${where}: nothing next, no flame`).toBeNull();
-    // The status bar's top edge: a gold hairline (or the look's own line where no gold holds).
-    const edge = await statusEdge(win);
-    expect(edge.width, `${where}: the status bar's top edge`).toBe('1px');
-    expect(hundredths(edge.colour), `${where}: the status bar's top edge in gold`).toBe(said(gold.line));
+    // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"), so no gold top edge of its own:
+    // the strip of show controls under it keeps its Layout's line (look-depth.spec.ts).
+    await expect(win.locator('footer[aria-label="Status"]'), `${where}: no status bar`).toHaveCount(0);
   }
 }
 
 for (const a of [WHITE, BLACK]) {
-  test(`${a.name}: LIVE's viewfinder corners outside its frame, Next's flame, Up next's dot and the gold hairline at four sizes`, async () => {
+  test(`${a.name}: LIVE's viewfinder corners outside its frame, Next's flame and Up next's dot at four sizes, and no status bar`, async () => {
     test.setTimeout(120_000);
     const { app } = await launchApp();
     try {

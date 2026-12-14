@@ -209,17 +209,20 @@ test('Pro Mode: the keyboard goes through the window as it is laid out, its focu
   ).toEqual([]);
   const order = regionOrder(stops);
   console.log(`Tab order by region: ${order.join(' > ')}`);
-  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls', 'Status'];
+  // No Status region since alpha.28.1 (the owner: "also remove this line from bottom"): Show controls is the last.
+  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls'];
   expect(order.filter((r) => expected.includes(r))).toEqual(expected);
-  // The status bar's Help switch (alpha.24) is a stop there, Help off or on.
+  // The Help switch (alpha.24) is a stop, Help off or on: in the show controls' strip since alpha.28.1 (the status
+  // bar's until then).
   expect(
     stops.filter((s) => s.testid === 'help-toggle').map((s) => s.region),
-    'Help, a stop in the status bar',
-  ).toEqual(['Status']);
+    'Help, a stop in the show controls',
+  ).toEqual(['Show controls']);
+  expect(order, 'no Status region').not.toContain('Status');
   await app.close();
 });
 
-test('Pro Mode with Help on: every ? is a stop, its focus seen, in sight and in its landmark, the regions in order, and Help a stop in the status bar', async () => {
+test('Pro Mode with Help on: every ? is a stop, its focus seen, in sight and in its landmark, the regions in order, and Help a stop in the show controls (the status bar until alpha.28.1)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
@@ -251,12 +254,14 @@ test('Pro Mode with Help on: every ? is a stop, its focus seen, in sight and in 
   );
   const order = regionOrder(stops);
   console.log(`Tab order by region, Help on: ${order.join(' > ')}`);
-  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls', 'Status'];
+  // No Status region since alpha.28.1 (the owner: "also remove this line from bottom"): Show controls is the last.
+  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls'];
   expect(order.filter((r) => expected.includes(r))).toEqual(expected);
   expect(
     stops.filter((s) => s.testid === 'help-toggle').map((s) => s.region),
-    'Help, a stop in the status bar',
-  ).toEqual(['Status']);
+    'Help, a stop in the show controls',
+  ).toEqual(['Show controls']);
+  expect(order, 'no Status region').not.toContain('Status');
   await app.close();
 });
 

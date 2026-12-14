@@ -2,7 +2,6 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { BLACK, WHITE } from '../../src/shared/appearance/appearances';
-import { brandGold } from '../../src/shared/appearance/brand';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -25,14 +24,6 @@ import { saralSide } from './saral-sides';
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 const CLEAR = 'rgba(0, 0, 0, 0)';
-/** The status bar's top edge since alpha.28: the brand's gold hairline (brand.ts, at 50%), else the look's own line. */
-const goldLine = (a: Appearance) => {
-  const line = brandGold(a).line;
-  if (line.length === 7) return rgb(line);
-  const alpha = Math.round((parseInt(line.slice(7, 9), 16) / 255) * 100) / 100;
-  return `${rgb(line.slice(0, 7)).replace('rgb(', 'rgba(').replace(')', '')}, ${String(alpha)})`;
-};
-
 /**
  * The header's bottom edge and the layer bar's top edge in Saral, the default Layout, since the alpha.28 UI pass: its
  * warm lit line (--d-lit, P1's operator/layout-topbar.css), not the look's own line. Read on the joined head (b3-next),
@@ -219,7 +210,8 @@ const depthOf = (a: Appearance, ground: string, sides: { left: string; right: st
     ground,
     header: [rgb(a.decoration.header), saralLit(a)],
     bar: [rgb(a.zones.bar.panel), saralLit(a)],
-    footer: [ground, goldLine(a)],
+    // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"); its gold top edge went with it.
+    footer: null,
     left: panel(sides.left),
     middle: panel(rgb(a.zones.middle.panel)),
     right: panel(sides.right),

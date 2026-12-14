@@ -26,6 +26,7 @@ import {
   Type,
   Wallpaper,
 } from '../ui/icons';
+import { HelpSwitch } from '../help/HelpSwitch';
 import { Kbd } from '../ui/Kbd';
 import { Tooltip } from '../ui/Tooltip';
 import { clearIdentityProps } from '../ui/identity-colours';
@@ -579,8 +580,13 @@ export function LayerBar({
             <LowerThirdsOpener />
           </>
         )}
-        {/* The ? and the two covers at the far end. */}
-        <span className="ml-auto flex">{help.button}</span>
+        {/* The ?, Help and the two covers at the far end. Help in the status bar until alpha.28.1 (the owner: "also remove
+            this line from bottom"); here since, in Pro and Simple Mode alike, as the top bar has no room for it at
+            1024 px (top-bar.test.ts). After the ?, so the ? coming with Help moves nothing (status-bar-still.spec.ts). */}
+        <span className="ml-auto flex items-center gap-1">
+          {help.button}
+          <HelpSwitch platform={platform} className="h-8" />
+        </span>
         <CoverButton
           on={wallpaper}
           words="Wallpaper"

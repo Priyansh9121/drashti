@@ -25,7 +25,7 @@ const sources = import.meta.glob<string>(
   [
     '../operator/LivePreview.tsx',
     '../operator/NextBack.tsx',
-    '../operator/StatusBar.tsx',
+    '../operator/LayerBar.tsx',
     '../operator/ToolRail.tsx',
     '../playlists/OpenPlaylist.tsx',
     '../playlists/PlaylistPanel.tsx',
@@ -126,7 +126,7 @@ describe('the brand’s gold (alpha.28, Signature 3)', () => {
     expect(GOLD_LINE_BORDER).toBe('border-(--brand-gold-line)');
   });
 
-  it('are drawn on the chosen playlist, the open tool, the chosen wallpaper, the groups and the status bar', () => {
+  it('are drawn on the chosen playlist, the open tool, the chosen wallpaper and the groups (the status bar’s top edge too, until the bar went in alpha.28.1)', () => {
     expect(source('playlists/PlaylistPanel.tsx')).toContain('selectedNodeId === node.id && GOLD_TICK,');
     const rail = source('operator/ToolRail.tsx');
     expect(rail).toContain('${GOLD_BAR}');
@@ -138,8 +138,10 @@ describe('the brand’s gold (alpha.28, Signature 3)', () => {
     expect(source('playlists/OpenPlaylist.tsx')).toContain(
       `<span aria-hidden="true" data-group-line="" className={cx('h-px min-w-4 flex-1', GOLD_LINE_BG)} />`,
     );
-    const bar = source('operator/StatusBar.tsx');
-    expect(bar).toContain('GOLD_LINE_BORDER,');
-    expect(bar).not.toContain('border-t border-line bg-ink');
+    // The strip of show controls, the window's last row since the status bar went (alpha.28.1), keeps its Layout's own
+    // top edge (operator/layout-topbar.css, the alpha.28 UI pass's P1), not the bar's gold.
+    const bar = source('operator/LayerBar.tsx');
+    expect(bar).toContain('border-t border-line bg-panel');
+    expect(bar).not.toContain('GOLD_LINE');
   });
 });
