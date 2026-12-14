@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "source": {
+    "approval": "Direct Claude-lead user ruling: J/K/L existing same-core ground binding first, smallest arrangement-local tint only where no binding can pass; all other identity values and floors exact.",
+    "baselineSourceCommit": "1f6e708b2befffe13fb04ebbc0a20b28db29f480",
+    "baselineManifestSha256": "fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc",
+    "applicationOrder": "After the existing canonical derived and Wallpaper overrides; resolve all donors from the pre-binding core token map. No chaining or other-arrangement catalogue fallback."
+  },
+  "bindings": {
+    "reading-desk": {
+      "black": {
+        "--zone-desk-surface": "--zone-left-surface"
+      },
+      "plum": {
+        "--zone-desk-surface": "--zone-left-surface"
+      },
+      "rich-gold": {
+        "--zone-desk-surface": "--zone-left-surface"
+      }
+    },
+    "media-workbench": {
+      "black": {
+        "--zone-middle-surface": "--zone-right-surface"
+      },
+      "plum": {
+        "--zone-middle-surface": "--zone-right-surface"
+      },
+      "rich-gold": {
+        "--zone-middle-surface": "--zone-middle-card"
+      }
+    },
+    "laptop-deck": {
+      "black": {
+        "--zone-side-surface": "--zone-left-surface"
+      },
+      "graphite": {
+        "--zone-side-surface": "--zone-left-surface"
+      },
+      "teal": {
+        "--zone-right-surface": "--zone-middle-card"
+      },
+      "rich-gold": {
+        "--zone-right-surface": "--zone-middle-card"
+      }
+    }
+  },
+  "tintOverrides": {
+    "laptop-deck": {
+      "white": {
+        "--zone-side-surface": "#313433"
+      }
+    }
+  },
+  "preserveDerivedBindings": {
+    "laptop-deck": {
+      "rich-gold": {
+        "--zone-right-line": "--zone-right-surface"
+      },
+      "white": {
+        "--zone-side-line": "--zone-side-surface"
+      },
+      "teal": {
+        "--zone-right-line": "--zone-right-surface"
+      },
+      "black": {
+        "--zone-side-line": "--zone-side-surface"
+      },
+      "graphite": {
+        "--zone-side-line": "--zone-side-surface"
+      }
+    },
+    "media-workbench": {
+      "rich-gold": {
+        "--zone-middle-line": "--zone-middle-surface"
+      },
+      "plum": {
+        "--zone-middle-line": "--zone-middle-surface"
+      },
+      "black": {
+        "--zone-middle-line": "--zone-middle-surface"
+      }
+    },
+    "reading-desk": {
+      "rich-gold": {
+        "--zone-desk-line": "--zone-desk-surface"
+      },
+      "plum": {
+        "--zone-desk-line": "--zone-desk-surface"
+      },
+      "black": {
+        "--zone-desk-line": "--zone-desk-surface"
+      }
+    }
+  }
+}
