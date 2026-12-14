@@ -34,8 +34,11 @@ const layer = (page: Page) => page.locator('[data-layer="slide"]').first();
 
 async function programPage(app: ElectronApplication, win: Page): Promise<Page> {
   await win.getByTestId('open-stream').click();
+  await win.getByTestId('stream-layout-slides').click();
   const program = await windowShowing(app, (page) => page.url().includes('stream.html'), 'program');
   await expect(program.getByTestId('program-root')).toBeVisible();
+  await expect(program.getByTestId('program-root')).toHaveAttribute('data-layout', 'slides');
+  await expect(program.getByTestId('program-picture')).toHaveAttribute('data-kind', 'scene');
   await expect(program.getByTestId('program-root')).toHaveAttribute(
     'data-warm-up',
     /^(done|skipped|not-needed)$/u,
