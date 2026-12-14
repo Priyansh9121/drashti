@@ -28,7 +28,7 @@ const ELECTRON_DIGESTS: Readonly<Record<string, string>> = {
   'letter-drop': '65e3402b850b67844bc5fe1d01394864051424d25b7cf7ae0722db10ba6589a7',
 };
 const expectedDigest = (id: string, approved: string): string =>
-  (process.versions['electron'] === undefined ? undefined : ELECTRON_DIGESTS[id]) ?? approved;
+  ('electron' in process.versions ? ELECTRON_DIGESTS[id] : undefined) ?? approved;
 
 describe('the48 reviewed lower-third animations', () => {
   it.each(reference.items)(
