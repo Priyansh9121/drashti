@@ -27,13 +27,9 @@ export interface SoundDeskModel {
   muted: boolean;
 }
 
-/** Body-only integration API. The shell owns placement; the connected adapter owns existing commands. */
-export interface SoundDeskProps extends SoundDeskModel {
-  /** Existing sound-output/status control from the status-bar checkpoint. */
-  soundOutput?: ReactNode;
-  disabled?: boolean;
-  onTogglePlayback: () => void;
-  onSeek: (ms: number) => void;
-  onVolumeChange: (level: number) => void;
-  onStop: () => void;
+/** Layout-only integration: pass the canonical alpha.28 audio row, never a replacement transport. */
+export interface SoundDeskProps {
+  playback: ReactNode;
+  /** Existing Screens opener; null preserves the original mode restriction. */
+  onOpenSound: (() => void) | null;
 }

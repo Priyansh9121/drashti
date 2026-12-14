@@ -46,7 +46,14 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
   if (!result.ok) useNotice.setState({ text: result.message });
 }
 
-export function SoundLevels({ onOpenSound = null }: { onOpenSound?: (() => void) | null }) {
+export function SoundLevels({
+  onOpenSound = null,
+  showOutput = true,
+}: {
+  onOpenSound?: (() => void) | null;
+  /** The arranged desk relocates the same native SoundStatus once, at the music row's right end. */
+  showOutput?: boolean;
+}) {
   const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
   // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
   // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
@@ -72,7 +79,7 @@ export function SoundLevels({ onOpenSound = null }: { onOpenSound?: (() => void)
           // apart; Video 96), 31 : 24, 8 px between: both fit beside Simple Mode's Record in the LIVE column at its least
           // (232 px for the two, operator-fit).
           lead={
-            kind === 'audio' ? (
+            !showOutput ? null : kind === 'audio' ? (
               <SoundStatus onOpen={onOpenSound} />
             ) : (
               <span aria-hidden="true" className="h-6 w-6 shrink-0 [@media(max-height:699px)]:hidden" />
@@ -84,27 +91,8 @@ export function SoundLevels({ onOpenSound = null }: { onOpenSound?: (() => void)
   );
 }
 
-/** Arranged Audio tool: the desk has the Audio slider; Video and both mutes remain here. */
-export function AudioToolLevels() {
-  const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
-  const name = useId();
-  return (
-    <div
-      role="group"
-      aria-label="Audio settings"
-      className="space-y-1.5 px-3 py-2"
-      data-testid="audio-tool-levels"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span id={name} className="text-sm font-medium text-fg">
-          Audio
-        </span>
-        <MuteSwitch kind="audio" muted={levels.audio.muted} nameId={name} />
-      </div>
-      <LevelLine kind="video" level={levels.video} lead={null} />
-    </div>
-  );
-}
+/** Compatibility export: both unchanged alpha.28 controls; arranged desks mount SoundLevels directly. */
+export const AudioToolLevels = SoundLevels;
 
 /** One level: its name, its slider and its percent, and its switch. */
 function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; lead: ReactNode }) {
@@ -264,7 +252,7 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
         onClick={onOpen ?? undefined}
         disabled={!onOpen}
         aria-label={words}
-        aria-description={`${levels}${choose}`}
+        aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
         data-bar-answer={missing ? 'warning' : 'quiet'}
         className={cx(
           'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm',
