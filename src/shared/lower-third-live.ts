@@ -11,6 +11,7 @@ import type { LowerThirdTier } from './lower-third-choreographies';
 import type { Movement } from './looks';
 import { animationById } from './lower-third-animations';
 import type { LowerThirdInput } from './lower-thirds';
+import { lowerThirdFadeEase } from './lower-third-29-frame';
 
 /** Output-only policy. Canonical classification of saved records belongs to the catalogue owner. */
 export interface LowerThirdLiveOptions {
@@ -106,8 +107,8 @@ export function lowerThirdLiveFrame(
             ? 0
             : 1
           : phase === 'in'
-            ? smooth(t / length)
-            : 1 - smooth(t / length);
+            ? lowerThirdFadeEase(t / length)
+            : 1 - lowerThirdFadeEase(t / length);
     const frame = { ...withoutAnimatedOrnaments(settled), box: { ...REST, opacity: alpha } };
     if (phase !== 'still' || still)
       return { frame, ornament: null, needsFrame: !options.reduced && phase !== 'still' && t < length };
@@ -199,6 +200,37 @@ export function lowerThirdTakeoverLength(options: LowerThirdLiveOptions): number
   return options.reduced || options.tier === 'standard' ? 0 : options.movement === 'calm' ? 250 : 600;
 }
 
+export interface LowerThirdLocalBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+/** Untransformed canvas coordinates keep the morph correct under a scaled, rotated or mirrored output. */
+export function lowerThirdTakeoverGeometry(
+  from: LowerThirdLocalBox,
+  to: LowerThirdLocalBox,
+  fromGlide = 0,
+  toGlide = 0,
+) {
+  if (
+    ![from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height, fromGlide, toGlide].every(
+      Number.isFinite,
+    ) ||
+    from.width <= 0 ||
+    from.height <= 0 ||
+    to.width <= 0 ||
+    to.height <= 0
+  )
+    return null;
+  return {
+    x: from.x - to.x,
+    y: from.y - to.y + fromGlide - toGlide,
+    scaleX: from.width / to.width,
+    scaleY: from.height / to.height,
+  };
+}
+
 /** One replacement, sought from engine time: plate, ornament, then stationary words. No empty out/in interval. */
 export function lowerThirdTakeoverFrame(t: number, options: LowerThirdLiveOptions): LowerThirdTakeoverFrame {
   const length = lowerThirdTakeoverLength(options);
@@ -207,5 +239,9 @@ export function lowerThirdTakeoverFrame(t: number, options: LowerThirdLiveOption
     options.movement === 'calm'
       ? { plate: smooth(p), ornament: smooth(p), words: smooth(p) }
       : { plate: segment(p, 0, 0.5), ornament: segment(p, 0.2, 0.72), words: segment(p, 0.45, 1) };
-  return { from: { plate: 1 - to.plate, ornament: 1 - to.ornament, words: 1 - to.words }, to, done: p >= 1 };
+  return {
+    from: { plate: Math.max(1 - to.plate, 1 - to.words), ornament: 1 - to.ornament, words: 1 - to.words },
+    to,
+    done: p >= 1,
+  };
 }

@@ -48,7 +48,7 @@ export function reviewedLength(item: ReviewedLowerThird, phase: 'in' | 'out', mo
 }
 
 // The original alpha28 --ease-out; no clock, factory, timeline or scheduler is created by a frame.
-const easeOut = (x: number) => {
+export const lowerThirdFadeEase = (x: number) => {
   if (x <= 0 || x >= 1) return clamp(x);
   const X = (t: number) => ((0.73 * t - 0.42) * t + 0.69) * t;
   const dX = (t: number) => (2.19 * t - 0.84) * t + 0.69;
@@ -83,8 +83,8 @@ export function reviewedFrame(
     ? phase === 'still'
       ? 1
       : phase === 'in'
-        ? easeOut(elapsed)
-        : 1 - easeOut(elapsed)
+        ? lowerThirdFadeEase(elapsed)
+        : 1 - lowerThirdFadeEase(elapsed)
     : phase !== 'still' && (phase === 'in' ? elapsed === 0 : elapsed === 1)
       ? 0
       : 1;

@@ -9,6 +9,7 @@ import {
 
 export interface ReviewedOrnamentHost {
   draw(frame: { p: number; turn?: number } | undefined): boolean;
+  resize(size: Size): void;
   dispose(): void;
 }
 type BackendFactory = (canvas: HTMLCanvasElement) => OutputEffectBackend;
@@ -27,11 +28,15 @@ export function createReviewedOrnamentHost(
     !options.active ||
     !options.visible ||
     !options.gpu ||
-    (options.scope === 'preview' && options.reducedPreview)
+    (options.scope === 'preview' && options.reducedPreview) ||
+    ![options.size.width, options.size.height].every((n) => Number.isFinite(n) && n > 0)
   )
     return null;
   let closed = false;
+  const isClosed = () => closed;
   let session: OutputEffectSession | null = null;
+  let backend: OutputEffectBackend | null = null;
+  let size = { ...options.size };
   let last: { p: number; turn?: number } | undefined;
   options.canvas.style.opacity = '0';
   const draw = (frame: typeof last): boolean => {
@@ -39,35 +44,62 @@ export function createReviewedOrnamentHost(
     last = frame;
     const drawn =
       frame !== undefined &&
+      backend !== null &&
       (session?.draw(shader, {
         progress: frame.p,
-        size: options.size,
+        size,
         ...(frame.turn !== undefined ? { turn: frame.turn } : {}),
       }) ??
         false);
     options.canvas.style.opacity = drawn ? '1' : '0';
     return drawn;
   };
-  const dispose = () => {
+  const release = () => {
     if (closed) return;
     closed = true;
-    session?.dispose();
-    session = null;
+    const actual = backend;
+    backend = null;
     last = undefined;
     options.canvas.style.opacity = '0';
+    actual?.dispose();
+  };
+  // Reserve the PRODUCER'S shared document lease now. The proxy owns no graphics context. If any newer preview
+  // replaces it while import is pending, its disposal closes this host before a real backend can be constructed.
+  session = createOutputEffectSession(options, () => ({
+    draw: (key, frame) => backend?.draw(key, frame) ?? false,
+    dispose: release,
+  }));
+  if (!session) {
+    release();
+    return null;
+  }
+  const dispose = () => {
+    session?.dispose();
+    session = null;
+    release();
+  };
+  const resize = (next: Size) => {
+    if (closed) return;
+    if (![next.width, next.height].every((n) => Number.isFinite(n) && n > 0)) {
+      dispose();
+      return;
+    }
+    size = { ...next };
   };
   void load()
     .then((factory) => {
-      if (closed) return;
-      session = createOutputEffectSession(options, factory);
-      if (!session) {
-        dispose();
+      if (isClosed()) return;
+      const actual = factory(options.canvas);
+      if (isClosed()) {
+        actual.dispose();
         return;
       }
+      backend = actual;
       draw(last);
     })
     .catch(() => {
+      if (!closed) options.onFailure?.();
       dispose();
     });
-  return { draw, dispose };
+  return { draw, resize, dispose };
 }

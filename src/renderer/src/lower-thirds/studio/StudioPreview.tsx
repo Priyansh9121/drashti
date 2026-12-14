@@ -1,6 +1,8 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
-import { animationById, animationLength } from '../../../../shared/lower-third-animations';
+import { animationById } from '../../../../shared/lower-third-animations';
+import { lowerThirdLiveLength, lowerThirdLiveTier } from '../../../../shared/lower-third-live';
+import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
 import { LowerThirdView, outAnimationOf, unitCount } from '../../render/LowerThirdView';
@@ -30,6 +32,15 @@ const GAP_MS = 700;
 const SAMPLE = ['Placeholder name', 'Placeholder title', 'Placeholder place'];
 
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
+
+/** The preview's phase deadlines are the output's, including retiered saved inputs and Standard's plain fade. */
+export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', movement: Movement): number {
+  const animation = phase === 'in' ? animationById(input.animation) : outAnimationOf(input);
+  return lowerThirdLiveLength(animation, phase, unitCount(input.lines, animation), {
+    tier: lowerThirdLiveTier(input),
+    movement,
+  });
+}
 
 /** The hall's wallpaper, with its pictures' looks as the screens have them (render/NothingUp.tsx draws it so). */
 function WallpaperBehind({ draw }: { draw: Extract<BackdropDraw, { kind: 'wallpaper' }> }) {
@@ -111,7 +122,6 @@ export function StudioPreview({
   const [round, setRound] = useState(0);
   const [played, setPlayed] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
-  const animation = animationById(input.animation);
   const environment = useReviewedEnvironment(true, true, 'bold');
   const lines = input.lines.some((l) => l.trim() !== '') ? input.lines : SAMPLE;
   // Asked to play (`play` changed), or round again: up from now. Typing a line or changing a colour changes it in place.
@@ -136,7 +146,7 @@ export function StudioPreview({
         setLayer(null);
         setOff({ layer, at: engineNow() });
       },
-      animationLength(a, 'in', unitCount(layer.lines, a), environment.movement) + hold,
+      previewPhaseLength(layer, 'in', environment.movement) + hold,
     );
     return () => {
       window.clearTimeout(out);
@@ -144,14 +154,12 @@ export function StudioPreview({
   }, [layer, thumbnail, environment.movement]);
   useEffect(() => {
     if (!off) return;
-    const a = outAnimationOf(off.layer);
     const again = window.setTimeout(
       () => {
         if (thumbnail === 'play') setFinished(true);
         else setRound((n) => n + 1);
       },
-      animationLength(a, 'out', unitCount(off.layer.lines, a), environment.movement) +
-        (thumbnail === 'play' ? 0 : GAP_MS),
+      previewPhaseLength(off.layer, 'out', environment.movement) + (thumbnail === 'play' ? 0 : GAP_MS),
     );
     return () => {
       window.clearTimeout(again);
@@ -160,7 +168,7 @@ export function StudioPreview({
   // The words and look as they are now, while it is up.
   const still = pausedOrIdle || finished;
   const frozenAt = still
-    ? animationLength(animation, 'in', unitCount(lines, animation), environment.movement) + 700
+    ? previewPhaseLength({ ...input, lines }, 'in', environment.movement) + 700
     : undefined;
   // Only its id and time from the one playing: a field left out since (a logo removed, alpha.28) is out of it too.
   const now = still

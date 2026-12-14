@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Movement } from '../../../shared/looks';
+import type { OutputEffectOptions } from './output-effect-session';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const inactive = () => '';
@@ -13,7 +14,7 @@ function snapshot(): string {
   const root = document.documentElement.dataset;
   const reduced = media?.matches ?? (typeof matchMedia === 'function' && matchMedia(REDUCED).matches);
   return [
-    document.body.classList.contains('operator') ? 'preview' : 'output',
+    document.body.classList.contains('operator') ? 'operator' : 'output',
     root['interfaceMotion'] ?? 'calm',
     root['chip'] ?? 'unknown',
     document.visibilityState === 'hidden' || root['windowVisible'] === 'no' ? 'hidden' : 'visible',
@@ -60,9 +61,21 @@ export function useReviewedEnvironment(enabled: boolean, preview: boolean, reque
     enabled ? snapshot : inactive,
   );
   const [surface, motion, chip, visibility, reduced] = state.split('|');
-  const operatorPreview = enabled && (preview || surface === 'preview');
+  const operatorPreview = enabled && preview;
+  const scope: OutputEffectOptions['scope'] = operatorPreview
+    ? 'preview'
+    : surface === 'operator'
+      ? 'operator'
+      : 'output';
   const visible = !enabled || visibility !== 'hidden';
   const frozen = enabled && (!visible || (operatorPreview && (motion === 'off' || reduced === 'yes')));
   const movement: Movement = operatorPreview && (motion !== 'lively' || chip !== 'yes') ? 'calm' : requested;
-  return { preview: operatorPreview, visible, frozen, movement, gpu: chip === 'yes' };
+  return {
+    preview: operatorPreview,
+    scope,
+    visible,
+    frozen,
+    movement,
+    gpu: chip === 'yes' && scope !== 'operator',
+  };
 }

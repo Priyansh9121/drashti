@@ -146,6 +146,38 @@ function takeover(at: number, options: Options): Live.LowerThirdTakeoverFrame {
   return method(at, options);
 }
 describe('the existing Take action’s output handover', () => {
+  it('maps two local ground rectangles with their independent native glide offsets', () => {
+    const geometry = Live.lowerThirdTakeoverGeometry;
+    expect(
+      geometry,
+      'morph geometry in native canvas coordinates, independent of global output scale or mirror',
+    ).toBeTypeOf('function');
+    const calculate = geometry;
+    expect(
+      calculate(
+        { x: 80, y: 700, width: 900, height: 160 },
+        { x: 820, y: 660, width: 1000, height: 200 },
+        40,
+        20,
+      ),
+    ).toEqual({ x: -740, y: 60, scaleX: 0.9, scaleY: 0.8 });
+    expect(
+      calculate(
+        { x: 80, y: 700, width: 900, height: 160 },
+        { x: 820, y: 660, width: 0, height: 200 },
+        40,
+        20,
+      ),
+    ).toBeNull();
+  });
+  it('never makes either reading ground less visible than its own stationary words', () => {
+    for (const movement of ['bold', 'calm'] as const)
+      for (const at of [0, 60, 120, 180, 240, 300, 400, 500, 560, 600]) {
+        const frame = takeover(at, { tier: 'pro', movement });
+        expect(frame.from.plate).toBeGreaterThanOrEqual(frame.from.words);
+        expect(frame.to.plate).toBeGreaterThanOrEqual(frame.to.words);
+      }
+  });
   it('hands over plate, ornament and words in order, without an empty gap or an out-then-in', () => {
     const options: Options = { tier: 'pro', movement: 'bold' };
     const initial = takeover(0, options);

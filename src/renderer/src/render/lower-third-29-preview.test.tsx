@@ -49,7 +49,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function commit(animation = 'ribbon-gl', ago = 0, outputReduced = false) {
+function commit(animation = 'ribbon-gl', ago = 0, outputReduced = false, preview = surface === 'operator') {
   const props = {
     layer: {
       id: 'preview',
@@ -63,6 +63,7 @@ function commit(animation = 'ribbon-gl', ago = 0, outputReduced = false) {
     canvas: { width: 1920, height: 1080 },
     place: 'hall' as const,
     reduced: outputReduced,
+    preview,
   };
   renderToStaticMarkup(createElement(LowerThirdView, props));
   for (const create of layoutEffects) {
@@ -109,6 +110,17 @@ describe('reviewed lower-third preview/output separation', () => {
     motion = 'lively';
     commit('lt28-golden-streak', 20000, true);
     expect(frames).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+  });
+  it('keeps an audience picture embedded in the operator independent of operator Motion Off', () => {
+    commit('lt28-golden-streak', 20000, false, false);
+    expect(frames).toHaveBeenCalledTimes(1);
+    expect(probe).not.toHaveBeenCalled();
+  });
+  it('never probes graphics on an ordinary operator surface even under lively Motion', () => {
+    motion = 'lively';
+    commit('lt28-golden-streak', 0, false, false);
+    expect(frames).toHaveBeenCalledTimes(1);
     expect(probe).not.toHaveBeenCalled();
   });
 });
