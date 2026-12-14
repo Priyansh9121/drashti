@@ -14,23 +14,13 @@
 }
 
 /* Preserve the existing 25px splitter target and keep it off body controls. It stops above Wallpaper. */
-.arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-slot='left'],
-.arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-slot='middle'] {
+.arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-gutter='end'] {
   padding-inline-end: 24px;
 }
 
-.arrangement-grid[data-arrangement-resizable='true'][data-arrangement='mirror']
-  [data-arrangement-slot='left'] {
-  padding-inline-end: 0;
-}
-
-.arrangement-grid[data-arrangement-resizable='true'][data-arrangement='mirror'] > .arrangement-right,
-.arrangement-grid[data-arrangement-resizable='true'][data-arrangement-side='true']
-  [data-arrangement-slot='live'] {
-  padding-inline-end: 24px;
-}
-
-.arrangement-grid[data-arrangement-resizable='true'] [data-testid='pop-place'] {
+.arrangement-grid[data-arrangement-resizable='true']
+  [data-arrangement-slot='middle'][data-arrangement-gutter='end']
+  [data-testid='pop-place'] {
   margin-inline-end: -24px;
 }
 

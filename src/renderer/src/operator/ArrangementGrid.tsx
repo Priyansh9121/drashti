@@ -46,13 +46,23 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
   const width = useSyncExternalStore(hearWidth, currentWidth, currentWidth);
   const grid = arrangementGrid(arrangement, width);
   const columns = arrangementColumns(grid, width, columnSizes);
-  const rows = [
-    `${grid.topHeight}px`,
-    ...(grid.side ? ['auto'] : []),
-    'minmax(0, 1fr)',
-    `${grid.wallHeight}px`,
-    `${grid.barHeight}px`,
-  ].join(' ');
+  const rows = grid.rows
+    .map((row) => (typeof row === 'number' ? `${row}px` : row === '1fr' ? 'minmax(0, 1fr)' : row))
+    .join(' ');
+  const gutter = (area: string) =>
+    onColumnResize &&
+    columns.dividers.some((divider) =>
+      grid.areas.some((row) => {
+        const cells = row.split(' ');
+        return (
+          cells[divider.boundaryIndex - 1] === area &&
+          cells[divider.boundaryIndex] !== area &&
+          cells[divider.boundaryIndex] !== 'wall'
+        );
+      }),
+    )
+      ? 'end'
+      : undefined;
   const style: CSSProperties & Record<`--arrangement-${string}`, string> = {
     gridTemplateColumns: columns.columns
       .map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : `${column}px`))
@@ -90,6 +100,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-arrangement-slot="left"
         data-zone="left"
         data-testid="column-left"
+        data-arrangement-gutter={gutter('left')}
         style={{ gridArea: 'left' }}
       >
         {slots.left}
@@ -99,6 +110,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-arrangement-slot="middle"
         data-zone="middle"
         data-testid="column-middle"
+        data-arrangement-gutter={gutter('middle')}
         style={{ gridArea: 'middle' }}
       >
         <PlaylistLayoutDefault layout={arrangement === 'big-live' ? 'grid' : 'list'}>
@@ -110,17 +122,24 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         className="arrangement-right"
         data-testid="column-right"
         data-zone="right"
+        data-arrangement-gutter={grid.side ? undefined : gutter(grid.liveArea)}
         style={{ gridArea: 'right' }}
       >
         <div
           className="arrangement-slot"
           data-arrangement-slot="live"
           data-zone="right"
+          data-arrangement-gutter={grid.side ? gutter(grid.liveArea) : undefined}
           style={{ gridArea: grid.liveArea }}
         >
           {slots.live}
         </div>
-        <div className="arrangement-side" data-zone={toolZone} style={{ gridArea: 'side' }}>
+        <div
+          className="arrangement-side"
+          data-zone={toolZone}
+          data-arrangement-gutter={gutter('side')}
+          style={{ gridArea: 'side' }}
+        >
           <div className="arrangement-slot" data-arrangement-slot="tool" data-zone={toolZone}>
             {slots.tool}
           </div>
@@ -163,10 +182,17 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             data-zone={divider.zone}
             style={{
               left: divider.position,
-              top: grid.topHeight,
-              bottom:
-                grid.barHeight +
-                (divider.column === (arrangement === 'mirror' ? 'live' : 'list') ? grid.wallHeight : 0),
+              ...(divider.rowStart === 2
+                ? {
+                    top: grid.topHeight,
+                    bottom: grid.barHeight + (divider.rowEnd < grid.rows.length ? grid.wallHeight : 0),
+                  }
+                : {
+                    top: 0,
+                    bottom: 0,
+                    gridRowStart: divider.rowStart,
+                    gridRowEnd: divider.rowEnd,
+                  }),
             }}
           >
             <Splitter

@@ -16,8 +16,11 @@ export interface ArrangementColumnDivider {
   readonly defaultValue: number;
   readonly position: number;
   readonly grow: 1 | -1;
-  readonly zone: 'left' | 'middle' | 'right';
+  readonly zone: 'left' | 'middle' | 'right' | 'side';
   readonly label: string;
+  readonly boundaryIndex: number;
+  readonly rowStart: number;
+  readonly rowEnd: number;
 }
 
 export interface ArrangementColumnsGeometry {
@@ -36,69 +39,90 @@ export function arrangementColumns(
   sizes: ArrangementColumnSizes = {},
 ): ArrangementColumnsGeometry {
   const narrow = arrangementGrid(grid.id, 1024);
-  const mirror = grid.id === 'mirror';
-  const rail = typeof grid.columns[3] === 'number' ? grid.columns[3] : 0;
-  const liveIndex = mirror ? 0 : 2;
-  const fixedLive = grid.columns[liveIndex];
+  const { listIndex, liveIndex, sideIndex } = grid;
+  const centralLive = grid.columns[liveIndex] === '1fr';
+  const fixed = (columns: readonly ArrangementColumn[], excluding: readonly number[]) =>
+    columns.reduce<number>(
+      (sum, column, index) => sum + (typeof column === 'number' && !excluding.includes(index) ? column : 0),
+      0,
+    );
+  const other = fixed(grid.columns, [listIndex, liveIndex]);
+  const otherMinimum = fixed(narrow.columns, [listIndex, liveIndex]);
   const fixedMinimum = narrow.columns[liveIndex];
-  const side = grid.columns[2];
-  const sideMinimum = narrow.columns[2];
-  if (
-    typeof fixedLive !== 'number' ||
-    typeof fixedMinimum !== 'number' ||
-    typeof side !== 'number' ||
-    typeof sideMinimum !== 'number'
-  )
-    throw new Error('An arrangement needs fixed outside columns.');
-  const minLive = grid.side ? 400 : fixedMinimum;
+  if (!centralLive && typeof fixedMinimum !== 'number')
+    throw new Error('LIVE needs a fixed or fractional column.');
+  const minLive = centralLive ? grid.flexMinimum : Number(fixedMinimum);
   const minimumWidth = Math.max(
     960,
-    narrow.listColumn + rail + (grid.side ? minLive + sideMinimum : minLive + 400),
+    narrow.listColumn + minLive + otherMinimum + (centralLive ? 0 : grid.flexMinimum),
   );
   const room = Math.max(minimumWidth, Number.isFinite(width) ? width : 1024);
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
   const finite = (value: number | null | undefined, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-  const liveDefault = grid.side ? room - grid.listColumn - side - rail : fixedLive;
-  const liveMax = grid.side
-    ? room - narrow.listColumn - sideMinimum - rail
-    : Math.min(620, room - narrow.listColumn - rail - 400);
+  const liveDefault = centralLive ? room - grid.listColumn - other : Number(grid.columns[liveIndex]);
+  const liveMax = centralLive
+    ? room - narrow.listColumn - otherMinimum
+    : Math.min(620, room - narrow.listColumn - other - grid.flexMinimum);
   // As in the existing Columns: preserve LIVE's wanted width first, then give the list the remaining room.
   const live = clamp(finite(sizes.live, liveDefault), minLive, liveMax);
-  const listMax = Math.min(520, room - live - rail - (grid.side ? sideMinimum : 400));
+  const listMax = Math.min(520, room - live - (centralLive ? otherMinimum : other + grid.flexMinimum));
   const list = clamp(finite(sizes.list, grid.listColumn), narrow.listColumn, listMax);
   const columns = [...grid.columns];
-  columns[mirror ? 2 : 0] = list;
-  columns[liveIndex] = grid.side ? room - list - live - rail : live;
+  columns[listIndex] = list;
+  if (centralLive) {
+    const side = sideIndex === null ? null : columns[sideIndex];
+    if (sideIndex === null || typeof side !== 'number')
+      throw new Error('Central LIVE needs its fixed side column.');
+    columns[sideIndex] = room - list - live - (other - side);
+  } else columns[liveIndex] = live;
+  const firstColumn = columns[0];
+  if (typeof firstColumn !== 'number')
+    throw new Error('The first column must retain Wallpaper/Clear all width.');
+  const fraction = room - fixed(columns, []);
+  const position = (boundary: number) =>
+    columns
+      .slice(0, boundary)
+      .reduce<number>((sum, column) => sum + (column === '1fr' ? fraction : column), 0);
+  const rows = grid.areas.map((row) => row.split(' '));
+  const divider = (column: ArrangementResizableColumn): ArrangementColumnDivider => {
+    const index = column === 'list' ? listIndex : liveIndex;
+    const grow: 1 | -1 =
+      column === 'list' ? (index === columns.length - 1 ? -1 : 1) : centralLive || index === 0 ? 1 : -1;
+    const boundaryIndex = index + (grow === 1 ? 1 : 0);
+    const divided = rows.flatMap((row, at) => {
+      const before = row[boundaryIndex - 1];
+      const after = row[boundaryIndex];
+      return before !== after && before !== 'wall' && after !== 'wall' ? [at] : [];
+    });
+    const first = divided[0];
+    const last = divided.at(-1);
+    if (first === undefined || last === undefined)
+      throw new Error('A splitter needs an actual region boundary.');
+    const before = rows[first]?.[boundaryIndex - 1];
+    const zone =
+      before === 'left' ? 'left' : before === 'side' ? 'side' : before === 'middle' ? 'middle' : 'right';
+    return {
+      column,
+      value: column === 'list' ? list : live,
+      min: column === 'list' ? narrow.listColumn : minLive,
+      max: column === 'list' ? listMax : liveMax,
+      defaultValue: column === 'list' ? grid.listColumn : liveDefault,
+      position: position(boundaryIndex),
+      grow,
+      zone,
+      label: column === 'list' ? 'Resize the playlists' : 'Resize the live column',
+      boundaryIndex,
+      rowStart: first + 1,
+      rowEnd: last + 2,
+    };
+  };
   return {
     columns,
-    firstColumn: mirror ? live : list,
+    firstColumn,
     listColumn: list,
     liveColumn: live,
     minimumWidth,
-    dividers: [
-      {
-        column: 'list',
-        value: list,
-        min: narrow.listColumn,
-        max: listMax,
-        defaultValue: grid.listColumn,
-        position: mirror ? room - list : list,
-        grow: mirror ? -1 : 1,
-        zone: mirror ? 'middle' : 'left',
-        label: 'Resize the playlists',
-      },
-      {
-        column: 'live',
-        value: live,
-        min: minLive,
-        max: liveMax,
-        defaultValue: liveDefault,
-        position: mirror ? live : grid.side ? list + live : room - rail - live,
-        grow: mirror || grid.side ? 1 : -1,
-        zone: mirror || grid.side ? 'right' : 'middle',
-        label: 'Resize the live column',
-      },
-    ],
+    dividers: [divider('list'), divider('live')],
   };
 }

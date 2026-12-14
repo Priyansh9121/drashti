@@ -25,6 +25,14 @@ const ids = [
   'studio',
   'big-live',
   'cue-list',
+  'companion-desk',
+  'reading-desk',
+  'media-workbench',
+  'laptop-deck',
+  'lyrics-desk',
+  'video-watch',
+  'stage-cues',
+  'room-to-read',
 ] as const;
 
 interface ChoiceElementProps {
@@ -41,7 +49,7 @@ function elements(node: ReactNode): ReactElement<ChoiceElementProps>[] {
 }
 
 describe('the separate controlled Arrangement setting', () => {
-  it('offers exactly all eight approved arrangement ids, with one chosen radio and one Tab stop', () => {
+  it('offers exactly all sixteen approved arrangement ids, with one chosen radio and one Tab stop', () => {
     const markup = renderToStaticMarkup(
       createElement(ArrangementChoice, { arrangement: 'studio', onChoose: () => undefined }),
     );
@@ -49,7 +57,7 @@ describe('the separate controlled Arrangement setting', () => {
     expect(markup.match(/data-arrangement-choice="[^"]+"/gu)).toEqual(
       ids.map((id) => `data-arrangement-choice="${id}"`),
     );
-    expect(markup.match(/role="radio"/gu)).toHaveLength(8);
+    expect(markup.match(/role="radio"/gu)).toHaveLength(16);
     expect(markup.match(/aria-checked="true"/gu)).toHaveLength(1);
     expect(markup.match(/tabindex="0"/gu)).toHaveLength(1);
     expect(markup).toMatch(/aria-checked="true"[^>]*data-testid="arrangement-choice-studio"/u);
@@ -81,8 +89,8 @@ describe('the separate controlled Arrangement setting', () => {
 
   for (const [key, expected, position] of [
     ['ArrowRight', 'night', 1],
-    ['ArrowLeft', 'cue-list', 7],
-    ['End', 'cue-list', 7],
+    ['ArrowLeft', 'room-to-read', 15],
+    ['End', 'room-to-read', 15],
   ] as const) {
     it(`${key} chooses the expected arrangement and moves focus to its single radio stop`, () => {
       const onChoose = vi.fn();
