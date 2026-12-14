@@ -2,7 +2,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/e2e/ui29-arrangement-contract.test.ts', 'tests/e2e/ui29-native-menu-parity.test.ts'],
+    include: [
+      'tests/e2e/ui29-arrangement-contract.test.ts',
+      'tests/e2e/ui29-native-menu-parity.test.ts',
+      'tests/e2e/ui29-operator-motion-guards.test.ts',
+    ],
     maxWorkers: 1,
     fileParallelism: false,
   },
