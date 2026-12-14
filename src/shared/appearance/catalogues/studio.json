@@ -9,7 +9,7 @@
       "family": "High contrast",
       "arrangement": "studio",
       "base": "dark",
-      "default": false,
+      "default": true,
       "tokens": {
         "--clear-all-edge": "#f2f3f5",
         "--clear-audio-edge": "#d095f6",
@@ -166,7 +166,7 @@
       "family": "High contrast",
       "arrangement": "studio",
       "base": "light",
-      "default": false,
+      "default": true,
       "tokens": {
         "--clear-all-edge": "#14171c",
         "--clear-audio-edge": "#715693",
@@ -1036,7 +1036,7 @@
         "--wallpaper-edge": "#87b88d",
         "--wallpaper-on-chosen": "#14171c",
         "--wallpaper-on-toggle": "#121316",
-        "--wallpaper-toggle-fill": "#ee3b31",
+        "--wallpaper-toggle-fill": "#ef3a33",
         "--zone-bar-band": "#171817",
         "--zone-bar-blackout": "#000000",
         "--zone-bar-edge": "#f2f3f5",
@@ -1350,7 +1350,7 @@
         "--wallpaper-edge": "#87b88d",
         "--wallpaper-on-chosen": "#14171c",
         "--wallpaper-on-toggle": "#121316",
-        "--wallpaper-toggle-fill": "#fd4734",
+        "--wallpaper-toggle-fill": "#fe453b",
         "--zone-bar-band": "#17171d",
         "--zone-bar-blackout": "#000000",
         "--zone-bar-edge": "#f2f3f5",
@@ -7854,7 +7854,7 @@
       }
     }
   ],
-  "intendedDefaultIds": {
+  "defaultIds": {
     "dark": "black",
     "light": "white"
   }
