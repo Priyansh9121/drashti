@@ -17,7 +17,7 @@ export interface ArrangementChoiceProps {
   readonly onChoose: (arrangement: ArrangementId) => void | Promise<void>;
 }
 
-/** Narrow contract implemented by the appearance store after validated catalogue data is available. */
+/** Existing appearance-store selection; installing colour data remains a separate acceptance gate. */
 export interface ArrangementSelection {
   readonly arrangement: ArrangementId;
   readonly chooseArrangement: (arrangement: ArrangementId) => Promise<void>;

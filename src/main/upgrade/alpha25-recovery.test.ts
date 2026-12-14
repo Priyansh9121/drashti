@@ -180,13 +180,15 @@ describe('the data folder alpha.25 left', () => {
       expect(engine.current.layers.background).toBeNull();
     });
 
-  it('keeps the computer’s role, its own appearance and the crash journal’s unshown entry', () => {
+  it('keeps role, custom recipe and journal entry while migrating the legacy colour choice', () => {
     writeAlpha25DataFiles(dir);
     expect(readRole(dir)).toBe('main');
     expect(isNewInstall(dir)).toBe(false);
     const said: string[] = [];
     expect(readAppearance(dir, (line) => said.push(line))).toEqual({
-      choice: 'own-a25place',
+      choice: 'follow',
+      arrangement: 'console',
+      colourState: { version: 1, selections: { console: { mode: 'system' } } },
       motion: 'lively',
       // alpha.25 knew no Layout: its folder reads as the first, Saral (alpha.28 UI pass, P0).
       layout: 'saral',
