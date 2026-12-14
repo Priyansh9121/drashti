@@ -15,6 +15,7 @@ export interface QaOperatorMotionObservation {
   prefersReducedMotion: boolean;
   activeTimelines: number;
   activeFrameLoops: number;
+  /** General operator UI only; eligible playing transition/LT preview boxes use previewBudgetFaults. */
   webglContexts: number;
   effects: readonly QaOperatorEffect[];
 }

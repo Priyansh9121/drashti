@@ -6,6 +6,7 @@ export default defineConfig({
       'tests/e2e/ui29-arrangement-contract.test.ts',
       'tests/e2e/ui29-native-menu-parity.test.ts',
       'tests/e2e/ui29-operator-motion-guards.test.ts',
+      'tests/e2e/ui29-operator-budget.test.ts',
     ],
     maxWorkers: 1,
     fileParallelism: false,
