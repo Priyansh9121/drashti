@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { animationById } from './lower-third-animations';
+import { animationById, animationLength } from './lower-third-animations';
+import { lowerThirdLiveLength } from './lower-third-live';
 import { TEMPLATE_DESIGNS_29 } from './lower-third-template-data-29';
 import { TEMPLATE_ANIMATION_ROWS_29, templateAnimation29 } from './lower-third-template-animation-29';
 import { TEMPLATE_ANIMATION_KEYS_29 } from './lower-third-template-registration-29';
@@ -45,5 +46,25 @@ describe('the reviewed template animations: a light projection of the template s
   it('is null for any id that is not a registered template animation', () => {
     for (const id of ['', 'lt29-', 'lt29-motion-', 'lt29-motion-not-a-template', 'slide-left-steady'])
       expect(templateAnimation29(id), id).toBeNull();
+  });
+
+  it('goes in and out in its own plan lengths, and in 250 and 180 ms where the movement is calm', () => {
+    for (const row of TEMPLATE_ANIMATION_ROWS_29) {
+      const animation = animationById(row.id);
+      expect([animationLength(animation, 'in', 3), animationLength(animation, 'out', 3)], row.id).toEqual([
+        row.inMs,
+        row.outMs,
+      ]);
+      const bold = { movement: 'bold', tier: 'pro', reduced: false } as const;
+      expect(
+        [lowerThirdLiveLength(animation, 'in', 3, bold), lowerThirdLiveLength(animation, 'out', 3, bold)],
+        row.id,
+      ).toEqual([row.inMs, row.outMs]);
+      const calm = { ...bold, movement: 'calm' } as const;
+      expect(
+        [lowerThirdLiveLength(animation, 'in', 3, calm), lowerThirdLiveLength(animation, 'out', 3, calm)],
+        row.id,
+      ).toEqual([250, 180]);
+    }
   });
 });

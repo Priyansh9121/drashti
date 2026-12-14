@@ -89,6 +89,8 @@ export interface LowerThirdAnimation {
   choreography?: Choreography;
   /** The48 approved alpha29 poses, independent of the existing native registry. */
   reviewed?: ReviewedLowerThird;
+  /** An alpha.29 template's own plan lengths (ms), in and out (lower-third-template-animation-29.ts). */
+  template?: { inMs: number; outMs: number };
 }
 
 interface Timing {
@@ -651,6 +653,7 @@ export function animationLength(
 ): number {
   if (a.reviewed) return reviewedLength(a.reviewed, phase, movement);
   if (a.choreography) return phase === 'in' ? a.choreography.inMs : a.choreography.outMs;
+  if (a.template) return phase === 'in' ? a.template.inMs : a.template.outMs;
   const t = a.timing;
   const inMs =
     a.unit === 'box'

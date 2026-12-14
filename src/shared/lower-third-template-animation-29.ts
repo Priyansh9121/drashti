@@ -1400,6 +1400,7 @@ export function templateAnimation29(id: string): LowerThirdAnimation | null {
     speed: row.speed,
     keywords: ['template', 'name', 'role'],
     timing: { box: row.inMs },
+    template: { inMs: row.inMs, outMs: row.outMs },
     // The box pose of a renderer without the template's own scene: its words never travel (maxWordTravelAt1080p 0)
     // and are readable by its own wordsReadableByMs, or by the end of its in (lt29-still: a whole fade of 250 ms).
     pose: (p) => ({
