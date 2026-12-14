@@ -36,10 +36,13 @@ import { PresentationList } from './PresentationList';
 export function SpaceButtons({
   library,
   flow,
+  arrangement = false,
   calendar = true,
 }: {
   library: boolean;
   flow: boolean;
+  /** The approved arrangement head; the default keeps the existing Simple Mode behavior. */
+  arrangement?: boolean;
   /** Today's date at the row's end: Pro Mode's (Simple Mode's is in its top bar, as its row is there only at times). */
   calendar?: boolean;
 }) {
@@ -51,7 +54,12 @@ export function SpaceButtons({
   // (its 7 px start padding and 1 px edge: SPACE_PILL). Until then the pills were 4 px narrower on each side than the
   // rows and their icons 9 px right of the headings'.
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1">
+    <div
+      data-list-column-head={arrangement ? '' : undefined}
+      className={
+        arrangement ? 'arrangement-list-head' : 'flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1'
+      }
+    >
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
       {/* Today's date and festivals at the row's end (alpha.28.1, the owner's "also remove this line from bottom": in

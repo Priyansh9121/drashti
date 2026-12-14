@@ -41,15 +41,7 @@ export const DEFAULT_REPEAT: RepeatSettings = {
 /** The transitions Repeat Slides offers, Fade first (Session 27's after its own). */
 export const REPEAT_TRANSITIONS: readonly TransitionKind[] = [
   'dissolve',
-  'cut',
-  'fade-black',
-  'slide',
-  'zoom',
-  'wipe',
-  'push',
-  'zoom-dissolve',
-  'lines',
-  'words',
+  ...TRANSITION_KINDS.filter((kind) => kind !== 'dissolve'),
 ];
 
 export const repeatSettingsSchema: z.ZodType<RepeatSettings> = z

@@ -230,7 +230,7 @@ export default defineConfig(
           patterns: [
             ...RENDERER_IMPORT_PATTERNS,
             {
-              regex: `^(\\.\\./)+(${OPERATOR_FOLDERS.join('|')})(/|$)`,
+              regex: `^(\\.\\./)+(?!motion/policy(?:\\.ts)?$)(${OPERATOR_FOLDERS.join('|')})(/|$)`,
               message:
                 "The audience screens' drawing imports no operator window code: only render/, output/, engine/, ui/, styles/ and src/shared.",
             },

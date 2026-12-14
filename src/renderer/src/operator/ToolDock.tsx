@@ -18,6 +18,10 @@ import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
 import { toolDockStore } from './tool-dock-store';
 import { ToolStatusRegion } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
+import { ArrangementNotices } from './ArrangementNotices';
+import './arrangement-live.css';
+import type { ToolDockNavigation, ToolDockNavigationProps } from './tool-dock-navigation';
+import type { ToolDockLayout, ToolDockLayoutParts } from './tool-dock-layout';
 import {
   followOpenTool,
   revealOpenTool,
@@ -63,7 +67,13 @@ export function ToolDock({
   openWindow,
   controller = toolDockStore,
   modalBoundary = dialogModalBoundary,
+  navigation: renderNavigation,
+  layout: renderLayout,
 }: {
+  /** One optional navigation renderer/portal, using this dock's canonical controller callbacks. */
+  navigation?: ToolDockNavigation;
+  /** Place this dock's original parts in the controlled arrangement grid. */
+  layout?: ToolDockLayout;
   renderTool?: (id: ToolId) => ReactNode;
   renderSlots?: (slot: (id: ToolId, child: ReactNode) => ReactNode) => ReactNode;
   mode?: ToolDockMode;
@@ -80,6 +90,8 @@ export function ToolDock({
   const eligible = eligibleToolIds(state);
   const selected = state.selected[state.mode];
   const root = useRef<HTMLDivElement>(null);
+  const panelScroller = useRef<HTMLDivElement>(null);
+  const arranged = renderNavigation !== undefined || renderLayout !== undefined;
   const slots = useRef(new Map<ToolId, HTMLDivElement>());
   const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
   const ownedPortalFocus = useRef(new Map<ToolId, HTMLElement>());
@@ -93,7 +105,7 @@ export function ToolDock({
   // that scrolls with nothing to focus is one no key can reach (axe's scrollable-region-focusable, B's gate and A's
   // trials on the Mac at 1024 × 645). Measuring whether it scrolls and what it holds lost a race on CI's Mac (alpha.27,
   // a-drawerfocus): this asks nothing of the page, so the stop is there whenever it can scroll.
-  const drawerName = drawerStopName(standing, selected);
+  const drawerName = drawerStopName(arranged || standing, selected);
   const chosen = useSimpleFeatures((s) => s.chosen);
   // A tool opened in this mode comes into view with its button, its panel right under it (the owner, 11 Dec 2026:
   // "Right under its button"; tool-accordion.ts): now, in the next frame (LIVE may stand or give way as it opens, and
@@ -112,7 +124,10 @@ export function ToolDock({
     const reveal = () => {
       const now = controller.getSnapshot().state;
       if (live && !acted && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
-        revealOpenTool(button, panel);
+        if (arranged) {
+          // Navigation may live in a different zone; only the tool body scrolls.
+          if (panelScroller.current) panelScroller.current.scrollTop = 0;
+        } else revealOpenTool(button, panel);
         // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
         revealWholePart(panel);
       }
@@ -133,7 +148,7 @@ export function ToolDock({
       cancelAnimationFrame(frame);
       stop();
     };
-  }, [controller, selected, state.mode]);
+  }, [arranged, controller, selected, state.mode]);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
   const registerNavigation = useCallback(
@@ -248,87 +263,113 @@ export function ToolDock({
     controller.rebindModalBoundary();
   }, [controller, modalBoundary]);
 
+  const navigationProps: ToolDockNavigationProps = {
+    eligible,
+    selected,
+    statuses,
+    roving: state.roving[state.mode],
+    bodyId,
+    onFocusTool: controller.focus,
+    onSelect: (id) => {
+      if (openWindow?.(id)) controller.request(null, 'rail');
+      else controller.request(id, 'rail', true);
+    },
+    registerTrigger: (id, node) => {
+      if (node) triggers.current.set(id, node);
+      else triggers.current.delete(id);
+    },
+  };
+  const drawer = (
+    <div
+      data-testid="tool-drawer"
+      className={arranged ? 'min-w-0' : `${TOOL_DRAWER_INSET} min-w-0 ${TOOL_PANEL_ROW}`}
+    >
+      {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
+        eligible.includes(id) ? (
+          <ToolSlot
+            key={id}
+            id={id}
+            bodyId={bodyId(id)}
+            snapshot={snapshot}
+            controller={controller}
+            registerNavigation={registerNavigation}
+            registerSlot={registerSlot}
+            rememberPortal={rememberPortal}
+          >
+            {child}
+          </ToolSlot>
+        ) : null,
+      )}
+      {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review
+                    of 8 Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes
+                    it. Just under the tools (alpha.28, a27-drawer-line): the grid's row after the last. */}
+      {selected === null && (
+        <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
+          {arranged ? 'Choose a tool.' : 'Choose a tool above.'}
+        </p>
+      )}
+    </div>
+  );
+  const panel = (
+    <div
+      ref={panelScroller}
+      data-testid="tool-drawer-scroll"
+      data-live-whole-box=""
+      // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
+      role={drawerName === null ? undefined : 'group'}
+      aria-label={drawerName ?? undefined}
+      tabIndex={drawerName === null ? undefined : 0}
+      // It keeps a scrollbar's room whether its panel overflows or not (scrollbar-gutter: stable, as LIVE's scroller,
+      // LiveColumn.tsx): where the system draws a bar that takes room (Windows), a taller panel opening would narrow
+      // the tools' box under 21rem and move every button from two a row to one (GA28 rehearsal 2, a25-rail-drawer :330).
+      // Positioned, it keeps what a panel holds for screen readers alone (.sr-only, positioned) in the box it scrolls
+      // in: MIDI's and OSC's reached 31 px past LIVE's room at 1024 × 645, which scrolled and drew a bar (GA28b).
+      className={
+        arranged
+          ? 'arrangement-tool-body relative min-h-0 flex-1 focus-visible:-outline-offset-2'
+          : `relative flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`
+      }
+    >
+      {/* The tools' box (alpha.28, a28-e2e-base): two a row only where every name keeps its words beside its status
+          mark, as ToolRail.tsx says; its grid holds the drawer too (tool-accordion.ts). */}
+      {arranged ? (
+        drawer
+      ) : (
+        <div className="@container/tools shrink-0">
+          <ToolRail {...navigationProps} drawer={drawer} />
+        </div>
+      )}
+    </div>
+  );
+  const notices = arranged ? <ArrangementNotices /> : null;
   return (
     <div
       ref={root}
       data-testid="tool-dock"
-      className={`group/dock flex min-w-0 flex-col ${standing ? 'h-full min-h-0' : ''}`}
+      className={`group/dock flex min-w-0 flex-col ${arranged || standing ? 'h-full min-h-0' : ''}`}
     >
       <ToolStatusRegion eligible={eligible} statuses={statuses} />
-      {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools, the open one's panel right under its button (the owner,
-          11 Dec 2026; tool-accordion.ts), scrolling as one
-          box while LIVE stands: the grid of named tools is too tall to stay fixed above a panel that scrolls alone (it
-          left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). Below
-          700 px tall at first (alpha.28, ui29 P4e), and up to 740 since the owner's "Yes, up to 740" (11 Dec 2026), it
-          is the size its parts measure against (live-stand.ts OWN_ROOM_WINDOW): there the open panel scrolls here and
-          LIVE stands whatever it holds, so Chat's messages are no taller than it (ChatSection.tsx). */}
-      <div
-        data-testid="tool-drawer-scroll"
-        data-live-whole-box=""
-        // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
-        role={drawerName === null ? undefined : 'group'}
-        aria-label={drawerName ?? undefined}
-        tabIndex={drawerName === null ? undefined : 0}
-        // It keeps a scrollbar's room whether its panel overflows or not (scrollbar-gutter: stable, as LIVE's scroller,
-        // LiveColumn.tsx): where the system draws a bar that takes room (Windows), a taller panel opening would narrow
-        // the tools' box under 21rem and move every button from two a row to one (GA28 rehearsal 2, a25-rail-drawer :330).
-        // Positioned, it keeps what a panel holds for screen readers alone (.sr-only, positioned) in the box it scrolls
-        // in: MIDI's and OSC's reached 31 px past LIVE's room at 1024 × 645, which scrolled and drew a bar (GA28b).
-        className={`relative flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`}
-      >
-        {/* The tools' box (alpha.28, a28-e2e-base): two a row only where every name keeps its words beside its status
-            mark, as ToolRail.tsx says; its grid holds the drawer too (tool-accordion.ts). */}
-        <div className="@container/tools shrink-0">
-          <ToolRail
-            eligible={eligible}
-            selected={selected}
-            statuses={statuses}
-            roving={state.roving[state.mode]}
-            bodyId={bodyId}
-            onFocusTool={controller.focus}
-            onSelect={(id) => {
-              if (openWindow?.(id)) controller.request(null, 'rail');
-              else controller.request(id, 'rail', true);
-            }}
-            registerTrigger={(id, node) => {
-              if (node) triggers.current.set(id, node);
-              else triggers.current.delete(id);
-            }}
-            drawer={
-              // In the tools' grid, in the row right under the open tool's button (tool-accordion.ts), across the grid's
-              // whole width (TOOL_DRAWER_INSET undoes its insets, as when the drawer lay under the grid).
-              <div data-testid="tool-drawer" className={`${TOOL_DRAWER_INSET} min-w-0 ${TOOL_PANEL_ROW}`}>
-                {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
-                  eligible.includes(id) ? (
-                    <ToolSlot
-                      key={id}
-                      id={id}
-                      bodyId={bodyId(id)}
-                      snapshot={snapshot}
-                      controller={controller}
-                      registerNavigation={registerNavigation}
-                      registerSlot={registerSlot}
-                      rememberPortal={rememberPortal}
-                    >
-                      {child}
-                    </ToolSlot>
-                  ) : null,
-                )}
-                {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review
-                    of 8 Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes
-                    it. Just under the tools (alpha.28, a27-drawer-line): the grid's row after the last. */}
-                {selected === null && (
-                  <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
-                    Choose a tool above.
-                  </p>
-                )}
-              </div>
-            }
-          />
-        </div>
-      </div>
+      {renderLayout ? (
+        <DockLayout render={renderLayout} value={{ navigation: navigationProps, body: panel, notices }} />
+      ) : (
+        <>
+          {renderNavigation && <DockNavigation render={renderNavigation} value={navigationProps} />}
+          {panel}
+          {notices}
+        </>
+      )}
     </div>
   );
+}
+
+/** A stable React boundary keeps the same keyed body while its owner places the original parts. */
+function DockLayout({ render, value }: { render: ToolDockLayout; value: ToolDockLayoutParts }) {
+  return render(value);
+}
+
+/** A stable React boundary: navigation receives ref-registration callbacks, never render-time ref reads. */
+function DockNavigation({ render, value }: { render: ToolDockNavigation; value: ToolDockNavigationProps }) {
+  return render(value);
 }
 
 function ToolSlot({

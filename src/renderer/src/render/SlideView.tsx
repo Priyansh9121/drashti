@@ -37,6 +37,7 @@ import { slideShowing } from '../../../shared/picture-look';
 import { PreviewPicture, usePreviewsOnly } from './previews';
 import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { hasWords, revealLines, wordUnits } from './reveal';
+import { slidePart } from './slide-parts';
 import { useMediaUrl } from './media-urls';
 import { useMeasureReport } from './measure';
 import { observeTextSizes } from './observe-text-sizes';
@@ -1324,14 +1325,14 @@ export function SlideBackdropView({
  * slide's pictures, shapes and colour with its words laid out but not drawn (`hidden`), and the words alone
  * over nothing (`only`).
  */
-export type SlideText = 'shown' | 'hidden' | 'only';
+export type SlideText = 'shown' | 'hidden' | 'only' | 'pictures' | 'ornaments';
 
 /** Words revealed one line, or one word, after another (Session 27). */
 export type Reveal = 'lines' | 'words';
 
 /** One slide at its design size. Parents scale it with Placed. */
 export const SlideView = memo(function SlideView({
-  slide,
+  slide: whole,
   media = 'live',
   startedAt,
   clips,
@@ -1359,6 +1360,10 @@ export const SlideView = memo(function SlideView({
   step?: StepTiming | null;
   imageDecoding?: 'sync';
 }) {
+  const slide = useMemo(
+    () => (text === 'pictures' || text === 'ornaments' ? slidePart(whole, text) : whole),
+    [whole, text],
+  );
   const darken = slide.darken;
   // The deck's picture, drawn as the step showing (Session 54, C2).
   const deck = slide.deck;
@@ -1454,7 +1459,7 @@ export const SlideView = memo(function SlideView({
                   startedAt={startedAt}
                   clips={clips}
                   seeks={seeks}
-                  textHidden={text === 'hidden'}
+                  textHidden={text === 'hidden' || text === 'pictures'}
                   reveal={text === 'only' ? reveal : undefined}
                   band={darken?.kind === 'band' && darkensBehind(el) ? darken.strength : undefined}
                   deck={deck && el.kind === 'video' ? deckMediaOf(slide, el.mediaId, 'video') : undefined}

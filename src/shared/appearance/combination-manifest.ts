@@ -10,6 +10,7 @@ import {
   COMBINATION_TOOL_IDS,
   FRAME_ON_CARD_TOKENS,
   WALLPAPER_COLOUR_TOKENS,
+  NIGHT_BAND_STRIPE_TOKENS,
   GROUP_COLOUR_CONTEXTS,
   GROUP_COLOUR_SLUGS,
   TOOL_COLOUR_CONTEXTS,
@@ -22,6 +23,7 @@ import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-gener
 /** All eight window grids; unrelated to the preserved type/density Layout setting. */
 export const DRAFT_ARRANGEMENTS = ARRANGEMENT_IDS;
 export type DraftArrangement = ArrangementId;
+export const COMBINATION_MANIFEST_REVISION = 2;
 
 /** Ordinary reference names only; these are no longer arrangement defaults. */
 export const REFERENCE_COMBINATIONS = {
@@ -141,6 +143,8 @@ export function combinationManifest(arrangement: DraftArrangement) {
   );
   const stripes = arrangement === 'night' ? ['left', 'middle', 'right', 'desk'] : [];
   roles.push(...stripes.map((zone) => zoneRole(zone, 'stripe')));
+  if (arrangement === 'night')
+    roles.push(NIGHT_BAND_STRIPE_TOKENS.library, NIGHT_BAND_STRIPE_TOKENS.playlist);
   if (arrangement === 'studio')
     roles.push(zoneRole('right', 'next-edge'), zoneRole('right', 'on-next-label'));
   if (arrangement === 'cue-list')
@@ -197,6 +201,10 @@ export function combinationManifest(arrangement: DraftArrangement) {
   for (const [state, role] of Object.entries(FRAME_ON_CARD_TOKENS))
     aa(`card-frame-${state}`, role, zoneRole('middle', 'card'), 3);
   for (const zone of stripes) aa(`${zone}-stripe`, zoneRole(zone, 'stripe'), zoneRole(zone, 'band'), 3);
+  if (arrangement === 'night') {
+    aa('library-stripe', NIGHT_BAND_STRIPE_TOKENS.library, zoneRole('left', 'band'), 3);
+    aa('playlist-stripe', NIGHT_BAND_STRIPE_TOKENS.playlist, zoneRole('left', 'band'), 3);
+  }
 
   const wallpaperColumn = arrangement === 'mirror' ? 'right' : 'left';
   aa('wallpaper-chosen-frame', WALLPAPER_COLOUR_TOKENS.chosenEdge, zoneRole(wallpaperColumn, 'surface'), 3);
@@ -282,11 +290,41 @@ export function combinationManifest(arrangement: DraftArrangement) {
   };
   return {
     version: 3,
+    revision: COMBINATION_MANIFEST_REVISION,
     arrangement,
     roles,
     aaPairs,
     zonePairs,
     signalAnchors: { warning: zoneRole('desk', 'meter-hot'), success: zoneRole('desk', 'meter') },
+    bandStripes:
+      arrangement === 'night'
+        ? [
+            {
+              id: 'library',
+              foreground: NIGHT_BAND_STRIPE_TOKENS.library,
+              background: zoneRole('left', 'band'),
+            },
+            {
+              id: 'playlist',
+              foreground: NIGHT_BAND_STRIPE_TOKENS.playlist,
+              background: zoneRole('left', 'band'),
+            },
+            {
+              id: 'slides',
+              foreground: NIGHT_BAND_STRIPE_TOKENS.slides,
+              background: zoneRole('middle', 'band'),
+            },
+            { id: 'live', foreground: NIGHT_BAND_STRIPE_TOKENS.live, background: zoneRole('right', 'band') },
+            {
+              id: 'open-tool',
+              foreground: NIGHT_BAND_STRIPE_TOKENS.openTool,
+              background: zoneRole('right', 'band'),
+            },
+            { id: 'sound', foreground: NIGHT_BAND_STRIPE_TOKENS.sound, background: zoneRole('desk', 'band') },
+          ]
+        : [],
+    openToolStripeRoles:
+      arrangement === 'night' ? COMBINATION_TOOL_IDS.map((id) => toolTokenName(id, 'live')) : [],
     bandPairs: zones.map((zone) => ({
       id: `${zone}-band`,
       rule: 'R3',
@@ -393,6 +431,7 @@ export function serializeCombinationManifests(): string {
   return `${JSON.stringify(
     {
       version: 3,
+      revision: COMBINATION_MANIFEST_REVISION,
       source: {
         spec: 'BUILD-SPEC v2 sections 3, 4, 8 plus 14 Dec all-eight/core/system-pair rulings',
         sha256: '6d60f618b61acbf44642568c78746a82dd9a0b87a37cf10141be3e6e7bd25f4e',
@@ -401,6 +440,7 @@ export function serializeCombinationManifests(): string {
           sha256: 'ac3b50e403c8463c131839fdea0343dfd414efdbaac6a011b6f8140014a4fa4c',
           approval: '14 Dec: Approve as shown',
         },
+        stripeRuling: '14 Dec: distinct Library/Playlist roles; all six Night stripes use exact 8.8 values',
         rulesReference: {
           file: 'rules.py',
           sha256: '9f208371d821030358151314a70ef93ce5a00f119ecab7b20485d58f29d98d7f',
@@ -409,6 +449,7 @@ export function serializeCombinationManifests(): string {
       metadata: {
         status: 'draft',
         catalogueVersion: 3,
+        roleInventoryRevision: COMBINATION_MANIFEST_REVISION,
         idPattern: COMBINATION_ID_PATTERN,
         idMaxLength: 80,
         opaqueHexPattern: OPAQUE_HEX_PATTERN,

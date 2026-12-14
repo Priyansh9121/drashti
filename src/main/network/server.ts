@@ -8,6 +8,7 @@ import { TLSSocket } from 'node:tls';
 import { basename } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
+import type { letGo } from '../system/let-go';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import { CHAT_API, CHAT_DEVICE_KINDS, CHAT_FEEDS_MAX, type ChatEvent } from '../../shared/chat';
 import { EngineMirror } from '../../shared/engine/mirror';
@@ -130,6 +131,8 @@ export interface SecureListen {
 export type SecureStartResult = { ok: true; port: number } | { ok: false; message: string };
 
 export interface ServerHost {
+  /** This worker's handling of a native child let go, including one whose deadline falls while stopping. */
+  letGo?: typeof letGo;
   /** A device's request that the main process answers (it checks the device and kind again). */
   request(request: DeviceRequest): Promise<DeviceAnswer>;
   /** Exchange a pairing code for a new device and its token. */
@@ -557,11 +560,12 @@ export class NetworkServer {
     this.options = options;
     this.files = listWebFiles(options.webDir);
     this.gzipPages = new GzipPages();
-    this.previews = new PreviewMaker(options.previewDir, options.ffmpeg);
+    this.previews = new PreviewMaker(options.previewDir, options.ffmpeg, this.host.letGo);
     this.uploads = uploadsAt(options.uploads, this.host);
     if (this.uploadPolicy) this.uploads?.setPolicy(this.uploadPolicy);
     this.media = new MediaServing(options.previewDir, options.ffmpeg, (id) => this.host.mediaSource(id), {
       sound: (id) => this.host.sharedSound?.(id) ?? Promise.resolve(null),
+      letGo: this.host.letGo,
     });
     const server = createServer((req, res) => {
       this.onRequest(req, res);

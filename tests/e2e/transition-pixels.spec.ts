@@ -100,7 +100,24 @@ const dim = (a: readonly number[], f: number) => a.map((c) => c * f);
 /** What each transition should show at the left quarter and the right quarter, at `p`. */
 function expected(kind: TransitionKind, p: number): { left: number[]; right: number[] } | null {
   switch (kind) {
-    // Session 27's kinds move only words: these slides are pictures alone, so on Calm screens they fade.
+    // Catalogue and Session 27 moves apply to words/ornaments only: these picture-only slides dissolve.
+    case 'focus-pull':
+    case 'line-cascade':
+    case 'word-rise':
+    case 'refrain-hold':
+    case 'iris':
+    case 'doors':
+    case 'light-sweep':
+    case 'push-in':
+    case 'pull-out':
+    case 'crane-up':
+    case 'parallax-truck':
+    case 'whip-pan':
+    case 'orbit':
+    case 'dolly-zoom':
+    case 'speed-line-wipe':
+    case 'crash-zoom':
+    case 'impact-cut':
     case 'wipe':
     case 'push':
     case 'zoom-dissolve':

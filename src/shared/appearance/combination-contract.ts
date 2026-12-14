@@ -80,6 +80,16 @@ export const WALLPAPER_COLOUR_TOKENS = {
 } as const;
 export type WallpaperColourToken = (typeof WALLPAPER_COLOUR_TOKENS)[keyof typeof WALLPAPER_COLOUR_TOKENS];
 
+/** Night's six drawn stripe locations; the open-tool reference is Messages, using its existing live role. */
+export const NIGHT_BAND_STRIPE_TOKENS = {
+  library: '--zone-left-library-stripe',
+  playlist: '--zone-left-playlist-stripe',
+  slides: '--zone-middle-stripe',
+  live: '--zone-right-stripe',
+  openTool: '--tool-messages-live',
+  sound: '--zone-desk-stripe',
+} as const;
+
 /** The sanctioned namespace only: BUILD-SPEC must define the exact surface, band and text suffixes. */
 export const ZONE_COLOUR_PREFIX = '--zone-';
 export type ZoneColourToken = `--zone-${string}`;

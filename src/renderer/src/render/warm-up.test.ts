@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nativeDeckMotion } from '../../../shared/deck';
 import {
   deckEffectsByTarget,
@@ -17,6 +17,7 @@ import { deckTransitionFrame, deckWipeShows, wipeSlideMask } from './transition-
 import {
   handOverWarmUp,
   paintedCoverPlace,
+  primeNativeCovers,
   type WarmScene,
   type WarmUpEnd,
   WARM_UP_LONGEST_MS,
@@ -455,5 +456,58 @@ describe('the LIVE picture’s painted wide Cover copy (a24-coverpipe)', () => {
   it('a slide coming in with no move of its own is all the way in already', () => {
     expect(paintedCoverPlace(0, 'none', 0.5)).toBe('none');
     expect(paintedCoverPlace(1, '', 0.5)).toBe('translateX(0.5px)');
+  });
+});
+
+describe('the LIVE picture’s native 4:3 Cover copy', () => {
+  it.each([
+    { turn: 2, scale: 1 },
+    { turn: 3, scale: 1 },
+    { turn: 24, scale: 2 },
+    { turn: 25, scale: 2 },
+  ])('keeps the on-air Cover unshaded while nudging it at turn $turn, scale $scale', ({ turn, scale }) => {
+    const { frame } = deckFrameOf('deck-cover-four-three/calm/off-grid', BEFORE + 33);
+    const width = 640;
+    const height = 360;
+    const host = {
+      clientWidth: width,
+      clientHeight: height,
+      getBoundingClientRect: () => ({ width: width / scale, height: height / scale }),
+    } as unknown as HTMLDivElement;
+    const root = { style: {}, parentElement: null } as unknown as HTMLDivElement;
+    const painted = {} as HTMLDivElement;
+    type Copies = NonNullable<Parameters<typeof primeNativeCovers>[4]>;
+    const copy = (moving: Copies['copies'][number]['moving']): Copies['copies'][number] => ({
+      box: { style: {} } as HTMLDivElement,
+      incoming: { style: { transform: frame.in.transform, filter: '' } } as HTMLElement,
+      transform: frame.in.transform,
+      moving,
+      curve: null,
+      turns: 0,
+    });
+    const fourThree = copy('nudge');
+    // Reuse the native copies made from the warm scenes, as the second and later pulses do. These style stand-ins
+    // record the production pulse's writes; they do not stand in for a native compositor or a GPU pipeline check.
+    const previous: Copies = {
+      root,
+      painted,
+      width,
+      height,
+      copies: [copy('still'), fourThree, copy('places')],
+      device: scale / 2,
+    };
+    vi.stubGlobal('window', { devicePixelRatio: 2 });
+    try {
+      expect(primeNativeCovers({} as ShadowRoot, host, root, painted, previous, turn)).toBe(previous);
+      expect(fourThree.box.style.visibility).toBe('visible');
+      expect(fourThree.incoming.style.transform).toBe(
+        frame.in.transform + ` translateX(${String((turn % 2) * scale)}px)`,
+      );
+      // GA28 removed the moving slide's shade on air. Its native warm-up must draw that same unfiltered surface.
+      expect(frame.in.filter).toBeUndefined();
+      expect(fourThree.incoming.style.filter).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -86,7 +86,8 @@ test('Pro Mode’s window with only what a one-projector sabha needs: the playli
   await expect(right.getByTestId('show-back')).toBeVisible();
   await expect(right.getByTestId('audio-group')).toBeVisible();
   // Along the bottom: Clear all, Slide, Background and Audio beside it (Session 56), the Wallpaper and Black-out, and
-  // no other clear; by their names (the clears with nothing up show their icons and words since alpha.27).
+  // no other clear; by their names (the clears with nothing up show their icons and words since alpha.27). Help's
+  // switch just before the Wallpaper since alpha.28.1 (the status bar's until then), as in Pro Mode's strip.
   const bar = simple.getByTestId('simple-buttons');
   const buttons = bar.getByRole('button');
   const names = [
@@ -94,6 +95,7 @@ test('Pro Mode’s window with only what a one-projector sabha needs: the playli
     /^Clear slide/u,
     /^Clear background/u,
     /^Clear audio/u,
+    /^Help$/u,
     /^Wallpaper/u,
     /^Black-out/u,
   ];

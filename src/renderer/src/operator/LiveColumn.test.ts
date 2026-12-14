@@ -38,6 +38,18 @@ describe('what the LIVE block gives so that it stands', () => {
     // Short by more than it gives: the whole column scrolls as before (1280 × 740 with a box up: 134 px).
     for (const room of [137, 134, 100, 0, -20]) expect(givesRoom(room), `${String(room)} px`).toBe(false);
   });
+
+  it('gives nothing below 700 px tall, where the block is compact and nothing in it changes (as its spacing)', () => {
+    // Simple Mode at 1024 × 645 with LIVE's own rows up (a timer for the audience, the picture-in-picture strip): with
+    // the status bar's room the column's since alpha.28.1, they left 138 px, and its 2 px moved LIVE's picture, Back
+    // and Next as they came (video-cue-still :608). There the whole column scrolls instead, as it did with the bar.
+    for (const room of [138, 139]) {
+      expect(givesRoom(room, true), `${String(room)} px, compact`).toBe(false);
+      expect(givesRoom(room, false), `${String(room)} px, from 700 px tall`).toBe(true);
+    }
+    for (const room of [140, 170, 137])
+      expect(givesRoom(room, true), `${String(room)} px, compact`).toBe(false);
+  });
 });
 
 describe('the empty spacing the LIVE block gives where its room is short by more (wide and short windows)', () => {

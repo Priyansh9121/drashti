@@ -196,13 +196,18 @@ function TaskStatus() {
  * space buttons and in the Sabha flow's heading (sabha-flow/), its icon alone, in the warning colour on a festival;
  * its words are its name and tooltip. In Pro Mode it opens the Calendar; in Simple Mode it only says the day.
  */
-export function TodayCalendar() {
+export function TodayCalendar({ label }: { label?: ReactNode } = {}) {
   const day = useEngine((s) => s.state?.calendar ?? null);
   const pro = useMode((s) => s.mode === 'pro');
   // Its room held before the calendar gives the day, so nothing beside it moves when it comes.
-  if (!day) return <span aria-hidden="true" className="h-6 w-6 shrink-0" data-testid="today-calendar-room" />;
-  const festivals = festivalsLine(day, 'en');
-  const words = `${samvatLine(day, 'en')}${festivals ? ` · ${festivals}` : ''}`;
+  if (!day && label === undefined)
+    return <span aria-hidden="true" className="h-6 w-6 shrink-0" data-testid="today-calendar-room" />;
+  const festivals = day ? festivalsLine(day, 'en') : '';
+  const calendarWords = day ? `${samvatLine(day, 'en')}${festivals ? ` · ${festivals}` : ''}` : 'Calendar';
+  const words =
+    label === undefined
+      ? calendarWords
+      : `Calendar${typeof label === 'string' ? `. ${label}` : ''}${day ? ` · ${calendarWords}` : ''}`;
   const onOpen = pro
     ? () => {
         openCalendar();
@@ -219,12 +224,19 @@ export function TodayCalendar() {
         data-festival={festivals ? 'true' : undefined}
         data-bar-answer="quiet"
         className={cx(
-          'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm',
+          label === undefined
+            ? 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm'
+            : 'arrangement-header-calendar inline-flex h-6 shrink-0 items-center justify-center gap-1 rounded-sm',
           festivals ? 'text-warning-fg' : 'text-muted',
         )}
       >
         <CalendarDays size={14} aria-hidden="true" className="shrink-0" />
         <span className="sr-only">{words}</span>
+        {label !== undefined && (
+          <span aria-hidden="true" className="arrangement-header-day">
+            {label}
+          </span>
+        )}
       </button>
     </Tooltip>
   );
@@ -394,9 +406,11 @@ export function NoticeArea({
   const place = useNoticePlace((s) => s.place);
   const shown = imports.slice(0, 4);
   const more = imports.length - shown.length;
+  // The status cards last, at the place's end, which it keeps in sight as it scrolls (LiveColumn.tsx): what they say
+  // was always in sight in the status bar, and a long notice over them (a backup's folder) never hides a warning's OK
+  // (scheduled-backups :210); as a notice comes and goes over them, they stay where they are.
   const cards = (
     <>
-      <StatusCards platform={platform} onOpenScreens={onOpenScreens} pro={canFindMissing} />
       {shown.length > 0 && (
         <div
           data-testid="import-notice-stack"
@@ -417,6 +431,7 @@ export function NoticeArea({
         </div>
       )}
       {notice && <NoticeCard key={notice} notice={notice} canShowMedia={canFindMissing} />}
+      <StatusCards platform={platform} onOpenScreens={onOpenScreens} pro={canFindMissing} />
     </>
   );
   if (place)
