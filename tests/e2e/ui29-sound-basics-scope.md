@@ -1,0 +1,21 @@
+# Native Sound BASICS scope fragment
+
+`ui29-sound-basics-scope.json` is the exact value for `scopes.sound` in the existing real-App BASICS handoff. It is a scope fragment, **not a runnable handoff**: the mounted assembled candidate and each arrangement’s actual checked catalogue/full-rule receipt must come from their owners. It invents no candidate, receipt, token, bridge, alternate app or control.
+
+The nine touched production paths are pinned to canonical native Sound `6f5cf246190c9757ac4c7ee509e0e4935ca8355f`. They include the actual producer’s PlayingBars audio export and the restored native MusicPanel/AudioGroup. All nine current blobs match. The existing loader checks ancestry and unchanged touched sources again when the actual assembled handoff is loaded.
+
+There are three ordered scenarios per mode, Pro and Simple:
+
+1. Native paused music with both Sound levels and the full Audio tool visible. Exactly one audio row and both native levels; More exists only in Pro. Stop/Fade/Volume/meters/effects must remain absent. Native range keys and mute actions wait for real state attributes, not arbitrary delays.
+2. Both native mute switches on, including keyboard Space toggles and actual state responses. Original switch labels, accessible words and source behavior remain; no icon motion is added.
+3. The original F5 Clear audio action, leaving the desk row empty while the private original playlist remains. The original native levels/output stay in the desk; no replacement empty-state heading or transport is introduced.
+
+The original fixed row says “Music” or “Sound”; it does **not** draw a track name. Gujarati evidence therefore comes from the actual native Audio content alongside the measured desk, not invented translated controls or a hidden word. The existing seed-sound step imports a real private English/Gujarati WAV, creates its native playlist, sets the private app’s Audio level to zero and pauses it in Pro before returning to the requested mode. It does not change system volume. After F5, the selected native playlist supplies the same actual visible language evidence.
+
+Both roots are measured in every scenario. Explicit alignment groups compare the Audio/Video row tops/heights and each native name→range→mute gap. The existing automatic checks retain text/icon centring, targets, focus, clipping, overlap,4px spacing and resting/interaction geometry. The range/mute interactions use the actual existing `--dur-hover` token as their observation window; they do not animate show controls. No threshold, original28 assertion, retry or timeout changes.
+
+This is the initial stable-state scope, not full touched-scope acceptance. Native More/Media information, Screens foreground and editable/search states still need their own actual foreground/field scenarios and measured metrics. In particular, the current generic focus collector starts with Tab, while the native playlist rename field commits on blur; an allocated real test must resolve that collector/state interaction before claiming an edit-field focus PASS. Do not skip the vanished input or substitute a mirror. Fixed-English menus must retain original words; any Gujarati content context used for a foreground scenario must be real, visible, measured and unobscured. A clean initial subset does not clear those remaining states.
+
+The fragment was validated against the **actual unchanged Zod definitions extracted from ui29-basics.ts**, not a copied schema or fabricated application fixture. Native source hashes were checked. Initial checker setup omitted Node’s require for the imported assertion module; the original setup log is retained, corrected once, and is not counted as an AssertionError red. This adds data/documentation only, with no new implementation or test.
+
+The first root allocation remains eight test cells: Console’s own checked Black, Reduced/off, both sizes, both languages and both modes. With this fragment they contain24 stable-state observations. Keep the existing90s/20s limits and one worker. Listing those eight cells launches no App; actual build/e2e still needs the posted assembled source and root allocation. Complete coverage uses the same16×2×10×3×2×2 matrix and all applicable native foreground/field scenarios before integration. No actual App, AA, BASICS, frame or Performance PASS is claimed here.

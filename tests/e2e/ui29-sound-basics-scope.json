@@ -1,0 +1,834 @@
+{
+  "source": "6f5cf246190c9757ac4c7ee509e0e4935ca8355f",
+  "touchedFiles": [
+    "src/renderer/src/sound/SoundDesk.tsx",
+    "src/renderer/src/sound/SoundDeskConnected.tsx",
+    "src/renderer/src/sound/SoundLevels.tsx",
+    "src/renderer/src/sound/sound-desk.css",
+    "src/renderer/src/sound/sound-desk-contract.ts",
+    "src/renderer/src/sound/sound-desk-actions.ts",
+    "src/renderer/src/music/AudioGroup.tsx",
+    "src/renderer/src/music/MusicPanel.tsx",
+    "src/renderer/src/markers/PlayingBars.tsx"
+  ],
+  "scenarios": [
+    {
+      "mode": "pro",
+      "roots": ["[data-testid=\"sound-desk\"]", "[data-testid=\"audio-group\"]"],
+      "fields": [],
+      "alignment": [
+        {
+          "kind": "row-top",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "top"
+        },
+        {
+          "kind": "row-height",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "height"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+          ],
+          "edge": "gap"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+          ],
+          "edge": "gap"
+        }
+      ],
+      "id": "pro-native-paused-desk-and-audio",
+      "proSetup": [
+        {
+          "action": "seed-sound"
+        }
+      ],
+      "prepare": [
+        {
+          "action": "open-tool",
+          "id": "audio"
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"sound-desk\"]"
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"audio-group\"]"
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"audio-group\"] [data-testid=\"music-now\"]"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "count": 1
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "name": "data-paused",
+          "value": "true"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-level-audio-slider\"]",
+          "count": 1
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-level-video-slider\"]",
+          "count": 1
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-desk-output\"] button"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-stop\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-fade\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-volume\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-meter\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-readout\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-effects\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"] [data-testid=\"time-bar-more\"]",
+          "count": 1
+        }
+      ],
+      "languageEvidence": ["[data-testid=\"audio-group\"] [data-testid=\"music-now\"]"],
+      "interactions": [
+        {
+          "steps": [
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "key": "ArrowRight"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "name": "aria-valuetext",
+              "value": "1%"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "key": "Home"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "name": "aria-valuetext",
+              "value": "0%"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        },
+        {
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "true"
+            },
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "false"
+            },
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "true"
+            },
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "false"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        }
+      ]
+    },
+    {
+      "mode": "pro",
+      "roots": ["[data-testid=\"sound-desk\"]", "[data-testid=\"audio-group\"]"],
+      "fields": [],
+      "alignment": [
+        {
+          "kind": "row-top",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "top"
+        },
+        {
+          "kind": "row-height",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "height"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+          ],
+          "edge": "gap"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+          ],
+          "edge": "gap"
+        }
+      ],
+      "id": "pro-both-native-mutes",
+      "proSetup": [],
+      "prepare": [
+        {
+          "action": "click",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+          "name": "data-muted",
+          "value": "true"
+        },
+        {
+          "action": "click",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+          "name": "data-muted",
+          "value": "true"
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+          "name": "data-muted",
+          "value": "true"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "count": 1
+        }
+      ],
+      "languageEvidence": ["[data-testid=\"audio-group\"] [data-testid=\"music-now\"]"],
+      "interactions": [
+        {
+          "steps": [
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "false"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "true"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "false"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "true"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        }
+      ]
+    },
+    {
+      "mode": "pro",
+      "roots": ["[data-testid=\"sound-desk\"]", "[data-testid=\"audio-group\"]"],
+      "fields": [],
+      "alignment": [
+        {
+          "kind": "row-top",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "top"
+        },
+        {
+          "kind": "row-height",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "height"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+          ],
+          "edge": "gap"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+          ],
+          "edge": "gap"
+        }
+      ],
+      "id": "pro-native-clear-audio-empty-desk",
+      "proSetup": [],
+      "prepare": [
+        {
+          "action": "press",
+          "selector": "body",
+          "key": "F5"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"audio-group\"] [data-testid=\"music-now\"]",
+          "count": 0
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"audio-group\"] [data-testid=\"music-playlist\"][aria-current=\"true\"]"
+        }
+      ],
+      "languageEvidence": [
+        "[data-testid=\"audio-group\"] [data-testid=\"music-playlist\"][aria-current=\"true\"]"
+      ],
+      "interactions": [
+        {
+          "steps": [
+            {
+              "action": "hover",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "key": "Home"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        }
+      ]
+    },
+    {
+      "mode": "simple",
+      "roots": ["[data-testid=\"sound-desk\"]", "[data-testid=\"audio-group\"]"],
+      "fields": [],
+      "alignment": [
+        {
+          "kind": "row-top",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "top"
+        },
+        {
+          "kind": "row-height",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "height"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+          ],
+          "edge": "gap"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+          ],
+          "edge": "gap"
+        }
+      ],
+      "id": "simple-native-paused-desk-and-audio",
+      "proSetup": [
+        {
+          "action": "seed-sound"
+        }
+      ],
+      "prepare": [
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"sound-desk\"]"
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"audio-group\"]"
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"audio-group\"] [data-testid=\"music-now\"]"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "count": 1
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "name": "data-paused",
+          "value": "true"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-level-audio-slider\"]",
+          "count": 1
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-level-video-slider\"]",
+          "count": 1
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-desk-output\"] button"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-stop\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-fade\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-volume\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-meter\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-readout\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk-effects\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"] [data-testid=\"time-bar-more\"]",
+          "count": 0
+        }
+      ],
+      "languageEvidence": ["[data-testid=\"audio-group\"] [data-testid=\"music-now\"]"],
+      "interactions": [
+        {
+          "steps": [
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "key": "ArrowRight"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "name": "aria-valuetext",
+              "value": "1%"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "key": "Home"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "name": "aria-valuetext",
+              "value": "0%"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        },
+        {
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "true"
+            },
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "false"
+            },
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "true"
+            },
+            {
+              "action": "click",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "false"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        }
+      ]
+    },
+    {
+      "mode": "simple",
+      "roots": ["[data-testid=\"sound-desk\"]", "[data-testid=\"audio-group\"]"],
+      "fields": [],
+      "alignment": [
+        {
+          "kind": "row-top",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "top"
+        },
+        {
+          "kind": "row-height",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "height"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+          ],
+          "edge": "gap"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+          ],
+          "edge": "gap"
+        }
+      ],
+      "id": "simple-both-native-mutes",
+      "proSetup": [],
+      "prepare": [
+        {
+          "action": "click",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+          "name": "data-muted",
+          "value": "true"
+        },
+        {
+          "action": "click",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+          "name": "data-muted",
+          "value": "true"
+        },
+        {
+          "action": "attribute",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+          "name": "data-muted",
+          "value": "true"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "count": 1
+        }
+      ],
+      "languageEvidence": ["[data-testid=\"audio-group\"] [data-testid=\"music-now\"]"],
+      "interactions": [
+        {
+          "steps": [
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "false"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]",
+              "name": "data-muted",
+              "value": "true"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "false"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "key": "Space"
+            },
+            {
+              "action": "attribute",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]",
+              "name": "data-muted",
+              "value": "true"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        }
+      ]
+    },
+    {
+      "mode": "simple",
+      "roots": ["[data-testid=\"sound-desk\"]", "[data-testid=\"audio-group\"]"],
+      "fields": [],
+      "alignment": [
+        {
+          "kind": "row-top",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "top"
+        },
+        {
+          "kind": "row-height",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"]"
+          ],
+          "edge": "height"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-audio\"]"
+          ],
+          "edge": "gap"
+        },
+        {
+          "kind": "label-gap",
+          "selectors": [
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video\"] > [id$=\"-name\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-video-slider\"]",
+            "[data-testid=\"sound-desk\"] [data-testid=\"sound-mute-video\"]"
+          ],
+          "edge": "gap"
+        }
+      ],
+      "id": "simple-native-clear-audio-empty-desk",
+      "proSetup": [],
+      "prepare": [
+        {
+          "action": "press",
+          "selector": "body",
+          "key": "F5"
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"sound-desk\"] [data-testid=\"time-bar-row\"][data-playing=\"audio\"]",
+          "count": 0
+        },
+        {
+          "action": "count",
+          "selector": "[data-testid=\"audio-group\"] [data-testid=\"music-now\"]",
+          "count": 0
+        },
+        {
+          "action": "visible",
+          "selector": "[data-testid=\"audio-group\"] [data-testid=\"music-playlist\"][aria-current=\"true\"]"
+        }
+      ],
+      "languageEvidence": [
+        "[data-testid=\"audio-group\"] [data-testid=\"music-playlist\"][aria-current=\"true\"]"
+      ],
+      "interactions": [
+        {
+          "steps": [
+            {
+              "action": "hover",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]"
+            },
+            {
+              "action": "press",
+              "selector": "[data-testid=\"sound-desk\"] [data-testid=\"sound-level-audio-slider\"]",
+              "key": "Home"
+            }
+          ],
+          "settleTokens": ["--dur-hover"]
+        }
+      ]
+    }
+  ]
+}
