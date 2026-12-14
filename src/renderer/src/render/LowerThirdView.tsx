@@ -784,6 +784,7 @@ function LowerThirdPicture({
     return (
       <TemplateLowerThird29
         shown={shown}
+        viewPhase={phase}
         phase={templatePhase29(phase, replacing)}
         elapsedMs={now - start}
         canvas={canvas}

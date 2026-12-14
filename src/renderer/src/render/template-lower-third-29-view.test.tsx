@@ -49,7 +49,8 @@ describe('an alpha.29 template on the screens: its own authored scene', () => {
       const html = draw(layer(index), 5000);
       expect(html).toContain(`data-lt-template="${id}"`);
       expect(html).toContain(`data-lt-authored-scene="${id}"`);
-      expect(html).toContain('data-lt-phase="hold"');
+      expect(html).toContain('data-lt-phase="still"');
+      expect(html).toContain('data-lt-template-phase="hold"');
       expect(html).not.toContain('data-lt-line=');
       const text = html.replace(/<[^>]*>/gu, '');
       expect(text).toContain('શ્રી સ્વામિનારાયણ');
@@ -60,7 +61,8 @@ describe('an alpha.29 template on the screens: its own authored scene', () => {
 
   it('is in its in at the start, and held once it is up', () => {
     expect(draw(layer(30), 100)).toContain('data-lt-phase="in"');
-    expect(draw(layer(30), 5000)).toContain('data-lt-phase="hold"');
+    expect(draw(layer(30), 5000)).toContain('data-lt-phase="still"');
+    expect(draw(layer(30), 5000)).toContain('data-lt-template-phase="hold"');
   });
 });
 

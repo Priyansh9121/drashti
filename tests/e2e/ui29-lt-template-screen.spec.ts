@@ -30,7 +30,7 @@ const watch = (out: Page, ms: number) =>
         e.getAttribute('style'),
       );
       const fade = root.querySelector<HTMLElement>('[data-lt-authored-scene] > div')?.style.opacity ?? '';
-      seen.push(`${root.dataset['ltPhase'] ?? ''}:${fade}:${parts.join('|')}`);
+      seen.push(`${root.dataset['ltTemplatePhase'] ?? ''}:${fade}:${parts.join('|')}`);
     }
     return seen;
   }, ms);
@@ -70,7 +70,10 @@ test('an alpha.29 template comes in frame by frame on a screen, settles, and goe
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
     // Once to load the designs (their own chunk), then off.
     await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(moving, 'warm') });
-    await expect(out.locator(`[data-lt-template="${moving.id}"]`)).toHaveAttribute('data-lt-phase', 'hold');
+    await expect(out.locator(`[data-lt-template="${moving.id}"]`)).toHaveAttribute(
+      'data-lt-template-phase',
+      'hold',
+    );
     await dispatch(win, { type: 'hideLowerThird' });
     await expect(out.locator('[data-lt-template]')).toHaveCount(0);
 

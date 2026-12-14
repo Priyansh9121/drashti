@@ -32,6 +32,7 @@ export function templateFrameAt29(
  */
 export function TemplateLowerThird29({
   shown,
+  viewPhase,
   phase,
   elapsedMs,
   canvas,
@@ -40,6 +41,9 @@ export function TemplateLowerThird29({
   onPainter,
 }: {
   shown: LowerThirdLayer;
+  /** The screen's own phase, as every lower third reports it (data-lt-phase). */
+  viewPhase: 'in' | 'still' | 'out';
+  /** The template's phase for its scene (data-lt-template-phase). */
   phase: TemplatePhase29;
   /** The engine's time into this phase (ms). */
   elapsedMs: number;
@@ -67,8 +71,14 @@ export function TemplateLowerThird29({
     <div
       data-testid="lower-third-layer"
       data-lt-id={shown.id}
-      data-lt-phase={phase}
+      data-lt-phase={viewPhase}
       data-lt-template={design.id}
+      data-lt-template-phase={phase}
+      data-lt-animation={shown.animation}
+      data-lt-style={shown.look.style}
+      data-lt-motion={shown.look.motion}
+      data-lt-font={shown.look.font}
+      data-lt-live-tier={options.tier}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
     >
       <AuthoredLowerThirdScene29
