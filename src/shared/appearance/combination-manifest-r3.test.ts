@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_IDS } from './arrangements';
 import { combinationManifest, serializeCombinationManifests } from './combination-manifest';
-import snapshot from './combination-manifest.v3-r4.json';
+import snapshot from './combination-manifest.v3-r5.json';
 import previous from './combination-manifest.v3-r2.json';
 
 describe('version-3 final paired promotion policy and actual wallpaper text grounds', () => {
@@ -10,7 +10,7 @@ describe('version-3 final paired promotion policy and actual wallpaper text grou
     expect(snapshot).toEqual(data);
     expect(data).toMatchObject({
       version: 3,
-      revision: 4,
+      revision: 5,
       metadata: {
         catalogueVersion: 3,
         roleInventoryRevision: 3,

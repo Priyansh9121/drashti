@@ -4,7 +4,7 @@ import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
 import { OPAQUE_HEX_PATTERN } from './layout-token-generator';
 import snapshot from './core-surface-basis.v1.json';
 import { NIGHT_BAND_STRIPE_TOKENS } from './combination-contract';
-import derived from './core-derived-roles.v2.json';
+import derived from './core-derived-roles.v3.json';
 
 export type CoreCombinationId = (typeof CORE_COMBINATIONS)[number]['id'];
 export interface CoreSurfaceBasis {
