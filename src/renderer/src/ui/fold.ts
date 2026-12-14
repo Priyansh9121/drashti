@@ -1,6 +1,7 @@
 import './motion.css';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease, FoldMotionOwner } from './fold-motion-owner';
+import { operatorMotionOwned } from '../motion/operator-owner';
 import {
   animateMotion,
   duration,
@@ -53,6 +54,7 @@ export function foldMove(f: FoldFacts): FoldMove | null {
 
 /** The operator window's newer motion as the page is now (a fold, a tab's panel arriving). */
 export function newMotionNow(): FoldMove | null {
+  if (operatorMotionOwned()) return null;
   const root = document.documentElement.dataset;
   return foldMove({
     opened: root['opened'] !== undefined,

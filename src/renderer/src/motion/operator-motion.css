@@ -1,0 +1,44 @@
+/* Native words, hit targets, focus rings and final layout keep their alpha.28 positions. */
+:root[data-operator-motion-layer]
+  body.operator
+  :is(
+    [data-motion='dialog'],
+    [data-motion='sheet'],
+    [data-motion='pop'],
+    [data-motion='notice'],
+    [data-motion='scrim'],
+    [data-motion='empty'],
+    [data-motion='words'],
+    [data-lively],
+    [data-fold],
+    [data-structure],
+    [data-band] > *
+  ) {
+  animation: none !important;
+}
+:root[data-operator-motion-layer] body.operator [data-variant]:not([data-operator-motion-paint]) {
+  translate: none !important;
+  transition-property: color, background-color, border-color !important;
+}
+:root[data-operator-motion-layer] body.operator [data-toggle-track] > span {
+  transition: none !important;
+}
+:root[data-operator-motion-layer] body.operator .d-row::before,
+:root[data-operator-motion-layer] body.operator [data-fold-chevron] {
+  animation: none !important;
+  transition-property: color, background-color, border-color !important;
+}
+[data-operator-motion-paint] {
+  pointer-events: none !important;
+  user-select: none;
+}
+[data-operator-motion-paint='digit']::before {
+  content: attr(data-operator-number);
+  display: block;
+  white-space: pre;
+}
+@media (forced-colors: active) {
+  [data-operator-motion-paint] {
+    visibility: hidden;
+  }
+}

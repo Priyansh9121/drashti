@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { WallpaperPickerBox } from './wallpaper-picker';
-import { focusWallpaperPicker, wallpaperGridIndex } from './wallpaper-picker';
+import { dismissWallpaperPicker, focusWallpaperPicker, wallpaperGridIndex } from './wallpaper-picker';
 import { WallpapersPanel } from './WallpapersPanel';
 import './wallpaper-picker.css';
 
@@ -60,7 +60,8 @@ export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: W
 
 export function WallpaperPicker(props: WallpaperPickerProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const { onClose, returnFocus, opener } = props;
+  const { onClose: close, returnFocus, opener } = props;
+  const onClose = useCallback(() => dismissWallpaperPicker(ref.current, close), [close]);
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     focusWallpaperPicker(ref.current);
@@ -93,5 +94,5 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       window.removeEventListener('keydown', escape);
     };
   }, [onClose, opener]);
-  return createPortal(<WallpaperPickerView {...props} panelRef={ref} />, document.body);
+  return createPortal(<WallpaperPickerView {...props} onClose={onClose} panelRef={ref} />, document.body);
 }

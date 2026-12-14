@@ -1,0 +1,190 @@
+/** The approved operator effects share one budget and own only their decorative paint. */
+export type OperatorItem =
+  | 'M1-01'
+  | 'M1-02'
+  | 'M1-03'
+  | 'M1-04'
+  | 'M1-05'
+  | 'M1-06'
+  | 'M1-07'
+  | 'M1-08'
+  | 'M1-09'
+  | 'M1-10'
+  | 'M1-11'
+  | 'M1-12'
+  | 'D-01'
+  | 'D-02';
+export type OperatorMode = 'lively' | 'calm' | 'off';
+export interface OperatorFacts {
+  mode: OperatorMode;
+  reduced: boolean;
+  opened: boolean;
+  chip: boolean;
+  visible: boolean;
+  sinceShow: number;
+  finePointer: boolean;
+}
+export interface OperatorRequest {
+  key: object;
+  item: OperatorItem;
+  durationMs: number;
+  delayMs?: number;
+  ambient?: boolean;
+  pointerOnly?: boolean;
+  cause: 'pointer' | 'keyboard' | 'state';
+  safe: () => boolean;
+}
+export interface OwnedOperatorEffect {
+  cancel: () => void;
+  finish: () => void;
+  visible: () => boolean;
+  tick?: (elapsedMs: number) => void;
+}
+export interface OperatorPort {
+  facts: () => OperatorFacts;
+  create: (
+    request: OperatorRequest,
+    mode: Exclude<OperatorMode, 'off'>,
+    done: () => void,
+  ) => OwnedOperatorEffect;
+  timer: (callback: () => void, ms: number) => number;
+  clearTimer: (id: number) => void;
+  frame: (callback: () => void) => number;
+  cancelFrame: (id: number) => void;
+  now?: () => number;
+}
+export function createOperatorRuntime(port: OperatorPort) {
+  interface Lease {
+    request: OperatorRequest;
+    mode: Exclude<OperatorMode, 'off'>;
+    effect?: OwnedOperatorEffect;
+    timer?: number;
+    ended: boolean;
+    started: number;
+  }
+  const active = new Map<object, Lease>();
+  const counts = { factoryStarts: 0, timerStarts: 0, frameStarts: 0, peakTransient: 0, peakAmbient: 0 };
+  let disposed = false;
+  let frame: number | null = null;
+  const modeNow = (): Exclude<OperatorMode, 'off'> | null => {
+    const f = port.facts();
+    if (disposed || f.mode === 'off' || f.reduced || !f.opened || !f.visible || !(f.sinceShow > 800))
+      return null;
+    return f.mode === 'lively' && f.chip ? 'lively' : 'calm';
+  };
+  const allowed = (request: OperatorRequest, mode: Exclude<OperatorMode, 'off'>) =>
+    request.cause !== 'keyboard' &&
+    (!request.pointerOnly || request.cause === 'pointer') &&
+    (request.cause !== 'pointer' || port.facts().finePointer) &&
+    (!request.ambient || mode === 'lively') &&
+    request.safe();
+  const totals = () => {
+    let activeTransient = 0,
+      activeAmbient = 0;
+    for (const { request } of active.values()) {
+      if (request.ambient) activeAmbient++;
+      else activeTransient++;
+    }
+    return { activeTransient, activeAmbient };
+  };
+  const release = (lease: Lease) => {
+    if (lease.ended) return;
+    lease.ended = true;
+    if (active.get(lease.request.key) === lease) active.delete(lease.request.key);
+    if (lease.timer !== undefined) port.clearTimer(lease.timer);
+    lease.effect?.cancel();
+    if (active.size === 0 && frame !== null) {
+      port.cancelFrame(frame);
+      frame = null;
+    }
+  };
+  const sync = () => {
+    const mode = modeNow();
+    for (const lease of [...active.values()])
+      if (!mode || mode !== lease.mode || !allowed(lease.request, mode) || !lease.effect?.visible())
+        release(lease);
+  };
+  const watch = () => {
+    if (frame !== null || active.size === 0) return;
+    counts.frameStarts++;
+    frame = port.frame(() => {
+      frame = null;
+      sync();
+      for (const lease of active.values())
+        lease.effect?.tick?.((port.now?.() ?? performance.now()) - lease.started);
+      watch();
+    });
+  };
+  const play = (request: OperatorRequest): boolean => {
+    const mode = modeNow();
+    const delay = request.delayMs ?? 0;
+    const maximum = request.item === 'D-02' ? 320 : 240;
+    const bounded =
+      Number.isFinite(request.durationMs) &&
+      Number.isFinite(delay) &&
+      delay >= 0 &&
+      request.durationMs > 0 &&
+      (request.ambient
+        ? request.item === 'M1-11' && request.durationMs >= 2600 && delay === 0
+        : request.durationMs <= maximum &&
+          request.durationMs + delay <=
+            (request.item === 'M1-03' || (request.item === 'D-02' && delay > 0) ? 345 : 500));
+    // Nothing below this gate (paint, animation factory, timer or frame) exists in Reduced.
+    if (!mode || !bounded || !allowed(request, mode)) return false;
+    const previous = active.get(request.key);
+    const totalsBefore = totals();
+    const used = request.ambient ? totalsBefore.activeAmbient : totalsBefore.activeTransient;
+    const replacesSameBudget = previous && Boolean(previous.request.ambient) === Boolean(request.ambient);
+    if (used - (replacesSameBudget ? 1 : 0) >= (request.ambient ? 1 : 3)) return false;
+    if (previous) release(previous);
+    const lease: Lease = { request, mode, ended: false, started: port.now?.() ?? performance.now() };
+    active.set(request.key, lease);
+    const total = totals();
+    counts.peakTransient = Math.max(counts.peakTransient, total.activeTransient);
+    counts.peakAmbient = Math.max(counts.peakAmbient, total.activeAmbient);
+    counts.factoryStarts++;
+    try {
+      lease.effect = port.create(request, mode, () => release(lease));
+    } catch (error) {
+      release(lease);
+      throw error;
+    }
+    // A platform callback may complete/supersede this lease synchronously during creation.
+    if (lease.ended) {
+      lease.effect.cancel();
+      return true;
+    }
+    const afterCreate = modeNow();
+    if (!afterCreate || afterCreate !== mode || !allowed(request, afterCreate) || !lease.effect.visible()) {
+      release(lease);
+      return true;
+    }
+    if (!request.ambient) {
+      counts.timerStarts++;
+      lease.timer = port.timer(() => {
+        if (lease.ended) return;
+        lease.effect?.finish();
+        release(lease);
+      }, request.durationMs + delay);
+    }
+    watch();
+    return true;
+  };
+  return {
+    play,
+    sync,
+    cancelAll: (matches: (request: OperatorRequest) => boolean = () => true) => {
+      for (const lease of [...active.values()]) if (matches(lease.request)) release(lease);
+    },
+    destroy: () => {
+      disposed = true;
+      for (const lease of [...active.values()]) release(lease);
+    },
+    observation: () => ({
+      ...counts,
+      ...totals(),
+      activeFrames: frame === null ? 0 : 1,
+      activeTimers: [...active.values()].filter((lease) => lease.timer !== undefined).length,
+    }),
+  };
+}

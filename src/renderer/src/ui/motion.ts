@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease } from './fold-motion-owner';
+import { leaveOperatorPaint, operatorMotionOwned } from '../motion/operator-owner';
 
 /*
  * Motion in the interface (Session 26g, "Rising"; Session 40: Calm, Lively or Off, chosen in the Appearance
@@ -135,9 +136,10 @@ export function useLivelyArrival(key: string | null): boolean {
   // Decided as it first draws and as the key changes (during render): nothing while the window is opening.
   const [seen, setSeen] = useState<{ key: string | null; arriving: boolean }>(() => ({
     key,
-    arriving: key !== null && opened && livelyNow(),
+    arriving: key !== null && opened && livelyNow() && !operatorMotionOwned(),
   }));
-  if (seen.key !== key) setSeen({ key, arriving: key !== null && opened && livelyNow() });
+  if (seen.key !== key)
+    setSeen({ key, arriving: key !== null && opened && livelyNow() && !operatorMotionOwned() });
   useEffect(() => {
     if (!seen.arriving) return;
     const done = setTimeout(
@@ -166,6 +168,7 @@ export function useLivelyArrival(key: string | null): boolean {
  * changing.
  */
 export function glideFrom(el: HTMLElement | null, from: DOMRect | null): void {
+  if (operatorMotionOwned()) return;
   if (!el || !from || !livelyNow()) return;
   const to = el.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return;
@@ -215,6 +218,10 @@ export function animateMotion(
 ): Animation | null {
   // A stale caller cannot retarget another operation's animation or read its DOM.
   if (lease && !lease.current()) return null;
+  if (operatorMotionOwned()) {
+    done();
+    return null;
+  }
   movingNodes.get(node)?.();
   if (lease && !lease.current()) return null;
   const held = () => scope?.matches(':hover, :focus-within') === true;
@@ -305,6 +312,7 @@ export function animateMotion(
  * without translating the row's show button. New membership effects use the newer motion's chip gate.
  */
 export function settleRow(row: HTMLElement, legacy = false): void {
+  if (operatorMotionOwned()) return;
   if (row.closest('[data-show-control], body.output, [data-a11y-picture]') !== null) return;
   const mode = chosenMotion();
   const allowed = () =>
@@ -365,6 +373,7 @@ export function glideHighlight(
   to: HTMLElement | null,
   look: string,
 ): void {
+  if (operatorMotionOwned()) return;
   if (!list || !from || !to || !livelyNow()) return;
   const frame = list.getBoundingClientRect();
   const end = to.getBoundingClientRect();
@@ -734,6 +743,7 @@ export function leave(
   lease?: FoldMotionLease,
 ): void {
   if (lease && !lease.current()) return;
+  if (leaveOperatorPaint(node, kind)) return;
   if (!(node instanceof HTMLElement) || !node.isConnected || motionOff()) return;
   if (lease && !lease.current()) return;
   const box = node.getBoundingClientRect();
@@ -1051,6 +1061,7 @@ function seenOf(list: HTMLElement): { top: number; bottom: number } {
  * stationary edge instead: the final hit boxes are in place immediately and no show target travels under a pointer.
  */
 export function slideRows(list: HTMLElement | null, attribute: string, before: Map<string, number>): void {
+  if (operatorMotionOwned()) return;
   if (!list || motionOff()) return;
   const allowed = () => document.documentElement.dataset['opened'] !== undefined && livelyNow();
   // Only what the operator can see of the list moves or takes an edge (review N5): removing one row of a long playlist

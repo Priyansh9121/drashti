@@ -1,0 +1,747 @@
+import './operator-motion.css';
+import { animate } from 'motion/mini';
+import type { AnimationPlaybackControlsWithThen } from 'motion-dom';
+import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
+import { ownOperatorMotion } from './operator-owner';
+import { operatorChannels, type OperatorChannel } from './operator-items';
+import {
+  operatorSpringProgress,
+  OPERATOR_SPRING_DURATION_MS,
+  prepareOperatorSpring,
+} from './operator-spring';
+import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
+import {
+  createOperatorRuntime,
+  type OperatorItem,
+  type OperatorRequest,
+  type OperatorMode,
+} from './operator-runtime';
+import {
+  createOperatorPaint,
+  operatorTargetSafe,
+  operatorTargetVisible,
+  type OperatorPaintKind,
+} from './operator-paint';
+
+type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
+/** Read-only, document-local lifecycle evidence. The collector must still observe every other engine/context. */
+export const OPERATOR_MOTION_OBSERVATION = Symbol.for('drashti.operator-motion.observation');
+interface PaintPlan {
+  host: HTMLElement;
+  kind: OperatorPaintKind;
+  channels: readonly OperatorChannel[];
+  surface?: boolean;
+  previous?: { transform: string; opacity: string };
+  change?: (paint: HTMLElement) => void;
+  frame?: (paint: HTMLElement, elapsedMs: number) => void;
+  frames?: (channel: OperatorChannel) => readonly (string | number)[];
+  origin?: string;
+  detached?: boolean;
+  exitBox?: { rect: DOMRect; colour: string; radius: string };
+  existingPaint?: HTMLSpanElement;
+}
+
+/** Operator entry only: the audience's Look, Movement and rendering never enter this module. */
+export function installOperatorMotion(doc: Document): () => void {
+  const win = doc.defaultView;
+  if (!win || !doc.body.classList.contains('operator') || doc.body.classList.contains('output'))
+    return () => undefined;
+  prepareOperatorSpring();
+  const root = doc.documentElement;
+  const reduce = win.matchMedia('(prefers-reduced-motion: reduce)');
+  const fine = win.matchMedia('(hover: hover) and (pointer: fine)');
+  const forced = win.matchMedia('(forced-colors: active)');
+  const plans = new WeakMap<OperatorRequest, PaintPlan>();
+  const keys = new WeakMap<HTMLElement, Map<string, object>>();
+  const paintByKey = new Map<object, HTMLElement>();
+  const seen = new WeakSet<HTMLElement>();
+  const values = new WeakMap<HTMLElement, string>();
+  const toggles = new WeakMap<HTMLElement, boolean>();
+  const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
+  let gesture: { kind: 'pointer' | 'keyboard'; at: number } = { kind: 'keyboard', at: -Infinity };
+  let pressed: HTMLElement | null = null;
+  let markerFrom: DOMRect | null = null;
+  let pointerX = 0;
+  let pointerY = 0;
+  let anchor: DOMRect | null = null;
+  let quietTimer: number | null = null;
+  let showPressedAt = -Infinity;
+  let disposed = false;
+  let animationFactoryStarts = 0;
+  let knobAnimationStarts = 0;
+  let quietTimerStarts = 0;
+  const ms = (name: string, host: Element = root): number => {
+    const value = win.getComputedStyle(host).getPropertyValue(name).trim();
+    const number = Number.parseFloat(value);
+    return Number.isFinite(number) ? number * (value.endsWith('ms') ? 1 : 1000) : 0;
+  };
+  const mode = (): OperatorMode =>
+    root.dataset['interfaceMotion'] === 'off' || reduce.matches
+      ? 'off'
+      : root.dataset['interfaceMotion'] === 'lively' && root.dataset['chip'] === 'yes'
+        ? 'lively'
+        : 'calm';
+  const cause = (): 'pointer' | 'keyboard' =>
+    win.performance.now() - gesture.at < 500 ? gesture.kind : 'keyboard';
+  const facts = () => ({
+    mode: mode(),
+    reduced: reduce.matches,
+    opened: root.hasAttribute('data-opened'),
+    chip: root.dataset['chip'] === 'yes',
+    visible: !doc.hidden && !forced.matches,
+    sinceShow: Math.min(sinceShowChanged(), win.performance.now() - showPressedAt),
+    finePointer: fine.matches,
+  });
+  const runtime = createOperatorRuntime({
+    facts,
+    now: () => win.performance.now(),
+    timer: (callback, time) => win.setTimeout(callback, time),
+    clearTimer: (id) => win.clearTimeout(id),
+    frame: (callback) => win.requestAnimationFrame(callback),
+    cancelFrame: (id) => win.cancelAnimationFrame(id),
+    create: (request, activeMode, done) => {
+      const plan = plans.get(request);
+      if (!plan) throw new Error('Missing operator paint plan');
+      let host = plan.host;
+      if (plan.exitBox) {
+        const { rect, colour, radius } = plan.exitBox;
+        host = doc.createElement('span');
+        host.setAttribute('aria-hidden', 'true');
+        host.inert = true;
+        host.dataset['operatorMotionPaint'] = 'ghost';
+        Object.assign(host.style, {
+          position: 'fixed',
+          left: `${String(Math.round(rect.left))}px`,
+          top: `${String(Math.round(rect.top))}px`,
+          width: `${String(Math.round(rect.width))}px`,
+          height: `${String(Math.round(rect.height))}px`,
+          pointerEvents: 'none',
+          zIndex: '50',
+          backgroundColor: colour,
+          borderRadius: radius,
+        });
+        doc.body.append(host);
+      }
+      const paint = plan.existingPaint
+        ? ownToggleKnob(plan.existingPaint)
+        : createOperatorPaint(host, plan.kind);
+      const animations: AnimationPlaybackControlsWithThen[] = [];
+      paintByKey.set(request.key, paint.node);
+      plan.change?.(paint.node);
+      let cancelled = false;
+      const cancel = () => {
+        if (cancelled) return;
+        cancelled = true;
+        for (const animation of animations) animation.cancel();
+        if (paintByKey.get(request.key) === paint.node) paintByKey.delete(request.key);
+        paint.remove();
+        if (plan.detached) host.remove();
+      };
+      try {
+        for (const channel of plan.channels) {
+          const frames = plan.frames
+            ? [...plan.frames(channel)]
+            : channel.keyframes.map((key) => {
+                const value =
+                  typeof key.value === 'string'
+                    ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
+                        win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
+                      )
+                    : key.value;
+                return value;
+              });
+          if (plan.previous) frames[0] = plan.previous[channel.property];
+          paint.node.style.transformOrigin = plan.origin ?? channel.transformOrigin;
+          const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
+          const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
+          const numbers = curve?.[1]?.split(',').map(Number);
+          const spring = channel.easingToken === 'spring-snappy';
+          const ease = spring
+            ? operatorSpringProgress
+            : numbers?.length === 4
+              ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
+              : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
+          const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
+          animationFactoryStarts++;
+          if (request.item === 'D-01') knobAnimationStarts++;
+          const controls = animate(
+            paint.node,
+            { [channel.property]: frames },
+            {
+              duration: duration / 1000,
+              delay: (channel.delayMs || 0) / 1000,
+              ease,
+              times: channel.keyframes.map((key) => key.offset),
+              repeat: request.ambient ? Infinity : 0,
+            },
+          );
+          animations.push(controls);
+        }
+      } catch (error) {
+        cancel();
+        throw error;
+      }
+      if (animations.length) void Promise.all(animations.map((a) => a.finished)).then(done, done);
+      return {
+        cancel,
+        finish: () => {
+          for (const animation of animations) animation.complete();
+        },
+        visible: () => paint.node.isConnected && operatorTargetVisible(host),
+        tick: (elapsed) => {
+          if (!cancelled && activeMode === 'lively') plan.frame?.(paint.node, elapsed);
+        },
+      };
+    },
+  });
+  const keyFor = (host: HTMLElement, part: string) => {
+    let held = keys.get(host);
+    if (!held) {
+      held = new Map();
+      keys.set(host, held);
+    }
+    let key = held.get(part);
+    if (!key) {
+      key = {};
+      held.set(part, key);
+    }
+    return key;
+  };
+  const play = (
+    item: M1Item,
+    host: HTMLElement,
+    trigger: string,
+    kind: OperatorPaintKind = 'face',
+    options: Partial<PaintPlan> & { target?: string; state?: boolean } = {},
+  ) => {
+    const activeMode = mode();
+    if (activeMode === 'off') return;
+    const all = operatorChannels(item, activeMode, trigger);
+    const groups = new Map<string, OperatorChannel[]>();
+    for (const channel of all) {
+      if (options.target && channel.target !== options.target) continue;
+      const group = groups.get(channel.target) ?? [];
+      group.push(channel);
+      groups.set(channel.target, group);
+    }
+    for (const [target, channels] of groups) {
+      const key = keyFor(host, `${item}:${target}`);
+      const previous = paintByKey.get(key);
+      const computed = previous ? win.getComputedStyle(previous) : null;
+      const plan: PaintPlan = {
+        host,
+        kind,
+        channels,
+        ...options,
+        previous: computed ? { transform: computed.transform, opacity: computed.opacity } : undefined,
+      };
+      const request: OperatorRequest = {
+        key,
+        item,
+        durationMs: Math.max(
+          ...channels.map((t) =>
+            Math.min(
+              ms(t.durationToken, host),
+              t.settleDeadlineToken ? ms(t.settleDeadlineToken, host) : Infinity,
+            ),
+          ),
+        ),
+        delayMs: Math.max(...channels.map((t) => t.delayMs)),
+        ambient: item === 'M1-11',
+        pointerOnly: item === 'M1-01' || item === 'M1-02' || item === 'M1-12',
+        cause: options.state ? 'state' : cause(),
+        safe: () => !disposed && operatorTargetSafe(host, plan.surface) && operatorTargetVisible(host),
+      };
+      plans.set(request, plan);
+      runtime.play(request);
+    }
+  };
+  const aura = () => {
+    const dot = doc.querySelector<HTMLElement>('[data-testid="live-dot"]');
+    if (!dot || dot.parentElement?.dataset['lit'] !== 'true' || mode() !== 'lively') return;
+    if (paintByKey.has(keyFor(dot, 'M1-11:live-aura'))) return;
+    play('M1-11', dot, 'play', 'ring', { state: true });
+  };
+  const clearQuiet = () => {
+    if (quietTimer !== null) win.clearTimeout(quietTimer);
+    quietTimer = null;
+  };
+  const sync = () => {
+    runtime.sync();
+    if (mode() !== 'lively' || doc.hidden || !fine.matches) clearQuiet();
+  };
+  const unshow = onShowChanged(() => {
+    runtime.sync();
+    clearQuiet();
+    const f = facts();
+    if (mode() === 'lively' && f.opened && f.visible && f.finePointer && cause() === 'pointer') {
+      quietTimerStarts++;
+      quietTimer = win.setTimeout(() => {
+        quietTimer = null;
+        aura();
+      }, 801);
+    }
+  });
+  const surfaceFor = (node: HTMLElement): M1Item | null => {
+    if (node.id === 'wallpaper-picker' || node.matches('[role="menu"], [role="tooltip"]')) return 'M1-07';
+    if (node.matches('[role="dialog"], [role="alertdialog"]')) return 'M1-08';
+    if (node.matches('[data-notice]')) return 'M1-09';
+    if (node.matches('[data-testid="library-sheet"], [data-testid="sabha-flow"]')) return 'M1-06';
+    if (
+      node.matches('[data-testid="tool-drawer"], [data-tool-body]') ||
+      (node.id.endsWith('-body') && doc.querySelector(`button[aria-controls="${win.CSS.escape(node.id)}"]`))
+    )
+      return 'M1-05';
+    return null;
+  };
+  const arrive = (node: HTMLElement) => {
+    if (seen.has(node)) return;
+    seen.add(node);
+    const item = surfaceFor(node);
+    if (!item) return;
+    if (item === 'M1-08' && !operatorTargetSafe(node)) return;
+    const box = node.getBoundingClientRect();
+    const edge = box.left + box.width / 2 > win.innerWidth / 2 ? 1 : -1;
+    const origin =
+      item === 'M1-07'
+        ? `${String(Math.max(0, Math.min(box.width, (anchor ? anchor.left + anchor.width / 2 : pointerX) - box.left)))}px ${String(Math.max(0, Math.min(box.height, (anchor ? anchor.top + anchor.height / 2 : pointerY) - box.top)))}px`
+        : undefined;
+    play(item, node, item === 'M1-07' || item === 'M1-08' ? 'open' : 'play', 'face', {
+      surface: item === 'M1-05' || item === 'M1-06',
+      state: item === 'M1-09',
+      target: item === 'M1-08' ? 'popup-face' : undefined,
+      origin,
+      frames:
+        item === 'M1-05' || item === 'M1-06'
+          ? (channel) =>
+              channel.keyframes.map((key) =>
+                typeof key.value === 'string' && edge === 1
+                  ? key.value.replace(/translateX\(-([\d.]+)px\)/gu, 'translateX($1px)')
+                  : key.value,
+              )
+          : undefined,
+    });
+    if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement)
+      play('M1-08', node.parentElement, 'open', 'face', {
+        target: 'surface',
+        surface: true,
+        origin: '50% 50%',
+      });
+  };
+  const source = (event: Event) => (event.target instanceof win.HTMLElement ? event.target : null);
+  const pointerDown = (event: Event) => {
+    gesture = { kind: 'pointer', at: win.performance.now() };
+    runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
+    const element = source(event);
+    if (!element) return;
+    if (element.closest('[data-show-control], [data-a11y-picture]')) {
+      showPressedAt = win.performance.now();
+      runtime.sync();
+      return;
+    }
+    anchor = element.closest('button')?.getBoundingClientRect() ?? null;
+    const toggle = element.closest<HTMLElement>('button[role="switch"]');
+    const knob = toggle?.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
+    if (toggle && knob) toggleFrom.set(toggle, knob.getBoundingClientRect());
+    if (event instanceof win.PointerEvent) {
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+    }
+    const button = element.closest<HTMLElement>('[data-variant]');
+    if (button && !button.closest('[role="switch"]')) {
+      pressed = button;
+      play('M1-01', button, 'pointer-press');
+    }
+    const marker = element.closest<HTMLElement>('[role="tab"], [data-testid^="tool-rail-"]');
+    if (marker) {
+      const parent = marker.closest('[role="tablist"], [data-testid="tool-grid"]');
+      markerFrom =
+        parent?.querySelector('[aria-selected="true"], [aria-expanded="true"]')?.getBoundingClientRect() ??
+        null;
+    }
+    aura();
+  };
+  const pointerUp = () => {
+    gesture = { kind: 'pointer', at: win.performance.now() };
+    if (pressed) play('M1-01', pressed, 'pointer-release');
+    pressed = null;
+  };
+  const pointerOver = (event: Event) => {
+    if (event instanceof win.PointerEvent && (event.clientX !== pointerX || event.clientY !== pointerY))
+      gesture = { kind: 'pointer', at: win.performance.now() };
+    const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
+    if (
+      !row ||
+      (event instanceof win.MouseEvent &&
+        event.relatedTarget instanceof win.Node &&
+        row.contains(event.relatedTarget))
+    )
+      return;
+    play('M1-02', row, 'pointer-enter', 'face', { target: 'card-face' });
+    play('M1-02', row, 'pointer-enter', 'light', {
+      target: 'card-light',
+      frame: (paint) => {
+        const box = row.getBoundingClientRect();
+        const p = Math.max(0, Math.min(1, (pointerX - box.left) / box.width));
+        paint.style.transform = `translateX(${String(-12 + 24 * p)}px)`;
+      },
+    });
+  };
+  const pointerOut = (event: Event) => {
+    const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
+    if (
+      row &&
+      !(
+        event instanceof win.MouseEvent &&
+        event.relatedTarget instanceof win.Node &&
+        row.contains(event.relatedTarget)
+      )
+    )
+      play('M1-02', row, 'pointer-leave', 'face', { target: 'card-face' });
+  };
+  const pointerMove = (event: Event) => {
+    if (!(event instanceof win.PointerEvent)) return;
+    if (event.clientX !== pointerX || event.clientY !== pointerY)
+      gesture = { kind: 'pointer', at: win.performance.now() };
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+  };
+  const keyboard = () => {
+    gesture = { kind: 'keyboard', at: win.performance.now() };
+    pressed = null;
+    clearQuiet();
+    runtime.cancelAll();
+  };
+  const drop = (event: Event) => {
+    const row = source(event)?.closest<HTMLElement>(
+      '[data-testid="presentation-row"], [data-testid="playlist-node"]',
+    );
+    if (!row) return;
+    gesture = { kind: 'pointer', at: win.performance.now() };
+    play('M1-12', row, 'pointer-drop', 'face', { target: 'settle-face' });
+    play('M1-12', row, 'pointer-drop', 'line', { target: 'drop-line' });
+  };
+  const scroll = () => {
+    gesture = { kind: 'keyboard', at: win.performance.now() };
+    clearQuiet();
+    runtime.cancelAll();
+  };
+  const focused = () => {
+    runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
+  };
+  const selector =
+    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"], [data-notice], [data-testid="library-sheet"], [data-testid="sabha-flow"], [data-testid="tool-drawer"], [data-tool-body], [id$="-body"]';
+  const recordValue = (node: HTMLElement) => {
+    values.set(node, node.textContent);
+  };
+  const sweep = () => {
+    // Apply the existing 3-target/345ms budget before constructing each paint-only band face.
+    const activeMode = mode();
+    if (activeMode === 'off' || cause() !== 'pointer') return;
+    let index = 0;
+    for (const host of doc.querySelectorAll<HTMLElement>('[data-band] > *')) {
+      if (!operatorTargetVisible(host)) continue;
+      const key = keyFor(host, 'D-02:band-face');
+      const channel: OperatorChannel = {
+        target: 'band-face',
+        trigger: 'play',
+        property: 'opacity',
+        keyframes: [
+          { offset: 0, value: 0 },
+          { offset: 1, value: 1 },
+        ],
+        durationToken: activeMode === 'lively' ? '--dur-sweep' : '--dur-crossfade',
+        easingToken: '--ease-out',
+        delayMs: activeMode === 'lively' ? Math.min(index, 4) * ms('--stagger-sweep', host) : 0,
+        transformOrigin: '50% 50%',
+        repeat: 0,
+        interrupt: 'retarget-current',
+        finish: 'restore-static',
+        settleDeadlineToken: activeMode === 'lively' ? '--dur-sweep' : '--dur-crossfade',
+        hardStopAtDeadline: true,
+      };
+      const request: OperatorRequest = {
+        key,
+        item: 'D-02',
+        durationMs: ms(channel.durationToken, host),
+        delayMs: channel.delayMs,
+        cause: 'pointer',
+        safe: () => !disposed && operatorTargetSafe(host, true) && operatorTargetVisible(host),
+      };
+      const move: OperatorChannel = {
+        ...channel,
+        property: 'transform',
+        keyframes: [
+          { offset: 0, value: 'translateX(-12px)' },
+          { offset: 1, value: 'translateX(0)' },
+        ],
+      };
+      plans.set(request, {
+        host,
+        kind: 'face',
+        channels: activeMode === 'lively' ? [channel, move] : [channel],
+        surface: true,
+      });
+      runtime.play(request);
+      index++;
+    }
+  };
+  const rememberToggles = (node: HTMLElement) => {
+    for (const toggle of [node, ...node.querySelectorAll<HTMLElement>('[role="switch"]')])
+      if (toggle.getAttribute('role') === 'switch')
+        toggles.set(toggle, toggle.getAttribute('aria-checked') === 'true');
+  };
+  const morphToggle = (button: HTMLElement) => {
+    const activeMode = mode();
+    if (activeMode === 'off' || cause() !== 'pointer' || !operatorTargetSafe(button)) return;
+    const knob = button.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
+    const before = toggleFrom.get(button);
+    toggleFrom.delete(button);
+    if (!knob || !before) return;
+    const transform = win.getComputedStyle(knob).transform;
+    const animatedX = transform === 'none' ? 0 : new win.DOMMatrixReadOnly(transform).m41;
+    const finalLeft = knob.getBoundingClientRect().left - animatedX;
+    const channel: OperatorChannel = {
+      target: 'knob',
+      trigger: 'play',
+      property: 'transform',
+      keyframes: [
+        { offset: 0, value: 'none' },
+        { offset: 1, value: 'none' },
+      ],
+      durationToken: activeMode === 'lively' ? '--dur-move' : '--dur-hover',
+      easingToken: activeMode === 'lively' ? 'spring-snappy' : '--ease-out',
+      delayMs: 0,
+      transformOrigin: '50% 50%',
+      repeat: 0,
+      interrupt: 'retarget-current',
+      finish: 'restore-static',
+      settleDeadlineToken: activeMode === 'lively' ? '--dur-move' : '--dur-hover',
+      hardStopAtDeadline: true,
+    };
+    const request: OperatorRequest = {
+      key: keyFor(button, 'D-01:knob'),
+      item: 'D-01',
+      durationMs: ms(channel.durationToken, knob),
+      cause: 'pointer',
+      pointerOnly: true,
+      safe: () =>
+        !disposed &&
+        operatorTargetSafe(button) &&
+        operatorTargetVisible(button) &&
+        operatorTargetVisible(knob),
+    };
+    plans.set(request, {
+      host: knob,
+      kind: 'face',
+      existingPaint: knob,
+      channels: [channel],
+      frames: () => toggleKnobFrames(before.left, finalLeft),
+    });
+    runtime.play(request);
+  };
+  const roll = (node: HTMLElement) => {
+    const next = node.textContent,
+      previous = values.get(node);
+    values.set(node, next);
+    if (!previous || previous === next || previous.length !== next.length || mode() === 'off') return;
+    const parts = ['old-digit-copy', 'new-digit-copy'];
+    const already = parts.filter((part) => paintByKey.has(keyFor(node, `M1-10:${part}`))).length;
+    if (3 - runtime.observation().activeTransient + already < 2) return;
+    let ground: string | null = null;
+    for (let around: HTMLElement | null = node; around; around = around.parentElement) {
+      const colour = win.getComputedStyle(around).backgroundColor;
+      if (colour !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/u.test(colour)) {
+        ground = colour;
+        break;
+      }
+    }
+    if (!ground) return;
+    const background = ground;
+    for (const part of parts)
+      play('M1-10', node, 'play', 'digit', {
+        target: part,
+        state: true,
+        change: (paint) => {
+          paint.dataset['operatorNumber'] = part === 'old-digit-copy' ? previous : next;
+          paint.style.backgroundColor = background;
+        },
+      });
+  };
+  doc.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
+  const observer = new win.MutationObserver((records) => {
+    sync();
+    const addedRows = new Set<HTMLElement>();
+    for (const record of records) {
+      const target = record.target instanceof win.HTMLElement ? record.target : record.target.parentElement;
+      if (!target || target.closest('[data-operator-motion-paint]')) continue;
+      if (record.type === 'attributes') {
+        if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement')
+          sweep();
+        if (record.attributeName === 'aria-checked' && target.getAttribute('role') === 'switch') {
+          const checked = target.getAttribute('aria-checked') === 'true';
+          const before = toggles.get(target);
+          toggles.set(target, checked);
+          if (before !== undefined && before !== checked) morphToggle(target);
+        }
+        if (
+          cause() === 'pointer' &&
+          target.matches('[role="tab"], [data-testid^="tool-rail-"]') &&
+          (target.getAttribute('aria-selected') === 'true' || target.getAttribute('aria-expanded') === 'true')
+        ) {
+          const from = markerFrom;
+          markerFrom = null;
+          if (mode() !== 'lively' || from)
+            play('M1-04', target, 'play', 'line', {
+              origin: '0% 50%',
+              frames: (channel) => {
+                if (!from || mode() !== 'lively') return channel.keyframes.map((key) => key.value);
+                const box = target.getBoundingClientRect();
+                return [
+                  `translate(${String(from.left - box.left)}px, ${String(from.top - box.top)}px) scaleX(${String(from.width / box.width)})`,
+                  'translate(0px, 0px) scaleX(1)',
+                ];
+              },
+            });
+        }
+      }
+      for (const node of record.addedNodes) {
+        if (!(node instanceof win.HTMLElement) || node.hasAttribute('data-operator-motion-paint')) continue;
+        rememberToggles(node);
+        if (node.matches(selector)) arrive(node);
+        node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
+        for (const row of [
+          node,
+          ...node.querySelectorAll<HTMLElement>(
+            '[data-testid="presentation-row"], [data-testid="playlist-node"]',
+          ),
+        ])
+          if (row.matches('[data-testid="presentation-row"], [data-testid="playlist-node"]'))
+            addedRows.add(row);
+      }
+      const elapsed = target.closest<HTMLElement>('[data-testid$="-elapsed"]');
+      if (elapsed) roll(elapsed);
+    }
+    if (cause() === 'pointer') {
+      const rows = [...addedRows]
+        .filter((row) => operatorTargetSafe(row) && operatorTargetVisible(row))
+        .slice(0, 6);
+      rows
+        .slice(0, 3)
+        .forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
+    }
+    // Mutations made by our own paint are consumed here; no virtual-row/observer replay.
+    observer.takeRecords();
+  });
+  const releaseOwner = ownOperatorMotion({
+    leave: (node, kind) => {
+      if (!operatorTargetSafe(node) || mode() === 'off') return;
+      const item =
+        kind === 'notice' || node.hasAttribute('data-notice')
+          ? 'M1-09'
+          : kind === 'dialog' || kind === 'sheet'
+            ? 'M1-08'
+            : 'M1-07';
+      // The native UI has already acted; this ghost contains only paint, never a copied word or control.
+      const channels = operatorChannels(item, mode(), 'close');
+      if (!channels.length || cause() !== 'pointer') return;
+      const panel =
+        item === 'M1-08'
+          ? (node.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? node)
+          : node;
+      const rect = panel.getBoundingClientRect();
+      if (!operatorTargetVisible(panel)) return;
+      const style = win.getComputedStyle(panel);
+      // Native words/actions disappear immediately; construction is inside the runtime's factory gate.
+      const key = keyFor(node, 'exit');
+      const first = channels[0];
+      if (!first) return;
+      const request: OperatorRequest = {
+        key,
+        item,
+        durationMs: ms(first.durationToken),
+        cause: 'pointer',
+        safe: () => !disposed && !doc.hidden && !doc.body.classList.contains('output'),
+      };
+      plans.set(request, {
+        host: node,
+        kind: 'face',
+        channels,
+        detached: true,
+        exitBox: { rect, colour: style.backgroundColor, radius: style.borderRadius },
+      });
+      runtime.play(request);
+    },
+  });
+  root.dataset['operatorMotionLayer'] = '';
+  const observation = () => {
+    const current = runtime.observation();
+    return {
+      ...current,
+      mode: mode(),
+      savedMode: root.dataset['interfaceMotion'] ?? null,
+      chip: root.dataset['chip'] ?? null,
+      finePointer: fine.matches,
+      opened: root.hasAttribute('data-opened'),
+      sinceShow: facts().sinceShow,
+      systemReduced: reduce.matches,
+      animationFactoryStarts,
+      knobAnimationStarts,
+      timerStarts: current.timerStarts + quietTimerStarts,
+      activeTimers: current.activeTimers + (quietTimer === null ? 0 : 1),
+      paintNodes: doc.querySelectorAll('[data-operator-motion-paint]').length,
+    };
+  };
+  Reflect.set(root, OPERATOR_MOTION_OBSERVATION, observation);
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: [
+      'data-interface-motion',
+      'data-chip',
+      'data-lit',
+      'aria-selected',
+      'aria-expanded',
+      'aria-checked',
+      'data-band-sweep',
+      'data-arrangement',
+      'hidden',
+      'inert',
+    ],
+  });
+  const listeners: [string, EventListener][] = [
+    ['pointerdown', pointerDown],
+    ['pointerup', pointerUp],
+    ['pointercancel', pointerUp],
+    ['pointerover', pointerOver],
+    ['pointerout', pointerOut],
+    ['pointermove', pointerMove],
+    ['keydown', keyboard],
+    ['focusin', focused],
+    ['drop', drop],
+    ['scroll', scroll],
+    ['dragstart', scroll],
+    ['visibilitychange', sync],
+  ];
+  for (const [name, listener] of listeners) doc.addEventListener(name, listener, true);
+  reduce.addEventListener('change', sync);
+  fine.addEventListener('change', sync);
+  forced.addEventListener('change', sync);
+  return () => {
+    disposed = true;
+    clearQuiet();
+    observer.disconnect();
+    runtime.destroy();
+    unshow();
+    releaseOwner();
+    for (const [name, listener] of listeners) doc.removeEventListener(name, listener, true);
+    reduce.removeEventListener('change', sync);
+    fine.removeEventListener('change', sync);
+    forced.removeEventListener('change', sync);
+    delete root.dataset['operatorMotionLayer'];
+    if (Reflect.get(root, OPERATOR_MOTION_OBSERVATION) === observation)
+      Reflect.deleteProperty(root, OPERATOR_MOTION_OBSERVATION);
+  };
+}
