@@ -1,0 +1,187 @@
+.arrangement-list-column {
+  --color-panel: var(--zone-left-surface);
+  --color-panel-2: var(--zone-left-selected);
+  --color-panel-3: var(--zone-left-selected);
+  --color-fg: var(--zone-left-text);
+  --color-muted: var(--zone-left-muted);
+  --color-heading: var(--zone-left-text);
+  --color-field: var(--zone-left-edge);
+  --color-line: var(--zone-left-line);
+  container: arrangement-list / inline-size;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--zone-left-surface);
+  color: var(--zone-left-text);
+}
+
+.arrangement-list-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.arrangement-list-head > button {
+  min-width: 0;
+  height: 28px;
+  padding-inline: 7px;
+  border-color: var(--zone-left-edge);
+  background: var(--zone-left-surface);
+  color: var(--zone-left-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.arrangement-list-head > [data-testid='library-button'] {
+  flex: 0 0 auto;
+}
+
+.arrangement-list-head > [data-testid='sabha-flow-button'] {
+  flex: 1;
+  justify-content: center;
+}
+
+.arrangement-list-column [data-strip],
+.arrangement-list-band {
+  --color-muted: var(--zone-left-on-band);
+  --color-heading: var(--zone-left-on-band);
+  background: var(--zone-left-band);
+  color: var(--zone-left-on-band);
+}
+
+.arrangement-list-column [data-testid='playlists'] [data-strip],
+.arrangement-list-column [data-testid='playlist-folders'] [data-strip] {
+  height: 28px;
+}
+
+[data-arrangement='night'] .arrangement-list-column [data-strip],
+[data-arrangement='night'] .arrangement-list-band {
+  border-inline-start: 3px solid var(--zone-left-stripe);
+}
+
+.arrangement-list-column [data-testid='sabha-flow'] {
+  min-height: min(100%, var(--flow-min-room));
+}
+
+.arrangement-list-lists {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.arrangement-list-lists[data-queue-open] > [data-testid='playlists'] {
+  min-height: 28px;
+  max-height: 36%;
+  flex: 0 1 auto;
+}
+
+.arrangement-list-column [data-testid='flow-now-next'] {
+  --color-muted: var(--zone-left-text);
+  background: var(--zone-left-selected);
+  border-color: var(--zone-left-selected-edge);
+}
+
+.arrangement-playlist-queue {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.arrangement-list-band {
+  display: flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+
+.arrangement-list-band h2 {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrangement-list-band > span {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.arrangement-playlist-queue > ul {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-block: 4px;
+}
+
+.arrangement-playlist-queue li > button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 4px 5px;
+  border-inline-start: 3px solid transparent;
+  background: var(--zone-left-surface);
+  color: var(--zone-left-text);
+  text-align: start;
+  font-size: 13px;
+}
+
+.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']) {
+  border-inline-start-color: var(--zone-left-selected-edge);
+  background: var(--zone-left-selected);
+}
+
+.arrangement-playlist-queue
+  li
+  > button:is([aria-current='true'], [aria-pressed='true'])
+  .arrangement-queue-duration {
+  color: var(--zone-left-text);
+}
+
+.arrangement-queue-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrangement-queue-duration {
+  flex-shrink: 0;
+  color: var(--zone-left-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@container arrangement-list (width < 220px) {
+  .arrangement-list-head > button > svg {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arrangement-list-head > button,
+  .arrangement-playlist-queue li > button {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']) {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
