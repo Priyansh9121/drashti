@@ -21,6 +21,15 @@ function sample(frame: ReviewedPoseFrame) {
   };
 }
 
+// Owner ruling 15 Dec 2026 ("All defaults", question 1): letter-drop's poses use Math.pow, whose last bit differs between
+// Electron's V8 and Node 22's. Under Node the port still matches the approved digest exactly; under Electron it must match
+// this pinned value instead, with the same strictness.
+const ELECTRON_DIGESTS: Readonly<Record<string, string>> = {
+  'letter-drop': '65e3402b850b67844bc5fe1d01394864051424d25b7cf7ae0722db10ba6589a7',
+};
+const expectedDigest = (id: string, approved: string): string =>
+  (process.versions['electron'] === undefined ? undefined : ELECTRON_DIGESTS[id]) ?? approved;
+
 describe('the48 reviewed lower-third animations', () => {
   it.each(reference.items)(
     '$id: retains the approved id, tier, timing and original pose signature',
@@ -44,7 +53,7 @@ describe('the48 reviewed lower-third animations', () => {
       ];
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(samples)));
       expect(Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')).toBe(
-        item.referenceDigest,
+        expectedDigest(item.id, item.referenceDigest),
       );
       expect(
         lowerThirdInputSchema.safeParse({
