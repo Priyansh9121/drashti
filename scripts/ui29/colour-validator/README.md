@@ -114,10 +114,12 @@ A/C now each have 100 complete review-data entries with full r5 promotion proof,
 and adding 50 new zone compositions each. Every new composition has a previously unused light-zone / zone-lightness
 order and changes at least two zones by 8 L* from each prior same-arrangement item, in addition to the unchanged
 full R1–R8 checks. These are additional construction guards, never shared-rule waivers. Each catalogue has ten
-genuine families with ten entries each. The latest direct-user approve-all covers the exact current200 served
-review items; the scoped receipt is OWNER-APPROVE-ALL-AC100.json. The full r6 replay passed 552460 checks;
-a fresh r7 replay is required after this checker publication,
-and real-app BASICS still gates activation. Numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
+genuine families with ten entries each. The owner's approve-all covers only A/C sets 1–50 each, which existed
+on the review page at that time. Sets 51–100 each are **included, pending owner review (created after approve-all)**;
+they ship unless rejected on the review page and do not wait for positive approval. The corrected scope and exact
+old/new IDs are in OWNER-APPROVE-ALL-AC100.json. Full r6 and r7 replays each passed 552460 checks;
+real integrated BASICS first and then the full local run still gate activation. Numeric promotion does not set
+the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
 pre/post reports, rejection logs, generator sources and uniqueness tables are in N/reports/ui29/colours/a/.
 I–L have 100 prose-only new composition ideas each in I-L-COMPOSITION-PLAN.md; they carry no values or role aliases.
 
