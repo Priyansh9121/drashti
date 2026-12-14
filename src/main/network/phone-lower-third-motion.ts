@@ -2,16 +2,24 @@ import type { EngineMessage } from '../../shared/engine/protocol';
 import type { EngineState, LowerThirdLayer } from '../../shared/engine/state';
 import { choreographyOf } from '../../shared/lower-third-choreographies';
 import { NEAREST_ALPHA17_MOTION } from '../../shared/lower-third-styles';
+import { reviewedLowerThird } from '../../shared/lower-third-29';
 
 function compatibleLayer(layer: LowerThirdLayer): LowerThirdLayer {
   const original = layer.look.motion;
   const motion = original === undefined ? undefined : NEAREST_ALPHA17_MOTION[original];
   // An alpha.28 choreography: the nearest design move the older page knows (it would play the default slide).
-  const nearest = choreographyOf(layer.animation)?.nearest;
-  if (motion === undefined && nearest === undefined) return layer;
+  // An older page has none of the new paint faces. Its existing whole-box Fade retains every word and logo
+  // without sending unknown IDs, shader/Lottie work or a guessed spatial version of the new choreography.
+  const nearest =
+    choreographyOf(layer.animation)?.nearest ??
+    (reviewedLowerThird(layer.animation) ? 'fade-steady' : undefined);
+  const exit =
+    layer.outAnimation !== undefined && reviewedLowerThird(layer.outAnimation) ? 'fade-steady' : undefined;
+  if (motion === undefined && nearest === undefined && exit === undefined) return layer;
   return {
     ...layer,
     ...(nearest !== undefined && { animation: nearest }),
+    ...(exit !== undefined && { outAnimation: exit }),
     ...(motion !== undefined && { look: { ...layer.look, motion } }),
   };
 }
