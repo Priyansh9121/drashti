@@ -25,6 +25,15 @@ export async function chooseWallpaperFromPicker(id: string | null, close?: () =>
   close?.();
 }
 
+/** The picker's initial focus, keeping the original chosen wallpaper first. */
+export function focusWallpaperPicker(panel: HTMLElement | null): void {
+  const button =
+    panel?.querySelector<HTMLButtonElement>('[data-wallpaper-choice][aria-pressed="true"]') ??
+    panel?.querySelector<HTMLButtonElement>('[data-wallpaper-choice]') ??
+    panel?.querySelector<HTMLButtonElement>('[data-testid="wallpapers-import"]');
+  button?.focus();
+}
+
 export function wallpaperGridIndex(current: number, key: string, count: number, columns: number): number {
   if (count === 0) return 0;
   if (key === 'Home') return 0;

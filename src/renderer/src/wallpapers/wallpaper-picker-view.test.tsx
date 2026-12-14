@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe('the approved wallpaper picker retains the real panel', () => {
-  it('has its exact non-modal name, Import, Close, None and the exact drop hint', () => {
+  it('keeps the original empty panel without an invented None tile', () => {
     vi.stubGlobal('document', { readyState: 'loading' });
     const html = renderToStaticMarkup(
       createElement(WallpaperPickerView, {
@@ -45,15 +45,15 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html).toContain('id="wallpaper-picker"');
     expect(html).toContain('data-testid="wallpapers-import"');
     expect(html).toContain('data-testid="wallpaper-picker-close"');
-    expect(html).toContain('None (black)');
+    expect(html).not.toContain('data-testid="wallpaper-none"');
     expect(html).toContain('No wallpapers yet');
     expect(html).toContain('Drag pictures here to add them');
   });
-  it('keeps None in a nonempty grid, includes the count and preserves missing-file Find access', () => {
+  it('has only real wallpapers, the count and original missing-file Find access', () => {
     vi.stubGlobal('document', { readyState: 'loading' });
     data.state.view = { wallpapers: [wallpaper], chosenId: wallpaper.id, quotesToDraw: null };
     const html = renderToStaticMarkup(<WallpapersPanel fill picker onClose={() => undefined} />);
-    expect(html).toContain('data-testid="wallpaper-none"');
+    expect(html).not.toContain('data-testid="wallpaper-none"');
     expect(html).toContain('data-testid="wallpaper-picker-count"');
     expect(html).toContain('data-testid="wallpaper-find-missing"');
     expect(html).toContain('Placeholder wallpaper');
@@ -77,7 +77,7 @@ describe('the approved wallpaper picker retains the real panel', () => {
   });
 
   it.each([
-    { picker: true, chosen: true, expected: wallpaper.id },
+    { picker: true, chosen: true, expected: null },
     { picker: true, chosen: false, expected: wallpaper.id },
     { picker: false, chosen: true, expected: null },
     { picker: false, chosen: false, expected: wallpaper.id },
@@ -97,9 +97,9 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(choose).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
-  it('does not advertise click-for-none on the chosen picker tile', () => {
+  it('retains the alpha.28 chosen-click title in the picker', () => {
     const html = renderToStaticMarkup(<WallpaperTile wallpaper={wallpaper} chosen picker />);
-    expect(html).not.toContain('click for none');
+    expect(html).toContain('click for none');
     expect(html).toContain('in use');
   });
 });

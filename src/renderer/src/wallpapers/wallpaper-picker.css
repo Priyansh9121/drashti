@@ -110,13 +110,6 @@
   border-radius: 5px;
 }
 
-.wallpaper-none-picture {
-  background: black;
-  color: white;
-  font-size: 11px;
-  font-weight: 700;
-}
-
 .wallpaper-picker [data-wallpaper-choice][aria-pressed='true'] [data-wallpaper-picture] {
   border: 2px solid var(--wallpaper-chosen-edge);
 }
@@ -156,10 +149,6 @@
 
 .wallpaper-picker [data-testid='wallpaper-count'] {
   display: flex;
-}
-
-.wallpaper-picker-empty {
-  grid-column: 1 / -1;
 }
 
 .wallpaper-picker-hint {
