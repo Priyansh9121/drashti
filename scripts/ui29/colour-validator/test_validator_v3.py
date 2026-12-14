@@ -126,7 +126,7 @@ class SharedPaletteV3Tests(unittest.TestCase):
         self.assertTrue(check['passed'])
         self.assertTrue(self.check(report, 'R4', 'clear-audio-shared-shade')['passed'])
 
-    def test_current_source_cannot_promote_under_the_approved_single_anchor_policy(self):
+    def test_current_pending_core_source_cannot_promote(self):
         data = pool()
         # The numeric double tests the gate only, never these synthetic colours.
         from unittest import mock
@@ -137,7 +137,7 @@ class SharedPaletteV3Tests(unittest.TestCase):
                 result = subject.promote_catalogue(copy.deepcopy(data))
                 blockers = result['analysis']['promotionBlockers']
             except (KeyError, TypeError, ValueError) as error:
-                self.fail('The required single-anchor promotion gate is absent: ' + str(error))
+                self.fail('The required published-core promotion gate is absent: ' + str(error))
         self.assertFalse(result['promoted'])
         self.assertNotIn('catalogue', result)
         self.assertTrue(blockers)

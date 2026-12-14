@@ -5,15 +5,16 @@ Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed ve
 Current state: version-3 **diagnostics only**, consuming piece 4's all-eight source commit
 `88f8a576a531d38bea8c361065d4ca41e8213756`, manifest v3 revision 2 SHA256
 `d536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec`.
-The shared source still requires two promoted flags and marks core values pending. The latest direct ruling
-instead requires one Black promotion anchor, a separate versioned runtime Black/White policy and the approved
-section 8.8 values. Therefore promotion and ready validation are blocked. Piece 4 owns the corrected fields
-and core source; this checker consumes their actual core adapter without inventing an app schema. Complete A/C
+The final lead ruling withdraws the one-anchor proposal: committed v3 is canonical, with exactly two true flags,
+Black/dark and White/light, `defaultIds:{dark:'black',light:'white'}` and runtime system selection. Both entries
+and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and next manifest;
+the currently pinned revision still marks core values pending. This checker consumes the real shared adapter
+and strict schema without inventing fields. Complete A/C
 draft catalogues each contain ten exact approved cores and forty additional checked sets. The whole catalogues
 remain unpromoted because core inputs fail actual AA checks. No catalogue/default has been accepted here.
 
 The validator consumes piece 4's emitted version-3 JSON manifest and diagnostic candidate input described in
-`N/reports/ui29/colours/V3-PLUMBING.md`. Its paired promotion policy is superseded by the direct one-anchor ruling.
+`N/reports/ui29/colours/V3-PLUMBING.md`. Its two-default promotion policy is the final canonical ruling.
 This checker does not define a competing role manifest or app schema. All R1–R8
 thresholds and exact pair clarifications come from BUILD-SPEC section 8 and that shared manifest. Arrangement
 metadata is separate from the persisted Saral/Ek/Rekha type/density Layout setting.
@@ -39,12 +40,12 @@ Preserve Sabha flow entry points, the remembered overlay, Today action, tool-doc
 
 `validator.py` exposes `load_manifest`, `analyze_catalogue`, `validate_catalogue`, and `promote_catalogue`.
 Diagnostic input is exactly the currently committed shared schema: all `default:false` entries, version 3,
-and `intendedDefaultIds:{dark:'black',light:'white'}`. This is diagnostic serialization, not authorization for
-two promotion flags. Analysis runs every numeric/spread check even after structural failure. Small pools
+and `intendedDefaultIds:{dark:'black',light:'white'}`. Analysis runs every numeric/spread check even after structural failure. Small pools
 fail R8 rather than suppressing it. Reports expose `promotionBlockers`; neither validation nor promotion
-can claim readiness while the shared contract is incompatible. Promotion emits no catalogue and retains
-no legacy Console intention or guessed new-field adapter. The corrected source must restore strict parse
-and the second FULL R1–R8 pass before promotion becomes available.
+can claim readiness while the canonical core source is pending or any full check fails. Eligible promotion
+deep-copies the input, replaces the intention with v3's `defaultIds`, marks Black and White only, then invokes
+the actual strict parser and a second FULL R1–R8 pass. Any failed default, entry, cross-pair, spread, structure
+or source gate revokes promotion and emits no catalogue. There is no fallback or legacy Console intention.
 
 Actual tool/group values must belong to the exact canonical two-shade palette and be the highest-contrast
 permitted shade on every declared ground. List marks check both normal and selected rows. Light chroma 30 /
@@ -77,8 +78,14 @@ It separates numeric eligibility from promotion and installed/owner/rendered acc
 altered manifest thresholds cannot pass. Frame/cue/divider declarations are explicitly distinguished from
 unperformed rendered verification. Optional separate evidence can contradict declarations and produce a failure.
 
-Labelled numerical test doubles prove that successful numeric diagnostics and a real structural parse cannot
-bypass the incompatible-source promotion gate. They also prove that promoted input still receives all rules
-after a structural rejection. Synthetic grey fixtures are not palette acceptance evidence. Actual numerical
+Labelled numerical/publication test doubles prove the two-flag transformation, real strict parsing, second
+full check and revocation; they never certify the synthetic grey fixture or bypass an actual source gate.
+Missing/wrong-base Black OR White cannot pass. Pending source still cannot promote after numeric/structural
+success; promoted input receives all rules even after structural rejection. Actual numerical
 fixtures run the real math. Read QA's sole `build/PARITY-28.md` before every commit; this offline checker moves
 or removes no app capability and makes no joined feature-parity claim.
+
+Every analysis/validation also compares actual core metadata and every role supplied by piece 4's real
+`coreSurfaceBasis` adapter. Missing cores, wrong source bases or changed approved values produce a failed
+`coreSource` result; numeric and structural success cannot override it. Published derived-role revisions are
+consumed through that same adapter. This source check never guesses replacement values or weakens a floor.
