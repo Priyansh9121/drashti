@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   COLOUR_RULES,
   CORE_COMBINATIONS,
+  CORE_DISPLAY_GROUP,
   DRAFT_ARRANGEMENTS,
   SYSTEM_DEFAULT_IDS,
   combinationManifest,
@@ -22,6 +23,12 @@ const entrySchema = z
   })
   .strict()
   .superRefine((entry, ctx) => {
+    if (entry.family.toLowerCase() === CORE_DISPLAY_GROUP.toLowerCase())
+      ctx.addIssue({
+        code: 'custom',
+        path: ['family'],
+        message: 'Default is a display group; give this combination its own real family.',
+      });
     const core = CORE_COMBINATIONS.find((item) => item.id === entry.id);
     if (core && entry.name !== core.name)
       ctx.addIssue({
