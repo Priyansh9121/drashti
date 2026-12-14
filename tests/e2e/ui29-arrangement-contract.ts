@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-/** Final1a:54px top in every arrangement; non-D513px, D549px;96/192 visible reading floors unchanged. */
+import { BASICS_ARRANGEMENTS } from './ui29-basics-contract';
+/** Gross room513px / D,O,Q,T549px; the native conditional37px Quick row consumes it. */
 /** QA expectations come from BUILD-SPEC0a/1a/2/5/7 and PARITY-PHOTOS, independent of grid calculations. */
 export const QA_ARRANGEMENTS = [
   { id: 'console', tools: 'topbar', minimumFlowHeight: 513 },
@@ -75,8 +76,13 @@ export interface QaPositions {
   next: QaBox;
   oops: QaBox;
 }
-export interface QaFlowRoom {
+export type QaFlowArrangement = (typeof BASICS_ARRANGEMENTS)[number];
+export interface QaFlowColumnRoom {
   column: number;
+  quickRow: number;
+  pinCount: number;
+}
+export interface QaFlowRoom extends QaFlowColumnRoom {
   list: number;
   page: number;
   pinnedCut: readonly string[];
@@ -127,11 +133,25 @@ export function coverageFaults(
   for (const id of expected) if (!seen.has(id)) faults.push(`${id}: no runtime journey`);
   return faults;
 }
-export function flowRoomFaults(id: QaArrangement, room: QaFlowRoom): string[] {
-  const minimum = QA_ARRANGEMENTS.find((a) => a.id === id)?.minimumFlowHeight;
-  assert(minimum);
+export function flowColumnFaults(id: QaFlowArrangement, room: QaFlowColumnRoom): string[] {
+  assert(
+    BASICS_ARRANGEMENTS.some((arrangement) => arrangement === id),
+    'approved arrangement required',
+  );
+  const gross = ['mirror', 'stage-cues', 'cross-desk', 'paired-bays'].includes(id) ? 549 : 513;
   const faults: string[] = [];
+  const measuredPins = Number.isInteger(room.pinCount) && room.pinCount >= 0;
+  if (!measuredPins) faults.push('Quick bar: unmeasured pin count');
+  const expectedQuick = measuredPins && room.pinCount > 0 ? 37 : 0;
+  const measuredQuick = Number.isFinite(room.quickRow) && room.quickRow === expectedQuick;
+  if (!measuredQuick) faults.push(`Quick bar: expected${expectedQuick}px for measured pins`);
+  // Missing/oversized/inconsistent evidence never earns extra room.
+  const minimum = gross - (measuredPins && measuredQuick ? room.quickRow : 0);
   if (!Number.isFinite(room.column) || room.column < minimum) faults.push(`column: below${minimum}px`);
+  return faults;
+}
+export function flowRoomFaults(id: QaFlowArrangement, room: QaFlowRoom): string[] {
+  const faults = flowColumnFaults(id, room);
   if (!Number.isFinite(room.list) || room.list < 96) faults.push('read list: below96px');
   if (!Number.isFinite(room.page) || room.page < 192) faults.push('PDF page: below192px');
   for (const part of room.pinnedCut) faults.push(`pinned clipped: ${part}`);

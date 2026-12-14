@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { ENGLISH, writeFlows } from './sabha-flow-fixtures';
 import { cutOff } from './window-size';
-import { expectArrangedFlowFloor } from './ui29-left';
+import { expectArrangedFlowFloor, readArrangedFlowColumn } from './ui29-left';
 import {
   QA_ARRANGEMENTS,
   QA_COLOURS,
@@ -50,8 +50,7 @@ async function overlay(panel: Locator) {
   ).toEqual({ off: [0, 0, 0, 0], inert: true });
 }
 async function floors(win: Page, id: QaArrangement, simple = false) {
-  const panel = flow(win, simple),
-    left = column(win, simple);
+  const panel = flow(win, simple);
   for (const testId of ['flow-file', 'flow-now', 'flow-next', 'flow-back-button', 'flow-next-button'])
     await expectWhole(panel.getByTestId(testId), `pinned ${testId}`);
   for (const name of ['Read list', 'PDF page'])
@@ -69,16 +68,32 @@ async function floors(win: Page, id: QaArrangement, simple = false) {
   const pageHeight = pageRoom.box.height - pageRoom.height;
   if (!simple) await expectArrangedFlowFloor(win, 'page');
   expect(pageHeight, 'original PDF-frame floor').toBeGreaterThanOrEqual(192);
-  // Per-arrangement mock column minima apply to Pro. Simple keeps the alpha.28 geometry and both reading floors.
-  if (!simple)
+  // Gross/net arrangement budgets apply to Pro. Simple retains its original geometry and both reading floors.
+  if (!simple) {
+    const measured = await readArrangedFlowColumn(win);
+    expect(measured.arrangement).toBe(id);
+    const evidence = {
+      ...measured,
+      state: 'PDF page with whole pinned controls',
+      visibleRead: listHeight,
+      visiblePdf: pageHeight,
+      readShortfall: Math.max(0, 96 - listHeight),
+      pdfShortfall: Math.max(0, 192 - pageHeight),
+    };
+    await test.info().attach('native-flow-room', {
+      body: JSON.stringify(evidence, null, 2),
+      contentType: 'application/json',
+    });
     expect(
       flowRoomFaults(id, {
-        column: (await boxOf(left)).height,
+        ...measured.room,
         list: listHeight,
         page: pageHeight,
         pinnedCut: [],
       }),
+      `actual native flow evidence: ${JSON.stringify(evidence)}`,
     ).toEqual([]);
+  }
   for (const testId of ['flow-now', 'flow-next', 'flow-back-button', 'flow-next-button'])
     await expectWhole(panel.getByTestId(testId), `pinned with PDF ${testId}`);
   const zoom = panel.getByRole('textbox', { name: 'Zoom', exact: true });

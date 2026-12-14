@@ -1,0 +1,208 @@
+{
+  "kind": "Pinned producer source data only; actual visible flow and shortfalls are unmeasured",
+  "source": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/build/quickbar-flow-room.json",
+  "sourceSha256": "ed74dc79abb5d999480c4e76496eb2fb15e08a1895589adc79a9ec2a1d169de5",
+  "candidate": "d5bad90dc31e94f36281d9dd04c495b2e54f9974",
+  "rows": [
+    {
+      "letter": "A",
+      "id": "console",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "B",
+      "id": "night",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "C",
+      "id": "daylight",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "D",
+      "id": "mirror",
+      "gross": 549,
+      "quickRow": 37,
+      "withPins": 512,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "E",
+      "id": "slides-first",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "F",
+      "id": "studio",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "G",
+      "id": "big-live",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "H",
+      "id": "cue-list",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "I",
+      "id": "companion-desk",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "J",
+      "id": "reading-desk",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "K",
+      "id": "media-workbench",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "L",
+      "id": "laptop-deck",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "M",
+      "id": "lyrics-desk",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "N",
+      "id": "video-watch",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "O",
+      "id": "stage-cues",
+      "gross": 549,
+      "quickRow": 37,
+      "withPins": 512,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "P",
+      "id": "room-to-read",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "Q",
+      "id": "cross-desk",
+      "gross": 549,
+      "quickRow": 37,
+      "withPins": 512,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "R",
+      "id": "inner-spine",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "S",
+      "id": "broadcast-bridge",
+      "gross": 513,
+      "quickRow": 37,
+      "withPins": 476,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    },
+    {
+      "letter": "T",
+      "id": "paired-bays",
+      "gross": 549,
+      "quickRow": 37,
+      "withPins": 512,
+      "readFloor": 96,
+      "pdfFloor": 192,
+      "actualMeasuredShortfall": null
+    }
+  ]
+}
