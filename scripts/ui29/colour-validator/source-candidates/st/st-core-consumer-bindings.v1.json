@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "source": {
+    "approval": "Direct lead/user EXPLICIT RULING: every protected core R2 conflict in owned arrangements uses a corrected literal same-core distinct-ground consumer binding first; only if no such binding passes all rules, the smallest arrangement-local ground tint. Record every path; no other ruling is awaited.",
+    "baselineSourceCommit": "7defa21526d9328e489aea9f6ec95d16637c0770",
+    "baselineManifestSha256": "c509c7414308f6b9dc0e0ac6ca4cce50c1c096cd7c96af34649a98f73f4dcc47",
+    "applicationOrder": "After original derived/Wallpaper and published JKL/MOP/O policies. All S/T donors resolve from the original pre-ST-binding same-core map; no chaining.",
+    "allRulesDependencies": "T actual-middle Wallpaper host AA must pass with existing marks/glyphs preserved; the two existing canonical outline-shade selections and three previously omitted count words are necessary R1/R4 completions. No new role/schema/feature is introduced."
+  },
+  "bindings": {
+    "broadcast-bridge": {
+      "black": {
+        "--zone-desk-surface": "--zone-left-selected",
+        "--zone-side-surface": "--zone-left-surface"
+      },
+      "graphite": {
+        "--zone-side-surface": "--zone-left-surface"
+      },
+      "teal": {
+        "--zone-right-surface": "--zone-middle-card"
+      },
+      "plum": {
+        "--zone-desk-surface": "--zone-right-surface"
+      },
+      "rich-gold": {
+        "--zone-desk-surface": "--zone-right-surface",
+        "--zone-side-surface": "--zone-left-surface"
+      }
+    },
+    "paired-bays": {
+      "teal": {
+        "--zone-top-surface": "--zone-middle-surface",
+        "--zone-middle-surface": "--zone-middle-card"
+      },
+      "plum": {
+        "--zone-top-surface": "--zone-side-surface",
+        "--zone-middle-surface": "--zone-side-surface"
+      },
+      "black": {
+        "--zone-middle-surface": "--zone-bar-surface"
+      },
+      "rich-gold": {
+        "--zone-middle-surface": "--zone-middle-card"
+      }
+    }
+  },
+  "tintOverrides": {
+    "broadcast-bridge": {
+      "white": {
+        "--zone-side-surface": "#313433"
+      }
+    },
+    "paired-bays": {
+      "black": {
+        "--zone-right-surface": "#001a00"
+      },
+      "white": {
+        "--zone-top-surface": "#d4c7d3",
+        "--zone-middle-surface": "#c5c9c4"
+      },
+      "ash": {
+        "--zone-right-surface": "#1d2c1e"
+      },
+      "rich-gold": {
+        "--zone-right-surface": "#111d0c"
+      },
+      "graphite": {
+        "--zone-middle-surface": "#d6ded5"
+      }
+    }
+  },
+  "paletteShadeCorrections": {
+    "paired-bays": {
+      "graphite": {
+        "--wallpaper-edge": "#1a682a"
+      },
+      "slate": {
+        "--wallpaper-edge": "#1a682a"
+      }
+    }
+  },
+  "omittedCountWordBindings": {
+    "black": {
+      "--zone-middle-muted": "--zone-right-text"
+    },
+    "teal": {
+      "--zone-middle-muted": "--zone-right-text"
+    },
+    "plum": {
+      "--zone-middle-muted": "--zone-right-text"
+    }
+  }
+}
