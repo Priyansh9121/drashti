@@ -29,7 +29,7 @@ function probe(index = 0, arrangement: DraftArrangement = 'console') {
     name: named?.[1] ?? `Transport probe ${index}`,
     family: `Family ${index % 8}`,
     arrangement,
-    base: index === 1 || index >= 26 ? 'light' : 'dark',
+    base: [1, 4, 5, 7].includes(index) || index >= 26 ? 'light' : 'dark',
     default: index < 2,
     tokens: Object.fromEntries(combinationManifest(arrangement).roles.map((role) => [role, '#123456'])),
   };
