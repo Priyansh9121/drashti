@@ -23,7 +23,7 @@ def pool(arrangement="console", count=2):
         entries.append({
             "id": core["id"] if core else f"probe-{index}",
             "name": core["name"] if core else f"Probe {index}",
-            "family": "Default" if core else f"family-{index % 8}",
+            "family": f"family-{index % 8}",
             "arrangement": arrangement,
             "base": ("light" if core["id"] in ("white", "ash", "saffron", "indigo") else "dark")
                     if core else ("dark" if index % 2 == 0 else "light"),

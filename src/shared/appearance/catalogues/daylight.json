@@ -11,7 +11,7 @@
       "id": "black",
       "name": "Black",
       "base": "dark",
-      "family": "Default",
+      "family": "Deep night",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -159,7 +159,7 @@
       "id": "white",
       "name": "White",
       "base": "light",
-      "family": "Default",
+      "family": "Daylight",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -307,7 +307,7 @@
       "id": "graphite",
       "name": "Graphite",
       "base": "dark",
-      "family": "Default",
+      "family": "Deep night",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -455,7 +455,7 @@
       "id": "slate",
       "name": "Slate",
       "base": "dark",
-      "family": "Default",
+      "family": "Deep night",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -603,7 +603,7 @@
       "id": "ash",
       "name": "Ash",
       "base": "light",
-      "family": "Default",
+      "family": "Daylight",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -751,7 +751,7 @@
       "id": "saffron",
       "name": "Saffron",
       "base": "light",
-      "family": "Default",
+      "family": "Mandir",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -899,7 +899,7 @@
       "id": "teal",
       "name": "Teal",
       "base": "dark",
-      "family": "Default",
+      "family": "Jewel",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -1047,7 +1047,7 @@
       "id": "indigo",
       "name": "Indigo",
       "base": "light",
-      "family": "Default",
+      "family": "Jewel",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -1195,7 +1195,7 @@
       "id": "plum",
       "name": "Plum",
       "base": "dark",
-      "family": "Default",
+      "family": "Jewel",
       "arrangement": "daylight",
       "default": false,
       "tokens": {
@@ -1343,7 +1343,7 @@
       "id": "rich-gold",
       "name": "Rich gold",
       "base": "dark",
-      "family": "Default",
+      "family": "Mandir",
       "arrangement": "daylight",
       "default": false,
       "tokens": {

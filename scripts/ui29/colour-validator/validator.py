@@ -18,9 +18,9 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json'
-MANIFEST_SHA256 = '3e57734d9bbaba18aefa25837ad1bd8ab79d132ba6164427f5b5f4cbc27e3798'
-CHECKER_VERSION = '3.0.4'
+MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r4.json'
+MANIFEST_SHA256 = 'b2d20f031c82a0491dcb5fdf85f8e7b613382ee13bf08b436d2f16f3fd0d901f'
+CHECKER_VERSION = '3.0.5'
 RULES = tuple('R' + str(number) for number in range(1, 9))
 _spec = importlib.util.spec_from_file_location('ui29_colour_math', HERE / 'colour_math.py')
 colour = importlib.util.module_from_spec(_spec)
@@ -384,7 +384,11 @@ def _run_rules(data, manifest, evidence=None):
     spread = rules['R8']
     scalar('R8', 'entry-count', None, [], 'entries', spread['minEntries'], lambda values: len(entries))
     families = Counter(str(entry.get('family', '')).strip().lower() for entry in entries)
-    scalar('R8', 'family-count', None, [], 'families-casefolded', spread['minFamilies'], lambda values: len(families))
+    reserved = {name.strip().lower() for name in manifest['metadata']['familyReservedDisplayGroups']}
+    scalar('R8', 'reserved-display-group-family', None, [], 'entries-using-reserved-display-group', 0,
+           lambda values: sum(count for family, count in families.items() if family in reserved), maximum=True)
+    scalar('R8', 'family-count', None, [], 'families-casefolded', spread['minFamilies'],
+           lambda values: len(set(families) - reserved))
     for family, count in sorted(families.items()):
         scalar('R8', 'family-' + family, None, [], 'entries-per-family', spread['maxPerFamily'],
                lambda values, count=count: count, maximum=True)

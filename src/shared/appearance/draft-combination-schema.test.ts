@@ -51,6 +51,20 @@ function candidate() {
 }
 
 describe('version-3 draft structure with explicit dark and light system defaults', () => {
+  it('never counts the Default display group as a family or a substitute for eight genuine families', () => {
+    const input = catalogue();
+    // This superficially has eight labels: ten display-group entries plus seven genuine families.
+    const falseEight = {
+      ...input,
+      combinations: input.combinations.map((entry, i) => ({
+        ...entry,
+        family: i < 10 ? 'Default' : `Real family ${i % 7}`,
+      })),
+    };
+    expect(() => parseDraftCatalogue(falseEight)).toThrow();
+    for (const family of ['Default', 'default', ' DEFAULT '])
+      expect(() => parseDraftCombination({ ...probe(), family })).toThrow();
+  });
   it('preserves exact role values and metadata without certifying synthetic colours', () => {
     expect(parseDraftCombination(probe())).toEqual(probe());
     expect(parseDraftCatalogue(catalogue())).toEqual(catalogue());

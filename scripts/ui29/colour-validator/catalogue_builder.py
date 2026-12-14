@@ -28,6 +28,13 @@ FAMILIES = (
     ('season', 'Seasonal', 185, ('Monsoon Veranda', 'Winter Glass', 'Summer Canopy', 'Autumn Orchard', 'Spring Terrace'), 'dddll'),
 )
 
+# Explicit A/C construction metadata; the shared Default display group is separate.
+CORE_FAMILIES = {
+    'black': 'Deep night', 'white': 'Daylight', 'graphite': 'Deep night',
+    'slate': 'Deep night', 'ash': 'Daylight', 'saffron': 'Mandir',
+    'teal': 'Jewel', 'indigo': 'Jewel', 'plum': 'Jewel', 'rich-gold': 'Mandir',
+}
+
 
 def _require_arrangement(arrangement):
     if arrangement not in ('console', 'daylight'):
@@ -114,7 +121,7 @@ def _core_entries(arrangement):
     for core in manifest['metadata']['core']['entries']:
         basis = validator.strict_parse({'arrangement': arrangement, 'id': core['id']}, 'core-basis')
         entries.append({'id': basis['id'], 'name': basis['name'], 'base': basis['base'],
-                        'family': 'Default', 'arrangement': arrangement, 'default': False,
+                        'family': CORE_FAMILIES[core['id']], 'arrangement': arrangement, 'default': False,
                         'tokens': complete_tokens(arrangement, basis['tokens'])})
     return entries
 

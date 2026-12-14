@@ -3,8 +3,12 @@
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
 Current source: piece 4's all-eight commit
-`3fae289329ce62a2eb72d30e3438e62034f55559`, manifest v3 revision 3 SHA256
-`3e57734d9bbaba18aefa25837ad1bd8ab79d132ba6164427f5b5f4cbc27e3798`.
+`6285b4c38f1eb8853406a6f5c49dc3cda1bb011a`, manifest v3 revision 4 SHA256
+`b2d20f031c82a0491dcb5fdf85f8e7b613382ee13bf08b436d2f16f3fd0d901f`.
+The requested revision-3 API remains available at immutable commit
+`03186606ac344af608d1f80311d3f9917265bf7e`; use each checker's exact matching source contract.
+Revision 4 reserves `Default` for the ten-core display group. Every core has an explicit genuine
+family and counts toward all R8 totals. Reserved display labels cannot supply an eighth family.
 The final lead ruling withdraws the one-anchor proposal: committed v3 is canonical, with exactly two true flags,
 Black/dark and White/light, `defaultIds:{dark:'black',light:'white'}` and runtime system selection. Both entries
 and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and next manifest;
