@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import legacy from './__fixtures__/lower-third-legacy-inputs-29.json';
 import { NEW_LOWER_THIRD_TEMPLATES_29 } from './lower-third-designs-29';
-import { LOWER_THIRD_TEMPLATES, BEST_LOWER_THIRD_TEMPLATES, templatesOfTier } from './lower-third-templates';
+import {
+  BEST_LOWER_THIRD_TEMPLATES,
+  LEGACY_LOWER_THIRD_TEMPLATES,
+  LOWER_THIRD_TEMPLATES,
+  templatesOfTier,
+} from './lower-third-templates';
 import { findTemplates } from './lower-third-search';
 import { lowerThirdInputSchema } from './lower-thirds';
 import { templateDesign29 } from './lower-third-template-data-29';
@@ -15,9 +20,12 @@ describe('the reviewed200 in the actual native catalogue and gallery paths', () 
     );
     expect(new Set(LOWER_THIRD_TEMPLATES.map(({ id }) => id)).size).toBe(308);
     expect(new Set(LOWER_THIRD_TEMPLATES.map(({ name }) => name.toLowerCase())).size).toBe(308);
-    expect(new Set(BEST_LOWER_THIRD_TEMPLATES.map(({ id }) => id))).toEqual(
-      new Set(LOWER_THIRD_TEMPLATES.map(({ id }) => id)),
-    );
+    // Lead ruling (owner-delegated, 14 Dec): alpha.28's curated Best 20 stays exactly as it was (its exact list is
+    // pinned in lower-third-studio.test.ts); All shows the 308, and the 200 are found by All, search, tier and id
+    // (below), never by widening Best.
+    const legacyIds = new Set(LEGACY_LOWER_THIRD_TEMPLATES.map(({ id }) => id));
+    expect(BEST_LOWER_THIRD_TEMPLATES).toHaveLength(20);
+    expect(BEST_LOWER_THIRD_TEMPLATES.filter(({ id }) => !legacyIds.has(id))).toEqual([]);
   });
 
   it.each(NEW_LOWER_THIRD_TEMPLATES_29)(
