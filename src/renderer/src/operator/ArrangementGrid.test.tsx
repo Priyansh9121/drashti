@@ -62,4 +62,12 @@ describe('the arrangement scaffold hosts existing region bodies', () => {
     }
     expect(render('console')).toMatch(/data-arrangement-slot="tool"[^>]*data-zone="right"/u);
   });
+
+  it('exposes the approved far-right rail in Night and Studio only', () => {
+    for (const id of ids) {
+      const rail = /<div([^>]*data-arrangement-slot="rail"[^>]*)>/u.exec(render(id))?.[1];
+      expect(rail).toBeDefined();
+      expect(/\bhidden/u.test(rail ?? ''), id).toBe(id !== 'night' && id !== 'studio');
+    }
+  });
 });
