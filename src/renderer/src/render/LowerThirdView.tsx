@@ -768,6 +768,7 @@ function LowerThirdPicture({
   const neutralPictureSlot = lightEligible && lightOf && MAX_LIGHTS[lightOf].shape === 'emblem';
   const light =
     lightEligible && lightOf && MAX_LIGHTS[lightOf].shape === 'strip' && maxLightAllowed() ? lightOf : null;
+  const lightClips = light ? MAX_LIGHT_CLIPS[light] : undefined;
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
@@ -836,7 +837,7 @@ function LowerThirdPicture({
           ) : (
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
           ))}
-        {light && (
+        {light && lightClips && (
           <div
             aria-hidden="true"
             data-lt-light={light}
@@ -847,7 +848,7 @@ function LowerThirdPicture({
               <video
                 key={clip}
                 data-lt-light-clip={clip}
-                src={MAX_LIGHT_CLIPS[light][clip]}
+                src={lightClips[clip]}
                 muted
                 playsInline
                 preload="auto"

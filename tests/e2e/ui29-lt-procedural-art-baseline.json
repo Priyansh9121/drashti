@@ -1,0 +1,249 @@
+{
+  "owner": "bottom",
+  "source": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/motion/LT-SYMBOLS-REMOVED.json",
+  "sha256": "fc5a8304a30662184bfec0200c50fd4dc5020c084ae547be70ab7018f0366a16",
+  "sourceSha256": {
+    "src/shared/lower-third-styles.ts": "f651c939a39540ba96613adac240ee988bce4de1b3a2484091ddfd4cef33b4c2",
+    "src/shared/lower-third-motions-more.ts": "c4a5a7c2e97128b8531d1b76ca0dd9249c9741dea06ee76a67140c235f1d8bae",
+    "src/shared/lower-third-max.ts": "453d5e4d0f058d2ca1988da9176ff8446b340e7c0bea0d55e708ca3bde1c90bb",
+    "src/renderer/src/render/max-light.ts": "63be0f66758aad7fce095c044248a6c0caa4d07b33e564b370654738a9ee55fd",
+    "tools/lt-blender/build_diya_flame.py": "80056aa11de533f22d439012125a487a464209409ee4e0531fa9b79159bd8727",
+    "tools/lt-blender/build_golden_lotus.py": "c80949927e94e0b16b1b0ff508d3df1ab91dc791bc36e2822d45251fed2f026b"
+  },
+  "purpose": "known original object-shaped procedural pieces; negative regression gate, not exhaustive semantic art clearance",
+  "programs": [
+    {
+      "motion": "bloom",
+      "template": "lotus-nameplate",
+      "originalPieces": [
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, #f4a6c6a6, #f4a6c61a)"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05))"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, #f4a6c6a6, #f4a6c61a)"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05))"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, #f4a6c6a6, #f4a6c61a)"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05))"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, #f4a6c6a6, #f4a6c61a)"
+        },
+        {
+          "position": "absolute",
+          "left": "86%",
+          "top": "50%",
+          "width": "0.3em",
+          "height": "0.95em",
+          "marginLeft": "-0.15em",
+          "marginTop": "-0.95em",
+          "borderRadius": "50%",
+          "transformOrigin": "50% 100%",
+          "background": "linear-gradient(0deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05))"
+        }
+      ],
+      "what": "Eight elongated radial ellipses explicitly form a flower in MORE_MOTIONS.bloom.",
+      "replace": "Eight nonradial unequal rectangular segments on two displaced open rails; no radial/petal arrangement.",
+      "source": "src/shared/lower-third-motions-more.ts:124-155",
+      "kind": "css-primitive-replacement",
+      "runtimeOwner": "LIVE legacy renderer/shared-motion wiring via lead"
+    },
+    {
+      "motion": "petals",
+      "template": "rose-petals",
+      "originalPieces": [
+        {
+          "position": "absolute",
+          "left": "7%",
+          "top": "-0.3em",
+          "width": "0.3em",
+          "height": "0.17em",
+          "borderRadius": "0.17em 0",
+          "background": "#f6a5c0d9"
+        },
+        {
+          "position": "absolute",
+          "left": "23%",
+          "top": "-0.3em",
+          "width": "0.3em",
+          "height": "0.17em",
+          "borderRadius": "0.17em 0",
+          "background": "rgba(255, 255, 255, 0.8)"
+        },
+        {
+          "position": "absolute",
+          "left": "38%",
+          "top": "-0.3em",
+          "width": "0.3em",
+          "height": "0.17em",
+          "borderRadius": "0.17em 0",
+          "background": "#f6a5c0d9"
+        },
+        {
+          "position": "absolute",
+          "left": "55%",
+          "top": "-0.3em",
+          "width": "0.3em",
+          "height": "0.17em",
+          "borderRadius": "0.17em 0",
+          "background": "rgba(255, 255, 255, 0.8)"
+        },
+        {
+          "position": "absolute",
+          "left": "71%",
+          "top": "-0.3em",
+          "width": "0.3em",
+          "height": "0.17em",
+          "borderRadius": "0.17em 0",
+          "background": "#f6a5c0d9"
+        },
+        {
+          "position": "absolute",
+          "left": "88%",
+          "top": "-0.3em",
+          "width": "0.3em",
+          "height": "0.17em",
+          "borderRadius": "0.17em 0",
+          "background": "rgba(255, 255, 255, 0.8)"
+        }
+      ],
+      "what": "Six leaf-like pieces use asymmetric rounded corners in the native petals program.",
+      "replace": "Six plain rectangular light flakes of unequal aspect ratio, keeping the existing falling-path timing.",
+      "source": "src/shared/lower-third-styles.ts:580-609",
+      "kind": "css-primitive-replacement",
+      "runtimeOwner": "LIVE legacy renderer/shared-motion wiring via lead"
+    },
+    {
+      "motion": "lanterns",
+      "template": "floating-lanterns",
+      "originalPieces": [
+        {
+          "position": "absolute",
+          "left": "12%",
+          "bottom": "-0.55em",
+          "width": "0.3em",
+          "height": "0.4em",
+          "marginLeft": "-0.15em",
+          "borderRadius": "0.1em 0.1em 0.15em 0.15em",
+          "background": "linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, #f59e0bd9 40%, #f59e0b73 100%)"
+        },
+        {
+          "position": "absolute",
+          "left": "31%",
+          "bottom": "-0.55em",
+          "width": "0.3em",
+          "height": "0.4em",
+          "marginLeft": "-0.15em",
+          "borderRadius": "0.1em 0.1em 0.15em 0.15em",
+          "background": "linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, #f59e0bd9 40%, #f59e0b73 100%)"
+        },
+        {
+          "position": "absolute",
+          "left": "50%",
+          "bottom": "-0.55em",
+          "width": "0.3em",
+          "height": "0.4em",
+          "marginLeft": "-0.15em",
+          "borderRadius": "0.1em 0.1em 0.15em 0.15em",
+          "background": "linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, #f59e0bd9 40%, #f59e0b73 100%)"
+        },
+        {
+          "position": "absolute",
+          "left": "69%",
+          "bottom": "-0.55em",
+          "width": "0.3em",
+          "height": "0.4em",
+          "marginLeft": "-0.15em",
+          "borderRadius": "0.1em 0.1em 0.15em 0.15em",
+          "background": "linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, #f59e0bd9 40%, #f59e0b73 100%)"
+        },
+        {
+          "position": "absolute",
+          "left": "88%",
+          "bottom": "-0.55em",
+          "width": "0.3em",
+          "height": "0.4em",
+          "marginLeft": "-0.15em",
+          "borderRadius": "0.1em 0.1em 0.15em 0.15em",
+          "background": "linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, #f59e0bd9 40%, #f59e0b73 100%)"
+        }
+      ],
+      "what": "The native lantern program gives five light pieces a rounded-bottom lantern silhouette.",
+      "replace": "Five square-ended light segments, no cap/rim/handle/body/object contour; retain deterministic rising paths.",
+      "source": "src/shared/lower-third-motions-more.ts:246-277",
+      "kind": "css-primitive-replacement",
+      "runtimeOwner": "LIVE legacy renderer/shared-motion wiring via lead"
+    }
+  ]
+}
