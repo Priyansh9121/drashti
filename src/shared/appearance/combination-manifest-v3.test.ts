@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import snapshot from './combination-manifest.v3-r2.json';
+import snapshot from './combination-manifest.v3-r3.json';
 import {
   combinationManifest,
   DRAFT_ARRANGEMENTS,
@@ -45,14 +45,14 @@ describe('all-eight shared manifest revision 3', () => {
   it('requires every arrangement’s own complete inventory, with no invented roles', () => {
     expect(DRAFT_ARRANGEMENTS).toEqual(arrangements);
     const counts = {
-      console: { roles: 135, aa: 131 },
-      night: { roles: 141, aa: 137 },
-      daylight: { roles: 135, aa: 131 },
-      mirror: { roles: 135, aa: 131 },
-      'slides-first': { roles: 135, aa: 131 },
-      studio: { roles: 144, aa: 137 },
-      'big-live': { roles: 142, aa: 135 },
-      'cue-list': { roles: 138, aa: 135 },
+      console: { roles: 138, aa: 135 },
+      night: { roles: 144, aa: 141 },
+      daylight: { roles: 138, aa: 135 },
+      mirror: { roles: 138, aa: 136 },
+      'slides-first': { roles: 138, aa: 135 },
+      studio: { roles: 147, aa: 141 },
+      'big-live': { roles: 145, aa: 139 },
+      'cue-list': { roles: 141, aa: 139 },
     } as const;
     for (const id of arrangements) {
       const manifest = manifestFor(id);

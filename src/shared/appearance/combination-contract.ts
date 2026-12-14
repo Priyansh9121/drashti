@@ -75,6 +75,9 @@ export type FrameOnCardToken = (typeof FRAME_ON_CARD_TOKENS)[keyof typeof FRAME_
 
 /** Approved Wallpaper picker roles; values are supplied by each validated combination. */
 export const WALLPAPER_COLOUR_TOKENS = {
+  edge: '--wallpaper-edge',
+  toggleFill: '--wallpaper-toggle-fill',
+  onToggle: '--wallpaper-on-toggle',
   chosenEdge: '--wallpaper-chosen-edge',
   onChosen: '--wallpaper-on-chosen',
 } as const;
