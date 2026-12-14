@@ -31,6 +31,13 @@ import { Kbd } from '../ui/Kbd';
 import { Tooltip } from '../ui/Tooltip';
 import { clearIdentityProps } from '../ui/identity-colours';
 import '../ui/identity-colours.css';
+import './arrangement-bottom.css';
+
+/*
+ * UI29's arranged Pro bar uses the same actions and state rooms. Its host supplies
+ * --arrangement-first-column and the separate 36 px Wallpaper row before opting in.
+ * Legacy and Simple Mode retain their existing bar, including the in-strip Wallpaper.
+ */
 
 /*
  * Along the bottom (Session 55, Part 13: smaller, one row): Clear all F1, a clear for each layer in the order of
@@ -396,18 +403,26 @@ const OPENER_PLAIN = 'border-transparent bg-transparent text-muted';
  * Lower Thirds (alpha.27, item 12): their studio, the one window they are made, shown and hidden in. Marked as an
  * opener (alpha.28 P7): plain, with ↗ after its words at every width (the top bar's mark for a window of its own).
  */
-function LowerThirdsOpener() {
+function LowerThirdsOpener({ arranged = false }: { arranged?: boolean }) {
   return (
     <Tooltip content="Lower Thirds: make, show and hide them in their studio" describes={false}>
       <button
         type="button"
         data-testid="bar-lower-thirds"
         data-opener=""
+        {...(arranged ? clearIdentityProps('lower-thirds') : {})}
         aria-label="Lower Thirds"
         onClick={() => void openStudio(null)}
         className={cx(OPENER, OPENER_PLAIN)}
       >
-        <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
+        {arranged ? (
+          <>
+            <span aria-hidden="true" data-clear-identity-dot="" />
+            <span>Lower Thirds</span>
+          </>
+        ) : (
+          <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
+        )}
         <ArrowUpRight size={14} aria-hidden="true" data-opens-window="" className="shrink-0" />
       </button>
     </Tooltip>
@@ -441,12 +456,16 @@ export function LayerBar({
   platform,
   run,
   simple = false,
+  arranged = false,
 }: {
   platform: string;
   run: (action: OperatorAction) => void;
   /** Simple Mode's: Clear all, Slide, Background and Audio, the Wallpaper and Black-out, with its own test ids. */
   simple?: boolean;
+  /** Pro grid only: the host supplies the first-column width and the external Wallpaper row. */
+  arranged?: boolean;
 }) {
+  const inArrangement = arranged && !simple;
   // The show, or the practice show while it is on (Session 26g).
   const state = useShowState();
   // The keys on its buttons, as they act now: none for Black-out while B, . and ? are off; the Wallpaper keeps F12.
@@ -476,7 +495,7 @@ export function LayerBar({
       (layers.timer ?? null) !== null
     : false;
   // What is this? Its ? stays in the bar; the card is portalled over the window without moving the controls.
-  const help = useWhatIsThis('controls');
+  const help = useWhatIsThis('controls', { keepRoom: true });
   const clearAll: ReactNode = canPutBack ? (
     // Put it back takes Clear all's place while it is offered: right after Clear all, with nothing left to clear.
     <button
@@ -540,6 +559,7 @@ export function LayerBar({
         className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel py-1 pr-3 pl-1.5 min-[1280px]:gap-1.5"
         data-testid={simple ? 'simple-buttons' : 'layer-bar'}
         data-zone="bar"
+        data-arrangement-bottom={inArrangement ? 'true' : undefined}
       >
         {/* Clear all and Put it back share one room: the wider of Clear all as it can be pressed (bolder) and
             Put it back, so neither moves what follows it (clearroom). */}
@@ -577,40 +597,44 @@ export function LayerBar({
         {!simple && (
           <>
             <span aria-hidden="true" data-bar-divider="" className="mx-1 h-5.5 w-px shrink-0 bg-line" />
-            <LowerThirdsOpener />
+            <LowerThirdsOpener arranged={inArrangement} />
           </>
         )}
-        {/* The ?, Help and the two covers at the far end. Help in the status bar until alpha.28.1 (the owner: "also remove
-            this line from bottom"); here since, in Pro and Simple Mode alike, as the top bar has no room for it at
-            1024 px (top-bar.test.ts). After the ?, so the ? coming with Help moves nothing (status-bar-still.spec.ts). */}
-        <span className="ml-auto flex items-center gap-1">
-          {help.button}
-          <HelpSwitch platform={platform} className="h-8" />
+        {/* BUILD-SPEC 0a / PARITY-PHOTOS: ?, Help, then Black-out in the end cell. Legacy and Simple retain
+            Wallpaper before Help. The existing keepRoom API holds Pro's ? space while Help is off, so these
+            steady controls keep their boxes as it comes and goes (status-bar-still.spec.ts). */}
+        <span className="ml-auto flex items-center gap-1" data-bar-end="">
+          {!inArrangement && (
+            <CoverButton
+              on={wallpaper}
+              words="Wallpaper"
+              onWords="Wallpaper is on"
+              keyText={key('toggleWallpaper')}
+              keys={otherKeys('toggleWallpaper')}
+              icon={Wallpaper}
+              testId={simple ? 'simple-wallpaper' : 'wallpaper-button'}
+              onClick={() => {
+                run('toggleWallpaper');
+              }}
+            />
+          )}
+          <span className="flex items-center gap-1" data-bar-help="">
+            {help.button}
+            <HelpSwitch platform={platform} className="h-8" />
+          </span>
+          <CoverButton
+            on={blackout}
+            words="Black-out"
+            onWords="Black-out is on"
+            keyText={key('toggleBlackout')}
+            keys={otherKeys('toggleBlackout')}
+            icon={BlackOut}
+            testId={simple ? 'simple-blackout' : 'blackout-button'}
+            onClick={() => {
+              run('toggleBlackout');
+            }}
+          />
         </span>
-        <CoverButton
-          on={wallpaper}
-          words="Wallpaper"
-          onWords="Wallpaper is on"
-          keyText={key('toggleWallpaper')}
-          keys={otherKeys('toggleWallpaper')}
-          icon={Wallpaper}
-          testId={simple ? 'simple-wallpaper' : 'wallpaper-button'}
-          onClick={() => {
-            run('toggleWallpaper');
-          }}
-        />
-        <CoverButton
-          on={blackout}
-          words="Black-out"
-          onWords="Black-out is on"
-          keyText={key('toggleBlackout')}
-          keys={otherKeys('toggleBlackout')}
-          icon={BlackOut}
-          testId={simple ? 'simple-blackout' : 'blackout-button'}
-          onClick={() => {
-            run('toggleBlackout');
-          }}
-        />
       </section>
     </>
   );
