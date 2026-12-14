@@ -163,7 +163,12 @@ export interface TemplateMotion29 {
 export interface VolumeKeyframe29 {
   readonly p: number;
   readonly z: number;
-  readonly rotateY: number;
+  readonly rotateY?: number;
+  readonly rotateX?: number;
+  readonly rotateZ?: number;
+  readonly scaleX?: number;
+  readonly scaleY?: number;
+  readonly scaleZ?: number;
   readonly opacity: number;
 }
 export interface TemplateVolume29 {

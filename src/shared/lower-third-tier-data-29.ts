@@ -2609,8 +2609,8 @@ export const REVIEWED_LOWER_THIRD_TIERS_29: Readonly<Record<string, LowerThirdTi
 
 /** Provenance for policy data; proposal recognition is not owner approval or input acceptance. */
 export const LOWER_THIRD_TIER_DATA_PINS_29 = Object.freeze({
-  'LT-TEMPLATES-29.json': 'c8aa5e3b6c616a1d7045e60e5fcb10b25925d5cfd8a82657950ab13518997734',
-  'LT-TEMPLATES-29-MORE.json': 'b2c3f05eb9a1785e09ac6c01f0b5076e7efa37efadcade3430300970dae6f5f0',
+  'LT-TEMPLATES-29.json': 'fbc25f078b10645a8535495a9f85d78fa838bc98c63e2eb05c73cc1aaaf461b9',
+  'LT-TEMPLATES-29-MORE.json': 'a950174de2a16c32cec84e18e82a6463aa4ffa682b31548dc5865c52862fdda9',
   'APPROVED-29.json': '7af0572cd6ca98a7bf493c3e1abeb237abd07ee7bea99c85adbbbb737952bb76',
   'LT-RETIER-108-EVIDENCE.json': '5589e328f38207906693a9a791e7bbbde8304ad6efa45fbbb6ec2697b1796987',
 });
