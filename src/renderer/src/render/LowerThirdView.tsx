@@ -1,4 +1,6 @@
 import { NativeVectorOrnament29 } from './native-vector-ornament-29';
+import { isTemplateStyle29 } from '../../../shared/lower-third-template-registration-29';
+import { TemplateLowerThird29 } from './template-lower-third-29';
 import { vectorOrnament29 } from '../../../shared/lower-third-vector-ornaments-29';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -757,6 +759,18 @@ function LowerThirdPicture({
     );
   });
   if (!shown || phase === 'gone') return null;
+  // An alpha.29 template: its own authored scene at the engine's time (template-lower-third-29.tsx).
+  if (isTemplateStyle29(shown.look.style))
+    return (
+      <TemplateLowerThird29
+        shown={shown}
+        phase={phase === 'still' ? (replacing ? 'takeover' : 'hold') : phase}
+        elapsedMs={now - start}
+        canvas={canvas}
+        options={{ movement, tier, reduced: reduced || environment.frozen, drawing }}
+        userLogo={shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined}
+      />
+    );
   const look = shown.look;
   const size = (canvas.height * look.size) / 100;
   const justify = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';

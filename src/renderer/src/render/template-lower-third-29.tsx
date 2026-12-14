@@ -1,0 +1,68 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import type { LowerThirdLayer } from '../../../shared/engine/state';
+import type { LowerThirdLiveOptions } from '../../../shared/lower-third-live';
+import type { TemplatePhase29 } from '../../../shared/lower-third-template-clock-29';
+import {
+  templateSceneFrame29,
+  type TemplateSceneFrame29,
+} from '../../../shared/lower-third-template-scene-frame-29';
+import type { Size } from '../../../shared/scaling';
+import { AuthoredLowerThirdScene29 } from './authored-lower-third-scene-29';
+import { loadedTemplateDesign29, loadTemplateDesigns29 } from './template-designs-29';
+
+/*
+ * An alpha.29 template on a screen (HANDOVER-FINAL-alpha29 §10b, step C): its own authored scene, at the engine's
+ * time, in place of the band and words. Nothing is drawn until its design has loaded (never a stand-in box).
+ */
+export function TemplateLowerThird29({
+  shown,
+  phase,
+  elapsedMs,
+  canvas,
+  options,
+  userLogo,
+  onPainter,
+}: {
+  shown: LowerThirdLayer;
+  phase: TemplatePhase29;
+  /** The engine's time into this phase (ms). */
+  elapsedMs: number;
+  canvas: Size;
+  options: LowerThirdLiveOptions;
+  userLogo?: ReactNode;
+  onPainter?: (paint: ((frame: TemplateSceneFrame29) => boolean) | null) => void;
+}) {
+  const [, loaded] = useState(0);
+  const design = loadedTemplateDesign29(shown.look.style);
+  useEffect(() => {
+    if (design) return;
+    let live = true;
+    void loadTemplateDesigns29().then(() => {
+      if (live) loaded((n) => n + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, [design]);
+  if (!design) return null;
+  const frame = templateSceneFrame29(design, phase, elapsedMs, options);
+  if (!frame) return null;
+  return (
+    <div
+      data-testid="lower-third-layer"
+      data-lt-id={shown.id}
+      data-lt-phase={phase}
+      data-lt-template={design.id}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+    >
+      <AuthoredLowerThirdScene29
+        design={design}
+        input={{ ...shown, look: { ...shown.look, style: shown.look.style ?? '' } }}
+        canvas={canvas}
+        frame={frame}
+        userLogo={userLogo}
+        onPainter={onPainter}
+      />
+    </div>
+  );
+}
