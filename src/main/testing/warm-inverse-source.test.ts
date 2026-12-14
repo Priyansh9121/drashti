@@ -19,8 +19,11 @@ it('preserves the entire old warm-up source outside the single four-command bord
   // yet" and in the empty places: "Both of those"), so the warm-up's empty surface and dashed empty playlist draw their
   // icons, and its wisp's style pulses went with the wisp. Re-pinned 12 Dec 2026 (was d45a60a5…, alpha.28 UI P2): those
   // two icons sit on the empty places' tile (ui/empty-tile.ts), as every empty place's now does. Nothing else changed.
+  // Re-pinned 14 Dec 2026 (was a7917e86…): 5a8e54123 (alpha.28 follow-up, "Warm cleared-pass even-odd pipelines at
+  // startup") adds the native even-odd ring (nativeEvenOddRing and its data-warm-native-ring svg). Its parent hashes
+  // to a7917e86… exactly, so nothing else changed.
   expect(hash(source.replace(pattern, ''))).toBe(
-    'a7917e86ffa89f9320b5bbba733869cc615cf6ac85c1ee615dfff847aa2c6f3c',
+    '7294b4359a9c29b64d542779e50ce00bae24237d35521a431b136ee30a0bc18c',
   );
   const file = ts.createSourceFile('paint.ts', blocks[0]?.[1] ?? '', ts.ScriptTarget.Latest, true);
   expect(file.statements).toHaveLength(4);
@@ -48,7 +51,9 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   // tile, beside its way on's (New playlist's) icon, and the warm-up copy's icon too, on its tile
   // (.lamp-empty > [data-empty-tile] > svg, :627's coverage). No other action or assertion changed, and the two warm
   // lists above unchanged.
+  // Re-pinned 14 Dec 2026 (was 9347aa69…): 5a8e54123 adds the native even-odd ring's warm check to the spec; its
+  // parent hashes to 9347aa69… exactly, so no other action or assertion changed, and the two warm lists unchanged.
   expect(hash(lines.filter((line) => line.trim() !== added).join('\n'))).toBe(
-    '9347aa69398967081260d7a004b6bfc8c6c775684c75503968dcd3c401407820',
+    'bf4d6db1ae9c1b02366c000b6f079d789a7b17ecc1ebee629200b0383159d51d',
   );
 });
