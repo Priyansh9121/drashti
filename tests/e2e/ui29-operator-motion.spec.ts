@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -132,13 +133,55 @@ async function trackPaint(win: Page) {
   });
 }
 
+/** Read the owner's real mouse without moving it; unavailable evidence never becomes a guessed point. */
+function nativePointerEvidence() {
+  const source = 'NSEvent.mouseLocation';
+  if (process.platform !== 'darwin') return { source, status: 'unavailable on this host' };
+  const startedAt = new Date().toISOString();
+  try {
+    const raw = execFileSync(
+      '/usr/bin/osascript',
+      [
+        '-l',
+        'JavaScript',
+        '-e',
+        'ObjC.import("AppKit"); var p = $.NSEvent.mouseLocation; JSON.stringify({x:Number(p.x),y:Number(p.y)});',
+      ],
+      { encoding: 'utf8', timeout: 2000 },
+    );
+    const value: unknown = JSON.parse(raw);
+    return {
+      source,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      coordinateSystem: 'AppKit screen points',
+      value,
+    };
+  } catch (error) {
+    return { source, startedAt, status: 'unavailable', reason: String(error) };
+  }
+}
+
 async function recordPaintCalls(win: Page, phase: string) {
   const calls = await win.evaluate(() => (globalThis as TraceWindow).operatorPaintCalls);
+  const hover = await win.evaluate(() => ({
+    recordedAt: new Date().toISOString(),
+    focused: document.hasFocus(),
+    mode: document.documentElement.dataset['interfaceMotion'] ?? null,
+    base: document.documentElement.dataset['base'] ?? null,
+    elements: [...document.querySelectorAll(':hover')].slice(-6).map((node) => ({
+      tag: node.tagName,
+      id: node.id,
+      testId: node.getAttribute('data-testid'),
+    })),
+  }));
+  const pointer = nativePointerEvidence();
+  const evidence = { phase, calls, hover, pointer };
   await test.info().attach(`operator-animate-${phase}.json`, {
-    body: JSON.stringify({ phase, calls }, null, 2),
+    body: JSON.stringify(evidence, null, 2),
     contentType: 'application/json',
   });
-  console.log('OPERATOR_ANIMATE_CALLS', JSON.stringify({ phase, calls }));
+  console.log('OPERATOR_ANIMATE_CALLS', JSON.stringify(evidence));
   return calls;
 }
 
