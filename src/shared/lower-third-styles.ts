@@ -578,7 +578,7 @@ const TWELVE = {
       }),
   },
   petals: {
-    name: 'Petals falling',
+    name: 'Slivers falling',
     periodMs: 10_000,
     feel: 'calm',
     // Six petals in the second colour and white float down, swaying and turning slowly.

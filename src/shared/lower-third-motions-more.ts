@@ -85,7 +85,7 @@ const KITES: readonly { left: number; top: number }[] = [
   { left: 86, top: 62 },
 ];
 
-/** The garland's flowers: across (percent) and how low each hangs (0 at its ends, 1 at its middle). */
+/** Positions for the legacy-key light chain, across and along its curve; the stored key stays unchanged. */
 const GARLAND: readonly { left: number; sag: number }[] = Array.from({ length: 9 }, (_, i) => {
   const left = 6 + 11 * i;
   return { left, sag: 1 - ((left - 50) / 44) ** 2 };
@@ -122,7 +122,7 @@ const HEXAGON = 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)';
 export const MORE_MOTIONS = {
   // Eight petals round a point near the band's end, opening and closing slowly as the flower turns.
   bloom: {
-    name: 'Flower opening',
+    name: 'Segments opening',
     feel: 'calm',
     periodMs: 96_000,
     pieces: (look) => {
@@ -244,7 +244,7 @@ export const MORE_MOTIONS = {
 
   // Glowing lanterns rising slowly from below the band, swaying and tilting a little, and fading as they leave.
   lanterns: {
-    name: 'Lanterns floating up',
+    name: 'Light segments rising',
     feel: 'calm',
     periodMs: 16_000,
     pieces: (look) => {
@@ -308,24 +308,27 @@ export const MORE_MOTIONS = {
       }),
   },
 
-  // A garland of flowers in the second colour hanging along the top of the band, swaying gently.
+  // Small abstract light points along a curve, with the original key, count and gentle motion.
   garland: {
-    name: 'Garland swaying',
+    name: 'Light points swaying',
     feel: 'calm',
     periodMs: 7000,
     pieces: (look) => {
       const a = accentOf(look);
-      const flower = `radial-gradient(circle at 40% 35%, ${white(0.5)} 0%, ${hexAlpha(a, 0.7)} 45%, ${hexAlpha(a, 0.5)} 100%)`;
-      return GARLAND.map((g) => ({
-        ...at,
-        left: pc(g.left),
-        top: em(0.04 + 0.42 * g.sag),
-        width: '0.26em',
-        height: '0.26em',
-        marginLeft: '-0.13em',
-        borderRadius: '50%',
-        background: flower,
-      }));
+      const pointGlow = `radial-gradient(circle, ${white(0.4)} 0% 20%, ${hexAlpha(a, 0.25)} 35%, ${hexAlpha(a, 0)} 70%)`;
+      return GARLAND.map((g, i) => {
+        const size = [0.08, 0.1, 0.12][i % 3] ?? 0.08;
+        return {
+          ...at,
+          left: pc(g.left),
+          top: em(0.04 + 0.42 * g.sag),
+          width: em(size),
+          height: em(size),
+          marginLeft: em(-size / 2),
+          borderRadius: '50%',
+          background: pointGlow,
+        };
+      });
     },
     // The middle swings most, and each a moment after the one before.
     at: (turn, count) =>

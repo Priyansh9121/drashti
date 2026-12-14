@@ -873,12 +873,12 @@ const EMBER_GATHER = lightSweep(
 );
 const DIYA_FLAME = lightSweep(
   'diya-flame',
-  'Kindle the diya’s flame on the band’s start, extend the panel from it, raise the words',
+  'Kindle a light slit at the band’s start, extend the panel from it, raise the words',
   'design-reveal-up',
 );
 const GOLDEN_LOTUS = lightSweep(
   'golden-lotus',
-  'Open a gold lotus on the band’s start, extend the panel from it, raise the words',
+  'Open stepped light at the band’s start, extend the panel from it, raise the words',
   'design-reveal-up',
 );
 const LIGHT_RAYS = lightSweep(

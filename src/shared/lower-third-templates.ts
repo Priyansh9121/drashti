@@ -5,6 +5,7 @@ import { ALPHA28_DESIGNS } from './lower-third-designs-28';
 import { LOWER_THIRD_DESIGNS } from './lower-third-designs';
 import { MORE_LOWER_THIRD_DESIGNS, type MoreDesign } from './lower-third-designs-more';
 import { legacyLowerThirdTier } from './lower-third-legacy-tiers-29';
+import { abstractLegacyName29 } from './lower-third-legacy-names-29';
 import { isOffered, OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdInput, type LowerThirdLook } from './lower-thirds';
@@ -19,6 +20,8 @@ const motionOr = (motion: LowerThirdMotion): LowerThirdMotion =>
 export interface LowerThirdTemplate {
   id: string;
   name: string;
+  /** Compatibility discovery only; aliases are never the visible label or part of the saved input. */
+  searchAliases?: readonly string[];
   /** Left and right name the side it enters from. Up rises from below and down drops from above. */
   direction: 'left' | 'right' | 'up' | 'down' | 'centre';
   kind: 'slide' | 'wipe' | 'reveal' | 'pop' | 'letters';
@@ -288,6 +291,8 @@ const LEGACY_TEMPLATES: readonly LowerThirdTemplate[] = [
 /** Keep every saved input intact; the source-audited alpha.29 policy changes gallery metadata only. */
 export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = LEGACY_TEMPLATES.map((template) => ({
   ...template,
+  name: abstractLegacyName29(template.id) ?? template.name,
+  ...(abstractLegacyName29(template.id) ? { searchAliases: [template.name] } : {}),
   tier: legacyLowerThirdTier(template.id) ?? template.tier,
 }));
 
