@@ -1,11 +1,11 @@
 {
   "dataPins": {
-    "LT-TEMPLATES-29.json": "c39f3d2414d348d7ad594202b7a8d3349b53566608f9b39df053d5867870f0ef",
-    "LT-TEMPLATES-29-MORE.json": "7439b5757872ac5af10650b6bcadc7d05a234696be06662cf5b59f4244fce583"
+    "LT-TEMPLATES-29.json": "c8aa5e3b6c616a1d7045e60e5fcb10b25925d5cfd8a82657950ab13518997734",
+    "LT-TEMPLATES-29-MORE.json": "b2c3f05eb9a1785e09ac6c01f0b5076e7efa37efadcade3430300970dae6f5f0"
   },
   "templates": [
     {
-      "id": "lt29-jali-window",
+      "id": "lt29-open-interval",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -18,7 +18,7 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-jali-window",
+          "style": "lt29-open-interval",
           "accent": "#a8c9ff",
           "motion": "none"
         },
@@ -49,7 +49,7 @@
       }
     },
     {
-      "id": "lt29-toran-header",
+      "id": "lt29-broken-canopy",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -62,7 +62,7 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-toran-header",
+          "style": "lt29-broken-canopy",
           "accent": "#9be0cc",
           "motion": "none"
         },
@@ -71,7 +71,7 @@
       }
     },
     {
-      "id": "lt29-ledger-index",
+      "id": "lt29-three-axis-fields",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
@@ -84,7 +84,7 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-ledger-index",
+          "style": "lt29-three-axis-fields",
           "accent": "#e4c28b",
           "motion": "none"
         },
@@ -93,7 +93,7 @@
       }
     },
     {
-      "id": "lt29-folded-letter",
+      "id": "lt29-overlapping-planes",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -106,7 +106,7 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-folded-letter",
+          "style": "lt29-overlapping-planes",
           "accent": "#a8c9ff",
           "motion": "none"
         },
@@ -115,7 +115,7 @@
       }
     },
     {
-      "id": "lt29-diya-plinth",
+      "id": "lt29-offset-load",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -128,7 +128,7 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-diya-plinth",
+          "style": "lt29-offset-load",
           "accent": "#e1b5da",
           "motion": "none"
         },
@@ -137,7 +137,7 @@
       }
     },
     {
-      "id": "lt29-ticket-notch",
+      "id": "lt29-perforated-seam",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -150,7 +150,7 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-ticket-notch",
+          "style": "lt29-perforated-seam",
           "accent": "#9be0cc",
           "motion": "none"
         },
@@ -159,7 +159,7 @@
       }
     },
     {
-      "id": "lt29-stepped-ghat",
+      "id": "lt29-descending-platforms",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
@@ -172,7 +172,7 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-stepped-ghat",
+          "style": "lt29-descending-platforms",
           "accent": "#e4c28b",
           "motion": "none"
         },
@@ -181,7 +181,7 @@
       }
     },
     {
-      "id": "lt29-scroll-clasp",
+      "id": "lt29-twin-compression",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -194,7 +194,7 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-scroll-clasp",
+          "style": "lt29-twin-compression",
           "accent": "#a8c9ff",
           "motion": "none"
         },
@@ -203,7 +203,7 @@
       }
     },
     {
-      "id": "lt29-temple-plaque",
+      "id": "lt29-suspended-lintel",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -216,7 +216,7 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-temple-plaque",
+          "style": "lt29-suspended-lintel",
           "accent": "#e1b5da",
           "motion": "none"
         },
@@ -247,7 +247,7 @@
       }
     },
     {
-      "id": "lt29-halo-name",
+      "id": "lt29-open-annulus",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -260,7 +260,7 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-halo-name",
+          "style": "lt29-open-annulus",
           "accent": "#e4c28b",
           "motion": "none"
         },
@@ -357,7 +357,7 @@
       }
     },
     {
-      "id": "lt29-book-spine",
+      "id": "lt29-binding-axis",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -370,7 +370,7 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-book-spine",
+          "style": "lt29-binding-axis",
           "accent": "#a8c9ff",
           "motion": "none"
         },
@@ -379,7 +379,7 @@
       }
     },
     {
-      "id": "lt29-seal-stamp",
+      "id": "lt29-compression-joint",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -392,7 +392,7 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-seal-stamp",
+          "style": "lt29-compression-joint",
           "accent": "#e1b5da",
           "motion": "none"
         },
@@ -511,7 +511,7 @@
       }
     },
     {
-      "id": "lt29-leaf-ligature",
+      "id": "lt29-parallel-ligature",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -524,7 +524,7 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-leaf-ligature",
+          "style": "lt29-parallel-ligature",
           "accent": "#e4c28b",
           "motion": "none"
         },
@@ -599,7 +599,7 @@
       }
     },
     {
-      "id": "lt29-sun-step",
+      "id": "lt29-quarter-field",
       "tier": "standard",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -612,7 +612,7 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-sun-step",
+          "style": "lt29-quarter-field",
           "accent": "#e4c28b",
           "motion": "none"
         },
@@ -665,7 +665,7 @@
       }
     },
     {
-      "id": "lt29-rangoli-cross",
+      "id": "lt29-orthogonal-weave",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -678,16 +678,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-rangoli-cross",
+          "style": "lt29-orthogonal-weave",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-rangoli-cross"
+        "animation": "lt29-motion-orthogonal-weave"
       }
     },
     {
-      "id": "lt29-mandala-orbit",
+      "id": "lt29-eccentric-bracket-field",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -700,16 +700,16 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-mandala-orbit",
+          "style": "lt29-eccentric-bracket-field",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-mandala-orbit"
+        "animation": "lt29-motion-eccentric-bracket-field"
       }
     },
     {
-      "id": "lt29-kumkum-mark",
+      "id": "lt29-unequal-impressions",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -722,16 +722,16 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-kumkum-mark",
+          "style": "lt29-unequal-impressions",
           "accent": "#a8c9ff",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-kumkum-mark"
+        "animation": "lt29-motion-unequal-impressions"
       }
     },
     {
-      "id": "lt29-haldi-border",
+      "id": "lt29-interrupted-edge",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -744,16 +744,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-haldi-border",
+          "style": "lt29-interrupted-edge",
           "accent": "#e1b5da",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-haldi-border"
+        "animation": "lt29-motion-interrupted-edge"
       }
     },
     {
-      "id": "lt29-ink-wash",
+      "id": "lt29-irregular-backplane",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -766,12 +766,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-ink-wash",
+          "style": "lt29-irregular-backplane",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-ink-wash"
+        "animation": "lt29-motion-irregular-backplane"
       }
     },
     {
@@ -841,7 +841,7 @@
       }
     },
     {
-      "id": "lt29-jali-shutter",
+      "id": "lt29-asymmetric-shutters",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -854,12 +854,12 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-jali-shutter",
+          "style": "lt29-asymmetric-shutters",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-jali-shutter"
+        "animation": "lt29-motion-asymmetric-shutters"
       }
     },
     {
@@ -885,7 +885,7 @@
       }
     },
     {
-      "id": "lt29-peacock-eye",
+      "id": "lt29-nested-offset-cut",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -898,16 +898,16 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-peacock-eye",
+          "style": "lt29-nested-offset-cut",
           "accent": "#a8c9ff",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-peacock-eye"
+        "animation": "lt29-motion-nested-offset-cut"
       }
     },
     {
-      "id": "lt29-lotus-cup",
+      "id": "lt29-cantilever-cradle",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -920,16 +920,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-lotus-cup",
+          "style": "lt29-cantilever-cradle",
           "accent": "#e1b5da",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-lotus-cup"
+        "animation": "lt29-motion-cantilever-cradle"
       }
     },
     {
-      "id": "lt29-bell-clasp",
+      "id": "lt29-stepped-capture",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -942,16 +942,16 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-bell-clasp",
+          "style": "lt29-stepped-capture",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-bell-clasp"
+        "animation": "lt29-motion-stepped-capture"
       }
     },
     {
-      "id": "lt29-conch-crest",
+      "id": "lt29-spiral-rectangular-route",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -964,12 +964,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-conch-crest",
+          "style": "lt29-spiral-rectangular-route",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-conch-crest"
+        "animation": "lt29-motion-spiral-rectangular-route"
       }
     },
     {
@@ -1017,7 +1017,7 @@
       }
     },
     {
-      "id": "lt29-rosary-line",
+      "id": "lt29-interrupted-point-rail",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1030,16 +1030,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-rosary-line",
+          "style": "lt29-interrupted-point-rail",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-rosary-line"
+        "animation": "lt29-motion-interrupted-point-rail"
       }
     },
     {
-      "id": "lt29-petal-quadrant",
+      "id": "lt29-unequal-sectors",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1052,12 +1052,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-petal-quadrant",
+          "style": "lt29-unequal-sectors",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-petal-quadrant"
+        "animation": "lt29-motion-unequal-sectors"
       }
     },
     {
@@ -1127,7 +1127,7 @@
       }
     },
     {
-      "id": "lt29-offset-ledger",
+      "id": "lt29-top-right-fields",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
@@ -1140,12 +1140,12 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-offset-ledger",
+          "style": "lt29-top-right-fields",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-offset-ledger"
+        "animation": "lt29-motion-top-right-fields"
       }
     },
     {
@@ -1347,7 +1347,7 @@
       }
     },
     {
-      "id": "lt29-inkwell-pour",
+      "id": "lt29-stepped-reservoir",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1360,16 +1360,16 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-inkwell-pour",
+          "style": "lt29-stepped-reservoir",
           "accent": "#e1b5da",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-inkwell-pour"
+        "animation": "lt29-motion-stepped-reservoir"
       }
     },
     {
-      "id": "lt29-letterpress-block",
+      "id": "lt29-pressed-field",
       "tier": "pro",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1382,12 +1382,12 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-letterpress-block",
+          "style": "lt29-pressed-field",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-letterpress-block"
+        "animation": "lt29-motion-pressed-field"
       }
     },
     {
@@ -1611,7 +1611,7 @@
       }
     },
     {
-      "id": "lt29-orbital-diya",
+      "id": "lt29-captured-offset-arcs",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1624,16 +1624,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-orbital-diya",
+          "style": "lt29-captured-offset-arcs",
           "accent": "#e1b5da",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-orbital-diya"
+        "animation": "lt29-motion-captured-offset-arcs"
       }
     },
     {
-      "id": "lt29-particle-quill",
+      "id": "lt29-converging-filament-field",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1646,12 +1646,12 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-particle-quill",
+          "style": "lt29-converging-filament-field",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-particle-quill"
+        "animation": "lt29-motion-converging-filament-field"
       }
     },
     {
@@ -1677,7 +1677,7 @@
       }
     },
     {
-      "id": "lt29-illuminated-jali",
+      "id": "lt29-three-plane-perforation",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1690,16 +1690,16 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-illuminated-jali",
+          "style": "lt29-three-plane-perforation",
           "accent": "#a8c9ff",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-illuminated-jali"
+        "animation": "lt29-motion-three-plane-perforation"
       }
     },
     {
-      "id": "lt29-petal-vortex",
+      "id": "lt29-twisted-vane-aperture",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1712,16 +1712,16 @@
           "size": 4.5,
           "align": "right",
           "bottom": 8,
-          "style": "lt29-petal-vortex",
+          "style": "lt29-twisted-vane-aperture",
           "accent": "#e1b5da",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-petal-vortex"
+        "animation": "lt29-motion-twisted-vane-aperture"
       }
     },
     {
-      "id": "lt29-gold-leaf-rise",
+      "id": "lt29-stepped-laminae",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
@@ -1734,12 +1734,12 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-gold-leaf-rise",
+          "style": "lt29-stepped-laminae",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-gold-leaf-rise"
+        "animation": "lt29-motion-stepped-laminae"
       }
     },
     {
@@ -1875,7 +1875,7 @@
       }
     },
     {
-      "id": "lt29-mandala-depth",
+      "id": "lt29-stepped-offset-frames",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1888,12 +1888,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-mandala-depth",
+          "style": "lt29-stepped-offset-frames",
           "accent": "#e1b5da",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-mandala-depth"
+        "animation": "lt29-motion-stepped-offset-frames"
       }
     },
     {
@@ -1919,7 +1919,7 @@
       }
     },
     {
-      "id": "lt29-floating-toran",
+      "id": "lt29-suspended-cut-planes",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1932,12 +1932,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-floating-toran",
+          "style": "lt29-suspended-cut-planes",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-floating-toran"
+        "animation": "lt29-motion-suspended-cut-planes"
       }
     },
     {
@@ -1985,7 +1985,7 @@
       }
     },
     {
-      "id": "lt29-lotus-fold",
+      "id": "lt29-triangular-void-bridge",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -1998,12 +1998,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-lotus-fold",
+          "style": "lt29-triangular-void-bridge",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-lotus-fold"
+        "animation": "lt29-motion-triangular-void-bridge"
       }
     },
     {
@@ -2018,7 +2018,7 @@
           "font": "Hind",
           "weight": 700,
           "size": 4.5,
-          "align": "right",
+          "align": "left",
           "bottom": 8,
           "style": "lt29-opal-cut",
           "accent": "#e4c28b",
@@ -2095,7 +2095,7 @@
       }
     },
     {
-      "id": "lt29-star-thread",
+      "id": "lt29-tension-filament-route",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -2108,16 +2108,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-star-thread",
+          "style": "lt29-tension-filament-route",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-star-thread"
+        "animation": "lt29-motion-tension-filament-route"
       }
     },
     {
-      "id": "lt29-rangoli-topography",
+      "id": "lt29-terraced-cut-volume",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -2130,12 +2130,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-rangoli-topography",
+          "style": "lt29-terraced-cut-volume",
           "accent": "#a8c9ff",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-rangoli-topography"
+        "animation": "lt29-motion-terraced-cut-volume"
       }
     },
     {
@@ -2161,7 +2161,7 @@
       }
     },
     {
-      "id": "lt29-lantern-panel",
+      "id": "lt29-offset-suspended-volume",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -2174,16 +2174,16 @@
           "size": 4.5,
           "align": "centre",
           "bottom": 8,
-          "style": "lt29-lantern-panel",
+          "style": "lt29-offset-suspended-volume",
           "accent": "#9be0cc",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-lantern-panel"
+        "animation": "lt29-motion-offset-suspended-volume"
       }
     },
     {
-      "id": "lt29-peacock-fold",
+      "id": "lt29-pleated-open-planes",
       "tier": "max",
       "input": {
         "lines": ["Placeholder name", "Placeholder role", ""],
@@ -2196,12 +2196,12 @@
           "size": 4.5,
           "align": "left",
           "bottom": 8,
-          "style": "lt29-peacock-fold",
+          "style": "lt29-pleated-open-planes",
           "accent": "#e4c28b",
           "motion": "none"
         },
         "where": "both",
-        "animation": "lt29-motion-peacock-fold"
+        "animation": "lt29-motion-pleated-open-planes"
       }
     },
     {
@@ -4402,6 +4402,910 @@
         },
         "where": "both",
         "animation": "lt29-motion-m-last-offset-volume"
+      }
+    }
+  ],
+  "previousTemplates": [
+    {
+      "id": "lt29-jali-window",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-jali-window",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-toran-header",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-toran-header",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-ledger-index",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-ledger-index",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-folded-letter",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-folded-letter",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-diya-plinth",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-diya-plinth",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-ticket-notch",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-ticket-notch",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-stepped-ghat",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-stepped-ghat",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-scroll-clasp",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-scroll-clasp",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-temple-plaque",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-temple-plaque",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-halo-name",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-halo-name",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-book-spine",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-book-spine",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-seal-stamp",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-seal-stamp",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-leaf-ligature",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-leaf-ligature",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-sun-step",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-sun-step",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-rangoli-cross",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-rangoli-cross",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-rangoli-cross"
+      }
+    },
+    {
+      "id": "lt29-mandala-orbit",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-mandala-orbit",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-mandala-orbit"
+      }
+    },
+    {
+      "id": "lt29-kumkum-mark",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-kumkum-mark",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-kumkum-mark"
+      }
+    },
+    {
+      "id": "lt29-haldi-border",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-haldi-border",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-haldi-border"
+      }
+    },
+    {
+      "id": "lt29-ink-wash",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-ink-wash",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-ink-wash"
+      }
+    },
+    {
+      "id": "lt29-jali-shutter",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-jali-shutter",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-jali-shutter"
+      }
+    },
+    {
+      "id": "lt29-peacock-eye",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-peacock-eye",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-peacock-eye"
+      }
+    },
+    {
+      "id": "lt29-lotus-cup",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-lotus-cup",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-lotus-cup"
+      }
+    },
+    {
+      "id": "lt29-bell-clasp",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-bell-clasp",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-bell-clasp"
+      }
+    },
+    {
+      "id": "lt29-conch-crest",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-conch-crest",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-conch-crest"
+      }
+    },
+    {
+      "id": "lt29-rosary-line",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-rosary-line",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-rosary-line"
+      }
+    },
+    {
+      "id": "lt29-petal-quadrant",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-petal-quadrant",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-petal-quadrant"
+      }
+    },
+    {
+      "id": "lt29-offset-ledger",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-offset-ledger",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-offset-ledger"
+      }
+    },
+    {
+      "id": "lt29-inkwell-pour",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-inkwell-pour",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-inkwell-pour"
+      }
+    },
+    {
+      "id": "lt29-letterpress-block",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-letterpress-block",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-letterpress-block"
+      }
+    },
+    {
+      "id": "lt29-orbital-diya",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-orbital-diya",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-orbital-diya"
+      }
+    },
+    {
+      "id": "lt29-particle-quill",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-particle-quill",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-particle-quill"
+      }
+    },
+    {
+      "id": "lt29-illuminated-jali",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-illuminated-jali",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-illuminated-jali"
+      }
+    },
+    {
+      "id": "lt29-petal-vortex",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-petal-vortex",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-petal-vortex"
+      }
+    },
+    {
+      "id": "lt29-gold-leaf-rise",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-gold-leaf-rise",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-gold-leaf-rise"
+      }
+    },
+    {
+      "id": "lt29-mandala-depth",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-mandala-depth",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-mandala-depth"
+      }
+    },
+    {
+      "id": "lt29-floating-toran",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-floating-toran",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-floating-toran"
+      }
+    },
+    {
+      "id": "lt29-lotus-fold",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-lotus-fold",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-lotus-fold"
+      }
+    },
+    {
+      "id": "lt29-star-thread",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-star-thread",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-star-thread"
+      }
+    },
+    {
+      "id": "lt29-rangoli-topography",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-rangoli-topography",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-rangoli-topography"
+      }
+    },
+    {
+      "id": "lt29-lantern-panel",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-lantern-panel",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-lantern-panel"
+      }
+    },
+    {
+      "id": "lt29-peacock-fold",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-peacock-fold",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-peacock-fold"
       }
     }
   ],

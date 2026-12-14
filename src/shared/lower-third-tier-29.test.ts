@@ -59,6 +59,13 @@ describe('one canonical tier resolver for saved lower thirds without a templateI
     },
   );
 
+  it.each(additions.previousTemplates)(
+    'preserves the previous policy API for renamed proposal $id',
+    ({ id, tier, input }) => {
+      expect(resolveLowerThirdTier({ ...input, id: 'previous-uuid-' + id })).toEqual(policy(tier));
+    },
+  );
+
   it('recognises whole fades as still, independent line fades as animated, and native moving looks as Pro', () => {
     for (const speed of ['quick', 'steady', 'slow'])
       expect(resolveLowerThirdTier(saved('fade-' + speed))).toEqual(policy('standard'));
