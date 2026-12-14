@@ -12,6 +12,7 @@
 .arrangement-wallpaper-row {
   --wallpaper-surface: var(--zone-left-surface);
   --wallpaper-text: var(--zone-left-text);
+  --wallpaper-muted: var(--zone-left-muted);
   --wallpaper-selected: var(--zone-left-selected);
   --wallpaper-edge: var(--clear-background-edge);
   display: grid;
@@ -27,7 +28,8 @@
 [data-arrangement='mirror'] .arrangement-wallpaper-row {
   --wallpaper-surface: var(--zone-right-surface);
   --wallpaper-text: var(--zone-right-text);
-  --wallpaper-selected: var(--zone-right-selected);
+  --wallpaper-muted: var(--zone-right-muted);
+  --wallpaper-selected: var(--zone-right-band);
 }
 
 .arrangement-wallpaper-row > button {
@@ -90,6 +92,17 @@
 
 .arrangement-wallpaper-main kbd {
   margin-inline-start: 0;
+  color: var(--wallpaper-muted);
+}
+
+.arrangement-wallpaper-main[data-lit='true'] kbd {
+  color: inherit;
+}
+
+@media (forced-colors: none) {
+  .arrangement-wallpaper-row > button:not([data-lit='true']):hover {
+    background: var(--wallpaper-selected);
+  }
 }
 
 @container wallpaper-row (width < 220px) {
