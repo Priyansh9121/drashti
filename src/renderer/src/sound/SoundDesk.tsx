@@ -5,7 +5,6 @@ import { Pause, Play } from '../ui/icons';
 import { TimeBar } from '../ui/TimeBar';
 import type { SoundDeskProps } from './sound-desk-contract';
 import { SOUND_DESK_HEIGHT_PX, SOUND_DESK_MIN_WIDTH_PX } from './sound-desk-contract';
-import { soundDeskMeter } from './sound-desk';
 import './sound-desk.css';
 
 export type { SoundDeskProps, SoundDeskTrack } from './sound-desk-contract';
@@ -17,30 +16,22 @@ export function SoundDesk({
   track,
   volume,
   muted,
-  meterLevel,
   soundOutput,
-  fading = false,
   disabled = false,
   onTogglePlayback,
   onSeek,
   onVolumeChange,
-  onFadeOut,
   onStop,
-  onOpenAudio,
 }: SoundDeskProps) {
   const id = useId();
   const percent = Math.round(cleanLevel(volume) * 100);
   const stopped = !track || track.paused || track.ended;
   const Icon = stopped ? Play : Pause;
-  const readout = muted
-    ? 'Audio muted'
-    : `Configured audio level ${String(Math.round(cleanLevel(meterLevel ?? 0) * 100))}%`;
   return (
     <section
       aria-label="Sound"
       data-testid="sound-desk"
       data-zone="desk"
-      data-fading={fading ? 'true' : undefined}
       className="sound-desk"
       style={{ height: SOUND_DESK_HEIGHT_PX, minWidth: SOUND_DESK_MIN_WIDTH_PX }}
     >
@@ -109,49 +100,30 @@ export function SoundDesk({
       </div>
       <div className="sound-desk__level">
         <label htmlFor={`${id}-volume`}>Volume</label>
-        <span className="sound-desk__range" style={{ '--sound-desk-volume': percent / 100 } as CSSProperties}>
-          <span className="sound-desk__rail" aria-hidden="true" />
-          <span className="sound-desk__fill" aria-hidden="true" />
-          <input
-            id={`${id}-volume`}
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={percent}
-            aria-label="Volume"
-            aria-valuetext={`${String(percent)}%`}
-            disabled={disabled}
-            data-testid="sound-desk-volume"
-            data-show-control=""
-            onChange={(event) => onVolumeChange(Number(event.currentTarget.value) / 100)}
-          />
-        </span>
-        <span aria-hidden="true" data-testid="sound-desk-meter" className="sound-desk__meter">
-          {soundDeskMeter(meterLevel).map((step, index) => (
-            <span
-              key={index}
-              data-meter-step={index + 1}
-              data-hot={step.hot ? 'true' : undefined}
-              data-lit={step.lit ? 'true' : undefined}
-            />
-          ))}
-        </span>
-        <span aria-live="off" data-testid="sound-desk-readout" className="sr-only">
-          {readout}
-        </span>
+        <input
+          id={`${id}-volume`}
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={percent}
+          aria-label="Volume"
+          aria-valuetext={`${String(percent)}%`}
+          disabled={disabled}
+          data-testid="sound-desk-volume"
+          data-show-control=""
+          className="live-level sound-desk__volume"
+          style={
+            {
+              '--live-level': percent / 100,
+              '--live-level-fill': muted ? 'var(--zone-desk-muted)' : 'var(--tool-audio-desk)',
+            } as CSSProperties
+          }
+          onChange={(event) => onVolumeChange(Number(event.currentTarget.value) / 100)}
+        />
+        <output htmlFor={`${id}-volume`} className="sound-desk__percent">{`${String(percent)}%`}</output>
       </div>
       <div className="sound-desk__actions">
-        <button
-          type="button"
-          data-testid="sound-desk-fade"
-          data-show-control=""
-          data-space-next=""
-          disabled={disabled || !track || stopped || muted || percent === 0 || fading}
-          onClick={onFadeOut}
-        >
-          Fade out
-        </button>
         <button
           type="button"
           data-testid="sound-desk-stop"
@@ -161,9 +133,6 @@ export function SoundDesk({
           onClick={onStop}
         >
           Stop
-        </button>
-        <button type="button" data-testid="sound-desk-effects" onClick={onOpenAudio}>
-          Sound effects
         </button>
       </div>
     </section>
