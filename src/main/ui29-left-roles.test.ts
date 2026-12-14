@@ -7,9 +7,33 @@ describe('the approved Wallpaper consumes only published colour roles', () => {
     const css = readFileSync(new URL(`../renderer/src/wallpapers/${file}`, import.meta.url), 'utf8');
     const roles = new Set(combinationManifest('mirror').roles);
     const used = [
-      ...css.matchAll(/var\((--(?:zone-[a-z-]+|clear-[a-z-]+|wallpaper-(?:chosen-edge|on-chosen)))/gu),
+      ...css.matchAll(
+        /var\((--(?:zone-[a-z-]+|clear-[a-z-]+|wallpaper-(?:edge|toggle-fill|on-toggle|chosen-edge|on-chosen)))/gu,
+      ),
     ];
     expect([...new Set(used.map((match) => match[1]))].filter((role) => !roles.has(role ?? ''))).toEqual([]);
+  });
+
+  it.each(['wallpaper-row.css', 'wallpaper-picker.css'])(
+    '%s consumes the published Wallpaper edge without shadowing it with another context',
+    (file) => {
+      const css = readFileSync(new URL(`../renderer/src/wallpapers/${file}`, import.meta.url), 'utf8');
+      expect(css).not.toContain('var(--clear-background-edge)');
+      expect(css).not.toMatch(/--wallpaper-edge\s*:/u);
+      expect(css).toContain('var(--wallpaper-edge)');
+    },
+  );
+
+  it('keeps the ON fill and words on their own Wallpaper surface-specific roles', () => {
+    const css = readFileSync(
+      new URL('../renderer/src/wallpapers/wallpaper-row.css', import.meta.url),
+      'utf8',
+    );
+    const on = css.split(".arrangement-wallpaper-main[data-lit='true'] {")[1]?.split('}')[0];
+    expect(on).toContain('background: var(--wallpaper-toggle-fill);');
+    expect(on).toContain('color: var(--wallpaper-on-toggle);');
+    expect(css).not.toContain('var(--zone-right-live-label)');
+    expect(css).not.toContain('var(--zone-right-on-live-label)');
   });
 
   it('uses the current column muted role for the visible F12 hint', () => {
