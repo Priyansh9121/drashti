@@ -44,7 +44,9 @@ const templateOf = (id: string) => LOWER_THIRD_TEMPLATES.find((t) => t.id === id
 describe('alpha.28 templates', () => {
   it('retain the original gallery prefix and order after the 86 before them', () => {
     expect(originalGallery()).toHaveLength(86 + ALPHA28_DESIGNS.length);
-    expect(LOWER_THIRD_TEMPLATES.slice(86, 86 + ALPHA28_DESIGNS.length).map((t) => t.id)).toEqual(ALPHA28_DESIGNS.map((d) => d.id));
+    expect(LOWER_THIRD_TEMPLATES.slice(86, 86 + ALPHA28_DESIGNS.length).map((t) => t.id)).toEqual(
+      ALPHA28_DESIGNS.map((d) => d.id),
+    );
     expect(new Set(LOWER_THIRD_TEMPLATES.map((t) => t.name.toLowerCase())).size).toBe(
       LOWER_THIRD_TEMPLATES.length,
     );
