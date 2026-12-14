@@ -73,11 +73,23 @@ export const FRAME_ON_CARD_TOKENS = {
 } as const;
 export type FrameOnCardToken = (typeof FRAME_ON_CARD_TOKENS)[keyof typeof FRAME_ON_CARD_TOKENS];
 
+/** Approved Wallpaper picker roles; values are supplied by each validated combination. */
+export const WALLPAPER_COLOUR_TOKENS = {
+  chosenEdge: '--wallpaper-chosen-edge',
+  onChosen: '--wallpaper-on-chosen',
+} as const;
+export type WallpaperColourToken = (typeof WALLPAPER_COLOUR_TOKENS)[keyof typeof WALLPAPER_COLOUR_TOKENS];
+
 /** The sanctioned namespace only: BUILD-SPEC must define the exact surface, band and text suffixes. */
 export const ZONE_COLOUR_PREFIX = '--zone-';
 export type ZoneColourToken = `--zone-${string}`;
 export type CombinationColourToken =
-  ToolColourToken | GroupColourToken | ClearColourToken | FrameOnCardToken | ZoneColourToken;
+  | ToolColourToken
+  | GroupColourToken
+  | ClearColourToken
+  | FrameOnCardToken
+  | WallpaperColourToken
+  | ZoneColourToken;
 
 /** Inherit a role without masking an incomplete combination behind a hard-coded fallback colour. */
 export function colourVar(token: CombinationColourToken): string {
