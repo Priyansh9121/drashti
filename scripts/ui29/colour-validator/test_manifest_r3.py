@@ -20,7 +20,7 @@ def pool(arrangement='console'):
 class ManifestRevision3Tests(unittest.TestCase):
     def test_revision3_pairs_and_roles_are_preserved_without_historical_pin_acceptance(self):
         current = subject.load_manifest()
-        self.assertEqual(current['revision'], 9)
+        self.assertEqual(current['revision'], 10)
         self.assertEqual(current['sharedPalette'], PREVIOUS['sharedPalette'])
         for arrangement, config in PREVIOUS['arrangements'].items():
             for field in ('roles', 'aaPairs', 'rules', 'tools', 'groups', 'framePairs', 'tintChroma'):

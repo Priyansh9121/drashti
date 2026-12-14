@@ -24,10 +24,11 @@ ROWS = {'black': '#ff7f79', 'white': '#cf242e', 'teal': '#fd7671', 'plum': '#ff7
 
 
 class ManifestRevision9Tests(unittest.TestCase):
-    def test_latest_pin_and_every_prior_rule_role_ground_context_are_exact(self):
-        current = subject.load_manifest()
+    def test_revision9_snapshot_and_every_prior_rule_role_ground_context_are_exact(self):
+        # The pin moved to r10 (test_manifest_r10.py); r9's own snapshot stays exact.
+        current = json.loads((SOURCE / 'combination-manifest.v3-r9.json').read_text())
         self.assertEqual((current['version'], current['revision']), (3, 9))
-        self.assertEqual(subject.MANIFEST_SHA256, PIN)
+        self.assertEqual(hashlib.sha256((SOURCE / 'combination-manifest.v3-r9.json').read_bytes()).hexdigest(), PIN)
         previous = json.loads((SOURCE / 'combination-manifest.v3-r7.json').read_text())
         self.assertEqual(tuple(current['arrangements']), tuple(previous['arrangements']))
         self.assertEqual(len(current['arrangements']), 20)
