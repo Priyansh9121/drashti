@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import { PlaylistLayoutDefault } from '../playlists/PlaylistLayout';
 import { Splitter } from '../ui/Splitter';
 import {
   arrangementColumns,
@@ -9,6 +10,7 @@ import {
 import { arrangementGrid } from './arrangement-grid';
 import { popPlaceRef } from './pop-place';
 import './arrangement-grid.css';
+import './arrangement-playlists.css';
 
 export interface ArrangementSlots {
   readonly top: ReactNode;
@@ -99,7 +101,9 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-testid="column-middle"
         style={{ gridArea: 'middle' }}
       >
-        {slots.middle}
+        <PlaylistLayoutDefault layout={arrangement === 'big-live' ? 'grid' : 'list'}>
+          {slots.middle}
+        </PlaylistLayoutDefault>
         <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
       </div>
       <div

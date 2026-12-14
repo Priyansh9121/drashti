@@ -1,4 +1,4 @@
-import { useCallback, useState, type CSSProperties } from 'react';
+import { createContext, useCallback, useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Icon } from '../ui/icons';
 import { LayoutGrid, LayoutList, List } from '../ui/icons';
 import type { MenuEntry } from '../ui/Menu';
@@ -7,6 +7,13 @@ import { readPersisted, usePersistentState, writePersisted } from '../ui/persist
 
 export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
 export type PlaylistLayout = (typeof PLAYLIST_LAYOUTS)[number];
+const DefaultLayout = createContext<PlaylistLayout>('list');
+
+/** A middle-column default only; a playlist's explicit View choice always takes precedence. */
+export function PlaylistLayoutDefault({ layout, children }: { layout: PlaylistLayout; children: ReactNode }) {
+  return <DefaultLayout value={layout}>{children}</DefaultLayout>;
+}
+
 export const isPlaylistLayout = (value: unknown): value is PlaylistLayout =>
   PLAYLIST_LAYOUTS.some((layout) => layout === value);
 export const isPlaylistPreviewWidth = (value: unknown): value is number =>
@@ -14,16 +21,17 @@ export const isPlaylistPreviewWidth = (value: unknown): value is number =>
 
 /** Display preferences only: never edits a playlist, its marks or the live engine. */
 export function usePlaylistLayout(key: string) {
+  const defaultLayout = useContext(DefaultLayout);
   const storedKey = `playlist.layout.${key}`;
   const [selection, setSelection] = useState(() => ({
     key: storedKey,
-    layout: readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout),
+    layout: readPersisted<PlaylistLayout | null>(storedKey, null, isPlaylistLayout),
   }));
   let layout = selection.layout;
   // The same OpenPlaylist stays mounted on a direct playlist switch. Read its own preference
   // before rendering children, without writing a value inherited from the previous playlist.
   if (selection.key !== storedKey) {
-    layout = readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout);
+    layout = readPersisted<PlaylistLayout | null>(storedKey, null, isPlaylistLayout);
     setSelection({ key: storedKey, layout });
   }
   const setLayout = useCallback(
@@ -35,7 +43,7 @@ export function usePlaylistLayout(key: string) {
   );
   const [width, setWidth] = usePersistentState('playlist.previewWidth', 208, isPlaylistPreviewWidth);
   const style = { '--playlist-preview-width': `${width}px` } as CSSProperties;
-  return { layout, setLayout, width, setWidth, style };
+  return { layout: layout ?? defaultLayout, setLayout, width, setWidth, style };
 }
 
 /** Each view's name, as its menu choice says it and the button's name and tooltip do. */
