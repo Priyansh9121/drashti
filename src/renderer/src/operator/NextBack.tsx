@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ArrangementTransport } from './ArrangementTransport';
 import type { OperatorAction } from '../../../shared/keymap';
 import { keyText, shortcutText } from '../../../shared/keymap';
 import { useLibrary } from '../library/library-store';
@@ -122,7 +123,12 @@ export function NextBack({
   canStart = false,
   caption: captionLine = false,
   tools,
+  arranged = false,
+  warnings,
 }: {
+  /** Approved arrangement composition; omission retains legacy Simple/Pro/practice markup. */
+  arranged?: boolean;
+  warnings?: ReactNode;
   platform: string;
   run: (action: OperatorAction) => void;
   /**
@@ -184,6 +190,80 @@ export function NextBack({
       <NextPicture next={next} />
     </span>
   );
+  const backButton = (
+    <Button
+      size="lg"
+      instant
+      kbd={shortcutText('previous', platform)}
+      kbdClassName={BACK_KEY}
+      className={BACK_CENTRED}
+      disabled={!live}
+      title={live ? undefined : BACK_IDLE}
+      data-testid="show-back"
+      onClick={() => {
+        run('previous');
+      }}
+    >
+      <ChevronLeft size={18} aria-hidden="true" className={BACK_CHEVRON} />
+      Back
+    </Button>
+  );
+  const nextButton = (
+    <Button
+      variant="primary"
+      size="lg"
+      instant
+      iconEnd={ChevronRight}
+      aria-label={`Next ${keyText('Space', platform)}`}
+      kbd={keyText('Space', platform)}
+      kbdClassName={NEXT_KEY}
+      className={cx('relative', NEXT_CENTRED)}
+      disabled={!canNext}
+      data-testid="show-next"
+      onClick={() => {
+        run('next');
+      }}
+    >
+      Next
+      {/* Its bhagwa flame (alpha.28, P12 Signature 3): along its foot, inside it where a bhagwa reads on the
+              primary's fill, else just under it on the panel (flame.ts); never taking room, so Next keeps its size,
+              1.8 times Back, and LIVE its height. Only while something goes next (what Up next names): at a show's
+              end Next stays pressable, with nothing to promise. */}
+      {next !== null && (
+        <>
+          <span aria-hidden="true" data-next-flame="inside" className={NEXT_FLAME_INSIDE} />
+          <span aria-hidden="true" data-next-flame="under" className={NEXT_FLAME_UNDER} />
+        </>
+      )}
+    </Button>
+  );
+  const upNextLine = (
+    <div className="@container/upnext flex h-8.5 items-center gap-2 px-3 pt-1.5" data-testid="up-next">
+      {picture}
+      <p
+        className="min-w-0 flex-1 truncate text-xs text-muted"
+        aria-hidden="true"
+        data-testid="up-next-words"
+      >
+        {/* Its bhagwa dot (alpha.28, P12 Signature 3): what goes next, in next's colour, as its row's edge is. */}
+        <span className={UP_NEXT_DOT} data-testid="up-next-dot" />
+        <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
+        <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
+      </p>
+      {tools !== undefined && <div className="flex shrink-0 items-center empty:hidden">{tools}</div>}
+      {help.button}
+    </div>
+  );
+  if (arranged)
+    return (
+      <ArrangementTransport
+        upNext={upNextLine}
+        warnings={warnings}
+        back={backButton}
+        next={nextButton}
+        oops={<Oops platform={platform} run={run} />}
+      />
+    );
   return (
     <>
       <div
@@ -201,69 +281,14 @@ export function NextBack({
         role="group"
         aria-label="Next and Back"
       >
-        <Button
-          size="lg"
-          instant
-          kbd={shortcutText('previous', platform)}
-          kbdClassName={BACK_KEY}
-          className={BACK_CENTRED}
-          disabled={!live}
-          title={live ? undefined : BACK_IDLE}
-          data-testid="show-back"
-          onClick={() => {
-            run('previous');
-          }}
-        >
-          <ChevronLeft size={18} aria-hidden="true" className={BACK_CHEVRON} />
-          Back
-        </Button>
-        <Button
-          variant="primary"
-          size="lg"
-          instant
-          iconEnd={ChevronRight}
-          aria-label={`Next ${keyText('Space', platform)}`}
-          kbd={keyText('Space', platform)}
-          kbdClassName={NEXT_KEY}
-          className={cx('relative', NEXT_CENTRED)}
-          disabled={!canNext}
-          data-testid="show-next"
-          onClick={() => {
-            run('next');
-          }}
-        >
-          Next
-          {/* Its bhagwa flame (alpha.28, P12 Signature 3): along its foot, inside it where a bhagwa reads on the
-              primary's fill, else just under it on the panel (flame.ts); never taking room, so Next keeps its size,
-              1.8 times Back, and LIVE its height. Only while something goes next (what Up next names): at a show's
-              end Next stays pressable, with nothing to promise. */}
-          {next !== null && (
-            <>
-              <span aria-hidden="true" data-next-flame="inside" className={NEXT_FLAME_INSIDE} />
-              <span aria-hidden="true" data-next-flame="under" className={NEXT_FLAME_UNDER} />
-            </>
-          )}
-        </Button>
+        {backButton}
+        {nextButton}
       </div>
       {oops ? (
         // Up next (P5): its picture from the picture's left edge, then its words, in the line Oops had, exactly its 34
         // px (h-8.5 with its 6 px over), and the live zoom's buttons and the ? at its end (alpha.27, item 1). The seen
         // words say what the picture's name says: hidden from screen readers, so they are not read twice.
-        <div className="@container/upnext flex h-8.5 items-center gap-2 px-3 pt-1.5" data-testid="up-next">
-          {picture}
-          <p
-            className="min-w-0 flex-1 truncate text-xs text-muted"
-            aria-hidden="true"
-            data-testid="up-next-words"
-          >
-            {/* Its bhagwa dot (alpha.28, P12 Signature 3): what goes next, in next's colour, as its row's edge is. */}
-            <span className={UP_NEXT_DOT} data-testid="up-next-dot" />
-            <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
-            <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
-          </p>
-          {tools !== undefined && <div className="flex shrink-0 items-center empty:hidden">{tools}</div>}
-          {help.button}
-        </div>
+        upNextLine
       ) : (
         // Simple Mode (P5, the same way): its words line, the next picture before the words. The words as they would lie
         // at the line's whole width (as before P5), drawn unseen as its ::before (CSS's copy: no second text), set its

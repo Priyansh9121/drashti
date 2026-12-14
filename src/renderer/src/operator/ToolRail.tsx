@@ -1,4 +1,9 @@
-import { useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { ToolRailPlacement } from './tool-dock-navigation';
+import { toolChipCaption, toolRailKey, toolRailPartition } from './tool-rail-layout';
+import { ChevronDown } from '../ui/icons';
+import './tool-rail-placement.css';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
@@ -22,7 +27,30 @@ import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW, toolGridVars } from './tool-a
  * grid's, after the toolbar, never in it.
  */
 
-export function ToolRail({
+export interface ToolRailProps {
+  eligible: readonly ToolId[];
+  selected: ToolId | null;
+  statuses?: readonly ToolDockStatus[];
+  roving: ToolId;
+  bodyId: (id: ToolId) => string;
+  onFocusTool: (id: ToolId) => void;
+  onSelect: (id: ToolId) => void;
+  registerTrigger: (id: ToolId, node: HTMLButtonElement | null) => void;
+  drawer?: ReactNode;
+  placement?: ToolRailPlacement;
+  compact?: boolean;
+}
+
+/** One renderer per dock; omission preserves the existing accordion and its geometry. */
+export function ToolRail(props: ToolRailProps) {
+  return props.placement ? (
+    <PlacedToolRail {...props} placement={props.placement} />
+  ) : (
+    <LegacyToolRail {...props} />
+  );
+}
+
+function LegacyToolRail({
   eligible,
   selected,
   statuses,
@@ -180,6 +208,260 @@ export function ToolRail({
         )}
       </div>
       {drawer}
+    </div>
+  );
+}
+
+/** Arranged navigation retains the dock's controller and one mounted trigger per eligible tool. */
+function PlacedToolRail({
+  eligible,
+  selected,
+  statuses,
+  roving,
+  bodyId,
+  onFocusTool,
+  onSelect,
+  registerTrigger,
+  placement,
+  compact = false,
+}: ToolRailProps & { placement: ToolRailPlacement }) {
+  const { visible, overflow } = toolRailPartition(eligible, placement, compact);
+  const running = useToolStatuses(eligible, statuses);
+  const byTool = new Map(running.map((status) => [status.toolId, status]));
+  const buttons = useRef(new Map<ToolId, HTMLButtonElement>());
+  const more = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const [place, setPlace] = useState({ top: 0, left: 0 });
+  const hasMore = overflow.length > 0;
+  const expanded = open && hasMore;
+  const focusedOverflow = overflow.includes(roving) ? roving : (overflow[0] ?? roving);
+  const foldedFocus = overflow.includes(roving) || (visible.length === 0 && hasMore);
+  const foldedStates = running.filter((status) => overflow.includes(status.toolId));
+  const moreWords = ['More tools', ...foldedStates.map((status) => status.label)].join('. ');
+  const close = (focus: boolean) => {
+    if (focus) more.current?.focus({ preventScroll: true });
+    setOpen(false);
+  };
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    const rect = more.current?.getBoundingClientRect();
+    if (rect) {
+      // The popover is outside clipped tool/grid hosts and stays inside the operator window.
+      setPlace({
+        top: Math.min(rect.bottom + 4, window.innerHeight - 180),
+        left: Math.max(4, Math.min(rect.left, window.innerWidth - 224)),
+      });
+    }
+    buttons.current.get(focusedOverflow)?.focus({ preventScroll: true });
+  }, [expanded, focusedOverflow]);
+  useEffect(() => {
+    if (!expanded) return;
+    const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !menu.current?.contains(event.target) &&
+        !more.current?.contains(event.target)
+      ) {
+        if (menu.current?.contains(document.activeElement)) more.current?.focus({ preventScroll: true });
+        setOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', outside, true);
+    return () => window.removeEventListener('pointerdown', outside, true);
+  }, [expanded]);
+  const focusItem = (id: ToolId | 'more') => {
+    if (id === 'more') more.current?.focus({ preventScroll: true });
+    else {
+      onFocusTool(id);
+      buttons.current.get(id)?.focus({ preventScroll: true });
+    }
+  };
+  const toolbarKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
+      return;
+    const key = toolRailKey(event.key);
+    if (!key) return;
+    const items: (ToolId | 'more')[] = hasMore ? [...visible, 'more'] : visible;
+    const from =
+      event.target === more.current ? 'more' : visible.find((id) => buttons.current.get(id) === event.target);
+    if (from === undefined || items.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const index = items.indexOf(from);
+    const next =
+      key === 'Home'
+        ? items[0]
+        : key === 'End'
+          ? items.at(-1)
+          : items[(index + (key === 'ArrowUp' ? -1 : 1) + items.length) % items.length];
+    if (next) focusItem(next);
+  };
+  const menuKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
+      return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    const key = toolRailKey(event.key);
+    const from = overflow.find((id) => buttons.current.get(id) === event.target);
+    if (!key || !from) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = nextRovingTool(overflow, from, key);
+    if (next) focusItem(next);
+  };
+  const trigger = (id: ToolId, folded: boolean) => {
+    const tool = TOOL_BY_ID[id];
+    const status = byTool.get(id);
+    const active = selected === id;
+    const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
+    const statusId = `${bodyId(id)}-status`;
+    return (
+      <Tooltip
+        key={id}
+        content={
+          status ? (
+            <span {...privatePart}>
+              {status.label}. {active ? 'Close' : 'Open'} {tool.name} tool
+            </span>
+          ) : (
+            `${active ? 'Close' : 'Open'} ${tool.name} tool`
+          )
+        }
+        side="bottom"
+        describes={false}
+      >
+        <Button
+          aria-label={tool.name}
+          role={folded ? 'menuitem' : undefined}
+          size="sm"
+          variant={active ? 'secondary' : 'ghost'}
+          className="placed-tool-trigger"
+          style={toolIdentityStyle(id)}
+          data-testid={`tool-rail-${id}`}
+          aria-expanded={active}
+          aria-controls={active ? bodyId(id) : undefined}
+          aria-describedby={status ? statusId : undefined}
+          tabIndex={folded ? (expanded && roving === id ? 0 : -1) : !foldedFocus && roving === id ? 0 : -1}
+          ref={(node) => {
+            if (node) buttons.current.set(id, node);
+            else buttons.current.delete(id);
+            // A closed folded tool returns focus to its visible More trigger, never a hidden menu item.
+            registerTrigger(id, folded && !expanded ? more.current : node);
+          }}
+          onFocus={(event) => {
+            onFocusTool(id);
+            if (placement === 'rail') {
+              const bar = event.currentTarget.closest<HTMLElement>('[role="toolbar"]');
+              if (bar) {
+                const box = bar.getBoundingClientRect();
+                const button = event.currentTarget.getBoundingClientRect();
+                if (button.top < box.top) bar.scrollTop += button.top - box.top;
+                else if (button.bottom > box.bottom) bar.scrollTop += button.bottom - box.bottom;
+              }
+            }
+          }}
+          onClick={() => {
+            if (folded) close(true);
+            onSelect(id);
+          }}
+        >
+          <ToolIdentityIcon
+            id={id}
+            icon={tool.icon}
+            size={folded ? 26 : placement === 'grid' ? 26 : 30}
+            shape={placement === 'rail' ? 'square' : 'round'}
+          />
+          <span
+            className={
+              compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
+            }
+          >
+            {folded ? tool.name : toolChipCaption(id)}
+          </span>
+          {status && (
+            <>
+              <ToolStatusMark status={status} />
+              <span id={statusId} hidden {...privatePart}>
+                {status.label}
+              </span>
+            </>
+          )}
+        </Button>
+      </Tooltip>
+    );
+  };
+  const foldedMenu = hasMore ? (
+    <div
+      ref={menu}
+      id={menuId}
+      hidden={!expanded}
+      inert={!expanded}
+      role="menu"
+      aria-label="More tools"
+      className="placed-tools-menu"
+      data-testid="tool-more-menu"
+      style={expanded ? { position: 'fixed', ...place } : undefined}
+      onKeyDown={menuKeys}
+    >
+      {overflow.map((id) => trigger(id, true))}
+    </div>
+  ) : null;
+  return (
+    <div
+      className="placed-tools"
+      data-tool-placement={placement}
+      data-tool-compact={compact ? 'true' : undefined}
+    >
+      <div
+        role="toolbar"
+        aria-label="Tools"
+        aria-orientation={placement === 'rail' ? 'vertical' : 'horizontal'}
+        data-space-next=""
+        data-testid="tool-rail-scroll"
+        onKeyDown={toolbarKeys}
+      >
+        {visible.map((id) => trigger(id, false))}
+        {hasMore && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="placed-tool-more"
+            data-testid="tool-more"
+            aria-label={moreWords}
+            aria-haspopup="menu"
+            aria-expanded={expanded}
+            aria-controls={menuId}
+            tabIndex={foldedFocus ? 0 : -1}
+            ref={(node) => {
+              more.current = node;
+              if (!expanded) for (const id of overflow) registerTrigger(id, node);
+            }}
+            onFocus={() => {
+              const id = overflow.includes(roving) ? roving : overflow[0];
+              if (id) onFocusTool(id);
+            }}
+            onClick={() => {
+              if (expanded) close(true);
+              else setOpen(true);
+            }}
+          >
+            <ChevronDown size={22} aria-hidden="true" />
+            <span>More</span>
+            {foldedStates.length > 0 && (
+              <span data-testid="tool-more-active" aria-hidden="true">
+                {foldedStates.length}
+              </span>
+            )}
+          </Button>
+        )}
+      </div>
+      {expanded ? createPortal(foldedMenu, document.body) : foldedMenu}
     </div>
   );
 }

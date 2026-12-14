@@ -39,7 +39,7 @@ describe('what was the one-row status budget', () => {
   it('reserves the calendar’s 24 px room before a date exists, at the end of Pro Mode’s space buttons and in Simple Mode’s top bar, at every width', () => {
     // Its room held where it comes, so nothing beside it moves when it does.
     expect(today).toMatch(
-      /if \(!day\) return <span aria-hidden="true" className="h-6 w-6 shrink-0" data-testid="today-calendar-room" \/>;/u,
+      /if \(!day && label === undefined\)\s*return <span aria-hidden="true" className="h-6 w-6 shrink-0" data-testid="today-calendar-room" \/>;/u,
     );
     expect(today).not.toMatch(/max-\[1536px\]|min-\[1536px\]/u);
     const sheet = read('operator/LibrarySheet.tsx');

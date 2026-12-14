@@ -1,3 +1,4 @@
+export { AudioTimeOptions } from './AudioTimeOptions';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useEngine } from '../engine/engine-store';
 import { useMedia } from '../library/library-store';
@@ -47,11 +48,26 @@ import { useFrameMs } from './frame-length';
  * sections under LIVE can use the room instead.
  * `under` undefined leaves the ordinary, naturally sized bars used outside this fixed LIVE area.
  */
-export function PlayingBars({ className, under }: { className?: string; under?: ReactNode } = {}) {
+export function PlayingBars({
+  className,
+  under,
+  excludeAudio = false,
+}: {
+  className?: string;
+  under?: ReactNode;
+  /** Only when the arranged Sound desk supplies the audio layer's existing transport. */
+  excludeAudio?: boolean;
+} = {}) {
   const state = useEngine((s) => s.state);
   const practising = usePractice((s) => s.on);
   const pro = useMode((s) => s.mode) === 'pro';
-  const rows = useMemo(() => (practising ? [] : playingRows(state)), [state, practising]);
+  const rows = useMemo(
+    () =>
+      practising
+        ? []
+        : playingRows(state).filter((row) => !excludeAudio || row.playing.ref.layer !== 'audio'),
+    [state, practising, excludeAudio],
+  );
   const fixed = under !== undefined;
   const bars =
     rows.length > 0 ? (

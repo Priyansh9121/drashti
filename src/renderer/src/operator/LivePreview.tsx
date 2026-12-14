@@ -303,7 +303,7 @@ export function LivePreview({
  * between it and Next and Back, so each moved the picture, Back, Next and Oops (and the cued video's Go) as it came
  * and went. Gone while it has none, so it keeps no room at rest.
  */
-export function LiveLines() {
+export function LiveLines({ part = 'all' }: { part?: 'all' | 'warnings' | 'details' } = {}) {
   const state = useShowState();
   const lowerThirdShort = useLowerThirdShort(state);
   const live = state?.layers.slide?.slide;
@@ -340,67 +340,80 @@ export function LiveLines() {
     ? { name: audience.name, languages: audience.look.languages }
     : null;
   return (
-    <div className="space-y-2 px-3 pt-2 empty:hidden" data-testid="live-lines">
-      {state?.repeat && <Repeating run={state.repeat} />}
-      {state?.layers.slide?.timer && <TimerAlone shown={state.layers.slide.timer} />}
-      {state?.layers.timer && <AudienceTimerUp state={state} />}
-      <PreparedTranslationStatus state={state} />
-      <PipLiveStrip />
-      {shownAs && state?.layers.slide?.slide.kirtan && (
-        <p className="text-xs text-muted" data-testid="preview-languages">
-          As “{shownAs.name}” shows it: {shownAs.languages.map((l) => LANG_NAMES[l]).join(', ')}
-        </p>
+    <div
+      className="space-y-2 px-3 pt-2 empty:hidden"
+      data-testid={part === 'details' ? 'live-detail-lines' : 'live-lines'}
+    >
+      {part !== 'warnings' && (
+        <>
+          {state?.repeat && <Repeating run={state.repeat} />}
+          {state?.layers.slide?.timer && <TimerAlone shown={state.layers.slide.timer} />}
+          {state?.layers.timer && <AudienceTimerUp state={state} />}
+          <PreparedTranslationStatus state={state} />
+          <PipLiveStrip />
+          {shownAs && state?.layers.slide?.slide.kirtan && (
+            <p className="text-xs text-muted" data-testid="preview-languages">
+              As “{shownAs.name}” shows it: {shownAs.languages.map((l) => LANG_NAMES[l]).join(', ')}
+            </p>
+          )}
+        </>
       )}
-      {missingFonts.length > 0 && (
-        <WarnLine testId="live-missing-font">Font not on this computer: {missingFonts.join(', ')}</WarnLine>
+      {part !== 'details' && (
+        <>
+          {missingFonts.length > 0 && (
+            <WarnLine testId="live-missing-font">
+              Font not on this computer: {missingFonts.join(', ')}
+            </WarnLine>
+          )}
+          {/* The live slide named a video input this computer has none of (Session 51). */}
+          {stillMissing && (
+            <WarnLine testId="live-input-missing">
+              Video input not on this computer: “{inputMissing}”. The background stays as it was.
+            </WarnLine>
+          )}
+          {/* The live slide's background file is missing (Session 52): not found at import, or deleted from the library. */}
+          {fileMissing !== null && (
+            <WarnLine testId="live-file-missing">
+              File missing: “{fileMissing}”. The background stays as it was.
+            </WarnLine>
+          )}
+          {/* The chosen wallpaper's pictures are missing (QA24-WALLBLACK-1): the screens show black with nothing up. */}
+          {wallpaperGone !== null && <WarnLine testId="live-wallpaper-missing">{wallpaperGone}</WarnLine>}
+          {/* The live slide's sound file is missing (Session 53): nothing went on the audio layer for it. */}
+          {soundMissing !== null && (
+            <WarnLine testId="live-sound-missing">
+              File missing: “{soundMissing}”. The sound stays as it was.
+            </WarnLine>
+          )}
+          {/* While a screen waits for a video's first frame (the owner's QA23-HALLDROP-1 (a)). */}
+          {notOn.flatMap((e) =>
+            e.starting ? (
+              <p
+                key={`${e.mediaId}@${String(e.startedAt)}:starting`}
+                className="text-xs text-muted"
+                data-testid="live-starting"
+              >
+                {e.starting}
+              </p>
+            ) : (
+              []
+            ),
+          )}
+          {notOn.flatMap((e) =>
+            e.lines.map((line) => (
+              <WarnLine key={`${e.mediaId}@${String(e.startedAt)}:${line}`} testId="live-not-on-screens">
+                {line}
+              </WarnLine>
+            )),
+          )}
+          {lowerThirdShort && (
+            <WarnLine testId="preview-lower-third">
+              Lower third shows {lowerThirdShort.shown} of {lowerThirdShort.total} lines
+            </WarnLine>
+          )}
+        </>
       )}
-      {/* The live slide named a video input this computer has none of (Session 51). */}
-      {stillMissing && (
-        <WarnLine testId="live-input-missing">
-          Video input not on this computer: “{inputMissing}”. The background stays as it was.
-        </WarnLine>
-      )}
-      {/* The live slide's background file is missing (Session 52): not found at import, or deleted from the library. */}
-      {fileMissing !== null && (
-        <WarnLine testId="live-file-missing">
-          File missing: “{fileMissing}”. The background stays as it was.
-        </WarnLine>
-      )}
-      {/* The chosen wallpaper's pictures are missing (QA24-WALLBLACK-1): the screens show black with nothing up. */}
-      {wallpaperGone !== null && <WarnLine testId="live-wallpaper-missing">{wallpaperGone}</WarnLine>}
-      {/* The live slide's sound file is missing (Session 53): nothing went on the audio layer for it. */}
-      {soundMissing !== null && (
-        <WarnLine testId="live-sound-missing">
-          File missing: “{soundMissing}”. The sound stays as it was.
-        </WarnLine>
-      )}
-      {/* While a screen waits for a video's first frame (the owner's QA23-HALLDROP-1 (a)). */}
-      {notOn.flatMap((e) =>
-        e.starting ? (
-          <p
-            key={`${e.mediaId}@${String(e.startedAt)}:starting`}
-            className="text-xs text-muted"
-            data-testid="live-starting"
-          >
-            {e.starting}
-          </p>
-        ) : (
-          []
-        ),
-      )}
-      {notOn.flatMap((e) =>
-        e.lines.map((line) => (
-          <WarnLine key={`${e.mediaId}@${String(e.startedAt)}:${line}`} testId="live-not-on-screens">
-            {line}
-          </WarnLine>
-        )),
-      )}
-      {lowerThirdShort && (
-        <WarnLine testId="preview-lower-third">
-          Lower third shows {lowerThirdShort.shown} of {lowerThirdShort.total} lines
-        </WarnLine>
-      )}
-      {state?.autoAdvance && <TimeLeft count={state.autoAdvance} />}
+      {part !== 'warnings' && state?.autoAdvance && <TimeLeft count={state.autoAdvance} />}
     </div>
   );
 }

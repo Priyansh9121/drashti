@@ -84,6 +84,28 @@ export function SoundLevels({ onOpenSound = null }: { onOpenSound?: (() => void)
   );
 }
 
+/** Arranged Audio tool: the desk has the Audio slider; Video and both mutes remain here. */
+export function AudioToolLevels() {
+  const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
+  const name = useId();
+  return (
+    <div
+      role="group"
+      aria-label="Audio settings"
+      className="space-y-1.5 px-3 py-2"
+      data-testid="audio-tool-levels"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span id={name} className="text-sm font-medium text-fg">
+          Audio
+        </span>
+        <MuteSwitch kind="audio" muted={levels.audio.muted} nameId={name} />
+      </div>
+      <LevelLine kind="video" level={levels.video} lead={null} />
+    </div>
+  );
+}
+
 /** One level: its name, its slider and its percent, and its switch. */
 function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; lead: ReactNode }) {
   const id = useId();
