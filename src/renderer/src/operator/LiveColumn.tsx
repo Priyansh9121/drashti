@@ -29,11 +29,15 @@ export const LIVE_GIVE_PX = 2;
 
 /**
  * Whether the block gives LIVE_GIVE_PX (see there) with `room` under it as it is (px): only when that is short of
- * LIVE_REST_MIN_PX by no more than what it gives. The block's own height never changes as it gives (its top goes up by
- * a margin, which its offsetHeight leaves out), so the judgement is made on the same height either way and never flips.
+ * LIVE_REST_MIN_PX by no more than what it gives, and never in a `compact` window (below 700 px tall, COMPACT_WINDOW),
+ * where the block is compact and nothing in it changes, as its spacing never gives there (alpha.28.1: with the status
+ * bar's room the column's, LIVE's own rows coming in Simple Mode at 1024 × 645 left 138, and its top went up as they
+ * came, LIVE's picture, Back and Next with it: video-cue-still :608; the whole column scrolls there instead, as it did
+ * with the bar). The block's own height never changes as it gives (its top goes up by a margin, which its offsetHeight
+ * leaves out), so the judgement is made on the same height either way and never flips.
  */
-export function givesRoom(room: number): boolean {
-  return room < LIVE_REST_MIN_PX && room + LIVE_GIVE_PX >= LIVE_REST_MIN_PX;
+export function givesRoom(room: number, compact = false): boolean {
+  return !compact && room < LIVE_REST_MIN_PX && room + LIVE_GIVE_PX >= LIVE_REST_MIN_PX;
 }
 
 /**
@@ -214,15 +218,22 @@ export function passingHeight(place: HTMLElement, exact = false): number {
   return Math.min(whole, Math.max(0, place.scrollHeight - cards));
 }
 
-/** The last card's height in the notices' place (a notice, or an import's line), with the place's own room around it. */
-function lastCard(place: HTMLElement): number {
+/**
+ * What of the notices' place is wanted whole (px), with the place's own room around it: the newest notice (or an
+ * import's line) and the status cards after it, at the place's end, the end kept in sight (operator/StatusBar.tsx,
+ * NoticeArea). Since alpha.28.1, when the cards came there from the status bar: counted, so a long notice (a backup's
+ * folder) never scrolls a warning's OK out of sight where the room allows both (scheduled-backups :210).
+ */
+export function wantedWhole(place: HTMLElement): number {
   const area = place.firstElementChild;
   const last = [
     ...place.querySelectorAll('[data-testid="operator-notice"], [data-testid="import-notice"]'),
-  ].at(-1);
-  if (!(area instanceof HTMLElement) || !(last instanceof HTMLElement)) return 0;
+  ].at(-1) as HTMLElement | undefined;
+  const cards = place.querySelector<HTMLElement>('[data-testid="status-cards"]')?.offsetHeight ?? 0;
+  const notice = last?.offsetHeight ?? 0;
+  if (!area || notice + cards === 0) return 0;
   const style = getComputedStyle(area);
-  return last.offsetHeight + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+  return notice + cards + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
 }
 
 /**
@@ -276,7 +287,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       const slots = slotsIn(b);
       const now = givenNow(b, slots) + underNow(b);
       const height = b.offsetHeight + now;
-      f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
+      f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, wantedWhole(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - passingHeight(f) - height;
       // While anything has come under its levels, what it gives stays as it was (comingHeight), unless the window's size
@@ -290,7 +301,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       }
       judgedAt.current = size;
       turned.current = false;
-      const give = givesRoom(left);
+      const give = givesRoom(left, compact.matches);
       // Its empty spacing: never below 700 px tall, where the block is compact (P4e) and nothing changes, and only
       // where the slots there can give all that is short (else the whole column scrolls, as before).
       let wanted = compact.matches ? 0 : spacingGive(left);
@@ -461,7 +472,8 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         </div>
       </div>
       {/* The notices (operator/StatusBar.tsx, NoticeArea), when there are any: from their end (column-reverse), so the
-          last card is in sight when they scroll. */}
+          last card is in sight when they scroll: the status cards since alpha.28.1, which close it (the status bar's
+          until then, always in sight), the newest notice over them. */}
       <div
         ref={foot}
         className="flex shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto"

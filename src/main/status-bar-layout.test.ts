@@ -36,6 +36,24 @@ describe('what was the one-row status budget', () => {
     expect(cards).toContain('<MutedStatus />');
   });
 
+  it('keeps the status cards at the notices’ end, the end the place keeps in sight, as the bar was always in sight', () => {
+    // The place scrolls from its end (LiveColumn.tsx, flex-col-reverse): the cards after the passing notices and the
+    // imports' lines, so a long notice (a backup's folder) never scrolls a warning's OK out of sight (scheduled-backups
+    // :210, 1024 × 645), and the cards stay where they are as a notice comes over them.
+    const area = between(statusBar, 'export function NoticeArea', 'function NoticeCard(');
+    const notice = area.indexOf('<NoticeCard key={notice}');
+    const imports = area.indexOf('data-testid="import-notice-stack"');
+    const statusCards = area.indexOf('<StatusCards ');
+    expect(notice).toBeGreaterThan(0);
+    expect(imports).toBeGreaterThan(0);
+    expect(statusCards, 'the status cards after the notice').toBeGreaterThan(notice);
+    expect(statusCards, 'the status cards after the imports’ lines').toBeGreaterThan(imports);
+    const live = read('operator/LiveColumn.tsx');
+    expect(live).toMatch(
+      /className="flex shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto"\s+data-testid="notice-place"/u,
+    );
+  });
+
   it('reserves the calendar’s 24 px room before a date exists, at the end of Pro Mode’s space buttons and in Simple Mode’s top bar, at every width', () => {
     // Its room held where it comes, so nothing beside it moves when it does.
     expect(today).toMatch(
