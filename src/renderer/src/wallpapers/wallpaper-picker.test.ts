@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  chooseWallpaperFromPicker,
-  wallpaperGridIndex,
-  wallpaperHover,
-  wallpaperPickerBox,
-} from './wallpaper-picker';
+import { chooseWallpaperFromPicker, wallpaperGridIndex, wallpaperPickerBox } from './wallpaper-picker';
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -27,39 +21,6 @@ describe('the approved wallpaper picker’s same-column placement', () => {
       width: 328,
       maxHeight: 576,
     });
-  });
-});
-
-describe('pictures held over the closed Wallpaper button', () => {
-  it('opens after half a second, never on the first drag-over', () => {
-    vi.useFakeTimers();
-    const open = vi.fn();
-    const hover = wallpaperHover(open);
-    hover.enter();
-    vi.advanceTimersByTime(499);
-    expect(open).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(open).toHaveBeenCalledOnce();
-  });
-  it('cancels when the pictures leave, including cleanup on unmount', () => {
-    vi.useFakeTimers();
-    const open = vi.fn();
-    const hover = wallpaperHover(open);
-    hover.enter();
-    vi.advanceTimersByTime(300);
-    hover.leave();
-    vi.advanceTimersByTime(200);
-    expect(open).not.toHaveBeenCalled();
-  });
-  it('does not restart its half second on every drag-over event', () => {
-    vi.useFakeTimers();
-    const open = vi.fn();
-    const hover = wallpaperHover(open);
-    hover.enter();
-    vi.advanceTimersByTime(300);
-    hover.enter();
-    vi.advanceTimersByTime(200);
-    expect(open).toHaveBeenCalledOnce();
   });
 });
 

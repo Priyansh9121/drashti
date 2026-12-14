@@ -3,6 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { combinationManifest } from '../shared/appearance/combination-manifest';
 
 describe('the approved Wallpaper consumes only published colour roles', () => {
+  it('keeps the arranged chooser explicit without drag-over or drop opening it', () => {
+    const host = readFileSync(
+      new URL('../renderer/src/wallpapers/ArrangementWallpapers.tsx', import.meta.url),
+      'utf8',
+    );
+    const picker = readFileSync(
+      new URL('../renderer/src/wallpapers/wallpaper-picker.ts', import.meta.url),
+      'utf8',
+    );
+    expect(host).not.toContain('wallpaperHover');
+    expect(host).not.toContain('setOpen(true)');
+    expect(picker).not.toContain('setTimeout');
+    expect(host).toContain('onChoose={toggle}');
+    expect(host).toContain('addWallpaperFiles(droppedPaths(event))');
+    expect(host).toContain("addWallpapers(droppedIds(event, 'media'))");
+  });
+
   it.each(['wallpaper-row.css', 'wallpaper-picker.css'])('%s has no invented zone role', (file) => {
     const css = readFileSync(new URL(`../renderer/src/wallpapers/${file}`, import.meta.url), 'utf8');
     const roles = new Set(combinationManifest('mirror').roles);
