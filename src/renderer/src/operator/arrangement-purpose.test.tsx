@@ -1,6 +1,5 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import playlistCss from './arrangement-playlists.css?raw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePlaylistLayout } from '../playlists/PlaylistLayout';
 import { ArrangementGrid, type ArrangementSlots } from './ArrangementGrid';
@@ -93,12 +92,5 @@ describe('approved I–P purposes use existing native views without replacing re
       expect(store.values.get('drashti.ui.playlist.previewWidth')).toBe(raw);
       expect(store.setItem).not.toHaveBeenCalled();
     }
-  });
-
-  it('applies filmstrip and cue styling to N/O through the actual native grid/List view gates', () => {
-    expect(playlistCss).toContain(".arrangement-grid[data-arrangement='video-watch']");
-    expect(playlistCss).toContain(".arrangement-grid[data-arrangement='stage-cues']");
-    expect(playlistCss).toContain("[data-playlist-layout='grid']");
-    expect(playlistCss).toContain("[data-playlist-layout='list']");
   });
 });

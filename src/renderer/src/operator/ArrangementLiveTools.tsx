@@ -26,7 +26,9 @@ export interface ArrangementLiveToolsProps {
   readonly run: (action: OperatorAction) => void;
   readonly onOpenScreens: () => void;
   readonly onOpenSound: (() => void) | null;
-  readonly slots: Pick<ArrangementSlots, 'left' | 'middle' | 'wallpaper' | 'bar'>;
+  readonly slots: Pick<ArrangementSlots, 'left' | 'middle' | 'wallpaper' | 'bar' | 'alerts' | 'quickBar'>;
+  /** Existing App-owned input-to-audience control; no second LIVE renderer. */
+  readonly liveAccessory?: ReactNode;
   /** Original non-audio bodies supplied by App; the canonical AudioGroup uses its desk presentation. */
   readonly renderTool: (id: ToolId) => ReactNode;
   readonly day?: ReactNode;
@@ -46,6 +48,7 @@ export function ArrangementLiveTools({
   onOpenScreens,
   onOpenSound,
   slots,
+  liveAccessory,
   renderTool,
   day,
   dock,
@@ -97,6 +100,7 @@ export function ArrangementLiveTools({
                     presentation={presentation}
                     details={
                       <>
+                        {liveAccessory}
                         <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
                         <ResumeOffers />
                         <MarkerJumps />

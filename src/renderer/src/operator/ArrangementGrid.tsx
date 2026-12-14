@@ -22,6 +22,10 @@ export interface ArrangementSlots {
   readonly wallpaper: ReactNode;
   readonly rail?: ReactNode;
   readonly bar: ReactNode;
+  /** Existing global banners, below Header; an empty native fragment takes zero height. */
+  readonly alerts?: ReactNode;
+  /** Supplied only while the original Quick bar has pins. */
+  readonly quickBar?: ReactNode;
 }
 
 export interface ArrangementGridProps {
@@ -46,7 +50,16 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
   const width = useSyncExternalStore(hearWidth, currentWidth, currentWidth);
   const grid = arrangementGrid(arrangement, width);
   const columns = arrangementColumns(grid, width, columnSizes);
-  const rows = grid.rows
+  const hasAlerts = slots.alerts !== undefined && slots.alerts !== null;
+  const hasQuickBar = slots.quickBar !== undefined && slots.quickBar !== null;
+  const rowTracks = [...grid.rows];
+  const areaRows = [...grid.areas];
+  if (hasAlerts) {
+    rowTracks.splice(1, 0, 'auto');
+    areaRows.splice(1, 0, grid.columns.map(() => 'alerts').join(' '));
+  }
+  if (hasQuickBar) rowTracks[rowTracks.length - 1] = 'auto';
+  const rows = rowTracks
     .map((row) => (typeof row === 'number' ? `${row}px` : row === '1fr' ? 'minmax(0, 1fr)' : row))
     .join(' ');
   const gutter = (area: string) =>
@@ -68,7 +81,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       .map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : `${column}px`))
       .join(' '),
     gridTemplateRows: rows,
-    gridTemplateAreas: grid.areas.map((row) => `"${row}"`).join(' '),
+    gridTemplateAreas: areaRows.map((row) => `"${row}"`).join(' '),
     minWidth: columns.minimumWidth,
     '--arrangement-first-column': `${columns.firstColumn}px`,
     '--arrangement-list-column': `${columns.listColumn}px`,
@@ -95,6 +108,11 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       >
         {slots.top}
       </div>
+      {hasAlerts && (
+        <div className="arrangement-alerts" data-arrangement-alerts="" style={{ gridArea: 'alerts' }}>
+          {slots.alerts}
+        </div>
+      )}
       <div
         className="arrangement-slot"
         data-arrangement-slot="left"
@@ -171,6 +189,11 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-zone="bar"
         style={{ gridArea: 'bar' }}
       >
+        {hasQuickBar && (
+          <div className="arrangement-quick" data-arrangement-quick="">
+            {slots.quickBar}
+          </div>
+        )}
         {slots.bar}
       </div>
       {onColumnResize &&
@@ -182,7 +205,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             data-zone={divider.zone}
             style={{
               left: divider.position,
-              ...(divider.rowStart === 2
+              ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
                 ? {
                     top: grid.topHeight,
                     bottom: grid.barHeight + (divider.rowEnd < grid.rows.length ? grid.wallHeight : 0),
@@ -190,8 +213,8 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
                 : {
                     top: 0,
                     bottom: 0,
-                    gridRowStart: divider.rowStart,
-                    gridRowEnd: divider.rowEnd,
+                    gridRowStart: divider.rowStart + (hasAlerts ? 1 : 0),
+                    gridRowEnd: divider.rowEnd + (hasAlerts ? 1 : 0),
                   }),
             }}
           >
