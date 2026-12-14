@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_IDS, type ArrangementId } from './arrangements';
-import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
+import { CORE_COMBINATIONS, DRAFT_ARRANGEMENTS, combinationManifest } from './combination-manifest';
 import { createCatalogueRegistry } from './catalogue-registry';
 import {
   readArrangementColourState,
@@ -12,7 +12,7 @@ import {
 function registry() {
   return createCatalogueRegistry(
     Object.fromEntries(
-      ARRANGEMENT_IDS.map((arrangement) => [
+      DRAFT_ARRANGEMENTS.map((arrangement) => [
         arrangement,
         {
           version: 3,
