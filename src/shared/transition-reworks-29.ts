@@ -4,7 +4,7 @@ export const TRANSITION_REWORK_SOURCE_SHA256 =
 export const TRANSITION_REWORKS = [
   { kind: 'dip-white', name: 'Prism ignition', family: 'Light', tier: 'pro', durationMs: 1000 },
   { kind: 'dip-colour', name: 'Granular shelf', family: 'Reveal', tier: 'pro', durationMs: 1000 },
-  { kind: 'soft-cut', name: 'Negative-space bridge', family: 'Reveal', tier: 'pro', durationMs: 160 },
+  { kind: 'soft-cut', name: 'Negative-space bridge', family: 'Reveal', tier: 'pro', durationMs: 900 },
   { kind: 'overlap-fade', name: 'Lattice memory', family: 'Light', tier: 'pro', durationMs: 1100 },
   { kind: 'slide-up', name: 'Rolling edge', family: 'Reveal', tier: 'pro', durationMs: 1100, unit: 'line' },
   { kind: 'slide-down', name: 'Woven crossings', family: 'Reveal', tier: 'pro', durationMs: 1000 },

@@ -77,7 +77,6 @@ function Seconds({
   min,
   max,
   testId,
-  exact = false,
 }: {
   label: string;
   ms: number;
@@ -85,7 +84,6 @@ function Seconds({
   min: number;
   max: number;
   testId?: string;
-  exact?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -94,11 +92,11 @@ function Seconds({
         unit="s"
         min={min}
         max={max}
-        step={exact ? 0.01 : 0.1}
+        step={0.1}
         data-testid={testId}
-        value={draft ?? String(exact ? ms / 1000 : Math.round(ms / 100) / 10)}
+        value={draft ?? String(Math.round(ms / 100) / 10)}
         onFocus={() => {
-          setDraft(String(exact ? ms / 1000 : Math.round(ms / 100) / 10));
+          setDraft(String(Math.round(ms / 100) / 10));
         }}
         onBlur={() => {
           setDraft(null);
@@ -181,8 +179,7 @@ function TransitionField({
           <Seconds
             label="Taking"
             ms={value.durationMs}
-            min={value.kind === 'soft-cut' ? 0.16 : 0.1}
-            exact={value.kind === 'soft-cut'}
+            min={0.1}
             max={10}
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {

@@ -549,9 +549,9 @@ export function MotionGroup() {
             data-testid="motion-transition-seconds"
             className="h-7 w-20"
             unit="s"
-            min={transition?.kind === 'soft-cut' ? 0.16 : 0.1}
+            min={0.1}
             max={MAX_TRANSITION_MS / 1000}
-            step={transition?.kind === 'soft-cut' ? 0.01 : 0.1}
+            step={0.1}
             disabled={!slide || deck || master || !transition || transition.kind === 'cut'}
             value={taking ?? String((transition?.durationMs ?? 800) / 1000)}
             onFocus={() => setTaking(String((transition?.durationMs ?? 800) / 1000))}
@@ -563,7 +563,7 @@ export function MotionGroup() {
               if (
                 e.target.value.trim() &&
                 Number.isFinite(n) &&
-                n >= (now?.kind === 'soft-cut' ? 0.16 : 0.1) &&
+                n >= 0.1 &&
                 n * 1000 <= MAX_TRANSITION_MS &&
                 now &&
                 now.kind !== 'cut'

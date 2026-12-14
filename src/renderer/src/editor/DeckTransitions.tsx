@@ -62,29 +62,19 @@ export function withStepTransition(
 }
 
 /** Seconds as typed, kept as milliseconds (0.1 s to 10 s), as the slide editor's other transitions are. */
-function Taking({
-  ms,
-  onChange,
-  testId,
-  exact = false,
-}: {
-  ms: number;
-  onChange: (ms: number) => void;
-  testId: string;
-  exact?: boolean;
-}) {
+function Taking({ ms, onChange, testId }: { ms: number; onChange: (ms: number) => void; testId: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <Field label="Taking" layout="inline">
       <NumberInput
         unit="s"
-        min={exact ? 0.16 : 0.1}
+        min={0.1}
         max={10}
-        step={exact ? 0.01 : 0.1}
+        step={0.1}
         data-testid={testId}
-        value={draft ?? String(exact ? ms / 1000 : Math.round(ms / 100) / 10)}
+        value={draft ?? String(Math.round(ms / 100) / 10)}
         onFocus={() => {
-          setDraft(String(exact ? ms / 1000 : Math.round(ms / 100) / 10));
+          setDraft(String(Math.round(ms / 100) / 10));
         }}
         onBlur={() => {
           setDraft(null);
@@ -93,7 +83,7 @@ function Taking({
           setDraft(e.target.value);
           const n = Number(e.target.value);
           if (e.target.value.trim() !== '' && Number.isFinite(n))
-            onChange(Math.round(Math.min(10, Math.max(exact ? 0.16 : 0.1, n)) * 1000));
+            onChange(Math.round(Math.min(10, Math.max(0.1, n)) * 1000));
         }}
       />
     </Field>
@@ -170,7 +160,6 @@ function OwnTransition({
           </Field>
           <Taking
             ms={t.durationMs}
-            exact={t.kind === 'soft-cut'}
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {
               onChange({ ...value, transition: { kind: t.kind, durationMs } });

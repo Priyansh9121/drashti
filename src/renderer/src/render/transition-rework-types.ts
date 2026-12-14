@@ -11,14 +11,7 @@ export interface ReworkCommand {
 }
 export type ReworkMask =
   | { primitive: 'rect'; x: number; y: number; width: number; height: number }
-  | { primitive: 'polygon'; points: readonly (readonly number[])[]; fillRule?: 'evenodd' }
-  | { primitive: 'path'; d: string }
-  | {
-      primitive: 'difference-ellipses';
-      outer: { cx: number; cy: number; rx: number; ry: number };
-      inner: { cx: number; cy: number; rx: number; ry: number };
-      fillRule: 'evenodd';
-    };
+  | { primitive: 'polygon'; points: readonly (readonly number[])[]; fillRule?: 'evenodd' };
 export interface ReworkSnapshot {
   p: number;
   pictures: { outgoing: number; incoming: number; transform: 'none'; clip: 'none' };

@@ -31,9 +31,6 @@ export interface RepeatSettings {
 
 export const REPEAT_SECONDS = { min: 3, max: 600 } as const;
 export const REPEAT_TRANSITION_MS = { min: 300, max: 3000 } as const;
-/** Only the new reviewed160ms slot is below the unchanged legacy Repeat minimum. */
-export const repeatTransitionMinimum = (kind: TransitionKind): number =>
-  kind === 'soft-cut' ? 160 : REPEAT_TRANSITION_MS.min;
 
 /** To begin with: a fade every 15 s, taking 1 s. */
 export const DEFAULT_REPEAT: RepeatSettings = {
@@ -58,7 +55,7 @@ export const repeatSettingsSchema: z.ZodType<RepeatSettings> = z
   .refine(
     (s) =>
       s.transition.kind === 'cut' ||
-      (s.transition.durationMs >= repeatTransitionMinimum(s.transition.kind) &&
+      (s.transition.durationMs >= REPEAT_TRANSITION_MS.min &&
         s.transition.durationMs <= (s.secondsEach * 1000) / 2),
     { message: 'A transition takes 0.3 to 3 seconds, and never more than half the seconds each.' },
   );

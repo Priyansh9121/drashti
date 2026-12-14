@@ -445,26 +445,11 @@ export function sampleApprovedRework(kind: string, progress: number): ReworkSnap
 }
 
 const n = (value: number) => String(round(value));
-export function reworkMaskClip(mask: ReworkMask | null, size: Size): string {
+export function reworkMaskClip(mask: ReworkMask | null, _size: Size): string {
   if (!mask) return '';
-  const sx = size.width / 1280,
-    sy = size.height / 720;
   if (mask.primitive === 'rect')
     return `inset(${n((mask.y / 720) * 100)}% ${n(((1280 - mask.x - mask.width) / 1280) * 100)}% ${n(((720 - mask.y - mask.height) / 720) * 100)}% ${n((mask.x / 1280) * 100)}%)`;
-  if (mask.primitive === 'polygon')
-    return `polygon(${mask.fillRule === 'evenodd' ? 'evenodd, ' : ''}${mask.points.map((point) => `${n(((point[0] ?? 0) / 1280) * 100)}% ${n(((point[1] ?? 0) / 720) * 100)}%`).join(', ')})`;
-  if (mask.primitive === 'path') {
-    let coordinate = 0;
-    const d = mask.d.replace(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi, (value) =>
-      n(Number(value) * (coordinate++ % 2 ? sy : sx)),
-    );
-    return `path('${d}')`;
-  }
-  const arc = (ellipse: typeof mask.outer) => {
-    const { cx, cy, rx, ry } = ellipse;
-    return `M ${n((cx - rx) * sx)} ${n(cy * sy)} A ${n(rx * sx)} ${n(ry * sy)} 0 1 0 ${n((cx + rx) * sx)} ${n(cy * sy)} A ${n(rx * sx)} ${n(ry * sy)} 0 1 0 ${n((cx - rx) * sx)} ${n(cy * sy)} Z`;
-  };
-  return `path(evenodd, '${arc(mask.outer)} ${arc(mask.inner)}')`;
+  return `polygon(${mask.fillRule === 'evenodd' ? 'evenodd, ' : ''}${mask.points.map((point) => `${n(((point[0] ?? 0) / 1280) * 100)}% ${n(((point[1] ?? 0) / 720) * 100)}%`).join(', ')})`;
 }
 
 export function approvedReworkFrame(

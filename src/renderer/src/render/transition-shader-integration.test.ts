@@ -21,11 +21,12 @@ describe('all67 production transition routes', () => {
     expect(TRANSITION_NAMES['dip-white']).toBe('Prism ignition');
     expect(TRANSITION_NAMES['soft-cut']).toBe('Negative-space bridge');
   });
-  it('keeps the latest reviewed160ms for the new soft-cut ID through registry, pace and actual duration selection', () => {
-    expect(PHASE2_TRANSITIONS.find((item) => item.kind === 'soft-cut')?.durationMs).toBe(160);
-    expect(phase2TransitionPace('soft-cut', 'steady')).toBe(160);
-    expect(resolveTransitionDuration('soft-cut', 'soft-cut', 160)).toBe(160);
-    expect(resolveTransitionDuration('soft-cut', 'dissolve', 160)).toBe(500);
+  it('keeps reviewedTXR03 at900ms and the original new-transition300ms floor', () => {
+    expect(PHASE2_TRANSITIONS.find((item) => item.kind === 'soft-cut')?.durationMs).toBe(900);
+    expect(phase2TransitionPace('soft-cut', 'steady')).toBe(900);
+    expect(resolveTransitionDuration('soft-cut', 'soft-cut', 900)).toBe(900);
+    expect(resolveTransitionDuration('soft-cut', 'soft-cut', 160)).toBe(300);
+    expect(resolveTransitionDuration('soft-cut', 'dissolve', 900)).toBe(500);
     expect(resolveTransitionDuration('clock-wipe', 'clock-wipe', 100)).toBe(300);
     expect(resolveTransitionDuration('dissolve', 'dissolve', 160)).toBe(160);
   });

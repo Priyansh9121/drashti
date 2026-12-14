@@ -4,7 +4,6 @@ import { resolveSlideMotion } from '../motion/policy';
 import {
   isPhase2Transition,
   PHASE2_TRANSITIONS,
-  phase2MinimumDuration,
   type Phase2TransitionKind,
 } from '../../../shared/phase2-transition-registry';
 import { isAddedTransition } from '../../../shared/transition-registry';
@@ -64,7 +63,5 @@ export function resolveTransitionDuration(
   durationMs: number,
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
-  return isPhase2Transition(requested)
-    ? Math.min(1500, Math.max(phase2MinimumDuration(requested), durationMs))
-    : durationMs;
+  return isPhase2Transition(requested) ? Math.min(1500, Math.max(300, durationMs)) : durationMs;
 }
