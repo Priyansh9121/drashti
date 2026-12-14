@@ -141,7 +141,11 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-arrangement-gutter={gutter('middle')}
         style={{ gridArea: 'middle' }}
       >
-        <PlaylistLayoutDefault layout={grid.playlistLayout} previewWidth={grid.playlistPreviewWidth}>
+        <PlaylistLayoutDefault
+          layout={grid.playlistLayout}
+          previewWidth={grid.playlistPreviewWidth}
+          filmstrip={grid.slides === 'filmstrip' ? grid.filmstripLabels : null}
+        >
           {slots.middle}
         </PlaylistLayoutDefault>
         <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />

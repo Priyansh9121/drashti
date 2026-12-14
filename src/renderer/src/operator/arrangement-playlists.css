@@ -10,12 +10,31 @@
   grid-auto-rows: max-content;
   align-content: start;
   justify-content: start;
-  gap: 0.625rem;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: auto;
-  padding-inline: 4px;
-  scroll-padding-inline: 4px;
+  /* Keep a whole native overlay scrollbar lane below the cards, outside their focus rings. */
+  padding: 4px 8px 16px;
+  scroll-padding-inline: 8px;
+  scroll-padding-block: 8px;
+  overscroll-behavior-x: contain;
   --slide-indent: 0px;
+}
+
+/* The authorised N116 fallback: only the redundant visible group chip goes; native aria names/controls stay. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-group'] {
+  /* The original slide button's complete aria-label already includes the group name. */
+  display: none;
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip]
+  :is([data-testid='slide-thumb'], [data-testid='slide-list'], [data-testid='slide-rows']):focus-visible {
+  outline: 2px solid var(--zone-middle-text);
+  outline-offset: -2px;
 }
 
 /* Playlist headings, notes, folding and mixed items stay in their existing order above each deck's strip. */
@@ -31,10 +50,10 @@
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-testid='slide-thumb'] {
-  min-height: 30px;
+  min-height: 32px;
   gap: 4px;
   border-radius: 0;
-  padding-block: 2px;
+  padding-block: 4px;
 }
 
 :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
@@ -48,8 +67,8 @@
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-testid='group-color'] {
-  width: 3px;
-  height: 18px;
+  width: 4px;
+  height: 20px;
 }
 
 :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
@@ -57,6 +76,8 @@
   [data-playlist-layout='list']
   [data-slide-preview] {
   width: 36px;
+  height: 20px;
+  aspect-ratio: auto;
 }
 
 :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
@@ -67,7 +88,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])

@@ -29,6 +29,7 @@ export interface ArrangementGridGeometry {
   readonly previewMax: number | null;
   readonly playlistLayout: PlaylistLayout;
   readonly playlistPreviewWidth: number;
+  readonly filmstripLabels: 'labelled' | 'compact';
   readonly livePresentation: 'column' | 'compact' | 'studio' | 'big';
   readonly listIndex: number;
   readonly liveIndex: number;
@@ -52,6 +53,7 @@ interface ArrangementDefinition {
   readonly approvedNarrowBudget?: boolean;
   readonly playlistLayout?: PlaylistLayout;
   readonly playlistPreviewWidth?: number;
+  readonly filmstripLabels?: 'labelled' | 'compact';
   readonly livePresentation?: 'column' | 'compact' | 'studio' | 'big';
   readonly soundArea?: 'right' | 'side' | 'desk';
 }
@@ -228,6 +230,7 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'video-watch': {
+    filmstripLabels: 'compact',
     playlistLayout: 'grid',
     playlistPreviewWidth: 160,
     livePresentation: 'big',
@@ -415,6 +418,7 @@ export function arrangementGrid(arrangement: ArrangementId, width: number): Arra
     previewMax: definition.preview ? interpolate(definition.preview) : null,
     playlistLayout: definition.playlistLayout ?? 'list',
     playlistPreviewWidth: definition.playlistPreviewWidth ?? 208,
+    filmstripLabels: definition.filmstripLabels ?? 'labelled',
     livePresentation: definition.livePresentation ?? definition.liveArea ?? 'column',
     listIndex,
     liveIndex,
