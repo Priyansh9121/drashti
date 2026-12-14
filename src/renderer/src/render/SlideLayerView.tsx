@@ -10,6 +10,7 @@ import type { Movement, SlideStyle } from '../../../shared/looks';
 import type { Lang, RenderSlide, SlideElement, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_SCALE } from '../../../shared/model';
 import { isAddedTransition } from '../../../shared/transition-registry';
+import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
@@ -27,7 +28,7 @@ import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
 import { ScreenPictures } from './picture-looks';
-import { resolveTransitionKind } from './catalogue-motion';
+import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
@@ -886,7 +887,7 @@ export function SlideLayerView({
 
   // Run the transition, frame by frame, from the clock every screen shares.
   const start = fade?.start ?? null;
-  const ms = fade?.ms ?? 0;
+  const requestedMs = fade?.ms ?? 0;
   const requestedKind = fade?.kind ?? 'cut';
   const commonRefrain = useMemo(
     () =>
@@ -905,8 +906,10 @@ export function SlideLayerView({
           prefersReducedMotion: reduced,
           kirtan: on?.slide.kirtan,
           sharedRefrain: commonRefrain.length > 0,
+          gpuAvailable: !drawsWithoutChip(),
         })
       : requestedKind;
+  const ms = native ? requestedMs : resolveTransitionDuration(requestedKind, kind, requestedMs);
   const catalogueKind =
     fade !== null && !native && slides === 'designed' && isAddedTransition(kind) ? kind : undefined;
   // How its words move while it runs (Session 27): never word by word on a kirtan's slide; slides as designed
@@ -1124,14 +1127,20 @@ export function SlideLayerView({
   // only dissolve. Slides as designed only (a lower third has its own); none for a cut or a Calm dissolve.
   const move = fading ? moveNow : null;
   const partsAtMiddle = catalogueKind ? catalogueFrame(catalogueKind, 0.5, canvas) : null;
-  const reveal =
-    kind === 'line-cascade'
-      ? 'lines'
-      : kind === 'word-rise' || kind === 'refrain-hold'
-        ? 'words'
-        : move === 'lines' || move === 'words'
-          ? move
-          : undefined;
+  const reveal: Reveal | undefined =
+    partsAtMiddle?.unit === 'grapheme'
+      ? 'phase2-graphemes'
+      : partsAtMiddle?.unit === 'word'
+        ? 'phase2-words'
+        : partsAtMiddle?.unit === 'line'
+          ? 'phase2-lines'
+          : kind === 'line-cascade'
+            ? 'lines'
+            : kind === 'word-rise' || kind === 'refrain-hold'
+              ? 'words'
+              : move === 'lines' || move === 'words'
+                ? move
+                : undefined;
   const drawPart = (drawn: SlideLayer, text: SlideText, units?: Reveal) => (
     <DrawnSlide
       picturesFirst={picturesFirst}
@@ -1311,7 +1320,9 @@ export function SlideLayerView({
                     inset: 0,
                     transformOrigin: '50% 50%',
                     mixBlendMode:
-                      incoming && off !== null && kind !== 'speed-line-wipe' ? 'plus-lighter' : undefined,
+                      incoming && off !== null && kind !== 'speed-line-wipe' && !isPhase2Transition(kind)
+                        ? 'plus-lighter'
+                        : undefined,
                   }}
                 >
                   {drawPart(drawn, 'ornaments')}
@@ -1333,7 +1344,9 @@ export function SlideLayerView({
                   inset: 0,
                   transformOrigin: '50% 50%',
                   mixBlendMode:
-                    incoming && off !== null && kind !== 'speed-line-wipe' ? 'plus-lighter' : undefined,
+                    incoming && off !== null && kind !== 'speed-line-wipe' && !isPhase2Transition(kind)
+                      ? 'plus-lighter'
+                      : undefined,
                 }}
               >
                 {drawPart(drawn, 'only', reveal)}
@@ -1359,6 +1372,13 @@ export function SlideLayerView({
             />
           ))}
           {partsAtMiddle?.sweep && <TransitionSweep width={canvas.width} />}
+          {partsAtMiddle?.light && (
+            <div
+              data-transition-light=""
+              aria-hidden="true"
+              style={{ position: 'absolute', inset: 0, opacity: 0, zIndex: 0, pointerEvents: 'none' }}
+            />
+          )}
           {catalogueKind && (
             <div
               data-transition-flash=""

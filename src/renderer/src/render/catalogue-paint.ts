@@ -4,6 +4,8 @@ import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
 import { EASE, seg } from './easing';
 import { cascadeUnitFrame, refrainWordFrame, transitionAFrame } from './transitions-a';
 import { transitionBFrame } from './transitions-b';
+import { phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
+import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 
 export interface CatalogueLayers {
@@ -20,6 +22,7 @@ export function catalogueFrame(kind: TransitionKind, progress: number, size: Siz
   const found =
     transitionAFrame(kind, progress, size) ??
     transitionBFrame(kind, progress, size) ??
+    transitionPhase2Frame(kind, progress, size) ??
     transitionAFrame('dissolve', progress, size);
   if (!found) throw new Error('The slide frame is unavailable.');
   return found;
@@ -30,6 +33,8 @@ const paint = (element: HTMLElement | null | undefined, frame: PartFrame) => {
   element.style.opacity = String(frame.opacity);
   element.style.transform = frame.transform;
   element.style.clipPath = frame.clip;
+  element.style.mask = frame.mask ?? '';
+  element.style.transformOrigin = frame.origin ?? '';
 };
 const lines = (root: HTMLElement | null) =>
   root
@@ -142,7 +147,7 @@ export function paintCatalogueLayers(
 ): void {
   // Next commits the interrupted slide before using it as the new outgoing slide.
   for (const unit of layers.wordsOut?.querySelectorAll<HTMLElement>(
-    '[data-reveal-line], [data-reveal-word]',
+    '[data-reveal-line], [data-reveal-word], [data-reveal-grapheme]',
   ) ?? []) {
     paint(unit, { opacity: 1, transform: '', clip: '' });
     unit.style.top = '';
@@ -159,6 +164,40 @@ export function paintCatalogueLayers(
   paint(layers.wordsOut, frame.words.out);
   paint(layers.ornamentsIn, frame.ornaments.in);
   paint(layers.ornamentsOut, frame.ornaments.out);
+  if (!isPhase2Transition(kind)) {
+    for (const element of [layers.wordsIn, layers.wordsOut, layers.ornamentsIn, layers.ornamentsOut])
+      if (element) element.style.zIndex = '';
+  } else {
+    for (const [element, incoming] of [
+      [layers.wordsIn, true],
+      [layers.wordsOut, false],
+      [layers.ornamentsIn, true],
+      [layers.ornamentsOut, false],
+    ] as const) {
+      if (element) element.style.zIndex = String(incoming === !frame.outgoingAbove ? 2 : 1);
+    }
+    if (frame.unit) {
+      const selector =
+        frame.unit === 'grapheme'
+          ? '[data-reveal-grapheme]'
+          : frame.unit === 'word'
+            ? '[data-reveal-word]'
+            : '[data-reveal-line]';
+      for (const [root, side] of [
+        [layers.wordsIn, 'in'],
+        [layers.wordsOut, 'out'],
+      ] as const) {
+        const units = root
+          ? [...root.querySelectorAll<HTMLElement>(selector)].filter(
+              (element) => element.dataset['revealEmpty'] === undefined,
+            )
+          : [];
+        units.forEach((unit, index) =>
+          paint(unit, phase2UnitFrame(kind, side, progress, index, units.length, size)),
+        );
+      }
+    }
+  }
   if (kind === 'line-cascade' || kind === 'word-rise') {
     const fresh =
       kind === 'line-cascade'
@@ -171,6 +210,11 @@ export function paintCatalogueLayers(
   if (refrain?.pairs.length) paintRefrain(layers, refrain, progress);
   const effects = layers.effects;
   if (!effects) return;
+  const light = effects.querySelector<HTMLElement>('[data-transition-light]');
+  if (light) {
+    paint(light, frame.light ?? { opacity: 0, transform: '', clip: '' });
+    light.style.background = frame.light?.background ?? '';
+  }
   for (const line of effects.querySelectorAll<HTMLElement>('[data-transition-line]')) {
     const value = frame.lines.find((candidate) => candidate.id === line.dataset['transitionLine']);
     line.style.transform = value ? `translateX(${String(value.x)}px)` : '';

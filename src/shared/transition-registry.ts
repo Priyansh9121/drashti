@@ -1,3 +1,11 @@
+import {
+  isPhase2Transition,
+  PHASE2_TRANSITIONS,
+  PHASE2_TRANSITION_KINDS,
+  PHASE2_TRANSITION_NAMES,
+  type Phase2TransitionKind,
+} from './phase2-transition-registry';
+
 /** Stored identifiers are additive: the first ten keep their original names and frame contracts. */
 export const LEGACY_TRANSITION_KINDS = [
   'cut',
@@ -32,9 +40,13 @@ export const ADDED_TRANSITION_KINDS = [
   'impact-cut',
 ] as const;
 
-export const TRANSITION_KINDS = [...LEGACY_TRANSITION_KINDS, ...ADDED_TRANSITION_KINDS] as const;
+export const TRANSITION_KINDS = [
+  ...LEGACY_TRANSITION_KINDS,
+  ...ADDED_TRANSITION_KINDS,
+  ...PHASE2_TRANSITION_KINDS,
+] as const;
 export type TransitionKind = (typeof TRANSITION_KINDS)[number];
-export type AddedTransitionKind = (typeof ADDED_TRANSITION_KINDS)[number];
+export type AddedTransitionKind = (typeof ADDED_TRANSITION_KINDS)[number] | Phase2TransitionKind;
 
 export const TRANSITION_NAMES: Record<TransitionKind, string> = {
   cut: 'Cut',
@@ -64,6 +76,7 @@ export const TRANSITION_NAMES: Record<TransitionKind, string> = {
   'speed-line-wipe': 'Speed-line wipe',
   'crash-zoom': 'Crash zoom',
   'impact-cut': 'Impact cut',
+  ...PHASE2_TRANSITION_NAMES,
 };
 
 /** Catalogue order and its default pace; a slide may retain a different saved duration. */
@@ -88,23 +101,32 @@ const catalogue = [
   ['impact-cut', 300],
 ] as const satisfies readonly (readonly [TransitionKind, number])[];
 
-export type CatalogueTransitionKind = (typeof catalogue)[number][0];
-export const CATALOGUE_TRANSITIONS = catalogue.map(([kind, durationMs], index) => ({
-  number: index + 1,
-  kind,
-  name: TRANSITION_NAMES[kind],
-  durationMs,
-}));
+export type CatalogueTransitionKind = (typeof catalogue)[number][0] | Phase2TransitionKind;
+export const CATALOGUE_TRANSITIONS = [
+  ...catalogue.map(([kind, durationMs], index) => ({
+    number: index + 1,
+    kind,
+    name: TRANSITION_NAMES[kind],
+    durationMs,
+  })),
+  ...PHASE2_TRANSITIONS.map((item, index) => ({
+    number: catalogue.length + index + 1,
+    kind: item.kind,
+    name: item.name,
+    durationMs: item.durationMs,
+  })),
+];
 
 export const BOLD_ONLY_KINDS: readonly TransitionKind[] = [
   'wipe',
   'push',
   'zoom-dissolve',
-  ...catalogue.slice(8).map(([kind]) => kind),
+  ...ADDED_TRANSITION_KINDS,
+  ...PHASE2_TRANSITIONS.filter((item) => item.tier !== 'standard').map((item) => item.kind),
 ];
 
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
-  (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind);
+  (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
 
 export const isCatalogueTransition = (kind: TransitionKind): kind is CatalogueTransitionKind =>
   CATALOGUE_TRANSITIONS.some((entry) => entry.kind === kind);
