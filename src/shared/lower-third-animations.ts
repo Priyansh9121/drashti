@@ -1,4 +1,5 @@
 import { isTemplateAnimation29 } from './lower-third-template-registration-29';
+import { templateAnimation29 } from './lower-third-template-animation-29';
 import { type Choreography, choreographyOf, isChoreography } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, type DesignMotionId, isDesignMotion } from './lower-third-design-motions';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
@@ -615,6 +616,8 @@ export function animationById(id: string): LowerThirdAnimation {
   if (standard) return standard;
   const reviewed = reviewedAnimation(id);
   if (reviewed) return reviewed;
+  const template = templateAnimation29(id);
+  if (template) return template;
   const choreography = choreographyOf(id);
   if (choreography) {
     const made = CHOREOGRAPHED.get(id);
