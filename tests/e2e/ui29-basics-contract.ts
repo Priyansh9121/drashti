@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-/** A-H from BUILD-SPEC; I-P from the owner's reviewed ARRANGEMENTS-I-P.json. */
+/** A-H from BUILD-SPEC; I-P and Q-T from the exact owner-approved source data. Runtime activation is separate. */
 export const BASICS_ARRANGEMENTS = [
   'console',
   'night',
@@ -18,6 +18,10 @@ export const BASICS_ARRANGEMENTS = [
   'video-watch',
   'stage-cues',
   'room-to-read',
+  'cross-desk',
+  'inner-spine',
+  'broadcast-bridge',
+  'paired-bays',
 ] as const;
 export const BASICS_CORES = [
   'black',

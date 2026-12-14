@@ -1,0 +1,24 @@
+{
+  "source": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/layouts-2/ARRANGEMENTS-Q-T.json",
+  "sha256": "6b1e3fe34a72b3a5d3116c708f39626a3581ab972a8cf9a1f1d0f747a7c95a9c",
+  "canonicalSource": "1f6e708b2befffe13fb04ebbc0a20b28db29f480",
+  "approval": "owner-approved-in-advance-review-may-reject",
+  "arrangements": [
+    {
+      "letter": "Q",
+      "id": "cross-desk"
+    },
+    {
+      "letter": "R",
+      "id": "inner-spine"
+    },
+    {
+      "letter": "S",
+      "id": "broadcast-bridge"
+    },
+    {
+      "letter": "T",
+      "id": "paired-bays"
+    }
+  ]
+}

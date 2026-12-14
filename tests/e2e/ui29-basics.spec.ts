@@ -13,7 +13,7 @@ const cells = basicsCells(basicsFilter(process.env));
 if (!process.argv.includes('--list')) {
   assert(process.env['UI29_BASICS_SCOPE'], 'Name the allocated touched scope explicitly');
   assert(
-    cells.length < 3840 || process.env['UI29_BASICS_FULL'] === '1',
+    cells.length < basicsCells().length || process.env['UI29_BASICS_FULL'] === '1',
     'Select an allocated chunk; a full sweep requires explicit UI29_BASICS_FULL=1',
   );
 }

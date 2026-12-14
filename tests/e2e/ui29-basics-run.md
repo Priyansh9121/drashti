@@ -1,8 +1,8 @@
 # Local actual-App basics sweep
 
-Binding source: N/reports/ui29/BASICS-CHECKLIST.md, 14 December 2026. N is /Users/priyanshranpura/Desktop/Drashti/assister/s59-notes. The owner's current approval of reviewed I-P is sufficient; their stale pending fields do not impose another review hold. The sixteen IDs are the eight original BUILD-SPEC IDs and the exact eight IDs in layouts-2/ARRANGEMENTS-I-P.json. This QA code adds no product arrangement, colour, control or animation.
+Binding source: N/reports/ui29/BASICS-CHECKLIST.md, 14 December 2026. N is /Users/priyanshranpura/Desktop/Drashti/assister/s59-notes. The owner's current approval of reviewed I-P and explicit preapproval of Q-T are sufficient; stale pending fields do not impose another review hold. The twenty IDs are the eight original BUILD-SPEC IDs, the exact eight IDs in layouts-2/ARRANGEMENTS-I-P.json and the exact four in ARRANGEMENTS-Q-T.json (SHA2566b1e3fe34a72b3a5d3116c708f39626a3581ab972a8cf9a1f1d0f747a7c95a9c). Runtime Main/provider activation and catalogue acceptance remain separate gates. This QA code adds no product arrangement, colour, control or animation.
 
-The matrix is **3,840 cells per scope**: 16 arrangements × 2 sizes × 10 cores × Bold/Calm/Reduced (`lively`/`calm`/`off`) × English/Gujarati × Pro/Simple. It is separate from the retained 64 parity plus 32 flow cases. No alpha.28 test or verdict is replaced. Existing Saral/Ek/Rekha parity checks remain in that suite; builders can provide density-specific scope scenarios without making density a replacement for arrangement or mode.
+The matrix is **4,800 cells per scope**: 20 arrangements × 2 sizes × 10 cores × Bold/Calm/Reduced (`lively`/`calm`/`off`) × English/Gujarati × Pro/Simple. Every previous16 case and its order is retained: the3,840 keys hash to the frozen f6632d8f9 receipt in ui29-basics-16-baseline.json. Q-T adds960 cases. The matrix is separate from the retained64 parity plus32 flow cases. No alpha.28 test or verdict is replaced. Existing Saral/Ek/Rekha parity checks remain in that suite; builders can provide density-specific scope scenarios without making density a replacement for arrangement or mode.
 
 Source and guard tests are not a clean basics sweep. A clean touched-scope result needs actual mounted Main/App/provider, current own catalogues with sole-checker full-rule receipts, real field fixtures, all applicable scope scenarios and an allocated run. Final integration needs the full matrix across all scopes, potentially in many allocated chunks. Nothing is waived by a missing scenario, hidden root, absent language fixture, unavailable native metric or an empty observation.
 
@@ -64,7 +64,7 @@ Set `UI29_BASICS_HANDOFF` to a reviewed JSON file. Paths are relative to it or a
 }
 ```
 
-This is a shape example, **not runnable evidence**. The loader rejects its placeholder hashes and empty scenarios. Supply each selected arrangement's own catalogue containing all ten cores; all sixteen sources are required across the full sweep. Every scope needs applicable Pro **and** Simple scenarios, including actual guard assertions when a feature is Pro-only. Source must be an ancestor of candidate, all touched files must match that source in the checkout, and all selected tokens must match the rendered CSS. This is the clean touched-scope source gate.
+This is a shape example, **not runnable evidence**. The loader rejects its placeholder hashes and empty scenarios. Supply each selected arrangement's own catalogue containing all ten cores; all twenty sources are required across the full sweep. Every scope needs applicable Pro **and** Simple scenarios, including actual guard assertions when a feature is Pro-only. Source must be an ancestor of candidate, all touched files must match that source in the checkout, and all selected tokens must match the rendered CSS. This is the clean touched-scope source gate.
 
 A scenario has `id`, `mode`, `roots` (actual visible selectors), optional `proSetup`, `prepare`, `fields`, `languageEvidence`, `interactions`, and `alignment`:
 
@@ -79,7 +79,7 @@ Scopes can be `header`, `left`, `live`, `sound`, `bottom`, a native tool/dialog,
 
 ## Small allocation example
 
-This selects two cases, not a monolithic 3,840-case run. Listing needs no app handoff and launches no app. Every command still goes through `N/bin/heavy worker`, using `HEAVY_WHO=codex-ui29-sound` for QA or the actual owner's name. Actual build/e2e needs the lead's concrete allocation first.
+This selects two cases, not a monolithic4,800-case run. Listing needs no app handoff and launches no app. Every command still goes through `N/bin/heavy worker`, using `HEAVY_WHO=codex-ui29-sound` for QA or the actual owner's name. Actual build/e2e needs the lead's concrete allocation first.
 
 ```sh
 UI29_BASICS_SCOPE=sound \

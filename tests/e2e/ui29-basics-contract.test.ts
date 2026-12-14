@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   basicsCells,
@@ -7,6 +8,8 @@ import {
   type BasicsCheck,
   type BasicsObservation,
 } from './ui29-basics-contract';
+import prior from './ui29-basics-16-baseline.json';
+import qt from './ui29-basics-qt-reference.json';
 
 const sample = (checks: BasicsCheck[]): BasicsObservation => ({
   source: 'real-app-dom',
@@ -18,13 +21,14 @@ const sample = (checks: BasicsCheck[]): BasicsObservation => ({
 });
 
 describe('binding basics matrix, independent of production layout/schema', () => {
-  it('registers all 3840 unique combinations, including both native modes', () => {
+  it('registers all 4800 unique combinations, including both native modes', () => {
     const cells = basicsCells();
-    expect(cells).toHaveLength(3840);
-    expect(new Set(cells.map(basicsKey)).size).toBe(3840);
-    expect(new Set(cells.map((c) => c.arrangement)).size).toBe(16);
+    expect(cells).toHaveLength(4800);
+    expect(new Set(cells.map(basicsKey)).size).toBe(4800);
+    expect(new Set(cells.map((c) => c.arrangement)).size).toBe(20);
     expect(new Set(cells.map((c) => c.core)).size).toBe(10);
-    expect(cells.filter((c) => c.mode === 'simple')).toHaveLength(1920);
+    expect(cells.filter((c) => c.mode === 'simple')).toHaveLength(2400);
+    expect(cells.filter((c) => c.mode === 'pro')).toHaveLength(2400);
     expect(
       cells.some(
         (c) =>
@@ -34,6 +38,27 @@ describe('binding basics matrix, independent of production layout/schema', () =>
           c.motion === 'off',
       ),
     ).toBe(true);
+  });
+  it('preserves every previously published16 cell and its original order', () => {
+    const original = basicsCells().filter((cell) => prior.arrangements.includes(cell.arrangement));
+    expect(prior.baseline).toBe('f6632d8f90bdb2a398240a5ba5a1bbe805c2c3c0');
+    expect(original).toHaveLength(3840);
+    expect(
+      createHash('sha256')
+        .update(JSON.stringify(original.map(basicsKey)))
+        .digest('hex'),
+    ).toBe(prior.keysSha256);
+  });
+  it.each(qt.arrangements)('registers approved Q-T $letter/$id through the actual CLI filter', ({ id }) => {
+    const filter = basicsFilter({
+      UI29_BASICS_ARRANGEMENTS: id,
+      UI29_BASICS_CORES: 'black',
+      UI29_BASICS_SIZES: '1024x645',
+      UI29_BASICS_MOTIONS: 'off',
+      UI29_BASICS_LANGUAGES: 'gu',
+      UI29_BASICS_MODES: 'pro',
+    });
+    expect(basicsCells(filter).map(basicsKey)).toEqual([`${id}/1024x645/black/off/gu/pro`]);
   });
   it('registers only the requested chunk without skipping or weakening other cases', () => {
     const cells = basicsCells({
