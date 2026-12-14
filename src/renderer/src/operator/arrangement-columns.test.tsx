@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Splitter } from '../ui/Splitter';
 import { ArrangementGrid, type ArrangementSlots } from './ArrangementGrid';
-import { arrangementGrid } from './arrangement-grid';
+import { arrangementChoices, arrangementGrid } from './arrangement-grid';
 import { arrangementColumns } from './arrangement-columns';
 
 vi.mock('react', async (original) => ({
@@ -119,6 +119,17 @@ describe('controlled arrangement column widths retain alpha28 resize behavior', 
 });
 
 describe('the scaffold delegates both existing splitter controls to App', () => {
+  it('keeps every approved divider out of the grid tracks even when density styling makes zones relative', () => {
+    vi.stubGlobal('window', { innerWidth: 1024 });
+    for (const { id } of arrangementChoices()) {
+      const tree = elements(ArrangementGrid({ arrangement: id, slots, onColumnResize: () => undefined }));
+      const dividers = tree.filter((element) => element.props['data-arrangement-divider'] !== undefined);
+      expect(dividers, id).toHaveLength(2);
+      for (const divider of dividers)
+        expect(divider.props['style'], id).toMatchObject({ position: 'absolute' });
+    }
+  });
+
   it('renders exactly two canonical keyboard/pointer separators when controlled sizing is supplied', () => {
     vi.stubGlobal('window', { innerWidth: 1280 });
     const markup = renderToStaticMarkup(

@@ -114,7 +114,7 @@
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='row-number'] {
   top: 4px;
   right: 4px;
-  width: auto;
+  width: 40px;
   padding-inline: 4px;
   font-size: 12px;
   line-height: 16px;

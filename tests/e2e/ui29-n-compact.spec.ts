@@ -48,12 +48,35 @@ async function measureStrip(strip: Locator) {
         title: card.title,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, bottom: rect.bottom },
         picture: { x: p.x, y: p.y, width: p.width, height: p.height },
+        number: { x: n.x, y: n.y, width: n.width, height: n.height },
         numberInside: n.left >= p.left && n.right <= p.right && n.top >= p.top && n.bottom <= p.bottom,
         topShortfall: Math.max(0, top - rect.top),
         bottomShortfall: Math.max(0, rect.bottom - bottom),
       };
     });
     return {
+      layout: document.documentElement.dataset['layout'],
+      fonts: document.fonts.status,
+      viewport: { width: innerWidth, height: innerHeight },
+      overflowNodes: [...document.querySelectorAll<HTMLElement>('body *')]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          const computed = getComputedStyle(element);
+          return {
+            tag: element.tagName,
+            testId: element.getAttribute('data-testid'),
+            className: element.getAttribute('class'),
+            right: rect.right,
+            x: rect.x,
+            width: rect.width,
+            height: rect.height,
+            position: computed.position,
+            overflowX: computed.overflowX,
+          };
+        })
+        .filter((element) => element.right > innerWidth && element.height > 0)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 20),
       list: {
         x: box.x,
         y: box.y,
@@ -110,6 +133,9 @@ async function proveStrip(win: Page, host: Locator, name: string) {
     expect(card.picture.width * 9).toBe(card.picture.height * 16);
     expect(Object.values(card.rect).every(Number.isInteger), `${name}: whole card bounds`).toBe(true);
     expect(Object.values(card.picture).every(Number.isInteger), `${name}: whole thumbnail bounds`).toBe(true);
+    expect(Object.values(card.number).every(Number.isInteger), `${name}: whole number badge bounds`).toBe(
+      true,
+    );
     expect(card.rect.width).toBeGreaterThanOrEqual(24);
     expect(card.rect.height).toBeGreaterThanOrEqual(24);
     expect(card.numberInside, `${name}: number stays inside thumbnail`).toBe(true);
