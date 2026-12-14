@@ -141,7 +141,7 @@
 .arrangement-grid
   [data-playlist-filmstrip]
   :is([data-testid='slide-thumb'], [data-testid='slide-list'], [data-testid='slide-rows']):focus-visible {
-  outline: 2px solid var(--zone-middle-text);
+  outline: 2px solid var(--zone-middle-text, var(--color-fg));
   outline-offset: -2px;
 }
 
