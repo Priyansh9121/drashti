@@ -10,6 +10,7 @@ import {
   prepareOperatorSpring,
 } from './operator-spring';
 import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
+import { OPERATOR_NOTICE_SELECTOR, operatorNoticeHost } from './operator-notice';
 import {
   createOperatorRuntime,
   type OperatorItem,
@@ -81,8 +82,9 @@ export function installOperatorMotion(doc: Document): () => void {
       : root.dataset['interfaceMotion'] === 'lively' && root.dataset['chip'] === 'yes'
         ? 'lively'
         : 'calm';
-  const cause = (): 'pointer' | 'keyboard' =>
-    win.performance.now() - gesture.at < 500 ? gesture.kind : 'keyboard';
+  const recentInput = (): 'pointer' | 'keyboard' | 'none' =>
+    win.performance.now() - gesture.at < 500 ? gesture.kind : 'none';
+  const cause = (): 'pointer' | 'keyboard' => (recentInput() === 'pointer' ? 'pointer' : 'keyboard');
   const facts = () => ({
     mode: mode(),
     reduced: reduce.matches,
@@ -91,6 +93,7 @@ export function installOperatorMotion(doc: Document): () => void {
     visible: !doc.hidden && !forced.matches,
     sinceShow: Math.min(sinceShowChanged(), win.performance.now() - showPressedAt),
     finePointer: fine.matches,
+    recentInput: recentInput(),
   });
   const runtime = createOperatorRuntime({
     facts,
@@ -285,7 +288,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const surfaceFor = (node: HTMLElement): M1Item | null => {
     if (node.id === 'wallpaper-picker' || node.matches('[role="menu"], [role="tooltip"]')) return 'M1-07';
     if (node.matches('[role="dialog"], [role="alertdialog"]')) return 'M1-08';
-    if (node.matches('[data-notice]')) return 'M1-09';
+    if (operatorNoticeHost(node)) return 'M1-09';
     if (node.matches('[data-testid="library-sheet"], [data-testid="sabha-flow"]')) return 'M1-06';
     if (
       node.matches('[data-testid="tool-drawer"], [data-tool-body]') ||
@@ -429,8 +432,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const focused = () => {
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
   };
-  const selector =
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"], [data-notice], [data-testid="library-sheet"], [data-testid="sabha-flow"], [data-testid="tool-drawer"], [data-tool-body], [id$="-body"]';
+  const selector = `[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"], ${OPERATOR_NOTICE_SELECTOR}, [data-testid="library-sheet"], [data-testid="sabha-flow"], [data-testid="tool-drawer"], [data-tool-body], [id$="-body"]`;
   const recordValue = (node: HTMLElement) => {
     values.set(node, node.textContent);
   };
@@ -637,7 +639,7 @@ export function installOperatorMotion(doc: Document): () => void {
     leave: (node, kind) => {
       if (!operatorTargetSafe(node) || mode() === 'off') return;
       const item =
-        kind === 'notice' || node.hasAttribute('data-notice')
+        kind === 'notice' || operatorNoticeHost(node)
           ? 'M1-09'
           : kind === 'dialog' || kind === 'sheet'
             ? 'M1-08'
@@ -682,6 +684,7 @@ export function installOperatorMotion(doc: Document): () => void {
       savedMode: root.dataset['interfaceMotion'] ?? null,
       chip: root.dataset['chip'] ?? null,
       finePointer: fine.matches,
+      recentInput: recentInput(),
       opened: root.hasAttribute('data-opened'),
       sinceShow: facts().sinceShow,
       systemReduced: reduce.matches,

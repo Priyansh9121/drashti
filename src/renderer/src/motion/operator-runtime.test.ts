@@ -20,6 +20,7 @@ function harness() {
     visible: true,
     sinceShow: 900,
     finePointer: true,
+    recentInput: 'none',
   };
   const effects: { mode: string; cancelled: number; finished: number; visible: boolean; done: () => void }[] =
     [];
@@ -113,6 +114,40 @@ describe('the approved operator layer owns paint without delaying existing state
     h.facts.finePointer = true;
     expect(h.runtime.play(h.request({ item: 'M1-07' }))).toBe(true);
     h.facts.finePointer = false;
+    h.runtime.sync();
+    expect(required(h.effects[0]).cancelled).toBe(1);
+    expect(h.frames.size + h.timers.size).toBe(0);
+  });
+
+  it.each(['M1-09', 'M1-10'] as const)(
+    '%s cannot hide a recent keyboard command behind a state trigger',
+    (item) => {
+      const h = harness();
+      h.facts.recentInput = 'keyboard';
+      expect(h.runtime.play(h.request({ item, cause: 'state' }))).toBe(false);
+      expect(h.runtime.observation()).toMatchObject({ factoryStarts: 0, timerStarts: 0, frameStarts: 0 });
+      h.facts.recentInput = 'none';
+      expect(h.runtime.play(h.request({ item, cause: 'state' }))).toBe(true);
+    },
+  );
+
+  it.each(['M1-09', 'M1-10'] as const)(
+    '%s cannot hide a coarse-pointer command behind a state trigger',
+    (item) => {
+      const h = harness();
+      h.facts.recentInput = 'pointer';
+      h.facts.finePointer = false;
+      expect(h.runtime.play(h.request({ item, cause: 'state' }))).toBe(false);
+      expect(h.runtime.observation()).toMatchObject({ factoryStarts: 0, timerStarts: 0, frameStarts: 0 });
+      h.facts.finePointer = true;
+      expect(h.runtime.play(h.request({ item, cause: 'state' }))).toBe(true);
+    },
+  );
+
+  it('releases an existing state effect when recent keyboard input takes over', () => {
+    const h = harness();
+    expect(h.runtime.play(h.request({ item: 'M1-10', cause: 'state' }))).toBe(true);
+    h.facts.recentInput = 'keyboard';
     h.runtime.sync();
     expect(required(h.effects[0]).cancelled).toBe(1);
     expect(h.frames.size + h.timers.size).toBe(0);

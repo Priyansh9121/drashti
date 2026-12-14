@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -20,6 +21,8 @@ async function launchApp(env: Record<string, string>) {
 interface Observation {
   mode: 'lively' | 'calm' | 'off';
   systemReduced: boolean;
+  finePointer: boolean;
+  recentInput: 'pointer' | 'keyboard' | 'none';
   opened: boolean;
   sinceShow: number;
   factoryStarts: number;
@@ -39,8 +42,15 @@ type TraceWindow = typeof globalThis & {
   operatorPaintCalls: {
     paint: boolean;
     protected: boolean;
+    notice: boolean;
     properties: string[];
-    target: { tag: string; isConnected: boolean; id: string; data: Record<string, string> };
+    target: {
+      tag: string;
+      isConnected: boolean;
+      id: string;
+      hostTestId: string | null;
+      data: Record<string, string>;
+    };
     options: { duration: number | string | null; easing: string | null; suppliedAs: string };
     stack: string | null;
   }[];
@@ -97,11 +107,13 @@ async function trackPaint(win: Page) {
         protected:
           this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
           this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
+        notice: this.closest('[data-notice]') !== null,
         properties: [...new Set(keys.filter((key) => !['offset', 'easing', 'composite'].includes(key)))],
         target: {
           tag: this.tagName,
           isConnected: this.isConnected,
           id: this.id,
+          hostTestId: this.closest('[data-testid]')?.getAttribute('data-testid') ?? null,
           data: Object.fromEntries(
             [...this.attributes]
               .filter((attribute) => attribute.name.startsWith('data-'))
@@ -121,13 +133,55 @@ async function trackPaint(win: Page) {
   });
 }
 
+/** Read the owner's real mouse without moving it; unavailable evidence never becomes a guessed point. */
+function nativePointerEvidence() {
+  const source = 'NSEvent.mouseLocation';
+  if (process.platform !== 'darwin') return { source, status: 'unavailable on this host' };
+  const startedAt = new Date().toISOString();
+  try {
+    const raw = execFileSync(
+      '/usr/bin/osascript',
+      [
+        '-l',
+        'JavaScript',
+        '-e',
+        'ObjC.import("AppKit"); var p = $.NSEvent.mouseLocation; JSON.stringify({x:Number(p.x),y:Number(p.y)});',
+      ],
+      { encoding: 'utf8', timeout: 2000 },
+    );
+    const value: unknown = JSON.parse(raw);
+    return {
+      source,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      coordinateSystem: 'AppKit screen points',
+      value,
+    };
+  } catch (error) {
+    return { source, startedAt, status: 'unavailable', reason: String(error) };
+  }
+}
+
 async function recordPaintCalls(win: Page, phase: string) {
   const calls = await win.evaluate(() => (globalThis as TraceWindow).operatorPaintCalls);
+  const hover = await win.evaluate(() => ({
+    recordedAt: new Date().toISOString(),
+    focused: document.hasFocus(),
+    mode: document.documentElement.dataset['interfaceMotion'] ?? null,
+    base: document.documentElement.dataset['base'] ?? null,
+    elements: [...document.querySelectorAll(':hover')].slice(-6).map((node) => ({
+      tag: node.tagName,
+      id: node.id,
+      testId: node.getAttribute('data-testid'),
+    })),
+  }));
+  const pointer = nativePointerEvidence();
+  const evidence = { phase, calls, hover, pointer };
   await test.info().attach(`operator-animate-${phase}.json`, {
-    body: JSON.stringify({ phase, calls }, null, 2),
+    body: JSON.stringify(evidence, null, 2),
     contentType: 'application/json',
   });
-  console.log('OPERATOR_ANIMATE_CALLS', JSON.stringify({ phase, calls }));
+  console.log('OPERATOR_ANIMATE_CALLS', JSON.stringify(evidence));
   return calls;
 }
 
@@ -288,5 +342,128 @@ test('a live Off change cancels actual owned paint immediately and cannot replay
     expect((await observation(win)).factoryStarts).toBe(before.factoryStarts);
   } finally {
     await app.close();
+  }
+});
+
+test('keyboard validation keeps the native notice immediate without starting state paint', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
+  let evidenceWindow: Page | undefined;
+  try {
+    const win = await operatorPage(app);
+    evidenceWindow = win;
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await motion(win, 'lively');
+    await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
+    await openLibrary(win);
+    const newPresentation = win.getByTestId('library-tools').getByRole('button', { name: 'New…' });
+    await newPresentation.click();
+    const editor = win.getByTestId('words-editor');
+    const make = editor.getByRole('button', { name: 'Make slides' });
+    const notice = editor.locator('[data-notice]');
+    await expect(editor).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect.poll(async () => (await observation(win)).activeTransient).toBe(0);
+    expect(await observation(win)).toMatchObject({ mode: 'lively', finePointer: true });
+    await trackPaint(win);
+
+    // The real Main validation response proves this native notice can start its eligible paint.
+    await make.click();
+    await expect(notice).toHaveText('Give the presentation a name.');
+    const pointerCalls = await recordPaintCalls(win, 'notice-pointer-positive');
+    expect(pointerCalls.some((call) => call.notice && call.paint)).toBe(true);
+
+    // Cancel/reopen uses the native route and gives the keyboard a newly mounted notice to reveal.
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await newPresentation.click();
+    await expect(editor).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await make.focus();
+    await expect.poll(async () => (await observation(win)).activeTransient).toBe(0);
+    const before = await observation(win);
+    const beforeCalls = await recordPaintCalls(win, 'notice-keyboard-before');
+    await make.press('Enter');
+    await expect(notice).toHaveText('Give the presentation a name.');
+    const after = await observation(win);
+    const afterCalls = await recordPaintCalls(win, 'notice-keyboard-after');
+    console.log('OPERATOR_KEYBOARD_STATE', JSON.stringify({ before, after }));
+    expect(after).toMatchObject({
+      recentInput: 'keyboard',
+      factoryStarts: before.factoryStarts,
+      animationFactoryStarts: before.animationFactoryStarts,
+      timerStarts: before.timerStarts,
+      frameStarts: before.frameStarts,
+      activeTransient: 0,
+      activeTimers: 0,
+      activeFrames: 0,
+      paintNodes: 0,
+    });
+    expect(afterCalls.slice(beforeCalls.length).filter((call) => call.notice)).toEqual([]);
+  } finally {
+    try {
+      if (evidenceWindow && !evidenceWindow.isClosed())
+        await recordPaintCalls(evidenceWindow, 'notice-state-before-teardown');
+    } finally {
+      await app.close();
+    }
+  }
+});
+
+test('the native Undo line receives approved notice paint and restores the real presentation', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
+  let evidenceWindow: Page | undefined;
+  try {
+    const win = await operatorPage(app);
+    evidenceWindow = win;
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await motion(win, 'lively');
+    await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
+    const library = await openLibrary(win);
+    await library.getByRole('button', { name: 'New…' }).click();
+    const editor = win.getByTestId('words-editor');
+    const name = 'Operator Undo પરીક્ષણ';
+    await editor.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await editor.getByTestId('words-text').fill('Placeholder words\nપરીક્ષણ પંક્તિ');
+    await editor.getByRole('button', { name: 'Make slides' }).click();
+    await expect(editor).toHaveCount(0);
+    const allRows = library.getByTestId('presentation-row');
+    const presentation = allRows.filter({ hasText: name });
+    await expect(presentation).toHaveCount(1);
+    await expect(presentation).toContainText(name);
+    const beforeRows = await allRows.count();
+    await expect.poll(async () => (await observation(win)).activeTransient).toBe(0);
+    expect(await observation(win)).toMatchObject({ mode: 'lively', finePointer: true });
+    await trackPaint(win);
+
+    await library.getByRole('button', { name: `Delete “${name}”`, exact: true }).click();
+    const undo = win.getByTestId('undo-removal');
+    await expect(undo).toContainText(name);
+    await expect(presentation).toHaveCount(0);
+    await expect(allRows).toHaveCount(beforeRows - 1);
+    const calls = await recordPaintCalls(win, 'native-undo-before-assertion');
+    const undoCalls = calls.filter((call) => call.target.hostTestId === 'undo-removal');
+    expect(undoCalls.length, 'the actual UndoBar is an M1-09 host, not only ordinary Notice').toBeGreaterThan(
+      0,
+    );
+    for (const call of undoCalls) {
+      expect(call.target.isConnected).toBe(true);
+      expect(call.paint).toBe(true);
+      expect(call.protected).toBe(false);
+      expect(call.properties.every((property) => ['transform', 'opacity'].includes(property))).toBe(true);
+    }
+    await undo.getByRole('button', { name: 'Undo' }).click();
+    await expect(presentation).toHaveCount(1);
+    await expect(presentation).toContainText(name);
+    await expect(allRows).toHaveCount(beforeRows);
+    await expect.poll(async () => (await observation(win)).paintNodes).toBe(0);
+  } finally {
+    try {
+      if (evidenceWindow && !evidenceWindow.isClosed())
+        await recordPaintCalls(evidenceWindow, 'native-undo-before-teardown');
+    } finally {
+      await app.close();
+    }
   }
 });
