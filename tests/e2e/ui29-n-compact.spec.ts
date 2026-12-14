@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { coreSurfaceBasis } from '../../src/shared/appearance/core-surface-basis';
 import { letInBeforeStart } from './access';
@@ -54,6 +54,16 @@ async function measureStrip(strip: Locator) {
       };
     });
     return {
+      list: {
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        clientWidth: list.clientWidth,
+        clientHeight: list.clientHeight,
+        scrollWidth: list.scrollWidth,
+        scrollLeft: list.scrollLeft,
+      },
       top,
       bottom,
       gutter:
@@ -81,8 +91,10 @@ async function proveStrip(win: Page, host: Locator, name: string) {
   await strip.focus();
   await strip.press('Home');
   const before = await measureStrip(strip);
+  const geometryPath = test.info().outputPath(`${name}-geometry.json`);
+  writeFileSync(geometryPath, JSON.stringify(before, null, 2));
   await test.info().attach(`${name}-geometry.json`, {
-    body: JSON.stringify(before, null, 2),
+    path: geometryPath,
     contentType: 'application/json',
   });
   expect(
@@ -106,6 +118,29 @@ async function proveStrip(win: Page, host: Locator, name: string) {
   }
   expect(await cutOff(cards.first())).toMatchObject({ height: 0, width: 0 });
   await strip.press('End');
+  const end = await measureStrip(strip);
+  const ancestors = await cards.last().evaluate((node) => {
+    const rows = [];
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      const box = parent.getBoundingClientRect();
+      const style = getComputedStyle(parent);
+      rows.push({
+        tag: parent.tagName,
+        id: parent.id,
+        testId: parent.getAttribute('data-testid'),
+        x: box.x,
+        width: box.width,
+        right: box.right,
+        clientLeft: parent.clientLeft,
+        clientWidth: parent.clientWidth,
+        overflowX: style.overflowX,
+        gutter: style.scrollbarGutter,
+      });
+    }
+    return rows;
+  });
+  writeFileSync(test.info().outputPath(`${name}-end.json`), JSON.stringify({ end, ancestors }, null, 2));
+  await win.screenshot({ path: test.info().outputPath(`${name}-end.png`) });
   expect(await cutOff(cards.last())).toMatchObject({ height: 0, width: 0 });
   await cards.last().focus();
   expect(

@@ -51,6 +51,7 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
   it('uses the actual client box after the scrollbar, updates on resize, and releases only its own styles', () => {
     const values = new Map<string, string>([['--compact-card-height', 'old-height']]);
     let height = 77;
+    let gutter = 11;
     let resize = () => undefined;
     const observe = vi.fn();
     const disconnect = vi.fn();
@@ -58,13 +59,21 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
       get clientHeight() {
         return height;
       },
+      get offsetHeight() {
+        return height + gutter;
+      },
       style: {
         getPropertyValue: (name: string) => values.get(name) ?? '',
         setProperty: (name: string, value: string) => values.set(name, value),
       },
       ownerDocument: {
         defaultView: {
-          getComputedStyle: () => ({ paddingTop: '4px', paddingBottom: '4px' }),
+          getComputedStyle: () => ({
+            paddingTop: '4px',
+            paddingBottom: gutter > 0 ? '4px' : '16px',
+            borderTopWidth: '0px',
+            borderBottomWidth: '0px',
+          }),
           ResizeObserver: class {
             constructor(callback: () => undefined) {
               resize = callback;
@@ -79,10 +88,15 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
     expect(observe).toHaveBeenCalledExactlyOnceWith(strip);
     expect(values.get('--compact-thumbnail-height')).toBe('63px');
     expect(values.get('--compact-card-height')).toBe('67px');
+    expect(values.get('--compact-overlay-gutter')).toBe('0px');
     height = 65;
     resize();
     expect(values.get('--compact-thumbnail-height')).toBe('45px');
     expect(values.get('--compact-card-height')).toBe('49px');
+    gutter = 0;
+    resize();
+    expect(values.get('--compact-overlay-gutter')).toBe('12px');
+    expect(values.get('--compact-card-height')).toBe('40px');
     values.set('--compact-card-width', 'newer-owner');
     release?.();
     expect(disconnect).toHaveBeenCalledOnce();

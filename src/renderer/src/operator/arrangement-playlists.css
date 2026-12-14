@@ -40,8 +40,9 @@
   align-items: start;
   overflow-x: scroll;
   overflow-y: hidden;
-  scrollbar-gutter: stable;
-  padding-block: 4px;
+  /* A stable vertical gutter clips Chromium's last column; reserve only the real bottom scrollbar lane. */
+  scrollbar-gutter: auto;
+  padding-block: 4px calc(4px + var(--compact-overlay-gutter, 12px));
 }
 
 .arrangement-grid

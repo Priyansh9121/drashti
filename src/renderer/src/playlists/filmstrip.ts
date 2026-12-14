@@ -35,6 +35,14 @@ export function observeCompactFilmstrip(strip: HTMLUListElement | null): (() => 
     strip.style.setProperty(name, text);
   };
   const measure = () => {
+    const before = view.getComputedStyle(strip);
+    const nativeGutter =
+      strip.offsetHeight -
+      strip.clientHeight -
+      Number.parseFloat(before.borderTopWidth) -
+      Number.parseFloat(before.borderBottomWidth);
+    // Classic bars already own layout room. Overlay bars get their own12px bottom lane on the4px grid.
+    write('--compact-overlay-gutter', nativeGutter > 0 ? 0 : 12);
     const style = view.getComputedStyle(strip);
     // clientHeight excludes the real classic scrollbar; subtract only actual inner padding, never a guessed11px.
     const height =
