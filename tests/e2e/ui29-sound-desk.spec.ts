@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { importAndGetIds, launchApp, NO_PLACEHOLDERS, operatorPage, type PageGlobals } from './helpers';
 import { makeTestTone } from './test-media';
+import { openRegionTool } from './ui29-tool-regions';
 import { snapshot } from './time-bar-helpers';
 import { sizeOperatorWindow } from './window-size';
 
@@ -59,9 +60,10 @@ for (const base of ['dark', 'light'] as const) {
         await expect(desk).toContainText('Placeholder sound list');
         await expect(desk).toContainText('Placeholder sound');
         await expect(desk.getByTestId('sound-desk-time')).toHaveAttribute('role', 'slider');
-        await expect(desk.getByTestId('sound-desk-meter').locator('[data-meter-step]')).toHaveCount(20);
-        await expect(desk.locator('[data-hot="true"]')).toHaveCount(2);
-        await expect(desk.getByTestId('sound-desk-readout')).toHaveAttribute('aria-live', 'off');
+        for (const id of ['sound-desk-fade', 'sound-desk-meter', 'sound-desk-readout', 'sound-desk-effects'])
+          await expect(desk.getByTestId(id)).toHaveCount(0);
+        await expect(desk.locator('.sound-desk__actions button')).toHaveCount(1);
+        await expect(desk.locator('.sound-desk__actions button')).toHaveText('Stop');
 
         const volume = desk.getByTestId('sound-desk-volume');
         await expect(volume).toHaveAttribute('type', 'range');
@@ -78,7 +80,7 @@ for (const base of ['dark', 'light'] as const) {
         await desk.getByTestId('sound-desk-time').press('ArrowRight');
         await expect.poll(async () => (await snapshot(win)).layers.audio?.pausedAtMs).toBe(5000);
 
-        await desk.getByTestId('sound-desk-effects').click();
+        if (!(await win.getByTestId('tool-slot-audio').isVisible())) await openRegionTool(win, 'audio');
         const audio = win.getByTestId('audio-group');
         await expect(audio).toBeVisible();
         await expect(audio.getByTestId('sound-level-video-slider')).toBeVisible();
@@ -98,7 +100,7 @@ for (const base of ['dark', 'light'] as const) {
         await expect.poll(async () => (await snapshot(win)).sound?.levels?.video.muted).toBe(true);
         await audio.getByTestId('sound-mute-audio').click();
         await expect.poll(async () => (await snapshot(win)).sound?.levels?.audio.muted).toBe(true);
-        await expect(desk.getByTestId('sound-desk-readout')).toContainText('Audio muted');
+        await expect(audio.getByTestId('sound-mute-audio')).toHaveAttribute('data-muted', 'true');
         await expectNoSeriousA11yIssues(
           win,
           'Sounddesk and its secondary Audio controls',
