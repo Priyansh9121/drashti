@@ -79,8 +79,8 @@ describe('template phase clock without template or resource activation', () => {
     expect(templatePhaseClock29(motion, 'hold', 1350, pro)?.loopProgress).toBe(0.5);
     const calm = { ...pro, movement: 'calm' } as const;
     expect(templatePhaseClock29(motion, 'hold', 300, calm)).toMatchObject({
-      loopProgress: 0.5,
-      loopScale: 0.12,
+      loopProgress: 0.25,
+      loopScale: 0.03,
     });
     expect(templatePhaseClock29(motion, 'takeover', 125, calm)).toMatchObject({
       lengthMs: 250,
@@ -99,5 +99,17 @@ describe('template phase clock without template or resource activation', () => {
         alpha: phase === 'out' ? 0 : 1,
       });
     expect(templatePhaseClock29(motion, 'hold', Number.NaN, pro)).toBeNull();
+  });
+
+  it('follows the typed Calm source: opacity only, at most0.03 over1.2s of10s', () => {
+    const options = { ...pro, movement: 'calm' } as const;
+    expect(templatePhaseClock29(motion, 'hold', 600, options)).toMatchObject({
+      loopMode: 'opacity',
+      loopScale: 0.03,
+      loopProgress: 0.5,
+    });
+    expect(templatePhaseClock29(motion, 'hold', 1200, options)?.loopProgress).toBe(1);
+    expect(templatePhaseClock29(motion, 'hold', 9999, options)?.loopProgress).toBe(1);
+    expect(templatePhaseClock29(motion, 'hold', 10000, options)?.loopProgress).toBe(0);
   });
 });

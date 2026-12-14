@@ -11,6 +11,7 @@ export interface TemplatePhaseClock29 {
   alpha: number;
   loopProgress: number | null;
   loopScale: number;
+  loopMode: 'paint' | 'opacity' | null;
   oldWordOpacity: number | null;
   needsFrame: boolean;
 }
@@ -31,6 +32,7 @@ export function templatePhaseClock29(
     alpha: 1,
     loopProgress: null,
     loopScale: 0,
+    loopMode: null,
     oldWordOpacity: phase === 'takeover' ? 0 : null,
     needsFrame: false,
   };
@@ -49,11 +51,14 @@ export function templatePhaseClock29(
       loop.activeFraction > 1
     )
       return null;
-    const period = loop.periodMs * (calm ? 2 : 1);
+    // The typed source's Calm contract is one opacity-only <=0.03 pass during <=12% of10s.
+    const period = calm ? 10000 : loop.periodMs;
+    const active = calm ? 0.12 : loop.activeFraction;
     return {
       ...base,
-      loopProgress: clamp((t % period) / (period * loop.activeFraction)),
-      loopScale: calm ? 0.12 : 1,
+      loopProgress: clamp((t % period) / (period * active)),
+      loopScale: calm ? 0.03 : 1,
+      loopMode: calm ? 'opacity' : 'paint',
       needsFrame: true,
     };
   }
