@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "kind": "Native source/state coverage map only; not executable scenarios, a fake fixture or runtime evidence",
+  "qaHeadAtSourceAudit": "ef16c16b7d451a3e1831c541af75eabf04ff3364",
+  "nativeSoundSource": "6f5cf246190c9757ac4c7ee509e0e4935ca8355f",
+  "runtime": "not-run",
+  "basicsClean": false,
+  "planCellCountPerScope": 4800,
+  "preparedScenarioIds": [
+    "pro-native-paused-desk-and-audio",
+    "pro-both-native-mutes",
+    "pro-native-clear-audio-empty-desk",
+    "simple-native-paused-sound-and-audio",
+    "simple-both-native-mutes",
+    "simple-native-clear-audio-empty-audio-layer"
+  ],
+  "preparedScenarioSha256": "2828281e1d49660ae4b94fdf4f436e42acc16f77ec7c780efbcf1fdcf8278660",
+  "uniquenessApplicability": "QA traces original native behavior; no new creative template, animation, transition, layout or colour is proposed or counted.",
+  "sources": [
+    {
+      "key": "row",
+      "file": "src/renderer/src/markers/PlayingBars.tsx",
+      "sha256": "831165ef000c7765ebdfb2eefab097e6568212ef15b149a2a3f788bede9c8d85",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "export function PlayingAudioRow()",
+          "line": 117
+        },
+        {
+          "needle": "label: 'Repeat from here (A)'",
+          "line": 209
+        },
+        {
+          "needle": "label: '…to here (B)'",
+          "line": 217
+        },
+        {
+          "needle": "label: 'Stop repeating A-B'",
+          "line": 233
+        },
+        {
+          "needle": "label: 'Media information…'",
+          "line": 272
+        },
+        {
+          "needle": "data-testid=\"time-bar-ab\"",
+          "line": 384
+        }
+      ]
+    },
+    {
+      "key": "desk",
+      "file": "src/renderer/src/sound/SoundDeskConnected.tsx",
+      "sha256": "cbfa9250f8ab5a435112a356aac5f7bf4f5a7df5caba7999c1a19ddd67794c36",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "playback={<PlayingAudioRow />}",
+          "line": 13
+        },
+        {
+          "needle": "onOpenSound={onOpenSound}",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "key": "levels",
+      "file": "src/renderer/src/sound/SoundLevels.tsx",
+      "sha256": "c679c9606def24234b1a0a63df9b80df64176f31f3ca8f3e6dcf29a3a1dd93b7",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "onOpenSound = null",
+          "line": 50
+        },
+        {
+          "needle": "data-testid=\"sound-levels\"",
+          "line": 68
+        },
+        {
+          "needle": "role=\"switch\"",
+          "line": 176
+        }
+      ]
+    },
+    {
+      "key": "simple",
+      "file": "src/renderer/src/simple/SimpleApp.tsx",
+      "sha256": "a1ed0af1faefa53069e4ab8e8a992e0bd6045b5fccbfc9b7d9da6d1980ce77ee",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "<PlayingBars className=\"px-3 pt-2\"",
+          "line": 443
+        },
+        {
+          "needle": "<SoundLevels />",
+          "line": 462
+        },
+        {
+          "needle": "<AudioGroup platform={platform} />",
+          "line": 472
+        }
+      ]
+    },
+    {
+      "key": "music",
+      "file": "src/renderer/src/music/MusicPanel.tsx",
+      "sha256": "530fa650f72637385f198cf8ed00873082384739bde59ddddefbee956fab9787",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "aria-label=\"Play the music\"",
+          "line": 197
+        },
+        {
+          "needle": "data-testid=\"music-skips\"",
+          "line": 260
+        },
+        {
+          "needle": "option=\"loop\"",
+          "line": 265
+        },
+        {
+          "needle": "option=\"shuffle\"",
+          "line": 266
+        }
+      ]
+    },
+    {
+      "key": "rename",
+      "file": "src/renderer/src/music/MusicPanel.tsx",
+      "sha256": "530fa650f72637385f198cf8ed00873082384739bde59ddddefbee956fab9787",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "aria-label=\"Name of the audio playlist\"",
+          "line": 476
+        },
+        {
+          "needle": "useMusic.setState({ renamingId: null });",
+          "line": 483
+        }
+      ]
+    },
+    {
+      "key": "find",
+      "file": "src/renderer/src/playlists/PlaylistFind.tsx",
+      "sha256": "873ae28f6afae4358258059ccc20d0f210811c6bc65c10523a89ab24750eb046",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "placeholder=\"Find\"",
+          "line": 74
+        },
+        {
+          "needle": "autoFocus",
+          "line": 72
+        },
+        {
+          "needle": "find.change(e.target.value)",
+          "line": 78
+        }
+      ]
+    },
+    {
+      "key": "find-guard",
+      "file": "src/renderer/src/music/MusicPanel.tsx",
+      "sha256": "530fa650f72637385f198cf8ed00873082384739bde59ddddefbee956fab9787",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "{pro && <PlaylistFind label=\"Find in audio playlist\"",
+          "line": 689
+        }
+      ]
+    },
+    {
+      "key": "add",
+      "file": "src/renderer/src/music/MusicPanel.tsx",
+      "sha256": "530fa650f72637385f198cf8ed00873082384739bde59ddddefbee956fab9787",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "testId=\"music-add-dialog\"",
+          "line": 830
+        },
+        {
+          "needle": "aria-label=\"Sounds in the library\"",
+          "line": 854
+        }
+      ]
+    },
+    {
+      "key": "group",
+      "file": "src/renderer/src/music/AudioGroup.tsx",
+      "sha256": "c28d5adfbd16b1397b929ce1b47a067c3f53db27fecf78c4a692c7f642af4891",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "<MusicPanel platform={platform} />",
+          "line": 41
+        },
+        {
+          "needle": "<MusicStepsAside />",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "key": "aside",
+      "file": "src/renderer/src/sound/MusicStepsAside.tsx",
+      "sha256": "8c71c38429f4afa7f67b3a26ebc82891e06a4c82f28f64dd1683568d3af72388",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "label=\"Music steps aside for a video\"",
+          "line": 19
+        },
+        {
+          "needle": "data-testid=\"even-loudness-note\"",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "key": "menu",
+      "file": "src/renderer/src/ui/Menu.tsx",
+      "sha256": "b56e3579acdef661b78afa09875406e98e05a78eb1711ad4a3b65437c7c5911f",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "if (e.key === 'Tab')",
+          "line": 164
+        },
+        {
+          "needle": "close.current();",
+          "line": 133
+        },
+        {
+          "needle": "role=\"menu\"",
+          "line": 195
+        }
+      ]
+    },
+    {
+      "key": "info",
+      "file": "src/renderer/src/library/MediaInfoDialog.tsx",
+      "sha256": "116d6a0c57e3744a4ea9e67ea30792a57b9647e385eeed8a3c9ef68a46b722b4",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "testId=\"media-info\"",
+          "line": 110
+        },
+        {
+          "needle": "title={detailsTitle(details?.name ?? media.name)}",
+          "line": 107
+        },
+        {
+          "needle": "{!simple && (",
+          "line": 115
+        }
+      ]
+    },
+    {
+      "key": "screens",
+      "file": "src/renderer/src/screens/ScreensPanel.tsx",
+      "sha256": "f60b20e859f934cca28ba05f73e84a9273b7946d3c2e07d90caf21a47b81ae74",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "title=\"Screens\"",
+          "line": 501
+        },
+        {
+          "needle": "<SoundOutput />",
+          "line": 528
+        },
+        {
+          "needle": "aria-label=\"New group name\"",
+          "line": 567
+        }
+      ]
+    },
+    {
+      "key": "output",
+      "file": "src/renderer/src/screens/SoundOutput.tsx",
+      "sha256": "725a5c81dcd65e7487a2e877b7e425406e6f8045ad0f9d6230c4434968d0207b",
+      "matchesNativeSoundSource": true,
+      "witnesses": [
+        {
+          "needle": "data-testid=\"sound-output\"",
+          "line": 20
+        },
+        {
+          "needle": "aria-label=\"Sound output\"",
+          "line": 36
+        },
+        {
+          "needle": "System default",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "key": "focus-collector",
+      "file": "tests/e2e/ui29-basics-dom.ts",
+      "sha256": "bab6fa343eb2a5abf76211d13725cb94eefc3727f4d7c60e8ec7b0808b5aa1b5",
+      "matchesNativeSoundSource": null,
+      "witnesses": [
+        {
+          "needle": "await page.keyboard.press('Tab');",
+          "line": 627
+        },
+        {
+          "needle": "await node.focus();",
+          "line": 630
+        }
+      ]
+    }
+  ],
+  "states": [
+    {
+      "id": "native-paused-row",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["row", "desk", "simple"],
+      "preservedWhat": "One actual audio row; native Play/seek/time; no invented transport. Pro desk only; Simple original hosts.",
+      "pendingActualCoverage": "Existing paused recipes prepared; original generic focus/layout collector still needs actual App verification.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-playing-and-pausing",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["row", "music"],
+      "preservedWhat": "Original Play/Pause commands and clocks; words and show hit areas never animate.",
+      "pendingActualCoverage": "Measure actual playing/paused states without changing system volume; private fixture level remains zero.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-seek-keyboard-and-scrub",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["row"],
+      "preservedWhat": "Native seek, duration, ticks and keyboard behavior; preserve scrub cancellation, original ref and row key.",
+      "pendingActualCoverage": "Allocated actual native keyboard/drag/cancel and settled geometry; no fabricated clock/engine state.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-level-extremes",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["levels"],
+      "preservedWhat": "Both original named Audio/Video0–100 levels and exact accessible percentage semantics.",
+      "pendingActualCoverage": "Initial recipe observes Audio0→1→0; additional whole native endpoint/percentage states remain unmeasured.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-both-muted",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["levels"],
+      "preservedWhat": "Original Sound on/Muted switches, words, aria-checked and callbacks; no replacement levels/meters.",
+      "pendingActualCoverage": "Existing both-muted recipes prepared. Simple720px visible-label width changes require a real motion-observer pilot, not an exemption.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-f5-clear",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["row", "levels", "simple"],
+      "preservedWhat": "Original clearAudio empties audio layer while preserving private playlist and native levels.",
+      "pendingActualCoverage": "Existing cleared recipes prepared; actual row absence, level persistence and resting geometry unrun.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-practice-row-guard",
+      "modes": ["pro"],
+      "sourceKeys": ["row"],
+      "preservedWhat": "Practice suppresses the row through the original practice guard.",
+      "pendingActualCoverage": "Use original practice entry in joined App; preserve all original mode eligibility and show state.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-more-menu",
+      "modes": ["pro"],
+      "sourceKeys": ["row", "menu", "focus-collector"],
+      "preservedWhat": "Original Repeat from here(A), …to here(B), Media information; audio has no video-only snapshot/frame actions.",
+      "pendingActualCoverage": "Generic focus Tab closes the menu by native design. Actual collector pilot required; native Tab-to-exit must remain. Fixed-English menu has no editable Gujarati text; no translation/hidden-fixture waiver.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-a-waits-for-b",
+      "modes": ["pro"],
+      "sourceKeys": ["row"],
+      "preservedWhat": "A is local to the stable keyed row; B enablement/time tick remains native.",
+      "pendingActualCoverage": "Measure real waiting-A menu and row without replacing local state; actual menu keyboard pilot prerequisite.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-active-ab",
+      "modes": ["pro"],
+      "sourceKeys": ["row"],
+      "preservedWhat": "Native A-B badge and Stop repeating A-B remain. This baseline item is not an invented music Stop button.",
+      "pendingActualCoverage": "Create real A/B through original commands, measure reserved row/menu room and unchanged stopAb behavior.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-media-information",
+      "modes": ["pro"],
+      "sourceKeys": ["row", "info"],
+      "preservedWhat": "Original read-only media-information modal from the desk row; retain original Pro reveal and native Copy/close words.",
+      "pendingActualCoverage": "Use actual imported English/Gujarati filename/title, wait for real details; measure actual modal/scroll/focus bounds. Do not click clipboard/reveal merely to obtain geometry.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-sound-opens-screens",
+      "modes": ["pro"],
+      "sourceKeys": ["desk", "levels", "screens", "output"],
+      "preservedWhat": "Desk Sound opens the original Screens dialog and native Sound output selector. No effects/configuration replacement.",
+      "pendingActualCoverage": "Original modal, selector and actual device states must be observed after integration; no mocked devices or page-through background roots. New group field is a real text fixture only, never a fabricated device label.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-simple-sound-disabled",
+      "modes": ["simple"],
+      "sourceKeys": ["simple", "levels"],
+      "preservedWhat": "Original Simple Sound control remains disabled because no Screens opener is supplied.",
+      "pendingActualCoverage": "Existing recipes assert disabled; actual visible/accessibility/geometry observation unrun.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-music-panel-complete",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["music", "group"],
+      "preservedWhat": "Full original Play the music: Previous/Play/Next, skips, loop and shuffle remain inside Audio.",
+      "pendingActualCoverage": "Source AST/controls preserved; joined actual complete native group/overflow/focus and command journeys remain.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-selected-versus-playing-playlist",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["music"],
+      "preservedWhat": "The selected playlist and on-air playlist remain distinct; Previous/Next/skips disable under original rules.",
+      "pendingActualCoverage": "Private native two-list fixture and real selection changes; do not fake an engine/store or delete profiles.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-loop-and-shuffle",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["music"],
+      "preservedWhat": "Original native labels, aria-pressed, stored per-playlist loop/shuffle and next-Play semantics.",
+      "pendingActualCoverage": "Measure each real on/off combination and preserve original commands/words, no layout animation.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-rename-field",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["rename", "focus-collector"],
+      "preservedWhat": "Original Name of the audio playlist commits on blur; Escape restores prior words and closes.",
+      "pendingActualCoverage": "Generic initial Tab blurs/removes this field. Establish actual keyboard modality and measure native field without losing it; first allocate real target-survival/placeholder/focus pilot. Do not skip vanished targets.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-find-field",
+      "modes": ["pro"],
+      "sourceKeys": ["find", "find-guard"],
+      "preservedWhat": "Original Find in audio playlist uses actual Find placeholder, normalized English/Gujarati matches and native close/Enter/Shift+Enter.",
+      "pendingActualCoverage": "Measure actual placeholder/typed baselines, long query, result count and no-result state. Keep Simple Find absent; content-state expansion is not an automatic animation exemption.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-add-sounds",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["add"],
+      "preservedWhat": "Original Add sounds modal, native library checkboxes, Cancel/Add and exact user filenames.",
+      "pendingActualCoverage": "Real private imported sound and actual modal/scroll/focus states; no copied panel or artificial search field (this modal has no search).",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-add-audio-menu",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["music", "group", "menu"],
+      "preservedWhat": "Original Audio + menu keeps Create playlist/Import and original native eligibility.",
+      "pendingActualCoverage": "Observe actual menu and original file routes only with private fixtures; keep native Tab/Escape/menu ownership. Native import dialogs are not fake in-page fields.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-empty-or-unavailable-audio",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["music"],
+      "preservedWhat": "Original no-playlists/empty-track/unavailable-track/converting words and eligibility are retained.",
+      "pendingActualCoverage": "Use actual separate private initial state or genuine existing unavailable-file fixtures; no removal of saved user data, fake bridge states or synthetic acceptance.",
+      "runtime": "not-run"
+    },
+    {
+      "id": "native-steps-aside",
+      "modes": ["pro", "simple"],
+      "sourceKeys": ["group", "aside"],
+      "preservedWhat": "Original Music steps aside for a video and even-loudness note stay complete in Audio.",
+      "pendingActualCoverage": "Static/switch geometry plus original sound-aware duck/restore behavior remain in the existing native scenarios; the owner rejected an invented Fade out button, not this existing feature.",
+      "runtime": "not-run"
+    }
+  ],
+  "allocationProposal": {
+    "gateOrder": "pieces -> integration -> actual BASICS -> full local run -> owner look -> one Main gate",
+    "prerequisites": [
+      "canonical clean integrated mounted Main/App/provider",
+      "current own accepted catalogues and sole full-rule receipt for selected cell; complete20 data before full acceptance",
+      "Main allocation and actual source handoff"
+    ],
+    "firstCollectorPilot": {
+      "cell": "Console/Black/1024x645/Reduced/English/Pro",
+      "launches": 1,
+      "states": ["native-more-menu", "native-rename-field", "native-find-field"],
+      "expectedScope": "One actual private App, original imported paused zero-level30s tone; record target survival around current generic focus entrance, native bounds and keyboard/focus state. Preserve native Tab-to-exit and blur-commit behavior. No retries, capture or performance scenario.",
+      "duration": "One original90s test budget; exact run still requires root allocation, regardless of wall time."
+    },
+    "firstSoundBasicsChunk": "8 Console/Black/Reduced cells:2sizes x2languages xPro/Simple,24 initial stable-state observations. Collector pilot must precede edit/menu clearance; this subset cannot clear the full scope.",
+    "later": "All applicable native foreground/field states across full4800 scope, then saved108/full local run in Main order. Existing Max/Pro output scenarios and verdicts remain unchanged and separately allocated."
+  },
+  "knownCollectorIssues": [
+    {
+      "id": "menu-tab-lifetime",
+      "sourceKeys": ["menu", "focus-collector"],
+      "evidence": "Native Menu handles Tab by closing; generic collector sends Tab before focusing captured targets.",
+      "disposition": "Source-proven incompatibility; no actual App AssertionError yet. Do not change native behavior or weaken/skip targets."
+    },
+    {
+      "id": "rename-blur-lifetime",
+      "sourceKeys": ["rename", "focus-collector"],
+      "evidence": "Native rename onBlur clears renamingId and commits words; generic collector starts by Tab.",
+      "disposition": "Source-proven incompatibility; allocated real App pilot required before collector change or edit-state clearance."
+    },
+    {
+      "id": "menu-language-context",
+      "sourceKeys": ["row", "menu"],
+      "evidence": "Native audio More has fixed English entries and no editable Gujarati field, while the current sweep requires real language evidence inside measured roots.",
+      "disposition": "Keep original words. Do not invent Gujarati entries, hidden content, background/modal exceptions or missing-metric PASS; resolve applicability against actual foreground observation with Main."
+    }
+  ]
+}
