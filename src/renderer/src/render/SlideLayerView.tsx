@@ -837,7 +837,10 @@ export function SlideLayerView({
       })),
     [],
   );
-  const surfaceScope = effectScope ?? transitionEffectPageScope(document);
+  // A static render (renderToStaticMarkup: the Scene's unit tests) has no document: the operator's scope, which draws
+  // no GPU effect. Every window of the app has its document, so this is its page's scope there, as before.
+  const surfaceScope =
+    effectScope ?? (typeof document === 'undefined' ? 'operator' : transitionEffectPageScope(document));
   // Each output reads its own comfort preference; the operator's InterfaceMotion is never consulted here.
   const [reduced, setReduced] = useState(systemPrefersReducedMotion);
   useEffect(() => {
