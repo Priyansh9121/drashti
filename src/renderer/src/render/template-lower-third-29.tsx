@@ -10,6 +10,22 @@ import type { Size } from '../../../shared/scaling';
 import { AuthoredLowerThirdScene29 } from './authored-lower-third-scene-29';
 import { loadedTemplateDesign29, loadTemplateDesigns29 } from './template-designs-29';
 
+/** The template's phase for the view's: held while still, or its takeover while it replaces another. */
+export function templatePhase29(phase: 'in' | 'still' | 'out', replacing: boolean): TemplatePhase29 {
+  return phase === 'still' ? (replacing ? 'takeover' : 'hold') : phase;
+}
+
+/** A loaded template's frame at the engine's time into its phase; null until its design has loaded, or for others. */
+export function templateFrameAt29(
+  style: unknown,
+  phase: TemplatePhase29,
+  elapsedMs: number,
+  options: LowerThirdLiveOptions,
+): TemplateSceneFrame29 | null {
+  const design = loadedTemplateDesign29(style);
+  return design ? templateSceneFrame29(design, phase, elapsedMs, options) : null;
+}
+
 /*
  * An alpha.29 template on a screen (HANDOVER-FINAL-alpha29 §10b, step C): its own authored scene, at the engine's
  * time, in place of the band and words. Nothing is drawn until its design has loaded (never a stand-in box).

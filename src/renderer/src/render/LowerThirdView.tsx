@@ -1,8 +1,9 @@
 import { NativeVectorOrnament29 } from './native-vector-ornament-29';
 import { isTemplateStyle29 } from '../../../shared/lower-third-template-registration-29';
-import { TemplateLowerThird29 } from './template-lower-third-29';
+import { TemplateLowerThird29, templateFrameAt29, templatePhase29 } from './template-lower-third-29';
+import type { TemplateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
 import { vectorOrnament29 } from '../../../shared/lower-third-vector-ornaments-29';
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
@@ -568,6 +569,12 @@ function LowerThirdPicture({
   const designed = nativeDesigned || replacing;
   const bandRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  // An alpha.29 template's paint for each later frame (template-lower-third-29.tsx), fed by the frame loop below.
+  const templatePaint = useRef<((frame: TemplateSceneFrame29) => boolean) | null>(null);
+  const onTemplatePainter = useCallback((paint: ((frame: TemplateSceneFrame29) => boolean) | null) => {
+    templatePaint.current = paint;
+  }, []);
+  const templateStyle = shown && isTemplateStyle29(shown.look.style) ? shown.look.style : null;
   const targetsRef = useRef<PaintTargets | null>(null);
   const ornamentCanvas = useRef<HTMLCanvasElement>(null);
   const ornamentBinding = useRef<{
@@ -699,6 +706,18 @@ function LowerThirdPicture({
         flushSync(redraw);
         return;
       }
+      // An alpha.29 template: its own scene's next frame (none until its design has loaded); on while it moves.
+      if (templateStyle !== null && phase !== 'gone') {
+        const next = templateFrameAt29(templateStyle, templatePhase29(phase, replacing), t, {
+          movement,
+          tier,
+          reduced,
+          drawing,
+        });
+        if (next) templatePaint.current?.(next);
+        if (moving || replacing || next?.clock.needsFrame !== false) frame = requestAnimationFrame(tick);
+        return;
+      }
       const targets = targetsRef.current;
       if (!targets) return;
       // Still, with a moving background: only its pieces move (and a choreography's idle, its parts).
@@ -726,6 +745,7 @@ function LowerThirdPicture({
     replacing,
     replacement,
     glide,
+    templateStyle,
   ]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
@@ -764,11 +784,12 @@ function LowerThirdPicture({
     return (
       <TemplateLowerThird29
         shown={shown}
-        phase={phase === 'still' ? (replacing ? 'takeover' : 'hold') : phase}
+        phase={templatePhase29(phase, replacing)}
         elapsedMs={now - start}
         canvas={canvas}
         options={{ movement, tier, reduced: reduced || environment.frozen, drawing }}
         userLogo={shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined}
+        onPainter={onTemplatePainter}
       />
     );
   const look = shown.look;

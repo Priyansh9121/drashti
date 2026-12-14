@@ -6,6 +6,10 @@ import { TEMPLATE_DESIGNS_29 } from '../../../shared/lower-third-template-data-2
 import { lowerThirdInputSchema } from '../../../shared/lower-thirds';
 import { LowerThirdView } from './LowerThirdView';
 import { loadTemplateDesigns29 } from './template-designs-29';
+import { templateFrameAt29, templatePhase29 } from './template-lower-third-29';
+import { animationById } from '../../../shared/lower-third-animations';
+import { lowerThirdLiveLength } from '../../../shared/lower-third-live';
+import { templateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
 
 vi.mock('./max-light-allowed', () => ({ maxLightAllowed: () => false }));
 
@@ -56,4 +60,33 @@ describe('an alpha.29 template on the screens: its own authored scene', () => {
     expect(draw(layer(30), 100)).toContain('data-lt-phase="in"');
     expect(draw(layer(30), 5000)).toContain('data-lt-phase="hold"');
   });
+});
+
+describe('each later frame of an alpha.29 template, from the screen frame loop', () => {
+  const pro = { movement: 'bold', tier: 'pro', reduced: false, drawing: 'tiered' } as const;
+
+  it('is held while still, or its takeover while it replaces another', () => {
+    expect(templatePhase29('in', false)).toBe('in');
+    expect(templatePhase29('out', true)).toBe('out');
+    expect(templatePhase29('still', false)).toBe('hold');
+    expect(templatePhase29('still', true)).toBe('takeover');
+  });
+
+  it('has none for a style that is not a template', async () => {
+    await loadTemplateDesigns29();
+    expect(templateFrameAt29('box', 'in', 100, pro)).toBeNull();
+    expect(templateFrameAt29(undefined, 'hold', 100, pro)).toBeNull();
+  });
+
+  it.each(TEMPLATE_DESIGNS_29.map((design) => [design.id, design] as const))(
+    '%s: its in ends just as the screen ends it, and holds still where the screen is told to stop',
+    async (_id, design) => {
+      await loadTemplateDesigns29();
+      const style = design.template.input.look.style;
+      const length = lowerThirdLiveLength(animationById(design.template.input.animation), 'in', 3, pro);
+      expect(templateFrameAt29(style, 'in', length, pro)?.clock.progress).toBe(1);
+      expect(templateFrameAt29(style, 'in', length / 2, pro)?.clock.progress).toBeLessThan(1);
+      expect(templateFrameAt29(style, 'in', 100, pro)).toEqual(templateSceneFrame29(design, 'in', 100, pro));
+    },
+  );
 });
