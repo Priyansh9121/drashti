@@ -3,6 +3,7 @@ import type { TransitionKind } from '../../../shared/model';
 import { resolveSlideMotion } from '../motion/policy';
 import { isPhase2Transition, PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { isAddedTransition } from '../../../shared/transition-registry';
+import { isTransitionRework, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -13,6 +14,8 @@ export interface CatalogueMotionPolicy {
   sharedRefrain?: boolean;
   /** The actual output page's GPU availability, never the operator's comfort setting. */
   gpuAvailable?: boolean;
+  /** A failed CPU surface does not disable other reworks; GPU loss separately selects the Max Fade paths. */
+  failedKinds?: readonly TransitionReworkKind[];
 }
 
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
@@ -20,6 +23,7 @@ export function resolveTransitionKind(
   requested: TransitionKind,
   policy: CatalogueMotionPolicy,
 ): TransitionKind {
+  if (isTransitionRework(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
   if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
     const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
     if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';
@@ -27,7 +31,7 @@ export function resolveTransitionKind(
   if (isPhase2Transition(requested)) {
     if (policy.prefersReducedMotion) return 'dissolve';
     const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === requested);
-    if (item && 'shader' in item && policy.gpuAvailable === false) return 'dissolve';
+    if (item && ('shader' in item || 'scene' in item) && policy.gpuAvailable === false) return 'dissolve';
     if (policy.movement === 'calm' && item?.tier !== 'standard') return 'dissolve';
     if (policy.kirtan && ['words-drift', 'letters-rise', 'typewriter'].includes(requested))
       return 'lines-settle';

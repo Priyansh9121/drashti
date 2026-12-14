@@ -7,6 +7,7 @@ import { transitionBFrame } from './transitions-b';
 import { phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
 import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
+import { paintBoundTransitionRework } from './transition-rework-binding';
 
 export interface CatalogueLayers {
   in: HTMLDivElement | null;
@@ -18,11 +19,16 @@ export interface CatalogueLayers {
   effects?: HTMLDivElement | null;
 }
 
-export function catalogueFrame(kind: TransitionKind, progress: number, size: Size): TransitionPartsFrame {
+export function catalogueFrame(
+  kind: TransitionKind,
+  progress: number,
+  size: Size,
+  durationMs?: number,
+): TransitionPartsFrame {
   const found =
     transitionAFrame(kind, progress, size) ??
     transitionBFrame(kind, progress, size) ??
-    transitionPhase2Frame(kind, progress, size) ??
+    transitionPhase2Frame(kind, progress, size, durationMs) ??
     transitionAFrame('dissolve', progress, size);
   if (!found) throw new Error('The slide frame is unavailable.');
   return found;
@@ -157,6 +163,7 @@ export function paintCatalogueLayers(
     kind === 'refrain-hold' && !refrain?.pairs.length ? 'focus-pull' : kind,
     progress,
     size,
+    durationMs,
   );
   paint(layers.in, { opacity: frame.pictures.in, transform: '', clip: '' });
   paint(layers.out, { opacity: frame.pictures.out, transform: '', clip: '' });
@@ -210,6 +217,15 @@ export function paintCatalogueLayers(
   if (refrain?.pairs.length) paintRefrain(layers, refrain, progress);
   const effects = layers.effects;
   if (!effects) return;
+  if (frame.rework && paintBoundTransitionRework(effects, frame.rework, progress, size) === 'fallback') {
+    const fallback = catalogueFrame('dissolve', progress, size);
+    paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
+    paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
+    paint(layers.wordsIn, fallback.words.in);
+    paint(layers.wordsOut, fallback.words.out);
+    paint(layers.ornamentsIn, fallback.ornaments.in);
+    paint(layers.ornamentsOut, fallback.ornaments.out);
+  }
   const light = effects.querySelector<HTMLElement>('[data-transition-light]');
   if (light) {
     paint(light, frame.light ?? { opacity: 0, transform: '', clip: '' });

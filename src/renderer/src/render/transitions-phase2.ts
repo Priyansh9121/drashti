@@ -6,6 +6,8 @@ import {
 } from '../../../shared/phase2-transition-registry';
 import { cubicBezier, EASE, lerp } from './easing';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
+import { isTransitionRework } from '../../../shared/transition-reworks-29';
+import { transitionReworkFrame } from './transition-reworks';
 
 export interface Phase2PartFrame extends PartFrame {
   mask?: string;
@@ -87,58 +89,24 @@ export function transitionPhase2Frame(
   kind: string,
   progress: number,
   size: Size,
+  durationMs?: number,
 ): Phase2TransitionFrame | undefined {
   if (!isPhase2Transition(kind)) return undefined;
+  if (isTransitionRework(kind)) return transitionReworkFrame(kind, progress, size, durationMs);
   const p = clamp(progress);
   // The reviewed choreography is fitted to the legibility deadline, independently of the saved duration.
   const q = clamp(p / 0.6);
   let outgoing: Pose = { op: 1 - io(q) };
   let incoming: Pose = { op: io(q) };
   let light: (Pose & { background: string }) | undefined;
-  let outgoingAbove = false;
   switch (kind) {
-    case 'dip-white':
-    case 'dip-colour':
-      outgoing = { op: q < 0.5 ? 1 : 0 };
-      incoming = { op: q < 0.5 ? 0 : 1 };
-      light = {
-        op: Math.sin(Math.PI * q) ** 1.5,
-        background:
-          kind === 'dip-white' ? '#fbf8f1' : 'var(--slide-transition-colour, var(--color-bg, #000))',
-      };
-      break;
     case 'light-first':
       outgoing = { op: 1 - io(segment(q, 0, 0.45)) };
       incoming = { op: io(segment(q, 0.15, 0.6)) };
       break;
-    case 'soft-cut':
-      outgoing = { op: 1 - q };
-      incoming = { op: q };
-      break;
-    case 'overlap-fade':
-      outgoing = { op: 1 - io(segment(q, 0.4, 1)) };
-      incoming = { op: io(segment(q, 0, 0.6)) };
-      break;
-    case 'slide-up':
-      outgoing = { y: -100 * ioC(q) };
-      incoming = { y: 100 * (1 - ioC(q)) };
-      break;
-    case 'slide-down':
-      outgoing = { y: 100 * ioC(q) };
-      incoming = { y: -100 * (1 - ioC(q)) };
-      break;
     case 'cover-below':
       outgoing = { op: 1 - 0.4 * q };
       incoming = { y: 100 * (1 - EASE.out(q)) };
-      break;
-    case 'uncover-left':
-      outgoing = { x: -100 * ioC(q) };
-      incoming = { op: 0.6 + 0.4 * q };
-      outgoingAbove = true;
-      break;
-    case 'slide-settle':
-      outgoing = { op: 1 - segment(q, 0, 0.5), x: -12 * q };
-      incoming = { x: 100 * (1 - outBack(q)) };
       break;
     case 'stack':
       outgoing = { s: lerp(1, 0.92, EASE.out(q)), op: 1 - 0.6 * q };
@@ -155,22 +123,6 @@ export function transitionPhase2Frame(
     case 'clock-wipe':
       outgoing = {};
       incoming = { cl: clockClip(io(q)) };
-      break;
-    case 'diagonal-wipe': {
-      const k = 200 * io(q);
-      outgoing = {};
-      incoming = { cl: `polygon(0% 0%, ${num(k)}% 0%, ${num(k - 100)}% 100%, 0% 100%)` };
-      break;
-    }
-    case 'barn-doors-v': {
-      const k = 50 * (1 - ioC(q));
-      outgoing = {};
-      incoming = { cl: `inset(${num(k)}% 0 ${num(k)}% 0)` };
-      break;
-    }
-    case 'circle-corner':
-      outgoing = {};
-      incoming = { cl: `circle(${num(150 * ioC(q))}% at 0% 100%)` };
       break;
     case 'blinds': {
       const h = num(12.5 * ioC(q));
@@ -194,25 +146,12 @@ export function transitionPhase2Frame(
       };
       break;
     }
-    case 'wipe-up':
-      outgoing = {};
-      incoming = { cl: `inset(${num(100 * (1 - io(q)))}% 0 0 0)` };
-      break;
     case 'corner-wipe': {
       const k = 200 * io(q);
       outgoing = {};
       incoming = { cl: `polygon(0% 0%, ${num(k)}% 0%, 0% ${num(k)}%)` };
       break;
     }
-    case 'glint-pass':
-      outgoing = { op: 1 - io(segment(q, 0.35, 0.65)) };
-      incoming = { op: io(segment(q, 0.35, 0.65)) };
-      light = {
-        op: Math.sin(Math.PI * q) * 0.55,
-        x: lerp(-80, 80, q),
-        background: 'linear-gradient(115deg, transparent 44%, rgba(255,255,255,.9) 50%, transparent 56%)',
-      };
-      break;
     case 'soft-flare':
       outgoing = { op: 1 - io(segment(q, 0.3, 0.6)) };
       incoming = { op: io(segment(q, 0.4, 0.8)) };
@@ -222,22 +161,6 @@ export function transitionPhase2Frame(
         background: 'radial-gradient(circle at 50% 50%, rgba(255,236,200,.95), rgba(255,236,200,0) 60%)',
       };
       break;
-    case 'lamp-bloom':
-      outgoing = { op: 1 - io(segment(q, 0.2, 0.6)) };
-      incoming = { op: io(segment(q, 0.35, 0.85)), s: lerp(1.03, 1, EASE.out(q)) };
-      light = {
-        op: Math.sin(Math.PI * q) * 0.6,
-        background: 'radial-gradient(ellipse at 50% 70%, rgba(194,162,108,.9), rgba(194,162,108,0) 70%)',
-      };
-      break;
-    case 'zoom-through':
-      outgoing = { op: 1 - segment(q, 0, 0.6) ** 2, s: lerp(1, 3, segment(q, 0, 0.6) ** 3) };
-      incoming = { op: EASE.out(segment(q, 0.4, 1)), s: lerp(0.6, 1, EASE.out(segment(q, 0.4, 1))) };
-      break;
-    case 'step-back':
-      outgoing = { s: lerp(1, 0.85, EASE.out(q)), op: 1 - io(q) };
-      incoming = { y: 100 * (1 - EASE.out(q)) };
-      break;
     case 'fold':
       outgoing = { sy: 1 - segment(q, 0, 0.5) ** 3, org: '50% 0%' };
       incoming = { sy: outC(segment(q, 0.5, 1)), org: '50% 100%', op: q > 0.5 ? 1 : 0 };
@@ -245,11 +168,6 @@ export function transitionPhase2Frame(
     case 'card-flip':
       outgoing = { ry: 90 * segment(q, 0, 0.5) ** 3, op: q < 0.5 ? 1 : 0 };
       incoming = { ry: -90 * (1 - outC(segment(q, 0.5, 1))), op: q < 0.5 ? 0 : 1 };
-      break;
-    case 'lines-settle':
-    case 'words-drift':
-      outgoing = { op: 1 - segment(q, 0, 0.3) };
-      incoming = {};
       break;
     case 'letters-rise':
       outgoing = { op: 1 - segment(q, 0, 0.25) };
@@ -274,7 +192,6 @@ export function transitionPhase2Frame(
     lines: [],
     flash: 0,
     ...(unit ? { unit } : {}),
-    ...(outgoingAbove ? { outgoingAbove: true } : {}),
     ...(metadata && 'shader' in metadata ? { gpu: metadata.shader, gpuProgress: q } : {}),
     ...(light ? { light: { ...pose(light, size), background: light.background } } : {}),
   };
@@ -294,6 +211,7 @@ export function phase2UnitFrame(
   count: number,
   size: Size,
 ): Phase2PartFrame {
+  if (isTransitionRework(kind)) return part(side === 'out' && clamp(progress) >= 1 ? 0 : 1);
   const q = clamp(clamp(progress) / 0.6);
   if (q >= 1) return part(side === 'in' ? 1 : 0);
   const n = Math.max(1, Math.floor(Number.isFinite(count) ? count : 1));
@@ -307,14 +225,6 @@ export function phase2UnitFrame(
   switch (kind) {
     case 'light-first':
       return pose({ op: EASE.out(segment(q, 0.45 + 0.2 * at, 0.75 + 0.2 * at)) }, size, true);
-    case 'lines-settle': {
-      const u = EASE.out(segment(q, 0.15 + 0.4 * at, 0.6 + 0.4 * at));
-      return pose({ op: u, y: -12 * (1 - u) }, size, true);
-    }
-    case 'words-drift': {
-      const u = EASE.out(segment(q, 0.15 + 0.55 * at, 0.45 + 0.55 * at));
-      return pose({ op: u, x: 14 * (1 - u) }, size, true);
-    }
     case 'letters-rise': {
       const u = EASE.out(segment(q, 0.1 + 0.65 * at, 0.35 + 0.65 * at));
       return pose({ op: u, y: 50 * (1 - u) }, size, true);

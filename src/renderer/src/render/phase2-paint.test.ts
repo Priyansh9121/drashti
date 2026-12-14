@@ -10,6 +10,16 @@ function element() {
 }
 
 describe('approved phase-2 routing through the existing shared painter', () => {
+  it('falls back only the failed rework and leaves CPU Pro effects available after a Max GPU loss', () => {
+    const cpu = { movement: 'bold' as const, gpuAvailable: true, failedKinds: ['dip-white'] as const };
+    expect(resolveTransitionKind('dip-white', cpu)).toBe('dissolve');
+    expect(resolveTransitionKind('soft-cut', cpu)).toBe('soft-cut');
+    const lost = { movement: 'bold' as const, gpuAvailable: false, failedKinds: ['barn-doors-v'] as const };
+    expect(resolveTransitionKind('barn-doors-v', lost)).toBe('dissolve');
+    expect(resolveTransitionKind('zoom-through', lost)).toBe('dissolve');
+    expect(resolveTransitionKind('dip-white', lost)).toBe('dip-white');
+    expect(resolveTransitionKind('pull-out', lost)).toBe('pull-out');
+  });
   it('uses500ms for approved Fade fallbacks, bounds new effects and preserves every legacy saved length', () => {
     expect(resolveTransitionDuration('crane-up', 'dissolve', 960)).toBe(500);
     expect(resolveTransitionDuration('gl-page', 'dissolve', 1100)).toBe(500);
@@ -49,7 +59,7 @@ describe('approved phase-2 routing through the existing shared painter', () => {
     expect(layers.wordsIn.style.opacity).toBe('1');
   });
 
-  it('orders an uncover above its incoming layer and restores normal ordering for the next kind', () => {
+  it('gives the approved Side zipper ordinary word ordering, with its teeth in the separate decoration surface', () => {
     const layers = {
       in: element(),
       out: element(),
@@ -59,8 +69,9 @@ describe('approved phase-2 routing through the existing shared painter', () => {
       ornamentsOut: element(),
     };
     paintCatalogueLayers(layers, 'uncover-left', 0.2, size);
-    expect(layers.wordsOut.style.zIndex).toBe('2');
-    expect(layers.wordsIn.style.zIndex).toBe('1');
+    expect(layers.wordsOut.style.zIndex).toBe('1');
+    expect(layers.wordsIn.style.zIndex).toBe('2');
+    expect(catalogueFrame('uncover-left', 0.2, size).rework?.commands).toHaveLength(16);
     paintCatalogueLayers(layers, 'clock-wipe', 0.2, size);
     expect(layers.wordsOut.style.zIndex).toBe('1');
     expect(layers.wordsIn.style.zIndex).toBe('2');

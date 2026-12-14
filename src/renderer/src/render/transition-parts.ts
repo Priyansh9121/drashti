@@ -1,3 +1,4 @@
+import type { TransitionReworkPaint } from './transition-rework-types';
 /** A seeked word/ornament layer. The old catalogue keeps its rectangular clips; approved phase2 also has output-only geometric reveals. */
 export interface PartFrame {
   opacity: number;
@@ -39,4 +40,5 @@ export interface TransitionPartsFrame {
   light?: PartFrame & { background: string };
   unit?: 'line' | 'word' | 'grapheme';
   outgoingAbove?: boolean;
+  rework?: TransitionReworkPaint;
 }

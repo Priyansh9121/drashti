@@ -131,13 +131,28 @@ describe('the approved forty output transitions', () => {
     expect(transitionPhase2Frame('whip-pan', 0.5, size)).toBeUndefined();
   });
 
-  it('retains distinct reveal geometries, outgoing ordering and seven explicit shader identities', () => {
+  it('retains the other reveal geometries and seven shaders while replacing the approved variants structurally', () => {
     expect(frame('clock-wipe', 0.21).words.in.clip).toMatch(/^polygon\(/u);
-    expect(frame('barn-doors-v', 0.21).words.in.clip).toMatch(/^inset\(/u);
-    expect(frame('circle-corner', 0.21).words.in.clip).toMatch(/^circle\(/u);
+    const shutters = frame('barn-doors-v', 0.21);
+    expect(shutters.words.in.clip).toBe('');
+    expect(shutters.rework?.scene).toBe('depth-shutters');
+    expect(
+      shutters.rework?.commands.map((node) => [
+        node.primitive,
+        node.attributes['depth'],
+        node.attributes['hinge'],
+      ]),
+    ).toEqual([
+      ['extruded-quad', 18, 'left'],
+      ['extruded-quad', 24, 'right'],
+    ]);
+    expect(frame('circle-corner', 0.21).words.in.clip).toMatch(/^path\(evenodd,/u);
     expect(frame('blinds', 0.21).words.in.mask).toMatch(/^repeating-linear-gradient\(/u);
     expect(frame('dots-open', 0.21).words.in.mask).toMatch(/^radial-gradient\(/u);
-    expect(frame('uncover-left', 0.21).outgoingAbove).toBe(true);
+    const zipper = frame('uncover-left', 0.21);
+    expect(zipper.outgoingAbove).toBeUndefined();
+    expect(zipper.rework?.commands.filter((node) => node.id.startsWith('zipper-tooth-'))).toHaveLength(8);
+    expect(zipper.rework?.commands.filter((node) => node.id.startsWith('zipper-spine-'))).toHaveLength(8);
     for (const shader of ['ripple', 'noise', 'curtain', 'page', 'particles', 'swirl', 'pixel'])
       expect(frame('gl-' + shader, 0.21).gpu).toBe(shader);
   });

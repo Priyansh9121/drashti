@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nativeDeckMotion } from '../../../shared/deck';
@@ -32,6 +32,9 @@ import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-mo
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
+import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { transitionEffectPageScope } from './transition-rework-binding';
+import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import { systemPrefersReducedMotion } from '../motion/policy';
 import { type SlideBacking, slideBacking } from './slide-backing';
 import {
@@ -782,6 +785,7 @@ export function SlideLayerView({
   leaving = null,
   timers,
   picturesFirst = false,
+  effectScope,
 }: {
   layer: SlideLayer | null;
   canvas: Size;
@@ -801,10 +805,29 @@ export function SlideLayerView({
    * draws too; a slide cut in waits for them, keeping what is on screen.
    */
   picturesFirst?: boolean;
+  /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
+  effectScope?: 'output' | 'preview' | 'operator';
 }) {
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
   const [seen, setSeen] = useState(layer);
+  const [effectFailures, setEffectFailures] = useState<{
+    gpu: boolean;
+    kinds: readonly TransitionReworkKind[];
+  }>({ gpu: false, kinds: [] });
+  const effectFailure = useCallback(
+    (kind: TransitionReworkKind) =>
+      setEffectFailures((old) => {
+        if (old.kinds.includes(kind)) return old;
+        const metadata = TRANSITION_REWORKS.find((item) => item.kind === kind);
+        return {
+          gpu: old.gpu || (metadata !== undefined && 'scene' in metadata),
+          kinds: [...old.kinds, kind],
+        };
+      }),
+    [],
+  );
+  const surfaceScope = effectScope ?? transitionEffectPageScope(document);
   // Each output reads its own comfort preference; the operator's InterfaceMotion is never consulted here.
   const [reduced, setReduced] = useState(systemPrefersReducedMotion);
   useEffect(() => {
@@ -906,7 +929,8 @@ export function SlideLayerView({
           prefersReducedMotion: reduced,
           kirtan: on?.slide.kirtan,
           sharedRefrain: commonRefrain.length > 0,
-          gpuAvailable: !drawsWithoutChip(),
+          gpuAvailable: surfaceScope !== 'operator' && !drawsWithoutChip() && !effectFailures.gpu,
+          failedKinds: effectFailures.kinds,
         })
       : requestedKind;
   const ms = native ? requestedMs : resolveTransitionDuration(requestedKind, kind, requestedMs);
@@ -1372,6 +1396,20 @@ export function SlideLayerView({
             />
           ))}
           {partsAtMiddle?.sweep && <TransitionSweep width={canvas.width} />}
+          {partsAtMiddle?.rework && (
+            <TransitionReworkEffects
+              key={`${onKey ?? ''}:${off ? keyOf(off) : ''}:${partsAtMiddle.rework.kind}`}
+              kind={partsAtMiddle.rework.kind}
+              host={effectsRef}
+              incoming={wordsInRef}
+              outgoing={wordsOutRef}
+              size={canvas}
+              scope={surfaceScope}
+              gpu={!drawsWithoutChip() && !effectFailures.gpu}
+              reducedPreview={reduced}
+              onFailure={effectFailure}
+            />
+          )}
           {partsAtMiddle?.light && (
             <div
               data-transition-light=""
