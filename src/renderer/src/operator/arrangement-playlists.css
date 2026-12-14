@@ -134,8 +134,10 @@
 }
 
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-next-tag] {
+  width: 40px;
   padding-inline: 4px;
   line-height: 12px;
+  text-align: center;
   background-color: var(--color-next-wash);
 }
 

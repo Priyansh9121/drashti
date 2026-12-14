@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { KeyboardEvent } from 'react';
+import type { FocusEvent, KeyboardEvent } from 'react';
 import {
   compactFilmstripDimensions,
   filmstripProps,
@@ -46,6 +46,20 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
     expect(filmstripProps('compact').ref).toBe(observeCompactFilmstrip);
     expect(filmstripProps('labelled').ref).toBeUndefined();
     expect(filmstripProps(null)).toEqual({});
+  });
+
+  it('exposes the whole compact strip in a vertical playlist scroller without taking over child focus', () => {
+    const strip = { scrollIntoView: vi.fn() };
+    const focus = filmstripProps('compact').onFocus;
+    focus?.({ target: strip, currentTarget: strip } as unknown as FocusEvent<HTMLUListElement>);
+    expect(strip.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: 'instant',
+    });
+    focus?.({ target: {}, currentTarget: strip } as unknown as FocusEvent<HTMLUListElement>);
+    expect(strip.scrollIntoView).toHaveBeenCalledOnce();
+    expect(filmstripProps('labelled').onFocus).toBeUndefined();
   });
 
   it('uses the actual client box after the scrollbar, updates on resize, and releases only its own styles', () => {

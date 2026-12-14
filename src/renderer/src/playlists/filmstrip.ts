@@ -94,6 +94,18 @@ export function filmstripProps(presentation: FilmstripPresentation): ComponentPr
   return {
     tabIndex: 0,
     ref: presentation === 'compact' ? observeCompactFilmstrip : undefined,
+    onFocus:
+      presentation === 'compact'
+        ? (event) => {
+            // A playlist deck may sit in the outer vertical scroller: expose its WHOLE inner strip first.
+            if (event.target === event.currentTarget)
+              event.currentTarget.scrollIntoView({
+                block: 'nearest',
+                inline: 'nearest',
+                behavior: 'instant',
+              });
+          }
+        : undefined,
     onKeyDown(event) {
       if (
         event.target !== event.currentTarget ||
