@@ -25,29 +25,6 @@ export async function chooseWallpaperFromPicker(id: string | null, close?: () =>
   close?.();
 }
 
-export interface WallpaperHover {
-  enter: () => void;
-  leave: () => void;
-}
-
-/** Repeated drag-over events keep one half-second timer; leaving or unmounting cancels it. */
-export function wallpaperHover(open: () => void): WallpaperHover {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  return {
-    enter: () => {
-      if (timer !== null) return;
-      timer = setTimeout(() => {
-        timer = null;
-        open();
-      }, 500);
-    },
-    leave: () => {
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-    },
-  };
-}
-
 export function wallpaperGridIndex(current: number, key: string, count: number, columns: number): number {
   if (count === 0) return 0;
   if (key === 'Home') return 0;

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
 import { WallpaperRow } from './WallpaperRow';
 import { WallpaperPicker } from './WallpaperPicker';
-import { wallpaperHover, wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
+import { wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
 
 const takes = (event: DragEvent) => hasFiles(event) || dragKind(event) === 'media';
 
@@ -27,9 +27,6 @@ export function ArrangementWallpapers({
   const toggle = useCallback(() => {
     setOpen((shown) => !shown);
   }, []);
-  const show = useCallback(() => {
-    setOpen(true);
-  }, []);
   const opener = useCallback(
     () => root.current?.querySelector<HTMLElement>('[data-testid="wallpaper-choose"]') ?? null,
     [],
@@ -37,17 +34,6 @@ export function ArrangementWallpapers({
   const returnFocus = useCallback(() => {
     opener()?.focus();
   }, [opener]);
-  const hover = useMemo(() => wallpaperHover(show), [show]);
-  useEffect(
-    () => () => {
-      hover.leave();
-    },
-    [hover],
-  );
-  useEffect(() => {
-    if (open) hover.leave();
-  }, [hover, open]);
-
   useLayoutEffect(() => {
     const element = root.current;
     if (!open || !element) return;
@@ -89,27 +75,13 @@ export function ArrangementWallpapers({
         if (!takes(event)) return;
         event.preventDefault();
         event.stopPropagation();
-        if (!open) hover.enter();
-      }}
-      onDragLeave={(event) => {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        if (
-          event.clientX >= bounds.left &&
-          event.clientX <= bounds.right &&
-          event.clientY >= bounds.top &&
-          event.clientY <= bounds.bottom
-        )
-          return;
-        hover.leave();
       }}
       onDrop={(event) => {
-        hover.leave();
         if (!takes(event)) return;
         event.preventDefault();
         event.stopPropagation();
         if (hasFiles(event)) void addWallpaperFiles(droppedPaths(event));
         else void addWallpapers(droppedIds(event, 'media'));
-        show();
       }}
     >
       <WallpaperRow

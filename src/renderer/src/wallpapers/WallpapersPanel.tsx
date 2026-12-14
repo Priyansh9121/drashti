@@ -98,22 +98,35 @@ export function wallpaperTarget(wallpaper: Wallpaper, chosen: boolean): FileTarg
   };
 }
 
-export function WallpaperTile({
-  wallpaper,
-  chosen,
-  picker = false,
-  onChosen,
-}: {
+interface WallpaperTileProps {
   wallpaper: Wallpaper;
   chosen: boolean;
   picker?: boolean;
   onChosen?: () => void;
-}) {
+}
+
+export function WallpaperTile(props: WallpaperTileProps) {
   const [over, setOver] = useState(false);
+  return <WallpaperTileView {...props} over={over} setOver={setOver} />;
+}
+
+/** The tile's existing commands and drop behavior, independently of its local drag feedback state. */
+export function WallpaperTileView({
+  wallpaper,
+  chosen,
+  picker = false,
+  onChosen,
+  over,
+  setOver,
+}: WallpaperTileProps & {
+  over: boolean;
+  setOver: (over: boolean) => void;
+}) {
   const shown = wallpaper.pictures.find((p) => !p.missing && !p.unplayable);
   const count = wallpaper.pictures.length;
   // Its pictures gone from the library (QA24-WALLBLACK-1): said, never a black square.
   const missing = wallpaperMissing(wallpaper);
+  const clickForNone = chosen && !picker;
   return (
     <li>
       <button
@@ -124,7 +137,11 @@ export function WallpaperTile({
         data-missing={missing ? missing.kind : undefined}
         aria-pressed={chosen}
         aria-label={`${wallpaper.name}${count > 1 ? `, ${String(count)} pictures in turn` : ''}${missing ? `, ${missing.label}` : ''}`}
-        title={chosen ? `${wallpaper.name}: in use (click for none)` : `${wallpaper.name}: click to use it`}
+        title={
+          chosen
+            ? `${wallpaper.name}: in use${clickForNone ? ' (click for none)' : ''}`
+            : `${wallpaper.name}: click to use it`
+        }
         // Under 15rem (the left column in a 1024-wide window) a short row, 24 px tall: a 32 × 18 picture with its whole
         // name beside it (alpha.27 A, ui-flows12, the owner's option 1: three tiles to a row cut each name to about
         // 53 px, "Placeh…"; three such rows keep the playlists' 180 px on CI's Windows). Its marks stay on its picture,
@@ -141,7 +158,7 @@ export function WallpaperTile({
               : // A press of its own, colour only, as every row's (alpha.28 UI P2, left audit C1).
                 'border-transparent hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
         )}
-        onClick={() => void chooseWallpaperFromPicker(chosen ? null : wallpaper.id, onChosen)}
+        onClick={() => void chooseWallpaperFromPicker(clickForNone ? null : wallpaper.id, onChosen)}
         onDragOver={(e) => {
           if (!takes(e)) return;
           e.preventDefault();

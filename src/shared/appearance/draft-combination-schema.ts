@@ -29,15 +29,11 @@ const entrySchema = z
         path: ['name'],
         message: 'A core combination needs its exact declared name.',
       });
-    if (
-      (entry.id === 'black' && entry.base !== 'dark') ||
-      (entry.id === 'white' && entry.base !== 'light') ||
-      (entry.id === 'rich-gold' && entry.base !== 'dark')
-    )
+    if (core && entry.base !== core.base)
       ctx.addIssue({
         code: 'custom',
         path: ['base'],
-        message: 'Black and Rich gold are dark; White is light.',
+        message: 'A core combination needs its exact approved base.',
       });
     try {
       generateTokenCatalogue(combinationManifest(entry.arrangement), [

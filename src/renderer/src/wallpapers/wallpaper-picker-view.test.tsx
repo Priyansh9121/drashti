@@ -1,9 +1,9 @@
-import { createElement } from 'react';
+import { createElement, type ButtonHTMLAttributes, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
 import type * as WallpaperStore from './wallpaper-store';
-import { WallpapersPanel, WallpaperTile, wallpaperTarget } from './WallpapersPanel';
+import { WallpapersPanel, WallpaperTile, WallpaperTileView, wallpaperTarget } from './WallpapersPanel';
 import { WallpaperPickerView } from './WallpaperPicker';
 
 const data = vi.hoisted(() => {
@@ -67,12 +67,39 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('wallpaper-missing');
   });
-  it('uses the same complete right-click actions and chosen-again None behavior', () => {
+  it('uses the same complete right-click actions, including the original Stop using it command', () => {
     const target = wallpaperTarget(wallpaper, false);
     expect(target.first?.[0]?.label).toBe('Use as the wallpaper');
     expect(target.edit?.label).toBe('Edit wallpaper…');
     expect(target.rename).toBeTypeOf('function');
     expect(target.remove?.label).toBe('Delete…');
     expect(wallpaperTarget(wallpaper, true).first?.[0]?.label).toBe('Stop using it');
+  });
+
+  it.each([
+    { picker: true, chosen: true, expected: wallpaper.id },
+    { picker: true, chosen: false, expected: wallpaper.id },
+    { picker: false, chosen: true, expected: null },
+    { picker: false, chosen: false, expected: wallpaper.id },
+  ])('retains the original command for picker=$picker chosen=$chosen', ({ picker, chosen, expected }) => {
+    const choose = vi.fn().mockResolvedValue({ ok: true, ids: [] });
+    vi.stubGlobal('window', { drashti: { wallpapers: { choose } } });
+    const tile = WallpaperTileView({
+      wallpaper,
+      chosen,
+      picker,
+      over: false,
+      setOver: () => undefined,
+    }) as ReactElement<{
+      children: ReactElement<ButtonHTMLAttributes<HTMLButtonElement> & { onClick: () => void }>;
+    }>;
+    tile.props.children.props.onClick();
+    expect(choose).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it('does not advertise click-for-none on the chosen picker tile', () => {
+    const html = renderToStaticMarkup(<WallpaperTile wallpaper={wallpaper} chosen picker />);
+    expect(html).not.toContain('click for none');
+    expect(html).toContain('in use');
   });
 });
