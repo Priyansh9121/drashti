@@ -1,6 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import assert from 'node:assert/strict';
 import type { PageGlobals } from './helpers';
+import { BASICS_ARRANGEMENTS } from './ui29-basics-contract';
+import { flowColumnFaults } from './ui29-arrangement-contract';
 
 /** Shared behavior checks for the actual arranged operator column; never call from an output page. */
 export function arrangedListParts(win: Page) {
@@ -75,15 +78,35 @@ export async function expectArrangedFlowRoom(win: Page, view: 'list' | 'page' = 
   expect(await flow.boundingBox()).toEqual(before);
 }
 
+/** Actual native Quick-row and column measurements; no inferred37px row or absent-metric discount. */
+export async function readArrangedFlowColumn(win: Page) {
+  const { column } = arrangedListParts(win);
+  await expect(column).toHaveCount(1);
+  const selected = await win.getByTestId('arrangement-grid').getAttribute('data-arrangement');
+  const arrangement = BASICS_ARRANGEMENTS.find((id) => id === selected);
+  assert(arrangement, 'the actual mounted arrangement must be one of the approved20');
+  const quick = win.getByTestId('quick-bar');
+  const count = await quick.count();
+  expect(count, 'at most one original native Quick bar').toBeLessThanOrEqual(1);
+  if (count) await expect(quick).toBeVisible();
+  const [columnHeight, quickRow, pinCount, viewport] = await Promise.all([
+    column.evaluate((element) => element.getBoundingClientRect().height),
+    count ? quick.evaluate((element) => element.getBoundingClientRect().height) : Promise.resolve(0),
+    win.getByTestId('quick-pin').count(),
+    win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })),
+  ]);
+  return { arrangement, viewport, room: { column: columnHeight, quickRow, pinCount } };
+}
+
 /** These are visible floors, so an oversized panel hidden by body scrolling cannot pass. */
 export async function expectArrangedFlowFloor(win: Page, view: 'list' | 'page'): Promise<void> {
-  const { column, flow } = arrangedListParts(win);
+  const { flow } = arrangedListParts(win);
   await expect(flow).toBeVisible();
-  const columnHeight = await column.evaluate((element) => element.getBoundingClientRect().height);
+  const measured = await readArrangedFlowColumn(win);
   expect(
-    columnHeight,
-    'the list column keeps the section 1a minimum at the required window sizes',
-  ).toBeGreaterThanOrEqual(513);
+    flowColumnFaults(measured.arrangement, measured.room),
+    `gross/net column evidence: ${JSON.stringify(measured)}`,
+  ).toEqual([]);
   const body = flow.getByTestId('sabha-flow-body');
   const frame = view === 'list' ? flow.locator('#sabha-flow-panel-list') : flow.getByTestId('flow-page-view');
   await expect(frame).toBeVisible();

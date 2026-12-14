@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { BasicsCheck, BasicsObservation } from './ui29-basics-contract';
+import { measureBasicsScrolling, NATIVE_BASICS_STRIP } from './ui29-basics-scroll';
 
 export interface BasicsTextBox {
   x: number;
@@ -25,6 +26,7 @@ export interface DomBasicsResult {
   ellipses: { selector: string; text: string; nativeTitle: boolean }[];
   textMetrics: Record<string, BasicsTextBox>;
   rows: string[][];
+  scrollEvidence?: unknown[];
 }
 
 /** Measures the mounted operator document. No component fixture, mirror input or picture is used. */
@@ -32,9 +34,10 @@ export async function measureBasicsDom(
   page: Page,
   scope: string,
   selectors: string[],
+  scrollbars: 'native' | 'classic11' = 'native',
 ): Promise<DomBasicsResult> {
-  const result = await page.evaluate(
-    ({ scope, selectors }) => {
+  const result: DomBasicsResult = await page.evaluate(
+    ({ scope, selectors, nativeStrip }) => {
       const checks: BasicsCheck[] = [];
       const unmeasured: string[] = [];
       const add = (
@@ -67,9 +70,77 @@ export async function measureBasicsDom(
         }
         return `html > ${parts.join(' > ')}`;
       };
+      const stripOf = (node: Element) => {
+        const strip = node.closest(nativeStrip);
+        return strip && getComputedStyle(strip).gridAutoFlow.startsWith('column') ? strip : null;
+      };
+      const nativeCardGrid = (node: Element) => {
+        if (!node.matches('[data-testid="slide-thumb"],[data-testid="playlist-item"]')) return null;
+        // A deck's inner slide cards remain cards even when their outer playlist item is a spanning group.
+        if (
+          node.matches('[data-testid="playlist-item"]') &&
+          node.closest('[data-item-row]')?.matches('[data-item-group],[data-item-kind="header"]')
+        )
+          return null;
+        const list = node.closest(
+          '[data-testid="slide-list"],[data-testid="slide-rows"],[data-testid="playlist-items"]',
+        );
+        return list?.closest('[data-playlist-layout="grid"]') && getComputedStyle(list).display === 'grid'
+          ? list
+          : null;
+      };
+      const fluidGrids = new WeakMap<Element, boolean>();
+      const fluidCard = (node: Element) => {
+        const grid = nativeCardGrid(node);
+        if (!grid || stripOf(node) || getComputedStyle(grid).gridAutoFlow.startsWith('column')) return false;
+        const cached = fluidGrids.get(grid);
+        if (cached !== undefined) return cached;
+        const declarations: string[] = [];
+        let readable = true;
+        const inspect = (rules: CSSRuleList) => {
+          for (const rule of rules) {
+            if (rule instanceof CSSMediaRule && !matchMedia(rule.conditionText).matches) continue;
+            if (rule instanceof CSSSupportsRule && !CSS.supports(rule.conditionText)) continue;
+            if (rule instanceof CSSStyleRule) {
+              const columns = rule.style.getPropertyValue('grid-template-columns').trim();
+              if (columns) {
+                try {
+                  if (grid.matches(rule.selectorText)) declarations.push(columns);
+                } catch {
+                  readable = false;
+                }
+              }
+            }
+            if ('cssRules' in rule) inspect((rule as CSSGroupingRule).cssRules);
+            if (rule instanceof CSSImportRule && rule.styleSheet) inspect(rule.styleSheet.cssRules);
+          }
+        };
+        try {
+          for (const sheet of document.styleSheets) inspect(sheet.cssRules);
+        } catch {
+          readable = false;
+        }
+        const inline = grid instanceof HTMLElement ? grid.style.gridTemplateColumns.trim() : '';
+        if (inline) declarations.push(inline);
+        // Actual native uniform1fr rules, not a guessed exemption for every grid or .card class.
+        const uniformFr = (value: string) =>
+          /^(?:1fr|minmax\(.+,\s*1fr\s*\)|repeat\(\s*(?:auto-fill|auto-fit|[1-9]\d*)\s*,\s*(?:minmax\(.+,\s*1fr\s*\)|1fr)\s*\))$/u.test(
+            value,
+          );
+        const fluid = readable && declarations.length > 0 && declarations.every(uniformFr);
+        fluidGrids.set(grid, fluid);
+        return fluid;
+      };
       const visible = (node: Element) => {
         const css = getComputedStyle(node),
           box = node.getBoundingClientRect();
+        const strip = stripOf(node);
+        if (strip && strip !== node) {
+          const frame = strip.getBoundingClientRect();
+          const left = frame.left + strip.clientLeft,
+            right = left + strip.clientWidth;
+          if (box.right <= left || box.left >= right) return false;
+        }
         return (
           !node.closest('[hidden], [inert], [data-a11y-picture]') &&
           css.display !== 'none' &&
@@ -155,6 +226,12 @@ export async function measureBasicsDom(
         return nodes;
       };
       const clipping = (box: { x: number; y: number; width: number; height: number }, node: Element) => {
+        const strip = stripOf(node),
+          stripBox = strip?.getBoundingClientRect();
+        const stripLeft = stripBox && strip ? stripBox.left + strip.clientLeft : box.x;
+        const stripRight = stripBox && strip ? stripLeft + strip.clientWidth : box.x + box.width;
+        const visibleLeft = Math.max(box.x, stripLeft),
+          visibleRight = Math.min(box.x + box.width, stripRight);
         let left = 0,
           top = 0,
           right = innerWidth,
@@ -176,9 +253,31 @@ export async function measureBasicsDom(
           }
         }
         return {
-          x: Math.max(0, left - box.x, box.x + box.width - right),
+          x: Math.max(0, left - visibleLeft, visibleRight - right),
           y: Math.max(0, top - box.y, box.y + box.height - bottom),
+          scrollX: strip ? Math.max(0, stripLeft - box.x, box.x + box.width - stripRight) : 0,
+          scrollHost: strip ? path(strip) : null,
         };
+      };
+      const seenBox = (box: { x: number; y: number; width: number; height: number }, node: Element) => {
+        let left = box.x,
+          right = box.x + box.width,
+          top = box.y,
+          bottom = box.y + box.height;
+        if (stripOf(node))
+          for (let at: Element | null = node; at; at = at.parentElement) {
+            const css = getComputedStyle(at),
+              rect = at.getBoundingClientRect();
+            if (['hidden', 'clip', 'auto', 'scroll'].includes(css.overflowX)) {
+              left = Math.max(left, rect.left + at.clientLeft);
+              right = Math.min(right, rect.left + at.clientLeft + at.clientWidth);
+            }
+            if (['hidden', 'clip', 'auto', 'scroll'].includes(css.overflowY)) {
+              top = Math.max(top, rect.top + at.clientTop);
+              bottom = Math.min(bottom, rect.top + at.clientTop + at.clientHeight);
+            }
+          }
+        return { left, right, top, bottom };
       };
       const nativeFields: NativeField[] = [];
       const ellipses: DomBasicsResult['ellipses'] = [];
@@ -192,8 +291,10 @@ export async function measureBasicsDom(
         add('target-size', name, hitBox.width, undefined, 'actual native click-region width');
         add('target-size', name, hitBox.height, undefined, 'actual native click-region height');
         const multiline = control instanceof HTMLTextAreaElement;
+        const tile = nativeCardGrid(control) !== null;
         if (
           !multiline &&
+          !tile &&
           control.matches(
             'button, input:not([type="checkbox"]):not([type="radio"]), select, [role="button"], [role="switch"], [role="slider"]',
           )
@@ -205,10 +306,23 @@ export async function measureBasicsDom(
           width: box.width,
           height: box.height,
         }))
-          add('rest-pixel', name, value, undefined, axis);
+          checks.push({
+            kind: 'rest-pixel',
+            element: name,
+            actual: value,
+            detail: axis,
+            ...(fluidCard(control) ? { fluidGridCard: true } : {}),
+          });
         const cut = clipping(hitBox, hitTarget(control).parentElement ?? control);
         add('clipping', name, cut.x, undefined, 'control horizontal');
         add('clipping', name, cut.y, undefined, 'control vertical');
+        if (cut.scrollX > 0 && cut.scrollHost)
+          checks.push({
+            kind: 'strip-partial-horizontal',
+            element: name,
+            actual: cut.scrollX,
+            scrollHost: cut.scrollHost,
+          });
         const fields =
           control instanceof HTMLInputElement &&
           ['text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes(control.type);
@@ -297,6 +411,13 @@ export async function measureBasicsDom(
           continue;
         const name = path(owner),
           cut = clipping(text, owner);
+        add(
+          'line-height-pixel',
+          name,
+          parseFloat(css.lineHeight),
+          undefined,
+          'actual computed line height; normal/unavailable remains unmeasured',
+        );
         const ellipsis = owner.closest<HTMLElement>('[title]');
         if (css.textOverflow === 'ellipsis' && cut.x > 0)
           ellipses.push({
@@ -306,6 +427,13 @@ export async function measureBasicsDom(
           });
         else add('clipping', name, cut.x, undefined, 'text horizontal');
         add('clipping', name, cut.y, undefined, 'text vertical/matras/descenders');
+        if (cut.scrollX > 0 && cut.scrollHost)
+          checks.push({
+            kind: 'strip-partial-horizontal',
+            element: name,
+            actual: cut.scrollX,
+            scrollHost: cut.scrollHost,
+          });
         add('rest-pixel', name, text.x, undefined, 'text left');
         add('rest-pixel', name, text.y, undefined, 'text top');
       }
@@ -321,6 +449,14 @@ export async function measureBasicsDom(
         const css = getComputedStyle(container);
         if (!['flex', 'inline-flex', 'grid', 'inline-grid'].includes(css.display) || container.closest('svg'))
           continue;
+        if (!controls.includes(container))
+          for (const [side, value] of [
+            css.paddingTop,
+            css.paddingRight,
+            css.paddingBottom,
+            css.paddingLeft,
+          ].entries())
+            add('spacing-grid', path(container), parseFloat(value), undefined, `layout padding side ${side}`);
         if ([...container.children].filter(visible).length < 2) continue;
         for (const [axis, gap] of [
           ['column', css.columnGap],
@@ -419,8 +555,8 @@ export async function measureBasicsDom(
           const hitA = hitTarget(a),
             hitB = hitTarget(b);
           if (hitA.contains(hitB) || hitB.contains(hitA)) continue;
-          const aa = hitA.getBoundingClientRect(),
-            bb = hitB.getBoundingClientRect();
+          const aa = seenBox(hitA.getBoundingClientRect(), hitA),
+            bb = seenBox(hitB.getBoundingClientRect(), hitB);
           const x = Math.min(aa.right, bb.right) - Math.max(aa.left, bb.left),
             y = Math.min(aa.bottom, bb.bottom) - Math.max(aa.top, bb.top);
           if (x > 0 && y > 0) add('overlap', `${path(a)} / ${path(b)}`, Math.min(x, y));
@@ -430,9 +566,10 @@ export async function measureBasicsDom(
           if (!owner || hitTarget(a).contains(owner) || owner.contains(hitTarget(a))) continue;
           const text = textBox(textNode);
           if (!text) continue;
-          const aa = hitTarget(a).getBoundingClientRect();
-          const x = Math.min(aa.right, text.x + text.width) - Math.max(aa.left, text.x);
-          const y = Math.min(aa.bottom, text.y + text.height) - Math.max(aa.top, text.y);
+          const aa = seenBox(hitTarget(a).getBoundingClientRect(), hitTarget(a));
+          const bb = seenBox(text, owner);
+          const x = Math.min(aa.right, bb.right) - Math.max(aa.left, bb.left);
+          const y = Math.min(aa.bottom, bb.bottom) - Math.max(aa.top, bb.top);
           if (x > 0 && y > 0) add('overlap', `${path(a)} / text ${path(owner)}`, Math.min(x, y));
         }
       }
@@ -460,6 +597,40 @@ export async function measureBasicsDom(
         if (ownText && firstText) add('header-baseline', path(head), ownText.baseline, firstText.baseline);
       }
       add('horizontal-scroll', 'document', Math.max(0, document.documentElement.scrollWidth - innerWidth));
+      // The picture itself is excluded from operator text checks, but its frame must not shift later controls by a fraction.
+      const pictures = [
+        ...new Set(
+          roots.flatMap((root) => [
+            ...(root.matches('[data-testid="live-preview"]') ? [root] : []),
+            ...root.querySelectorAll('[data-testid="live-preview"]'),
+          ]),
+        ),
+      ];
+      for (const picture of pictures) {
+        const rect = picture.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && !picture.closest('[hidden],[inert]'))
+          add(
+            'picture-height-pixel',
+            path(picture),
+            rect.height,
+            undefined,
+            'actual native LIVE frame, not inferred16:9 arithmetic',
+          );
+      }
+      for (const bar of layoutContainers.filter(
+        (node) =>
+          node.matches('[data-arrangement-slot="top"],[data-arrangement-slot="bar"]') ||
+          node.parentElement?.matches('[data-arrangement-slot="top"],[data-arrangement-slot="bar"]'),
+      )) {
+        const css = getComputedStyle(bar);
+        add(
+          'bar-layout-space',
+          path(bar),
+          parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth),
+          undefined,
+          'canonical top/clear bar paint takes zero layout space; native conditional Quick row is separate',
+        );
+      }
       const observation: BasicsObservation = {
         source: 'real-app-dom',
         scope,
@@ -483,9 +654,17 @@ export async function measureBasicsDom(
         rows,
       };
     },
-    { scope, selectors },
+    { scope, selectors, nativeStrip: NATIVE_BASICS_STRIP },
   );
   await measureNativeText(page, result);
+  const scrolling = await measureBasicsScrolling(
+    page,
+    selectors,
+    scrollbars === 'classic11' ? 11 : undefined,
+  );
+  result.observation.scrollers = scrolling.scrollers;
+  result.observation.monitorFrames = scrolling.monitorFrames;
+  result.scrollEvidence = scrolling.evidence;
   const metrics = { ...result.textMetrics, ...basicsNativeMetrics(result) };
   for (const row of result.rows) {
     const measured = row.flatMap((element) =>
@@ -619,12 +798,18 @@ export async function basicsNativeMetric(page: Page, result: DomBasicsResult, se
 }
 
 /** Keyboard modality first; rings are measured on the actual focused element and its clipping ancestors. */
-export async function measureBasicsFocus(page: Page, result: DomBasicsResult) {
+export async function measureBasicsFocus(
+  page: Page,
+  result: DomBasicsResult,
+  afterKeyboardEntrance?: () => Promise<void>,
+) {
   if (result.focusTargets.length === 0) {
     result.observation.unmeasured.push('no enabled keyboard target');
     return;
   }
   await page.keyboard.press('Tab');
+  // Diagnostic boundary for the granted real-App pilot; default sweep behavior is unchanged.
+  await afterKeyboardEntrance?.();
   for (const selector of result.focusTargets) {
     const node = page.locator(selector);
     await node.focus();

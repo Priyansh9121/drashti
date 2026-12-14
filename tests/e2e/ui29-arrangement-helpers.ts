@@ -186,8 +186,12 @@ const launches = new WeakMap<TestInfo, number>();
 export async function launchQaApp(
   info: TestInfo,
   userData = mkdtempSync(join(tmpdir(), 'ui29-qa-')),
-  options: { appearance?: string; seedPlaceholders?: boolean } = {},
+  options: { appearance?: string; seedPlaceholders?: boolean; classicScrollbars?: boolean } = {},
 ) {
+  if (options.classicScrollbars && process.platform !== 'darwin')
+    throw new Error(
+      'The allocated native classic11px AppKit proof requires this Mac; no CSS scrollbar substitute',
+    );
   const access = await letInBeforeStart(userData);
   accessLists.add(access.standIn);
   const launch = (launches.get(info) ?? 0) + 1;
@@ -196,7 +200,11 @@ export async function launchQaApp(
   for (const [key, value] of Object.entries(process.env))
     if (value !== undefined && key !== 'ELECTRON_RUN_AS_NODE') env[key] = value;
   const app = await electron.launch({
-    args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.'],
+    // Process-local AppKit request only; the measured gutter must still prove11px. System preferences stay unchanged.
+    args: [
+      process.env['DRASHTI_E2E_APP_DIR'] ?? '.',
+      ...(options.classicScrollbars ? ['-AppleShowScrollBars', 'Always'] : []),
+    ],
     env: {
       ...env,
       ...access.env,

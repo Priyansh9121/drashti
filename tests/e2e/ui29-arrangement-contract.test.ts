@@ -139,10 +139,19 @@ describe('fixed placement and flow-floor guards', () => {
     '$id keeps its exact minimum column room and original 96/192 reading floors',
     (a) => {
       expect(
-        flowRoomFaults(a.id, { column: a.minimumFlowHeight, list: 96, page: 192, pinnedCut: [] }),
+        flowRoomFaults(a.id, {
+          column: a.minimumFlowHeight,
+          quickRow: 0,
+          pinCount: 0,
+          list: 96,
+          page: 192,
+          pinnedCut: [],
+        }),
       ).toEqual([]);
       const f = flowRoomFaults(a.id, {
         column: a.minimumFlowHeight - 1,
+        quickRow: 0,
+        pinCount: 0,
         list: 95.9,
         page: 191.9,
         pinnedCut: ['flow-next'],
@@ -166,13 +175,12 @@ describe('Main final 54px-header budget from BUILD-SPEC1a 14Dec12:4x', () => {
       'big-live',
       'cue-list',
     ] as const) {
-      expect(flowRoomFaults(id, { column: 513, list: 96, page: 192, pinnedCut: [] })).toEqual([]);
-      expect(flowRoomFaults(id, { column: 512, list: 96, page: 192, pinnedCut: [] })).toContain(
-        'column: below513px',
-      );
+      const room = { quickRow: 0, pinCount: 0, list: 96, page: 192, pinnedCut: [] };
+      expect(flowRoomFaults(id, { column: 513, ...room })).toEqual([]);
+      expect(flowRoomFaults(id, { column: 512, ...room })).toContain('column: below513px');
     }
-    expect(flowRoomFaults('mirror', { column: 548, list: 96, page: 192, pinnedCut: [] })).toContain(
-      'column: below549px',
-    );
+    expect(
+      flowRoomFaults('mirror', { column: 548, quickRow: 0, pinCount: 0, list: 96, page: 192, pinnedCut: [] }),
+    ).toContain('column: below549px');
   });
 });
