@@ -28,24 +28,33 @@ export function engineForAlpha17Phone(message: EngineMessage, state: EngineState
   if (message.kind === 'snapshot') {
     const live = lowerThird && compatibleLayer(lowerThird);
     const leaving = compatibleExit(state.lowerThirdOff);
-    if (live === lowerThird && leaving === state.lowerThirdOff) return message;
+    if (live === lowerThird && leaving === state.lowerThirdOff && !Object.hasOwn(state, 'lowerThirdTakeover'))
+      return message;
+    // That page has no handover renderer. Never send its unknown predecessor animation IDs or new state field.
+    const projected = {
+      ...state,
+      layers: live === lowerThird ? state.layers : { ...state.layers, lowerThird: live },
+      lowerThirdOff: leaving,
+    };
+    delete projected.lowerThirdTakeover;
     return {
       ...message,
-      state: { ...state, layers: { ...state.layers, lowerThird: live }, lowerThirdOff: leaving },
+      state: projected,
     };
   }
 
   // engineDescend sends each changed layer whole. Keep all other ops and the original revision.
-  let ops: typeof message.ops | undefined;
-  for (const [i, op] of message.ops.entries()) {
+  const nativeOps = message.ops.filter((op) => op.path[0] !== 'lowerThirdTakeover');
+  let ops: typeof message.ops | undefined = nativeOps.length === message.ops.length ? undefined : nativeOps;
+  for (const [i, op] of nativeOps.entries()) {
     const [field, layer] = op.path;
     if (op.path.length === 2 && field === 'layers' && layer === 'lowerThird' && lowerThird) {
       const value = compatibleLayer(lowerThird);
-      if (value !== lowerThird) (ops ??= message.ops.slice())[i] = { ...op, value };
+      if (value !== lowerThird) (ops ??= nativeOps.slice())[i] = { ...op, value };
     }
     if (op.path.length === 1 && field === 'lowerThirdOff') {
       const value = compatibleExit(state.lowerThirdOff);
-      if (value !== state.lowerThirdOff) (ops ??= message.ops.slice())[i] = { ...op, value };
+      if (value !== state.lowerThirdOff) (ops ??= nativeOps.slice())[i] = { ...op, value };
     }
   }
   return ops ? { ...message, ops } : message;
