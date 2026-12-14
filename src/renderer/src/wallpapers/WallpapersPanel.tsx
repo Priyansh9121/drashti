@@ -8,17 +8,20 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { relinkMedia } from '../library/import-store';
 import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
 import { MediaStill } from '../render/MediaStill';
-import { Button } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { DROP_AREA } from '../ui/drop-area';
 import { Dialog } from '../ui/Dialog';
 import {
   AlertTriangle,
   Check,
+  Download,
   FileQuestion,
   ImagePlus,
   Repeat2,
+  Upload,
   Wallpaper as WallpaperIcon,
+  X,
 } from '../ui/icons';
 import { useScrolls } from '../ui/scrolls';
 import { EmptyState } from '../ui/States';
@@ -37,6 +40,7 @@ import {
 } from './wallpaper-store';
 import { addWhenEndsToMenu } from './when-ends';
 import { GOLD_EDGE, GOLD_SIGN } from '../ui/signature';
+import { chooseWallpaperFromPicker } from './wallpaper-picker';
 
 /*
  * The wallpapers (Session 55, Part 6), in the Playlists panel itself: under the playlists (and the open folder
@@ -94,7 +98,17 @@ export function wallpaperTarget(wallpaper: Wallpaper, chosen: boolean): FileTarg
   };
 }
 
-export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; chosen: boolean }) {
+export function WallpaperTile({
+  wallpaper,
+  chosen,
+  picker = false,
+  onChosen,
+}: {
+  wallpaper: Wallpaper;
+  chosen: boolean;
+  picker?: boolean;
+  onChosen?: () => void;
+}) {
   const [over, setOver] = useState(false);
   const shown = wallpaper.pictures.find((p) => !p.missing && !p.unplayable);
   const count = wallpaper.pictures.length;
@@ -106,6 +120,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
         type="button"
         data-testid="wallpaper-tile"
         data-wallpaper-id={wallpaper.id}
+        data-wallpaper-choice={picker ? '' : undefined}
         data-missing={missing ? missing.kind : undefined}
         aria-pressed={chosen}
         aria-label={`${wallpaper.name}${count > 1 ? `, ${String(count)} pictures in turn` : ''}${missing ? `, ${missing.label}` : ''}`}
@@ -126,7 +141,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
               : // A press of its own, colour only, as every row's (alpha.28 UI P2, left audit C1).
                 'border-transparent hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
         )}
-        onClick={() => void chooseWallpaper(chosen ? null : wallpaper.id)}
+        onClick={() => void chooseWallpaperFromPicker(chosen ? null : wallpaper.id, onChosen)}
         onDragOver={(e) => {
           if (!takes(e)) return;
           e.preventDefault();
@@ -144,6 +159,7 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
         {...fileMenuProps(() => wallpaperTarget(wallpaper, chosen))}
       >
         <span
+          data-wallpaper-picture=""
           className={cx(
             // Its corners inside the tile's, by the tile's padding (alpha.28 UI P2, left audit B3): 2 px in a row, 4 in a tile.
             'relative block shrink-0 overflow-hidden rounded-[max(0px,calc(var(--radius-md)-2px))] @[15rem]/wallpaper-list:w-full @[15rem]/wallpaper-list:rounded-[max(0px,calc(var(--radius-md)-4px))]',
@@ -179,13 +195,18 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
           {chosen && (
             <span
               data-testid="wallpaper-chosen"
-              className={cx(
-                'absolute top-px left-px flex size-3 items-center justify-center rounded-full @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4',
-                GOLD_SIGN,
-              )}
+              className={
+                picker
+                  ? 'wallpaper-picker-badge'
+                  : cx(
+                      'absolute top-px left-px flex size-3 items-center justify-center rounded-full @[15rem]/wallpaper-list:top-0.5 @[15rem]/wallpaper-list:left-0.5 @[15rem]/wallpaper-list:size-4',
+                      GOLD_SIGN,
+                    )
+              }
               aria-hidden="true"
             >
               <Check size={11} strokeWidth={3} className="size-2 @[15rem]/wallpaper-list:size-[11px]" />
+              {picker && 'In use'}
             </span>
           )}
           {count > 1 && (
@@ -198,13 +219,20 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             >
               <Repeat2 size={10} aria-hidden="true" className="hidden @[15rem]/wallpaper-list:block" />
               {count}
+              {picker ? ' pictures' : ''}
             </span>
           )}
         </span>
-        <Truncate
-          text={wallpaper.name}
-          className="flex-1 text-xs @[15rem]/wallpaper-list:mt-0.5 @[15rem]/wallpaper-list:w-full @[15rem]/wallpaper-list:flex-none"
-        />
+        {picker ? (
+          <span data-wallpaper-name="" title={wallpaper.name}>
+            {wallpaper.name}
+          </span>
+        ) : (
+          <Truncate
+            text={wallpaper.name}
+            className="flex-1 text-xs @[15rem]/wallpaper-list:mt-0.5 @[15rem]/wallpaper-list:w-full @[15rem]/wallpaper-list:flex-none"
+          />
+        )}
       </button>
     </li>
   );
@@ -271,7 +299,17 @@ function DeleteQuestion() {
 }
 
 /** `fill`: the whole of its column (Simple Mode's left column, Session 55, Part 18), not a part under the playlists. */
-export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
+export function WallpapersPanel({
+  fill = false,
+  picker = false,
+  onClose,
+  onChosen,
+}: {
+  fill?: boolean;
+  picker?: boolean;
+  onClose?: () => void;
+  onChosen?: () => void;
+} = {}) {
   const view = useWallpapers((s) => s.view);
   // The editor drawn afresh for each wallpaper edited: what was typed for one never shows for the next.
   const editing = useWallpapers((s) => s.editing);
@@ -279,13 +317,14 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
   const headingId = useId();
   // What is this? (Pro Mode's: Simple Mode has no ? of its own), its room held while Help is off (alpha.24,
   // middlehelp): Help coming or going never moves Import….
-  const help = useWhatIsThis('wallpapers', { keepRoom: true });
+  const help = useWhatIsThis('wallpapers', { keepRoom: !picker });
   useEffect(() => {
     watchWallpapers();
     addWhenEndsToMenu();
   }, []);
   const wallpapers = view?.wallpapers ?? [];
   const chosenOne = wallpapers.find((w) => w.id === view?.chosenId) ?? null;
+  const noneChosen = chosenOne === null;
   // With the text large, the empty card scrolls with nothing focusable in it: it takes the keyboard while it does.
   const [emptyBox, emptyScrolls] = useScrolls();
   return (
@@ -293,6 +332,7 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       role="group"
       aria-labelledby={headingId}
       data-testid="wallpapers"
+      data-wallpaper-picker-panel={picker ? '' : undefined}
       className={cx(
         '@container/wallpaper-list flex min-h-0 flex-col',
         fill ? 'flex-1' : 'max-h-[45%] shrink-0 border-t border-line',
@@ -319,26 +359,38 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       {/* One heading height in the column (alpha.28 UI P2, left audit A6): h-10, as the others. */}
       <div className="@container/wallpapers flex h-10 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
-          <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />
+          {!picker && <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />}
           Wallpapers
+          {picker && <span data-testid="wallpaper-picker-count">{wallpapers.length}</span>}
         </h2>
         {/* Its ? before Import… (alpha.27, ui-top11, the lead's call C): its held room lies beside the heading, so
             Import… ends on the column's edge with Help off as on. */}
-        {help.button}
+        {!picker && help.button}
         <Button
           size="sm"
-          icon={ImagePlus}
+          icon={picker ? Upload : ImagePlus}
           data-testid="wallpapers-import"
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).
           title="Import…: bring pictures in as wallpapers"
           aria-label="Import…"
           onClick={() => void importWallpapers()}
         >
-          <span className="hidden @[14rem]/wallpapers:inline">Import…</span>
+          <span className={picker ? 'wallpaper-picker-import-words' : 'hidden @[14rem]/wallpapers:inline'}>
+            Import…
+          </span>
         </Button>
+        {picker && (
+          <IconButton
+            icon={X}
+            size="sm"
+            label="Close the wallpaper picker"
+            data-testid="wallpaper-picker-close"
+            onClick={onClose}
+          />
+        )}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
-      {wallpapers.length === 0 ? (
+      {wallpapers.length === 0 && !picker ? (
         <div
           ref={emptyBox}
           role="group"
@@ -360,12 +412,64 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
         // e553cb036) took two rows, and in CI's Windows window the playlists kept 176 of their 180 px (wallpapers.spec).
         <ul
           aria-label="Wallpapers"
+          data-wallpaper-grid={picker ? '' : undefined}
           className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
         >
+          {picker && (
+            <li>
+              <button
+                type="button"
+                data-testid="wallpaper-none"
+                data-wallpaper-choice=""
+                aria-label="None (black)"
+                aria-pressed={noneChosen}
+                onClick={() => void chooseWallpaperFromPicker(null, onChosen)}
+              >
+                <span data-wallpaper-picture="" className="wallpaper-none-picture">
+                  None (black)
+                  {noneChosen && (
+                    <span className="wallpaper-picker-badge" aria-hidden="true">
+                      <Check size={11} />
+                      In use
+                    </span>
+                  )}
+                </span>
+                <span data-wallpaper-name="">None</span>
+              </button>
+            </li>
+          )}
           {wallpapers.map((w) => (
-            <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />
+            <WallpaperTile
+              key={w.id}
+              wallpaper={w}
+              chosen={w.id === view?.chosenId}
+              picker={picker}
+              onChosen={onChosen}
+            />
           ))}
+          {picker && wallpapers.length === 0 && (
+            <li className="wallpaper-picker-empty">
+              <div role="group" aria-label="No wallpapers yet">
+                <EmptyState
+                  icon={WallpaperIcon}
+                  title="No wallpapers yet"
+                  compact
+                  data-testid="wallpapers-empty"
+                >
+                  Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
+                  screens.
+                </EmptyState>
+              </div>
+            </li>
+          )}
         </ul>
+      )}
+      {picker && (
+        <div className="wallpaper-picker-hint">
+          <Download size={14} aria-hidden="true" />
+          <span>Drag pictures here to add them</span>
+          {help.button}
+        </div>
       )}
       <WallpaperEditor key={editing ?? ''} />
       <DeleteQuestion />
