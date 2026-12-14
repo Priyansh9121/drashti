@@ -85,7 +85,8 @@ describe.each(OWNED)('%s catalogue frames', (kind, durationMs) => {
       const calm = { movement: 'calm' as const, interfaceMotion };
       const reduced = { ...bold, prefersReducedMotion: true };
       expect(resolveTransitionKind(kind, bold)).toBe(kind);
-      expect(resolveTransitionKind(kind, calm)).toBe('focus-pull');
+      // Final APPROVED-29 manifest: kept Pro transitions use the existing Fade in Calm.
+      expect(resolveTransitionKind(kind, calm)).toBe('dissolve');
       expect(resolveTransitionKind(kind, reduced)).toBe('dissolve');
     }
   });

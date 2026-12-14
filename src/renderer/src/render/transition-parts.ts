@@ -1,8 +1,13 @@
-/** A word or ornament layer at a seeked frame. Clips are empty or rectangular inset() clips. */
+import type { TransitionReworkPaint } from './transition-rework-types';
+import type { TransitionShader } from '../../../shared/phase2-transition-registry';
+/** A seeked word/ornament layer. The old catalogue keeps its rectangular clips; approved phase2 also has output-only geometric reveals. */
 export interface PartFrame {
   opacity: number;
   transform: string;
   clip: string;
+  /** Output-only approved phase-2 reveals; never used on picture boxes or operator controls. */
+  mask?: string;
+  origin?: string;
 }
 
 export interface PartFrames {
@@ -33,4 +38,10 @@ export interface TransitionPartsFrame {
   sweep?: PartFrame;
   /** Outgoing words/ornaments only, duplicated behind the incoming parts for Doors. */
   outgoingCopies?: readonly PartFrame[];
+  light?: PartFrame & { background: string };
+  unit?: 'line' | 'word' | 'grapheme';
+  outgoingAbove?: boolean;
+  rework?: TransitionReworkPaint;
+  gpu?: TransitionShader;
+  gpuProgress?: number;
 }

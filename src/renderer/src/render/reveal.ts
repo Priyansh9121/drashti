@@ -58,6 +58,13 @@ export function wordUnits(text: string, locale: string | undefined): string[] {
   return units;
 }
 
+/** A letter effect's smallest unit is a whole shaped grapheme, including every Indic mark and joiner. */
+export function graphemeUnits(text: string, locale: string | undefined): string[] {
+  return [...new Intl.Segmenter(locale, { granularity: 'grapheme' }).segment(text)].map(
+    (unit) => unit.segment,
+  );
+}
+
 /** Where a line or word is part-way: how much of it shows, and how far below its place it is (slide px at 1080). */
 export interface UnitFrame {
   opacity: number;

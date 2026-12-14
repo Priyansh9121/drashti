@@ -4,7 +4,12 @@ import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
 import { EASE, seg } from './easing';
 import { cascadeUnitFrame, refrainWordFrame, transitionAFrame } from './transitions-a';
 import { transitionBFrame } from './transitions-b';
+import { phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
+import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
+import { paintBoundTransitionRework } from './transition-rework-binding';
+import { paintReworkWordEntries, restoreReworkWordEntries } from './transition-rework-word-paint';
+import { paintBoundTransitionShader } from './transition-shader-binding';
 
 export interface CatalogueLayers {
   in: HTMLDivElement | null;
@@ -16,10 +21,16 @@ export interface CatalogueLayers {
   effects?: HTMLDivElement | null;
 }
 
-export function catalogueFrame(kind: TransitionKind, progress: number, size: Size): TransitionPartsFrame {
+export function catalogueFrame(
+  kind: TransitionKind,
+  progress: number,
+  size: Size,
+  durationMs?: number,
+): TransitionPartsFrame {
   const found =
     transitionAFrame(kind, progress, size) ??
     transitionBFrame(kind, progress, size) ??
+    transitionPhase2Frame(kind, progress, size, durationMs) ??
     transitionAFrame('dissolve', progress, size);
   if (!found) throw new Error('The slide frame is unavailable.');
   return found;
@@ -30,6 +41,8 @@ const paint = (element: HTMLElement | null | undefined, frame: PartFrame) => {
   element.style.opacity = String(frame.opacity);
   element.style.transform = frame.transform;
   element.style.clipPath = frame.clip;
+  element.style.mask = frame.mask ?? '';
+  element.style.transformOrigin = frame.origin ?? '';
 };
 const lines = (root: HTMLElement | null) =>
   root
@@ -141,8 +154,9 @@ export function paintCatalogueLayers(
   durationMs?: number,
 ): void {
   // Next commits the interrupted slide before using it as the new outgoing slide.
+  restoreReworkWordEntries(layers.wordsOut);
   for (const unit of layers.wordsOut?.querySelectorAll<HTMLElement>(
-    '[data-reveal-line], [data-reveal-word]',
+    '[data-reveal-line], [data-reveal-word], [data-reveal-grapheme]',
   ) ?? []) {
     paint(unit, { opacity: 1, transform: '', clip: '' });
     unit.style.top = '';
@@ -152,6 +166,7 @@ export function paintCatalogueLayers(
     kind === 'refrain-hold' && !refrain?.pairs.length ? 'focus-pull' : kind,
     progress,
     size,
+    durationMs,
   );
   paint(layers.in, { opacity: frame.pictures.in, transform: '', clip: '' });
   paint(layers.out, { opacity: frame.pictures.out, transform: '', clip: '' });
@@ -159,6 +174,40 @@ export function paintCatalogueLayers(
   paint(layers.wordsOut, frame.words.out);
   paint(layers.ornamentsIn, frame.ornaments.in);
   paint(layers.ornamentsOut, frame.ornaments.out);
+  if (!isPhase2Transition(kind)) {
+    for (const element of [layers.wordsIn, layers.wordsOut, layers.ornamentsIn, layers.ornamentsOut])
+      if (element) element.style.zIndex = '';
+  } else {
+    for (const [element, incoming] of [
+      [layers.wordsIn, true],
+      [layers.wordsOut, false],
+      [layers.ornamentsIn, true],
+      [layers.ornamentsOut, false],
+    ] as const) {
+      if (element) element.style.zIndex = String(incoming === !frame.outgoingAbove ? 2 : 1);
+    }
+    if (frame.unit && !frame.rework) {
+      const selector =
+        frame.unit === 'grapheme'
+          ? '[data-reveal-grapheme]'
+          : frame.unit === 'word'
+            ? '[data-reveal-word]'
+            : '[data-reveal-line]';
+      for (const [root, side] of [
+        [layers.wordsIn, 'in'],
+        [layers.wordsOut, 'out'],
+      ] as const) {
+        const units = root
+          ? [...root.querySelectorAll<HTMLElement>(selector)].filter(
+              (element) => element.dataset['revealEmpty'] === undefined,
+            )
+          : [];
+        units.forEach((unit, index) =>
+          paint(unit, phase2UnitFrame(kind, side, progress, index, units.length, size)),
+        );
+      }
+    }
+  }
   if (kind === 'line-cascade' || kind === 'word-rise') {
     const fresh =
       kind === 'line-cascade'
@@ -169,8 +218,41 @@ export function paintCatalogueLayers(
     fresh.forEach((unit, index) => paint(unit, cascadeUnitFrame(kind, index, fresh.length, progress)));
   }
   if (refrain?.pairs.length) paintRefrain(layers, refrain, progress);
+  if (frame.rework) {
+    paintReworkWordEntries(layers.wordsIn, frame.rework, size);
+    // Existing native readable floors must arrive at least as quickly as their newly ordered words.
+    if (layers.wordsIn && layers.ornamentsIn)
+      layers.ornamentsIn.style.opacity = String(
+        Math.max(frame.ornaments.in.opacity, Number(layers.wordsIn.style.opacity)),
+      );
+  }
   const effects = layers.effects;
   if (!effects) return;
+  if (frame.gpu) {
+    const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
+    if (result !== 'painted' && result !== 'settled') {
+      const fallback = catalogueFrame('dissolve', progress, size);
+      paint(layers.wordsIn, fallback.words.in);
+      paint(layers.wordsOut, fallback.words.out);
+      paint(layers.ornamentsIn, fallback.ornaments.in);
+      paint(layers.ornamentsOut, fallback.ornaments.out);
+    }
+  }
+  if (frame.rework && paintBoundTransitionRework(effects, frame.rework, progress, size) === 'fallback') {
+    restoreReworkWordEntries(layers.wordsIn);
+    const fallback = catalogueFrame('dissolve', progress, size);
+    paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
+    paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
+    paint(layers.wordsIn, fallback.words.in);
+    paint(layers.wordsOut, fallback.words.out);
+    paint(layers.ornamentsIn, fallback.ornaments.in);
+    paint(layers.ornamentsOut, fallback.ornaments.out);
+  }
+  const light = effects.querySelector<HTMLElement>('[data-transition-light]');
+  if (light) {
+    paint(light, frame.light ?? { opacity: 0, transform: '', clip: '' });
+    light.style.background = frame.light?.background ?? '';
+  }
   for (const line of effects.querySelectorAll<HTMLElement>('[data-transition-line]')) {
     const value = frame.lines.find((candidate) => candidate.id === line.dataset['transitionLine']);
     line.style.transform = value ? `translateX(${String(value.x)}px)` : '';

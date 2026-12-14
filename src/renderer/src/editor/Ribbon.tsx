@@ -1,4 +1,5 @@
 import { slideCanvas } from '../../../shared/document-page';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -524,7 +525,11 @@ export function MotionGroup() {
                         ? { kind: 'cut', durationMs: 0 }
                         : {
                             kind: v as TransitionKind,
-                            durationMs: transition && transition.kind !== 'cut' ? transition.durationMs : 800,
+                            durationMs: phase2DurationOnSelection(
+                              v,
+                              transition,
+                              transition && transition.kind !== 'cut' ? transition.durationMs : 800,
+                            ),
                           },
                 },
                 `transition:${slide?.id ?? ''}`,

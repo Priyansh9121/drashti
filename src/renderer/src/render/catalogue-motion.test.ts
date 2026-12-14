@@ -27,7 +27,7 @@ describe('catalogue slide motion selection', () => {
       const bold = { movement: 'bold' as const, interfaceMotion };
       const calm = { movement: 'calm' as const, interfaceMotion };
       expect(resolveTransitionKind(kind, bold)).toBe(kind);
-      expect(resolveTransitionKind(kind, calm)).toBe('focus-pull');
+      expect(resolveTransitionKind(kind, calm)).toBe('dissolve');
     }
   });
 
@@ -43,10 +43,10 @@ describe('catalogue slide motion selection', () => {
       ).toBe('dissolve');
   });
 
-  it('makes Calm a Focus pull even for the non-Bold catalogue choices', async () => {
+  it('makes every approved kept Pro effect a Fade in Calm, including the earlier seven catalogue choices', async () => {
     const { resolveTransitionKind } = await selection();
     for (const kind of ['iris', 'line-cascade', 'word-rise', 'refrain-hold'] as const)
-      expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true })).toBe('focus-pull');
+      expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true })).toBe('dissolve');
   });
 
   it('maps both word-by-word kinds and Crash zoom on a kirtan to the new Line cascade', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOLD_ONLY_KINDS, TRANSITION_KINDS, TRANSITION_NAMES } from './model';
 import { transitionSchema } from './model-schema';
 import { REPEAT_TRANSITIONS, repeatSettingsSchema } from './repeat';
+import { isPhase2Transition } from './phase2-transition-registry';
 
 const legacyNames = {
   cut: 'Cut',
@@ -37,6 +38,13 @@ const additions = {
 } as const;
 
 const catalogueBold = [
+  'focus-pull',
+  'line-cascade',
+  'word-rise',
+  'refrain-hold',
+  'iris',
+  'doors',
+  'light-sweep',
   'push-in',
   'pull-out',
   'crane-up',
@@ -56,9 +64,9 @@ describe('the slide transition registry', () => {
       expect((TRANSITION_NAMES as Readonly<Record<string, string>>)[kind], kind).toBe(name);
   });
 
-  it('registers the catalogue additions once, after the ten legacy kinds', () => {
-    expect([...TRANSITION_KINDS]).toEqual([...Object.keys(legacyNames), ...Object.keys(additions)]);
-    expect(new Set(TRANSITION_KINDS).size).toBe(27);
+  it('retains the original 27 catalogue kinds once and in order before the approved phase-2 batch', () => {
+    expect(TRANSITION_KINDS.slice(0, 27)).toEqual([...Object.keys(legacyNames), ...Object.keys(additions)]);
+    expect(new Set(TRANSITION_KINDS.slice(0, 27)).size).toBe(27);
   });
 
   it.each(Object.entries(additions))(
@@ -75,8 +83,13 @@ describe('the slide transition registry', () => {
     },
   );
 
-  it('keeps the original Bold kinds and marks exactly T9 through T18 as the catalogue Bold family', () => {
-    expect([...BOLD_ONLY_KINDS]).toEqual(['wipe', 'push', 'zoom-dissolve', ...catalogueBold]);
+  it('keeps the three alpha28 Bold kinds and marks the approved kept17 as Pro effects for Calm Fade', () => {
+    expect(BOLD_ONLY_KINDS.filter((kind) => !isPhase2Transition(kind))).toEqual([
+      'wipe',
+      'push',
+      'zoom-dissolve',
+      ...catalogueBold,
+    ]);
   });
 
   it('keeps every picker kind parseable and refuses invalid kinds and lengths', () => {

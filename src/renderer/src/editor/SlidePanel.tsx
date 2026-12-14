@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import {
   BOLD_ONLY_KINDS,
   CUT,
@@ -146,7 +147,11 @@ function TransitionField({
             else
               onChange({
                 kind: v as TransitionKind,
-                durationMs: value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
+                durationMs: phase2DurationOnSelection(
+                  v,
+                  value,
+                  value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
+                ),
               });
           }}
         >

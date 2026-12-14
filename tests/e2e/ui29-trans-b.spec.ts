@@ -285,7 +285,8 @@ for (const appearance of ['white', 'black']) {
       const calmAt = await begin(app, win, id, 'crane-up', 960, screens);
       await holdClock(app, calmAt + 350);
       for (const page of screens) {
-        await expectParts(page, 'focus-pull');
+        await expect(layer(page)).toHaveAttribute('data-transition', 'dissolve');
+        await expect(page.locator('[data-transition-parts]')).toHaveCount(0);
         await expect(layer(page)).toHaveAttribute('data-transition-requested', 'crane-up');
       }
 

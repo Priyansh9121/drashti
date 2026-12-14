@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nativeDeckMotion } from '../../../shared/deck';
@@ -10,6 +10,7 @@ import type { Movement, SlideStyle } from '../../../shared/looks';
 import type { Lang, RenderSlide, SlideElement, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_SCALE } from '../../../shared/model';
 import { isAddedTransition } from '../../../shared/transition-registry';
+import { isPhase2Transition, type Phase2TransitionKind } from '../../../shared/phase2-transition-registry';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
@@ -27,10 +28,15 @@ import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
 import { ScreenPictures } from './picture-looks';
-import { resolveTransitionKind } from './catalogue-motion';
+import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
+import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { TransitionShaderEffects } from './TransitionShaderEffects';
+import { reworkRevealMode } from './transition-rework-word-entry';
+import { transitionEffectPageScope } from './transition-rework-binding';
+import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import { systemPrefersReducedMotion } from '../motion/policy';
 import { type SlideBacking, slideBacking } from './slide-backing';
 import {
@@ -781,6 +787,7 @@ export function SlideLayerView({
   leaving = null,
   timers,
   picturesFirst = false,
+  effectScope,
 }: {
   layer: SlideLayer | null;
   canvas: Size;
@@ -800,10 +807,37 @@ export function SlideLayerView({
    * draws too; a slide cut in waits for them, keeping what is on screen.
    */
   picturesFirst?: boolean;
+  /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
+  effectScope?: 'output' | 'preview' | 'operator';
 }) {
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
   const [seen, setSeen] = useState(layer);
+  const [effectFailures, setEffectFailures] = useState<{
+    gpu: boolean;
+    kinds: readonly Phase2TransitionKind[];
+  }>({ gpu: false, kinds: [] });
+  const effectFailure = useCallback(
+    (kind: TransitionReworkKind) =>
+      setEffectFailures((old) => {
+        if (old.kinds.includes(kind)) return old;
+        const metadata = TRANSITION_REWORKS.find((item) => item.kind === kind);
+        return {
+          gpu: old.gpu || (metadata !== undefined && 'scene' in metadata),
+          kinds: [...old.kinds, kind],
+        };
+      }),
+    [],
+  );
+  const shaderFailure = useCallback(
+    (kind: Phase2TransitionKind, gpu: boolean) =>
+      setEffectFailures((old) => ({
+        gpu: old.gpu || gpu,
+        kinds: old.kinds.includes(kind) ? old.kinds : [...old.kinds, kind],
+      })),
+    [],
+  );
+  const surfaceScope = effectScope ?? transitionEffectPageScope(document);
   // Each output reads its own comfort preference; the operator's InterfaceMotion is never consulted here.
   const [reduced, setReduced] = useState(systemPrefersReducedMotion);
   useEffect(() => {
@@ -886,7 +920,7 @@ export function SlideLayerView({
 
   // Run the transition, frame by frame, from the clock every screen shares.
   const start = fade?.start ?? null;
-  const ms = fade?.ms ?? 0;
+  const requestedMs = fade?.ms ?? 0;
   const requestedKind = fade?.kind ?? 'cut';
   const commonRefrain = useMemo(
     () =>
@@ -905,8 +939,11 @@ export function SlideLayerView({
           prefersReducedMotion: reduced,
           kirtan: on?.slide.kirtan,
           sharedRefrain: commonRefrain.length > 0,
+          gpuAvailable: surfaceScope !== 'operator' && !drawsWithoutChip() && !effectFailures.gpu,
+          failedKinds: effectFailures.kinds,
         })
       : requestedKind;
+  const ms = native ? requestedMs : resolveTransitionDuration(requestedKind, kind, requestedMs);
   const catalogueKind =
     fade !== null && !native && slides === 'designed' && isAddedTransition(kind) ? kind : undefined;
   // How its words move while it runs (Session 27): never word by word on a kirtan's slide; slides as designed
@@ -1124,14 +1161,21 @@ export function SlideLayerView({
   // only dissolve. Slides as designed only (a lower third has its own); none for a cut or a Calm dissolve.
   const move = fading ? moveNow : null;
   const partsAtMiddle = catalogueKind ? catalogueFrame(catalogueKind, 0.5, canvas) : null;
-  const reveal =
-    kind === 'line-cascade'
-      ? 'lines'
-      : kind === 'word-rise' || kind === 'refrain-hold'
-        ? 'words'
-        : move === 'lines' || move === 'words'
-          ? move
-          : undefined;
+  const reveal: Reveal | undefined = partsAtMiddle?.rework
+    ? reworkRevealMode(on?.slide.kirtan ?? off?.slide.kirtan ?? false)
+    : partsAtMiddle?.unit === 'grapheme'
+      ? 'phase2-graphemes'
+      : partsAtMiddle?.unit === 'word'
+        ? 'phase2-words'
+        : partsAtMiddle?.unit === 'line'
+          ? 'phase2-lines'
+          : kind === 'line-cascade'
+            ? 'lines'
+            : kind === 'word-rise' || kind === 'refrain-hold'
+              ? 'words'
+              : move === 'lines' || move === 'words'
+                ? move
+                : undefined;
   const drawPart = (drawn: SlideLayer, text: SlideText, units?: Reveal) => (
     <DrawnSlide
       picturesFirst={picturesFirst}
@@ -1311,7 +1355,9 @@ export function SlideLayerView({
                     inset: 0,
                     transformOrigin: '50% 50%',
                     mixBlendMode:
-                      incoming && off !== null && kind !== 'speed-line-wipe' ? 'plus-lighter' : undefined,
+                      incoming && off !== null && kind !== 'speed-line-wipe' && !isPhase2Transition(kind)
+                        ? 'plus-lighter'
+                        : undefined,
                   }}
                 >
                   {drawPart(drawn, 'ornaments')}
@@ -1333,7 +1379,9 @@ export function SlideLayerView({
                   inset: 0,
                   transformOrigin: '50% 50%',
                   mixBlendMode:
-                    incoming && off !== null && kind !== 'speed-line-wipe' ? 'plus-lighter' : undefined,
+                    incoming && off !== null && kind !== 'speed-line-wipe' && !isPhase2Transition(kind)
+                      ? 'plus-lighter'
+                      : undefined,
                 }}
               >
                 {drawPart(drawn, 'only', reveal)}
@@ -1359,6 +1407,44 @@ export function SlideLayerView({
             />
           ))}
           {partsAtMiddle?.sweep && <TransitionSweep width={canvas.width} />}
+          {partsAtMiddle?.rework && (
+            <TransitionReworkEffects
+              key={`${onKey ?? ''}:${off ? keyOf(off) : ''}:${partsAtMiddle.rework.kind}`}
+              kind={partsAtMiddle.rework.kind}
+              host={effectsRef}
+              incoming={wordsInRef}
+              outgoing={wordsOutRef}
+              size={canvas}
+              scope={surfaceScope}
+              gpu={!drawsWithoutChip() && !effectFailures.gpu}
+              reducedPreview={reduced}
+              onFailure={effectFailure}
+            />
+          )}
+          {partsAtMiddle?.gpu && catalogueKind && isPhase2Transition(catalogueKind) && (
+            <TransitionShaderEffects
+              key={`${onKey ?? ''}:${off ? keyOf(off) : ''}:${catalogueKind}`}
+              kind={catalogueKind}
+              shader={partsAtMiddle.gpu}
+              host={effectsRef}
+              incoming={wordsInRef}
+              outgoing={wordsOutRef}
+              incomingOrnaments={ornamentsInRef}
+              outgoingOrnaments={ornamentsOutRef}
+              size={canvas}
+              scope={surfaceScope}
+              gpu={!drawsWithoutChip() && !effectFailures.gpu}
+              reducedPreview={reduced}
+              onFailure={shaderFailure}
+            />
+          )}
+          {partsAtMiddle?.light && (
+            <div
+              data-transition-light=""
+              aria-hidden="true"
+              style={{ position: 'absolute', inset: 0, opacity: 0, zIndex: 0, pointerEvents: 'none' }}
+            />
+          )}
           {catalogueKind && (
             <div
               data-transition-flash=""

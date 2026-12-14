@@ -1,6 +1,12 @@
 import type { Movement } from '../../../shared/looks';
 import type { TransitionKind } from '../../../shared/model';
 import { resolveSlideMotion } from '../motion/policy';
+import {
+  isPhase2Transition,
+  PHASE2_TRANSITIONS,
+  type Phase2TransitionKind,
+} from '../../../shared/phase2-transition-registry';
+import { isAddedTransition } from '../../../shared/transition-registry';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -9,6 +15,10 @@ export interface CatalogueMotionPolicy {
   prefersReducedMotion?: boolean;
   kirtan?: boolean;
   sharedRefrain?: boolean;
+  /** The actual output page's GPU availability, never the operator's comfort setting. */
+  gpuAvailable?: boolean;
+  /** A failed CPU surface does not disable other reworks; GPU loss separately selects the Max Fade paths. */
+  failedKinds?: readonly Phase2TransitionKind[];
 }
 
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
@@ -16,6 +26,20 @@ export function resolveTransitionKind(
   requested: TransitionKind,
   policy: CatalogueMotionPolicy,
 ): TransitionKind {
+  if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
+  if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
+    const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
+    if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';
+  }
+  if (isPhase2Transition(requested)) {
+    if (policy.prefersReducedMotion) return 'dissolve';
+    const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === requested);
+    if (item && ('shader' in item || 'scene' in item) && policy.gpuAvailable === false) return 'dissolve';
+    if (policy.movement === 'calm' && item?.tier !== 'standard') return 'dissolve';
+    if (policy.kirtan && ['words-drift', 'letters-rise', 'typewriter'].includes(requested))
+      return 'lines-settle';
+    return requested;
+  }
   const resolved = resolveSlideMotion(requested, {
     mode: policy.movement,
     prefersReducedMotion: policy.prefersReducedMotion,
@@ -30,4 +54,14 @@ export function resolveTransitionKind(
     return 'line-cascade';
   if (resolved === 'refrain-hold' && !policy.sharedRefrain) return 'focus-pull';
   return resolved;
+}
+
+/** The approved fallback is the existing500ms Fade. Legacy saved durations remain untouched. */
+export function resolveTransitionDuration(
+  requested: TransitionKind,
+  resolved: TransitionKind,
+  durationMs: number,
+): number {
+  if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
+  return isPhase2Transition(requested) ? Math.min(1500, Math.max(300, durationMs)) : durationMs;
 }

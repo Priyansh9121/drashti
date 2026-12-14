@@ -4,6 +4,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TransitionKind } from '../../src/shared/model';
+import { isPhase2Transition } from '../../src/shared/phase2-transition-registry';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -99,6 +100,11 @@ const dim = (a: readonly number[], f: number) => a.map((c) => c * f);
 
 /** What each transition should show at the left quarter and the right quarter, at `p`. */
 function expected(kind: TransitionKind, p: number): { left: number[]; right: number[] } | null {
+  // The newly approved output parts keep the same strict picture-only dissolve reference.
+  if (isPhase2Transition(kind)) {
+    const e = EASE.smooth(p);
+    return { left: mix(OLD.left, NEW.left, e), right: mix(OLD.right, NEW.right, e) };
+  }
   switch (kind) {
     // Catalogue and Session 27 moves apply to words/ornaments only: these picture-only slides dissolve.
     case 'focus-pull':

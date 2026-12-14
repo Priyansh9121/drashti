@@ -14,6 +14,7 @@ import {
   type TransitionKind,
 } from '../../../shared/model';
 import { Field, NumberInput, Select } from '../ui/Field';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 
 /*
  * A deck's slide's transitions in the slide editor (Session 54, C2): more than PowerPoint, Drashti's own transition,
@@ -120,7 +121,11 @@ function OwnTransition({
                   ? CUT
                   : {
                       kind: v as TransitionKind,
-                      durationMs: t && t.kind !== 'cut' ? t.durationMs : NEW_MS,
+                      durationMs: phase2DurationOnSelection(
+                        v,
+                        t,
+                        t && t.kind !== 'cut' ? t.durationMs : NEW_MS,
+                      ),
                     };
               onChange({ transition, mode: value?.mode ?? 'instead' });
             }
