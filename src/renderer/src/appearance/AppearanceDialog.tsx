@@ -252,7 +252,9 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       >
         {c.appearance ? <AppearancePreview appearance={c.appearance} depth /> : <FollowPreview />}
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate font-bold text-fg">{c.name}</span>
+          <span className="min-w-0 flex-1 truncate font-bold text-fg" title={c.name}>
+            {c.name}
+          </span>
           <ChosenMark chosen={checked} />
         </span>
         <span className="min-h-[2lh] text-xs text-muted">{c.note}</span>
@@ -380,7 +382,9 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
                     className="h-4 w-4 shrink-0 rounded-sm border border-field"
                     style={{ background: o.accent }}
                   />
-                  <span className="min-w-0 flex-1 truncate text-sm text-fg">{o.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-fg" title={o.name}>
+                    {o.name}
+                  </span>
                   {/* The list's own trash, as every other list's (AP6): it still asks first. */}
                   <TrashButton
                     label={`Delete “${o.name}”`}

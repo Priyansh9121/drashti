@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppearanceView } from '../../../shared/appearance/appearances';
 import { BLACK, WHITE } from '../../../shared/appearance/appearances';
+import { deriveAppearance } from '../../../shared/appearance/derive';
 import { AppearanceDialog } from './AppearanceDialog';
 import type * as AppearanceStoreModule from './appearance-store';
 import type * as DialogModule from '../ui/Dialog';
@@ -56,4 +57,29 @@ describe('Appearance dialog arrangement integration', () => {
     expect([...markup.matchAll(/data-testid="appearance-motion-choice"/gu)]).toHaveLength(3);
     expect(markup).toContain('data-testid="appearance-moving"');
   });
+
+  it.each(['Morning Sabha prayer and evening reading', 'પ્રભાત પ્રાર્થના અને સાંજની સભા'])(
+    'keeps the full truncated custom name available on hover: %s',
+    (name) => {
+      const own = { id: 'own-a1b2c3d4e5f6', name, base: 'dark' as const, accent: '#5aa2ff' };
+      const appearance = deriveAppearance(own);
+      state.view = {
+        choice: own.id,
+        shown: own.id,
+        list: [BLACK, WHITE, appearance],
+        own: [own],
+        motion: 'off',
+        layout: 'saral',
+        arrangement: 'console',
+        moving: false,
+        favourites: [],
+      };
+      const markup = renderToStaticMarkup(createElement(AppearanceDialog));
+      const spans = [
+        ...markup.matchAll(/<span\b([^>]*class="[^"]*\btruncate\b[^"]*"[^>]*)>([^<]*)<\/span>/gu),
+      ].filter((match) => match[2] === name);
+      expect(spans).toHaveLength(2);
+      for (const span of spans) expect(span[1]).toContain(`title="${name}"`);
+    },
+  );
 });
