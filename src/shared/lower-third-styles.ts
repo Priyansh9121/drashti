@@ -1,3 +1,4 @@
+import { TEMPLATE_REGISTRATIONS_29, type TemplateStyleId29 } from './lower-third-template-registration-29';
 import {
   accentOf,
   type Css,
@@ -47,9 +48,9 @@ export const LOWER_THIRD_STYLES = [
   'stacked',
   'words',
 ] as const;
-export type LowerThirdStyle = (typeof LOWER_THIRD_STYLES)[number];
+export type LowerThirdStyle = (typeof LOWER_THIRD_STYLES)[number] | TemplateStyleId29;
 
-export const STYLE_NAMES: Record<LowerThirdStyle, string> = {
+const LEGACY_STYLE_NAMES: Record<(typeof LOWER_THIRD_STYLES)[number], string> = {
   box: 'Box',
   band: 'Band across',
   pill: 'Pill',
@@ -63,6 +64,12 @@ export const STYLE_NAMES: Record<LowerThirdStyle, string> = {
   stacked: 'Lines on their own',
   words: 'Words only',
 };
+
+/** The exact finite registration list supplies names; no prefix-derived style is admitted. */
+export const STYLE_NAMES = Object.fromEntries([
+  ...Object.entries(LEGACY_STYLE_NAMES),
+  ...TEMPLATE_REGISTRATIONS_29.map(({ style, name }) => [style, name]),
+]) as Record<LowerThirdStyle, string>;
 
 export interface StyleDrawing {
   style: LowerThirdStyle;
@@ -233,6 +240,7 @@ export function styleDrawing(look: LowerThirdLook, size: number): StyleDrawing {
         textShadow: `0 ${String(size * 0.04)}px ${String(size * 0.16)}px rgba(0, 0, 0, 0.85)`,
       };
   }
+  return base;
 }
 
 // ---- moving backgrounds --------------------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { isTemplateAnimation29 } from './lower-third-template-registration-29';
 import { type Choreography, choreographyOf, isChoreography } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, type DesignMotionId, isDesignMotion } from './lower-third-design-motions';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
@@ -632,7 +633,11 @@ export function animationById(id: string): LowerThirdAnimation {
 
 export const isAnimation = (id: string): boolean => BY_ID.has(id);
 export const isLowerThirdAnimation = (id: string): boolean =>
-  isAnimation(id) || isDesignMotion(id) || isChoreography(id) || reviewedLowerThird(id) !== null;
+  isAnimation(id) ||
+  isDesignMotion(id) ||
+  isChoreography(id) ||
+  reviewedLowerThird(id) !== null ||
+  isTemplateAnimation29(id);
 
 /** How long a phase takes (ms), for a lower third with so many units of its kind (lines, words or letters). */
 export function animationLength(
