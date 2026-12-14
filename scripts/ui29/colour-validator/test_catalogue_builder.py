@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ui29_builder', HERE / 'catalogue_builder.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-manifest = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json').read_text())
+manifest = subject.validator.load_manifest()
 basis = json.loads((HERE.parents[2] / 'src/shared/appearance/core-surface-basis.v1.json').read_text())
 derived = json.loads((HERE.parents[2] / 'src/shared/appearance/core-derived-roles.v2.json').read_text())
 

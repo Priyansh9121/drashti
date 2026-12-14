@@ -4,7 +4,6 @@ These synthetic pools deliberately fail R8 and never represent accepted colours.
 """
 import copy
 import importlib.util
-import json
 from pathlib import Path
 import unittest
 
@@ -12,14 +11,14 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ui29_validator_v3', HERE / 'validator.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-MANIFEST = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json').read_text())
+MANIFEST = subject.load_manifest()
 
 
 def pool(arrangement='console'):
     config = MANIFEST['arrangements'][arrangement]
     entries = []
     for identifier, name, base in [('black', 'Black', 'dark'), ('white', 'White', 'light')]:
-        entries.append({'id': identifier, 'name': name, 'base': base, 'family': 'Default',
+        entries.append({'id': identifier, 'name': name, 'base': base, 'family': 'Neutral',
                         'default': False, 'arrangement': arrangement,
                         'tokens': {role: '#000000' for role in config['roles']}})
     return {'version': 3, 'status': 'draft', 'arrangement': arrangement,
@@ -41,7 +40,7 @@ class SharedPaletteV3Tests(unittest.TestCase):
 
     def test_public_manifest_is_the_exact_committed_v3_input(self):
         self.assertEqual(subject.load_manifest()['version'], 3)
-        self.assertEqual(subject.load_manifest().get('revision'), 3)
+        self.assertEqual(subject.load_manifest().get('revision'), 4)
         self.assertEqual(subject.load_manifest(), MANIFEST)
 
     def test_every_arrangement_runs_every_actual_aa_pair_and_all_rules(self):

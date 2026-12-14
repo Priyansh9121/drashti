@@ -8,7 +8,8 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ui29_r3_validator', HERE / 'validator.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-MANIFEST = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json').read_text())
+PREVIOUS = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json').read_text())
+MANIFEST = subject.load_manifest()
 
 
 def pool(arrangement='console'):
@@ -17,9 +18,15 @@ def pool(arrangement='console'):
 
 
 class ManifestRevision3Tests(unittest.TestCase):
-    def test_the_published_revision_is_pinned_without_historical_acceptance(self):
-        self.assertEqual(subject.load_manifest().get('revision'), 3)
-        self.assertEqual(subject.load_manifest(), MANIFEST)
+    def test_revision3_pairs_and_roles_are_preserved_without_historical_pin_acceptance(self):
+        current = subject.load_manifest()
+        self.assertEqual(current['revision'], 4)
+        self.assertEqual(current['sharedPalette'], PREVIOUS['sharedPalette'])
+        for arrangement, config in PREVIOUS['arrangements'].items():
+            for field in ('roles', 'aaPairs', 'rules', 'tools', 'groups', 'framePairs', 'tintChroma'):
+                self.assertEqual(current['arrangements'][arrangement][field], config[field])
+        with self.assertRaises(ValueError):
+            subject.load_manifest(HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json')
 
     def test_reserved_membership_is_exact_and_includes_new_wallpaper_red(self):
         report = subject._run_rules(pool(), MANIFEST)
