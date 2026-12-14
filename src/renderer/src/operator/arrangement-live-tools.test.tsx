@@ -75,7 +75,7 @@ describe('Header and live tools on the actual all-eight grid', () => {
       const at = html.indexOf(`data-arrangement-tools="${where}"`);
       const host = html.lastIndexOf('data-arrangement-slot="', at);
       expect(html.slice(host, host + 50)).toContain(
-        `data-arrangement-slot="${where === 'topbar' ? 'top' : where === 'rail' ? 'rail' : 'tool'}"`,
+        `data-arrangement-slot="${where === 'topbar' ? 'top' : where === 'rail' ? 'rail' : 'live'}"`,
       );
       const pip = html.indexOf('data-testid="open-pip"');
       expect(pip).toBeGreaterThan(html.indexOf('data-arrangement-slot="top"'));
@@ -117,5 +117,15 @@ describe('Header and live tools on the actual all-eight grid', () => {
         `data-live-presentation="${id === 'studio' ? 'studio' : id === 'big-live' ? 'big' : id === 'slides-first' ? 'compact' : 'column'}"`,
       );
     },
+  );
+});
+
+it('places Daylight’s tool grid above the Live monitor, as the approved C photo shows', async () => {
+  const html = await draw('daylight');
+  expect(html.indexOf('data-arrangement-tools="grid"')).toBeLessThan(
+    html.indexOf('data-testid="arrangement-live"'),
+  );
+  expect(html.indexOf('data-testid="arrangement-live"')).toBeLessThan(
+    html.indexOf('data-testid="tool-drawer-scroll"'),
   );
 });
