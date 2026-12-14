@@ -1,4 +1,4 @@
-"""Deterministic A/C draft construction using the one shared validator, never a checker fork.
+"""Owned A/C and I-L core completion through the sole validator, never a checker fork.
 
 Approved core values come from piece 4's real adapter. The remaining roles are
 explicit construction choices. A complete map still requires full validation.
@@ -16,6 +16,7 @@ spec = importlib.util.spec_from_file_location('ui29_builder_validator', HERE / '
 validator = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validator)
 colour = validator.colour
+OWNED_ARRANGEMENTS = ('console', 'daylight', 'companion-desk', 'reading-desk', 'media-workbench', 'laptop-deck')
 
 FAMILIES = (
     ('mandir', 'Mandir', 65, ('Lamp Court', 'Temple Stone', 'Golden Prayer', 'Saffron Hall', 'Brass Canopy'), 'ddlll'),
@@ -37,8 +38,8 @@ CORE_FAMILIES = {
 
 
 def _require_arrangement(arrangement):
-    if arrangement not in ('console', 'daylight'):
-        raise ValueError('This builder owns only console and daylight; no catalogue is borrowed.')
+    if arrangement not in OWNED_ARRANGEMENTS:
+        raise ValueError('This builder owns only A/C and I-L; no peer catalogue is borrowed.')
 
 
 def _pick(pair, ground):
@@ -61,8 +62,12 @@ def complete_tokens(arrangement, supplied):
     tokens = dict(supplied)
     tokens.setdefault('--zone-bar-surface', tokens['--zone-top-surface'])
     tokens.setdefault('--zone-bar-band', tokens['--zone-top-band'])
-    for zone in ('top', 'left', 'middle', 'right', 'desk', 'bar'):
+    for zone in ('top', 'left', 'middle', 'right', 'side', 'desk', 'bar'):
         prefix = '--zone-' + zone + '-'
+        if prefix + 'surface' not in config['roles']:
+            continue
+        if prefix + 'surface' not in tokens or prefix + 'band' not in tokens:
+            raise ValueError('An owned proposal must provide every literal declared ground/band: ' + prefix)
         ground = tokens[prefix + 'surface']
         if zone == 'desk':
             tokens.setdefault(prefix + 'text', tokens['--zone-right-text'])
@@ -109,12 +114,31 @@ def complete_tokens(arrangement, supplied):
                                                tokens[edge_ground]))
     tokens.setdefault('--wallpaper-toggle-fill', tokens['--zone-right-live-label'])
     tokens.setdefault('--wallpaper-on-toggle', _glyph(tokens['--wallpaper-toggle-fill']))
+    if arrangement not in ('console', 'daylight'):
+        # First-time completion of unsupplied roles only. Actual acceptance remains
+        # the sole validator's full R2 pass; no main pair gains an escape here.
+        dividers = {pair['divider']['role'] for pair in config['zonePairs']
+                    if pair['kind'] == 'bar' and pair['divider'] is not None}
+        for role in dividers - supplied.keys():
+            needs = [pair for pair in config['zonePairs'] if pair['kind'] == 'bar'
+                     and pair['divider'] is not None and pair['divider']['role'] == role
+                     and colour.ratio(tokens[pair['left']], tokens[pair['right']]) < pair['ratioMin']
+                     and colour.dE(tokens[pair['left']], tokens[pair['right']]) < pair['deltaEMin']]
+            if not needs:
+                continue
+            # Reuse existing word colours; never rewrite a supplied canonical line.
+            candidates = dict.fromkeys((tokens['--zone-bar-text'], tokens['--zone-top-text']))
+            passing = next((value for value in candidates if all(
+                colour.ratio(value, tokens[ground]) >= pair['divider']['contrastMin']
+                for pair in needs for ground in (pair['left'], pair['right']))), None)
+            if passing is not None:
+                tokens[role] = passing
     if set(tokens) != set(config['roles']):
         raise ValueError('Constructed roles differ from the exact canonical inventory: ' + str(set(tokens) ^ set(config['roles'])))
     return dict(sorted(tokens.items()))
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(OWNED_ARRANGEMENTS))
 def _core_entries(arrangement):
     manifest = validator.load_manifest()
     entries = []

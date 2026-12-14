@@ -12,7 +12,8 @@ subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
 IDS = ('console', 'night', 'daylight', 'mirror', 'slides-first', 'studio', 'big-live', 'cue-list',
        'companion-desk', 'reading-desk', 'media-workbench', 'laptop-deck',
-       'lyrics-desk', 'video-watch', 'stage-cues', 'room-to-read')
+       'lyrics-desk', 'video-watch', 'stage-cues', 'room-to-read',
+       'cross-desk', 'inner-spine', 'broadcast-bridge', 'paired-bays')
 NEW = {'companion-desk': (145, 139, 9, 6), 'reading-desk': (138, 135, 4, 6),
        'media-workbench': (145, 139, 6, 8), 'laptop-deck': (145, 139, 7, 5),
        'lyrics-desk': (144, 141, 6, 6), 'video-watch': (145, 139, 9, 6),
@@ -23,20 +24,20 @@ class ManifestRevision6Tests(unittest.TestCase):
     def manifest(self):
         manifest = subject.load_manifest()
         self.assertEqual(tuple(manifest['arrangements']), IDS,
-                         'The actual pinned source must publish all16 approved IDs.')
+                         'The actual pinned source must publish all20 approved IDs.')
         return manifest
 
-    def test_exact_revision6_pin_preserves_all_eight_historical_numeric_contracts(self):
+    def test_current_revision7_pin_preserves_all_eight_historical_numeric_contracts(self):
         current = self.manifest()
-        self.assertEqual((current['version'], current['revision']), (3, 6))
-        self.assertEqual(subject.MANIFEST_SHA256, '1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7')
+        self.assertEqual((current['version'], current['revision']), (3, 7))
+        self.assertEqual(subject.MANIFEST_SHA256, 'fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc')
         previous = json.loads((SOURCE / 'combination-manifest.v3-r5.json').read_text())
         self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
         self.assertEqual(current['metadata']['core']['entries'], previous['metadata']['core']['entries'])
         self.assertEqual(current['metadata']['promotion'], previous['metadata']['promotion'])
         for arrangement, old in previous['arrangements'].items():
             config = current['arrangements'][arrangement]
-            self.assertEqual((config['revision'], config['roleInventoryRevision']), (6, 4))
+            self.assertEqual((config['revision'], config['roleInventoryRevision']), (7, 5))
             self.assertEqual({key: value for key, value in config.items() if key not in ('revision', 'roleInventoryRevision')},
                              {key: value for key, value in old.items() if key not in ('revision', 'roleInventoryRevision')})
         self.assertEqual(hashlib.sha256((SOURCE / 'combination-manifest.v3-r5.json').read_bytes()).hexdigest(),
