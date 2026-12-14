@@ -25,6 +25,7 @@ export interface WallpaperRowViewProps extends Omit<WallpaperRowProps, 'platform
   on: boolean;
   view: WallpapersView | null;
   keyText: string;
+  /** Its keys for a screen reader that its name (keyText) does not say already. */
   keys?: string;
 }
 
@@ -49,7 +50,8 @@ export function WallpaperRowView({
           data-testid="wallpaper-button"
           data-lit={on ? 'true' : undefined}
           className="arrangement-wallpaper-main"
-          aria-keyshortcuts={keys ?? (keyText === '' ? undefined : keyText)}
+          // Only the keys its name does not say (a25 item 36, as the bar's own clears: LayerBar.tsx otherKeys).
+          aria-keyshortcuts={keys}
           title={model.chosen ? `Wallpaper: ${model.chosen.name}` : 'Wallpaper: none chosen (black)'}
           onClick={() => run('toggleWallpaper')}
           kbd={keyText}
@@ -87,13 +89,16 @@ export function WallpaperRow(props: WallpaperRowProps) {
   useEffect(() => {
     watchWallpapers();
   }, []);
+  const keyText = shortcutText('toggleWallpaper', props.platform, keymap);
+  const all = ariaKeys('toggleWallpaper', props.platform, keymap)?.split(' ') ?? [];
+  const others = keyText === '' ? all : all.slice(1);
   return (
     <WallpaperRowView
       {...props}
       on={state?.wallpaper ?? false}
       view={view}
-      keyText={shortcutText('toggleWallpaper', props.platform, keymap)}
-      keys={ariaKeys('toggleWallpaper', props.platform, keymap)}
+      keyText={keyText}
+      keys={others.length > 0 ? others.join(' ') : undefined}
     />
   );
 }

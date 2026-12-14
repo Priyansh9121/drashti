@@ -158,6 +158,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       // In the desktop's order, left to right (LayerBar.tsx), each with the key the window answers: the window's own
       // bar (the phone's copy of it went with the phone rule). With nothing up a layer's clear is dimmed, its icon and
       // words with no key (alpha.27, the owner's review of 8 Dec); lit, its words and key, below.
+      await expect(bar.getByTestId('wallpaper-button')).toHaveCount(0);
       await expect
         .poll(() => windowClearWords(win))
         .toEqual([
@@ -168,7 +169,9 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Messages',
           // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1280 px.
           ...(await openerWords(win)),
-          'Wallpaper F12',
+          // alpha.29's arranged room: the Wallpaper sits bottom left, just above Clear all (the owner's layout ruling,
+          // design-zones/README.md), not in the bar; Help is beside Black-out in the bar's end cell.
+          '? Help',
           'Black-out B',
         ]);
       for (const layer of ['slide', 'background', 'audio', 'messages'])
@@ -212,7 +215,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Audio',
           'Messages F6',
           ...(await openerWords(win)),
-          'Wallpaper F12',
+          '? Help',
           'Black-out B',
         ]);
       await expectNoSeriousA11yIssues(
@@ -253,9 +256,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
 
       // The single-letter keys turned off in Drashti: Black-out names no key, the Wallpaper keeps F12; and back.
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSingleKeys(false));
-      await expect
-        .poll(async () => (await windowClearWords(win)).slice(-2))
-        .toEqual(['Wallpaper F12', 'Black-out']);
+      await expect.poll(async () => (await windowClearWords(win)).slice(-2)).toEqual(['? Help', 'Black-out']);
       // Nor for a screen reader, the Wallpaper keeping F12, said once, in its name (a25 item 36: no aria-keyshortcuts
       // says it again).
       await expect(win.getByTestId('blackout-button')).toHaveAccessibleName('Black-out');
@@ -265,7 +266,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSingleKeys(true));
       await expect
         .poll(async () => (await windowClearWords(win)).slice(-2))
-        .toEqual(['Wallpaper F12', 'Black-out B']);
+        .toEqual(['? Help', 'Black-out B']);
       // Black-out's B in its name, and its "." (in no name) in aria-keyshortcuts.
       await expect(win.getByTestId('blackout-button')).toHaveAccessibleName('Black-out B');
       await expect(win.getByTestId('blackout-button')).toHaveAttribute('aria-keyshortcuts', '.');
