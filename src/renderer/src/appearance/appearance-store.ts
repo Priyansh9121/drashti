@@ -1,4 +1,10 @@
 import { create } from 'zustand';
+import {
+  arrangementOrDefault,
+  type ArrangementId,
+  type ArrangementSelection,
+} from '../../../shared/appearance/arrangements';
+import { arrangementChoiceCommand } from '../../../shared/appearance/combination-selection';
 import type {
   AppearanceView,
   InterfaceMotion,
@@ -21,11 +27,30 @@ interface AppearanceWindow {
 
 export const useAppearance = create<AppearanceWindow>(() => ({ open: false, view: null, problem: null }));
 
+export function chooseArrangement(arrangement: ArrangementId): Promise<void> {
+  return chooseAppearance(arrangementChoiceCommand(arrangement));
+}
+
+/** Derived from the one Main snapshot; no second saved arrangement or colour state in React. */
+export function useArrangementSelection(): ArrangementSelection {
+  const arrangement = useAppearance((state) =>
+    arrangementOrDefault(
+      state.view?.arrangement ??
+        (typeof document === 'undefined' ? undefined : document.documentElement.dataset['arrangement']),
+    ),
+  );
+  return { arrangement, chooseArrangement };
+}
+
+let refreshTicket = 0;
 async function refresh(): Promise<void> {
+  const ticket = ++refreshTicket;
   try {
     const view = await window.drashti.appearance.view();
+    if (ticket !== refreshTicket) return;
     useAppearance.setState({ view });
   } catch {
+    if (ticket !== refreshTicket) return;
     useAppearance.setState({
       problem: 'Drashti couldn’t read the appearances. Close this and open it again.',
     });
@@ -99,6 +124,7 @@ export function connectAppearance(): void {
   connected = true;
   window.drashti.appearance.onOpen(openAppearance);
   window.drashti.appearance.onChanged(() => {
-    if (useAppearance.getState().open) void refresh();
+    void refresh();
   });
+  void refresh();
 }

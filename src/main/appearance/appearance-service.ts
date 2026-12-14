@@ -29,6 +29,7 @@ import { appearanceVars } from '../../shared/appearance/vars';
 import { luminance, over } from '../../shared/contrast';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
+import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
 import { sendToPage } from '../windows/send';
 import {
   FAVOURITES_MAX,
@@ -334,13 +335,15 @@ export class AppearanceService {
 
   constructor(private readonly deps: AppearanceDeps) {
     this.settings = readAppearance(deps.userData, deps.say);
+    if (this.settings.choice !== FOLLOW && !this.list().some((entry) => entry.id === this.settings.choice))
+      this.settings = { ...this.settings, choice: FOLLOW, colourState: this.withChoice(FOLLOW) };
     if (deps.newInstall === true && this.settings.motion !== NEW_INSTALL_MOTION) {
       this.settings = { ...this.settings, motion: NEW_INSTALL_MOTION };
       this.keep();
       deps.say(`Appearance: a new install, so interface motion ${NEW_INSTALL_MOTION}`);
     }
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
-      this.settings = { ...this.settings, choice: deps.startIn };
+      this.settings = { ...this.settings, choice: deps.startIn, colourState: this.withChoice(deps.startIn) };
     const layoutIn = LAYOUTS.find((layout) => layout === deps.layoutIn);
     if (layoutIn) this.settings = { ...this.settings, layout: layoutIn };
   }
@@ -391,7 +394,12 @@ export class AppearanceService {
       accent: fields.accent,
       ...(fields.second === undefined ? {} : { second: fields.second }),
     };
-    this.settings = { ...this.settings, own: [...this.settings.own, own], choice: own.id };
+    this.settings = {
+      ...this.settings,
+      own: [...this.settings.own, own],
+      choice: own.id,
+      colourState: this.withChoice(own.id),
+    };
     this.keep();
     this.setNative();
     this.tell();
@@ -410,6 +418,7 @@ export class AppearanceService {
       ...this.settings,
       own: this.settings.own.filter((o) => o.id !== id),
       choice: inUse ? FOLLOW : this.settings.choice,
+      colourState: inUse ? this.withChoice(FOLLOW) : this.settings.colourState,
     };
     this.keep();
     this.setNative();
@@ -446,6 +455,7 @@ export class AppearanceService {
       moving: this.settings.moving,
       look: shown.moving?.kinds ?? [],
       layout: this.settings.layout,
+      arrangement: this.settings.arrangement,
       slow: isSlow(this.deps.cores ?? availableParallelism()),
       chip: this.deps.chip?.() ?? 'unknown',
       // The operator's column structure is shared; every appearance retains its own native palette.
@@ -470,6 +480,7 @@ export class AppearanceService {
       own: this.settings.own,
       motion: this.settings.motion,
       layout: this.settings.layout,
+      arrangement: this.settings.arrangement,
       moving: this.settings.moving,
       // Only the ones there are: one's own deleted, or a built-in one taken out, is simply not starred.
       favourites: this.settings.favourites.filter((id) => this.list().some((a) => a.id === id)),
@@ -524,8 +535,28 @@ export class AppearanceService {
 
   /** Choose FOLLOW or an appearance by its id; false for one there is not. */
   choose(choice: string): boolean {
+    const arrangement = parseArrangementChoiceCommand(choice);
+    if (arrangement !== null) {
+      const saved = this.settings.colourState.selections[arrangement] ?? { mode: 'system' as const };
+      const valid = saved.mode === 'chosen' && this.list().some((entry) => entry.id === saved.id);
+      const target = valid ? saved : { mode: 'system' as const };
+      this.settings = {
+        ...this.settings,
+        arrangement,
+        choice: target.mode === 'chosen' ? target.id : FOLLOW,
+        colourState: {
+          version: 1,
+          selections: { ...this.settings.colourState.selections, [arrangement]: target },
+        },
+      };
+      this.keep();
+      this.setNative();
+      this.tell();
+      this.deps.say(`Appearance: arrangement ${arrangement}`);
+      return true;
+    }
     if (choice !== FOLLOW && !this.list().some((a) => a.id === choice)) return false;
-    this.settings = { ...this.settings, choice };
+    this.settings = { ...this.settings, choice, colourState: this.withChoice(choice) };
     this.keep();
     this.setNative();
     this.tell();
@@ -589,6 +620,16 @@ export class AppearanceService {
     } catch (error) {
       this.deps.say(`Appearance: the choice could not be kept for the next start (${String(error)})`);
     }
+  }
+
+  private withChoice(choice: string): AppearanceSettings['colourState'] {
+    return {
+      version: 1,
+      selections: {
+        ...this.settings.colourState.selections,
+        [this.settings.arrangement]: choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: choice },
+      },
+    };
   }
 
   /** Menus, dialogs, title bars and scroll bars: the computer's own setting, or the appearance's base. */

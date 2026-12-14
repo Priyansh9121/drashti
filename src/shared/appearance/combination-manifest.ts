@@ -23,7 +23,9 @@ import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-gener
 /** All eight window grids; unrelated to the preserved type/density Layout setting. */
 export const DRAFT_ARRANGEMENTS = ARRANGEMENT_IDS;
 export type DraftArrangement = ArrangementId;
-export const COMBINATION_MANIFEST_REVISION = 2;
+export const COMBINATION_MANIFEST_REVISION = 5;
+export const ROLE_INVENTORY_REVISION = 3;
+export const CORE_DISPLAY_GROUP = 'Default';
 
 /** Ordinary reference names only; these are no longer arrangement defaults. */
 export const REFERENCE_COMBINATIONS = {
@@ -34,16 +36,16 @@ export const REFERENCE_COMBINATIONS = {
 
 export const SYSTEM_DEFAULT_IDS = { dark: 'black', light: 'white' } as const;
 export const CORE_COMBINATIONS = [
-  { id: 'black', name: 'Black' },
-  { id: 'white', name: 'White' },
-  { id: 'graphite', name: 'Graphite' },
-  { id: 'slate', name: 'Slate' },
-  { id: 'ash', name: 'Ash' },
-  { id: 'saffron', name: 'Saffron' },
-  { id: 'teal', name: 'Teal' },
-  { id: 'indigo', name: 'Indigo' },
-  { id: 'plum', name: 'Plum' },
-  { id: 'rich-gold', name: 'Rich gold' },
+  { id: 'black', name: 'Black', base: 'dark' },
+  { id: 'white', name: 'White', base: 'light' },
+  { id: 'graphite', name: 'Graphite', base: 'dark' },
+  { id: 'slate', name: 'Slate', base: 'dark' },
+  { id: 'ash', name: 'Ash', base: 'light' },
+  { id: 'saffron', name: 'Saffron', base: 'light' },
+  { id: 'teal', name: 'Teal', base: 'dark' },
+  { id: 'indigo', name: 'Indigo', base: 'light' },
+  { id: 'plum', name: 'Plum', base: 'dark' },
+  { id: 'rich-gold', name: 'Rich gold', base: 'dark' },
 ] as const;
 
 export const COMBINATION_ZONES = ['top', 'left', 'middle', 'right', 'desk', 'bar'] as const;
@@ -194,7 +196,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     aa(`clear-${clear}`, clearTokenName(clear), zoneRole('bar', 'surface'), 3);
   aa(
     'wallpaper-edge',
-    clearTokenName('background'),
+    WALLPAPER_COLOUR_TOKENS.edge,
     zoneRole(arrangement === 'mirror' ? 'right' : 'left', 'surface'),
     3,
   );
@@ -209,8 +211,18 @@ export function combinationManifest(arrangement: DraftArrangement) {
   const wallpaperColumn = arrangement === 'mirror' ? 'right' : 'left';
   aa('wallpaper-chosen-frame', WALLPAPER_COLOUR_TOKENS.chosenEdge, zoneRole(wallpaperColumn, 'surface'), 3);
   aa('wallpaper-chosen-words', WALLPAPER_COLOUR_TOKENS.onChosen, WALLPAPER_COLOUR_TOKENS.chosenEdge, 4.5);
-  aa('wallpaper-on-toggle', zoneRole('right', 'live-label'), zoneRole(wallpaperColumn, 'surface'), 3);
-  aa('wallpaper-on-toggle-words', zoneRole('right', 'on-live-label'), zoneRole('right', 'live-label'), 4.5);
+  aa('wallpaper-on-toggle', WALLPAPER_COLOUR_TOKENS.toggleFill, zoneRole(wallpaperColumn, 'surface'), 3);
+  aa('wallpaper-on-toggle-words', WALLPAPER_COLOUR_TOKENS.onToggle, WALLPAPER_COLOUR_TOKENS.toggleFill, 4.5);
+  aa('wallpaper-picker-count', zoneRole(wallpaperColumn, 'muted'), zoneRole(wallpaperColumn, 'band'), 4.5);
+  if (arrangement === 'mirror')
+    aa('wallpaper-picker-open-words', zoneRole('right', 'text'), zoneRole('right', 'band'), 4.5);
+  for (const use of ['name', 'hint', 'f12'])
+    aa(
+      `wallpaper-${use}`,
+      zoneRole(wallpaperColumn, use === 'name' ? 'text' : 'muted'),
+      zoneRole(wallpaperColumn, 'surface'),
+      4.5,
+    );
 
   if (arrangement === 'studio') {
     aa('preview-next-edge', zoneRole('right', 'next-edge'), zoneRole('right', 'surface'), 3);
@@ -280,7 +292,12 @@ export function combinationManifest(arrangement: DraftArrangement) {
 
   const hueContexts = ['chrome', 'list', 'live', 'desk'] as const;
   const reserved = {
-    red: [zoneRole('right', 'live-label'), zoneRole('right', 'live-edge'), FRAME_ON_CARD_TOKENS.live],
+    red: [
+      zoneRole('right', 'live-label'),
+      zoneRole('right', 'live-edge'),
+      FRAME_ON_CARD_TOKENS.live,
+      WALLPAPER_COLOUR_TOKENS.toggleFill,
+    ],
     saffron: [
       zoneRole('right', 'next-text'),
       FRAME_ON_CARD_TOKENS.next,
@@ -291,6 +308,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
   return {
     version: 3,
     revision: COMBINATION_MANIFEST_REVISION,
+    roleInventoryRevision: ROLE_INVENTORY_REVISION,
     arrangement,
     roles,
     aaPairs,
@@ -342,6 +360,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
         desk: [zoneRole('desk', 'surface')],
       },
       order: TOOL_IDENTITY_ORDER,
+      reservedIdentities: Object.keys(hueCentres),
       contexts: Object.fromEntries(
         hueContexts.map((context) => [
           context,
@@ -378,6 +397,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
         ),
       ]),
     ),
+    groupPairwiseSlugs: Object.values(GROUP_COLOUR_SLUGS).filter((slug) => slug !== 'blank'),
     framePairs: [
       {
         id: 'card-live-next',
@@ -433,7 +453,7 @@ export function serializeCombinationManifests(): string {
       version: 3,
       revision: COMBINATION_MANIFEST_REVISION,
       source: {
-        spec: 'BUILD-SPEC v2 sections 3, 4, 8 plus 14 Dec all-eight/core/system-pair rulings',
+        spec: 'BUILD-SPEC v2 sections 3, 4, 8 plus 14 Dec all-eight/core/paired-default/system-policy rulings',
         sha256: '6d60f618b61acbf44642568c78746a82dd9a0b87a37cf10141be3e6e7bd25f4e',
         wallpaper: {
           section: 'BUILD-SPEC 1b',
@@ -441,6 +461,18 @@ export function serializeCombinationManifests(): string {
           approval: '14 Dec: Approve as shown',
         },
         stripeRuling: '14 Dec: distinct Library/Playlist roles; all six Night stripes use exact 8.8 values',
+        wallpaperGroundRuling:
+          '14 Dec 12:09: actual picker grounds; Mirror text/band, own-column muted/band; names/hint/F12 on surface, all words 4.5:1',
+        derivedRoleRuling:
+          '14 Dec final: smallest passing derived selected/muted/edge and reserved-red fill corrections; shared palette unchanged',
+        daylightTintRuling:
+          '14 Dec answer to 12:20: minimal C-only failing core zone-surface tints; other seven arrangements grounds and all bands, identity and tool palette byte-exact',
+        displayGroupRuling: '14 Dec: Default is a display group, never a family or an R8 waiver',
+        wallpaperBindingCorrections: {
+          '--clear-background-edge': WALLPAPER_COLOUR_TOKENS.edge,
+          '--zone-right-live-label': WALLPAPER_COLOUR_TOKENS.toggleFill,
+          '--zone-right-on-live-label': WALLPAPER_COLOUR_TOKENS.onToggle,
+        },
         rulesReference: {
           file: 'rules.py',
           sha256: '9f208371d821030358151314a70ef93ce5a00f119ecab7b20485d58f29d98d7f',
@@ -449,7 +481,7 @@ export function serializeCombinationManifests(): string {
       metadata: {
         status: 'draft',
         catalogueVersion: 3,
-        roleInventoryRevision: COMBINATION_MANIFEST_REVISION,
+        roleInventoryRevision: ROLE_INVENTORY_REVISION,
         idPattern: COMBINATION_ID_PATTERN,
         idMaxLength: 80,
         opaqueHexPattern: OPAQUE_HEX_PATTERN,
@@ -459,13 +491,15 @@ export function serializeCombinationManifests(): string {
         systemDefaultIds: SYSTEM_DEFAULT_IDS,
         ordinaryReferenceCombinations: REFERENCE_COMBINATIONS,
         core: {
-          group: 'Default',
+          group: CORE_DISPLAY_GROUP,
           entries: CORE_COMBINATIONS,
           firstInOrder: true,
-          valuesStatus: 'pending-BUILD-SPEC-8.8',
+          valuesStatus: 'published-8.8-plus-authorized-derived-r3-unpromoted',
+          derivedRevision: 3,
           richGoldBase: 'dark',
         },
         familyCountCaseInsensitive: true,
+        familyReservedDisplayGroups: [CORE_DISPLAY_GROUP],
         promotion: {
           numericAndSpreadAnalysisBeforePromotion: true,
           strictParseAfterPromotion: true,

@@ -1,0 +1,5015 @@
+{
+  "version": 3,
+  "status": "unpromoted-derived-role-fixes",
+  "source": {
+    "basisVersion": 1,
+    "approval": "14 Dec derived-role ruling plus explicit C-only failing surface tint approval in answer to 12:20 question; no floor waiver",
+    "distance": "minimum sum of squared integer-sRGB surface changes per C core, then lexical role-ordered hex tie-break; derived red repairs nearest prior fill",
+    "previousDerivedVersion": 2,
+    "mathSha256": "3cf6d521db83a9af087e4f17c6de98e04b882670beefa74c1a77e02cfe701666",
+    "scope": "Only failing Daylight left/middle/right surfaces and failing derived red fills; all other approved grounds, bands and shared palette byte-exact"
+  },
+  "overrides": {
+    "console": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#d82b31",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d72b31",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      }
+    },
+    "night": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#eb3532",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#eb3532",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#f53d35",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#ee3a33",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d62b31",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      }
+    },
+    "daylight": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316",
+        "--zone-left-surface": "#353035",
+        "--zone-middle-surface": "#545852",
+        "--zone-right-surface": "#000900"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff",
+        "--zone-left-surface": "#f8fef7",
+        "--zone-middle-surface": "#c4c0c7",
+        "--zone-right-surface": "#000900"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316",
+        "--zone-left-surface": "#303530",
+        "--zone-middle-surface": "#d0d7d1",
+        "--zone-right-surface": "#000900"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff",
+        "--zone-left-surface": "#00010b"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#d82b31",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff",
+        "--zone-left-surface": "#c6ccc5",
+        "--zone-middle-surface": "#fff8ff",
+        "--zone-right-surface": "#242a26"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff",
+        "--zone-left-surface": "#f9fff8"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316",
+        "--zone-middle-surface": "#50544e",
+        "--zone-right-surface": "#161e1c"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff",
+        "--zone-left-surface": "#fef8ff",
+        "--zone-right-surface": "#070710"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d72b31",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316",
+        "--zone-right-surface": "#16140d"
+      }
+    },
+    "mirror": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#eb3532",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#da2d33",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#eb3532",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#f53d35",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#f53d35",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#ee3a33",
+        "--zone-right-on-live-label": "#121316",
+        "--wallpaper-toggle-fill": "#ee3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d62b31",
+        "--wallpaper-toggle-fill": "#d62b31",
+        "--wallpaper-on-toggle": "#ffffff"
+      }
+    },
+    "slides-first": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#d82b31",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d72b31",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      }
+    },
+    "studio": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#d82b31",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d72b31",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      }
+    },
+    "big-live": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#d82b31",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d72b31",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      }
+    },
+    "cue-list": {
+      "black": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "white": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "graphite": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "slate": {
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#da2d33",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "ash": {
+        "--zone-left-selected": "#a1cbcc",
+        "--wallpaper-edge": "#1a682a",
+        "--zone-right-live-label": "#d82b31",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "teal": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#ef3a33",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#1a682a",
+        "--wallpaper-toggle-fill": "#d42a31",
+        "--wallpaper-on-toggle": "#ffffff"
+      },
+      "plum": {
+        "--zone-left-muted": "#c4cbd1",
+        "--wallpaper-edge": "#87b88d",
+        "--zone-right-live-label": "#d72b31",
+        "--wallpaper-toggle-fill": "#fe453b",
+        "--wallpaper-on-toggle": "#121316"
+      },
+      "rich-gold": {
+        "--wallpaper-edge": "#87b88d",
+        "--wallpaper-toggle-fill": "#eb3532",
+        "--wallpaper-on-toggle": "#121316"
+      }
+    }
+  },
+  "changes": [
+    {
+      "arrangement": "console",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d82b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#272928",
+          "before": 2.9112312404241365,
+          "after": 3.005187657178247
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d72b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#2e2628",
+          "before": 2.931732759947881,
+          "after": 3.0050234388770938
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "console",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "black",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#313332",
+          "before": 2.529991023001187,
+          "after": 3.0831341923881537
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "black",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333432",
+          "before": 2.4880250518142275,
+          "after": 3.031993014610453
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "ash",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#f43e33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#114143",
+          "before": 2.2433854871625973,
+          "after": 3.0002500215362895
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#f43e33",
+          "before": 3.7611003704706105,
+          "after": 4.939141263476258
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#ed3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#463138",
+          "before": 2.3763840027590475,
+          "after": 3.0001689361516317
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ed3b31",
+          "before": 3.9841838891228227,
+          "after": 4.662587509221907
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "rich-gold",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d62b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#322600",
+          "before": 2.954945528809242,
+          "after": 3.0074512447012585
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "night",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d82b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#272928",
+          "before": 2.9112312404241365,
+          "after": 3.005187657178247
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d72b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#2e2628",
+          "before": 2.931732759947881,
+          "after": 3.0050234388770938
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "daylight",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#313332",
+          "before": 5.618163716381897,
+          "after": 5.618163716381897
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "black",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#313332",
+          "before": 2.529991023001187,
+          "after": 3.0831341923881537
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "black",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#313332",
+          "before": 2.529991023001187,
+          "after": 3.0831341923881537
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#080607",
+          "before": 2.9414623988070407,
+          "after": 8.919195360153662
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000000",
+          "before": 9.270992725133098,
+          "after": 9.270992725133098
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 6.316664892592405,
+          "after": 6.316664892592405
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "slate",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333432",
+          "before": 5.524972991789673,
+          "after": 5.524972991789673
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333432",
+          "before": 2.4880250518142275,
+          "after": 3.031993014610453
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "ash",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "ash",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333432",
+          "before": 2.4880250518142275,
+          "after": 3.031993014610453
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "ash",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#210500",
+          "before": 8.53388008560131,
+          "after": 8.53388008560131
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#114143",
+          "before": 4.981720026375254,
+          "after": 4.981720026375254
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#f43e33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#114143",
+          "before": 2.2433854871625973,
+          "after": 3.0002500215362895
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#f43e33",
+          "before": 3.7611003704706105,
+          "after": 4.939141263476258
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#f43e33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#114143",
+          "before": 2.2433854871625973,
+          "after": 3.0002500215362895
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#f43e33",
+          "before": 3.7611003704706105,
+          "after": 4.939141263476258
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#07090c",
+          "before": 8.800868766904408,
+          "after": 8.800868766904408
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#463138",
+          "before": 5.277059981285553,
+          "after": 5.277059981285553
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#ed3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#463138",
+          "before": 2.3763840027590475,
+          "after": 3.0001689361516317
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--zone-right-on-live-label",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ed3b31",
+          "before": 3.9841838891228227,
+          "after": 4.662587509221907
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ed3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#463138",
+          "before": 2.3763840027590475,
+          "after": 3.0001689361516317
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ed3b31",
+          "before": 3.9841838891228227,
+          "after": 4.662587509221907
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#322600",
+          "before": 6.561828719118429,
+          "after": 6.561828719118429
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "rich-gold",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d62b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#322600",
+          "before": 2.954945528809242,
+          "after": 3.0074512447012585
+        }
+      ]
+    },
+    {
+      "arrangement": "mirror",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#d62b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#322600",
+          "before": 2.954945528809242,
+          "after": 3.0074512447012585
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d82b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#272928",
+          "before": 2.9112312404241365,
+          "after": 3.005187657178247
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d72b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#2e2628",
+          "before": 2.931732759947881,
+          "after": 3.0050234388770938
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "slides-first",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d82b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#272928",
+          "before": 2.9112312404241365,
+          "after": 3.005187657178247
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d72b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#2e2628",
+          "before": 2.931732759947881,
+          "after": 3.0050234388770938
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "studio",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d82b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#272928",
+          "before": 2.9112312404241365,
+          "after": 3.005187657178247
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d72b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#2e2628",
+          "before": 2.931732759947881,
+          "after": 3.0050234388770938
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "big-live",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "black",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 5.577894691049586,
+          "after": 5.577894691049586
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "black",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#333333",
+          "before": 2.5118569354702944,
+          "after": 3.0610353687931466
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "black",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "white",
+      "role": "--wallpaper-edge",
+      "old": "#1a682a",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#f8fbf9",
+          "before": 6.593031943310679,
+          "after": 6.593031943310679
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "graphite",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 5.601096275634647,
+          "after": 5.601096275634647
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "graphite",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#323332",
+          "before": 2.522305153728592,
+          "after": 3.07376792739467
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "graphite",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "slate",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#000309",
+          "before": 9.116293001605579,
+          "after": 9.116293001605579
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "slate",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#da2d33",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#002f3a",
+          "before": 2.8445425018438923,
+          "after": 3.00077108707484
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "ash",
+      "role": "--zone-left-selected",
+      "old": "#9db6cb",
+      "new": "#a1cbcc",
+      "floor": 3,
+      "reason": "minimum RGB-byte change satisfying every existing tool/list, selected edge and selected word floor",
+      "grounds": [
+        {
+          "hex": "#715693",
+          "before": 2.890995412354623,
+          "after": 3.4533095504451885
+        },
+        {
+          "hex": "#05433c",
+          "before": 5.327724015526474,
+          "after": 6.363994957006505
+        },
+        {
+          "hex": "#005485",
+          "before": 3.8311645598905,
+          "after": 4.576346647752523
+        },
+        {
+          "hex": "#8e3f5f",
+          "before": 3.300008349833615,
+          "after": 3.941877701475719
+        },
+        {
+          "hex": "#434523",
+          "before": 4.723899073759534,
+          "after": 5.642722820326613
+        },
+        {
+          "hex": "#187686",
+          "before": 2.512835672237553,
+          "after": 3.001595709406426
+        },
+        {
+          "hex": "#1a682a",
+          "before": 3.2664655120557753,
+          "after": 3.901810601558426
+        },
+        {
+          "hex": "#2e3352",
+          "before": 5.83519440749465,
+          "after": 6.970171066336457
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        },
+        {
+          "hex": "#66696c",
+          "before": 2.6267285275156755,
+          "after": 3.137641336866995
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "ash",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#c7c9c8",
+          "before": 1.3609229339783708,
+          "after": 4.1266335830740175
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "ash",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d82b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#272928",
+          "before": 2.9112312404241365,
+          "after": 3.005187657178247
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "saffron",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fbfbfa",
+          "before": 2.187591355027247,
+          "after": 6.63328372702793
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "teal",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 5.242460809943731,
+          "after": 5.242460809943731
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#ee3b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#0f3e39",
+          "before": 2.3608031835951553,
+          "after": 3.0000202823407216
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "teal",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#ee3b31",
+          "before": 3.9582576167837997,
+          "after": 4.693127086296437
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "indigo",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#1a682a",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#fcfcfc",
+          "before": 2.2078440157199446,
+          "after": 6.694694485620097
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "plum",
+      "role": "--zone-left-muted",
+      "old": "#c4c9d1",
+      "new": "#c4cbd1",
+      "floor": 4.5,
+      "reason": "minimum RGB-byte change; selected, normal and Wallpaper header word grounds",
+      "grounds": [
+        {
+          "hex": "#5b4d85",
+          "before": 4.436620073567008,
+          "after": 4.502599684332237
+        },
+        {
+          "hex": "#453a64",
+          "before": 6.180579556979668,
+          "after": 6.272494624465983
+        },
+        {
+          "hex": "#2a2048",
+          "before": 9.02491092385273,
+          "after": 9.159125731538058
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "plum",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 4.539521319955408,
+          "after": 4.539521319955408
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#d42a31",
+      "new": "#d72b31",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#2e2628",
+          "before": 2.931732759947881,
+          "after": 3.0050234388770938
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#fd4734",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#453a64",
+          "before": 2.044253027856938,
+          "after": 3.0002735541611587
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "plum",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#fd4734",
+          "before": 3.4272221865586343,
+          "after": 5.420309809128687
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "rich-gold",
+      "role": "--wallpaper-edge",
+      "old": "#87b88d",
+      "new": "#87b88d",
+      "floor": 3,
+      "reason": "separate actual Wallpaper ground; same canonical green shades, clear/tool palette unchanged",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 5.765557016016136,
+          "after": 5.765557016016136
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "rich-gold",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#d42a31",
+      "new": "#eb3532",
+      "floor": 3,
+      "reason": "minimum RGB-byte change to the derived fill on its own drawing surface",
+      "grounds": [
+        {
+          "hex": "#452b13",
+          "before": 2.5963656862809,
+          "after": 3.1640206429745192
+        }
+      ]
+    },
+    {
+      "arrangement": "cue-list",
+      "id": "rich-gold",
+      "role": "--wallpaper-on-toggle",
+      "old": "#ffffff",
+      "new": "#121316",
+      "floor": 4.5,
+      "reason": "existing canonical glyph colour on its own corrected fill",
+      "grounds": [
+        {
+          "hex": "#eb3532",
+          "before": 4.127575418849005,
+          "after": 4.500609716550597
+        }
+      ]
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "black",
+      "role": "--zone-left-surface",
+      "old": "#333333",
+      "new": "#353035",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 5.763786785984793e-6,
+      "chromaAfter": 4.116630629369581,
+      "jointCoreSquaredRgbDistance": 112,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "black",
+      "role": "--zone-middle-surface",
+      "old": "#555655",
+      "new": "#545852",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.7557526827175203,
+      "chromaAfter": 4.098115704868649,
+      "jointCoreSquaredRgbDistance": 112,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "black",
+      "role": "--zone-right-surface",
+      "old": "#000000",
+      "new": "#000900",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.0,
+      "chromaAfter": 4.431288682207308,
+      "jointCoreSquaredRgbDistance": 112,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "white",
+      "role": "--zone-left-surface",
+      "old": "#f8fbf9",
+      "new": "#f8fef7",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 1.4728912072997014,
+      "chromaAfter": 4.1577586749307525,
+      "jointCoreSquaredRgbDistance": 119,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "white",
+      "role": "--zone-middle-surface",
+      "old": "#c4c4c4",
+      "new": "#c4c0c7",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 1.4725173219552414e-5,
+      "chromaAfter": 4.0358387430074645,
+      "jointCoreSquaredRgbDistance": 119,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "white",
+      "role": "--zone-right-surface",
+      "old": "#000000",
+      "new": "#000900",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.0,
+      "chromaAfter": 4.431288682207308,
+      "jointCoreSquaredRgbDistance": 119,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "graphite",
+      "role": "--zone-left-surface",
+      "old": "#323332",
+      "new": "#303530",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.8241486457541166,
+      "chromaAfter": 4.116118651910286,
+      "jointCoreSquaredRgbDistance": 117,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "graphite",
+      "role": "--zone-middle-surface",
+      "old": "#d2d3d3",
+      "new": "#d0d7d1",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.36117371336656534,
+      "chromaAfter": 4.06705332622364,
+      "jointCoreSquaredRgbDistance": 117,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "graphite",
+      "role": "--zone-right-surface",
+      "old": "#000000",
+      "new": "#000900",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.0,
+      "chromaAfter": 4.431288682207308,
+      "jointCoreSquaredRgbDistance": 117,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "slate",
+      "role": "--zone-left-surface",
+      "old": "#000309",
+      "new": "#00010b",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 2.5476427154724943,
+      "chromaAfter": 4.048022362790165,
+      "jointCoreSquaredRgbDistance": 8,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "ash",
+      "role": "--zone-left-surface",
+      "old": "#c7c9c8",
+      "new": "#c6ccc5",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.9081625676527465,
+      "chromaAfter": 4.335034260159174,
+      "jointCoreSquaredRgbDistance": 82,
+      "jointCandidatesExamined": 5
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "ash",
+      "role": "--zone-middle-surface",
+      "old": "#ffffff",
+      "new": "#fff8ff",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 1.795054880958058e-5,
+      "chromaAfter": 4.347139144245506,
+      "jointCoreSquaredRgbDistance": 82,
+      "jointCandidatesExamined": 5
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "ash",
+      "role": "--zone-right-surface",
+      "old": "#272928",
+      "new": "#242a26",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 1.1937372287893693,
+      "chromaAfter": 4.040852412509347,
+      "jointCoreSquaredRgbDistance": 82,
+      "jointCandidatesExamined": 5
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "saffron",
+      "role": "--zone-left-surface",
+      "old": "#fbfbfa",
+      "new": "#f9fff8",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 0.5087891350547689,
+      "chromaAfter": 4.154631825848046,
+      "jointCoreSquaredRgbDistance": 24,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "teal",
+      "role": "--zone-middle-surface",
+      "old": "#515151",
+      "new": "#50544e",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 7.8075346631405e-6,
+      "chromaAfter": 4.131488341324713,
+      "jointCoreSquaredRgbDistance": 28,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "teal",
+      "role": "--zone-right-surface",
+      "old": "#181c1d",
+      "new": "#161e1c",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 2.071708418155125,
+      "chromaAfter": 4.196935777026766,
+      "jointCoreSquaredRgbDistance": 28,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "indigo",
+      "role": "--zone-left-surface",
+      "old": "#fcfcfc",
+      "new": "#fef8ff",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 1.7790230732481133e-5,
+      "chromaAfter": 4.157949811975993,
+      "jointCoreSquaredRgbDistance": 49,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "indigo",
+      "role": "--zone-right-surface",
+      "old": "#07090c",
+      "new": "#070710",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 1.3652510022126345,
+      "chromaAfter": 4.060575465115777,
+      "jointCoreSquaredRgbDistance": 49,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "rich-gold",
+      "role": "--zone-right-surface",
+      "old": "#15110f",
+      "new": "#16140d",
+      "floor": 4,
+      "reason": "explicitly approved C-only minimum tint satisfying affected actual AA, bands, touching surfaces and unchanged tool-shade selection",
+      "chromaBefore": 2.0377186024918696,
+      "chromaAfter": 4.044091245849618,
+      "jointCoreSquaredRgbDistance": 14,
+      "jointCandidatesExamined": 1
+    },
+    {
+      "revision": 3,
+      "arrangement": "console",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "console",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    },
+    {
+      "revision": 3,
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--zone-right-live-label",
+      "old": "#f43e33",
+      "new": "#f53d35",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.74358275180292,
+      "hueAfter": 34.982025991058364,
+      "ground": "#114143",
+      "contrastBefore": 3.0002500215362895,
+      "contrastAfter": 3.0098839646595508,
+      "wordContrastAfter": 4.955001077047967,
+      "minimumReservedToolDeltaE": 29.105774248228688
+    },
+    {
+      "revision": 3,
+      "arrangement": "night",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#ed3b31",
+      "new": "#ee3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.63510626645203,
+      "hueAfter": 34.85823884527392,
+      "ground": "#463138",
+      "contrastBefore": 3.0001689361516317,
+      "contrastAfter": 3.010194400912092,
+      "wordContrastAfter": 4.678168167431849,
+      "minimumReservedToolDeltaE": 29.864368847957394
+    },
+    {
+      "revision": 3,
+      "arrangement": "night",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "daylight",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    },
+    {
+      "revision": 3,
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--zone-right-live-label",
+      "old": "#f43e33",
+      "new": "#f53d35",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.74358275180292,
+      "hueAfter": 34.982025991058364,
+      "ground": "#114143",
+      "contrastBefore": 3.0002500215362895,
+      "contrastAfter": 3.0098839646595508,
+      "wordContrastAfter": 4.955001077047967,
+      "minimumReservedToolDeltaE": 29.105774248228688
+    },
+    {
+      "revision": 3,
+      "arrangement": "mirror",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#f43e33",
+      "new": "#f53d35",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.74358275180292,
+      "hueAfter": 34.982025991058364,
+      "ground": "#114143",
+      "contrastBefore": 3.0002500215362895,
+      "contrastAfter": 3.0098839646595508,
+      "wordContrastAfter": 4.955001077047967,
+      "minimumReservedToolDeltaE": 29.105774248228688
+    },
+    {
+      "revision": 3,
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--zone-right-live-label",
+      "old": "#ed3b31",
+      "new": "#ee3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.63510626645203,
+      "hueAfter": 34.85823884527392,
+      "ground": "#463138",
+      "contrastBefore": 3.0001689361516317,
+      "contrastAfter": 3.010194400912092,
+      "wordContrastAfter": 4.678168167431849,
+      "minimumReservedToolDeltaE": 29.864368847957394
+    },
+    {
+      "revision": 3,
+      "arrangement": "mirror",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ed3b31",
+      "new": "#ee3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.63510626645203,
+      "hueAfter": 34.85823884527392,
+      "ground": "#463138",
+      "contrastBefore": 3.0001689361516317,
+      "contrastAfter": 3.010194400912092,
+      "wordContrastAfter": 4.678168167431849,
+      "minimumReservedToolDeltaE": 29.864368847957394
+    },
+    {
+      "revision": 3,
+      "arrangement": "slides-first",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "slides-first",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    },
+    {
+      "revision": 3,
+      "arrangement": "studio",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "studio",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    },
+    {
+      "revision": 3,
+      "arrangement": "big-live",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "big-live",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    },
+    {
+      "revision": 3,
+      "arrangement": "cue-list",
+      "id": "teal",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#ee3b31",
+      "new": "#ef3a33",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 35.65580117419947,
+      "hueAfter": 34.885082313706064,
+      "ground": "#0f3e39",
+      "contrastBefore": 3.0000202823407216,
+      "contrastAfter": 3.010088761693048,
+      "wordContrastAfter": 4.708877864197629,
+      "minimumReservedToolDeltaE": 29.800958089947315
+    },
+    {
+      "revision": 3,
+      "arrangement": "cue-list",
+      "id": "plum",
+      "role": "--wallpaper-toggle-fill",
+      "old": "#fd4734",
+      "new": "#fe453b",
+      "floor": 3,
+      "reason": "nearest prior derived fill satisfying reserved red hue, actual fill and word AA, and all actual chromatic tool contexts",
+      "hueBefore": 37.321374405025225,
+      "hueAfter": 34.903406613614514,
+      "ground": "#453a64",
+      "contrastBefore": 3.0002735541611587,
+      "contrastAfter": 3.000840045490857,
+      "wordContrastAfter": 5.4213332353115735,
+      "minimumReservedToolDeltaE": 27.713817611141927
+    }
+  ]
+}

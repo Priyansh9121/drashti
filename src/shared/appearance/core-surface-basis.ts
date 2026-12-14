@@ -4,6 +4,7 @@ import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
 import { OPAQUE_HEX_PATTERN } from './layout-token-generator';
 import snapshot from './core-surface-basis.v1.json';
 import { NIGHT_BAND_STRIPE_TOKENS } from './combination-contract';
+import derived from './core-derived-roles.v3.json';
 
 export type CoreCombinationId = (typeof CORE_COMBINATIONS)[number]['id'];
 export interface CoreSurfaceBasis {
@@ -66,8 +67,10 @@ const schema = z
 const data = schema.parse(snapshot);
 export const CORE_SURFACE_BASIS_VERSION = data.version;
 export const CORE_SURFACE_BASIS_SOURCE = Object.freeze({ ...data.source });
+export const CORE_DERIVED_ROLE_FIXES_VERSION = derived.version;
+export const CORE_DERIVED_ROLE_FIXES_SOURCE = Object.freeze({ ...derived.source });
 
-/** Exact published source values only; deliberately not a complete or promoted combination. */
+/** Published basis plus explicitly approved derived-role fixes; still incomplete and unpromoted. */
 export function coreSurfaceBasis(layout: ArrangementId, id: CoreCombinationId): CoreSurfaceBasis {
   if (!isArrangementId(layout)) throw new Error('Unknown arrangement; no core basis is borrowed.');
   const entry = data.sets.find((item) => item.id === id);
@@ -90,6 +93,7 @@ export function coreSurfaceBasis(layout: ArrangementId, id: CoreCombinationId): 
     tokens[NIGHT_BAND_STRIPE_TOKENS.playlist] = entry.stripes.playlist;
     tokens[NIGHT_BAND_STRIPE_TOKENS.openTool] = entry.stripes.tool;
   }
+  Object.assign(tokens, derived.overrides[layout][id]);
   const manifest = combinationManifest(layout);
   if (Object.keys(tokens).some((role) => !manifest.roles.includes(role)))
     throw new Error('The published basis contains an unsupported role; no alias is substituted.');

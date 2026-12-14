@@ -3,6 +3,7 @@ import { plainZones } from './zones';
 import { PROFESSIONAL_APPEARANCES } from './professional';
 import { COMBOS } from './combos';
 import { AMBER_FALLBACK, type Recoloured } from './signals';
+import type { ArrangementId } from './arrangements';
 
 /*
  * Drashti's appearances (Sessions 39–40): the look of its own windows, chosen in the app (View › Appearance)
@@ -288,6 +289,8 @@ export interface AppearanceNow {
   depth: boolean;
   /** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, said on <html> as data-layout. */
   layout: Layout;
+  /** Additive own-window grid metadata; the density Layout is unchanged. */
+  arrangement?: ArrangementId;
 }
 
 /** One a person made (Session 40): kept as its name, base and accent; the rest is worked out (derive.ts). */
@@ -317,6 +320,7 @@ export interface AppearanceView {
   motion: InterfaceMotion;
   /** The Layout (alpha.28 UI pass). */
   layout: Layout;
+  arrangement?: ArrangementId;
   /** Moving: On or Off (Session 60). */
   moving: boolean;
   /** The appearances starred on this computer, in the order they were starred (Session 60). */

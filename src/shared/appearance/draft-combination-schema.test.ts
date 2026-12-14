@@ -29,7 +29,7 @@ function probe(index = 0, arrangement: DraftArrangement = 'console') {
     name: named?.[1] ?? `Transport probe ${index}`,
     family: `Family ${index % 8}`,
     arrangement,
-    base: index === 1 || index >= 26 ? 'light' : 'dark',
+    base: [1, 4, 5, 7].includes(index) || index >= 26 ? 'light' : 'dark',
     default: index < 2,
     tokens: Object.fromEntries(combinationManifest(arrangement).roles.map((role) => [role, '#123456'])),
   };
@@ -51,6 +51,20 @@ function candidate() {
 }
 
 describe('version-3 draft structure with explicit dark and light system defaults', () => {
+  it('never counts the Default display group as a family or a substitute for eight genuine families', () => {
+    const input = catalogue();
+    // This superficially has eight labels: ten display-group entries plus seven genuine families.
+    const falseEight = {
+      ...input,
+      combinations: input.combinations.map((entry, i) => ({
+        ...entry,
+        family: i < 10 ? 'Default' : `Real family ${i % 7}`,
+      })),
+    };
+    expect(() => parseDraftCatalogue(falseEight)).toThrow();
+    for (const family of ['Default', 'default', ' DEFAULT '])
+      expect(() => parseDraftCombination({ ...probe(), family })).toThrow();
+  });
   it('preserves exact role values and metadata without certifying synthetic colours', () => {
     expect(parseDraftCombination(probe())).toEqual(probe());
     expect(parseDraftCatalogue(catalogue())).toEqual(catalogue());
