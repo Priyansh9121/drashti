@@ -1,12 +1,38 @@
 import { createElement, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements';
+import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import type { ApprovedArrangementId } from '../../../shared/appearance/arrangement-registration';
 import { playlistViewEntries, usePlaylistLayout } from '../playlists/PlaylistLayout';
 import { gridInsertionIndex } from '../playlists/playlist-layout-geometry';
 import { ArrangementGrid, type ArrangementSlots } from './ArrangementGrid';
+import { arrangementChoices } from './arrangement-grid';
 
 type View = ReturnType<typeof usePlaylistLayout>;
+const physicalArrangementIds = arrangementChoices().map(({ id }) => id);
+// Original A–H plus approved purpose-specific I–T defaults; stored choices always win.
+const expectedDefaults = {
+  console: { layout: 'list', width: 208 },
+  night: { layout: 'list', width: 208 },
+  daylight: { layout: 'list', width: 208 },
+  mirror: { layout: 'list', width: 208 },
+  'slides-first': { layout: 'list', width: 208 },
+  studio: { layout: 'list', width: 208 },
+  'big-live': { layout: 'grid', width: 208 },
+  'cue-list': { layout: 'list', width: 208 },
+  'companion-desk': { layout: 'grid', width: 208 },
+  'reading-desk': { layout: 'grid', width: 160 },
+  'media-workbench': { layout: 'grid', width: 160 },
+  'laptop-deck': { layout: 'grid', width: 208 },
+  'lyrics-desk': { layout: 'grid', width: 160 },
+  'video-watch': { layout: 'grid', width: 160 },
+  'stage-cues': { layout: 'list', width: 208 },
+  'room-to-read': { layout: 'cards', width: 256 },
+  'cross-desk': { layout: 'grid', width: 160 },
+  'inner-spine': { layout: 'grid', width: 160 },
+  'broadcast-bridge': { layout: 'grid', width: 160 },
+  'paired-bays': { layout: 'list', width: 208 },
+} satisfies Record<ApprovedArrangementId, { layout: 'list' | 'grid' | 'cards'; width: number }>;
 afterEach(() => vi.unstubAllGlobals());
 
 function prepare(entries: Record<string, string> = {}) {
@@ -52,12 +78,16 @@ function readView(arrangement: ArrangementId, key = 'one') {
 }
 
 describe('arrangements choose only an unstored playlist view default', () => {
-  for (const arrangement of ARRANGEMENT_IDS) {
+  it('checks all twenty approved physical choices in their canonical order', () => {
+    expect(physicalArrangementIds).toEqual(Object.keys(expectedDefaults));
+  });
+
+  for (const arrangement of physicalArrangementIds) {
     it(`${arrangement}: follows its default without saving a view or preview size`, () => {
       const probe = prepare();
       const view = readView(arrangement);
-      expect(view.layout).toBe(arrangement === 'big-live' ? 'grid' : 'list');
-      expect(view.width).toBe(208);
+      expect(view.layout).toBe(expectedDefaults[arrangement].layout);
+      expect(view.width).toBe(expectedDefaults[arrangement].width);
       expect(probe.setItem).not.toHaveBeenCalled();
       expect(probe.store.size).toBe(0);
     });
@@ -127,7 +157,7 @@ describe('arrangements choose only an unstored playlist view default', () => {
     expect(readView('cue-list').layout).toBe('list');
     expect(probe.setItem).not.toHaveBeenCalled();
     readView('big-live').setLayout('list');
-    for (const arrangement of ARRANGEMENT_IDS) expect(readView(arrangement).layout).toBe('list');
+    for (const arrangement of physicalArrangementIds) expect(readView(arrangement).layout).toBe('list');
     expect(probe.setItem.mock.calls).toEqual([['drashti.ui.playlist.layout.one', '"list"']]);
   });
 
