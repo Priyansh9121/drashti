@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
 import { lowerThirdInputSchema } from '../../src/shared/lower-thirds';
+import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
@@ -28,20 +29,38 @@ const watch = (out: Page, ms: number) =>
       const parts = [...root.querySelectorAll<HTMLElement>('[data-lt29-target]')].map((e) =>
         e.getAttribute('style'),
       );
-      seen.push(`${root.dataset['ltPhase'] ?? ''}:${parts.join('|')}`);
+      const fade = root.querySelector<HTMLElement>('[data-lt-authored-scene] > div')?.style.opacity ?? '';
+      seen.push(`${root.dataset['ltPhase'] ?? ''}:${fade}:${parts.join('|')}`);
     }
     return seen;
   }, ms);
 
-test('an alpha.29 template comes in frame by frame on a screen, settles, and goes out', async () => {
-  test.setTimeout(180_000);
-  const design = TEMPLATE_DESIGNS_29.find((d) => d.template.input.animation.startsWith('lt29-motion-'));
-  if (!design) throw new Error('Expected a moving template');
-  const input = lowerThirdInputSchema.parse({
+const inputOf = (design: (typeof TEMPLATE_DESIGNS_29)[number], id: string) => ({
+  ...lowerThirdInputSchema.parse({
     ...design.template.input,
     lines: ['Placeholder name', 'Placeholder role'],
     where: 'hall',
-  });
+  }),
+  id,
+});
+
+test('an alpha.29 template comes in frame by frame on a screen, settles, and goes out (a Pro or Max one moves its parts; a Standard one comes in whole)', async () => {
+  test.setTimeout(180_000);
+  const moving = TEMPLATE_DESIGNS_29.find(
+    (d) =>
+      d.template.input.animation.startsWith('lt29-motion-') &&
+      resolveLowerThirdTier(d.template.input).tier !== 'standard',
+  );
+  const standard = TEMPLATE_DESIGNS_29.find(
+    (d) => resolveLowerThirdTier(d.template.input).tier === 'standard',
+  );
+  if (!moving || !standard) throw new Error('Expected a moving Pro or Max template and a Standard one');
+  // Its parts move only in a Pro or Max template; a Standard one comes in whole (a fade). The room's Calm is not
+  // passed to the screens' lower thirds yet (HELD for the owner, HANDOVER-FINAL-alpha29 §5.4e), so no Calm case here.
+  const cases = [
+    { design: moving, movement: 'bold', parts: 'move' },
+    { design: standard, movement: 'bold', parts: 'still' },
+  ] as const;
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     const win = await operatorPage(app);
@@ -49,27 +68,32 @@ test('an alpha.29 template comes in frame by frame on a screen, settles, and goe
     await setUpScreen(win);
     const out = await outputPage(app);
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
-    await setMovement(app, 'bold');
     // Once to load the designs (their own chunk), then off.
-    await dispatch(win, { type: 'showLowerThird', lowerThird: { ...input, id: 'warm' } });
-    await expect(out.locator(`[data-lt-template="${design.id}"]`)).toHaveAttribute('data-lt-phase', 'hold');
+    await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(moving, 'warm') });
+    await expect(out.locator(`[data-lt-template="${moving.id}"]`)).toHaveAttribute('data-lt-phase', 'hold');
     await dispatch(win, { type: 'hideLowerThird' });
     await expect(out.locator('[data-lt-template]')).toHaveCount(0);
 
-    await dispatch(win, { type: 'showLowerThird', lowerThird: { ...input, id: 'shown' } });
-    const coming = await watch(out, 1600);
-    const ins = new Set(coming.filter((f) => f.startsWith('in:')));
-    expect(ins.size, `in frames: ${coming.slice(0, 6).join(' / ')}`).toBeGreaterThan(2);
-    expect(coming.at(-1)?.startsWith('hold:'), coming.at(-1)).toBe(true);
-    await expect(out.locator(`[data-lt-template="${design.id}"]`)).toContainText('Placeholder name');
+    for (const [n, { design, movement, parts }] of cases.entries()) {
+      const what = `${design.id}, ${movement}`;
+      await setMovement(app, movement);
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
+      await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(design, `shown-${String(n)}`) });
+      const coming = await watch(out, 1600);
+      const ins = new Set(coming.filter((f) => f.startsWith('in:')));
+      expect(ins.size, `${what}: in frames ${coming.slice(0, 4).join(' / ')}`).toBeGreaterThan(2);
+      expect(coming.at(-1)?.startsWith('hold:'), `${what}: ${coming.at(-1) ?? ''}`).toBe(true);
+      const posed = new Set([...ins].map((f) => f.split(':').slice(2).join(':')));
+      if (parts === 'move') expect(posed.size, `${what}: its parts move as it comes in`).toBeGreaterThan(2);
+      else expect(posed.size, `${what}: its parts held still, the whole of it fading in`).toBe(1);
+      await expect(out.locator(`[data-lt-template="${design.id}"]`)).toContainText('Placeholder name');
 
-    await dispatch(win, { type: 'hideLowerThird' });
-    const going = await watch(out, 1600);
-    expect(
-      going.some((f) => f.startsWith('out:')),
-      going.slice(0, 4).join(' / '),
-    ).toBe(true);
-    expect(going.at(-1)).toBe('none');
+      await dispatch(win, { type: 'hideLowerThird' });
+      const going = await watch(out, 1600);
+      const outs = new Set(going.filter((f) => f.startsWith('out:')));
+      expect(outs.size, `${what}: out frames ${going.slice(0, 4).join(' / ')}`).toBeGreaterThan(1);
+      expect(going.at(-1), what).toBe('none');
+    }
   } finally {
     await app.close();
   }
