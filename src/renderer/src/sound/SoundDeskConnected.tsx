@@ -13,18 +13,18 @@ import { latestSender } from './latest-sender';
 import { SoundStatus } from './SoundLevels';
 
 export interface SoundDeskConnectedProps {
-  onOpenAudio: () => void;
+  /** Compatibility with existing assembly callers; Audio opens through its original tool trigger. */
+  onOpenAudio?: () => void;
   /** Null retains the checkpoint's read-only output status in a mode without the chooser. */
   onOpenSound: (() => void) | null;
 }
 
-/** Existing store/command adapter. Its parent supplies the canonical Audio-tool opener. */
-export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnectedProps) {
+/** Existing store/command adapter for the relocated alpha.28 audio controls. */
+export function SoundDeskConnected({ onOpenSound }: SoundDeskConnectedProps) {
   const state = useEngine((s) => s.state);
   const unread = useEngine((s) => s.unread);
   const view = useMusic((s) => s.view);
   const now = useNow(250);
-  const [fading, setFading] = useState(false);
   const [moving, setMoving] = useState<number | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [actions] = useState(
@@ -35,9 +35,6 @@ export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnec
           const model = soundDeskModel(engine, useMusic.getState().view, engineNow());
           return {
             key: model.track?.key ?? null,
-            volume: model.volume,
-            muted: model.muted,
-            paused: model.track?.paused ?? false,
             disabled: useEngine.getState().unread || !engine || Boolean(engine.stopped),
           };
         },
@@ -47,7 +44,6 @@ export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnec
           return result.ok;
         },
         clearAudio: () => dispatch({ type: 'clearLayer', layer: 'audio' }),
-        changed: setFading,
       }),
   );
   const [sendVolume] = useState(() => latestSender((level) => actions.volume(level)));
@@ -59,9 +55,6 @@ export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnec
       if (settle.current) clearTimeout(settle.current);
     };
   }, [actions]);
-  useEffect(() => {
-    actions.changed();
-  }, [actions, state, unread]);
   const model = soundDeskModel(state, view, now);
   const shown = moving ?? model.volume;
   return (
@@ -69,11 +62,8 @@ export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnec
       {...model}
       volume={shown}
       soundOutput={<SoundStatus onOpen={onOpenSound} />}
-      meterLevel={model.meterLevel === null || model.meterLevel === 0 ? model.meterLevel : shown}
-      fading={fading}
       disabled={!state || unread || Boolean(state.stopped)}
       onTogglePlayback={() => {
-        actions.cancelFade();
         const engine = getCurrentEngineState();
         const playing = playingOf(engine, { layer: 'audio' });
         if (!playing) return;
@@ -84,11 +74,9 @@ export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnec
         });
       }}
       onSeek={(toMs) => {
-        actions.cancelFade();
         void dispatch({ type: 'moveTo', playing: { layer: 'audio' }, toMs });
       }}
       onVolumeChange={(level) => {
-        actions.cancelFade();
         setMoving(cleanLevel(level));
         sendVolume(level);
         if (settle.current) clearTimeout(settle.current);
@@ -97,16 +85,9 @@ export function SoundDeskConnected({ onOpenAudio, onOpenSound }: SoundDeskConnec
           setMoving(null);
         }, 600);
       }}
-      onFadeOut={() => {
-        if (settle.current) clearTimeout(settle.current);
-        settle.current = null;
-        setMoving(null);
-        actions.fadeOut();
-      }}
       onStop={() => {
         actions.stop();
       }}
-      onOpenAudio={onOpenAudio}
     />
   );
 }

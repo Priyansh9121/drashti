@@ -19,16 +19,24 @@ const props: SoundDeskProps = {
   },
   volume: 0.65,
   muted: false,
-  meterLevel: 0.65,
   onTogglePlayback: idle,
   onSeek: idle,
   onVolumeChange: idle,
-  onFadeOut: idle,
   onStop: idle,
-  onOpenAudio: idle,
 };
 
 describe('Sounddesk body', () => {
+  it('keeps only the alpha.28 controls without a new fade, meter or effects action', () => {
+    const html = renderToStaticMarkup(createElement(SoundDesk, props));
+    expect(html).not.toContain('sound-desk-fade');
+    expect(html).not.toContain('sound-desk-meter');
+    expect(html).not.toContain('sound-desk-readout');
+    expect(html).not.toContain('sound-desk-effects');
+    expect(html).not.toContain('sound-desk__fill');
+    expect(html).toContain('sound-desk-stop');
+    expect(html).toContain('aria-label="Volume"');
+  });
+
   it('reserves the same 116px in every state and uses desk roles', () => {
     const html = renderToStaticMarkup(createElement(SoundDesk, props));
     expect(SOUND_DESK_HEIGHT_PX).toBe(116);
@@ -48,35 +56,14 @@ describe('Sounddesk body', () => {
     expect(html).toContain('aria-label="Pause"');
   });
 
-  it('keeps the twenty-step meter decorative and its readout quiet', () => {
-    const html = renderToStaticMarkup(createElement(SoundDesk, props));
-    expect(html.match(/data-meter-step=/gu)).toHaveLength(20);
-    expect(html.match(/data-hot="true"/gu)).toHaveLength(2);
-    expect(html).toMatch(/aria-hidden="true"[^>]*data-testid="sound-desk-meter"/u);
-    expect(html).toMatch(/aria-live="off"[^>]*data-testid="sound-desk-readout"/u);
-    expect(html).toContain('Configured audio level 65%');
-  });
-
-  it('keeps its actions, Volume and Audio tool access available with nothing playing', () => {
+  it('keeps Stop and Volume available with nothing playing', () => {
     const html = renderToStaticMarkup(
-      createElement(SoundDesk, { ...props, track: null, playlistName: null, meterLevel: null }),
+      createElement(SoundDesk, { ...props, track: null, playlistName: null }),
     );
     expect(html).toContain('Nothing playing');
-    expect(html).toContain('Fade out');
     expect(html).toContain('Stop');
-    expect(html).toContain('Sound effects');
     expect(html).toContain('aria-label="Volume"');
     expect(html).not.toContain('role="status"');
-  });
-
-  it('shows mute and fading state without a second live region or moving controls', () => {
-    const html = renderToStaticMarkup(
-      createElement(SoundDesk, { ...props, muted: true, meterLevel: 0, fading: true }),
-    );
-    expect(html).toContain('data-fading="true"');
-    expect(html).toContain('Audio muted');
-    expect(html).toContain('height:116px');
-    expect(html).not.toMatch(/aria-live="(?:polite|assertive)"/u);
   });
 
   it('retains the existing Sound output control when the legacy levels move to the desk', () => {
@@ -111,18 +98,16 @@ describe('Sounddesk body', () => {
     expect(outputAt).toBeGreaterThan(playlistAt);
   });
 
-  it('retains the current-track and Paused announcements while its meter stays quiet', () => {
+  it('retains the current-track and Paused announcements', () => {
     if (!props.track) throw new Error('The fixture requires a track');
     const html = renderToStaticMarkup(
       createElement(SoundDesk, {
         ...props,
         track: { ...props.track, paused: true },
-        meterLevel: 0,
       }),
     );
     expect(html.match(/role="status"/gu)).toHaveLength(1);
     expect(html).toContain('Paused:');
-    expect(html).toContain('aria-live="off"');
   });
 
   it('keeps the existing A-B status visible when the old audio time row moves', () => {

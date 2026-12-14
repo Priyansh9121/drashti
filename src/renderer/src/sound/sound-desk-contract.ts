@@ -25,25 +25,15 @@ export interface SoundDeskModel {
   /** The operator's configured Audio level, 0..1, retained while muted. */
   volume: number;
   muted: boolean;
-  /** Configured effective level, not a measured amplitude or peak. Null means nothing is playing. */
-  meterLevel: number | null;
 }
 
 /** Body-only integration API. The shell owns placement; the connected adapter owns existing commands. */
 export interface SoundDeskProps extends SoundDeskModel {
   /** Existing sound-output/status control from the status-bar checkpoint. */
   soundOutput?: ReactNode;
-  fading?: boolean;
   disabled?: boolean;
   onTogglePlayback: () => void;
   onSeek: (ms: number) => void;
   onVolumeChange: (level: number) => void;
-  onFadeOut: () => void;
   onStop: () => void;
-  onOpenAudio: () => void;
-}
-
-export interface SoundDeskMeterStep {
-  hot: boolean;
-  lit: boolean;
 }

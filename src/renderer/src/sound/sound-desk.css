@@ -154,42 +154,15 @@
 
 .sound-desk__level {
   display: grid;
-  grid-template-columns: auto minmax(28px, 1fr) minmax(70px, 1fr);
+  grid-template-columns: auto minmax(28px, 1fr) auto;
   min-width: 0;
   align-items: center;
   gap: 6px;
   padding: 0 6px;
 }
 
-.sound-desk__range {
-  position: relative;
-  display: block;
-  min-width: 0;
-  height: 24px;
-}
-
-.sound-desk__rail,
-.sound-desk__fill {
-  position: absolute;
-  top: 10px;
-  left: 0;
-  height: 4px;
-  border-radius: 2px;
-  pointer-events: none;
-}
-
-.sound-desk__rail {
-  width: 100%;
-  background: var(--zone-desk-edge);
-}
-
-.sound-desk__fill {
-  width: calc(var(--sound-desk-volume) * 100%);
-  background: var(--tool-audio-desk);
-}
-
-.sound-desk__range input {
-  position: relative;
+/* Original native live-level input, recoloured with desk roles. */
+.sound-desk__volume {
   display: block;
   width: 100%;
   min-width: 0;
@@ -200,57 +173,15 @@
   cursor: pointer;
 }
 
-.sound-desk__range input::-webkit-slider-runnable-track {
-  height: 4px;
-  background: transparent;
-}
-
-.sound-desk__range input::-webkit-slider-thumb {
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  appearance: none;
-  border: 1px solid var(--zone-desk-edge);
-  border-radius: 50%;
-  background: var(--zone-desk-text);
-}
-
-.sound-desk__range input::-moz-range-track {
-  height: 4px;
-  background: transparent;
-}
-
-.sound-desk__range input::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--zone-desk-edge);
-  border-radius: 50%;
-  background: var(--zone-desk-text);
-}
-
-.sound-desk__meter {
-  display: grid;
-  grid-template-columns: repeat(20, minmax(0, 1fr));
-  gap: 2px;
-  height: 6px;
-}
-
-.sound-desk__meter > span {
-  border-radius: 1px;
-  background: var(--zone-desk-line);
-}
-
-.sound-desk__meter > [data-lit='true'] {
-  background: var(--zone-desk-meter);
-}
-
-.sound-desk__meter > [data-lit='true'][data-hot='true'] {
-  background: var(--zone-desk-meter-hot);
+.sound-desk__percent {
+  color: var(--zone-desk-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .sound-desk__actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.3fr;
+  grid-template-columns: 1fr;
   align-items: center;
   gap: 6px;
   padding: 0 6px;
@@ -262,17 +193,22 @@
   white-space: nowrap;
 }
 
+@media not (forced-colors: active) {
+  .sound-desk__volume::-webkit-slider-runnable-track {
+    background:
+      linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
+        calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
+      var(--zone-desk-edge);
+  }
+
+  .sound-desk__volume::-webkit-slider-thumb {
+    border-color: var(--zone-desk-edge);
+    background: var(--zone-desk-text);
+  }
+}
+
 @media (forced-colors: active) {
-  .sound-desk__range input {
+  .sound-desk__volume {
     appearance: auto;
-  }
-
-  .sound-desk__rail,
-  .sound-desk__fill {
-    display: none;
-  }
-
-  .sound-desk__meter > [data-lit='true'] {
-    border: 1px solid CanvasText;
   }
 }
