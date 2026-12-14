@@ -1,0 +1,356 @@
+/** Runtime ornament geometry only. Words, reading floors and saved template data stay with the LT engine. */
+export type OrnamentPoint = readonly [number, number];
+export interface OrnamentBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+interface OrnamentPaint {
+  id: string;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  opacity: number;
+  /** Optional authored volume depth, in the bounded ornament's scene units. */
+  depth?: number;
+}
+export type OrnamentNode = OrnamentPaint &
+  (
+    | { kind: 'polygon'; points: readonly OrnamentPoint[] }
+    | { kind: 'polyline'; points: readonly OrnamentPoint[] }
+    | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number }
+    | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
+  );
+export const MAX_ORNAMENT_MOTIONS = [
+  'ribbon-wave',
+  'beam-gl',
+  'gold-sparks',
+  'gold-thread',
+  'ribbon-gl',
+  'particles-gl',
+] as const;
+export type MaxOrnamentMotion = (typeof MAX_ORNAMENT_MOTIONS)[number];
+export interface MaxOrnamentSpec {
+  id: string;
+  seed: number;
+  bounds: OrnamentBounds;
+  motion: MaxOrnamentMotion;
+  material: 'metal' | 'paper' | 'ceramic' | 'glass';
+  nodes: readonly OrnamentNode[];
+}
+export interface OrnamentClock {
+  phase: 'in' | 'hold' | 'out' | 'takeover';
+  elapsedMs: number;
+  lengthMs: number;
+  /** Audience/output policy. Never pass the operator's Motion setting here. */
+  movement: 'bold' | 'calm' | 'reduced';
+}
+export interface OrnamentPose {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  scale: number;
+  opacity: number;
+}
+export interface OrnamentFrame {
+  nodes: readonly OrnamentPose[];
+  camera: readonly [number, number, number];
+  light: readonly [number, number, number, number];
+}
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const colour = (value: unknown): value is string =>
+  typeof value === 'string' && /^(#[0-9a-f]{6}|none)$/i.test(value);
+const identity = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,95}$/.test(value);
+
+/** An internal DTO, never a saved-template migration or an IPC schema. No strings become markup/assets. */
+export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
+  if (!record(raw) || !record(raw['bounds'])) return null;
+  const box = raw['bounds'];
+  const [x, y, width, height] = [box['x'], box['y'], box['width'], box['height']];
+  const seed = raw['seed'];
+  const motion = MAX_ORNAMENT_MOTIONS.find((id) => id === raw['motion']);
+  const material = (['metal', 'paper', 'ceramic', 'glass'] as const).find((id) => id === raw['material']);
+  if (
+    !identity(raw['id']) ||
+    !finite(seed) ||
+    !Number.isInteger(seed) ||
+    seed < 0 ||
+    seed > 0x7fffffff ||
+    !motion ||
+    !material ||
+    !finite(x) ||
+    !finite(y) ||
+    !finite(width) ||
+    !finite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > 8192 ||
+    height > 8192 ||
+    Math.abs(x) > 8192 ||
+    Math.abs(y) > 8192 ||
+    !Array.isArray(raw['nodes']) ||
+    raw['nodes'].length < 1 ||
+    raw['nodes'].length > 64
+  )
+    return null;
+  const bounds = { x, y, width, height };
+  const nodes: OrnamentNode[] = [];
+  let vertices = 0;
+  for (const node of raw['nodes']) {
+    if (
+      !record(node) ||
+      !identity(node['id']) ||
+      nodes.some((other) => other.id === node['id']) ||
+      (node['role'] !== undefined && node['role'] !== 'original-ornament') ||
+      !colour(node['fill']) ||
+      !colour(node['stroke']) ||
+      !finite(node['opacity']) ||
+      node['opacity'] < 0 ||
+      node['opacity'] > 1 ||
+      !finite(node['strokeWidth']) ||
+      node['strokeWidth'] < 0 ||
+      node['strokeWidth'] > 8
+    )
+      return null;
+    const paint: OrnamentPaint = {
+      id: node['id'],
+      fill: node['fill'],
+      stroke: node['stroke'],
+      strokeWidth: node['strokeWidth'],
+      opacity: node['opacity'],
+    };
+    if (node['depth'] !== undefined) {
+      if (!finite(node['depth']) || node['depth'] < 0.02 || node['depth'] > 0.5) return null;
+      paint.depth = node['depth'];
+    }
+    if (paint.fill === 'none' && (paint.stroke === 'none' || paint.strokeWidth === 0)) return null;
+    const margin = paint.stroke === 'none' ? 0 : paint.strokeWidth / 2;
+    const inside = (px: number, py: number) =>
+      px - margin >= x && py - margin >= y && px + margin <= x + width && py + margin <= y + height;
+    if (node['kind'] === 'polygon' || node['kind'] === 'polyline') {
+      const points: OrnamentPoint[] = [];
+      if (
+        !Array.isArray(node['points']) ||
+        node['points'].length < (node['kind'] === 'polygon' ? 3 : 2) ||
+        node['points'].length > 256
+      )
+        return null;
+      for (const point of node['points']) {
+        if (
+          !Array.isArray(point) ||
+          point.length !== 2 ||
+          !finite(point[0]) ||
+          !finite(point[1]) ||
+          !inside(point[0], point[1])
+        )
+          return null;
+        points.push([point[0], point[1]]);
+      }
+      const distinct = new Set(points.map(([px, py]) => `${String(px)},${String(py)}`));
+      if (distinct.size < (node['kind'] === 'polygon' ? 3 : 2)) return null;
+      if (node['kind'] === 'polygon') {
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+          const a = points[i],
+            b = points[(i + 1) % points.length];
+          if (a && b) area += a[0] * b[1] - b[0] * a[1];
+        }
+        if (Math.abs(area) < 1e-8) return null;
+      }
+      if (
+        node['kind'] === 'polyline' &&
+        (paint.fill !== 'none' || paint.stroke === 'none' || paint.strokeWidth === 0)
+      )
+        return null;
+      nodes.push({ ...paint, kind: node['kind'], points });
+      vertices += points.length;
+    } else if (node['kind'] === 'rect') {
+      const [nx, ny, nw, nh, radius] = [node['x'], node['y'], node['width'], node['height'], node['radius']];
+      if (
+        !finite(nx) ||
+        !finite(ny) ||
+        !finite(nw) ||
+        !finite(nh) ||
+        !finite(radius) ||
+        nw <= 0 ||
+        nh <= 0 ||
+        radius < 0 ||
+        radius > Math.min(nw, nh) / 2 ||
+        !inside(nx, ny) ||
+        !inside(nx + nw, ny + nh)
+      )
+        return null;
+      nodes.push({ ...paint, kind: 'rect', x: nx, y: ny, width: nw, height: nh, radius });
+      vertices += 32;
+    } else if (node['kind'] === 'ellipse') {
+      const [cx, cy, rx, ry] = [node['cx'], node['cy'], node['rx'], node['ry']];
+      if (
+        !finite(cx) ||
+        !finite(cy) ||
+        !finite(rx) ||
+        !finite(ry) ||
+        rx <= 0 ||
+        ry <= 0 ||
+        !inside(cx - rx, cy - ry) ||
+        !inside(cx + rx, cy + ry)
+      )
+        return null;
+      nodes.push({ ...paint, kind: 'ellipse', cx, cy, rx, ry });
+      vertices += 32;
+    } else return null;
+    if (vertices > 4096) return null;
+  }
+  return { id: raw['id'], seed, bounds, motion, material, nodes };
+}
+
+const clamp = (p: number) => Math.max(0, Math.min(1, p));
+
+/** A scene-owner may supply unique per-template tracks; only finite ornament poses enter either renderer. */
+export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is OrnamentFrame {
+  if (
+    !record(raw) ||
+    !Array.isArray(raw['nodes']) ||
+    raw['nodes'].length !== spec.nodes.length ||
+    !Array.isArray(raw['camera']) ||
+    raw['camera'].length !== 3 ||
+    !raw['camera'].every(finite) ||
+    !Array.isArray(raw['light']) ||
+    raw['light'].length !== 4 ||
+    !raw['light'].every(finite)
+  )
+    return false;
+  const camera = raw['camera'],
+    light = raw['light'];
+  if (
+    Math.abs(camera[0] ?? Infinity) > 4 ||
+    Math.abs(camera[1] ?? Infinity) > 4 ||
+    (camera[2] ?? 0) < 1 ||
+    (camera[2] ?? Infinity) > 20 ||
+    light.some((n) => Math.abs(n) > 20) ||
+    (light[3] ?? -1) < 0
+  )
+    return false;
+  const seen = new Set<string>();
+  for (const pose of raw['nodes']) {
+    if (
+      !record(pose) ||
+      typeof pose['id'] !== 'string' ||
+      seen.has(pose['id']) ||
+      !spec.nodes.some((node) => node.id === pose['id'])
+    )
+      return false;
+    seen.add(pose['id']);
+    for (const key of ['x', 'y', 'z', 'rx', 'ry', 'rz', 'scale', 'opacity'] as const)
+      if (!finite(pose[key])) return false;
+    if (
+      Math.abs(pose['x'] as number) > 1 ||
+      Math.abs(pose['y'] as number) > 1 ||
+      Math.abs(pose['z'] as number) > 2 ||
+      ['rx', 'ry', 'rz'].some((key) => Math.abs(pose[key] as number) > Math.PI) ||
+      (pose['scale'] as number) < 0 ||
+      (pose['scale'] as number) > 2 ||
+      (pose['opacity'] as number) < 0 ||
+      (pose['opacity'] as number) > 1
+    )
+      return false;
+  }
+  return true;
+}
+const smooth = (p: number) => {
+  const u = clamp(p);
+  return u * u * (3 - 2 * u);
+};
+const segment = (p: number, a: number, b: number) => smooth((p - a) / (b - a));
+const seeded = (seed: number, index: number) => {
+  let n = (seed ^ Math.imul(index + 1, 0x45d9f3b)) >>> 0;
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b) >>> 0;
+  return (n ^ (n >>> 16)) >>> 0;
+};
+
+/** Six already approved Max signatures, adapted to actual ornament volumes. No word or floor is an input. */
+export function ornamentFrame(spec: MaxOrnamentSpec, clock: OrnamentClock): OrnamentFrame {
+  const reduced = clock.movement === 'reduced';
+  const calm = clock.movement === 'calm';
+  const amount = reduced ? 0 : calm ? 0.2 : 1;
+  const elapsed = Number.isFinite(clock.elapsedMs) ? Math.max(0, clock.elapsedMs) : 0;
+  const length = Number.isFinite(clock.lengthMs) ? Math.max(1, clock.lengthMs) : 1;
+  const p = clamp(elapsed / length);
+  const turn =
+    clock.phase === 'hold' || clock.phase === 'takeover'
+      ? (elapsed / (6000 + (spec.seed % 3000))) * Math.PI * 2
+      : 0;
+  const theta = ((spec.seed % 251) / 251) * Math.PI * 2;
+  const wave = Math.sin(turn + theta);
+  const inPhase = clock.phase === 'in' && !reduced;
+  const outPhase = clock.phase === 'out';
+  const exit = outPhase ? (reduced ? 1 : smooth(p)) : 0;
+  const nodes = spec.nodes.map((node, i): OrnamentPose => {
+    // Line construction, body assembly and illumination are separate stages; exit peels away instead of reversing them.
+    const start = node.kind === 'polyline' ? 0 : 0.12 + (0.14 * i) / spec.nodes.length;
+    const landed = inPhase ? segment(p, start, Math.min(0.82, start + 0.48)) : 1;
+    const missing = 1 - landed;
+    const random = (seeded(spec.seed, i) / 0xffffffff) * 2 - 1;
+    const local = Math.sin(turn + theta + i * 0.61);
+    const idle = 0.012 * amount * local;
+    let x = 0,
+      y = 0,
+      rx = 0,
+      ry = 0;
+    switch (spec.motion) {
+      case 'ribbon-wave':
+        y = -0.2 * missing;
+        rx = -0.65 * missing;
+        break;
+      case 'beam-gl':
+        x = -0.12 * missing;
+        ry = 0.5 * missing;
+        break;
+      case 'gold-sparks':
+        y = -0.18 * missing * random;
+        rx = 0.35 * missing;
+        break;
+      case 'gold-thread':
+        x = 0.14 * missing;
+        ry = -0.45 * missing;
+        break;
+      case 'ribbon-gl':
+        y = 0.12 * missing * Math.sin(i);
+        ry = 0.65 * missing;
+        break;
+      case 'particles-gl':
+        x = random * 0.25 * missing;
+        y = Math.cos(i + theta) * 0.2 * missing;
+        rx = -0.45 * missing;
+        break;
+    }
+    return {
+      id: node.id,
+      x: x * amount + idle + exit * 0.12 * amount,
+      y: y * amount + idle * 0.7 + exit * 0.18 * amount,
+      z: ((i % 3) - 1) * 0.045 + missing * 0.2 * amount + exit * 0.35 * amount,
+      rx: rx * amount + local * 0.025 * amount,
+      ry: ry * amount + local * 0.035 * amount + exit * 0.3 * amount,
+      rz: local * 0.018 * amount + missing * random * 0.1 * amount,
+      scale: (1 - missing * 0.16 * amount) * (1 - exit * 0.12 * amount) + idle * 0.3,
+      opacity: node.opacity * landed * (1 - exit),
+    };
+  });
+  return {
+    nodes,
+    camera: [
+      amount * (0.16 * wave + (inPhase ? (1 - smooth(p)) * 0.24 : 0)),
+      amount * (0.09 + 0.04 * Math.cos(turn + theta)),
+      4,
+    ],
+    light: [1.4 + amount * wave, 1.8 + amount * Math.cos(turn + theta), 3, 2.2 + 0.12 * amount * wave],
+  };
+}

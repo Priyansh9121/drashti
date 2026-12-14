@@ -2,8 +2,121 @@
  * Constructor and member signatures follow the installed src/ files. No extra package or broad any-module shim. */
 declare module 'three' {
   export class Vector2 {
+    x: number;
+    y: number;
     constructor(x?: number, y?: number);
     set(x: number, y: number): this;
+  }
+  export class Vector3 {
+    constructor(x?: number, y?: number, z?: number);
+    x: number;
+    y: number;
+    z: number;
+    set(x: number, y: number, z: number): this;
+    setScalar(value: number): this;
+    toArray(): number[];
+  }
+  export class Euler {
+    set(x: number, y: number, z: number): this;
+    toArray(): (number | string)[];
+  }
+  export class Object3D {
+    name: string;
+    visible: boolean;
+    position: Vector3;
+    rotation: Euler;
+    scale: Vector3;
+    children: Object3D[];
+    add(...objects: Object3D[]): this;
+    remove(...objects: Object3D[]): this;
+    traverse(callback: (object: Object3D) => void): void;
+    lookAt(x: number, y: number, z: number): void;
+  }
+  export class Group extends Object3D {}
+  export class Camera extends Object3D {}
+  export class PerspectiveCamera extends Camera {
+    constructor(fov: number, aspect: number, near: number, far: number);
+    aspect: number;
+    updateProjectionMatrix(): void;
+  }
+  export class AmbientLight extends Object3D {
+    constructor(colour: number | string, intensity: number);
+  }
+  export class PointLight extends Object3D {
+    constructor(colour: number | string, intensity: number, distance?: number, decay?: number);
+    intensity: number;
+  }
+  export class BufferAttribute {
+    array: ArrayLike<number>;
+  }
+  export class BufferGeometry {
+    type: string;
+    getAttribute(name: string): BufferAttribute;
+    translate(x: number, y: number, z: number): this;
+    dispose(): void;
+  }
+  export class Curve<T> {
+    getPoint(t: number, target?: T): T;
+  }
+  export class CurvePath<T> extends Curve<T> {
+    add(curve: Curve<T>): void;
+  }
+  export class LineCurve3 extends Curve<Vector3> {
+    constructor(start: Vector3, end: Vector3);
+  }
+  export class Shape {
+    moveTo(x: number, y: number): this;
+    lineTo(x: number, y: number): this;
+    quadraticCurveTo(cx: number, cy: number, x: number, y: number): this;
+    absellipse(
+      x: number,
+      y: number,
+      rx: number,
+      ry: number,
+      start: number,
+      end: number,
+      clockwise: boolean,
+      rotation?: number,
+    ): this;
+    closePath(): this;
+    getPoints(divisions?: number): Vector2[];
+  }
+  export class ExtrudeGeometry extends BufferGeometry {
+    constructor(
+      shape: Shape,
+      options: {
+        depth: number;
+        steps: number;
+        bevelEnabled: boolean;
+        bevelThickness: number;
+        bevelSize: number;
+        bevelSegments: number;
+        curveSegments: number;
+      },
+    );
+  }
+  export class TubeGeometry extends BufferGeometry {
+    constructor(
+      path: Curve<Vector3>,
+      tubularSegments: number,
+      radius: number,
+      radialSegments: number,
+      closed: boolean,
+    );
+  }
+  export class Material {
+    opacity: number;
+    dispose(): void;
+  }
+  export class MeshStandardMaterial extends Material {
+    constructor(options: {
+      color: string;
+      metalness: number;
+      roughness: number;
+      transparent: boolean;
+      opacity: number;
+      depthWrite: boolean;
+    });
   }
   export class Texture {
     needsUpdate: boolean;
@@ -17,11 +130,11 @@ declare module 'three' {
   export class DataTexture extends Texture {
     constructor(data: Uint8Array, width: number, height: number);
   }
-  export class PlaneGeometry {
+  export class PlaneGeometry extends BufferGeometry {
     constructor(width: number, height: number);
     dispose(): void;
   }
-  export class ShaderMaterial {
+  export class ShaderMaterial extends Material {
     constructor(options: {
       vertexShader: string;
       fragmentShader: string;
@@ -32,15 +145,13 @@ declare module 'three' {
     });
     dispose(): void;
   }
-  export class Mesh {
-    constructor(geometry: PlaneGeometry, material: ShaderMaterial);
-    material: ShaderMaterial;
+  export class Mesh extends Object3D {
+    constructor(geometry: BufferGeometry, material: Material | Material[]);
+    geometry: BufferGeometry;
+    material: Material | Material[];
   }
-  export class Scene {
-    add(mesh: Mesh): this;
-    remove(mesh: Mesh): this;
-  }
-  export class OrthographicCamera {
+  export class Scene extends Object3D {}
+  export class OrthographicCamera extends Camera {
     readonly isOrthographicCamera: true;
     constructor(left: number, right: number, top: number, bottom: number, near: number, far: number);
   }
@@ -56,11 +167,12 @@ declare module 'three' {
     setPixelRatio(ratio: number): void;
     setSize(width: number, height: number, updateStyle: boolean): void;
     setClearColor(colour: number, alpha: number): void;
-    render(scene: Scene, camera: OrthographicCamera): void;
+    render(scene: Scene, camera: Camera): void;
     getContext(): WebGL2RenderingContext;
     dispose(): void;
     forceContextLoss(): void;
   }
   export const SRGBColorSpace: string;
+  export const NoColorSpace: string;
   export const LinearFilter: number;
 }

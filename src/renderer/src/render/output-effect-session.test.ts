@@ -28,6 +28,35 @@ function fixture(extra: Partial<OutputEffectOptions> = {}) {
 const frame = { progress: 0.35, size: { width: 1920, height: 1080 } };
 
 describe('seeked output-only GPU ownership', () => {
+  it('reports a superseded preview so a Max surface can stop its CPU fallback too', () => {
+    const stop = vi.fn();
+    const first = fixture({ scope: 'preview', onStop: stop });
+    const next = fixture({ scope: 'preview' });
+    Object.defineProperty(next.options.canvas, 'ownerDocument', {
+      value: first.options.canvas.ownerDocument,
+    });
+    const old = createOutputEffectSession(first.options, first.factory);
+    const replacement = createOutputEffectSession(next.options, next.factory);
+    expect(stop).toHaveBeenCalledExactlyOnceWith('superseded');
+    expect(old?.draw('ripple', frame)).toBe(false);
+    replacement?.dispose();
+  });
+
+  it('reports actual failure once even when a backend disposal itself fails', () => {
+    const stop = vi.fn();
+    const x = fixture({ onStop: stop });
+    vi.mocked(x.backend.draw).mockReturnValue(false);
+    vi.mocked(x.backend.dispose).mockImplementation(() => {
+      throw new Error('lost-context disposal');
+    });
+    const session = createOutputEffectSession(x.options, x.factory);
+    expect(() => session?.draw('ripple', frame)).not.toThrow();
+    expect(stop).toHaveBeenCalledExactlyOnceWith('failed');
+    expect(x.options.onFailure).toHaveBeenCalledTimes(1);
+    session?.dispose();
+    expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     { scope: 'operator' as const },
     { gpu: false },

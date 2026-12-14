@@ -3,11 +3,11 @@ import {
   DataTexture,
   LinearFilter,
   Mesh,
+  NoColorSpace,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
   ShaderMaterial,
-  SRGBColorSpace,
   Vector2,
   WebGLRenderer,
   type Texture,
@@ -71,7 +71,9 @@ export function createOutputEffectBackend(canvas: HTMLCanvasElement): OutputEffe
     const cached = textures.get(source);
     if (cached) return cached;
     const created = new CanvasTexture(source);
-    created.colorSpace = SRGBColorSpace;
+    // These custom programs exchange native canvas display values directly (including their colour literals).
+    // They do not append three's output-transfer chunk: an sRGB upload would decode without re-encoding.
+    created.colorSpace = NoColorSpace;
     created.minFilter = LinearFilter;
     textures.set(source, created);
     return created;

@@ -1,0 +1,102 @@
+import { WebGLRenderer } from 'three';
+import type { MaxOrnamentSpec, OrnamentFrame } from '../../../shared/max-ornament';
+import type { OutputEffectBackend } from './output-effect-session';
+import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
+import { buildMaxOrnamentGraph } from './max-ornament-three';
+
+const valid = (frame: OrnamentFrame) =>
+  [
+    ...frame.camera,
+    ...frame.light,
+    ...frame.nodes.flatMap((node) => [
+      node.x,
+      node.y,
+      node.z,
+      node.rx,
+      node.ry,
+      node.rz,
+      node.scale,
+      node.opacity,
+    ]),
+  ].every(Number.isFinite);
+
+/** Constructed only by the shared output/active-preview gate. One renderer, at most two overlapping scene roots. */
+export function createMaxOrnamentBackend(
+  canvas: HTMLCanvasElement,
+  currentSpec: MaxOrnamentSpec,
+  previousSpec?: MaxOrnamentSpec,
+): OutputEffectBackend<MaxOrnamentGPUFrame> {
+  const current = buildMaxOrnamentGraph(currentSpec);
+  if (!current) throw new Error('Invalid abstract ornament');
+  current.root.name = 'max-current';
+  let previous: ReturnType<typeof buildMaxOrnamentGraph> = null;
+  let renderer: WebGLRenderer | undefined;
+  let disposed = false;
+  let shaderFailed = false;
+  const shaderReady = () => !shaderFailed;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    if (previous) current.scene.remove(previous.root);
+    previous?.dispose();
+    current.dispose();
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+  };
+  try {
+    previous = previousSpec ? buildMaxOrnamentGraph(previousSpec) : null;
+    if (previousSpec && !previous) throw new Error('Invalid previous abstract ornament');
+    if (previous) {
+      previous.root.name = 'max-previous';
+      current.scene.add(previous.root);
+    }
+    renderer = new WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: false,
+      preserveDrawingBuffer: false,
+      powerPreference: 'low-power',
+    });
+    renderer.setPixelRatio(1);
+    renderer.setClearColor(0x000000, 0);
+    renderer.debug.checkShaderErrors = true;
+    renderer.debug.onShaderError = () => {
+      shaderFailed = true;
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  const target = renderer;
+  return {
+    draw(shader, frame) {
+      if (
+        disposed ||
+        shaderFailed ||
+        shader !== 'max-ornament' ||
+        !Number.isFinite(frame.progress) ||
+        !Number.isFinite(frame.size.width) ||
+        !Number.isFinite(frame.size.height) ||
+        frame.size.width <= 0 ||
+        frame.size.height <= 0 ||
+        frame.size.width > 8192 ||
+        frame.size.height > 8192 ||
+        !valid(frame.current) ||
+        (frame.previous && !valid(frame.previous))
+      )
+        return false;
+      const width = Math.max(1, Math.round(frame.size.width)),
+        height = Math.max(1, Math.round(frame.size.height));
+      if (canvas.width !== width || canvas.height !== height) target.setSize(width, height, false);
+      current.resize(width, height);
+      current.apply(frame.current);
+      if (previous) {
+        previous.root.visible = frame.previous !== undefined;
+        if (frame.previous) previous.apply(frame.previous);
+      }
+      target.render(current.scene, current.camera);
+      return shaderReady() && !target.getContext().isContextLost();
+    },
+    dispose,
+  };
+}
