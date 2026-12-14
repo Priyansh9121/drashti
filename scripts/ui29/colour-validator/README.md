@@ -2,15 +2,18 @@
 
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
-Current source: piece 4's canonical sixteen-ID commit
-`84d848b31e907a4232a327022521208336da1b73`, including registration
-`2b798749840c6422a59e9182e6e8e7f825cb5a43`; manifest v3 revision 6 / role inventory 4 SHA256
-`1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7`.
-Checker 3.0.7 consumes the literal A–P roles, actual grounds, contacts and canonical core adapter.
-All A–H numeric rules, roles, pairs and core values remain byte-equivalent apart from metadata counters.
-Derived revision 3 is unchanged. I–P use only the exact already-approved core references and derived fixes;
+Current source: piece 4's canonical twenty-ID commit
+`1f6e708b2befffe13fb04ebbc0a20b28db29f480`, including canonical16
+`84d848b31e907a4232a327022521208336da1b73` and registration
+`2b798749840c6422a59e9182e6e8e7f825cb5a43`; manifest v3 revision 7 / role inventory 5 SHA256
+`fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc`.
+Checker 3.0.8 consumes the literal A–T roles, actual grounds, contacts and canonical core adapter.
+All A–P numeric rules, roles, pairs and core values remain byte-equivalent apart from metadata counters.
+Derived revision 3 is unchanged. I–T use only the exact already-approved core references and derived fixes;
 their stronger new contacts still require full actual checks and can expose a canonical conflict.
 No catalogue/mapping/core correction is borrowed or invented by this checker.
+Immutable sixteen-ID revision-6 checker 3.0.7 remains at
+`dd6144d5a3d93381ad70fbf4e1388d81de10c107`; its matching source and full r6 receipts remain historical evidence.
 Immutable eight-ID revision-5 checker 3.0.6 remains at
 `05f252e8847af480aa336879ccb067f56034f2d4`; use its matching source for historical r5 receipts.
 The requested revision-3 API remains available at immutable commit
@@ -112,7 +115,8 @@ and adding 50 new zone compositions each. Every new composition has a previously
 order and changes at least two zones by 8 L* from each prior same-arrangement item, in addition to the unchanged
 full R1–R8 checks. These are additional construction guards, never shared-rule waivers. Each catalogue has ten
 genuine families with ten entries each. The latest direct-user approve-all covers the exact current200 served
-review items; the scoped receipt is OWNER-APPROVE-ALL-AC100.json. A fresh full r6 replay follows checker publication,
+review items; the scoped receipt is OWNER-APPROVE-ALL-AC100.json. The full r6 replay passed 552460 checks;
+a fresh r7 replay is required after this checker publication,
 and real-app BASICS still gates activation. Numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
 pre/post reports, rejection logs, generator sources and uniqueness tables are in N/reports/ui29/colours/a/.
 I–L have 100 prose-only new composition ideas each in I-L-COMPOSITION-PLAN.md; they carry no values or role aliases.

@@ -81,7 +81,7 @@ export function coreSurfaceBasis(layout: DraftArrangement, id: CoreCombinationId
   const entry = data.sets.find((item) => item.id === id);
   if (!entry) throw new Error('Unknown core combination identity.');
   const expansion = isExpansionArrangementId(layout) ? expansionColourContext(layout) : null;
-  // The approved live review explicitly draws I-P on these shared ten-core grounds, never another catalogue.
+  // The approved I-T source explicitly names these ten-core grounds, never another catalogue.
   const reference: ArrangementId = expansion
     ? expansion.coreGround === 'A'
       ? 'console'

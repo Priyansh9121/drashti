@@ -108,7 +108,7 @@ describe('colour choice and existing choose-string arrangement commands', () => 
 });
 
 describe('complete own-catalogue structural registry', () => {
-  it('loads all sixteen own catalogues and uses their own system choices without borrowing', () => {
+  it('loads all twenty own catalogues and uses their own system choices without borrowing', () => {
     const r = createCatalogueRegistry(all());
     expect(r.arrangements).toEqual(DRAFT_ARRANGEMENTS);
     for (const id of DRAFT_ARRANGEMENTS) {
@@ -132,7 +132,7 @@ describe('complete own-catalogue structural registry', () => {
     expect(() => createCatalogueRegistry({ ...input, other: catalogue() })).toThrow();
     expect(() => createCatalogueRegistry({ ...input, console: analysis() })).toThrow();
   });
-  it('reads only the sixteen fixed app-data filenames and returns independent immutable records', () => {
+  it('reads only the twenty fixed app-data filenames and returns independent immutable records', () => {
     const names: string[] = [];
     const input = all();
     const r = loadCatalogueRegistry((name) => {

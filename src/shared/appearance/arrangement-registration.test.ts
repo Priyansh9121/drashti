@@ -22,6 +22,7 @@ const additions = [
   'stage-cues',
   'room-to-read',
 ];
+const throughT = ['cross-desk', 'inner-spine', 'broadcast-bridge', 'paired-bays'];
 const copy = () => structuredClone(approved);
 function entry(value: ReturnType<typeof copy>, index = 0) {
   const item = value.registrations[index];
@@ -30,10 +31,10 @@ function entry(value: ReturnType<typeof copy>, index = 0) {
 }
 
 describe('approved I-P registration independent of pinned A-H colour acceptance', () => {
-  it('publishes exactly sixteen colour-contract IDs while preserving the mounted A-H and immutable r5 lists', () => {
-    expect(APPROVED_ARRANGEMENT_IDS).toEqual([...baseline, ...additions]);
+  it('publishes exactly twenty colour-contract IDs while preserving the mounted A-H and immutable r5 lists', () => {
+    expect(APPROVED_ARRANGEMENT_IDS).toEqual([...baseline, ...additions, ...throughT]);
     expect(ARRANGEMENT_IDS).toEqual(baseline);
-    expect(DRAFT_ARRANGEMENTS).toEqual([...baseline, ...additions]);
+    expect(DRAFT_ARRANGEMENTS).toEqual([...baseline, ...additions, ...throughT]);
     expect(Object.keys(pinnedR5.arrangements)).toEqual(baseline);
   });
 
