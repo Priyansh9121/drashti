@@ -29,11 +29,11 @@ import {
 } from './combination-contract';
 import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-generator';
 
-/** All sixteen approved grids; unrelated to the preserved type/density Layout setting. */
+/** All twenty approved grids; unrelated to the preserved type/density Layout setting. */
 export const DRAFT_ARRANGEMENTS = APPROVED_ARRANGEMENT_IDS;
 export type DraftArrangement = ApprovedArrangementId;
-export const COMBINATION_MANIFEST_REVISION = 6;
-export const ROLE_INVENTORY_REVISION = 4;
+export const COMBINATION_MANIFEST_REVISION = 7;
+export const ROLE_INVENTORY_REVISION = 5;
 export const CORE_DISPLAY_GROUP = 'Default';
 
 /** Ordinary reference names only; these are no longer arrangement defaults. */
@@ -221,8 +221,13 @@ export function combinationManifest(arrangement: DraftArrangement) {
   aa('wallpaper-on-toggle', WALLPAPER_COLOUR_TOKENS.toggleFill, zoneRole(wallpaperColumn, 'surface'), 3);
   aa('wallpaper-on-toggle-words', WALLPAPER_COLOUR_TOKENS.onToggle, WALLPAPER_COLOUR_TOKENS.toggleFill, 4.5);
   aa('wallpaper-picker-count', zoneRole(wallpaperColumn, 'muted'), zoneRole(wallpaperColumn, 'band'), 4.5);
-  if (wallpaperColumn === 'right')
-    aa('wallpaper-picker-open-words', zoneRole('right', 'text'), zoneRole('right', 'band'), 4.5);
+  if (wallpaperColumn !== 'left')
+    aa(
+      'wallpaper-picker-open-words',
+      zoneRole(wallpaperColumn, 'text'),
+      zoneRole(wallpaperColumn, 'band'),
+      4.5,
+    );
   for (const use of ['name', 'hint', 'f12'])
     aa(
       `wallpaper-${use}`,
@@ -347,7 +352,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
           {
             id: 'open-tool',
             foreground: NIGHT_BAND_STRIPE_TOKENS.openTool,
-            background: zoneRole('right', 'band'),
+            background: zoneRole(expansion?.openToolZone ?? 'right', 'band'),
           },
           { id: 'sound', foreground: NIGHT_BAND_STRIPE_TOKENS.sound, background: zoneRole('desk', 'band') },
         ]
@@ -486,6 +491,14 @@ export function serializeCombinationManifests(): string {
           topology: 'Actual grid and 116px nested Sound desk contacts; no A-H adjacency substitution',
           coreGrounds:
             'Exact reviewed A/B/C core ground references, approved hexes only; own catalogues required',
+        },
+        approvedAdditionalExpansion: {
+          source: 'layouts-2/ARRANGEMENTS-Q-T.json',
+          sha256: '6b1e3fe34a72b3a5d3116c708f39626a3581ab972a8cf9a1f1d0f747a7c95a9c',
+          registrationVersion: 2,
+          approval: '14 Dec explicit owner approved-all/build order; live review may reject',
+          topology: 'Actual Q-T grids including five-column internal rails and explicit 116px Sound feet',
+          coreGrounds: 'Exact source A/B/C ten-core ground references; only existing approved derived values',
         },
         wallpaperBindingCorrections: {
           '--clear-background-edge': WALLPAPER_COLOUR_TOKENS.edge,

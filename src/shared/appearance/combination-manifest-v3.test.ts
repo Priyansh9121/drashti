@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import snapshot from './combination-manifest.v3-r6.json';
+import snapshot from './combination-manifest.v3-r7.json';
 import {
   combinationManifest,
   DRAFT_ARRANGEMENTS,
@@ -202,7 +202,7 @@ describe('all-eight shared manifest revision 3', () => {
     expect(data.sharedPalette.selection).toBe('higher-contrast-on-every-actual-ground');
   });
 
-  it('publishes deterministic sixteen-ID input while preserving the original ordered eight and old v2 input', () => {
+  it('publishes deterministic twenty-ID input while preserving the original ordered eight and old v2 input', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof snapshot;
     expect(data.version).toBe(3);
     expect(Object.keys(data.arrangements).slice(0, 8)).toEqual(arrangements);

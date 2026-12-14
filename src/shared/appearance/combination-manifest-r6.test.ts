@@ -105,14 +105,14 @@ function physicalContacts(id: string, width: number, height: number) {
 }
 
 describe('canonical sixteen-ID manifest from approved I-P physical consumers', () => {
-  it('publishes all sixteen IDs, revision6, unchanged wire3 and exact two-default policy', () => {
+  it('retains the ordered sixteen-ID prefix within the current contract and exact two-default policy', () => {
     const data = JSON.parse(serializeCombinationManifests()) as Record<string, unknown>;
     expect(DRAFT_ARRANGEMENTS).toEqual(APPROVED_ARRANGEMENT_IDS);
     expect(Object.keys(data['arrangements'] as object)).toEqual(APPROVED_ARRANGEMENT_IDS);
     expect(data).toMatchObject({
       version: 3,
-      revision: 6,
-      metadata: { catalogueVersion: 3, roleInventoryRevision: 4, promotion: previous.metadata.promotion },
+      revision: 7,
+      metadata: { catalogueVersion: 3, roleInventoryRevision: 5, promotion: previous.metadata.promotion },
     });
   });
 

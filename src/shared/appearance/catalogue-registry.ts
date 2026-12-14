@@ -19,13 +19,13 @@ function freeze<T>(value: T): T {
 /** Structural loading only: installation also requires the sole common checker's full R1–R8 receipt. */
 export function createCatalogueRegistry(input: unknown): CatalogueRegistry {
   if (input === null || typeof input !== 'object' || Array.isArray(input))
-    throw new Error('Expected all sixteen own catalogues.');
+    throw new Error('Expected all twenty own catalogues.');
   const records = input as Record<string, unknown>;
   if (
     Object.keys(records).length !== DRAFT_ARRANGEMENTS.length ||
     Object.keys(records).some((id) => !isApprovedArrangementId(id))
   )
-    throw new Error('Exactly the sixteen approved arrangement catalogues are required.');
+    throw new Error('Exactly the twenty approved arrangement catalogues are required.');
   const data = new Map<DraftArrangement, DraftCatalogue>();
   const entries = new Map<DraftArrangement, Map<string, DraftCombination>>();
   for (const id of DRAFT_ARRANGEMENTS) {
