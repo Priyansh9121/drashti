@@ -406,9 +406,11 @@ export function NoticeArea({
   const place = useNoticePlace((s) => s.place);
   const shown = imports.slice(0, 4);
   const more = imports.length - shown.length;
+  // The status cards last, at the place's end, which it keeps in sight as it scrolls (LiveColumn.tsx): what they say
+  // was always in sight in the status bar, and a long notice over them (a backup's folder) never hides a warning's OK
+  // (scheduled-backups :210); as a notice comes and goes over them, they stay where they are.
   const cards = (
     <>
-      <StatusCards platform={platform} onOpenScreens={onOpenScreens} pro={canFindMissing} />
       {shown.length > 0 && (
         <div
           data-testid="import-notice-stack"
@@ -429,6 +431,7 @@ export function NoticeArea({
         </div>
       )}
       {notice && <NoticeCard key={notice} notice={notice} canShowMedia={canFindMissing} />}
+      <StatusCards platform={platform} onOpenScreens={onOpenScreens} pro={canFindMissing} />
     </>
   );
   if (place)

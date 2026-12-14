@@ -51,8 +51,10 @@ for (const size of [
 /*
  * Simple Mode at 1024 × 700 (the owner's "Yes, fix it", 11 Dec 2026): its full-size LIVE block left 138 px of the 140
  * the rest needs (LiveColumn.tsx LIVE_REST_MIN_PX, never lowered), so the whole column scrolled with nothing open. The
- * block now gives 2 px of the empty room at its top (LIVE_GIVE_PX), and only where that alone lets it stand: at 1024 ×
- * 701 too, nowhere else checked here, Pro Mode's 1024 × 700 neither, so the look is the same at every other size.
+ * block now gives 2 px of the empty room at its top (LIVE_GIVE_PX), and only where that alone lets it stand. Since
+ * alpha.28.1 the status bar's 28 px are the column's (the owner: "also remove this line from bottom"): Simple Mode at
+ * 1024 × 700 leaves 166, and its top goes up nowhere checked here, at 701 neither, Pro Mode's 1024 × 700 neither (the
+ * one window left where it does is Pro Mode's with a video input at 1400 × 700, in the test after this one).
  */
 /*
  * What LIVE gives, by the spec's OWN copy of its rules (LiveColumn.tsx: givesRoom, spacingGive, remainderGive), from
@@ -60,7 +62,9 @@ for (const size of [
  * scrollbars, and the spec still proves them there (pinned). Where scrollbars take room (rehearsal 2, CI's Mac VM: 11
  * px classic ones), the live column's kept gutter (LiveColumn.tsx: in both layouts, so LIVE is as wide standing or
  * scrolling) makes LIVE's 16:9 picture that much narrower and about 6 px shorter, so there is less to give: CI's Mac
- * read Simple Mode's top up 0 at 1024 × 700 and 18 px given at 1400 × 700, which the copy gives there too.
+ * read Simple Mode's top up 0 at 1024 × 700 and 18 px given at 1400 × 700 (122 left), which the copy gave there too;
+ * with the status bar's 28 px the column's since alpha.28.1, 150 there, nothing given. The pins were measured again on
+ * the alpha.28.1 build (14 Dec 2026), as the room under LIVE grew by the bar's 28 px at every size.
  */
 /** LIVE's block as it gives nothing: its height as LIVE judges it (whole pixels) and to the fraction of one. */
 interface HeldBlock {
@@ -100,14 +104,15 @@ async function liveRoom(win: Page, held: HeldBlock): Promise<LiveRoom> {
   return room;
 }
 /**
- * What LIVE gives with `room` under its block (px): its top up 2 where that is all that is short of the 140 its rest
- * keeps; else, where the window is not compact (700 px tall and up), exactly what is short, 28 at most, of its empty
- * spacing; at that cap's edge, what is left under a pixel (in 64ths) from the gap under Back and Next, never below 5.
+ * What LIVE gives with `room` under its block (px), only where the window is not compact (700 px tall and up; below it
+ * nothing in the block changes, its top neither since alpha.28.1: video-cue-still :608): its top up 2 where that is
+ * all that is short of the 140 its rest keeps; else exactly what is short, 28 at most, of its empty spacing; at that
+ * cap's edge, what is left under a pixel (in 64ths) from the gap under Back and Next, never below 5.
  */
 function liveGives(room: LiveRoom, compact: boolean): { up: number; give: number; under: number } {
   const rest = 140;
   const most = 28;
-  const up = room.left < rest && room.left + 2 >= rest ? 2 : 0;
+  const up = !compact && room.left < rest && room.left + 2 >= rest ? 2 : 0;
   const short = Math.ceil(rest - room.left);
   let spacing = compact || up > 0 || short <= 0 || short > most ? 0 : short;
   let under = 0;
@@ -127,7 +132,7 @@ function pinned(where: string, gutter: number, got: number, overlay: number, ciM
     expect(got, `${where}: with CI's Mac's 11 px scrollbars`).toBe(ciMac);
 }
 
-test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top up 2 px there and at 701 alone", async () => {
+test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the block's top up nowhere since the status bar's room came to the column", async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   try {
@@ -169,8 +174,9 @@ test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top
       return up;
     };
     const sizes: readonly { size: { width: number; height: number }; overlay: number; ciMac?: number }[] = [
-      { size: { width: 1024, height: 700 }, overlay: 2, ciMac: 0 },
-      { size: { width: 1024, height: 701 }, overlay: 2 },
+      // 138 and 139 left until alpha.28.1 (2 px up), 166 and 167 since: the status bar's 28 px.
+      { size: { width: 1024, height: 700 }, overlay: 0, ciMac: 0 },
+      { size: { width: 1024, height: 701 }, overlay: 0 },
       { size: { width: 1024, height: 702 }, overlay: 0 },
       { size: { width: 1024, height: 645 }, overlay: 0 },
       { size: { width: 1008, height: 681 }, overlay: 0 },
@@ -213,8 +219,10 @@ test("Simple Mode at 1024 × 700: LIVE stands with nothing open, the block's top
  * gives of its EMPTY spacing exactly what is short, 28 px at most (LiveColumn.tsx spacingGive): its top, the gap under
  * the LIVE word, over Next and Back, over the row under them, around the levels, each down to 4 px. The picture keeps
  * its size, 140 is kept, and where the room is enough nothing moves. Pro Mode with a video input at 700 px (134), and from 1400 wide (112) too.
+ * Since alpha.28.1 the status bar's 28 px are the column's: none of these windows is short of 140 by more than a pixel,
+ * so none gives of its spacing, and Pro Mode's with a video input at 1400 × 700 (139) gives its top's 2 px alone.
  */
-test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 700, 701 and 702 in Pro Mode, giving only empty spacing; nothing given where the room is enough', async () => {
+test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 700, 701 and 702 in Pro Mode, its top up 2 px with the video input at 1400 × 700 alone since the status bar went; nothing of its spacing given where the room is enough', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
   try {
@@ -241,6 +249,15 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       });
     type Seen = NonNullable<Awaited<ReturnType<typeof measure>>>;
     const block = win.getByTestId('live-still');
+    /** How far the block's top is above its scroller's (px): LIVE_GIVE_PX where it gives that, else 0. */
+    const topUp = () =>
+      column.evaluate((c) => {
+        const still = c.querySelector('[data-testid="live-still"]');
+        const scroller = c.querySelector('[data-testid="live-scroll"]');
+        return still && scroller
+          ? scroller.getBoundingClientRect().top - still.getBoundingClientRect().top
+          : null;
+      });
     /**
      * At `size`, once LIVE has judged it: its block says what its spacing gives there (`data-give`, set with the spacing
      * itself, LiveColumn.tsx giveSpacing), `give` px or nothing (null). LIVE may stand before and after a resize, so
@@ -287,7 +304,9 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
     /**
      * At `size`, what LIVE gives by the spec's copy (liveGives), from the room it leaves with its block as in `tall`
      * (the same width, giving nothing), pinned (today's figure with overlay scrollbars, 0 for nothing; CI's Mac's where
-     * rehearsal 2 read one); then it gives exactly that (gives) or nothing (untouched). Returns its remainder (px).
+     * rehearsal 2 read one); then it gives exactly that (gives) or nothing (untouched), and its top is up by exactly
+     * what the copy says (since alpha.28.1, as it is the one give a window here still comes to), pinned to `upOverlay`
+     * with overlay scrollbars. Returns its remainder (px).
      */
     const expectAt = async (
       size: { width: number; height: number },
@@ -295,13 +314,16 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       tall: Seen,
       overlay: number,
       ciMac?: number,
+      upOverlay = 0,
     ): Promise<number> => {
       await sizeOperatorWindow(app, win, size);
       const room = await liveRoom(win, tall.held);
       const want = liveGives(room, size.height < 700);
       pinned(where, room.gutter, want.give, overlay, ciMac);
+      pinned(`${where}: its top up`, room.gutter, want.up, upOverlay);
       if (want.give > 0) await gives(size, where, tall, want.give);
       else await untouched(size, where, tall);
+      await expect.poll(topUp, { message: `${where}: its top up ${String(want.up)} px` }).toBe(want.up);
       return want.under;
     };
 
@@ -314,13 +336,14 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       wide.picture.width + wide.gutter,
       `Simple Mode, 1512 × 982: LIVE 420 wide (P3b), its picture with the column's ${String(wide.gutter)} px gutter`,
     ).toBeGreaterThan(380);
-    // What is short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420);
-    // with CI's Mac's 11 px scrollbars, 122 at 1400 × 700 (rehearsal 2).
+    // What was short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420);
+    // with CI's Mac's 11 px scrollbars, 122 at 1400 × 700 (rehearsal 2). Since alpha.28.1 the status bar's 28 px more:
+    // 143, 153, 163 (150 on CI's Mac), nothing short, nothing given.
     const simple: readonly { size: { width: number; height: number }; overlay: number; ciMac?: number }[] = [
-      { size: { width: 1400, height: 700 }, overlay: 25, ciMac: 18 },
-      { size: { width: 1400, height: 710 }, overlay: 15 },
-      { size: { width: 1400, height: 720 }, overlay: 5 },
-      { size: { width: 1512, height: 720 }, overlay: 5 },
+      { size: { width: 1400, height: 700 }, overlay: 0, ciMac: 0 },
+      { size: { width: 1400, height: 710 }, overlay: 0 },
+      { size: { width: 1400, height: 720 }, overlay: 0 },
+      { size: { width: 1512, height: 720 }, overlay: 0 },
       { size: { width: 1400, height: 725 }, overlay: 0 },
       { size: { width: 1400, height: 740 }, overlay: 0 },
       { size: { width: 1512, height: 982 }, overlay: 0 },
@@ -349,12 +372,15 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
     });
     await expect(win.getByTestId('input-on-audience')).toBeVisible();
     const pro = await at({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982', null);
-    await expectAt({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 6);
+    // 134 left at 1280 × 700 until alpha.28.1 (6 given), 162 since.
+    await expectAt({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 0);
     await expectAt({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro, 0);
     // From 1400 wide (LIVE 420) its block is 471.5 px: 111.5 under it at 1400 × 700, 28.5 short, half a pixel more than
     // all of its empty spacing with its row (the lead's cap of 28, ~18:2x): that half pixel from the gap under Back and
     // Next (the lead's (c), ~19:3x, no tolerance on 140), 6 px there and 5.5 at 700, never under 5; at 701, 28 short as
-    // LIVE judges it, at 702, 27; 152 at 740, nothing given.
+    // LIVE judges it, at 702, 27; 152 at 740, nothing given. Since alpha.28.1 the status bar's 28 px more: 139.5 at 1400 ×
+    // 700, 139 as LIVE judges it in whole pixels, so its top goes up 2 px there (LIVE_GIVE_PX) and nothing of its spacing
+    // or of the gap under Back and Next; 140.5 at 701 and 141.5 at 702, nothing given.
     const proWide = await at({ width: 1400, height: 982 }, 'Pro Mode with a video input, 1400 × 982', null);
     /** The gap between Back and Next and the line under them (px), to the top of what that line shows. */
     const underBackNext = () =>
@@ -372,7 +398,9 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       { width: 1400, height: 700 },
       'Pro Mode with a video input, 1400 × 700',
       proWide,
-      28.5,
+      0,
+      undefined,
+      2,
     );
     expect(
       await underBackNext(),
@@ -382,13 +410,13 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       { width: 1400, height: 701 },
       'Pro Mode with a video input, 1400 × 701',
       proWide,
-      28,
+      0,
     );
     expect(
       await underBackNext(),
       `Pro Mode with a video input, 1400 × 701: ${String(none)} px of the gap under Back and Next`,
     ).toBe(6 - none);
-    await expectAt({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 27);
+    await expectAt({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 0);
     await expectAt({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide, 0);
   } finally {
     await app.close();

@@ -389,9 +389,11 @@ const focusedName = (win: Page) =>
  * The sound's levels, the keyboard's stops between Next and the time bars or the cued video's card in a window 700 px
  * tall or more since a28-live-steady (the LIVE column audit's L1: right under Up next there, so nothing that comes and
  * goes moves them); below 700 px tall they are the LIVE block's last, after Go and Cancel, as before (App.tsx,
- * useCompactWindow).
+ * useCompactWindow). The Sound mark first, at the head of the Audio row since alpha.28.1 (the status bar's until then),
+ * pressable in Pro Mode, where it opens Screens and sound.
  */
 const LEVEL_STOPS = [
+  'sound-status',
   'sound-level-audio-slider',
   'sound-mute-audio',
   'sound-level-video-slider',
@@ -407,7 +409,8 @@ const focusInBars = (win: Page) =>
   win.evaluate(() => document.activeElement?.closest('[data-testid="time-bars"]') !== null);
 
 /**
- * Tab from Next until Cancel (at most 12 presses): each stop's name, and whether every stop before Go after the first
+ * Tab from Next until Cancel (at most 13 presses: 12 until alpha.28.1, when the Sound mark became one more of the
+ * levels' stops): each stop's name, and whether every stop before Go after the first
  * `skip` (the levels', levelStopsFirst) was one of the time bars' (the card comes under them, so while something plays
  * they are the stops between Next, or the levels, and Go). From Oops until alpha.28 (UI P5: Oops is beside the LIVE word
  * now, above the picture); the levels between Next and the bars from 700 px tall since a28-live-steady.
@@ -417,7 +420,7 @@ async function tabFromNext(win: Page, skip: number): Promise<{ stops: string[]; 
   await expect(win.getByTestId('show-next')).toBeFocused();
   const stops: string[] = [];
   let onlyBarsBeforeGo = true;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 13; i++) {
     await win.keyboard.press('Tab');
     const name = await focusedName(win);
     stops.push(name);
@@ -1352,7 +1355,9 @@ for (const mode of ['pro', 'simple'] as const)
       const selector =
         '[data-testid="live-still"] [data-show-control], [data-testid="sound-levels"] input, [data-testid="sound-levels"] button';
       const before = await settledStill(win, selector, `${mode} short-window LIVE controls`);
-      expect(before).toHaveLength(mode === 'pro' ? 8 : 7);
+      // The Sound mark on the Audio row one more since alpha.28.1 (the status bar's until then): a button in both modes,
+      // pressable in Pro Mode only.
+      expect(before).toHaveLength(mode === 'pro' ? 9 : 8);
       rows.push(await geometry(win, `${mode} sections at 1008 × 681`));
       const rest = win.getByTestId('live-rest');
       expect(
