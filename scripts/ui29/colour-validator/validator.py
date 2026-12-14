@@ -6,7 +6,6 @@ second independently authored schema. This module never certifies rendering or
 owner approval and never installs a palette.
 """
 import argparse
-import copy
 from collections import Counter
 from functools import lru_cache
 import hashlib
@@ -18,9 +17,9 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v2.json'
-MANIFEST_SHA256 = 'c9ae8fc82591bd3d008d1e9f109a99ffb70e5aa74ebe445721e5b0b3a42fbcd2'
-CHECKER_VERSION = '2.0.0'
+MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3.json'
+MANIFEST_SHA256 = '5ad6e927dd0749cef96341f1e157843663ae89ad37c69848c3eb103df1b750b6'
+CHECKER_VERSION = '3.0.0-diagnostic'
 RULES = tuple('R' + str(number) for number in range(1, 9))
 _spec = importlib.util.spec_from_file_location('ui29_colour_math', HERE / 'colour_math.py')
 colour = importlib.util.module_from_spec(_spec)
@@ -34,7 +33,7 @@ def _digest(value):
 def load_manifest(path=MANIFEST_PATH):
     content = Path(path).read_bytes()
     if hashlib.sha256(content).hexdigest() != MANIFEST_SHA256:
-        raise ValueError('The shared v2 manifest bytes differ from the approved immutable input.')
+        raise ValueError('The shared v3 manifest bytes differ from the approved immutable input.')
     return json.loads(content)
 
 
@@ -66,6 +65,28 @@ def _checker_hash():
         digest.update(name.encode())
         digest.update((HERE / name).read_bytes())
     return digest.hexdigest()
+
+
+def _shade(pair, actual):
+    if isinstance(actual, str):
+        return next((variant for variant, value in pair.items() if actual.lower() == value.lower()), None)
+    return None
+
+
+def _select_shade(pair, ground):
+    return 'deep' if colour.ratio(pair['deep'], ground) > colour.ratio(pair['light'], ground) else 'light'
+
+
+def _promotion_blockers(manifest):
+    metadata = manifest['metadata']
+    promotion = metadata['promotion']
+    blockers = []
+    if promotion.get('markedEntries') != 1:
+        blockers.append('The canonical schema still requires two promoted flags; the approved policy requires '
+                        'one Black promotion anchor and a separate versioned runtime Black/White policy.')
+    if promotion.get('requirePublishedCoreValues') and metadata['core']['valuesStatus'] == 'pending-BUILD-SPEC-8.8':
+        blockers.append('The canonical manifest has not yet incorporated the published section 8.8 core values.')
+    return blockers
 
 
 def _run_rules(data, manifest, evidence=None):
@@ -109,6 +130,34 @@ def _run_rules(data, manifest, evidence=None):
         return record(rule, identifier, entry, roles, metric, floor, evaluate,
                       comparison='<=' if maximum else '>=', **details)
 
+    def palette_checks(rule, stem, entry, role, pair, grounds, *, ground_in_id=False):
+        record(rule, stem + '-palette', entry, [role], 'canonical-shared-palette-member', pair,
+               lambda values: (values[role], _shade(pair, values[role]) is not None),
+               subrule='shared-palette')
+        for ground in grounds:
+            identifier = stem + '-shared-shade' + ('-' + ground if ground_in_id else '')
+
+            def selected(values, role=role, ground=ground, pair=pair):
+                variant = _select_shade(pair, values[ground])
+                expected = pair[variant]
+                actual = values[role]
+                return {'actualColour': actual, 'expectedColour': expected, 'expectedShade': variant,
+                        'actualContrast': colour.ratio(actual, values[ground]),
+                        'permittedContrasts': {key: colour.ratio(value, values[ground])
+                                               for key, value in pair.items()}}, actual.lower() == expected.lower()
+            record(rule, identifier, entry, [role, ground], 'canonical-shade-on-actual-ground',
+                   'higher-contrast permitted shade; exact tie chooses light', selected,
+                   subrule='shared-shade-selection')
+
+    def chroma_check(identifier, entry, role, pair, **details):
+        values = entry.get('tokens', {})
+        variant = _shade(pair, values.get(role)) if isinstance(values, dict) else None
+        floor = config['rules']['R4']['chromaMinByShade'].get(variant)
+        record('R4', identifier, entry, [role], 'CIELCh-chroma', floor,
+               lambda values: (colour.lch(values[role])[1],
+                               variant is not None and colour.lch(values[role])[1] >= floor),
+               comparison='>=', shade=variant, **details)
+
     for entry in entries:
         tokens = entry.get('tokens', {})
         for pair in config['aaPairs']:
@@ -151,6 +200,11 @@ def _run_rules(data, manifest, evidence=None):
                        lambda values, role=role: colour.lch(values[role])[1], subrule='daylight-tint')
 
         tools = config['tools']
+        palette = manifest['sharedPalette']
+        for context, grounds in tools['grounds'].items():
+            for tool, pair in palette['tools'].items():
+                palette_checks('R4', context + '-' + tool, entry, '--tool-' + tool + '-' + context,
+                               pair, grounds, ground_in_id=True)
         reserved = [role for group in tools['reserved'].values() for role in group]
         for context, identities in tools['contexts'].items():
             order = tools['order']
@@ -184,9 +238,8 @@ def _run_rules(data, manifest, evidence=None):
                            maximum=True, subrule='identity', context=context)
                 else:
                     centre = tools['hueCentres'][identity]
-                    scalar('R4', context + '-' + identity + '-chroma', entry, [role], 'CIELCh-chroma',
-                           rules['R4']['chromaMin'], lambda values, role=role: colour.lch(values[role])[1],
-                           subrule='identity', context=context)
+                    chroma_check(context + '-' + identity + '-chroma', entry, role, palette['tools'][identity],
+                                 subrule='identity', context=context)
                     scalar('R4', context + '-' + identity + '-hue', entry, [role], 'hue-distance-degrees',
                            rules['R4']['hueTolerance'],
                            lambda values, role=role, centre=centre: abs((colour.lch(values[role])[2] - centre + 180) % 360 - 180),
@@ -208,8 +261,10 @@ def _run_rules(data, manifest, evidence=None):
                        {'minimum': low, 'maximum': high}, reserved_hue, subrule='reserved-identity')
         for slug, identity in tools['clearIdentities'].items():
             role, centre = '--clear-' + slug + '-edge', tools['hueCentres'][identity]
-            scalar('R4', 'clear-' + slug + '-chroma', entry, [role], 'CIELCh-chroma', rules['R4']['chromaMin'],
-                   lambda values, role=role: colour.lch(values[role])[1], subrule='clear-identity')
+            ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == 'clear-' + slug)
+            palette_checks('R4', 'clear-' + slug, entry, role, palette['tools'][identity], [ground])
+            chroma_check('clear-' + slug + '-chroma', entry, role, palette['tools'][identity],
+                         subrule='clear-identity')
             scalar('R4', 'clear-' + slug + '-hue', entry, [role], 'hue-distance-degrees', rules['R4']['hueTolerance'],
                    lambda values, role=role, centre=centre: abs((colour.lch(values[role])[2] - centre + 180) % 360 - 180),
                    maximum=True, subrule='clear-identity', hueCentre=centre)
@@ -219,6 +274,9 @@ def _run_rules(data, manifest, evidence=None):
                subrule='redundant-cues', proof='declaration only; rendered presence unverified')
 
         for context, groups in config['groups'].items():
+            for slug, role in groups.items():
+                ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == slug + '-' + context)
+                palette_checks('R5', context + '-' + slug, entry, role, palette['groups'][slug], [ground])
             for first, second in itertools.combinations(groups, 2):
                 refs = [groups[first], groups[second]]
                 scalar('R5', context + '-' + first + '-' + second, entry, refs, 'deltaE2000', rules['R5']['deltaE'],
@@ -318,12 +376,16 @@ def _report(data, manifest, stage, evidence=None):
             rejected.update(item.get('combinationIds', []))
     numeric_passed = bool(result.get('numericPassed')) and set(executed) == set(RULES)
     passed = numeric_passed and structure['passed']
+    blockers = _promotion_blockers(manifest)
     return {**result, 'checkerVersion': CHECKER_VERSION, 'status': 'DRAFT_INTERNAL', 'stage': stage,
             'manifestSha256': MANIFEST_SHA256, 'checkerSha256': _checker_hash(), 'inputSha256': _digest(data),
-            'arrangement': data.get('arrangement'), 'intendedDefaultId': data.get('intendedDefaultId', data.get('defaultId')),
+            'arrangement': data.get('arrangement'),
+            'systemDefaultIds': data.get('intendedDefaultIds', data.get('defaultIds')),
+            'promotionBlockers': blockers,
             'structure': structure, 'rulesExecuted': executed, 'numericPassed': numeric_passed,
-            'eligibleForPromotion': stage == 'analysis' and passed, 'passed': stage == 'promoted' and passed,
-            'promoted': stage == 'promoted' and passed, 'ownerApproved': False, 'installed': False,
+            'eligibleForPromotion': stage == 'analysis' and passed and not blockers,
+            'passed': stage == 'promoted' and passed and not blockers,
+            'promoted': stage == 'promoted' and passed and not blockers, 'ownerApproved': False, 'installed': False,
             'renderedAcceptance': False,
             'unverified': ['Visible tool icons and names', 'Actual dashed/solid frame rendering and 2px widths',
                            'Actual 2px bar-divider rendering', 'Owner acceptance of the palette catalogue', 'App integration'],
@@ -343,22 +405,13 @@ def validate_catalogue(data, manifest=None, evidence=None):
 def promote_catalogue(data, manifest=None, evidence=None):
     manifest = _manifest(manifest)
     analysis = analyze_catalogue(data, manifest, evidence)
-    if not analysis['eligibleForPromotion']:
-        return {'status': 'DRAFT_INTERNAL', 'promoted': False, 'analysis': analysis,
-                'reason': 'Full draft analysis or intended-default structure failed; no fallback.'}
-    promoted = copy.deepcopy(data)
-    intended = promoted.pop('intendedDefaultId')
-    promoted['defaultId'] = intended
-    for entry in promoted['combinations']:
-        entry['default'] = entry['id'] == intended
-    validation = validate_catalogue(promoted, manifest, evidence)
-    result = {'status': 'DRAFT_INTERNAL', 'promoted': validation['passed'], 'analysis': analysis, 'validation': validation,
-              'ownerApproved': False, 'installed': False}
-    if validation['passed']:
-        result['catalogue'] = promoted
-    else:
-        result['reason'] = 'The required post-parse full check failed; promotion revoked.'
-    return result
+    # This exact pinned source still describes two true flags and pending core values.
+    # No legacy Console serializer or guessed replacement for piece 4's fields is retained.
+    return {'status': 'DRAFT_INTERNAL', 'promoted': False, 'analysis': analysis,
+            'ownerApproved': False, 'installed': False,
+            'reason': ('Promotion unavailable: ' + ' '.join(analysis['promotionBlockers'])
+                       if analysis['promotionBlockers'] else
+                       'A matching approved single-anchor shared serialization is required; no fallback.')}
 
 
 def exit_code(operation, result):

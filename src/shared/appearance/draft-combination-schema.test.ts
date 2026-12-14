@@ -1,162 +1,240 @@
 import { describe, expect, it } from 'vitest';
-import { combinationManifest } from './combination-manifest';
+import { combinationManifest, type DraftArrangement } from './combination-manifest';
 import {
   parseDraftCandidateCatalogue,
   parseDraftCatalogue,
   parseDraftCombination,
+  systemDefaultId,
 } from './draft-combination-schema';
 
-/** Synthetic structural probes. Identical role colours deliberately are not an R1–R8-passing palette. */
-function probe(index = 0) {
+const core = [
+  ['black', 'Black'],
+  ['white', 'White'],
+  ['graphite', 'Graphite'],
+  ['slate', 'Slate'],
+  ['ash', 'Ash'],
+  ['saffron', 'Saffron'],
+  ['teal', 'Teal'],
+  ['indigo', 'Indigo'],
+  ['plum', 'Plum'],
+  ['rich-gold', 'Rich gold'],
+] as const;
+const defaults = { dark: 'black', light: 'white' };
+
+/** Deliberately identical grey structural probes, never real core colours or a numeric PASS. */
+function probe(index = 0, arrangement: DraftArrangement = 'console') {
+  const named = core[index];
   return {
-    id: index === 0 ? 'console' : `console-probe-${index}`,
-    name: index === 0 ? 'Console' : `Transport probe ${index}`,
+    id: named?.[0] ?? `probe-${index}`,
+    name: named?.[1] ?? `Transport probe ${index}`,
     family: `Family ${index % 8}`,
-    arrangement: 'console',
-    base: index < 25 ? 'dark' : 'light',
-    default: index === 0,
-    tokens: Object.fromEntries(combinationManifest('console').roles.map((role) => [role, '#123456'])),
+    arrangement,
+    base: index === 1 || index >= 26 ? 'light' : 'dark',
+    default: index < 2,
+    tokens: Object.fromEntries(combinationManifest(arrangement).roles.map((role) => [role, '#123456'])),
   };
 }
-
-function catalogue() {
+const catalogue = () => ({
+  version: 3,
+  status: 'draft',
+  arrangement: 'console',
+  defaultIds: defaults,
+  combinations: Array.from({ length: 50 }, (_, i) => probe(i)),
+});
+function candidate() {
+  const { defaultIds: intendedDefaultIds, ...data } = catalogue();
   return {
-    version: 2,
-    status: 'draft',
-    arrangement: 'console',
-    defaultId: 'console',
-    combinations: Array.from({ length: 50 }, (_, index) => probe(index)),
+    ...data,
+    intendedDefaultIds,
+    combinations: data.combinations.map((entry) => ({ ...entry, default: false })),
   };
 }
 
-describe('draft-only colour-combination schema', () => {
-  it('preserves complete candidate metadata and exact supplied role values', () => {
-    const candidate = probe();
-    expect(parseDraftCombination(candidate)).toEqual(candidate);
+describe('version-3 draft structure with explicit dark and light system defaults', () => {
+  it('preserves exact role values and metadata without certifying synthetic colours', () => {
+    expect(parseDraftCombination(probe())).toEqual(probe());
+    expect(parseDraftCatalogue(catalogue())).toEqual(catalogue());
   });
 
-  it('requires a draft marker and explicit default id without relying on array position', () => {
-    const candidates = Array.from({ length: 50 }, (_, index) => probe(index));
-    const candidate = {
+  it('analyses an unpromoted two-entry diagnostic pool without suppressing numeric or spread failures', () => {
+    const input = { ...candidate(), combinations: candidate().combinations.slice(0, 2) };
+    expect(parseDraftCandidateCatalogue(input)).toEqual(input);
+    expect(() => parseDraftCatalogue(input)).toThrow();
+  });
+
+  it('requires exactly the Black/dark and White/light pair and rejects every missing or extra default', () => {
+    const input = catalogue();
+    for (const index of [0, 1])
+      expect(() =>
+        parseDraftCatalogue({
+          ...input,
+          combinations: input.combinations.map((entry, i) =>
+            i === index ? { ...entry, default: false } : entry,
+          ),
+        }),
+      ).toThrow();
+    expect(() =>
+      parseDraftCatalogue({
+        ...input,
+        combinations: input.combinations.map((entry, i) => (i === 2 ? { ...entry, default: true } : entry)),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseDraftCatalogue({
+        ...input,
+        combinations: input.combinations.map((entry, i) => ({ ...entry, default: i < 10 })),
+      }),
+    ).toThrow();
+    for (const mapping of [
+      { dark: 'black' },
+      { light: 'white' },
+      { dark: 'white', light: 'black' },
+      { dark: 'black', light: 'black' },
+      { dark: 'unknown', light: 'white' },
+      { ...defaults, extra: 'graphite' },
+    ])
+      expect(() => parseDraftCatalogue({ ...input, defaultIds: mapping })).toThrow();
+  });
+
+  it('rejects wrong base, wrong exact core name, duplicate identity and unknown system choices', () => {
+    for (const index of [0, 1]) {
+      const input = catalogue();
+      expect(() =>
+        parseDraftCatalogue({
+          ...input,
+          combinations: input.combinations.map((entry, i) =>
+            i === index ? { ...entry, base: index === 0 ? 'light' : 'dark' } : entry,
+          ),
+        }),
+      ).toThrow();
+      expect(() => parseDraftCombination({ ...probe(index), name: 'Wrong core name' })).toThrow();
+    }
+    expect(() => parseDraftCombination({ ...probe(9), base: 'light' })).toThrow();
+    const input = catalogue();
+    expect(() =>
+      parseDraftCatalogue({
+        ...input,
+        combinations: input.combinations.map((entry, i) =>
+          i === 2 ? { ...entry, id: 'black', name: 'Black' } : entry,
+        ),
+      }),
+    ).toThrow();
+    expect(() => parseDraftCatalogue({ ...input, combinations: input.combinations.slice(1) })).toThrow();
+  });
+
+  it('forbids promoted flags in diagnostic pools and fails missing/unknown intended defaults without fallback', () => {
+    expect(() => parseDraftCandidateCatalogue(catalogue())).toThrow();
+    const input = candidate();
+    expect(() =>
+      parseDraftCandidateCatalogue({
+        ...input,
+        combinations: input.combinations.map((entry, i) => (i === 1 ? { ...entry, default: true } : entry)),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseDraftCandidateCatalogue({ ...input, intendedDefaultIds: { dark: 'unknown', light: 'white' } }),
+    ).toThrow();
+    expect(() =>
+      parseDraftCandidateCatalogue({ ...input, combinations: input.combinations.slice(1) }),
+    ).toThrow();
+  });
+
+  it('requires all ten core identities in exact first-group order for promoted structure', () => {
+    const input = catalogue();
+    expect(() =>
+      parseDraftCatalogue({
+        ...input,
+        combinations: [...input.combinations.slice(1), input.combinations[0]],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseDraftCatalogue({
+        ...input,
+        combinations: input.combinations.map((entry, i) =>
+          i === 9 ? { ...entry, id: 'other-gold', name: 'Other gold' } : entry,
+        ),
+      }),
+    ).toThrow();
+    const tail = input.combinations.slice(10).reverse();
+    expect(
+      parseDraftCatalogue({ ...input, combinations: [...input.combinations.slice(0, 10), ...tail] })
+        .defaultIds,
+    ).toEqual(defaults);
+  });
+
+  it('rejects the superseded singular v2 default workflow explicitly', () => {
+    const old = {
       version: 2,
       status: 'draft',
       arrangement: 'console',
       defaultId: 'console',
-      combinations: [...candidates.slice(1), candidates[0]],
+      combinations: Array.from({ length: 50 }, (_, i) => ({
+        ...probe(i),
+        id: i === 0 ? 'console' : `old-probe-${i}`,
+        name: i === 0 ? 'Console' : `Old probe ${i}`,
+        default: i === 0,
+      })),
     };
-    expect(parseDraftCatalogue(candidate)).toEqual(candidate);
-  });
-
-  it('rejects a missing canonical role and extra old aliases', () => {
-    const candidate = probe();
-    const { ['--zone-top-text']: _missing, ...rest } = candidate.tokens;
-    expect(() => parseDraftCombination({ ...candidate, tokens: rest })).toThrow();
+    expect(() => parseDraftCatalogue(old)).toThrow();
+    const { defaultId: intendedDefaultId, ...rest } = old;
     expect(() =>
-      parseDraftCombination({ ...candidate, tokens: { ...candidate.tokens, '--zone-top-fg': '#123456' } }),
+      parseDraftCandidateCatalogue({
+        ...rest,
+        intendedDefaultId,
+        combinations: old.combinations.map((entry) => ({ ...entry, default: false })),
+      }),
     ).toThrow();
   });
 
-  it('rejects density ids as arrangements and preserves the separate density setting contract', () => {
-    for (const arrangement of ['saral', 'ek', 'rekha'])
+  it('requires full canonical roles and rejects old aliases, alpha hex and overlong ids', () => {
+    const entry = probe();
+    const { ['--zone-top-text']: _missing, ...rest } = entry.tokens;
+    expect(() => parseDraftCombination({ ...entry, tokens: rest })).toThrow();
+    expect(() =>
+      parseDraftCombination({ ...entry, tokens: { ...entry.tokens, '--zone-top-fg': '#123456' } }),
+    ).toThrow();
+    expect(() =>
+      parseDraftCombination({ ...entry, tokens: { ...entry.tokens, '--zone-top-text': '#12345680' } }),
+    ).toThrow();
+    expect(() => parseDraftCombination({ ...entry, id: 'x'.repeat(81) })).toThrow();
+    expect(() => parseDraftCombination({ ...entry, base: 'system' })).toThrow();
+  });
+
+  it('rejects density ids, borrowed arrangement entries and installed/final claims', () => {
+    for (const arrangement of ['saral', 'ek', 'rekha', 'night-studio', 'daylight-bands'])
       expect(() => parseDraftCombination({ ...probe(), arrangement })).toThrow();
-  });
-
-  it('rejects invalid base, overlong selection id, and alpha values', () => {
-    const candidate = probe();
-    expect(() => parseDraftCombination({ ...candidate, base: 'system' })).toThrow();
-    expect(() => parseDraftCombination({ ...candidate, id: 'x'.repeat(81) })).toThrow();
-    expect(() =>
-      parseDraftCombination({
-        ...candidate,
-        tokens: { ...candidate.tokens, '--zone-top-text': '#12345680' },
-      }),
-    ).toThrow();
-  });
-
-  it('rejects an installed/final claim and entries from a different arrangement', () => {
-    expect(() => parseDraftCatalogue({ ...catalogue(), status: 'final' })).toThrow();
     expect(() => parseDraftCatalogue({ ...catalogue(), arrangement: 'night' })).toThrow();
+    expect(() => parseDraftCatalogue({ ...catalogue(), status: 'final' })).toThrow();
   });
 
-  it('rejects duplicate ids and an undeclared, mismatched or multiply marked default', () => {
-    const candidate = catalogue();
-    expect(() => parseDraftCatalogue({ ...candidate, defaultId: 'unknown' })).toThrow();
+  it('retains every R8 structural floor across core and additional entries together', () => {
+    const input = catalogue();
+    expect(() => parseDraftCatalogue({ ...input, combinations: input.combinations.slice(0, 49) })).toThrow();
     expect(() =>
       parseDraftCatalogue({
-        ...candidate,
-        combinations: candidate.combinations.map((entry, index) =>
-          index === 1 ? { ...entry, id: 'console' } : entry,
+        ...input,
+        combinations: input.combinations.map((entry, i) => ({ ...entry, family: `Family ${i % 7}` })),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseDraftCatalogue({
+        ...input,
+        combinations: input.combinations.map((entry, i) =>
+          i < 11 ? { ...entry, family: 'Same family' } : entry,
         ),
       }),
     ).toThrow();
-    expect(() =>
-      parseDraftCatalogue({
-        ...candidate,
-        combinations: candidate.combinations.map((entry, index) =>
-          index === 1 ? { ...entry, default: true } : entry,
-        ),
-      }),
-    ).toThrow();
-  });
-
-  it('rejects fewer than fifty entries, fewer than eight families and more than ten in one family', () => {
-    const candidate = catalogue();
-    expect(() =>
-      parseDraftCatalogue({ ...candidate, combinations: candidate.combinations.slice(1) }),
-    ).toThrow();
-    expect(() =>
-      parseDraftCatalogue({
-        ...candidate,
-        combinations: candidate.combinations.map((entry, index) => ({
-          ...entry,
-          family: `Family ${index % 7}`,
-        })),
-      }),
-    ).toThrow();
-    expect(() =>
-      parseDraftCatalogue({
-        ...candidate,
-        combinations: candidate.combinations.map((entry, index) =>
-          index < 11 ? { ...entry, family: 'Family 0' } : entry,
-        ),
-      }),
-    ).toThrow();
-  });
-
-  it('rejects a catalogue with fewer than fifteen dark or light combinations', () => {
-    const candidate = catalogue();
     for (const base of ['dark', 'light'])
       expect(() =>
         parseDraftCatalogue({
-          ...candidate,
-          combinations: candidate.combinations.map((entry) => ({ ...entry, base })),
+          ...input,
+          combinations: input.combinations.map((entry, i) => (i < 2 ? entry : { ...entry, base })),
         }),
       ).toThrow();
   });
 
-  it('allows an unpromoted diagnostic pool while leaving count/spread failures for the common checker', () => {
-    const { defaultId: intendedDefaultId, ...unpromoted } = catalogue();
-    const candidate = {
-      ...unpromoted,
-      intendedDefaultId,
-      combinations: [{ ...probe(), default: false }],
-    };
-    expect(parseDraftCandidateCatalogue(candidate)).toEqual(candidate);
-    expect(() => parseDraftCatalogue(candidate)).toThrow();
-  });
-
-  it('never treats an entry in a diagnostic pool as the promoted default', () => {
-    expect(() => parseDraftCandidateCatalogue(catalogue())).toThrow();
-  });
-
-  it('rejects an unknown intended default without selecting a fallback', () => {
-    const { defaultId: _defaultId, ...unpromoted } = catalogue();
-    expect(() =>
-      parseDraftCandidateCatalogue({
-        ...unpromoted,
-        intendedDefaultId: 'unknown',
-        combinations: unpromoted.combinations.map((entry) => ({ ...entry, default: false })),
-      }),
-    ).toThrow();
+  it('selects only the explicit Black or White identity from the supplied system preference', () => {
+    expect(systemDefaultId(true)).toBe('black');
+    expect(systemDefaultId(false)).toBe('white');
   });
 });

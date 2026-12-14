@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import manifestSnapshot from './combination-manifest.v2.json';
-import {
-  COLOUR_RULES,
-  DRAFT_ARRANGEMENTS,
-  combinationManifest,
-  serializeCombinationManifests,
-} from './combination-manifest';
+import { COLOUR_RULES, combinationManifest, serializeCombinationManifests } from './combination-manifest';
 
 describe('BUILD-SPEC v2 colour-combination role coverage', () => {
   it('requires canonical text/surface roles and distinct card frames for Console', () => {
@@ -16,32 +11,32 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     expect(manifest.roles).toContain('--zone-right-live-edge');
     expect(manifest.roles).toContain('--frame-live-on-card');
     expect(manifest.roles).toContain('--frame-next-on-card');
-    expect(manifest.roles).toHaveLength(133);
-    expect(new Set(manifest.roles).size).toBe(133);
+    expect(manifest.roles).toHaveLength(135);
+    expect(new Set(manifest.roles).size).toBe(135);
     expect(manifest.roles).not.toContain('--zone-top-fg');
     expect(manifest.roles).not.toContain('--zone-top-panel');
   });
 
   it('requires Night studio’s four additional band stripes', () => {
     const manifest = combinationManifest('night');
-    expect(manifest.roles).toHaveLength(137);
+    expect(manifest.roles).toHaveLength(139);
     for (const zone of ['left', 'middle', 'right', 'desk'])
       expect(manifest.roles).toContain(`--zone-${zone}-stripe`);
   });
 
   it('requires the same complete base roles for Daylight, without restoring an old White ground', () => {
     const manifest = combinationManifest('daylight');
-    expect(manifest.roles).toHaveLength(133);
+    expect(manifest.roles).toHaveLength(135);
     expect(manifest.roles).toContain('--tool-audio-on-chrome');
     expect(manifest.roles).toContain('--clear-background-edge');
     expect(manifest.roles).toContain('--zone-desk-meter-hot');
   });
 
   it('enumerates every declared AA pair with canonical roles and exact word/mark floors', () => {
-    for (const arrangement of DRAFT_ARRANGEMENTS) {
+    for (const arrangement of ['console', 'night', 'daylight'] as const) {
       const manifest = combinationManifest(arrangement);
       const roles = new Set(manifest.roles);
-      expect(manifest.aaPairs).toHaveLength(arrangement === 'night' ? 131 : 127);
+      expect(manifest.aaPairs).toHaveLength(arrangement === 'night' ? 135 : 131);
       expect(new Set(manifest.aaPairs.map((pair) => pair.id)).size).toBe(manifest.aaPairs.length);
       for (const pair of manifest.aaPairs) {
         expect(roles.has(pair.foreground), pair.id).toBe(true);
@@ -123,7 +118,7 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
   });
 
   it('requires card-frame separation everywhere without synthesizing a non-studio NEXT box', () => {
-    for (const arrangement of DRAFT_ARRANGEMENTS) {
+    for (const arrangement of ['console', 'night', 'daylight'] as const) {
       const manifest = combinationManifest(arrangement);
       expect(manifest.roles).not.toContain('--zone-right-next-edge');
       expect(manifest.roles).not.toContain('--zone-right-on-next-label');
@@ -148,7 +143,7 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     const serialized = serializeCombinationManifests();
     expect(serializeCombinationManifests()).toBe(serialized);
     expect(serialized.endsWith('\n')).toBe(true);
-    expect(serialized).toContain('"intendedDefaultId"');
+    expect(serialized).toContain('"intendedDefaultIds"');
     expect(serialized).toContain('"night-studio"');
     expect(serialized).toContain('"daylight-bands"');
     expect(serialized).not.toContain('--zone-top-fg');
@@ -156,7 +151,9 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     expect(serialized).toContain('"fallbackDefault": false');
   });
 
-  it('keeps the committed checker input identical to the generated pair/rule metadata', () => {
-    expect(serializeCombinationManifests()).toBe(`${JSON.stringify(manifestSnapshot, null, 2)}\n`);
+  it('retains the immutable former v2 input as historical provenance', () => {
+    expect(manifestSnapshot.version).toBe(2);
+    expect(Object.keys(manifestSnapshot.arrangements)).toEqual(['console', 'night', 'daylight']);
+    expect(manifestSnapshot.arrangements.console.roles).toHaveLength(133);
   });
 });

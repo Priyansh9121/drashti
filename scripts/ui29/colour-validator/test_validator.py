@@ -10,26 +10,28 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("ui29_validator", HERE / "validator.py")
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-MANIFEST = json.loads((HERE.parents[2] / "src/shared/appearance/combination-manifest.v2.json").read_text())
+MANIFEST = subject.load_manifest()
 RULES = {f"R{number}" for number in range(1, 9)}
 
 
-def pool(arrangement="console", count=1):
+def pool(arrangement="console", count=2):
     manifest = MANIFEST["arrangements"][arrangement]
-    reference = manifest["default"]
     entries = []
+    cores = MANIFEST["metadata"]["core"]["entries"]
     for index in range(count):
+        core = cores[index] if index < len(cores) else None
         entries.append({
-            "id": reference["id"] if index == 0 else f"probe-{index}",
-            "name": reference["name"] if index == 0 else f"Probe {index}",
-            "family": f"family-{index % 8}",
+            "id": core["id"] if core else f"probe-{index}",
+            "name": core["name"] if core else f"Probe {index}",
+            "family": "Default" if core else f"family-{index % 8}",
             "arrangement": arrangement,
-            "base": "dark" if index % 2 == 0 else "light",
+            "base": ("light" if core["id"] in ("white", "ash", "saffron", "indigo") else "dark")
+                    if core else ("dark" if index % 2 == 0 else "light"),
             "default": False,
             "tokens": {role: "#808080" for role in manifest["roles"]},
         })
-    return {"version": 2, "status": "draft", "arrangement": arrangement,
-            "intendedDefaultId": reference["id"], "combinations": entries}
+    return {"version": 3, "status": "draft", "arrangement": arrangement,
+            "intendedDefaultIds": {"dark": "black", "light": "white"}, "combinations": entries}
 
 
 def numeric_double(passed=True):
@@ -40,7 +42,7 @@ def numeric_double(passed=True):
 
 
 class ValidatorTests(unittest.TestCase):
-    def check(self, report, rule, identifier, candidate="console"):
+    def check(self, report, rule, identifier, candidate="black"):
         matches = [item for item in report["checks"] if item["rule"] == rule
                    and item["id"] == identifier and item.get("candidateId") == candidate]
         self.assertEqual(len(matches), 1, (rule, identifier, candidate))
@@ -62,7 +64,7 @@ class ValidatorTests(unittest.TestCase):
                        "--zone-bar-blackout": "#000000", "--zone-bar-on-blackout": "#ffffff"})
         report = subject.analyze_catalogue(data, MANIFEST)
         checks = [item for item in report["checks"] if item["rule"] == "R1"]
-        self.assertEqual(len(checks), 127)
+        self.assertEqual(len(checks), 131 * 2)
         grey = self.check(report, "R1", "top-text")
         self.assertFalse(grey["passed"])
         self.assertLess(grey["value"], 4.5)
@@ -80,7 +82,7 @@ class ValidatorTests(unittest.TestCase):
         report = subject.analyze_catalogue(pool(), MANIFEST)
         checks = [item for item in report["checks"] if item["rule"] == "R4"
                   and item.get("subrule") == "reserved" and "--zone-desk-meter-hot" in item.get("roles", [])]
-        self.assertEqual(len(checks), 4 * 9)
+        self.assertEqual(len(checks), 2 * 4 * 9)
         self.assertTrue(all(not item["passed"] and item["floor"] == 15 for item in checks))
 
     def test_b_rail_pairs_are_strict_while_declared_bar_divider_can_pass(self):
@@ -91,19 +93,19 @@ class ValidatorTests(unittest.TestCase):
         tokens.update({"--zone-top-line": "#ffffff", "--zone-bar-line": "#ffffff"})
         report = subject.analyze_catalogue(data, MANIFEST)
         for identifier in ("right-top", "desk-top", "left-middle"):
-            self.assertFalse(self.check(report, "R2", identifier, "night-studio")["passed"])
-        self.assertTrue(self.check(report, "R2", "top-left", "night-studio")["passed"])
-        self.assertTrue(self.check(report, "R2", "bar-left", "night-studio")["passed"])
+            self.assertFalse(self.check(report, "R2", identifier)["passed"])
+        self.assertTrue(self.check(report, "R2", "top-left")["passed"])
+        self.assertTrue(self.check(report, "R2", "bar-left")["passed"])
 
     def test_top_bottom_exact_pairs_and_all_arrangement_card_frames(self):
         for arrangement in ("console", "night", "daylight"):
             report = subject.analyze_catalogue(pool(arrangement), MANIFEST)
             bars = {item["id"]: item for item in report["checks"]
-                    if item["rule"] == "R2" and item.get("kind") == "bar"}
+                    if item["rule"] == "R2" and item.get("kind") == "bar" and item.get("candidateId") == "black"}
             self.assertEqual(set(bars), {"top-left", "top-middle", "top-right", "bar-left", "bar-middle", "bar-desk"})
             self.assertEqual(bars["top-left"]["roles"][:2], ["--zone-top-surface", "--zone-left-band"])
             frames = [item for item in report["checks"] if item["rule"] == "R6" and item.get("metric") == "deltaE2000"]
-            self.assertEqual(len(frames), 4)
+            self.assertEqual(len(frames), 8)
             self.assertTrue(all("--frame-next-on-card" in item["roles"] for item in frames))
             self.assertFalse(any("--zone-right-next-edge" in item.get("roles", []) for item in report["checks"]))
 
@@ -111,8 +113,8 @@ class ValidatorTests(unittest.TestCase):
         report = subject.analyze_catalogue(pool(), MANIFEST)
         any_pairs = [item for item in report["checks"] if item["rule"] == "R4" and item.get("subrule") == "cvd-any"]
         adjacent = [item for item in report["checks"] if item["rule"] == "R4" and item.get("subrule") == "cvd-adjacent"]
-        self.assertEqual(len(any_pairs), 4 * 3 * 36)
-        self.assertEqual(len(adjacent), 4 * 3 * 8)
+        self.assertEqual(len(any_pairs), 2 * 4 * 3 * 36)
+        self.assertEqual(len(adjacent), 2 * 4 * 3 * 8)
         self.assertEqual({item["floor"] for item in any_pairs}, {3})
         self.assertEqual({item["floor"] for item in adjacent}, {8})
 
@@ -157,40 +159,47 @@ class ValidatorTests(unittest.TestCase):
     def test_invalid_intended_default_and_unknown_id_never_promote(self):
         data = pool()
         self.assertFalse(subject.promote_catalogue(data, MANIFEST)["promoted"])
-        data["intendedDefaultId"] = "missing"
+        data["intendedDefaultIds"]["dark"] = "missing"
         report = subject.analyze_catalogue(data, MANIFEST)
         self.assertFalse(report["structure"]["passed"])
         self.assertEqual(set(report["rulesExecuted"]), RULES)
         self.assertFalse(subject.promote_catalogue(data, MANIFEST)["promoted"])
 
-    def test_real_piece4_strict_parser_rejects_multiple_defaults(self):
+    def test_real_piece4_strict_parser_rejects_extra_marked_entries(self):
         data = pool(count=50)
-        data["defaultId"] = data.pop("intendedDefaultId")
+        data["defaultIds"] = data.pop("intendedDefaultIds")
         data["combinations"][0]["default"] = True
         data["combinations"][1]["default"] = True
+        data["combinations"][2]["default"] = True
         with self.assertRaises(ValueError):
             subject.strict_parse(data, "promoted")
 
-    def test_promotion_runs_real_strict_parser_then_full_numeric_check_again(self):
+    def test_old_two_flag_source_cannot_promote_even_after_real_parser_and_all_numeric_rules(self):
         data = pool(count=50)
         original = copy.deepcopy(data)
-        with mock.patch.object(subject, "_run_rules", side_effect=[numeric_double(), numeric_double()]) as rules:
+        with mock.patch.object(subject, "_run_rules", return_value=numeric_double()) as rules:
             with mock.patch.object(subject, "strict_parse", wraps=subject.strict_parse) as parser:
                 result = subject.promote_catalogue(data, MANIFEST)
-        self.assertEqual(rules.call_count, 2)
-        self.assertEqual([call.args[1] for call in parser.call_args_list], ["analysis", "promoted"])
-        self.assertTrue(result["promoted"])
-        self.assertEqual(sum(item["default"] for item in result["catalogue"]["combinations"]), 1)
-        self.assertEqual(data, original)
-        self.assertEqual(set(result["validation"]["rulesExecuted"]), RULES)
-
-    def test_failed_post_parse_full_check_revokes_promotion(self):
-        data = pool(count=50)
-        with mock.patch.object(subject, "_run_rules", side_effect=[numeric_double(), numeric_double(False)]) as rules:
-            result = subject.promote_catalogue(data, MANIFEST)
-        self.assertEqual(rules.call_count, 2)
+        self.assertEqual(rules.call_count, 1)
+        self.assertEqual([call.args[1] for call in parser.call_args_list], ["analysis"])
         self.assertFalse(result["promoted"])
         self.assertNotIn("catalogue", result)
+        self.assertTrue(result["analysis"]["structure"]["passed"])
+        self.assertEqual(set(result["analysis"]["rulesExecuted"]), RULES)
+        self.assertTrue(result["analysis"]["promotionBlockers"])
+        self.assertEqual(data, original)
+
+    def test_single_anchor_promoted_input_still_runs_all_rules_when_shared_schema_rejects_it(self):
+        data = pool(count=50)
+        data["defaultIds"] = data.pop("intendedDefaultIds")
+        data["combinations"][0]["default"] = True
+        with mock.patch.object(subject, "_run_rules", return_value=numeric_double(False)) as rules:
+            result = subject.validate_catalogue(data, MANIFEST)
+        self.assertEqual(rules.call_count, 1)
+        self.assertFalse(result["promoted"])
+        self.assertFalse(result["structure"]["passed"])
+        self.assertEqual(set(result["rulesExecuted"]), RULES)
+        self.assertTrue(result["promotionBlockers"])
 
     def test_changed_manifest_cannot_weaken_a_floor(self):
         changed = copy.deepcopy(MANIFEST)
@@ -209,7 +218,7 @@ class ValidatorTests(unittest.TestCase):
     def test_zone_worst_pairs_and_rejected_candidates_are_in_summary(self):
         report = subject.analyze_catalogue(pool(), MANIFEST)
         self.assertTrue(report["summary"]["worst"]["R2"])
-        self.assertEqual(report["summary"].get("rejectedCandidates"), ["console"])
+        self.assertEqual(report["summary"].get("rejectedCandidates"), ["black", "white"])
 
     def test_cli_success_exit_follows_the_selected_stage(self):
         self.assertEqual(subject.exit_code("analyze", {"eligibleForPromotion": True, "passed": False}), 0)
