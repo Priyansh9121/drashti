@@ -40,7 +40,7 @@ class SharedPaletteV3Tests(unittest.TestCase):
 
     def test_public_manifest_is_the_exact_committed_v3_input(self):
         self.assertEqual(subject.load_manifest()['version'], 3)
-        self.assertEqual(subject.load_manifest().get('revision'), 4)
+        self.assertEqual(subject.load_manifest().get('revision'), 5)
         self.assertEqual(subject.load_manifest(), MANIFEST)
 
     def test_every_arrangement_runs_every_actual_aa_pair_and_all_rules(self):

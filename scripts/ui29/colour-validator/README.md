@@ -3,20 +3,24 @@
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
 Current source: piece 4's all-eight commit
-`6285b4c38f1eb8853406a6f5c49dc3cda1bb011a`, manifest v3 revision 4 SHA256
-`b2d20f031c82a0491dcb5fdf85f8e7b613382ee13bf08b436d2f16f3fd0d901f`.
+`6403a321d6b1f2b3625081078eb3a835187d810e`, manifest v3 revision 5 SHA256
+`22e08d23fa27a707220659949e08c08aebc0c117ea30cec43e2b5a30dc31a46d`.
+Checker 3.0.6 consumes the exact source-owned derived revision 3, including the approved
+19 C-only surface tints and 20 corrected derived red-fill contexts. All numeric rules,
+role inventories, actual-ground pairs and shared palette bytes are unchanged from revision 4.
 The requested revision-3 API remains available at immutable commit
 `03186606ac344af608d1f80311d3f9917265bf7e`; use each checker's exact matching source contract.
-Revision 4 reserves `Default` for the ten-core display group. Every core has an explicit genuine
+Revision 4's display-group contract remains: `Default` is the ten-core display group. Every core has an explicit genuine
 family and counts toward all R8 totals. Reserved display labels cannot supply an eighth family.
 The final lead ruling withdraws the one-anchor proposal: committed v3 is canonical, with exactly two true flags,
 Black/dark and White/light, `defaultIds:{dark:'black',light:'white'}` and runtime system selection. Both entries
-and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and next manifest;
+and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and manifest;
 the published derived-role revision is consumed without a core waiver. This checker uses the real shared adapter
 and strict schema without inventing fields. Complete A/C
 draft catalogues each contain ten cores and forty additional sets. Every source revision requires a fresh
-full catalogue check; old passing checks cannot be grandfathered. C's unchanged surface-tint rule remains
-a documented source clarification, not a silent exemption. Only successful full promotion produces a catalogue.
+full catalogue check; old passing checks cannot be grandfathered. C's surface-tint rule remains chroma >= 4
+on left/middle/right surfaces; the lead explicitly approved the minimal canonical corrections.
+Only successful full promotion produces a catalogue.
 
 The validator consumes piece 4's emitted version-3 JSON manifest and diagnostic candidate input described in
 `N/reports/ui29/colours/V3-PLUMBING.md`. Its two-default promotion policy is the final canonical ruling.

@@ -11,7 +11,7 @@ subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
 manifest = subject.validator.load_manifest()
 basis = json.loads((HERE.parents[2] / 'src/shared/appearance/core-surface-basis.v1.json').read_text())
-derived = json.loads((HERE.parents[2] / 'src/shared/appearance/core-derived-roles.v2.json').read_text())
+derived = json.loads((HERE.parents[2] / 'src/shared/appearance/core-derived-roles.v3.json').read_text())
 
 
 class CatalogueBuilderTests(unittest.TestCase):
@@ -28,14 +28,18 @@ class CatalogueBuilderTests(unittest.TestCase):
                     if not role.startswith('--zone-side-'):
                         corrected = derived['overrides'][arrangement][entry['id']].get(role, value)
                         self.assertEqual(entry['tokens'][role], corrected, (arrangement, entry['id'], role))
-                        if role.endswith(('-surface', '-band')):
+                        # Only the literal source-owned C surface overrides may alter approved grounds.
+                        if role.endswith(('-surface', '-band')) and not (
+                                arrangement == 'daylight' and role.endswith('-surface')
+                                and role in derived['overrides'][arrangement][entry['id']]):
                             self.assertEqual(entry['tokens'][role], value, (arrangement, entry['id'], role))
                 for role, value in derived['overrides'][arrangement][entry['id']].items():
                     self.assertEqual(entry['tokens'][role], value, (arrangement, entry['id'], role))
                 for role in ('--zone-top-line', '--zone-bar-line'):
                     self.assertEqual(entry['tokens'][role], source['barDivider'] or entry['tokens'][role.replace('-line', '-surface')])
         for name, expected in [('core-surface-basis.v1.json', 'efab7558ef358d9e1376542403d5860f9c1a6732a01c7e7eda67114416457c51'),
-                               ('core-derived-roles.v2.json', 'd890f4dc05f5728212ea11362dd8c6cb109a1de74c8608b27082bf31d494a051')]:
+                               ('core-derived-roles.v2.json', 'd890f4dc05f5728212ea11362dd8c6cb109a1de74c8608b27082bf31d494a051'),
+                               ('core-derived-roles.v3.json', '059c6fc33cf1031efcd6450d8177bbc3847144bbcf17e4858616da8d8412c8f5')]:
             self.assertEqual(hashlib.sha256((HERE.parents[2] / 'src/shared/appearance' / name).read_bytes()).hexdigest(), expected)
 
     def test_builder_does_not_borrow_an_unowned_arrangement(self):
