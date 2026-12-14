@@ -18,9 +18,9 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r5.json'
-MANIFEST_SHA256 = '22e08d23fa27a707220659949e08c08aebc0c117ea30cec43e2b5a30dc31a46d'
-CHECKER_VERSION = '3.0.6'
+MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r7.json'
+MANIFEST_SHA256 = 'fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc'
+CHECKER_VERSION = '3.0.8'
 RULES = tuple('R' + str(number) for number in range(1, 9))
 _spec = importlib.util.spec_from_file_location('ui29_colour_math', HERE / 'colour_math.py')
 colour = importlib.util.module_from_spec(_spec)
