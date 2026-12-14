@@ -1,5 +1,6 @@
+// Immutable A-H reference proof; runtime20 source equivalence is checked separately.
 import { describe, expect, it } from 'vitest';
-import { ARRANGEMENT_IDS, type ArrangementId } from './arrangements';
+import { A_H_ARRANGEMENT_IDS as ARRANGEMENT_IDS, type ArrangementId } from './arrangements';
 import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
 import {
   coreSurfaceBasis,

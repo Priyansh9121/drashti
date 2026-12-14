@@ -39,7 +39,7 @@ describe('existing appearance file arrangement and migration state', () => {
       colourState: { version: 1, selections: { console: { mode: 'system' } } },
     });
   });
-  it('allows only eight arrangement IDs; unknown values preserve every unrelated field', () => {
+  it('allows only twenty approved arrangement IDs; unknown values preserve every unrelated field', () => {
     const dir = folder();
     for (const arrangement of [
       ...ARRANGEMENT_IDS,
@@ -216,6 +216,6 @@ describe('the existing choose-string Main path', () => {
       'arrangement:console ',
     ])
       expect(service.choose(command)).toBe(false);
-    expect(service.view().arrangement).toBe('cue-list');
+    expect(service.view().arrangement).toBe('paired-bays');
   });
 });
