@@ -7,7 +7,13 @@ const sharedRequire = Module.createRequire('/Users/priyanshranpura/Desktop/Drash
 try {
   const esbuild = sharedRequire('esbuild');
   const built = esbuild.buildSync({
-    entryPoints: [path.join(root, 'src/shared/appearance/draft-combination-schema.ts')],
+    stdin: {
+      contents:
+        "export { parseDraftCombination, parseDraftCandidateCatalogue, parseDraftCatalogue } from './draft-combination-schema'; export { coreSurfaceBasis } from './core-surface-basis';",
+      resolveDir: path.join(root, 'src/shared/appearance'),
+      loader: 'ts',
+      sourcefile: 'ui29-shared-source.ts',
+    },
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -22,11 +28,16 @@ try {
     analysis: 'parseDraftCandidateCatalogue',
     promoted: 'parseDraftCatalogue',
     candidate: 'parseDraftCombination',
+    'core-basis': 'coreSurfaceBasis',
   };
   const method = methods[process.argv[2]];
   if (!method) throw new Error('Unknown schema stage.');
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-  process.stdout.write(JSON.stringify({ ok: true, value: compiled.exports[method](input) }));
+  const value =
+    process.argv[2] === 'core-basis'
+      ? compiled.exports[method](input.arrangement, input.id)
+      : compiled.exports[method](input);
+  process.stdout.write(JSON.stringify({ ok: true, value }));
 } catch (error) {
   process.stdout.write(
     JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }),

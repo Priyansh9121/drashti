@@ -2,13 +2,14 @@ import { useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
+import { ToolIdentityIcon } from '../ui/Identity';
+import { toolIdentityStyle } from '../ui/identity-colours';
 import { Tooltip } from '../ui/Tooltip';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
 import type { ToolDockStatus } from './tool-dock-status';
 import { TOOL_BY_ID } from './live-tools';
 import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
-import { GOLD_BAR } from '../ui/signature';
 import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW, toolGridVars } from './tool-accordion';
 
 /*
@@ -125,11 +126,11 @@ export function ToolRail({
               describes={false}
             >
               <Button
-                icon={tool.icon}
                 aria-label={tool.name}
                 size="sm"
                 variant={open ? 'secondary' : 'ghost'}
                 className="relative w-full min-w-0 justify-start"
+                style={toolIdentityStyle(id)}
                 data-testid={`tool-rail-${id}`}
                 aria-expanded={open}
                 aria-controls={open ? bodyId(id) : undefined}
@@ -146,6 +147,7 @@ export function ToolRail({
                 }}
                 onClick={() => onSelect(id)}
               >
+                <ToolIdentityIcon id={id} icon={tool.icon} />
                 <span className="min-w-0 truncate">{tool.name}</span>
                 {status && (
                   <>
@@ -163,10 +165,9 @@ export function ToolRail({
                   <span
                     aria-hidden="true"
                     data-tool-open-bar=""
-                    // In the brand's gold (alpha.28, P12 Signature 3: brand.ts), the look's accent where no gold holds.
                     // In from each side by the button's own corner (ui29 audit TL4), so its ends clear the curve in every
                     // look and Layout (Parijat's and Ek's rounder corners), never 4 px into a 6–12 px corner.
-                    className={`pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
+                    className="pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full bg-(--identity-live) forced-colors:bg-[Highlight]"
                   />
                 )}
               </Button>

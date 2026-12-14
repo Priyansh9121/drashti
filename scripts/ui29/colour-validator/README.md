@@ -3,13 +3,14 @@
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
 Current state: version-3 **diagnostics only**, consuming piece 4's all-eight source commit
-`68105b6ba9bffefe4d305daeb832a6d4faf09710`, manifest SHA256
-`5ad6e927dd0749cef96341f1e157843663ae89ad37c69848c3eb103df1b750b6`.
+`88f8a576a531d38bea8c361065d4ca41e8213756`, manifest v3 revision 2 SHA256
+`d536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec`.
 The shared source still requires two promoted flags and marks core values pending. The latest direct ruling
 instead requires one Black promotion anchor, a separate versioned runtime Black/White policy and the approved
 section 8.8 values. Therefore promotion and ready validation are blocked. Piece 4 owns the corrected fields
-and core source; this checker will consume that revision without inventing an app schema. No actual candidate,
-core set or default has been accepted here.
+and core source; this checker consumes their actual core adapter without inventing an app schema. Complete A/C
+draft catalogues each contain ten exact approved cores and forty additional checked sets. The whole catalogues
+remain unpromoted because core inputs fail actual AA checks. No catalogue/default has been accepted here.
 
 The validator consumes piece 4's emitted version-3 JSON manifest and diagnostic candidate input described in
 `N/reports/ui29/colours/V3-PLUMBING.md`. Its paired promotion policy is superseded by the direct one-anchor ruling.
@@ -50,6 +51,16 @@ permitted shade on every declared ground. List marks check both normal and selec
 deep 20 follows actual shade membership, regardless of combination base. Invalid colours remain in failure
 reports; they are never replaced with a hypothetical passing shade. All declared reserved and group pairs
 remain checked; no unstated pair exclusion or core waiver is introduced.
+
+R5 follows BUILD-SPEC 8.3 and the sanctioned `rules.py`: the seven named groups have all 21 pairwise checks on
+stage and card. Blank retains canonical shade/AA/neutral-chroma checks. The earlier all-eight pairwise
+interpretation was a checker error and is corrected after an AssertionError red; its numeric floor remains 10.
+
+`catalogue_builder.py` constructs only Console and Daylight. It calls piece 4's actual `coreSurfaceBasis` through
+the in-memory bridge, preserves every supplied approved core token, explicitly fills the missing canonical roles,
+and keeps all flags false. Bounded deterministic candidate construction calls this same checker's R1–R6 and R7
+comparison. Every final draft then receives the entire real structural parse and FULL R1–R8 analysis, including
+every core, near-copy pair and family/base count. Search rejection counts and complete failures are retained.
 
 `schema_bridge.cjs` bundles the existing strict TypeScript parser in memory with the already installed esbuild
 and zod dependencies. It writes no bundle, modifies no application file and installs no library. Structural

@@ -1,0 +1,105 @@
+/* Marks only. The inherited combination supplies every hue; no motion or palette choice here. */
+[data-tool-icon] {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+[data-playlist-identity] {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+}
+
+[data-clear-identity-dot] {
+  position: absolute;
+  left: 2px;
+  top: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+@media not (forced-colors: active) {
+  [data-tool-icon] {
+    background-color: var(--identity-chip);
+    color: var(--identity-glyph);
+  }
+
+  /* The existing top-bar PiP SVG keeps its 16 px room and its separate LIVE status. */
+  [data-tool-icon-owner]:not([data-live]) > svg:first-child {
+    box-sizing: border-box;
+    padding: 2px;
+    border-radius: 50%;
+    background-color: var(--identity-chip);
+    color: var(--identity-glyph);
+  }
+
+  [data-playlist-identity] {
+    background-color: var(--identity-list-dot);
+  }
+
+  [data-clear-identity] {
+    border-color: var(--identity-clear-edge);
+  }
+
+  [data-clear-identity-dot] {
+    background-color: var(--identity-clear-edge);
+  }
+
+  [data-group-colour-bar='stage'] {
+    background-color: var(--identity-group-display, var(--identity-group-saved, var(--identity-group-stage)));
+  }
+
+  [data-group-colour-bar='card'] {
+    background-color: var(--identity-group-display, var(--identity-group-saved, var(--identity-group-card)));
+  }
+}
+
+/* Down the card's left, inside its LIVE/NEXT/focus frame, at every existing grid size. */
+[data-playlist-layout='grid'] [data-testid='slide-thumb'] {
+  position: relative;
+}
+
+[data-playlist-layout='grid'] [data-testid='group-color'][data-group-colour-bar] {
+  position: absolute;
+  inset-block: 6px;
+  left: 2px;
+  width: 4px;
+  height: auto;
+  margin-left: 0;
+  flex: none;
+}
+
+[data-group-colour-bar='card'] {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  [data-tool-icon],
+  [data-playlist-identity] {
+    outline: 1px solid CanvasText;
+  }
+
+  [data-group-colour-bar] {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  [data-clear-identity-dot] {
+    background-color: currentColor;
+    forced-color-adjust: none;
+  }
+}
