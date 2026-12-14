@@ -89,4 +89,24 @@ describe('prepared provider dialog compatibility', () => {
     expect(next).toContain(`background:${entry.tokens['--zone-right-text']}`);
     expect(next).toContain(`color:${entry.tokens['--zone-right-surface']}`);
   });
+
+  it('does not confuse an allowed actual family name with the Favourites feature', () => {
+    state.view = {
+      choice: 'black',
+      shown: 'black',
+      list: appearances.map((entry, index) => (index === 99 ? { ...entry, family: 'Favourites' } : entry)),
+      own: [],
+      motion: 'off',
+      layout: 'rekha',
+      arrangement: 'mirror',
+      moving: false,
+      favourites: [],
+    };
+    const html = renderToStaticMarkup(createElement(AppearanceDialog));
+    const ids = [
+      ...html.matchAll(/<button\b[^>]*data-testid="appearance-choice"[^>]*data-choice="([a-z0-9-]+)"/gu),
+    ].map((match) => match[1]);
+    expect(ids).toHaveLength(101);
+    expect(new Set(ids).size).toBe(101);
+  });
 });

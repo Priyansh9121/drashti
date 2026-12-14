@@ -217,28 +217,49 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const starred = new Set(view?.favourites ?? []);
   const hasCatalogue = all.some((choice) => choice.family === CORE_DISPLAY_GROUP);
   const families = [...new Set(all.flatMap((choice) => (choice.family === null ? [] : [choice.family])))];
-  const groupOrder = hasCatalogue
-    ? [
-        CORE_DISPLAY_GROUP,
-        FAVOURITES,
-        ...families.filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY),
-        OWN_FAMILY,
-      ]
-    : GROUP_ORDER;
   // The approved ten stay first; a starred core retains its star without duplicating its radio.
-  const groups = groupOrder
-    .map((name) => ({
-      name,
-      choices:
-        name === FAVOURITES
-          ? (view?.favourites ?? []).flatMap((id) =>
-              all.filter((c) => c.id === id && c.family !== CORE_DISPLAY_GROUP && found(c)),
-            )
-          : all.filter(
-              (c) => c.family === name && (!starred.has(c.id) || name === CORE_DISPLAY_GROUP) && found(c),
+  const ordinary = all.filter(
+    (choice) => choice.family !== CORE_DISPLAY_GROUP && !starred.has(choice.id) && found(choice),
+  );
+  const groups = (
+    hasCatalogue
+      ? [
+          {
+            key: 'defaults',
+            name: CORE_DISPLAY_GROUP,
+            choices: all.filter((choice) => choice.family === CORE_DISPLAY_GROUP && found(choice)),
+          },
+          {
+            key: 'favourites',
+            name: FAVOURITES,
+            choices: (view?.favourites ?? []).flatMap((id) =>
+              all.filter(
+                (choice) => choice.id === id && choice.family !== CORE_DISPLAY_GROUP && found(choice),
+              ),
             ),
-    }))
-    .filter((g) => g.choices.length > 0);
+          },
+          ...families
+            .filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY)
+            .map((name) => ({
+              key: `family:${name}`,
+              name,
+              choices: ordinary.filter((choice) => choice.family === name),
+            })),
+          {
+            key: 'own',
+            name: OWN_FAMILY,
+            choices: ordinary.filter((choice) => choice.family === OWN_FAMILY),
+          },
+        ]
+      : GROUP_ORDER.map((name) => ({
+          key: name,
+          name,
+          choices:
+            name === FAVOURITES
+              ? (view?.favourites ?? []).flatMap((id) => all.filter((c) => c.id === id && found(c)))
+              : all.filter((c) => c.family === name && !starred.has(c.id) && found(c)),
+        }))
+  ).filter((g) => g.choices.length > 0);
   const followShown = found(follow);
   const choices: Choice[] = [...(followShown ? [follow] : []), ...groups.flatMap((g) => g.choices)];
   const ids = choices.map((c) => c.id);
@@ -356,7 +377,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{card(follow, ids.indexOf(FOLLOW))}</div>
           )}
           {groups.map((g) => (
-            <div key={g.name} className="space-y-2" data-testid="appearance-family" data-family={g.name}>
+            <div key={g.key} className="space-y-2" data-testid="appearance-family" data-family={g.name}>
               <DialogSectionTitle level={4}>{g.name}</DialogSectionTitle>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                 {g.choices.map((c) => card(c, ids.indexOf(c.id)))}
