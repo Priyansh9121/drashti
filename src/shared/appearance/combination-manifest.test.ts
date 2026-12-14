@@ -11,22 +11,22 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     expect(manifest.roles).toContain('--zone-right-live-edge');
     expect(manifest.roles).toContain('--frame-live-on-card');
     expect(manifest.roles).toContain('--frame-next-on-card');
-    expect(manifest.roles).toHaveLength(135);
-    expect(new Set(manifest.roles).size).toBe(135);
+    expect(manifest.roles).toHaveLength(138);
+    expect(new Set(manifest.roles).size).toBe(138);
     expect(manifest.roles).not.toContain('--zone-top-fg');
     expect(manifest.roles).not.toContain('--zone-top-panel');
   });
 
   it('requires Night studio’s band stripes and distinct Library/Playlist roles', () => {
     const manifest = combinationManifest('night');
-    expect(manifest.roles).toHaveLength(141);
+    expect(manifest.roles).toHaveLength(144);
     for (const zone of ['left', 'middle', 'right', 'desk'])
       expect(manifest.roles).toContain(`--zone-${zone}-stripe`);
   });
 
   it('requires the same complete base roles for Daylight, without restoring an old White ground', () => {
     const manifest = combinationManifest('daylight');
-    expect(manifest.roles).toHaveLength(135);
+    expect(manifest.roles).toHaveLength(138);
     expect(manifest.roles).toContain('--tool-audio-on-chrome');
     expect(manifest.roles).toContain('--clear-background-edge');
     expect(manifest.roles).toContain('--zone-desk-meter-hot');
@@ -36,7 +36,7 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     for (const arrangement of ['console', 'night', 'daylight'] as const) {
       const manifest = combinationManifest(arrangement);
       const roles = new Set(manifest.roles);
-      expect(manifest.aaPairs).toHaveLength(arrangement === 'night' ? 137 : 131);
+      expect(manifest.aaPairs).toHaveLength(arrangement === 'night' ? 141 : 135);
       expect(new Set(manifest.aaPairs.map((pair) => pair.id)).size).toBe(manifest.aaPairs.length);
       for (const pair of manifest.aaPairs) {
         expect(roles.has(pair.foreground), pair.id).toBe(true);
@@ -93,7 +93,12 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     expect(signalAnchors).toEqual({ warning: '--zone-desk-meter-hot', success: '--zone-desk-meter' });
     expect(Object.keys(tools.contexts)).toEqual(['chrome', 'list', 'live', 'desk']);
     expect(tools.reserved).toEqual({
-      red: ['--zone-right-live-label', '--zone-right-live-edge', '--frame-live-on-card'],
+      red: [
+        '--zone-right-live-label',
+        '--zone-right-live-edge',
+        '--frame-live-on-card',
+        '--wallpaper-toggle-fill',
+      ],
       saffron: ['--zone-right-next-text', '--frame-next-on-card'],
       amber: ['--zone-desk-meter-hot'],
     });
