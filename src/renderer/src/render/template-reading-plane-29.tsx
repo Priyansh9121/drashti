@@ -70,6 +70,7 @@ export function TemplateReadingPlane29({
             key={source.id}
             data-lt29-target={source.id}
             data-lt29-role="words"
+            data-lt-line=""
             data-lt29-ground={source.ground}
             data-lt29-follows={follows ?? undefined}
             lang={textLang(text)}
@@ -100,6 +101,7 @@ export function TemplateReadingPlane29({
           aria-hidden="true"
           data-lt29-target="native-user-logo"
           data-lt29-role="logo"
+          data-lt-logo=""
           data-lt29-ground={first.source.ground}
           data-lt29-follows={first.source.id}
           style={{

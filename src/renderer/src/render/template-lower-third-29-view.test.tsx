@@ -51,7 +51,10 @@ describe('an alpha.29 template on the screens: its own authored scene', () => {
       expect(html).toContain(`data-lt-authored-scene="${id}"`);
       expect(html).toContain('data-lt-phase="still"');
       expect(html).toContain('data-lt-template-phase="hold"');
-      expect(html).not.toContain('data-lt-line=');
+      // Never the older band (its words are always inside it, LowerThirdView.tsx). The template's own words carry
+      // data-lt-line, as every lower third's do (ui29-lt-logo-qa.test.tsx).
+      expect(html).not.toContain('data-lt-band=');
+      expect(html.match(/data-lt-line=/gu)?.length ?? 0).toBeGreaterThan(0);
       const text = html.replace(/<[^>]*>/gu, '');
       expect(text).toContain('શ્રી સ્વામિનારાયણ');
       expect(text).toContain('Placeholder role');
