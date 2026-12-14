@@ -4,22 +4,25 @@ import { CI_WINDOW } from './window-size';
 
 /*
  * The fit specs in each Layout (alpha.28 UI pass; reports/ui29/build/P0-contract.md §7). In the normal suite every case
- * of operator-fit and a28-ui-frame runs as it always has, in the run's own Layout (Saral, the default), under the title
- * it always had; and each case at CI's own window, 1024 × 645, the tightest, runs again in Ek and in Rekha (the lead's
- * ruling, 12 Dec 2026), each saying its Layout first (inLayout): an annotation launchApp turns into
- * DRASHTI_E2E_LAYOUT, a switch for the tests only, never honoured packaged (switches.ts). The whole sweep in a Layout
- * runs locally, before a package's final line: the run given DRASHTI_E2E_LAYOUT=ek (or rekha), which passes through
- * to every Drashti a test starts, as the run's other switches do (fit-sweep.spec.ts too).
+ * of operator-fit and a28-ui-frame runs in Saral, under the title it always had; and each case at CI's own window,
+ * 1024 × 645, the tightest, runs again in Ek and in Rekha (the lead's ruling, 12 Dec 2026). For a whole local sweep in
+ * one Layout, give the run DRASHTI_E2E_LAYOUT=ek (or rekha): layoutsAt selects that Layout at every window, so the
+ * case's title, assertions and app agree. Each case says its Layout first (inLayout): an annotation launchApp turns
+ * into DRASHTI_E2E_LAYOUT, a switch for the tests only, never honoured packaged (switches.ts). Specs without layout
+ * parameters (fit-sweep.spec.ts too) inherit the run's switch as before. An unknown Layout is ignored, as in the app.
  */
 
 /** The Layouts a case runs in at CI's own window: every one, Saral first. */
 export const FIT_LAYOUTS: readonly Layout[] = LAYOUTS;
-/** Elsewhere, the run's own (Saral, unless the run is given another). */
+/** Elsewhere, Saral in the normal suite. */
 const RUNS_OWN: readonly Layout[] = ['saral'];
 
-/** The Layouts a case at this window runs in, in the normal suite: all three at CI's 1024 × 645, else the run's own. */
-export const layoutsAt = (size: { readonly width: number; readonly height: number }): readonly Layout[] =>
-  size.width === CI_WINDOW.width && size.height === CI_WINDOW.height ? FIT_LAYOUTS : RUNS_OWN;
+/** A local sweep's Layout at every window; otherwise all three at CI's 1024 × 645, else Saral. */
+export const layoutsAt = (size: { readonly width: number; readonly height: number }): readonly Layout[] => {
+  const forced = LAYOUTS.find((layout) => layout === process.env['DRASHTI_E2E_LAYOUT']);
+  if (forced !== undefined) return [forced];
+  return size.width === CI_WINDOW.width && size.height === CI_WINDOW.height ? FIT_LAYOUTS : RUNS_OWN;
+};
 
 const NAMES: Readonly<Record<Layout, string>> = { saral: 'Saral', ek: 'Ek', rekha: 'Rekha' };
 
@@ -27,8 +30,8 @@ const NAMES: Readonly<Record<Layout, string>> = { saral: 'Saral', ek: 'Ek', rekh
 const LAYOUT_ANNOTATION = 'drashti-layout';
 
 /**
- * Said first in a test that runs in a Layout: every Drashti it starts from then on starts in it (launchApp). Saral says
- * nothing: it is the run's own, so a local run given DRASHTI_E2E_LAYOUT draws every case in that Layout.
+ * Said first in a test that runs in a Layout: every Drashti it starts from then on starts in it (launchApp). Saral
+ * needs no annotation: layoutsAt selects it only when the run's switch is absent, unknown or Saral itself.
  */
 export function inLayout(layout: Layout): void {
   if (layout !== 'saral') test.info().annotations.push({ type: LAYOUT_ANNOTATION, description: layout });
