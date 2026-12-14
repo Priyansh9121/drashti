@@ -235,7 +235,8 @@ for (const appearance of ['white', 'black']) {
         );
         await expect(audience.locator('[data-words-in] [data-reveal-word]')).toHaveCount(0);
         await audience.emulateMedia({ reducedMotion: 'reduce' });
-        await sample(app, win, audience, id, 'doors', 880);
+        // Under Reduce motion too, the existing 500 ms Fade (owner ruling 15 Dec 2026: "same as Calm").
+        await sample(app, win, audience, id, 'doors', 880, 0.4, 500);
         await expect(audience.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'dissolve');
         await expect(audience.locator('[data-transition-parts]')).toHaveCount(0);
         await audience.emulateMedia({ reducedMotion: 'no-preference' });
