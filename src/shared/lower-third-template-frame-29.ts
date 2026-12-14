@@ -25,6 +25,7 @@ const REST: TemplatePaintPose29 = Object.freeze({
   aperture: 1,
   lightProgress: 0,
 });
+export { REST as TEMPLATE_PAINT_REST_29 };
 const EASINGS = new Map<string, Bezier | null | false>();
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
