@@ -1,0 +1,108 @@
+/* Operator-only placement. Region owners supply their bodies; appearance owns token values and aliases. */
+.arrangement-grid {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 960px;
+  min-height: 645px;
+}
+
+.arrangement-divider {
+  position: absolute;
+  z-index: 20;
+  width: 1px;
+}
+
+/* Preserve the existing 25px splitter target and keep it off body controls. It stops above Wallpaper. */
+.arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-slot='left'],
+.arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-slot='middle'] {
+  padding-inline-end: 24px;
+}
+
+.arrangement-grid[data-arrangement-resizable='true'][data-arrangement='mirror']
+  [data-arrangement-slot='left'] {
+  padding-inline-end: 0;
+}
+
+.arrangement-grid[data-arrangement-resizable='true'][data-arrangement='mirror'] > .arrangement-right,
+.arrangement-grid[data-arrangement-resizable='true'][data-arrangement-side='true']
+  [data-arrangement-slot='live'] {
+  padding-inline-end: 24px;
+}
+
+.arrangement-grid[data-arrangement-resizable='true'] [data-testid='pop-place'] {
+  margin-inline-end: -24px;
+}
+
+.arrangement-slot,
+.arrangement-right,
+.arrangement-side {
+  box-sizing: border-box;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.arrangement-slot {
+  overflow: hidden;
+}
+
+.arrangement-right,
+.arrangement-side,
+.arrangement-slot[data-arrangement-slot='tool'] {
+  flex: 1;
+}
+
+.arrangement-grid[data-arrangement-side='true'] > .arrangement-right {
+  display: contents;
+}
+
+.arrangement-slot[data-arrangement-slot='live'],
+.arrangement-slot[data-arrangement-slot='desk'] {
+  flex-shrink: 0;
+}
+
+.arrangement-slot[data-arrangement-slot='desk'] {
+  flex-basis: 116px;
+  height: 116px;
+}
+
+.arrangement-slot[data-arrangement-slot='rail'][hidden] {
+  display: none;
+}
+
+.arrangement-slot[data-zone='top'] {
+  color: var(--zone-top-text);
+  background: var(--zone-top-surface);
+}
+
+.arrangement-slot[data-zone='left'] {
+  color: var(--zone-left-text);
+  background: var(--zone-left-surface);
+}
+
+.arrangement-slot[data-zone='middle'] {
+  color: var(--zone-middle-text);
+  background: var(--zone-middle-surface);
+}
+
+.arrangement-slot[data-zone='right'] {
+  color: var(--zone-right-text);
+  background: var(--zone-right-surface);
+}
+
+.arrangement-slot[data-zone='side'] {
+  color: var(--zone-side-text);
+  background: var(--zone-side-surface);
+}
+
+.arrangement-slot[data-zone='desk'] {
+  color: var(--zone-desk-text);
+  background: var(--zone-desk-surface);
+}
+
+.arrangement-slot[data-zone='bar'] {
+  color: var(--zone-bar-text);
+  background: var(--zone-bar-surface);
+}
