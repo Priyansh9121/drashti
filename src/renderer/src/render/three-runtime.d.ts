@@ -173,5 +173,6 @@ declare module 'three' {
     forceContextLoss(): void;
   }
   export const SRGBColorSpace: string;
+  export const NoColorSpace: string;
   export const LinearFilter: number;
 }

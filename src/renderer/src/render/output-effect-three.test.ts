@@ -109,6 +109,7 @@ vi.mock('three', () => {
       }
     },
     SRGBColorSpace: 'srgb',
+    NoColorSpace: '',
     LinearFilter: 1006,
   };
 });
@@ -128,6 +129,14 @@ const c = {} as HTMLCanvasElement;
 const frame = { progress: 0.25, size: { width: 1280, height: 720 }, outgoing: a, incoming: b };
 
 describe('the bundled three output adapter (resource contract, not a GPU/performance verdict)', () => {
+  it('preserves native canvas display colours without an unpaired sRGB texture decode', () => {
+    const backend = createOutputEffectBackend(canvas);
+    expect(backend.draw('ripple', frame)).toBe(true);
+    for (const source of [a, b])
+      expect(observed.textures.find((texture) => texture.image === source)).toHaveProperty('colorSpace', '');
+    backend.dispose();
+  });
+
   it('uses supplied part textures, fixed progress, real output size and the approved shader source', () => {
     const backend = createOutputEffectBackend(canvas);
     expect(backend.draw('ripple', frame)).toBe(true);
