@@ -33,6 +33,16 @@ afterEach(() => {
 });
 
 describe('the existing playlist/folder resizer keeps its purpose', () => {
+  it('keeps Calendar in its binding top-bar home instead of crowding the two closed space buttons', () => {
+    fixture.openId = null;
+    fixture.folders = false;
+    const html = draw();
+    expect(html).toContain('data-testid="library-button"');
+    expect(html).toContain('data-testid="sabha-flow-button"');
+    expect(html).not.toContain('data-testid="today-calendar-room"');
+    expect(html).not.toContain('data-testid="today-calendar"');
+  });
+
   it('does not invent a folders resizer or change its stored share for a normal open playlist', () => {
     fixture.openId = 'placeholder';
     fixture.folders = false;
