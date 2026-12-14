@@ -13,7 +13,7 @@ import {
 } from '../../../shared/screen-switches';
 import { Button, type ButtonVariant } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
-import { MonitorOff, TabletSmartphone } from '../ui/icons';
+import { Monitor, MonitorOff, TabletSmartphone } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { useNetwork } from '../network/network-store';
@@ -103,12 +103,31 @@ export const SWITCH_STILL =
  */
 export const SWITCH_SIZE = `h-8! text-sm! ${GROUP_WORDS}`;
 
-function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: string }) {
+function SwitchButton({
+  which,
+  platform,
+  iconWords = false,
+}: {
+  which: ScreenSwitch;
+  platform: string;
+  iconWords?: boolean;
+}) {
   const switches = useScreenSwitches((s) => s.switches);
   const known = useScreenSwitches((s) => s.known);
   const { on, disabled } = switchButton(which, switches, known);
   const look = switchLook(on);
   const name = SWITCH_NAMES[which];
+  const words = (
+    <>
+      {name}
+      <span
+        aria-hidden="true"
+        className="inline-grid font-bold after:invisible after:col-start-1 after:row-start-1 after:content-['Off']"
+      >
+        <span className="col-start-1 row-start-1">{look.word}</span>
+      </span>
+    </>
+  );
   return (
     <Tooltip content={switchTip(which, on)} kbd={shortcutText(KEY[which], platform)} side="bottom">
       {/* Its name is read out with its state (a switch, on or off); On and Off are there for the eye, in words.
@@ -119,6 +138,8 @@ function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: stri
         variant={look.variant}
         role="switch"
         aria-checked={on}
+        aria-label={iconWords ? name : undefined}
+        icon={iconWords ? (which === 'audience' ? Monitor : TabletSmartphone) : undefined}
         disabled={disabled}
         data-testid={`switch-${which}`}
         data-on={on ? 'true' : 'false'}
@@ -126,22 +147,28 @@ function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: stri
         onClick={() => void toggleSwitch(which).then(say)}
       >
         <span aria-hidden="true" className={cx('h-1.5 w-1.5 shrink-0 rounded-full', look.dot)} />
-        {name}
         {/* On and Off in the same room, the wider word's: Off, held unseen in the same cell (not in its words), so
             turning one moves nothing beside it (lead 2's hands-on pass). */}
-        <span
-          aria-hidden="true"
-          className="inline-grid font-bold after:invisible after:col-start-1 after:row-start-1 after:content-['Off']"
-        >
-          <span className="col-start-1 row-start-1">{look.word}</span>
-        </span>
+        {iconWords ? (
+          <span data-header-words="" className="inline-flex items-center gap-1">
+            {words}
+          </span>
+        ) : (
+          words
+        )}
       </Button>
     </Tooltip>
   );
 }
 
 /** The top bar's switches, beside Screens in its group (Pro Mode). */
-export function ScreenSwitchButtons({ platform }: { platform: string }) {
+export function ScreenSwitchButtons({
+  platform,
+  iconWords = false,
+}: {
+  platform: string;
+  iconWords?: boolean;
+}) {
   return (
     <span
       role="group"
@@ -150,7 +177,7 @@ export function ScreenSwitchButtons({ platform }: { platform: string }) {
       className="flex items-center gap-0.5"
     >
       {SCREEN_SWITCHES.map((which) => (
-        <SwitchButton key={which} which={which} platform={platform} />
+        <SwitchButton key={which} which={which} platform={platform} iconWords={iconWords} />
       ))}
     </span>
   );
