@@ -126,7 +126,6 @@ export function WallpaperTileView({
   const count = wallpaper.pictures.length;
   // Its pictures gone from the library (QA24-WALLBLACK-1): said, never a black square.
   const missing = wallpaperMissing(wallpaper);
-  const clickForNone = chosen && !picker;
   return (
     <li>
       <button
@@ -137,11 +136,7 @@ export function WallpaperTileView({
         data-missing={missing ? missing.kind : undefined}
         aria-pressed={chosen}
         aria-label={`${wallpaper.name}${count > 1 ? `, ${String(count)} pictures in turn` : ''}${missing ? `, ${missing.label}` : ''}`}
-        title={
-          chosen
-            ? `${wallpaper.name}: in use${clickForNone ? ' (click for none)' : ''}`
-            : `${wallpaper.name}: click to use it`
-        }
+        title={chosen ? `${wallpaper.name}: in use (click for none)` : `${wallpaper.name}: click to use it`}
         // Under 15rem (the left column in a 1024-wide window) a short row, 24 px tall: a 32 × 18 picture with its whole
         // name beside it (alpha.27 A, ui-flows12, the owner's option 1: three tiles to a row cut each name to about
         // 53 px, "Placeh…"; three such rows keep the playlists' 180 px on CI's Windows). Its marks stay on its picture,
@@ -158,7 +153,7 @@ export function WallpaperTileView({
               : // A press of its own, colour only, as every row's (alpha.28 UI P2, left audit C1).
                 'border-transparent hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
         )}
-        onClick={() => void chooseWallpaperFromPicker(clickForNone ? null : wallpaper.id, onChosen)}
+        onClick={() => void chooseWallpaperFromPicker(chosen ? null : wallpaper.id, onChosen)}
         onDragOver={(e) => {
           if (!takes(e)) return;
           e.preventDefault();
@@ -341,7 +336,6 @@ export function WallpapersPanel({
   }, []);
   const wallpapers = view?.wallpapers ?? [];
   const chosenOne = wallpapers.find((w) => w.id === view?.chosenId) ?? null;
-  const noneChosen = chosenOne === null;
   // With the text large, the empty card scrolls with nothing focusable in it: it takes the keyboard while it does.
   const [emptyBox, emptyScrolls] = useScrolls();
   return (
@@ -407,7 +401,7 @@ export function WallpapersPanel({
         )}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
-      {wallpapers.length === 0 && !picker ? (
+      {wallpapers.length === 0 ? (
         <div
           ref={emptyBox}
           role="group"
@@ -432,29 +426,6 @@ export function WallpapersPanel({
           data-wallpaper-grid={picker ? '' : undefined}
           className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
         >
-          {picker && (
-            <li>
-              <button
-                type="button"
-                data-testid="wallpaper-none"
-                data-wallpaper-choice=""
-                aria-label="None (black)"
-                aria-pressed={noneChosen}
-                onClick={() => void chooseWallpaperFromPicker(null, onChosen)}
-              >
-                <span data-wallpaper-picture="" className="wallpaper-none-picture">
-                  None (black)
-                  {noneChosen && (
-                    <span className="wallpaper-picker-badge" aria-hidden="true">
-                      <Check size={11} />
-                      In use
-                    </span>
-                  )}
-                </span>
-                <span data-wallpaper-name="">None</span>
-              </button>
-            </li>
-          )}
           {wallpapers.map((w) => (
             <WallpaperTile
               key={w.id}
@@ -464,21 +435,6 @@ export function WallpapersPanel({
               onChosen={onChosen}
             />
           ))}
-          {picker && wallpapers.length === 0 && (
-            <li className="wallpaper-picker-empty">
-              <div role="group" aria-label="No wallpapers yet">
-                <EmptyState
-                  icon={WallpaperIcon}
-                  title="No wallpapers yet"
-                  compact
-                  data-testid="wallpapers-empty"
-                >
-                  Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
-                  screens.
-                </EmptyState>
-              </div>
-            </li>
-          )}
         </ul>
       )}
       {picker && (

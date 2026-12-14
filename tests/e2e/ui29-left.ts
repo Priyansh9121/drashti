@@ -157,7 +157,7 @@ export async function expectArrangedWallpaperToggle(win: Page): Promise<void> {
   await expect(win.getByTestId('wallpapers')).toBeVisible();
   await expect(win.getByTestId('wallpapers-import')).toBeVisible();
   await expectArrangedWallpaperPicker(win);
-  // It is nonmodal: the existing show action still works while the chosen tile holds the keyboard.
+  // It is nonmodal: the existing show action still works while a picker control holds the keyboard.
   await win.keyboard.press('F12');
   await expect
     .poll(async () =>
@@ -184,13 +184,19 @@ export async function expectArrangedWallpaperPicker(win: Page): Promise<void> {
   await expect(arrow).toHaveAttribute('aria-expanded', 'true');
   await expect(arrow).toHaveAttribute('aria-controls', 'wallpaper-picker');
   await expect(picker).toHaveAttribute('aria-modal', 'false');
-  await expect(picker.getByTestId('wallpaper-none')).toBeVisible();
+  await expect(picker.getByTestId('wallpaper-none')).toHaveCount(0);
   await expect(picker.getByRole('button', { name: 'Import…', exact: true })).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Close the wallpaper picker', exact: true })).toBeVisible();
   await expect(picker.getByText('Drag pictures here to add them', { exact: true })).toBeVisible();
   const chosen = picker.locator('[data-wallpaper-choice][aria-pressed="true"]');
-  await expect(chosen).toHaveCount(1);
-  await expect(chosen).toBeFocused();
+  const view = await win.evaluate(() => (globalThis as PageGlobals).drashti.wallpapers.view());
+  const hasChosen = view.wallpapers.some((wallpaper) => wallpaper.id === view.chosenId);
+  const choices = picker.locator('[data-wallpaper-choice]');
+  await expect(choices).toHaveCount(view.wallpapers.length);
+  await expect(chosen).toHaveCount(hasChosen ? 1 : 0);
+  if (hasChosen) await expect(chosen).toBeFocused();
+  else if (view.wallpapers.length > 0) await expect(choices.first()).toBeFocused();
+  else await expect(picker.getByTestId('wallpapers-import')).toBeFocused();
   const fit = await picker.evaluate((element) => {
     const root = document.querySelector('[data-testid="arrangement-grid"]');
     const slot = root?.querySelector('[data-arrangement-slot="wallpaper"]');
@@ -199,8 +205,10 @@ export async function expectArrangedWallpaperPicker(win: Page): Promise<void> {
     const thumbnail = slot?.querySelector<HTMLElement>('[data-wallpaper-thumbnail]');
     const top = root?.querySelector('[data-arrangement-slot="top"]');
     const grid = element.querySelector<HTMLElement>('[data-wallpaper-grid]');
-    if (!root || !slot || !main || !arrow || !thumbnail || !top || !grid)
-      throw new Error('The actual grid, wallpaper control and picker grid are required');
+    if (!root || !slot || !main || !arrow || !thumbnail || !top)
+      throw new Error('The actual grid and wallpaper control are required');
+    if (!grid && !element.querySelector('[data-testid="wallpapers-empty"]'))
+      throw new Error('The original wallpaper grid or empty panel is required');
     const box = element.getBoundingClientRect();
     const column = slot.getBoundingClientRect();
     const button = main.getBoundingClientRect();
@@ -220,13 +228,15 @@ export async function expectArrangedWallpaperPicker(win: Page): Promise<void> {
         height: thumbnail.getBoundingClientRect().height,
       },
       topEnd: top.getBoundingClientRect().bottom,
-      columns: getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/u).length,
+      columns: grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/u).length : 0,
       keyDisplay: key ? getComputedStyle(key).display : null,
       importDisplay: importWords ? getComputedStyle(importWords).display : null,
-      images: Array.from(grid.querySelectorAll<HTMLElement>('[data-wallpaper-picture]')).map((picture) => {
-        const rect = picture.getBoundingClientRect();
-        return { width: rect.width, height: rect.height };
-      }),
+      images: Array.from(grid?.querySelectorAll<HTMLElement>('[data-wallpaper-picture]') ?? []).map(
+        (picture) => {
+          const rect = picture.getBoundingClientRect();
+          return { width: rect.width, height: rect.height };
+        },
+      ),
       zone: element.getAttribute('data-wallpaper-zone'),
       expectedZone: slot.getAttribute('data-zone'),
     };
@@ -240,7 +250,11 @@ export async function expectArrangedWallpaperPicker(win: Page): Promise<void> {
   expect(fit.button.cut).toBe(false);
   expect(fit.arrow).toEqual({ width: 30, height: 28 });
   expect(fit.thumbnail).toEqual({ width: 26, height: 15 });
-  expect(fit.columns).toBe(fit.width >= 270 ? 3 : 2);
+  if (view.wallpapers.length > 0) expect(fit.columns).toBe(fit.width >= 270 ? 3 : 2);
+  else {
+    expect(fit.columns).toBe(0);
+    await expect(picker.getByTestId('wallpapers-empty')).toBeVisible();
+  }
   expect(fit.zone).toBe(fit.expectedZone);
   if (fit.column.width < 220) expect(fit.keyDisplay).toBe('none');
   if (fit.width < 220) expect(fit.importDisplay).toBe('none');
