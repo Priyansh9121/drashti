@@ -495,7 +495,7 @@ export function LayerBar({
       (layers.timer ?? null) !== null
     : false;
   // What is this? Its ? stays in the bar; the card is portalled over the window without moving the controls.
-  const help = useWhatIsThis('controls');
+  const help = useWhatIsThis('controls', { keepRoom: true });
   const clearAll: ReactNode = canPutBack ? (
     // Put it back takes Clear all's place while it is offered: right after Clear all, with nothing left to clear.
     <button
@@ -600,39 +600,41 @@ export function LayerBar({
             <LowerThirdsOpener arranged={inArrangement} />
           </>
         )}
-        {/* The ?, Help and the two covers at the far end. Help in the status bar until alpha.28.1 (the owner: "also remove
-            this line from bottom"); here since, in Pro and Simple Mode alike, as the top bar has no room for it at
-            1024 px (top-bar.test.ts). After the ?, so the ? coming with Help moves nothing (status-bar-still.spec.ts). */}
-        <span className="ml-auto flex items-center gap-1" data-bar-help="">
-          {help.button}
-          <HelpSwitch platform={platform} className="h-8" />
-        </span>
-        {!inArrangement && (
+        {/* BUILD-SPEC 0a / PARITY-PHOTOS: ?, Help, then Black-out in the end cell. Legacy and Simple retain
+            Wallpaper before Help. The existing keepRoom API holds Pro's ? space while Help is off, so these
+            steady controls keep their boxes as it comes and goes (status-bar-still.spec.ts). */}
+        <span className="ml-auto flex items-center gap-1" data-bar-end="">
+          {!inArrangement && (
+            <CoverButton
+              on={wallpaper}
+              words="Wallpaper"
+              onWords="Wallpaper is on"
+              keyText={key('toggleWallpaper')}
+              keys={otherKeys('toggleWallpaper')}
+              icon={Wallpaper}
+              testId={simple ? 'simple-wallpaper' : 'wallpaper-button'}
+              onClick={() => {
+                run('toggleWallpaper');
+              }}
+            />
+          )}
+          <span className="flex items-center gap-1" data-bar-help="">
+            {help.button}
+            <HelpSwitch platform={platform} className="h-8" />
+          </span>
           <CoverButton
-            on={wallpaper}
-            words="Wallpaper"
-            onWords="Wallpaper is on"
-            keyText={key('toggleWallpaper')}
-            keys={otherKeys('toggleWallpaper')}
-            icon={Wallpaper}
-            testId={simple ? 'simple-wallpaper' : 'wallpaper-button'}
+            on={blackout}
+            words="Black-out"
+            onWords="Black-out is on"
+            keyText={key('toggleBlackout')}
+            keys={otherKeys('toggleBlackout')}
+            icon={BlackOut}
+            testId={simple ? 'simple-blackout' : 'blackout-button'}
             onClick={() => {
-              run('toggleWallpaper');
+              run('toggleBlackout');
             }}
           />
-        )}
-        <CoverButton
-          on={blackout}
-          words="Black-out"
-          onWords="Black-out is on"
-          keyText={key('toggleBlackout')}
-          keys={otherKeys('toggleBlackout')}
-          icon={BlackOut}
-          testId={simple ? 'simple-blackout' : 'blackout-button'}
-          onClick={() => {
-            run('toggleBlackout');
-          }}
-        />
+        </span>
       </section>
     </>
   );

@@ -72,6 +72,27 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     }
   });
 
+  it.each([
+    { simple: false, arranged: false },
+    { simple: false, arranged: true },
+    { simple: true, arranged: false },
+    { simple: true, arranged: true },
+  ])('puts Help and Black-out in the final cell for %j', ({ simple, arranged }) => {
+    const markup = bar({ simple, arranged });
+    const help = markup.indexOf('data-testid="help-toggle"');
+    const black = markup.indexOf(`data-testid="${simple ? 'simple-blackout' : 'blackout-button'}"`);
+    if (simple || !arranged) {
+      const wallpaper = markup.indexOf(`data-testid="${simple ? 'simple-wallpaper' : 'wallpaper-button'}"`);
+      expect(wallpaper).toBeGreaterThan(-1);
+      expect(wallpaper).toBeLessThan(help);
+    }
+    const end = markup.indexOf('data-bar-end=""');
+    expect(end).toBeGreaterThan(-1);
+    expect(end).toBeLessThan(help);
+    expect(help).toBeLessThan(black);
+    expect(markup.slice(black)).not.toMatch(/<button/gu);
+  });
+
   it('retains complete clear words, identity and keys while the empty layers are disabled', () => {
     const markup = bar({ arranged: true });
     for (const [layer, label, key] of [

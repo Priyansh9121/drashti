@@ -77,7 +77,21 @@ export async function expectArrangementBottom(win: Page): Promise<void> {
     expect(wallBox.y + wallBox.height).toBe(geometry.y);
   }
   expect((await help.boundingBox())?.height).toBe(32);
+  await expectBottomEndCell(bar, false);
   await expect(win.getByRole('region', { name: 'Status', exact: true })).toHaveCount(0);
+}
+
+async function expectBottomEndCell(bar: Locator, simple: boolean): Promise<void> {
+  const end = bar.locator('[data-bar-end]');
+  await expect(end).toHaveCount(1);
+  const order = await end
+    .locator('button:visible')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('data-testid') ?? button.getAttribute('aria-label')),
+    );
+  expect(order.at(-1)).toBe(simple ? 'simple-blackout' : 'blackout-button');
+  expect(order.at(-2)).toBe('help-toggle');
+  if (simple) expect(order.indexOf('simple-wallpaper')).toBeLessThan(order.indexOf('help-toggle'));
 }
 
 const showState = (win: Page) =>
@@ -148,5 +162,6 @@ export async function expectSimpleBottomHelp(win: Page): Promise<void> {
   await expect(bar.getByTestId('simple-wallpaper')).toBeVisible();
   await expect(bar.getByTestId('simple-blackout')).toBeVisible();
   await expect(bar.locator('[data-testid="bar-lower-thirds"]')).toHaveCount(0);
+  await expectBottomEndCell(bar, true);
   await expect(win.getByRole('region', { name: 'Status', exact: true })).toHaveCount(0);
 }
