@@ -55,11 +55,12 @@ test('an alpha.29 template comes in frame by frame on a screen, settles, and goe
     (d) => resolveLowerThirdTier(d.template.input).tier === 'standard',
   );
   if (!moving || !standard) throw new Error('Expected a moving Pro or Max template and a Standard one');
-  // Its parts move only in a Pro or Max template; a Standard one comes in whole (a fade). The room's Calm is not
-  // passed to the screens' lower thirds yet (HELD for the owner, HANDOVER-FINAL-alpha29 §5.4e), so no Calm case here.
+  // Its parts move only in a Pro or Max template in a Bold room; a Standard one, or any in a Calm room, comes in whole
+  // (a fade). The screens follow the room's Movement (owner ruling 15 Dec 2026).
   const cases = [
     { design: moving, movement: 'bold', parts: 'move' },
     { design: standard, movement: 'bold', parts: 'still' },
+    { design: moving, movement: 'calm', parts: 'still' },
   ] as const;
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
