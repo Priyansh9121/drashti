@@ -13,7 +13,7 @@ function value(tokens: Readonly<Record<string, string>>, role: string, fallback?
 }
 
 describe('8.8 r2 derived-role fixes without a floor waiver', () => {
-  it('preserves every approved table value except the two explicitly corrected selected/muted roles', () => {
+  it('preserves every approved table value outside the explicitly corrected roles and C-only surface tints', () => {
     for (const arrangement of ARRANGEMENT_IDS)
       for (const entry of original.sets) {
         const core = CORE_COMBINATIONS.find((item) => item.id === entry.id);
@@ -27,7 +27,9 @@ describe('8.8 r2 derived-role fixes without a floor waiver', () => {
           if (role.startsWith('--zone-side-') && !['studio', 'big-live'].includes(arrangement)) continue;
           if (
             (entry.id === 'ash' && role === '--zone-left-selected') ||
-            (entry.id === 'plum' && role === '--zone-left-muted')
+            (entry.id === 'plum' && role === '--zone-left-muted') ||
+            (arrangement === 'daylight' &&
+              ['--zone-left-surface', '--zone-middle-surface', '--zone-right-surface'].includes(role))
           )
             continue;
           expect(actual[role], `${arrangement}:${entry.id}:${role}`).toBe(value);

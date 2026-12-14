@@ -36,11 +36,15 @@ describe('exact unpromoted section-8.8 surface basis', () => {
     expect(coreSurfaceBasis('console', 'rich-gold').tokens['--zone-left-selected-edge']).toBe('#d9ad45');
   });
 
-  it('applies ONLY B/D LIVE overrides and the published White two-pixel divider values', () => {
+  it('applies B/D LIVE and the approved C tint override while preserving published White divider values', () => {
     for (const arrangement of ARRANGEMENT_IDS) {
       const black = coreSurfaceBasis(arrangement, 'black').tokens;
       expect(black['--zone-right-surface']).toBe(
-        arrangement === 'night' || arrangement === 'mirror' ? '#313332' : '#000000',
+        arrangement === 'night' || arrangement === 'mirror'
+          ? '#313332'
+          : arrangement === 'daylight'
+            ? '#000900'
+            : '#000000',
       );
       expect(black['--zone-right-band']).toBe(
         arrangement === 'night' || arrangement === 'mirror' ? '#464948' : '#373737',
