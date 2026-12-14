@@ -515,7 +515,7 @@ function clippingCorner(el: HTMLElement): number {
  * own rounded clip. Only generated warm-up scenes are copied, never anything from the show.
  * The existing warm-up pulse calls this; it adds no frame loop or timer and keeps nothing after the warm-up.
  */
-function primeNativeCovers(
+export function primeNativeCovers(
   tree: ShadowRoot,
   host: HTMLDivElement,
   root: HTMLDivElement,
@@ -613,7 +613,6 @@ function primeNativeCovers(
       });
     if (i === shown && copy.moving === 'nudge') {
       copy.incoming.style.transform = copy.transform + ` translateX(${String((frame % 2) * sx)}px)`;
-      copy.incoming.style.filter = frame % 2 ? 'brightness(0.986)' : 'brightness(0.985)';
     }
     if (i === shown && copy.moving === 'places') {
       // Its next place as it comes into view; each frame the Cover's kind of shade (a colour matrix over its surface),
