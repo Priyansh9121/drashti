@@ -47,6 +47,58 @@
   overflow: hidden;
 }
 
+/* Canonical R2 separators are paint-only. Existing native bars retain their54/42px boxes. */
+.arrangement-grid > [data-arrangement-slot='top'] {
+  position: relative;
+  overflow: visible;
+  z-index: 30;
+}
+
+.arrangement-grid > [data-arrangement-slot='top'] > [data-header-arranged][data-header] {
+  border-bottom-width: 0;
+}
+
+.arrangement-clear-host {
+  position: relative;
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  flex-shrink: 0;
+}
+
+.arrangement-grid
+  .arrangement-clear-host
+  > [data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true'] {
+  border-top-width: 0;
+}
+
+.arrangement-boundary {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.arrangement-boundary[data-arrangement-boundary='top'] {
+  bottom: 0;
+  background: var(--zone-top-line);
+}
+
+.arrangement-boundary[data-arrangement-boundary='bar'] {
+  top: 0;
+  background: var(--zone-bar-line);
+}
+
+@media (forced-colors: active) {
+  .arrangement-boundary[data-arrangement-boundary] {
+    background: CanvasText;
+  }
+}
+
 .arrangement-right,
 .arrangement-side,
 .arrangement-slot[data-arrangement-slot='tool'] {

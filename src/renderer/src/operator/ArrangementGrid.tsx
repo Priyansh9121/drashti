@@ -117,6 +117,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         style={{ gridArea: 'top' }}
       >
         {slots.top}
+        <span className="arrangement-boundary" data-arrangement-boundary="top" aria-hidden="true" />
       </div>
       {hasAlerts && (
         <div className="arrangement-alerts" data-arrangement-alerts="" style={{ gridArea: 'alerts' }}>
@@ -207,7 +208,10 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             {slots.quickBar}
           </div>
         )}
-        {slots.bar}
+        <div className="arrangement-clear-host">
+          {slots.bar}
+          <span className="arrangement-boundary" data-arrangement-boundary="bar" aria-hidden="true" />
+        </div>
       </div>
       {onColumnResize &&
         columns.dividers.map((divider) => (
