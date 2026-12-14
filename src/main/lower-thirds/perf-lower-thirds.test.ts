@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isAnimation } from '../../shared/lower-third-animations';
 import { LOWER_THIRD_DESIGNS } from '../../shared/lower-third-designs';
+import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../shared/lower-third-designs-29';
 import { OFFERED } from '../../shared/lower-third-studio';
 import { LOWER_THIRD_TEMPLATES } from '../../shared/lower-third-templates';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdSchema } from '../../shared/lower-thirds';
@@ -17,10 +18,12 @@ import { keptOf, keptOfPhase, playedRows, rowVerdict, scheduledMs } from './perf
 
 const APP = join(__dirname, '..', '..', '..');
 
-/** What both lower-thirds scenarios play (Session 58: alpha.17's rows, then every row added since). */
+/** What the lower-thirds scenarios play (Session 58: alpha.17's rows, then every row added since; then alpha.29's). */
 const everyPlayedRow = async () => [
   ...(await playedRows('lower-thirds')),
   ...(await playedRows('lower-thirds-more')),
+  ...(await playedRows('lower-thirds-29')),
+  ...(await playedRows('lower-thirds-29-more')),
 ];
 
 describe('the lower-thirds scenario', () => {
@@ -190,10 +193,14 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
   const after = (row: string, kind: string) =>
     row.startsWith(kind + ' ') ? row.slice(kind.length + 1) : null;
 
-  it('lower-thirds-more is a scenario of the check too, and the Performance workflow offers it', () => {
+  it('lower-thirds-more, lower-thirds-29 and lower-thirds-29-more are scenarios of the check too, and the Performance workflow offers them', () => {
     expect(isPerfScenario('lower-thirds-more')).toBe(true);
+    expect(isPerfScenario('lower-thirds-29')).toBe(true);
+    expect(isPerfScenario('lower-thirds-29-more')).toBe(true);
     const workflow = readFileSync(join(APP, '.github', 'workflows', 'performance.yml'), 'utf8');
     expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-more,/u);
+    expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-29,/u);
+    expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-29-more,/u);
   });
 
   it('lower-thirds plays alpha.17’s rows only, in its order, so its run never grows', async () => {
@@ -224,10 +231,11 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
     expect(names.slice(templatesAt).every((n) => after(n, 'template') !== null)).toBe(true);
   });
 
-  it('every offered row and every template made since alpha.17 is played once, in one of the two', async () => {
+  it('every offered row and every template made since alpha.17 is played once, in one of the four', async () => {
     const first = await playedRows('lower-thirds');
     const more = await playedRows('lower-thirds-more');
-    const names = [...first, ...more].map((r) => r.row);
+    const alpha29 = [...(await playedRows('lower-thirds-29')), ...(await playedRows('lower-thirds-29-more'))];
+    const names = [...first, ...more, ...alpha29].map((r) => r.row);
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((n) => after(n, 'template') === null)).toHaveLength(OFFERED.length);
     // Every background beyond alpha.17's seven, and every template but alpha.17's own, in lower-thirds-more.
@@ -241,16 +249,31 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
         expect(r.measure, r.row).toBe('phases');
       }
     }
+    // alpha.29's 200 templates, each its complete design, half in lower-thirds-29 and half in lower-thirds-29-more
+    // (owner ruling 15 Dec 2026), and nothing else.
+    const new29 = new Set(NEW_LOWER_THIRD_TEMPLATES_29.map((t) => t.id));
+    expect(new29.size).toBe(200);
+    expect(alpha29.map((r) => r.row)).toEqual(NEW_LOWER_THIRD_TEMPLATES_29.map((t) => 'template ' + t.id));
+    for (const r of alpha29) expect(r.measure, r.row).toBe('phases');
+    expect((await playedRows('lower-thirds-29')).length).toBe(100);
     const since = LOWER_THIRD_TEMPLATES.filter(
-      (t) => !designIds.has(t.id) && !STUDIO_TEMPLATES.includes(t.id),
+      (t) => !designIds.has(t.id) && !STUDIO_TEMPLATES.includes(t.id) && !new29.has(t.id),
     );
     expect(more.filter((r) => after(r.row, 'template') !== null).map((r) => r.row)).toEqual(
       since.map((t) => 'template ' + t.id),
     );
+    // Every template of the gallery is played by one of the three, or is one of alpha.17's studio templates.
+    for (const t of LOWER_THIRD_TEMPLATES)
+      expect(STUDIO_TEMPLATES.includes(t.id) || names.includes('template ' + t.id), t.id).toBe(true);
   });
 
   it('each scenario’s rows take under five minutes as it plays them (in, held, out and the gap after)', async () => {
-    for (const set of ['lower-thirds', 'lower-thirds-more'] as const) {
+    for (const set of [
+      'lower-thirds',
+      'lower-thirds-more',
+      'lower-thirds-29',
+      'lower-thirds-29-more',
+    ] as const) {
       const rows = await playedRows(set);
       const ms = scheduledMs(rows);
       expect(ms, set).toBeLessThanOrEqual(5 * 60_000);

@@ -3,7 +3,12 @@ import type { RefObject } from 'react';
 import { animationById } from '../../../../shared/lower-third-animations';
 import { fontChoice, LOWER_THIRD_FONT_CHOICES, nearestWeight } from '../../../../shared/lower-third-fonts';
 import { ANIMATION_QUICK_WORDS, findAnimations } from '../../../../shared/lower-third-search';
-import { OFFERED_MOTIONS, OFFERED_STYLES, outName } from '../../../../shared/lower-third-studio';
+import {
+  OFFERED_MOTIONS,
+  outName,
+  styleChoices,
+  withTemplateOwn,
+} from '../../../../shared/lower-third-studio';
 import { DEFAULT_ACCENT, MOTION_NAMES, STYLE_NAMES } from '../../../../shared/lower-third-styles';
 import type { LowerThirdAlign, LowerThirdFont, LowerThirdWeight } from '../../../../shared/lower-thirds';
 import {
@@ -75,7 +80,7 @@ export function StyleTab() {
     <div className="space-y-4">
       <Choices
         label="The words sit in"
-        choices={OFFERED_STYLES}
+        choices={styleChoices(look.style)}
         value={look.style ?? 'box'}
         names={STYLE_NAMES}
         testId="lower-third-style"
@@ -378,8 +383,15 @@ const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' :
 export function AnimationTab() {
   const draft = useStudio((s) => s.draft);
   const [query, setQuery] = useState('');
-  const ins = useMemo(() => findAnimations(query, 'in'), [query]);
-  const outs = useMemo(() => findAnimations(query, 'out'), [query]);
+  // A picked template's own animation, first, while it is picked (owner ruling 15 Dec 2026).
+  const ins = useMemo(
+    () => withTemplateOwn(findAnimations(query, 'in'), draft.animation),
+    [query, draft.animation],
+  );
+  const outs = useMemo(
+    () => withTemplateOwn(findAnimations(query, 'out'), draft.outAnimation),
+    [query, draft.outAnimation],
+  );
   const box = useRef<HTMLDivElement>(null);
   const inList = useRef<HTMLUListElement>(null);
   const outList = useRef<HTMLUListElement>(null);

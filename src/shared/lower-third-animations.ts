@@ -1,3 +1,5 @@
+import { isTemplateAnimation29 } from './lower-third-template-registration-29';
+import { templateAnimation29 } from './lower-third-template-animation-29';
 import { type Choreography, choreographyOf, isChoreography } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, type DesignMotionId, isDesignMotion } from './lower-third-design-motions';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
@@ -87,6 +89,8 @@ export interface LowerThirdAnimation {
   choreography?: Choreography;
   /** The48 approved alpha29 poses, independent of the existing native registry. */
   reviewed?: ReviewedLowerThird;
+  /** An alpha.29 template's own plan lengths (ms), in and out (lower-third-template-animation-29.ts). */
+  template?: { inMs: number; outMs: number };
 }
 
 interface Timing {
@@ -614,6 +618,8 @@ export function animationById(id: string): LowerThirdAnimation {
   if (standard) return standard;
   const reviewed = reviewedAnimation(id);
   if (reviewed) return reviewed;
+  const template = templateAnimation29(id);
+  if (template) return template;
   const choreography = choreographyOf(id);
   if (choreography) {
     const made = CHOREOGRAPHED.get(id);
@@ -632,7 +638,11 @@ export function animationById(id: string): LowerThirdAnimation {
 
 export const isAnimation = (id: string): boolean => BY_ID.has(id);
 export const isLowerThirdAnimation = (id: string): boolean =>
-  isAnimation(id) || isDesignMotion(id) || isChoreography(id) || reviewedLowerThird(id) !== null;
+  isAnimation(id) ||
+  isDesignMotion(id) ||
+  isChoreography(id) ||
+  reviewedLowerThird(id) !== null ||
+  isTemplateAnimation29(id);
 
 /** How long a phase takes (ms), for a lower third with so many units of its kind (lines, words or letters). */
 export function animationLength(
@@ -643,6 +653,7 @@ export function animationLength(
 ): number {
   if (a.reviewed) return reviewedLength(a.reviewed, phase, movement);
   if (a.choreography) return phase === 'in' ? a.choreography.inMs : a.choreography.outMs;
+  if (a.template) return phase === 'in' ? a.template.inMs : a.template.outMs;
   const t = a.timing;
   const inMs =
     a.unit === 'box'

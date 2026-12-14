@@ -1,4 +1,9 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { NativeVectorOrnament29 } from './native-vector-ornament-29';
+import { isTemplateStyle29 } from '../../../shared/lower-third-template-registration-29';
+import { TemplateLowerThird29, templateFrameAt29, templatePhase29 } from './template-lower-third-29';
+import type { TemplateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
+import { vectorOrnament29 } from '../../../shared/lower-third-vector-ornaments-29';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
@@ -157,6 +162,7 @@ interface PaintTargets {
   liveOrnament: HTMLElement | null;
   wordFaces: HTMLElement[];
   gpuFace: HTMLElement | null;
+  vectorPaths: { element: SVGPathElement; index: number }[];
 }
 
 function indexedParts(root: HTMLElement, attribute: string): PaintPart[] {
@@ -188,6 +194,10 @@ function readPaintTargets(
     piecesPerPanel: pieces.filter(({ element }) => element.dataset['ltPanel'] === '0').length,
     reviewed: readReviewedPaintTargets(band),
     ornament: null,
+    vectorPaths: Array.from(band.querySelectorAll<SVGPathElement>('[data-lt-vector-path]'), (element) => ({
+      element,
+      index: Number(element.dataset['ltVectorPath']),
+    })),
     liveRay: band.querySelector('[data-lt-live-ray]'),
     liveOrnament: band.querySelector('[data-lt-live-ornament]'),
     wordFaces: Array.from(band.querySelectorAll('[data-lt-word-face]')),
@@ -236,6 +246,12 @@ function paintFrame(
   if (animation.composition || forceDesign) paintDesign(targets, frame);
   if (targets.reviewed) paintReviewedWords(targets.reviewed, frame);
   targets.ornament?.draw(frame.reviewed?.parts.gl);
+  const kind = animation.reviewed?.lottie;
+  const vector = kind ? vectorOrnament29(kind, frame.reviewed?.parts.lottie ?? 0) : null;
+  for (const { element, index } of targets.vectorPaths) {
+    element.style.strokeDashoffset = String(1 - (vector?.paths[index]?.progress ?? 0));
+    element.style.opacity = String(vector?.paths[index]?.opacity ?? 1);
+  }
   for (const { element, index } of targets.units)
     paintLowerThirdPose(element.style, frame.unit(index, targets.reviewed?.contexts.get(element)));
 }
@@ -556,6 +572,12 @@ function LowerThirdPicture({
   const designed = nativeDesigned || replacing;
   const bandRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  // An alpha.29 template's paint for each later frame (template-lower-third-29.tsx), fed by the frame loop below.
+  const templatePaint = useRef<((frame: TemplateSceneFrame29) => boolean) | null>(null);
+  const onTemplatePainter = useCallback((paint: ((frame: TemplateSceneFrame29) => boolean) | null) => {
+    templatePaint.current = paint;
+  }, []);
+  const templateStyle = shown && isTemplateStyle29(shown.look.style) ? shown.look.style : null;
   const targetsRef = useRef<PaintTargets | null>(null);
   const ornamentCanvas = useRef<HTMLCanvasElement>(null);
   const ornamentBinding = useRef<{
@@ -687,6 +709,18 @@ function LowerThirdPicture({
         flushSync(redraw);
         return;
       }
+      // An alpha.29 template: its own scene's next frame (none until its design has loaded); on while it moves.
+      if (templateStyle !== null && phase !== 'gone') {
+        const next = templateFrameAt29(templateStyle, templatePhase29(phase, replacing), t, {
+          movement,
+          tier,
+          reduced,
+          drawing,
+        });
+        if (next) templatePaint.current?.(next);
+        if (moving || replacing || next?.clock.needsFrame !== false) frame = requestAnimationFrame(tick);
+        return;
+      }
       const targets = targetsRef.current;
       if (!targets) return;
       // Still, with a moving background: only its pieces move (and a choreography's idle, its parts).
@@ -714,6 +748,7 @@ function LowerThirdPicture({
     replacing,
     replacement,
     glide,
+    templateStyle,
   ]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
@@ -747,6 +782,20 @@ function LowerThirdPicture({
     );
   });
   if (!shown || phase === 'gone') return null;
+  // An alpha.29 template: its own authored scene at the engine's time (template-lower-third-29.tsx).
+  if (isTemplateStyle29(shown.look.style))
+    return (
+      <TemplateLowerThird29
+        shown={shown}
+        viewPhase={phase}
+        phase={templatePhase29(phase, replacing)}
+        elapsedMs={now - start}
+        canvas={canvas}
+        options={{ movement, tier, reduced: reduced || environment.frozen, drawing }}
+        userLogo={shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined}
+        onPainter={onTemplatePainter}
+      />
+    );
   const look = shown.look;
   const size = (canvas.height * look.size) / 100;
   const justify = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';
@@ -771,6 +820,7 @@ function LowerThirdPicture({
   const neutralPictureSlot = lightEligible && lightOf && MAX_LIGHTS[lightOf].shape === 'emblem';
   const light =
     lightEligible && lightOf && MAX_LIGHTS[lightOf].shape === 'strip' && maxLightAllowed() ? lightOf : null;
+  const lightClips = light ? MAX_LIGHT_CLIPS[light] : undefined;
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
@@ -839,7 +889,7 @@ function LowerThirdPicture({
           ) : (
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
           ))}
-        {light && (
+        {light && lightClips && (
           <div
             aria-hidden="true"
             data-lt-light={light}
@@ -850,7 +900,7 @@ function LowerThirdPicture({
               <video
                 key={clip}
                 data-lt-light-clip={clip}
-                src={MAX_LIGHT_CLIPS[light][clip]}
+                src={lightClips[clip]}
                 muted
                 playsInline
                 preload="auto"
@@ -886,6 +936,9 @@ function LowerThirdPicture({
               }}
             />
           </div>
+        )}
+        {reviewed?.lottie && movement !== 'calm' && !reduced && !environment.frozen && (
+          <NativeVectorOrnament29 kind={reviewed.lottie} />
         )}
         {reviewed?.gl && !reduced && !environment.frozen && (
           <div

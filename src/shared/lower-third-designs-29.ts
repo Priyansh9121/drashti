@@ -14,3 +14,14 @@ export const NEW_LOWER_THIRD_TEMPLATES_29: readonly TemplateCatalogueEntry29[] =
 export const TEMPLATE_STYLE_IDS_29: readonly string[] = Object.freeze(
   NEW_LOWER_THIRD_TEMPLATES_29.map((template) => template.input.look.style),
 );
+
+/** The same light identity projection for strict native schema/animation registration. */
+export {
+  TEMPLATE_REGISTRATIONS_29,
+  TEMPLATE_STYLE_KEYS_29,
+  TEMPLATE_ANIMATION_KEYS_29,
+  isTemplateStyle29,
+  isTemplateAnimation29,
+  templateStyleName29,
+} from './lower-third-template-registration-29';
+export type { TemplateStyleId29, TemplateAnimationId29 } from './lower-third-template-registration-29';

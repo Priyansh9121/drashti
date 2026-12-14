@@ -6,9 +6,15 @@ import { LOWER_THIRD_DESIGNS } from './lower-third-designs';
 import { MORE_LOWER_THIRD_DESIGNS, type MoreDesign } from './lower-third-designs-more';
 import { legacyLowerThirdTier } from './lower-third-legacy-tiers-29';
 import { abstractLegacyName29 } from './lower-third-legacy-names-29';
+import { NEW_LOWER_THIRD_TEMPLATES_29 } from './lower-third-designs-29';
 import { isOffered, OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
-import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdInput, type LowerThirdLook } from './lower-thirds';
+import {
+  DEFAULT_LOWER_THIRD_LOOK,
+  lowerThirdInputSchema,
+  type LowerThirdInput,
+  type LowerThirdLook,
+} from './lower-thirds';
 
 /** The Studio's template gallery and the Performance scenario use this catalogue. */
 const offeredOr = (id: string): string => (isOffered(id) ? id : DEFAULT_ANIMATION);
@@ -289,12 +295,24 @@ const LEGACY_TEMPLATES: readonly LowerThirdTemplate[] = [
 ];
 
 /** Keep every saved input intact; the source-audited alpha.29 policy changes gallery metadata only. */
-export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = LEGACY_TEMPLATES.map((template) => ({
-  ...template,
-  name: abstractLegacyName29(template.id) ?? template.name,
-  ...(abstractLegacyName29(template.id) ? { searchAliases: [template.name] } : {}),
-  tier: legacyLowerThirdTier(template.id) ?? template.tier,
-}));
+export const LEGACY_LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = LEGACY_TEMPLATES.map(
+  (template) => ({
+    ...template,
+    name: abstractLegacyName29(template.id) ?? template.name,
+    ...(abstractLegacyName29(template.id) ? { searchAliases: [template.name] } : {}),
+    tier: legacyLowerThirdTier(template.id) ?? template.tier,
+  }),
+);
+
+/** Original108 prefix remains exact. Native validation must recognise every reviewed input before activation. */
+export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
+  ...LEGACY_LOWER_THIRD_TEMPLATES,
+  ...NEW_LOWER_THIRD_TEMPLATES_29.map((template) => ({
+    ...template,
+    // Use the real native parser; no erased cast, skipped invalid item or permissive prefix can create a tile.
+    input: lowerThirdInputSchema.parse(template.input),
+  })),
+];
 
 /** The gallery's templates of one effective tier, in the original gallery order. */
 export const templatesOfTier = (tier: LowerThirdTier): LowerThirdTemplate[] =>

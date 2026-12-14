@@ -34,12 +34,19 @@ const PRO = [
   'Ticker flip',
   'Aarti sweep',
 ];
+// The owner adds200 templates after the original108. Preserve every original exact-count/order/tier
+// assertion on its actual public-catalogue prefix; the new gallery606 cases assert the complete308.
+const originalGallery = () => LOWER_THIRD_TEMPLATES.slice(0, 86 + ALPHA28_DESIGNS.length);
+const originalTier = (tier: Parameters<typeof templatesOfTier>[0]) =>
+  templatesOfTier(tier).filter((template) => originalGallery().includes(template));
 const templateOf = (id: string) => LOWER_THIRD_TEMPLATES.find((t) => t.id === id);
 
 describe('alpha.28 templates', () => {
-  it('come last in the gallery, each by its own name, after the 86 before them', () => {
-    expect(LOWER_THIRD_TEMPLATES).toHaveLength(86 + ALPHA28_DESIGNS.length);
-    expect(LOWER_THIRD_TEMPLATES.slice(86).map((t) => t.id)).toEqual(ALPHA28_DESIGNS.map((d) => d.id));
+  it('retain the original gallery prefix and order after the 86 before them', () => {
+    expect(originalGallery()).toHaveLength(86 + ALPHA28_DESIGNS.length);
+    expect(LOWER_THIRD_TEMPLATES.slice(86, 86 + ALPHA28_DESIGNS.length).map((t) => t.id)).toEqual(
+      ALPHA28_DESIGNS.map((d) => d.id),
+    );
     expect(new Set(LOWER_THIRD_TEMPLATES.map((t) => t.name.toLowerCase())).size).toBe(
       LOWER_THIRD_TEMPLATES.length,
     );
@@ -101,9 +108,9 @@ describe('alpha.28 templates', () => {
   });
 
   it('the original gallery follows actual motion: one still Standard, 101 animated Pro, six GPU Max', () => {
-    expect(templatesOfTier('standard').map((t) => t.id)).toEqual(['glass']);
-    expect(templatesOfTier('pro')).toHaveLength(101);
-    expect(templatesOfTier('max').map((t) => t.id)).toEqual(
+    expect(originalTier('standard').map((t) => t.id)).toEqual(['glass']);
+    expect(originalTier('pro')).toHaveLength(101);
+    expect(originalTier('max').map((t) => t.id)).toEqual(
       ALPHA28_DESIGNS.filter((d) => d.tier === 'max').map((d) => d.id),
     );
     expect(LOWER_THIRD_TEMPLATES.slice(0, 86).filter((t) => t.tier === 'pro')).toHaveLength(85);

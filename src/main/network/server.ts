@@ -22,6 +22,7 @@ import {
   FEED_PATH,
   type FromDevice,
   type NetworkChange,
+  ALPHA18_PHONE_LOWER_THIRD_MOTIONS,
   PHONE_LOWER_THIRD_MOTIONS,
   SECURE_COULD_NOT,
   type ToDevice,
@@ -59,7 +60,7 @@ import { whileScreensMove } from './slide-picture';
 import { audioRoutes } from './audio-routes';
 import { mirrorRoutes } from './mirror-routes';
 import { desktopRoutes } from './desktop-routes';
-import { engineForAlpha17Phone } from './phone-lower-third-motion';
+import { engineForOlderPhone, type OlderPhone } from './phone-lower-third-motion';
 import { phoneRoutes } from './phone-routes';
 import { flowPagePng, flowRoutes } from './flow-routes';
 import {
@@ -187,7 +188,8 @@ interface Client {
   ws: WebSocket;
   address: string;
   device: DeviceAuth | null;
-  currentLowerThirdMotions: boolean;
+  /** What its page can draw: the current lower thirds, or an older page's (it is sent a projection). */
+  lowerThirdPage: 'current' | OlderPhone;
   /** It is sent the show (a Remote's or a Stage device's feed). */
   show: boolean;
   /** It is sent the chat (alpha.23: a page of a device in the chat that follows it). */
@@ -816,22 +818,26 @@ export class NetworkServer {
         this.liveOpen.delete(res);
       }
     const text = JSON.stringify({ type: 'engine', message } satisfies ToDevice);
-    let compatibleText: string | undefined;
+    // Each older page's projection, made once for this message (main/network/phone-lower-third-motion.ts).
+    const compatibleText = new Map<OlderPhone, string>();
     for (const client of this.clients) {
       // Never the show to a page that only follows the chat.
       if (!client.device || !client.show) continue;
-      if (client.currentLowerThirdMotions || !state) {
+      const page = client.lowerThirdPage;
+      if (page === 'current' || !state) {
         this.sendText(client, text);
         continue;
       }
-      if (compatibleText === undefined) {
-        const compatible = engineForAlpha17Phone(message, state);
-        compatibleText =
+      let projected = compatibleText.get(page);
+      if (projected === undefined) {
+        const compatible = engineForOlderPhone(message, state, page);
+        projected =
           compatible === message
             ? text
             : JSON.stringify({ type: 'engine', message: compatible } satisfies ToDevice);
+        compatibleText.set(page, projected);
       }
-      this.sendText(client, compatibleText);
+      this.sendText(client, projected);
     }
   }
 
@@ -1510,7 +1516,7 @@ export class NetworkServer {
       socket,
       seat,
       device: null,
-      currentLowerThirdMotions: false,
+      lowerThirdPage: 'alpha.17',
       show: false,
       chat: false,
       alive: true,
@@ -1603,7 +1609,12 @@ export class NetworkServer {
       this.socketDevices.delete(client.seat);
       http?.release();
       this.feeds.protect(client.socket);
-      client.currentLowerThirdMotions = message.lowerThirdMotions === PHONE_LOWER_THIRD_MOTIONS;
+      client.lowerThirdPage =
+        message.lowerThirdMotions === PHONE_LOWER_THIRD_MOTIONS
+          ? 'current'
+          : message.lowerThirdMotions === ALPHA18_PHONE_LOWER_THIRD_MOTIONS
+            ? 'alpha.18'
+            : 'alpha.17';
       this.send(client, { type: 'welcome', device: { name: device.name, kind: device.kind } });
       this.sendSnapshot(client);
       this.host.seen(device.id);
@@ -1632,7 +1643,10 @@ export class NetworkServer {
     };
     this.send(client, {
       type: 'engine',
-      message: client.currentLowerThirdMotions ? message : engineForAlpha17Phone(message, state),
+      message:
+        client.lowerThirdPage === 'current'
+          ? message
+          : engineForOlderPhone(message, state, client.lowerThirdPage),
     });
   }
 

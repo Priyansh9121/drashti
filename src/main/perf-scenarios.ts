@@ -47,6 +47,8 @@ import { plural } from '../shared/text';
  *   each drew: with the handicap on Windows, one not smooth is left out of OFFERED.
  *   lower-thirds-more (Session 58, C14; LT-6): the same for every row added since
  *   alpha.17 (moving backgrounds, templates), so neither run grows past its limit.
+ *   lower-thirds-29 and lower-thirds-29-more (owner ruling 15 Dec 2026): the same for the 200 alpha.29 templates,
+ *   half each.
  *
  * The videos are FFmpeg's test pattern with a tone, made by the bundled
  * FFmpeg in the check's throwaway library. Besides the usual checks, each
@@ -67,6 +69,8 @@ export const PERF_SCENARIOS = [
   'bold-transitions',
   'lower-thirds',
   'lower-thirds-more',
+  'lower-thirds-29',
+  'lower-thirds-29-more',
   'animations',
 ] as const;
 export type PerfScenario = (typeof PERF_SCENARIOS)[number];
@@ -381,6 +385,8 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
       return boldTransitions(deps);
     case 'lower-thirds':
     case 'lower-thirds-more':
+    case 'lower-thirds-29':
+    case 'lower-thirds-29-more':
       return lowerThirdsScenario(deps, name);
     case 'animations':
       return animationsScenario(deps);
