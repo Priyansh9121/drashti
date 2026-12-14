@@ -35,6 +35,14 @@ const now = (depth: boolean): AppearanceNow => ({
 });
 
 describe('drawAppearance', () => {
+  it('sets the persisted arrangement before paint independently of the density Layout', () => {
+    const root = aRoot();
+    drawAppearance(root, { ...now(true), layout: 'rekha', arrangement: 'night' });
+    expect(root.dataset['arrangement']).toBe('night');
+    expect(root.dataset['layout']).toBe('rekha');
+    drawAppearance(root, now(false));
+    expect(root.dataset['arrangement']).toBe('console');
+  });
   it('passes native visibility to the motion hold independently of the page visibility API', () => {
     const root = aRoot();
     drawAppearance(root, { ...now(false), windowVisible: false });

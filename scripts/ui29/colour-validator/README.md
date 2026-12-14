@@ -2,18 +2,33 @@
 
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
-Current state: version-3 **diagnostics only**, consuming piece 4's all-eight source commit
-`88f8a576a531d38bea8c361065d4ca41e8213756`, manifest v3 revision 2 SHA256
-`d536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec`.
-The shared source still requires two promoted flags and marks core values pending. The latest direct ruling
-instead requires one Black promotion anchor, a separate versioned runtime Black/White policy and the approved
-section 8.8 values. Therefore promotion and ready validation are blocked. Piece 4 owns the corrected fields
-and core source; this checker consumes their actual core adapter without inventing an app schema. Complete A/C
-draft catalogues each contain ten exact approved cores and forty additional checked sets. The whole catalogues
-remain unpromoted because core inputs fail actual AA checks. No catalogue/default has been accepted here.
+Current source: piece 4's canonical sixteen-ID commit
+`84d848b31e907a4232a327022521208336da1b73`, including registration
+`2b798749840c6422a59e9182e6e8e7f825cb5a43`; manifest v3 revision 6 / role inventory 4 SHA256
+`1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7`.
+Checker 3.0.7 consumes the literal A–P roles, actual grounds, contacts and canonical core adapter.
+All A–H numeric rules, roles, pairs and core values remain byte-equivalent apart from metadata counters.
+Derived revision 3 is unchanged. I–P use only the exact already-approved core references and derived fixes;
+their stronger new contacts still require full actual checks and can expose a canonical conflict.
+No catalogue/mapping/core correction is borrowed or invented by this checker.
+Immutable eight-ID revision-5 checker 3.0.6 remains at
+`05f252e8847af480aa336879ccb067f56034f2d4`; use its matching source for historical r5 receipts.
+The requested revision-3 API remains available at immutable commit
+`03186606ac344af608d1f80311d3f9917265bf7e`; use each checker's exact matching source contract.
+Revision 4's display-group contract remains: `Default` is the ten-core display group. Every core has an explicit genuine
+family and counts toward all R8 totals. Reserved display labels cannot supply an eighth family.
+The final lead ruling withdraws the one-anchor proposal: committed v3 is canonical, with exactly two true flags,
+Black/dark and White/light, `defaultIds:{dark:'black',light:'white'}` and runtime system selection. Both entries
+and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and manifest;
+the published derived-role revision is consumed without a core waiver. This checker uses the real shared adapter
+and strict schema without inventing fields. Complete A/C
+review catalogues each contain ten cores and ninety additional sets. Every source revision requires a fresh
+full catalogue check; old passing checks cannot be grandfathered. C's surface-tint rule remains chroma >= 4
+on left/middle/right surfaces; the lead explicitly approved the minimal canonical corrections.
+Only successful full promotion produces a catalogue.
 
 The validator consumes piece 4's emitted version-3 JSON manifest and diagnostic candidate input described in
-`N/reports/ui29/colours/V3-PLUMBING.md`. Its paired promotion policy is superseded by the direct one-anchor ruling.
+`N/reports/ui29/colours/V3-PLUMBING.md`. Its two-default promotion policy is the final canonical ruling.
 This checker does not define a competing role manifest or app schema. All R1–R8
 thresholds and exact pair clarifications come from BUILD-SPEC section 8 and that shared manifest. Arrangement
 metadata is separate from the persisted Saral/Ek/Rekha type/density Layout setting.
@@ -39,12 +54,12 @@ Preserve Sabha flow entry points, the remembered overlay, Today action, tool-doc
 
 `validator.py` exposes `load_manifest`, `analyze_catalogue`, `validate_catalogue`, and `promote_catalogue`.
 Diagnostic input is exactly the currently committed shared schema: all `default:false` entries, version 3,
-and `intendedDefaultIds:{dark:'black',light:'white'}`. This is diagnostic serialization, not authorization for
-two promotion flags. Analysis runs every numeric/spread check even after structural failure. Small pools
+and `intendedDefaultIds:{dark:'black',light:'white'}`. Analysis runs every numeric/spread check even after structural failure. Small pools
 fail R8 rather than suppressing it. Reports expose `promotionBlockers`; neither validation nor promotion
-can claim readiness while the shared contract is incompatible. Promotion emits no catalogue and retains
-no legacy Console intention or guessed new-field adapter. The corrected source must restore strict parse
-and the second FULL R1–R8 pass before promotion becomes available.
+can claim readiness while the canonical core source is pending or any full check fails. Eligible promotion
+deep-copies the input, replaces the intention with v3's `defaultIds`, marks Black and White only, then invokes
+the actual strict parser and a second FULL R1–R8 pass. Any failed default, entry, cross-pair, spread, structure
+or source gate revokes promotion and emits no catalogue. There is no fallback or legacy Console intention.
 
 Actual tool/group values must belong to the exact canonical two-shade palette and be the highest-contrast
 permitted shade on every declared ground. List marks check both normal and selected rows. Light chroma 30 /
@@ -77,8 +92,24 @@ It separates numeric eligibility from promotion and installed/owner/rendered acc
 altered manifest thresholds cannot pass. Frame/cue/divider declarations are explicitly distinguished from
 unperformed rendered verification. Optional separate evidence can contradict declarations and produce a failure.
 
-Labelled numerical test doubles prove that successful numeric diagnostics and a real structural parse cannot
-bypass the incompatible-source promotion gate. They also prove that promoted input still receives all rules
-after a structural rejection. Synthetic grey fixtures are not palette acceptance evidence. Actual numerical
+Labelled numerical/publication test doubles prove the two-flag transformation, real strict parsing, second
+full check and revocation; they never certify the synthetic grey fixture or bypass an actual source gate.
+Missing/wrong-base Black OR White cannot pass. Pending source still cannot promote after numeric/structural
+success; promoted input receives all rules even after structural rejection. Actual numerical
 fixtures run the real math. Read QA's sole `build/PARITY-28.md` before every commit; this offline checker moves
 or removes no app capability and makes no joined feature-parity claim.
+
+A/C now each have 100 complete review-data entries with full r5 promotion proof, preserving their accepted first50
+and adding 50 new zone compositions each. Every new composition has a previously unused light-zone / zone-lightness
+order and changes at least two zones by 8 L* from each prior same-arrangement item, in addition to the unchanged
+full R1–R8 checks. These are additional construction guards, never shared-rule waivers. Each catalogue has ten
+genuine families with ten entries each. The latest direct-user approve-all covers the exact current200 served
+review items; the scoped receipt is OWNER-APPROVE-ALL-AC100.json. A fresh full r6 replay follows checker publication,
+and real-app BASICS still gates activation. Numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
+pre/post reports, rejection logs, generator sources and uniqueness tables are in N/reports/ui29/colours/a/.
+I–L have 100 prose-only new composition ideas each in I-L-COMPOSITION-PLAN.md; they carry no values or role aliases.
+
+Every analysis/validation also compares actual core metadata and every role supplied by piece 4's real
+`coreSurfaceBasis` adapter. Missing cores, wrong source bases or changed approved values produce a failed
+`coreSource` result; numeric and structural success cannot override it. Published derived-role revisions are
+consumed through that same adapter. This source check never guesses replacement values or weakens a floor.

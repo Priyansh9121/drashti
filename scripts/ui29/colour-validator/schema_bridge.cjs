@@ -9,7 +9,7 @@ try {
   const built = esbuild.buildSync({
     stdin: {
       contents:
-        "export { parseDraftCombination, parseDraftCandidateCatalogue, parseDraftCatalogue } from './draft-combination-schema'; export { coreSurfaceBasis } from './core-surface-basis';",
+        "export { parseDraftCombination, parseDraftCandidateCatalogue, parseDraftCatalogue } from './draft-combination-schema'; export { coreSurfaceBasis } from './core-surface-basis'; export { CORE_COMBINATIONS } from './combination-manifest';",
       resolveDir: path.join(root, 'src/shared/appearance'),
       loader: 'ts',
       sourcefile: 'ui29-shared-source.ts',
@@ -29,14 +29,17 @@ try {
     promoted: 'parseDraftCatalogue',
     candidate: 'parseDraftCombination',
     'core-basis': 'coreSurfaceBasis',
+    'core-bases': 'coreSurfaceBasis',
   };
   const method = methods[process.argv[2]];
   if (!method) throw new Error('Unknown schema stage.');
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   const value =
-    process.argv[2] === 'core-basis'
-      ? compiled.exports[method](input.arrangement, input.id)
-      : compiled.exports[method](input);
+    process.argv[2] === 'core-bases'
+      ? compiled.exports.CORE_COMBINATIONS.map((core) => compiled.exports[method](input.arrangement, core.id))
+      : process.argv[2] === 'core-basis'
+        ? compiled.exports[method](input.arrangement, input.id)
+        : compiled.exports[method](input);
   process.stdout.write(JSON.stringify({ ok: true, value }));
 } catch (error) {
   process.stdout.write(

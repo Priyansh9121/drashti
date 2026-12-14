@@ -32,7 +32,8 @@
   overflow-wrap: anywhere;
   text-align: center;
 }
-.placed-tools [aria-expanded='true'] [data-tool-icon] {
+.placed-tools [aria-expanded='true'] [data-tool-icon],
+.placed-tools-menu [aria-expanded='true'] [data-tool-icon] {
   outline: 2px solid var(--identity-chip);
   outline-offset: 2px;
 }

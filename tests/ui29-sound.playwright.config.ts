@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: 'ui29-sound-desk.spec.ts',
   globalSetup: undefined,
-  outputDir: join(import.meta.dirname, '../work/sound-e2e', String(Date.now())),
+  outputDir: join(__dirname, '../work/sound-e2e', String(Date.now())),
   retries: 0,
   workers: 1,
   reporter: 'list',

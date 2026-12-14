@@ -28,6 +28,13 @@ FAMILIES = (
     ('season', 'Seasonal', 185, ('Monsoon Veranda', 'Winter Glass', 'Summer Canopy', 'Autumn Orchard', 'Spring Terrace'), 'dddll'),
 )
 
+# Explicit A/C construction metadata; the shared Default display group is separate.
+CORE_FAMILIES = {
+    'black': 'Deep night', 'white': 'Daylight', 'graphite': 'Deep night',
+    'slate': 'Deep night', 'ash': 'Daylight', 'saffron': 'Mandir',
+    'teal': 'Jewel', 'indigo': 'Jewel', 'plum': 'Jewel', 'rich-gold': 'Mandir',
+}
+
 
 def _require_arrangement(arrangement):
     if arrangement not in ('console', 'daylight'):
@@ -79,24 +86,29 @@ def complete_tokens(arrangement, supplied):
     tokens.setdefault('--zone-desk-meter-hot', '#f2b23e')
     tokens.setdefault('--zone-bar-blackout', '#000000')
     tokens.setdefault('--zone-bar-on-blackout', '#ffffff')
-    tokens['--frame-live-on-card'] = '#ff5c5c'
-    tokens['--frame-next-on-card'] = '#f29a3a'
+    tokens.setdefault('--frame-live-on-card', '#ff5c5c')
+    tokens.setdefault('--frame-next-on-card', '#f29a3a')
     for context, grounds in config['tools']['grounds'].items():
         for tool, pair in palette['tools'].items():
             tokens.setdefault('--tool-' + tool + '-' + context, _pick(pair, tokens[grounds[0]]))
     for tool in palette['tools']:
-        tokens['--tool-' + tool + '-on-chrome'] = _glyph(tokens['--tool-' + tool + '-chrome'])
+        tokens.setdefault('--tool-' + tool + '-on-chrome', _glyph(tokens['--tool-' + tool + '-chrome']))
     for context, groups in config['groups'].items():
         for slug, role in groups.items():
             ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == slug + '-' + context)
-            tokens[role] = _pick(palette['groups'][slug], tokens[ground])
-    tokens['--clear-all-edge'] = tokens['--zone-bar-text']
-    tokens['--clear-slide-edge'] = _pick({'light': '#e9e6e1', 'deep': '#2b2f36'}, tokens['--zone-bar-surface'])
+            tokens.setdefault(role, _pick(palette['groups'][slug], tokens[ground]))
+    tokens.setdefault('--clear-all-edge', tokens['--zone-bar-text'])
+    tokens.setdefault('--clear-slide-edge', _pick({'light': '#e9e6e1', 'deep': '#2b2f36'}, tokens['--zone-bar-surface']))
     for slug, tool in config['tools']['clearIdentities'].items():
-        tokens['--clear-' + slug + '-edge'] = _pick(palette['tools'][tool], tokens['--zone-bar-surface'])
+        tokens.setdefault('--clear-' + slug + '-edge', _pick(palette['tools'][tool], tokens['--zone-bar-surface']))
     wallpaper_ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == 'wallpaper-chosen-frame')
-    tokens['--wallpaper-chosen-edge'] = _pick(palette['tools']['messages'], tokens[wallpaper_ground])
-    tokens['--wallpaper-on-chosen'] = _glyph(tokens['--wallpaper-chosen-edge'])
+    tokens.setdefault('--wallpaper-chosen-edge', _pick(palette['tools']['messages'], tokens[wallpaper_ground]))
+    tokens.setdefault('--wallpaper-on-chosen', _glyph(tokens['--wallpaper-chosen-edge']))
+    edge_ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == 'wallpaper-edge')
+    tokens.setdefault('--wallpaper-edge', _pick(palette['tools'][config['tools']['clearIdentities']['background']],
+                                               tokens[edge_ground]))
+    tokens.setdefault('--wallpaper-toggle-fill', tokens['--zone-right-live-label'])
+    tokens.setdefault('--wallpaper-on-toggle', _glyph(tokens['--wallpaper-toggle-fill']))
     if set(tokens) != set(config['roles']):
         raise ValueError('Constructed roles differ from the exact canonical inventory: ' + str(set(tokens) ^ set(config['roles'])))
     return dict(sorted(tokens.items()))
@@ -109,7 +121,7 @@ def _core_entries(arrangement):
     for core in manifest['metadata']['core']['entries']:
         basis = validator.strict_parse({'arrangement': arrangement, 'id': core['id']}, 'core-basis')
         entries.append({'id': basis['id'], 'name': basis['name'], 'base': basis['base'],
-                        'family': 'Default', 'arrangement': arrangement, 'default': False,
+                        'family': CORE_FAMILIES[core['id']], 'arrangement': arrangement, 'default': False,
                         'tokens': complete_tokens(arrangement, basis['tokens'])})
     return entries
 

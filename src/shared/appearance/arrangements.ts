@@ -1,14 +1,8 @@
-/** Window arrangements are independent of the existing Saral/Ek/Rekha density setting. */
-export const ARRANGEMENT_IDS = [
-  'console',
-  'night',
-  'daylight',
-  'mirror',
-  'slides-first',
-  'studio',
-  'big-live',
-  'cue-list',
-] as const;
+import { APPROVED_ARRANGEMENT_IDS } from './arrangement-registration';
+export { A_H_ARRANGEMENT_IDS, type ReferenceArrangementId } from './arrangement-reference-ids';
+
+/** Approved window arrangements, independent of the existing Saral/Ek/Rekha density setting. */
+export const ARRANGEMENT_IDS = APPROVED_ARRANGEMENT_IDS;
 export type ArrangementId = (typeof ARRANGEMENT_IDS)[number];
 export const DEFAULT_ARRANGEMENT: ArrangementId = 'console';
 
@@ -17,7 +11,7 @@ export interface ArrangementChoiceProps {
   readonly onChoose: (arrangement: ArrangementId) => void | Promise<void>;
 }
 
-/** Narrow contract implemented by the appearance store after validated catalogue data is available. */
+/** Existing appearance-store selection; installing colour data remains a separate acceptance gate. */
 export interface ArrangementSelection {
   readonly arrangement: ArrangementId;
   readonly chooseArrangement: (arrangement: ArrangementId) => Promise<void>;

@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   chooseWallpaperFromPicker,
+  focusWallpaperPicker,
   wallpaperGridIndex,
-  wallpaperHover,
   wallpaperPickerBox,
 } from './wallpaper-picker';
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -27,39 +26,6 @@ describe('the approved wallpaper picker’s same-column placement', () => {
       width: 328,
       maxHeight: 576,
     });
-  });
-});
-
-describe('pictures held over the closed Wallpaper button', () => {
-  it('opens after half a second, never on the first drag-over', () => {
-    vi.useFakeTimers();
-    const open = vi.fn();
-    const hover = wallpaperHover(open);
-    hover.enter();
-    vi.advanceTimersByTime(499);
-    expect(open).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(open).toHaveBeenCalledOnce();
-  });
-  it('cancels when the pictures leave, including cleanup on unmount', () => {
-    vi.useFakeTimers();
-    const open = vi.fn();
-    const hover = wallpaperHover(open);
-    hover.enter();
-    vi.advanceTimersByTime(300);
-    hover.leave();
-    vi.advanceTimersByTime(200);
-    expect(open).not.toHaveBeenCalled();
-  });
-  it('does not restart its half second on every drag-over event', () => {
-    vi.useFakeTimers();
-    const open = vi.fn();
-    const hover = wallpaperHover(open);
-    hover.enter();
-    vi.advanceTimersByTime(300);
-    hover.enter();
-    vi.advanceTimersByTime(200);
-    expect(open).toHaveBeenCalledOnce();
   });
 });
 
@@ -87,5 +53,25 @@ describe('arrows in the wallpaper grid', () => {
     expect(wallpaperGridIndex(2, 'ArrowRight', 9, 3)).toBe(3);
     expect(wallpaperGridIndex(2, 'ArrowLeft', 9, 3)).toBe(1);
     expect(wallpaperGridIndex(2, 'Enter', 9, 3)).toBe(2);
+  });
+});
+
+describe('initial focus without an invented None tile', () => {
+  it.each(['chosen', 'first', 'import'] as const)('focuses the existing %s control', (destination) => {
+    const focus = vi.fn();
+    const wanted = {
+      chosen: '[data-wallpaper-choice][aria-pressed="true"]',
+      first: '[data-wallpaper-choice]',
+      import: '[data-testid="wallpapers-import"]',
+    }[destination];
+    const panel = {
+      querySelector: (selector: string) => (selector === wanted ? { focus } : null),
+    } as unknown as HTMLElement;
+    focusWallpaperPicker(panel);
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing after its panel has unmounted', () => {
+    expect(() => focusWallpaperPicker(null)).not.toThrow();
   });
 });

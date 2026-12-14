@@ -3,20 +3,17 @@ import { ChatPopup } from '../chat/ChatPop';
 import { EditVideoDialog } from '../library/EditVideoDialog';
 import { CombineVideosDialog } from '../library/CombineVideosDialog';
 import { SoundPictureDialog } from '../library/SoundPictureDialog';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { COMPACT_WINDOW } from './live-stand';
+import { useCallback, useEffect, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
 import { connectEngine } from '../engine/engine-store';
 import { importPaths, watchImports } from '../library/import-store';
-import { loadLibrary, useLibraryTab, watchLibrary } from '../library/library-store';
-import { useDragging } from '../playlists/drag';
+import { loadLibrary, watchLibrary } from '../library/library-store';
 import { connectExtras } from '../library/extras-store';
 import { connectSmart } from '../playlists/smart-store';
 import { connectSaves } from '../markers/save-store';
 import { connectPictureLooks } from '../render/picture-looks';
 import { PictureEditor } from '../pictures/PictureEditor';
 import { MediaInfoDialog } from '../library/MediaInfoDialog';
-import { ResumeOffers } from '../markers/ResumeOffers';
 import { RemoveConfirm, RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';
 import { MediaRemoveConfirm } from '../library/media-removal';
 import { UndoBar } from '../library/UndoBar';
@@ -24,10 +21,9 @@ import { WordsEditor } from '../library/WordsEditor';
 import { addWordsPrintToMenu } from '../library/words-print';
 import { connectSlideEditorSaves } from '../editor/open-editor';
 import { AppearanceDialog } from '../appearance/AppearanceDialog';
-import { connectAppearance } from '../appearance/appearance-store';
+import { connectAppearance, useArrangementSelection } from '../appearance/appearance-store';
 import { undoRemoval } from '../library/undo';
-import { PlaylistPanel } from '../playlists/PlaylistPanel';
-import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
+import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
 import { ScreensPanel } from '../screens/ScreensPanel';
 import { ScreensDashboard } from '../nodes/ScreensDashboard';
@@ -39,17 +35,16 @@ import type { OperatorAction } from '../../../shared/keymap';
 import { shortcutText } from '../../../shared/keymap';
 import { addFileMenuItems } from '../files/file-menu';
 import { QuickBar } from '../quick-bar/QuickBar';
-import { connectQuickBar, pressQuick, quickMenuItems } from '../quick-bar/quick-bar-store';
+import { connectQuickBar, pressQuick, quickMenuItems, useQuickBar } from '../quick-bar/quick-bar-store';
 import { Header } from './Header';
 import { LayerBar } from './LayerBar';
-import { NextBack, Oops } from './NextBack';
-import { LiveZoomControls } from './LiveZoom';
-import { VideoCueStrip } from './VideoCueStrip';
 import { PracticeShow } from '../practice/PracticeShow';
 import { practiceKey, stopPractice, usePractice } from '../practice/practice-store';
 import { closeWelcome, openWelcome, Welcome } from '../setup/Welcome';
-import { Columns, LeftColumn } from './Layout';
 import { Middle } from './Middle';
+import { ArrangementListColumn } from './ArrangementLeftColumn';
+import { ArrangementLiveTools } from './ArrangementLiveTools';
+import { useArrangementColumnState } from './arrangement-column-state';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
 import { holdOpening } from '../ui/motion';
@@ -73,13 +68,8 @@ import { showAbout } from '../help/about-store';
 import { ReportDialog } from '../help/LazyReportDialog';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
-import { LiveColumn } from './LiveColumn';
-import { ToolDock } from './ToolDock';
 import { toolDockStore } from './tool-dock-store';
 import { toolForMenu } from './live-tools';
-import { LiveLines, LivePreview } from './LivePreview';
-import { LibrarySheet, SpaceButtons } from './LibrarySheet';
-import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
 import { RecoveryBanner } from './RecoveryBanner';
 import { AccessEndsNotice } from '../access/AccessEndsNotice';
 import { StageMessageControl } from './StageControls';
@@ -91,8 +81,6 @@ import { MessagesPanel } from './MessagesSection';
 import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
 import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
 import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
-import { AudioGroup } from '../music/AudioGroup';
-import { SoundLevels } from '../sound/SoundLevels';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
 import { MidiDialogHost } from '../midi/MidiTool';
@@ -120,8 +108,7 @@ import { ModelPacksDialog } from '../model-packs/ModelPacksDialog';
 import { UpdatesDialog } from '../updates/UpdatesDialog';
 import { LinkDialog } from '../links/LinkDialog';
 import { KeysSheet, showKeysSheet } from './KeysSheet';
-import { MarkerJumps, MarkersDialog } from '../markers/MarkersDialog';
-import { PlayingBars } from '../markers/PlayingBars';
+import { MarkersDialog } from '../markers/MarkersDialog';
 import { SimpleApp } from '../simple/SimpleApp';
 import { SimpleFeaturesDialog } from '../simple/SimpleFeaturesDialog';
 import { connectSimpleFeatures } from '../simple/simple-features-store';
@@ -133,8 +120,6 @@ import { NetworkPanel } from '../network/NetworkPanel';
 import { connectNetwork, useNetwork } from '../network/network-store';
 import { ChatSection } from '../chat/ChatSection';
 import { StreamSettings } from '../stream/StreamSettings';
-import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
-import { useFlowPanel } from '../sabha-flow/flow-store';
 import { connectStream, useStream } from '../stream/stream-store';
 
 // The window is still opening until its first data is in: taken as this code loads (ui/motion.ts).
@@ -260,59 +245,14 @@ export function App() {
   );
 }
 
-/**
- * Whether the window is below 700 px tall (live-stand.ts COMPACT_WINDOW, the same line as the LIVE block's
- * `[@media(max-height:699px)]`), heard as it crosses the line: where ProApp puts the levels in the LIVE block (alpha.28,
- * a28-live-steady).
- */
-function useCompactWindow(): boolean {
-  return useSyncExternalStore(hearCompactWindow, isCompactWindow, () => false);
-}
-
-function hearCompactWindow(changed: () => void): () => void {
-  if (typeof matchMedia !== 'function') return () => undefined;
-  const list = matchMedia(COMPACT_WINDOW);
-  list.addEventListener('change', changed);
-  return () => {
-    list.removeEventListener('change', changed);
-  };
-}
-
-function isCompactWindow(): boolean {
-  return typeof matchMedia === 'function' && matchMedia(COMPACT_WINDOW).matches;
-}
-
 function ProApp({ info }: { info: AppInfo | null }) {
   const [screensOpen, setScreensOpen] = useState(false);
-  const compact = useCompactWindow();
-  // The chosen video input on the audience in one press (Session 55), and the sound's Audio and Video levels and mutes
-  // (X33), seen with Audio folded too: one place in the LIVE block or the other by the window's height (useCompactWindow).
-  const levels = (
-    <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
-      <InputOnAudience
-        className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
-        compact
-        give="row"
-      />
-      <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
-        <SoundLevels
-          onOpenSound={() => {
-            setScreensOpen(true);
-          }}
-        />
-      </div>
-    </div>
-  );
-  const byFolder = usePlaylistFolders();
-  // The library's sheet over the playlists, unless it stands aside for a drag from it (Session 44).
-  const libraryOpen = useLibraryTab((s) => s.open);
-  const libraryAside = useDragging((s) => s.aside);
-  const libraryOver = libraryOpen && !libraryAside;
+  const { arrangement } = useArrangementSelection();
+  const { columnSizes, onColumnResize } = useArrangementColumnState();
+  const pinCount = useQuickBar((state) => state.pins.length);
   const dashboardOpen = useNodes((s) => s.dashboard);
   const streamOpen = useStream((s) => s.panelOpen);
   const networkOpen = useNetwork((s) => s.open);
-  // The Sabha flow's space (alpha.27 flowspace27): open or shut, remembered on this computer.
-  const flowOpen = useFlowPanel((s) => s.open);
   const platform = info?.platform ?? 'darwin';
 
   const openScreens = useCallback(() => {
@@ -449,146 +389,86 @@ function ProApp({ info }: { info: AppInfo | null }) {
     });
   }, []);
 
-  return (
-    // Never narrower or shorter than the columns need (Session 15): with the text made larger (200%
-    // on a 1280 × 720 display leaves 640 × 360) the window scrolls rather than cutting the Live column off.
-    <div className="flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col">
-      <Header platform={platform} onOpenScreens={openScreens} />
-      {/* When access ends (Session 54): in the flow, so it never covers the show controls. No internet is said in the
-          status bar, in place of the version (alpha.24, the owner's QA24-ACCESS-STRIP A). */}
+  // Original native controls, rendered once in the current Pro/practice shell.
+  const quickBar = pinCount > 0 ? <QuickBar platform={platform} run={run} /> : null;
+  const bottomBar = <LayerBar platform={platform} run={run} arranged={!practising} />;
+  const liveAccessory = <InputOnAudience className="px-3 pt-2" compact give="row" />;
+  const alerts = (
+    <>
       <AccessEndsNotice />
-      {/* A hall screen that stopped (Session 26h): in the flow, so it never covers the show controls. */}
       <EngineUnread />
       <StoppedScreens />
-      {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
-          status bar (alpha.24, lead 2's screensaid), so nothing here moves as it comes. */}
       <NoSoundNotice />
       <StreamPageStopped />
-      {/* Drashti's sound stopped: its sound player kept failing (x53): in the flow too. */}
       <SoundPlayerStopped />
       <VideoInputNotice platform={platform} />
       <RecoveryBanner />
+    </>
+  );
+
+  return (
+    <div className="flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col">
+      {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
+      {practising ? alerts : null}
       {practising ? (
         <PracticeShow platform={platform} run={run} />
       ) : (
-        <Columns
-          left={
-            // Session 44: the playlists have the whole column, the open folder playlist's folders under them,
-            // and the library opens over both from the Library button; the Sabha flow (alpha.27 flowspace27, the
-            // owner's O31: "a space of its own … like clicking library opens a new GUI") opens over them from its
-            // button beside it, one space at a time; this window only, never a screen.
-            <LeftColumn
-              head={<SpaceButtons library flow />}
-              top={<PlaylistPanel platform={platform} />}
-              bottom={byFolder ? <PlaylistFolders /> : null}
-              // The wallpapers (Session 55, Part 6), under the playlists, just above the bar of clears.
-              wallpapers={<WallpapersPanel />}
-              over={
-                <>
-                  <LibrarySheet platform={platform} />
-                  <SabhaFlowPanel />
-                </>
-              }
-              covered={libraryOver || flowOpen}
-              foot={<UndoBar platform={platform} />}
-            />
-          }
-          middle={
-            // The open playlist, the whole middle (Session 55, Part 4: the slides area under it went); no playlist
-            // open, the library's chosen presentation as rows.
-            <Middle platform={platform} />
-          }
-          right={
-            // The LIVE block stands still and what is under it scrolls (alpha.21, the owner's "this stays still
-            // everything else is scrollable in this window"): LiveColumn.
-            <LiveColumn
-              still={
-                <>
-                  {/* Oops beside the LIVE word (alpha.28 UI P5, Direction A). */}
-                  <LivePreview oops={<Oops platform={platform} run={run} />} />
-                  {/* The live zoom's buttons on Up next's line while a picture is up (alpha.27, the owner's review of 8
-                  Dec, item 1; Oops's line until alpha.28): 24 px, so nothing moves as they come and go and no bar
-                  moves them. */}
-                  <NextBack platform={platform} run={run} tools={<LiveZoomControls />} />
-                  {/* The levels (`levels`) right under Up next from 700 px tall (alpha.28, a28-live-steady, the LIVE
-                  column audit's L1): until then the time bars' room, the cued video's card and LIVE's own rows came above
-                  them, so a video going live dropped the levels, their mutes and the input's button (a show control) 76
-                  px, and a pointer left on the Audio slider was then over the video's time bar. Everything that comes and
-                  goes is under them there; the block is as tall as before in every state. 6 px over its line (alpha.27,
-                  the owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and in Depth, where the line
-                  is not drawn, 21 px of nothing between Oops and Audio). Below 700 px tall (useCompactWindow) they stay
-                  the block's last, as before: one row there (alpha.28, ui29 P4e, the owner's "Yes, both" of 11 Dec), the
-                  input's button its icon alone before the levels, as Simple Mode's Record, so LIVE keeps its whole
-                  picture and stands in CI's 1024 × 645 with a video input chosen; and above the bars they would put the
-                  cued video's Go 46 px lower, under a notice at 1024 × 645 (video-cue-still.spec.ts). The UI pass's live
-                  column (P4) had them there in a slim 33 px row, but that still put Go under a long notice stack's 72 px
-                  (a25-ui3-followups.spec.ts, the notices' floor in LiveColumn.tsx), so for alpha.28 they stay last here
-                  (the lead, 12 Dec); another place below 700 px is the art director's, after the release. */}
-                  {compact ? null : levels}
-                  {/* The time bar for what plays (Session 54), under Next and Back (and the levels) so they never move.
-                  Under it (`under`) the cued video's card (alpha.24, lead 2's cuestill: it came above the picture,
-                  moving it 66 px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section open
-                  (video-cue-still.spec.ts). One wrapped bar's room is kept while bars or the card are up (alpha.25,
-                  liverows2), so the first, growing or extra bar never moves Go or Cancel: the card's video starts with
-                  its bar on Go. Extra bars scroll within it. No bars and no card leave no kept room: a picture alone no
-                  longer keeps it (alpha.27, item 1: its zoom buttons opened the room, 68 px with no bar in it). */}
-                  <PlayingBars className="px-3 pt-2" under={<VideoCueStrip />} />
-                  {/* LIVE's own rows and lines (alpha.24, liverows): under the show controls, so they never move them. */}
-                  <LiveLines />
-                  {/* Resume where it stopped (alpha.20): "Resume at …" for a long file's first 30 s. */}
-                  <ResumeOffers />
-                  <MarkerJumps />
-                  {/* Below 700 px tall, the levels the block's last (above, at `compact ? null : levels`). */}
-                  {compact ? levels : null}
-                </>
-              }
-              rest={
-                <ToolDock
-                  mode="pro"
-                  renderTool={(id) => {
-                    switch (id) {
-                      case 'audio':
-                        return <AudioGroup platform={platform} section />;
-                      case 'stage':
-                        return <StageMessageControl />;
-                      case 'messages':
-                        return <MessagesPanel />;
-                      case 'chat':
-                        return <ChatSection />;
-                      case 'timers':
-                        return <TimersPanel />;
-                      case 'lower-thirds':
-                        return <LowerThirdsPanel platform={platform} />;
-                      case 'video-inputs':
-                        return <VideoInputsSection />;
-                      // Not a Pro tool: Picture in Picture is the top bar's alone (the owner, 11 Dec 2026: "only
-                      // keep on top"; tool-dock-state.ts PRO_TOOL_IDS).
-                      case 'picture-in-picture':
-                        return null;
-                      case 'qr-code':
-                        return <QrCodeSection />;
-                      case 'midi':
-                        return <MidiSection />;
-                      case 'osc':
-                        return <OscSection />;
-                    }
-                  }}
-                />
-              }
-            />
-          }
+        <ArrangementLiveTools
+          arrangement={arrangement}
+          platform={platform}
+          run={run}
+          onOpenScreens={openScreens}
+          onOpenSound={openScreens}
+          columnSizes={columnSizes}
+          onColumnResize={onColumnResize}
+          liveAccessory={liveAccessory}
+          slots={{
+            left: <ArrangementListColumn platform={platform} foot={<UndoBar platform={platform} />} />,
+            middle: <Middle platform={platform} />,
+            wallpaper: <ArrangementWallpapers platform={platform} run={run} />,
+            alerts,
+            quickBar,
+            bar: bottomBar,
+          }}
+          renderTool={(id) => {
+            switch (id) {
+              // The canonical owner9 composition supplies the one original AudioGroup.
+              case 'audio':
+                return null;
+              case 'stage':
+                return <StageMessageControl />;
+              case 'messages':
+                return <MessagesPanel />;
+              case 'chat':
+                return <ChatSection />;
+              case 'timers':
+                return <TimersPanel />;
+              case 'lower-thirds':
+                return <LowerThirdsPanel platform={platform} />;
+              case 'video-inputs':
+                return <VideoInputsSection />;
+              // Native PiP remains in the top bar, outside the Pro tool inventory.
+              case 'picture-in-picture':
+                return null;
+              case 'qr-code':
+                return <QrCodeSection />;
+              case 'midi':
+                return <MidiSection />;
+              case 'osc':
+                return <OscSection />;
+            }
+          }}
         />
       )}
       <NoticeArea platform={platform} onOpenScreens={openScreens} />
       <LinkDialog />
-      {/* A chat message's popup (alpha.24): over the middle column's foot, so above the quick bar and the bar of clears
-      together, over none of their buttons; without the columns (the practice show), just above them. */}
       <ChatPopup />
-      {/* The quick bar (Session 55, Part 8), just above the bar of clears: hidden when empty. */}
-      <QuickBar platform={platform} run={run} />
-      <LayerBar platform={platform} run={run} />
-      {/* No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): each of its parts has a home
-          of its own (StatusBar.tsx), so the bar of clears is the window's last line. */}
+      {practising ? (
+        <>
+          {quickBar}
+          {bottomBar}
+        </>
+      ) : null}
       <AppInfoMark info={info} />
 
       <RemoveConfirm undoKey={shortcutText('undo', platform)} />

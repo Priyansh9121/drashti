@@ -24,6 +24,7 @@ import { TrashButton } from '../ui/TrashButton';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
 import { LayoutChoice } from './LayoutChoice';
+import { ArrangementChoice } from './ArrangementChoice';
 import { MotionPreview } from './MotionPreview';
 import {
   chooseAppearance,
@@ -33,6 +34,7 @@ import {
   removeAppearance,
   starAppearance,
   useAppearance,
+  useArrangementSelection,
 } from './appearance-store';
 import { systemPrefersReducedMotion } from '../motion/policy';
 import { subscribeReducedMotion } from '../motion/preference';
@@ -180,6 +182,7 @@ export function AppearanceDialog() {
 }
 
 function AppearanceSheet({ view }: { view: AppearanceView | null }) {
+  const { arrangement, chooseArrangement } = useArrangementSelection();
   const problem = useAppearance((s) => s.problem);
   const [making, setMaking] = useState<OwnStart | null>(null);
   const [deleting, setDeleting] = useState<OwnAppearance | null>(null);
@@ -248,7 +251,9 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       >
         {c.appearance ? <AppearancePreview appearance={c.appearance} depth /> : <FollowPreview />}
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate font-bold text-fg">{c.name}</span>
+          <span className="min-w-0 flex-1 truncate font-bold text-fg" title={c.name}>
+            {c.name}
+          </span>
           <ChosenMark chosen={checked} />
         </span>
         <span className="min-h-[2lh] text-xs text-muted">{c.note}</span>
@@ -280,11 +285,12 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       testId="appearance-dialog"
     >
       <div className="space-y-5">
+        <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
         {/* The short settings first (AP2): they sat under all 84 cards. */}
         <LayoutChoice layout={view?.layout ?? 'saral'} />
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
-        <DialogSectionTitle id="appearance-choose">Choose one</DialogSectionTitle>
+        <DialogSectionTitle id="appearance-choose">Colours</DialogSectionTitle>
         {/* The star beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
           <span className="relative flex min-w-0 flex-1 items-center">
@@ -375,7 +381,9 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
                     className="h-4 w-4 shrink-0 rounded-sm border border-field"
                     style={{ background: o.accent }}
                   />
-                  <span className="min-w-0 flex-1 truncate text-sm text-fg">{o.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-fg" title={o.name}>
+                    {o.name}
+                  </span>
                   {/* The list's own trash, as every other list's (AP6): it still asks first. */}
                   <TrashButton
                     label={`Delete “${o.name}”`}

@@ -5,13 +5,14 @@ import { TOOL_BY_ID } from './live-tools';
 import { PRO_TOOL_IDS, type ToolId } from './tool-dock-state';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 import { ToolRail } from './ToolRail';
+import { GOLD_BAR } from '../ui/signature';
 
-const draw = (placement: ToolRailPlacement, compact = false) => {
+const draw = (placement: ToolRailPlacement, compact = false, selected: ToolId | null = 'messages') => {
   const props = {
     placement,
     compact,
     eligible: PRO_TOOL_IDS,
-    selected: 'messages' as ToolId,
+    selected,
     statuses: [],
     roving: 'messages' as ToolId,
     bodyId: (id: ToolId) => `placeholder-${id}`,
@@ -52,4 +53,34 @@ describe('one canonical tool renderer in each arrangement placement', () => {
     for (const id of ['qr-code', 'midi', 'osc'])
       expect(html.match(new RegExp(`data-testid="tool-rail-${id}"`, 'gu')), id).toHaveLength(1);
   });
+});
+
+describe('chosen tools keep their gold bar inside their own trigger', () => {
+  const cases = (['topbar', 'rail', 'grid'] as const).flatMap((placement) =>
+    [false, true].flatMap((compact) => PRO_TOOL_IDS.map((selected) => ({ placement, compact, selected }))),
+  );
+  it.each(cases)(
+    '$placement compact=$compact chosen=$selected has one gold bar on its visible trigger',
+    ({ placement, compact, selected }) => {
+      const html = draw(placement, compact, selected);
+      const folded = placement === 'topbar' && compact && ['qr-code', 'midi', 'osc'].includes(selected);
+      const triggerId = folded ? 'tool-more' : `tool-rail-${selected}`;
+      const trigger = new RegExp(`<button[^>]*data-testid="${triggerId}"[^>]*>[\\s\\S]*?</button>`, 'u').exec(
+        html,
+      )?.[0];
+      expect(trigger, 'the selected tool has its own visible navigation trigger').toBeDefined();
+      expect(html.match(/data-tool-open-bar=""/gu)).toHaveLength(1);
+      expect(trigger).toContain('data-tool-open-bar=""');
+      expect(trigger).toContain(GOLD_BAR);
+      expect(trigger).not.toContain('data-tool-slot=');
+      expect(html).not.toContain('data-testid="tool-drawer"');
+    },
+  );
+
+  it.each(['topbar', 'rail', 'grid'] as const)(
+    '%s has no open bar when every tool is closed',
+    (placement) => {
+      expect(draw(placement, true, null)).not.toContain('data-tool-open-bar');
+    },
+  );
 });

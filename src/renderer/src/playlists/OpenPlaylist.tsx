@@ -1,5 +1,6 @@
 import { gridInsertionIndex } from './playlist-layout-geometry';
 import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
+import { filmstripProps } from './filmstrip';
 import { PlaylistCrossfadeDialog } from './PlaylistCrossfadeDialog';
 import { changePlaylistPlayOption } from './play-options';
 import { PlaylistFind, useRowFind } from './PlaylistFind';
@@ -1135,6 +1136,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       aria-label={`Playlist: ${node?.name ?? ''}`}
       data-testid="open-playlist"
       data-playlist-layout={layout.layout}
+      data-playlist-filmstrip={layout.filmstrip ?? undefined}
       style={layout.style}
       className="flex min-h-0 flex-1 flex-col"
       onDragOver={onDragOver}
@@ -1669,6 +1671,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   // + 8, their pictures start 70 px in, where a deck's reading note starts too (C4).
                   className="space-y-0.5 pt-0.5 pb-1 [--drop-gap:2px] [--slide-indent:15px]"
                   data-testid="slide-rows"
+                  {...filmstripProps(layout.filmstrip)}
                   aria-label={`Slides of ${itemName(item)}`}
                 >
                   {slides.map((r) => {

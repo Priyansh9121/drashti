@@ -1,13 +1,19 @@
 import { z } from 'zod';
-import { isArrangementId, type ArrangementId } from './arrangements';
-import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
+import type { ReferenceArrangementId } from './arrangements';
+import { CORE_COMBINATIONS, combinationManifest, type DraftArrangement } from './combination-manifest';
+import {
+  isApprovedArrangementId,
+  isExpansionArrangementId,
+  expansionColourContext,
+} from './arrangement-registration';
 import { OPAQUE_HEX_PATTERN } from './layout-token-generator';
 import snapshot from './core-surface-basis.v1.json';
-import { NIGHT_BAND_STRIPE_TOKENS } from './combination-contract';
+import { NIGHT_BAND_STRIPE_TOKENS, WALLPAPER_COLOUR_TOKENS } from './combination-contract';
+import derived from './core-derived-roles.v3.json';
 
 export type CoreCombinationId = (typeof CORE_COMBINATIONS)[number]['id'];
 export interface CoreSurfaceBasis {
-  readonly layout: ArrangementId;
+  readonly layout: DraftArrangement;
   readonly id: CoreCombinationId;
   readonly name: string;
   readonly base: 'dark' | 'light';
@@ -66,22 +72,34 @@ const schema = z
 const data = schema.parse(snapshot);
 export const CORE_SURFACE_BASIS_VERSION = data.version;
 export const CORE_SURFACE_BASIS_SOURCE = Object.freeze({ ...data.source });
+export const CORE_DERIVED_ROLE_FIXES_VERSION = derived.version;
+export const CORE_DERIVED_ROLE_FIXES_SOURCE = Object.freeze({ ...derived.source });
 
-/** Exact published source values only; deliberately not a complete or promoted combination. */
-export function coreSurfaceBasis(layout: ArrangementId, id: CoreCombinationId): CoreSurfaceBasis {
-  if (!isArrangementId(layout)) throw new Error('Unknown arrangement; no core basis is borrowed.');
+/** Published basis plus explicitly approved derived-role fixes; still incomplete and unpromoted. */
+export function coreSurfaceBasis(layout: DraftArrangement, id: CoreCombinationId): CoreSurfaceBasis {
+  if (!isApprovedArrangementId(layout)) throw new Error('Unknown arrangement; no core basis is borrowed.');
   const entry = data.sets.find((item) => item.id === id);
   if (!entry) throw new Error('Unknown core combination identity.');
-  const side = layout === 'studio' || layout === 'big-live';
+  const expansion = isExpansionArrangementId(layout) ? expansionColourContext(layout) : null;
+  // The approved I-T source explicitly names these ten-core grounds, never another catalogue.
+  const reference: ReferenceArrangementId = expansion
+    ? expansion.coreGround === 'A'
+      ? 'console'
+      : expansion.coreGround === 'B'
+        ? 'night'
+        : 'daylight'
+    : (layout as ReferenceArrangementId);
+  const side = expansion?.side ?? (layout === 'studio' || layout === 'big-live');
+  const striped = reference === 'night';
   const tokens = Object.fromEntries(
     Object.entries(entry.tokens).filter(([role]) => side || !role.startsWith('--zone-side-')),
   );
-  if ((layout === 'night' || layout === 'mirror') && entry.bdLive) Object.assign(tokens, entry.bdLive);
+  if ((reference === 'night' || reference === 'mirror') && entry.bdLive) Object.assign(tokens, entry.bdLive);
   if (entry.barDivider) {
     tokens['--zone-top-line'] = entry.barDivider;
     tokens['--zone-bar-line'] = entry.barDivider;
   }
-  if (layout === 'night') {
+  if (striped) {
     tokens['--zone-left-stripe'] = entry.stripes.library;
     tokens['--zone-middle-stripe'] = entry.stripes.slides;
     tokens['--zone-right-stripe'] = entry.stripes.live;
@@ -89,6 +107,14 @@ export function coreSurfaceBasis(layout: ArrangementId, id: CoreCombinationId): 
     tokens[NIGHT_BAND_STRIPE_TOKENS.library] = entry.stripes.library;
     tokens[NIGHT_BAND_STRIPE_TOKENS.playlist] = entry.stripes.playlist;
     tokens[NIGHT_BAND_STRIPE_TOKENS.openTool] = entry.stripes.tool;
+  }
+  Object.assign(tokens, derived.overrides[reference][id]);
+  if (expansion?.wallpaperZone === 'right') {
+    const actualGround: Readonly<Record<string, string>> = derived.overrides.mirror[id];
+    for (const role of Object.values(WALLPAPER_COLOUR_TOKENS)) {
+      const value = actualGround[role];
+      if (value !== undefined) tokens[role] = value;
+    }
   }
   const manifest = combinationManifest(layout);
   if (Object.keys(tokens).some((role) => !manifest.roles.includes(role)))
@@ -102,6 +128,6 @@ export function coreSurfaceBasis(layout: ArrangementId, id: CoreCombinationId): 
     tokens: Object.freeze(ordered),
     complete: false,
     missingRoles: Object.freeze(manifest.roles.filter((role) => !Object.hasOwn(tokens, role))),
-    stripes: Object.freeze(layout === 'night' ? { ...entry.stripes } : {}),
+    stripes: Object.freeze(striped ? { ...entry.stripes } : {}),
   });
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   COLOUR_RULES,
   CORE_COMBINATIONS,
+  CORE_DISPLAY_GROUP,
   DRAFT_ARRANGEMENTS,
   SYSTEM_DEFAULT_IDS,
   combinationManifest,
@@ -22,6 +23,12 @@ const entrySchema = z
   })
   .strict()
   .superRefine((entry, ctx) => {
+    if (entry.family.toLowerCase() === CORE_DISPLAY_GROUP.toLowerCase())
+      ctx.addIssue({
+        code: 'custom',
+        path: ['family'],
+        message: 'Default is a display group; give this combination its own real family.',
+      });
     const core = CORE_COMBINATIONS.find((item) => item.id === entry.id);
     if (core && entry.name !== core.name)
       ctx.addIssue({
@@ -29,15 +36,11 @@ const entrySchema = z
         path: ['name'],
         message: 'A core combination needs its exact declared name.',
       });
-    if (
-      (entry.id === 'black' && entry.base !== 'dark') ||
-      (entry.id === 'white' && entry.base !== 'light') ||
-      (entry.id === 'rich-gold' && entry.base !== 'dark')
-    )
+    if (core && entry.base !== core.base)
       ctx.addIssue({
         code: 'custom',
         path: ['base'],
-        message: 'Black and Rich gold are dark; White is light.',
+        message: 'A core combination needs its exact approved base.',
       });
     try {
       generateTokenCatalogue(combinationManifest(entry.arrangement), [

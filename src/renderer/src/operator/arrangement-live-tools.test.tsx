@@ -1,13 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements';
+import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import type { ApprovedArrangementId } from '../../../shared/appearance/arrangement-registration';
 import { endWindow, freshWindow } from '../help/fresh-window';
 import { createToolDockStore } from './tool-dock-store';
 import { PRO_TOOL_IDS } from './tool-dock-state';
 import type { ArrangementLiveToolsProps } from './ArrangementLiveTools';
+import { arrangementChoices } from './arrangement-grid';
 
 afterEach(endWindow);
+
+const physicalArrangementIds = arrangementChoices().map(({ id }) => id);
 
 async function draw(arrangement: ArrangementId, width = 1024) {
   freshWindow('pro', false);
@@ -40,11 +44,44 @@ async function draw(arrangement: ArrangementId, width = 1024) {
   }
 }
 
-const placement = (id: ArrangementId) =>
-  id === 'night' || id === 'studio' ? 'rail' : id === 'daylight' ? 'grid' : 'topbar';
+// Independent approved placements: BUILD-SPEC A–H, purpose defaults I–P and Q–T.
+const expectedComposition = {
+  console: { tools: 'topbar', live: 'column' },
+  night: { tools: 'rail', live: 'column' },
+  daylight: { tools: 'grid', live: 'column' },
+  mirror: { tools: 'topbar', live: 'column' },
+  'slides-first': { tools: 'topbar', live: 'compact' },
+  studio: { tools: 'rail', live: 'studio' },
+  'big-live': { tools: 'topbar', live: 'big' },
+  'cue-list': { tools: 'topbar', live: 'column' },
+  'companion-desk': { tools: 'rail', live: 'compact' },
+  'reading-desk': { tools: 'grid', live: 'compact' },
+  'media-workbench': { tools: 'topbar', live: 'column' },
+  'laptop-deck': { tools: 'topbar', live: 'compact' },
+  'lyrics-desk': { tools: 'rail', live: 'compact' },
+  'video-watch': { tools: 'rail', live: 'big' },
+  'stage-cues': { tools: 'rail', live: 'column' },
+  'room-to-read': { tools: 'rail', live: 'column' },
+  'cross-desk': { tools: 'topbar', live: 'column' },
+  'inner-spine': { tools: 'rail', live: 'column' },
+  'broadcast-bridge': { tools: 'topbar', live: 'compact' },
+  'paired-bays': { tools: 'rail', live: 'column' },
+} satisfies Record<
+  ApprovedArrangementId,
+  { tools: 'topbar' | 'rail' | 'grid'; live: 'column' | 'compact' | 'studio' | 'big' }
+>;
 
-describe('Header and live tools on the actual all-eight grid', () => {
-  it.each(ARRANGEMENT_IDS)(
+// Physical build registration is separate from source4-owned runtime-setting enrollment.
+function physicalChoice(id: string) {
+  return arrangementChoices().find((choice) => choice.id === id);
+}
+
+describe('Header and live tools on the actual approved twenty grids', () => {
+  it('enumerates every approved physical choice in canonical order', () => {
+    expect(physicalArrangementIds).toEqual(Object.keys(expectedComposition));
+  });
+
+  it.each(physicalArrangementIds)(
     '%s: mounts one controller, toolbar, body inventory, notice place and desk',
     async (id) => {
       const html = await draw(id);
@@ -66,11 +103,11 @@ describe('Header and live tools on the actual all-eight grid', () => {
     },
   );
 
-  it.each(ARRANGEMENT_IDS)(
+  it.each(physicalArrangementIds)(
     '%s: places the single canonical toolbar and native PiP in the approved homes',
     async (id) => {
       const html = await draw(id);
-      const where = placement(id);
+      const where = expectedComposition[id].tools;
       expect(html).toContain(`data-arrangement-tools="${where}"`);
       const at = html.indexOf(`data-arrangement-tools="${where}"`);
       const host = html.lastIndexOf('data-arrangement-slot="', at);
@@ -85,7 +122,7 @@ describe('Header and live tools on the actual all-eight grid', () => {
     },
   );
 
-  it.each(ARRANGEMENT_IDS)(
+  it.each(physicalArrangementIds)(
     '%s: keeps all top-bar parity controls, Calendar and the fixed transport outside the tool body',
     async (id) => {
       const html = await draw(id, 1280);
@@ -113,9 +150,7 @@ describe('Header and live tools on the actual all-eight grid', () => {
         html.indexOf('data-testid="tool-drawer-scroll"'),
       );
       expect(html).not.toContain('data-testid="header-more"');
-      expect(html).toContain(
-        `data-live-presentation="${id === 'studio' ? 'studio' : id === 'big-live' ? 'big' : id === 'slides-first' ? 'compact' : 'column'}"`,
-      );
+      expect(html).toContain(`data-live-presentation="${expectedComposition[id].live}"`);
     },
   );
 });
@@ -128,4 +163,30 @@ it('places Daylight’s tool grid above the Live monitor, as the approved C phot
   expect(html.indexOf('data-testid="arrangement-live"')).toBeLessThan(
     html.indexOf('data-testid="tool-drawer-scroll"'),
   );
+});
+
+describe('approved I–P purposes use the same native LIVE and tool composition', () => {
+  for (const [id, tools, live] of [
+    ['companion-desk', 'rail', 'compact'],
+    ['reading-desk', 'grid', 'compact'],
+    ['media-workbench', 'topbar', 'column'],
+    ['laptop-deck', 'topbar', 'compact'],
+    ['lyrics-desk', 'rail', 'compact'],
+    ['video-watch', 'rail', 'big'],
+    ['stage-cues', 'rail', 'column'],
+    ['room-to-read', 'rail', 'column'],
+  ] as const) {
+    it(`${id}: retains one toolbar and original body, with the purpose’s monitor presentation`, async () => {
+      const selected = physicalChoice(id);
+      expect(selected).toBeDefined();
+      if (!selected) throw new Error('The approved physical arrangement is missing.');
+      const html = await draw(selected.id);
+      expect(html).toContain(`data-arrangement-tools="${tools}"`);
+      expect(html).toContain(`data-live-presentation="${live}"`);
+      expect(html.match(/role="toolbar"/gu)).toHaveLength(1);
+      expect(html.match(/data-testid="arrangement-live"/gu)).toHaveLength(1);
+      expect(html.match(/data-testid="sound-desk"/gu)).toHaveLength(1);
+      expect(html.split('Owned slides')).toHaveLength(2);
+    });
+  }
 });

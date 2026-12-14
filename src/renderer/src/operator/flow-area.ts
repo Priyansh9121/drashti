@@ -23,7 +23,7 @@ export function observeFlowMinimum(root: HTMLElement, report: (minimum: number) 
       watched = next;
       for (const element of watched) resize.observe(element);
     }
-    const page = root.querySelector('[data-testid="flow-page"]') !== null;
+    const page = root.querySelector('[data-testid="flow-page-view"]') !== null;
     report(
       flowRoomMinimum(
         header?.getBoundingClientRect().height ?? 0,

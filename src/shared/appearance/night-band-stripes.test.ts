@@ -1,5 +1,6 @@
+// Immutable A-H reference proof; runtime20 source equivalence is checked separately.
 import { describe, expect, it } from 'vitest';
-import { ARRANGEMENT_IDS } from './arrangements';
+import { A_H_ARRANGEMENT_IDS as ARRANGEMENT_IDS } from './arrangements';
 import { COMBINATION_TOOL_IDS, NIGHT_BAND_STRIPE_TOKENS, colourVar } from './combination-contract';
 import {
   COMBINATION_MANIFEST_REVISION,
@@ -9,7 +10,8 @@ import {
 } from './combination-manifest';
 import { coreSurfaceBasis } from './core-surface-basis';
 import previous from './combination-manifest.v3.json';
-import snapshot from './combination-manifest.v3-r2.json';
+import snapshot from './combination-manifest.v3-r7.json';
+import stripeSnapshot from './combination-manifest.v3-r2.json';
 
 const bindings = [
   { id: 'library', foreground: '--zone-left-library-stripe', background: '--zone-left-band' },
@@ -38,8 +40,8 @@ describe('Night six-stripe contract revision', () => {
   it('declares six one-to-one actual-band bindings with the same unrounded mark floor', () => {
     const m = combinationManifest('night');
     expect(m.bandStripes).toEqual(bindings);
-    expect(m.roles).toHaveLength(141);
-    expect(m.aaPairs).toHaveLength(137);
+    expect(m.roles).toHaveLength(144);
+    expect(m.aaPairs).toHaveLength(141);
     for (const binding of bindings)
       expect(
         m.aaPairs.find(
@@ -94,10 +96,13 @@ describe('Night six-stripe contract revision', () => {
   });
 
   it('versions the additive role inventory without changing catalogue v3 or the old snapshot', () => {
-    expect(COMBINATION_MANIFEST_REVISION).toBe(2);
+    expect(COMBINATION_MANIFEST_REVISION).toBe(7);
+    expect(stripeSnapshot.version).toBe(3);
+    expect(stripeSnapshot.revision).toBe(2);
+    expect(stripeSnapshot.arrangements.night.roles).toHaveLength(141);
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & { revision: number };
     expect(data.version).toBe(3);
-    expect(data.revision).toBe(2);
+    expect(data.revision).toBe(7);
     expect(data.metadata.catalogueVersion).toBe(3);
     expect(previous.arrangements.night.roles).toHaveLength(139);
     expect(serializeCombinationManifests()).toBe(`${JSON.stringify(snapshot, null, 2)}\n`);

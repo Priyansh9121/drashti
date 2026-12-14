@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { WallpaperPickerBox } from './wallpaper-picker';
-import { wallpaperGridIndex } from './wallpaper-picker';
+import { focusWallpaperPicker, wallpaperGridIndex } from './wallpaper-picker';
 import { WallpapersPanel } from './WallpapersPanel';
 import './wallpaper-picker.css';
 
@@ -63,7 +63,7 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
   const { onClose, returnFocus, opener } = props;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    ref.current?.querySelector<HTMLButtonElement>('[data-wallpaper-choice][aria-pressed="true"]')?.focus();
+    focusWallpaperPicker(ref.current);
     return () => {
       if (returnFocus) returnFocus();
       else if (before?.isConnected) before.focus();

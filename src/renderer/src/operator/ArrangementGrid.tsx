@@ -22,6 +22,10 @@ export interface ArrangementSlots {
   readonly wallpaper: ReactNode;
   readonly rail?: ReactNode;
   readonly bar: ReactNode;
+  /** Existing global banners, below Header; an empty native fragment takes zero height. */
+  readonly alerts?: ReactNode;
+  /** Supplied only while the original Quick bar has pins. */
+  readonly quickBar?: ReactNode;
 }
 
 export interface ArrangementGridProps {
@@ -46,25 +50,54 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
   const width = useSyncExternalStore(hearWidth, currentWidth, currentWidth);
   const grid = arrangementGrid(arrangement, width);
   const columns = arrangementColumns(grid, width, columnSizes);
-  const rows = [
-    `${grid.topHeight}px`,
-    ...(grid.side ? ['auto'] : []),
-    'minmax(0, 1fr)',
-    `${grid.wallHeight}px`,
-    `${grid.barHeight}px`,
-  ].join(' ');
+  const hasAlerts = slots.alerts !== undefined && slots.alerts !== null;
+  const hasQuickBar = slots.quickBar !== undefined && slots.quickBar !== null;
+  const rowTracks = [...grid.rows];
+  const areaRows = [...grid.areas];
+  if (hasAlerts) {
+    rowTracks.splice(1, 0, 'auto');
+    areaRows.splice(1, 0, grid.columns.map(() => 'alerts').join(' '));
+  }
+  if (hasQuickBar) rowTracks[rowTracks.length - 1] = 'auto';
+  const rows = rowTracks
+    .map((row) => (typeof row === 'number' ? `${row}px` : row === '1fr' ? 'minmax(0, 1fr)' : row))
+    .join(' ');
+  const gutter = (area: string) =>
+    onColumnResize &&
+    columns.dividers.some((divider) =>
+      grid.areas.some((row) => {
+        const cells = row.split(' ');
+        return (
+          cells[divider.boundaryIndex - 1] === area &&
+          cells[divider.boundaryIndex] !== area &&
+          cells[divider.boundaryIndex] !== 'wall'
+        );
+      }),
+    )
+      ? 'end'
+      : undefined;
   const style: CSSProperties & Record<`--arrangement-${string}`, string> = {
     gridTemplateColumns: columns.columns
       .map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : `${column}px`))
       .join(' '),
     gridTemplateRows: rows,
-    gridTemplateAreas: grid.areas.map((row) => `"${row}"`).join(' '),
+    gridTemplateAreas: areaRows.map((row) => `"${row}"`).join(' '),
     minWidth: columns.minimumWidth,
     '--arrangement-first-column': `${columns.firstColumn}px`,
     '--arrangement-list-column': `${columns.listColumn}px`,
     '--arrangement-preview-max': grid.previewMax === null ? 'none' : `${grid.previewMax}px`,
   };
   const toolZone = grid.side ? 'side' : 'right';
+  const desk = (
+    <div
+      className="arrangement-slot"
+      data-arrangement-slot="desk"
+      data-zone="desk"
+      style={grid.soundArea === 'desk' ? { gridArea: 'desk' } : undefined}
+    >
+      {slots.desk}
+    </div>
+  );
   return (
     <div
       className="arrangement-grid"
@@ -84,12 +117,19 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         style={{ gridArea: 'top' }}
       >
         {slots.top}
+        <span className="arrangement-boundary" data-arrangement-boundary="top" aria-hidden="true" />
       </div>
+      {hasAlerts && (
+        <div className="arrangement-alerts" data-arrangement-alerts="" style={{ gridArea: 'alerts' }}>
+          {slots.alerts}
+        </div>
+      )}
       <div
         className="arrangement-slot"
         data-arrangement-slot="left"
         data-zone="left"
         data-testid="column-left"
+        data-arrangement-gutter={gutter('left')}
         style={{ gridArea: 'left' }}
       >
         {slots.left}
@@ -99,9 +139,14 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-arrangement-slot="middle"
         data-zone="middle"
         data-testid="column-middle"
+        data-arrangement-gutter={gutter('middle')}
         style={{ gridArea: 'middle' }}
       >
-        <PlaylistLayoutDefault layout={arrangement === 'big-live' ? 'grid' : 'list'}>
+        <PlaylistLayoutDefault
+          layout={grid.playlistLayout}
+          previewWidth={grid.playlistPreviewWidth}
+          filmstrip={grid.slides === 'filmstrip' ? grid.filmstripLabels : null}
+        >
           {slots.middle}
         </PlaylistLayoutDefault>
         <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
@@ -110,25 +155,31 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         className="arrangement-right"
         data-testid="column-right"
         data-zone="right"
+        data-arrangement-gutter={grid.side ? undefined : gutter(grid.liveArea)}
         style={{ gridArea: 'right' }}
       >
         <div
           className="arrangement-slot"
           data-arrangement-slot="live"
           data-zone="right"
+          data-arrangement-gutter={grid.side ? gutter(grid.liveArea) : undefined}
           style={{ gridArea: grid.liveArea }}
         >
           {slots.live}
         </div>
-        <div className="arrangement-side" data-zone={toolZone} style={{ gridArea: 'side' }}>
+        <div
+          className="arrangement-side"
+          data-zone={toolZone}
+          data-arrangement-gutter={gutter('side')}
+          style={{ gridArea: 'side' }}
+        >
           <div className="arrangement-slot" data-arrangement-slot="tool" data-zone={toolZone}>
             {slots.tool}
           </div>
-          <div className="arrangement-slot" data-arrangement-slot="desk" data-zone="desk">
-            {slots.desk}
-          </div>
+          {grid.soundArea === 'desk' ? null : desk}
         </div>
       </div>
+      {grid.soundArea === 'desk' ? desk : null}
       <div
         className="arrangement-slot"
         data-arrangement-slot="wallpaper"
@@ -152,7 +203,15 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-zone="bar"
         style={{ gridArea: 'bar' }}
       >
-        {slots.bar}
+        {hasQuickBar && (
+          <div className="arrangement-quick" data-arrangement-quick="">
+            {slots.quickBar}
+          </div>
+        )}
+        <div className="arrangement-clear-host">
+          {slots.bar}
+          <span className="arrangement-boundary" data-arrangement-boundary="bar" aria-hidden="true" />
+        </div>
       </div>
       {onColumnResize &&
         columns.dividers.map((divider) => (
@@ -163,10 +222,17 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             data-zone={divider.zone}
             style={{
               left: divider.position,
-              top: grid.topHeight,
-              bottom:
-                grid.barHeight +
-                (divider.column === (arrangement === 'mirror' ? 'live' : 'list') ? grid.wallHeight : 0),
+              ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
+                ? {
+                    top: grid.topHeight,
+                    bottom: grid.barHeight + (divider.rowEnd < grid.rows.length ? grid.wallHeight : 0),
+                  }
+                : {
+                    top: 0,
+                    bottom: 0,
+                    gridRowStart: divider.rowStart + (hasAlerts ? 1 : 0),
+                    gridRowEnd: divider.rowEnd + (hasAlerts ? 1 : 0),
+                  }),
             }}
           >
             <Splitter
