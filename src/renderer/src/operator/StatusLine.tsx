@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useStatusPriority } from './status-priority';
 import type { ScreenStatus } from '../../../shared/screens';
 import { captionsFor, type CaptionsShown } from '../../../shared/captions';
 import { screensSummary } from '../../../shared/screens-summary';
@@ -10,7 +9,8 @@ import { usePassageName } from '../shastra/passage-names';
 import { useScreens } from '../screens/screens-store';
 import { Badge, LiveBadge } from '../ui/Badge';
 import { cx } from '../ui/cx';
-import { Monitor, MonitorOff, Music } from '../ui/icons';
+import { Music } from '../ui/icons';
+import { useScreensSaid } from '../screens/ScreensSaid';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
 import type { BackgroundLayer, Layers, LiveCursor, SlideLayer } from '../../../shared/engine/state';
@@ -269,65 +269,46 @@ export function LiveStatus() {
 }
 
 /**
- * The whole screens sentence remains the name and tooltip. A fixed slot, including through failures and restarts,
- * uses the count and warning icon when the words need more room; its neighbours never move as the sentence changes.
+ * The screens' summary in the top bar (alpha.28.1, the owner's "also remove this line from bottom": the status bar went):
+ * in Screens' own icon's place, how many screens show, in a pill, in the danger or warning colours while one is in
+ * trouble or while the screens said there is no Stage screen. The whole sentence is its name and tooltip, as in the bar;
+ * it opens the screens dashboard, as there, and is the window's way to it. As tall as the group's buttons (32 px), its
+ * pill 24 px inside it.
  */
-export function ScreensSummary({ onOpen }: { onOpen: (() => void) | null }) {
+export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
   const status = useScreens((s) => s.snapshot?.status) ?? NO_STATUS;
-  const { text, tone } = screensSummary(status);
-  const { slotRef, wordsRef, compact } = useStatusPriority(text);
+  const { text, tone: own } = screensSummary(status);
+  const noStage = useScreensSaid((s) => s.said?.kind === 'no-stage' && s.said.id > s.closedId);
+  const tone = own === 'muted' && noStage ? 'warning' : own;
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
-  const IconShape = tone === 'muted' ? Monitor : MonitorOff;
-  // Its icon and words centred in the held slot (alpha.27, ui-top11): left in it until then, so a warning's box, or the
-  // pointer's, showed them off to one side (6 px before, 18.7 after "No screens set up" in its 144 px).
-  const look = cx(
-    'status-summary flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
-    tone === 'danger'
-      ? 'bg-danger-bg text-danger-fg'
-      : tone === 'warning'
-        ? 'bg-warning-bg text-warning-fg'
-        : 'text-muted',
-  );
-  // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3): they repeat its
-  // name (aria-label) and what it opens (aria-description).
-  const tip = onOpen ? `${text} · Open the screens dashboard` : text;
-  const contents = (
-    <>
-      <IconShape size={13} aria-hidden="true" className="shrink-0" />
-      <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
-        {text}
-      </span>
-      {compact && <span aria-hidden="true">{showing}</span>}
-    </>
-  );
   return (
-    <Tooltip content={tip} describes={false}>
-      {!onOpen ? (
+    <Tooltip content={`${text} · Open the screens dashboard`} describes={false} side="bottom">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-description="Open the screens dashboard"
+        aria-label={text}
+        // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
+        data-bar-answer={tone === 'muted' ? 'quiet' : tone}
+        data-tone={tone}
+        className="inline-flex h-8 min-w-6 shrink-0 items-center justify-center rounded-md"
+        data-testid="screens-summary"
+      >
+        <span className="sr-only">{text}</span>
         <span
-          ref={slotRef}
-          className={look}
-          aria-label={text}
-          data-testid="screens-summary"
-          data-compact={compact}
+          aria-hidden="true"
+          className={cx(
+            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums',
+            tone === 'danger'
+              ? 'bg-danger-bg text-danger-fg'
+              : tone === 'warning'
+                ? 'bg-warning-bg text-warning-fg'
+                : 'bg-header-field/25 text-on-header',
+          )}
         >
-          {contents}
+          {showing}
         </span>
-      ) : (
-        <button
-          ref={slotRef}
-          type="button"
-          onClick={onOpen}
-          aria-description="Open the screens dashboard"
-          aria-label={text}
-          // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
-          data-bar-answer={tone === 'muted' ? 'quiet' : tone}
-          className={look}
-          data-testid="screens-summary"
-          data-compact={compact}
-        >
-          {contents}
-        </button>
-      )}
+      </button>
     </Tooltip>
   );
 }

@@ -89,7 +89,8 @@ export const fitFaults = (win: Page, names: string[], mayCut: MayEndInEllipsis[]
       ['the live column', '[data-testid="column-right"]'],
       ['the quick bar', '[data-testid="quick-bar"]'],
       ['the bar of clears', '[data-testid="layer-bar"], [data-testid="simple-buttons"]'],
-      ['the status bar', 'footer[aria-label="Status"]'],
+      // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts are in the header,
+      // the live column (LIVE's Audio row, the notices' cards), the left column and the bar of clears, checked there.
     ];
     const NOTICES = '[data-testid="operator-notice"], [data-testid="import-notice"]';
     const CONTROLS =

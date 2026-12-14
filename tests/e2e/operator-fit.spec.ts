@@ -315,10 +315,13 @@ async function connectTablet(port: number, token: string): Promise<WebSocket> {
   return ws;
 }
 
-/** The status bar's parts and how wide each is, and the row's own width and what it needs, for the run's output. */
+/**
+ * The status cards (the status bar's news until alpha.28.1, with the notices since) and how wide each is, and their
+ * stack's own width and what it needs, for the run's output.
+ */
 const statusParts = (win: Page) =>
   win.evaluate(() => {
-    const bar = document.querySelector<HTMLElement>('footer[aria-label="Status"]');
+    const bar = document.querySelector<HTMLElement>('[data-testid="status-cards"]');
     if (!bar) return null;
     return {
       width: bar.clientWidth,
@@ -408,7 +411,7 @@ for (const mode of ['pro', 'simple'] as const)
       const faultsNow = async (label: string) => {
         await win.evaluate(() => document.fonts.ready.then(() => undefined));
         console.log(
-          `${mode}, Audience ${audience}, ${label}: the status bar ${JSON.stringify(await statusParts(win))}`,
+          `${mode}, Audience ${audience}, ${label}: the status cards ${JSON.stringify(await statusParts(win))}`,
         );
         // Simple Mode: the day playlist's name in the left column alone may end in "…" (QA23-STAGE8-5); Pro Mode: none.
         const faults = [...(await fitFaults(win, NAMES, day?.mayCut)), ...(await smallTargets(win))];

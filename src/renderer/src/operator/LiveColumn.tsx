@@ -199,6 +199,21 @@ export function noticesMaxHeight(column: number, block: number, last: number): n
   );
 }
 
+/**
+ * What of the notices' place the LIVE block is judged with (px): the passing notices' room in it, never the status
+ * cards' (operator/StatusBar.tsx's, the status bar's until alpha.28.1). Those say how things stand (both screens off,
+ * a mute, the screens' line, the access list, a task); judged with them, their coming made the block give its spacing
+ * and moved LIVE's picture and controls (status-bar-review MUST-1, 1280 × 720: 8 to 18 px). They take their room from
+ * what scrolls, as the notices do, and nothing in the block moves as they come and go.
+ */
+export function passingHeight(place: HTMLElement, exact = false): number {
+  // As before with no card in sight: its whole pixels, or to the fraction of a pixel where LIVE is judged so.
+  const whole = exact ? place.getBoundingClientRect().height : place.offsetHeight;
+  const cards = place.querySelector<HTMLElement>('[data-testid="status-cards"]')?.offsetHeight ?? 0;
+  if (cards === 0) return whole;
+  return Math.min(whole, Math.max(0, place.scrollHeight - cards));
+}
+
 /** The last card's height in the notices' place (a notice, or an import's line), with the place's own room around it. */
 function lastCard(place: HTMLElement): number {
   const area = place.firstElementChild;
@@ -263,7 +278,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       const height = b.offsetHeight + now;
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
-      const left = c.clientHeight - f.offsetHeight - height;
+      const left = c.clientHeight - passingHeight(f) - height;
       // While anything has come under its levels, what it gives stays as it was (comingHeight), unless the window's size
       // has changed, a tool opened or closed or the operator's own line came alone since; whether it stands is still
       // judged on the room as it is.
@@ -288,7 +303,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       const rest = edge
         ? remainderGive(
             c.getBoundingClientRect().height -
-              f.getBoundingClientRect().height -
+              passingHeight(f, true) -
               (b.getBoundingClientRect().height + now),
           )
         : 0;
@@ -360,7 +375,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const judge = () => {
       const parts = [...r.querySelectorAll<HTMLElement>('[data-live-whole]')];
       const fits = wholeFitsUnderLive({
-        room: c.clientHeight - f.offsetHeight - b.offsetHeight,
+        room: c.clientHeight - passingHeight(f) - b.offsetHeight,
         whole: Math.max(0, ...parts.map((part) => wholeNeeds(r, part))),
         short: short.matches,
         ownRoom: ownRoom.matches,

@@ -26,8 +26,11 @@ import {
   Type,
   Wallpaper,
 } from '../ui/icons';
+import { HelpSwitch } from '../help/HelpSwitch';
 import { Kbd } from '../ui/Kbd';
 import { Tooltip } from '../ui/Tooltip';
+import { clearIdentityProps } from '../ui/identity-colours';
+import '../ui/identity-colours.css';
 
 /*
  * Along the bottom (Session 55, Part 13: smaller, one row): Clear all F1, a clear for each layer in the order of
@@ -216,6 +219,7 @@ function LayerClear({
           disabled={!simple && !on}
           aria-disabled={simple && !on ? true : undefined}
           data-testid={simple ? `simple-clear-${layer}` : undefined}
+          {...clearIdentityProps(layer)}
           data-lit={on ? 'true' : undefined}
           data-dimmed={on ? undefined : 'true'}
           data-show-control
@@ -228,6 +232,7 @@ function LayerClear({
           // the whole room's (forced colours draw it there too).
           className={cx(BAR_BUTTON, ROOM_FILL, on ? cx('pr-3.5', LIT) : cx(DIMMED, 'cursor-not-allowed'))}
         >
+          <span aria-hidden="true" data-clear-identity-dot="" />
           {on ? (
             <>
               <WordsAndKey words={label} keyText={keyText} />
@@ -509,6 +514,7 @@ export function LayerBar({
       data-show-control
       data-variant="strong"
       data-testid={simple ? 'simple-clear-all' : undefined}
+      {...clearIdentityProps('all')}
       aria-keyshortcuts={otherKeys('clearAll')}
       // Simple Mode's stays a Tab stop, dimmed (Part 13's answer); Pro Mode's is not pressable.
       disabled={!simple && !anything}
@@ -574,8 +580,13 @@ export function LayerBar({
             <LowerThirdsOpener />
           </>
         )}
-        {/* The ? and the two covers at the far end. */}
-        <span className="ml-auto flex">{help.button}</span>
+        {/* The ?, Help and the two covers at the far end. Help in the status bar until alpha.28.1 (the owner: "also remove
+            this line from bottom"); here since, in Pro and Simple Mode alike, as the top bar has no room for it at
+            1024 px (top-bar.test.ts). After the ?, so the ? coming with Help moves nothing (status-bar-still.spec.ts). */}
+        <span className="ml-auto flex items-center gap-1">
+          {help.button}
+          <HelpSwitch platform={platform} className="h-8" />
+        </span>
         <CoverButton
           on={wallpaper}
           words="Wallpaper"

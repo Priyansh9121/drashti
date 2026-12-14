@@ -127,6 +127,7 @@ test('an output turned off while its page is still loading never brings Drashti 
     .toBe(0);
   // Still running, and still answering.
   expect(app.process().exitCode).toBeNull();
-  await expect(win.getByRole('contentinfo', { name: 'Status' })).toContainText(/Electron \d/u);
+  // The window's own line of what it runs on (the status bar's version until alpha.28.1, never seen since).
+  await expect(win.locator('span[hidden][data-testid="app-info"]')).toContainText(/Electron \d/u);
   await app.close();
 });

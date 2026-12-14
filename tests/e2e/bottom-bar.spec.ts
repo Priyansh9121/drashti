@@ -49,6 +49,9 @@ const BAR = [
   'Audio F5',
   'Messages F6',
   'Lower Thirds',
+  // The Help switch at the far end before the covers since alpha.28.1 (the status bar's until then): its ? and its word,
+  // the word for screen readers only below 1280 px (read here all the same).
+  '? Help',
   'Wallpaper F12',
   'Black-out B',
 ];
@@ -61,6 +64,7 @@ const AT_REST = [
   'Audio',
   'Messages',
   'Lower Thirds',
+  '? Help',
   'Wallpaper F12',
   'Black-out B',
 ];

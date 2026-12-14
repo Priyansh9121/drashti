@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
   ACCESS_REMOVED_TEXT,
@@ -71,6 +71,10 @@ import type { Bounds, ClipBounds } from './visible-overlap';
  * (cut short with "…" there if it must be, its words whole in its tooltip and to a screen reader), while the list does
  * not answer; still nothing in the window moves when it comes or goes, nothing in the status bar either, and it is
  * never over a control. So nothing comes between the top bar and the columns.
+ *
+ * alpha.28.1 (the owner, 14 Dec 2026: "also remove this line from bottom"): no status bar. The line is last of the top
+ * bar's states, after what is live, which gives it its room: nothing in the window or the top bar moves as it comes or
+ * goes but what is live's end. Its tooltip is the window's own, and the version is in About alone, never in sight.
  */
 
 const FAST = {
@@ -128,6 +132,9 @@ async function expectStopped(win: Page, title: string, timeout = 20_000): Promis
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
+/** The placeholder presentation put live in these tests: a name the operator gave, the top bar's live line holds it. */
+const LIVE_NAME = 'Language test slides';
+
 /** The line's words, the owner's own (Session 55): days and hours, hours and minutes, minutes, or less than a minute. */
 const LINE =
   /^Can’t reach the access list: Drashti keeps working for (\d+ days?( \d+ hours?)?|\d+ hours?( \d+ minutes?)?|\d+ minutes?|less than a minute) more\.$/u;
@@ -165,8 +172,8 @@ const layout = (win: Page) =>
   });
 
 /**
- * The line is one line in the status bar, its words cut at most at their end (whole in its tooltip), and over no
- * control of any kind.
+ * The line is one line in the top bar (the status bar's until alpha.28.1), its words cut at most at their end (whole in
+ * its tooltip, wholeLineInItsTooltip), and over no control of any kind.
  */
 async function oneLineOverNothing(win: Page, what: string): Promise<void> {
   const found = await win.evaluate(() => {
@@ -193,8 +200,8 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
     const leftBox = left?.getBoundingClientRect();
     if (leftBox && (leftBox.left < box.left - 0.5 || leftBox.right > box.right + 0.5))
       problems.push('its time left in sight runs out of it');
-    if (whole && line.getAttribute('title') !== whole.textContent)
-      problems.push(`its tooltip is “${String(line.getAttribute('title'))}”, not its whole line`);
+    // The window's own tooltip since alpha.28.1 (the top bar's states have no system tooltip): wholeLineInItsTooltip.
+    if (line.hasAttribute('title')) problems.push('it has a system tooltip (title)');
     // Nor cut at the bottom.
     if (words && words.scrollHeight > words.clientHeight + 1)
       problems.push(
@@ -202,9 +209,15 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
       );
     if (box.height > slot.getBoundingClientRect().height + 0.5)
       problems.push(`it is ${String(box.height)} px tall`);
-    const bar = document.querySelector('footer[aria-label="Status"]')?.getBoundingClientRect();
-    if (!bar || box.top < bar.top - 0.5 || box.bottom > bar.bottom + 0.5 || box.right > bar.right + 0.5)
-      problems.push('it is not in the status bar');
+    const bar = document.querySelector('header[data-header]')?.getBoundingClientRect();
+    if (
+      !bar ||
+      box.top < bar.top - 0.5 ||
+      box.bottom > bar.bottom + 0.5 ||
+      box.left < bar.left - 0.5 ||
+      box.right > bar.right + 0.5
+    )
+      problems.push('it is not in the top bar');
     for (const el of document.querySelectorAll(
       'button, input, select, textarea, a[href], [role="button"], [role="tab"], [data-show-control]',
     )) {
@@ -239,23 +252,16 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
   expect(found.problems, what).toEqual([]);
 }
 
-/** Where something is, as Playwright gives it. */
-interface Place {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 /**
- * The status bar, the version and every control in the bar, each named by its test id (or its name, or what it is)
- * and exactly where it is, to the fraction of a pixel: none of it may move or change size as the line comes or goes
- * (alpha.24: the version only hides, keeping its room for the line).
+ * The top bar and every control and part in it, each named by its test id (or its name, or what it is) and exactly where
+ * it is, to the fraction of a pixel: none of it may move or change size as the line comes or goes, but what is live,
+ * which gives the line its room at its end (alpha.28.1: the line last of the states; until then in the status bar, in
+ * the version's room, where this measured the bar), so its start alone is held.
  */
-const statusBar = (win: Page) =>
+const topBar = (win: Page) =>
   win.evaluate(() => {
-    const bar = document.querySelector('footer[aria-label="Status"]');
-    if (!bar) return ['no status bar'];
+    const bar = document.querySelector('header[data-header]');
+    if (!bar) return ['no top bar'];
     const out: string[] = [];
     const parts = [
       bar,
@@ -268,35 +274,40 @@ const statusBar = (win: Page) =>
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName.toLowerCase();
-      out.push(`${id}: ${String(r.x)},${String(r.y)} ${String(r.width)}×${String(r.height)}`);
+      const gives = id === 'live-status' || id === 'live-text';
+      out.push(
+        gives
+          ? `${id}: ${String(r.x)},${String(r.y)} ×${String(r.height)}`
+          : `${id}: ${String(r.x)},${String(r.y)} ${String(r.width)}×${String(r.height)}`,
+      );
     }
     return out;
   });
 
-/** The status bar once its parts have come (each as its store connects): the same at two looks a second apart. */
-async function settledStatusBar(win: Page): Promise<string[]> {
+/** The top bar once its parts have come (each as its store connects): the same at two looks a second apart. */
+async function settledTopBar(win: Page): Promise<string[]> {
   let last: string[] = [];
   await expect
     .poll(
       async () => {
-        const now = await statusBar(win);
+        const now = await topBar(win);
         const same = JSON.stringify(now) === JSON.stringify(last);
         last = now;
         return same;
       },
-      { message: 'the status bar settles', intervals: [1000] },
+      { message: 'the top bar settles', intervals: [1000] },
     )
     .toBe(true);
   return last;
 }
 
 /**
- * The line in the status bar, in place of the version and in its room (alpha.24): the version hidden while the line
- * shows, the line where the version was (`version`, its box before the line came) and no wider, its words the whole
- * line to a screen reader and in its tooltip, in its status region (read out as it comes).
+ * The line last of the top bar's states (alpha.28.1; in the status bar until then, in the version's place and room): its
+ * words the whole line to a screen reader and in its tooltip, in its status region (read out as it comes), the version
+ * never in sight (About has it), and nothing after it but the bar's buttons.
  */
-async function inTheVersionsPlace(win: Page, version: Place | null, what: string): Promise<void> {
-  const slot = win.locator('footer[aria-label="Status"]').getByTestId('access-offline-notices');
+async function inTheTopBarStates(win: Page, what: string): Promise<void> {
+  const slot = win.locator('header[data-header]').getByTestId('access-offline-notices');
   const line = slot.getByTestId('access-offline-notice');
   await expect(line, what).toBeVisible();
   await expect(slot, what).toHaveAttribute('role', 'status');
@@ -309,18 +320,33 @@ async function inTheVersionsPlace(win: Page, version: Place | null, what: string
     'tabular-nums',
   );
   await expect(slot.getByTestId('access-offline-words'), what).toHaveText(LINE);
-  await expect(line, what).toHaveAttribute('title', LINE);
-  await expect(win.getByTestId('app-info'), `${what}: the version hidden`).toBeHidden();
-  expect(version, what).not.toBeNull();
-  const box = await line.boundingBox();
-  expect(box, what).not.toBeNull();
-  const v = version ?? { x: 0, y: 0, width: 0, height: 0 };
-  const b = box ?? { x: 0, y: 0, width: 0, height: 0 };
-  expect(Math.abs(b.x - v.x), `${what}: its left where the version’s was`).toBeLessThanOrEqual(0.5);
-  expect(
-    Math.abs(b.x + b.width - (v.x + v.width)),
-    `${what}: its right where the version’s was`,
-  ).toBeLessThanOrEqual(0.5);
+  await wholeLineInItsTooltip(win, line, what);
+  await expect(win.getByTestId('app-info'), `${what}: the version out of sight`).toBeHidden();
+  // Last of the states, after what is live, and nothing between it and the bar's buttons.
+  const place = await slot.evaluate((el) => {
+    const states = el.closest('[data-header-states]');
+    const live = states?.querySelector('[data-testid="live-status"]')?.getBoundingClientRect();
+    return {
+      inStates: states !== null,
+      last: states?.lastElementChild === el,
+      afterLive: live !== undefined && el.getBoundingClientRect().left >= live.left,
+    };
+  });
+  expect(place, what).toEqual({ inStates: true, last: true, afterLive: true });
+}
+
+/**
+ * The whole line in its tooltip where the mouse rests on it: the window's own since alpha.28.1 (the top bar's states have
+ * no system tooltip, audit topbar S3), the system's (title) before.
+ */
+async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Promise<void> {
+  // Hidden from screen readers (its words are the line's own already: describes={false}), so found by its role attribute.
+  const tip = win.locator('[role="tooltip"]');
+  await line.hover();
+  await expect(tip, `${what}: its tooltip`).toHaveText(LINE);
+  // Off it, onto the top bar's own edge, where nothing has a tooltip.
+  await win.mouse.move(1, 1);
+  await expect(tip, `${what}: its tooltip gone`).toHaveCount(0);
 }
 
 /**
@@ -445,19 +471,19 @@ test('no strip under the top bar (alpha.24, the owner’s QA24-ACCESS-STRIP A): 
   }
 });
 
-test('with no answer: no line at the first missed checks; after 2 minutes (12 s here) and three missed in a row, one line in the status bar in the owner’s words, in place of the version (alpha.24), nothing in the window or the status bar moving, over no control; gone when the list answers, the version back, nothing moving again', async () => {
+test('with no answer: no line at the first missed checks; after 2 minutes (12 s here) and three missed in a row, one line last of the top bar’s states in the owner’s words (alpha.28.1; in the status bar in the version’s place until then), nothing in the window or the top bar moving but what is live giving it room, over no control; gone when the list answers, nothing moving again', async () => {
   test.setTimeout(150_000);
   // "The hour" 10 minutes here, so the line says minutes.
   const { app, win, access: list } = await showing({ ...QUICK, DRASHTI_TEST_ACCESS_STOP_MS: '600000' });
   try {
     await sizeOperatorWindow(app, win, CI_WINDOW);
     const line = win.getByTestId('access-offline-notice');
-    // The line's place in the status bar, where the version is (a status region, so the line is read out as it
-    // comes), is there before anything is missed, the version showing in it.
-    const slot = win.locator('footer[aria-label="Status"]').getByTestId('access-offline-notices');
-    await expect(slot).toBeVisible();
+    // The line's place last of the top bar's states (a status region, so the line is read out as it comes) is there
+    // before anything is missed, taking no room; the version is never in sight (About has it, alpha.28.1).
+    const slot = win.locator('header[data-header]').getByTestId('access-offline-notices');
+    await expect(slot).toHaveCount(1);
     await expect(slot).toHaveAttribute('role', 'status');
-    await expect(win.getByTestId('app-info')).toBeVisible();
+    await expect(win.getByTestId('app-info')).toBeHidden();
     await expect(line).toHaveCount(0);
     // The viewport's column constraint must have committed before the unchanged Pro baseline. At CI's 1024 px the
     // playlists are at their least, 242 px (alpha.28 UI P3: 218 px of content beside the divider's 24), the live column
@@ -468,8 +494,7 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     );
     const before = await layout(win);
     expect(before.length).toBeGreaterThan(5);
-    const bar = await settledStatusBar(win);
-    const version = await win.getByTestId('app-info').boundingBox();
+    const bar = await settledTopBar(win);
     const tries = list.tries;
     stopAnswering(list);
     // Two checks missed (a third on its way): still nothing said, the show going on.
@@ -483,8 +508,8 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     await expect(words).toHaveText(LINE);
     await expect(words).toContainText(/for (9|10) minutes more/u);
     expect(await layout(win), 'nothing moved as the line came').toEqual(before);
-    expect(await statusBar(win), 'nothing in the status bar moved as the line came').toEqual(bar);
-    await inTheVersionsPlace(win, version, 'the line at 1024 × 645');
+    expect(await topBar(win), 'nothing in the top bar moved as the line came').toEqual(bar);
+    await inTheTopBarStates(win, 'the line at 1024 × 645');
     await oneLineOverNothing(win, 'the line at 1024 × 645');
     await clearOfShowControls(win, line);
     await expectFits(slot, 'the line at 1024 × 645');
@@ -493,18 +518,18 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
       expect(await tryIt(win, what), what).not.toContain(STOPPED_REFUSAL);
     // A command still runs the show (Black-out on, then off again, as it was).
     for (let i = 0; i < 2; i++) expect(await tryIt(win, 'command')).not.toContain(STOPPED_REFUSAL);
-    // The list answers again: the line goes, the version back, and still nothing has moved.
+    // The list answers again: the line goes, and still nothing has moved.
     answerAgain(list);
     await expect(line).toHaveCount(0, { timeout: 15_000 });
-    await expect(win.getByTestId('app-info')).toBeVisible();
+    await expect(win.getByTestId('app-info')).toBeHidden();
     expect(await layout(win), 'nothing moved as the line went').toEqual(before);
-    expect(await statusBar(win), 'nothing in the status bar moved as the line went').toEqual(bar);
+    expect(await topBar(win), 'nothing in the top bar moved as the line went').toEqual(bar);
   } finally {
     await app.close();
   }
 });
 
-test('the line’s words in sight in the status bar (alpha.24): whole, never cut short, at 1024 × 645 and 1410 × 900, in Pro and Simple Mode, the whole line in its tooltip', async () => {
+test('the line’s words in sight in the top bar (alpha.28.1; the status bar’s since alpha.24 until then): whole, never cut short, at 1024 × 645 and 1410 × 900, in Pro and Simple Mode, the whole line in its tooltip', async () => {
   test.setTimeout(150_000);
   const { app, win, access: list } = await showing({ ...QUICK, DRASHTI_TEST_ACCESS_STOP_MS: '600000' });
   try {
@@ -520,11 +545,13 @@ test('the line’s words in sight in the status bar (alpha.24): whole, never cut
         const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}`;
         await sizeOperatorWindow(app, win, size);
         await expect(line, where).toBeVisible();
-        // Nothing in the status bar cut short, the line's words among them (fit.ts: Drashti's own words never end in
-        // "…"), once the window has settled at this size.
+        // Nothing in the top bar cut short, the line's words among them (fit.ts: Drashti's own words never end in
+        // "…"), once the window has settled at this size. Only what is live, the operator's presentation by its name,
+        // may give the line its room and end in "…" (the top bar's live line, PX.line in top-bar.test.ts), as every
+        // fit check allows a name the operator gave (in the status bar until alpha.28.1, the line took none of its room).
         await expect
-          .poll(async () => (await fitFaults(win, [])).filter((f) => f.startsWith('the status bar')), {
-            message: `${where}: what does not fit in the status bar`,
+          .poll(async () => (await fitFaults(win, [LIVE_NAME])).filter((f) => f.startsWith('the header')), {
+            message: `${where}: what does not fit in the top bar`,
           })
           .toEqual([]);
         // The words in sight whole, and saying what it is about.
@@ -547,7 +574,7 @@ test('the line’s words in sight in the status bar (alpha.24): whole, never cut
         expect(shown?.text, where).toContain('access list');
         expect(shown?.text, where).toBe(`${OFFLINE_SHORT_TEXT} · 9 minutes`);
         // The whole line in its tooltip, wherever the mouse rests on it.
-        await expect(line, where).toHaveAttribute('title', LINE);
+        await wholeLineInItsTooltip(win, line, where);
       }
     }
   } finally {
@@ -637,7 +664,7 @@ test('the line in days and hours: started with no internet 18 hours after an ans
   }
 });
 
-test('the line in Simple Mode, in CI’s window: in its status bar in place of the version (alpha.24), nothing moving, over none of its big buttons, fitting, passing the accessibility checks, the show going on', async () => {
+test('the line in Simple Mode, in CI’s window: last of its top bar’s states (alpha.28.1; in its status bar in place of the version until then), nothing moving, over none of its big buttons, fitting, passing the accessibility checks, the show going on', async () => {
   test.setTimeout(150_000);
   const { app, win, access: list } = await showing({ ...QUICK, DRASHTI_TEST_ACCESS_STOP_MS: '600000' });
   // Numeric resize diagnostics only: never attach a DOM/storage dump or any access data.
@@ -699,10 +726,10 @@ test('the line in Simple Mode, in CI’s window: in its status bar in place of t
     const simple = win.getByTestId('simple-mode');
     await expect(simple).toBeVisible();
     await sizeOperatorWindow(app, win, CI_WINDOW);
-    const slot = win.locator('footer[aria-label="Status"]').getByTestId('access-offline-notices');
-    await expect(slot).toBeVisible();
+    const slot = win.locator('header[data-header]').getByTestId('access-offline-notices');
+    await expect(slot).toHaveCount(1);
     await expect(slot).toHaveAttribute('role', 'status');
-    await expect(win.getByTestId('app-info')).toBeVisible();
+    await expect(win.getByTestId('app-info')).toBeHidden();
     // The viewport is set: its column constraint must have committed before the unchanged baseline (242 px at
     // 1024: the playlists' least since alpha.28 UI P3, as in Pro Mode above).
     await expect(
@@ -711,8 +738,7 @@ test('the line in Simple Mode, in CI’s window: in its status bar in place of t
     const before = await layout(win);
     await attachLayoutNumbers('simple-layout-baseline-captured');
     expect(before.length).toBeGreaterThan(3);
-    const bar = await settledStatusBar(win);
-    const version = await win.getByTestId('app-info').boundingBox();
+    const bar = await settledTopBar(win);
     const tries = list.tries;
     stopAnswering(list);
     const line = win.getByTestId('access-offline-notice');
@@ -720,7 +746,8 @@ test('the line in Simple Mode, in CI’s window: in its status bar in place of t
     await expect(line).toHaveCount(0);
     await expect(line).toBeVisible({ timeout: 20_000 });
     await expect(win.getByTestId('access-offline-words')).toHaveText(LINE);
-    // In Simple Mode's status bar, in place of the version: nothing moved, over none of its big buttons.
+    // Last of Simple Mode's top bar's states (its status bar's, in the version's place, until alpha.28.1): nothing moved,
+    // over none of its big buttons.
     await expect(simple).toBeVisible();
     try {
       expect(await layout(win), 'nothing moved as the line came').toEqual(before);
@@ -732,8 +759,8 @@ test('the line in Simple Mode, in CI’s window: in its status bar in place of t
       }
       throw error;
     }
-    expect(await statusBar(win), 'nothing in the status bar moved as the line came').toEqual(bar);
-    await inTheVersionsPlace(win, version, 'the line in Simple Mode at 1024 × 645');
+    expect(await topBar(win), 'nothing in the top bar moved as the line came').toEqual(bar);
+    await inTheTopBarStates(win, 'the line in Simple Mode at 1024 × 645');
     await oneLineOverNothing(win, 'the line in Simple Mode at 1024 × 645');
     await clearOfShowControls(win, line);
     await expectFits(slot, 'the line in Simple Mode at 1024 × 645');
@@ -744,12 +771,12 @@ test('the line in Simple Mode, in CI’s window: in its status bar in place of t
     await expect(blackout).toContainText('Black-out is on');
     await blackout.click();
     await expect(blackout).not.toContainText('Black-out is on');
-    // The list answers again: the line goes, the version back, and Simple Mode is as it was.
+    // The list answers again: the line goes, and Simple Mode is as it was.
     answerAgain(list);
     await expect(line).toHaveCount(0, { timeout: 15_000 });
-    await expect(win.getByTestId('app-info')).toBeVisible();
+    await expect(win.getByTestId('app-info')).toBeHidden();
     expect(await layout(win), 'nothing moved as the line went').toEqual(before);
-    expect(await statusBar(win), 'nothing in the status bar moved as the line went').toEqual(bar);
+    expect(await topBar(win), 'nothing in the top bar moved as the line went').toEqual(bar);
   } finally {
     await app.close();
   }

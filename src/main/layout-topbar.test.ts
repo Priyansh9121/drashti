@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * The top bar's, the layer bar's and the status bar's CSS in the alpha.28 UI pass (P1): every Layout's bars
- * (operator/layout-topbar.css) and the status bar's rooms (audit topbar S1). Read from the files here, as a renderer test
- * is handed no CSS (Vite gives it an empty string); the sources' half is operator/bars-answer.test.ts, the pictures the
+ * (operator/layout-topbar.css) and the status bar's rooms (audit topbar S1; since alpha.28.1, when the bar went, the
+ * fixed 24 px rooms of its parts in their homes, in their sources). Read from the files here, as a renderer test is
+ * handed no CSS (Vite gives it an empty string); the sources' half is operator/bars-answer.test.ts, the pictures the
  * e2e specs' (top-bar-still, status-bar-review, bar-looks, menus).
  */
 
@@ -43,7 +44,6 @@ function rules(css: string): { within: string[]; selector: string; body: string 
 }
 
 const topbar = rules(readFileSync(join(operator, 'layout-topbar.css'), 'utf8'));
-const status = rules(readFileSync(join(operator, 'status-bar.css'), 'utf8'));
 const body = (s: string) => topbar.find((r) => r.selector === s)?.body ?? '';
 
 describe('the bars in each Layout (layout-topbar.css)', () => {
@@ -167,16 +167,29 @@ describe('the bars’ own controls answer the pointer and a press (audit topbar 
   });
 });
 
-describe('the status bar’s rooms (status-bar.css; audit topbar S1)', () => {
-  it('S1: the screens’ summary and Sound in their compact rooms only below 1344 px; the calendar’s room as before', () => {
-    const compact = status.filter(
-      (r) => /\.status-(?:summary|sound)$/u.test(r.selector) && /width:\s*(?:36|72)px/u.test(r.body),
-    );
-    expect(compact.length).toBe(2);
-    for (const r of compact) expect(r.within).toEqual(['@media (width < 1344px)']);
-    const calendar = status.find(
-      (r) => r.selector.endsWith('.status-calendar-slot') && /width:\s*24px/u.test(r.body),
-    );
-    expect(calendar?.within).toEqual(['@media (width < 1536px)']);
+describe('the rooms of what was the status bar’s (audit topbar S1; its homes since alpha.28.1)', () => {
+  const source = (path: string) => readFileSync(join(operator, '..', path), 'utf8');
+  const between = (text: string, from: string, to: string) => {
+    const start = text.indexOf(from);
+    const end = text.indexOf(to, start + from.length);
+    expect(start, from).toBeGreaterThanOrEqual(0);
+    expect(end, to).toBeGreaterThan(start);
+    return text.slice(start, end);
+  };
+  it('S1: the screens’ count and Sound each a room of one size at every width (the bar’s compact rooms below 1344 px went with it); the calendar’s 24 px room as before', () => {
+    const summary = between(source('operator/StatusLine.tsx'), 'export function ScreensSummary', '\n}\n');
+    expect(summary).toContain('"inline-flex h-8 min-w-6 shrink-0 items-center justify-center rounded-md"');
+    expect(summary).toContain('inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full');
+    const sound = between(source('sound/SoundLevels.tsx'), 'export function SoundStatus', '\n}\n');
+    expect(sound).toContain('inline-flex h-6 w-6 shrink-0');
+    expect(sound).toContain('<span aria-hidden="true" className="h-6 w-6 shrink-0" />');
+    const calendar = between(source('operator/StatusBar.tsx'), 'export function TodayCalendar', '\n}\n');
+    expect(calendar).toContain('className="h-6 w-6 shrink-0" data-testid="today-calendar-room"');
+    expect(calendar).toContain("'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm'");
+    // No width-dependent rooms in any of them.
+    for (const part of [summary, sound, calendar]) expect(part).not.toMatch(/(?:max|min)-\[\d+px\]:/u);
+    // And no status bar's CSS left to give them one: nothing imports it.
+    for (const file of ['operator/App.tsx', 'operator/StatusBar.tsx', 'simple/SimpleApp.tsx'])
+      expect(source(file)).not.toContain('status-bar.css');
   });
 });

@@ -1,0 +1,124 @@
+.arrangement-wallpaper-row-container {
+  container: wallpaper-row / inline-size;
+  height: 36px;
+  min-width: 0;
+}
+
+.arrangement-wallpaper-control {
+  min-width: 0;
+  height: 36px;
+}
+
+.arrangement-wallpaper-row {
+  --wallpaper-surface: var(--zone-left-surface);
+  --wallpaper-text: var(--zone-left-text);
+  --wallpaper-muted: var(--zone-left-muted);
+  --wallpaper-selected: var(--zone-left-selected);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  height: 36px;
+  min-width: 0;
+  padding: 4px 8px;
+  background: var(--wallpaper-surface);
+  color: var(--wallpaper-text);
+}
+
+/* D’s wallpaper belongs to the physical first column, on LIVE’s zone. */
+[data-arrangement='mirror'] .arrangement-wallpaper-row {
+  --wallpaper-surface: var(--zone-right-surface);
+  --wallpaper-text: var(--zone-right-text);
+  --wallpaper-muted: var(--zone-right-muted);
+  --wallpaper-selected: var(--zone-right-band);
+}
+
+.arrangement-wallpaper-row > button {
+  min-width: 0;
+  height: 28px;
+  border-color: var(--wallpaper-edge);
+  background: var(--wallpaper-surface);
+  color: var(--wallpaper-text);
+  font-size: 12px;
+}
+
+.arrangement-wallpaper-row > .arrangement-wallpaper-main {
+  position: relative;
+  gap: 5px;
+  justify-content: flex-start;
+  padding: 0 7px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  font-weight: 700;
+}
+
+.arrangement-wallpaper-row > .arrangement-wallpaper-main[data-lit='true'] {
+  background: var(--wallpaper-toggle-fill);
+  color: var(--wallpaper-on-toggle);
+}
+
+.arrangement-wallpaper-row > .arrangement-wallpaper-choose {
+  padding: 0;
+  border-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.arrangement-wallpaper-row > .arrangement-wallpaper-choose[aria-expanded='true'] {
+  background: var(--wallpaper-selected);
+  color: var(--wallpaper-text);
+}
+
+.arrangement-wallpaper-row > button > * {
+  pointer-events: none;
+}
+
+.arrangement-wallpaper-thumbnail {
+  position: relative;
+  display: flex;
+  flex: 0 0 26px;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 15px;
+  overflow: hidden;
+  background: black;
+}
+
+.arrangement-wallpaper-words {
+  flex: 1;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.arrangement-wallpaper-main kbd {
+  margin-inline-start: 0;
+  color: var(--wallpaper-muted);
+}
+
+.arrangement-wallpaper-main[data-lit='true'] kbd {
+  color: inherit;
+}
+
+@media (forced-colors: none) {
+  .arrangement-wallpaper-row > button:not([data-lit='true']):hover {
+    background: var(--wallpaper-selected);
+  }
+}
+
+@container wallpaper-row (width < 220px) {
+  .arrangement-wallpaper-main kbd {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arrangement-wallpaper-row > button {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .arrangement-wallpaper-row > .arrangement-wallpaper-main[data-lit='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
