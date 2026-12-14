@@ -20,7 +20,7 @@ def pool(arrangement='console'):
 class ManifestRevision3Tests(unittest.TestCase):
     def test_revision3_pairs_and_roles_are_preserved_without_historical_pin_acceptance(self):
         current = subject.load_manifest()
-        self.assertEqual(current['revision'], 5)
+        self.assertEqual(current['revision'], 6)
         self.assertEqual(current['sharedPalette'], PREVIOUS['sharedPalette'])
         for arrangement, config in PREVIOUS['arrangements'].items():
             for field in ('roles', 'aaPairs', 'rules', 'tools', 'groups', 'framePairs', 'tintChroma'):
@@ -52,12 +52,12 @@ class ManifestRevision3Tests(unittest.TestCase):
 
     def test_actual_picker_word_and_count_pairs_keep_four_point_five(self):
         for arrangement, config in MANIFEST['arrangements'].items():
-            prefix = '--zone-right-' if arrangement == 'mirror' else '--zone-left-'
+            prefix = '--zone-right-' if arrangement in ('mirror', 'stage-cues') else '--zone-left-'
             expected = {(prefix + 'muted', prefix + 'band', 4.5),
                         (prefix + 'text', prefix + 'surface', 4.5),
                         (prefix + 'muted', prefix + 'surface', 4.5),
                         ('--wallpaper-on-toggle', '--wallpaper-toggle-fill', 4.5)}
-            if arrangement == 'mirror':
+            if arrangement in ('mirror', 'stage-cues'):
                 expected.add(('--zone-right-text', '--zone-right-band', 4.5))
             declared = {(pair['foreground'], pair['background'], pair['floor']) for pair in config['aaPairs']}
             self.assertTrue(expected <= declared, arrangement)

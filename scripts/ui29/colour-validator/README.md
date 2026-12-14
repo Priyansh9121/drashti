@@ -2,12 +2,17 @@
 
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
-Current source: piece 4's all-eight commit
-`6403a321d6b1f2b3625081078eb3a835187d810e`, manifest v3 revision 5 SHA256
-`22e08d23fa27a707220659949e08c08aebc0c117ea30cec43e2b5a30dc31a46d`.
-Checker 3.0.6 consumes the exact source-owned derived revision 3, including the approved
-19 C-only surface tints and 20 corrected derived red-fill contexts. All numeric rules,
-role inventories, actual-ground pairs and shared palette bytes are unchanged from revision 4.
+Current source: piece 4's canonical sixteen-ID commit
+`84d848b31e907a4232a327022521208336da1b73`, including registration
+`2b798749840c6422a59e9182e6e8e7f825cb5a43`; manifest v3 revision 6 / role inventory 4 SHA256
+`1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7`.
+Checker 3.0.7 consumes the literal A–P roles, actual grounds, contacts and canonical core adapter.
+All A–H numeric rules, roles, pairs and core values remain byte-equivalent apart from metadata counters.
+Derived revision 3 is unchanged. I–P use only the exact already-approved core references and derived fixes;
+their stronger new contacts still require full actual checks and can expose a canonical conflict.
+No catalogue/mapping/core correction is borrowed or invented by this checker.
+Immutable eight-ID revision-5 checker 3.0.6 remains at
+`05f252e8847af480aa336879ccb067f56034f2d4`; use its matching source for historical r5 receipts.
 The requested revision-3 API remains available at immutable commit
 `03186606ac344af608d1f80311d3f9917265bf7e`; use each checker's exact matching source contract.
 Revision 4's display-group contract remains: `Default` is the ten-core display group. Every core has an explicit genuine
@@ -94,13 +99,15 @@ success; promoted input receives all rules even after structural rejection. Actu
 fixtures run the real math. Read QA's sole `build/PARITY-28.md` before every commit; this offline checker moves
 or removes no app capability and makes no joined feature-parity claim.
 
-A/C now each have 100 complete numerically promoted review-data entries, preserving their accepted first50
+A/C now each have 100 complete review-data entries with full r5 promotion proof, preserving their accepted first50
 and adding 50 new zone compositions each. Every new composition has a previously unused light-zone / zone-lightness
 order and changes at least two zones by 8 L* from each prior same-arrangement item, in addition to the unchanged
 full R1–R8 checks. These are additional construction guards, never shared-rule waivers. Each catalogue has ten
-genuine families with ten entries each. The new50 each need individual live owner review before product activation;
-numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
+genuine families with ten entries each. The latest direct-user approve-all covers the exact current200 served
+review items; the scoped receipt is OWNER-APPROVE-ALL-AC100.json. A fresh full r6 replay follows checker publication,
+and real-app BASICS still gates activation. Numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
 pre/post reports, rejection logs, generator sources and uniqueness tables are in N/reports/ui29/colours/a/.
+I–L have 100 prose-only new composition ideas each in I-L-COMPOSITION-PLAN.md; they carry no values or role aliases.
 
 Every analysis/validation also compares actual core metadata and every role supplied by piece 4's real
 `coreSurfaceBasis` adapter. Missing cores, wrong source bases or changed approved values produce a failed

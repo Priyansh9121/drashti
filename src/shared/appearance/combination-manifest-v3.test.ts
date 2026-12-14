@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import snapshot from './combination-manifest.v3-r5.json';
+import snapshot from './combination-manifest.v3-r6.json';
 import {
   combinationManifest,
   DRAFT_ARRANGEMENTS,
@@ -43,7 +43,7 @@ const mainPairs = {
 
 describe('all-eight shared manifest revision 3', () => {
   it('requires every arrangement’s own complete inventory, with no invented roles', () => {
-    expect(DRAFT_ARRANGEMENTS).toEqual(arrangements);
+    expect(DRAFT_ARRANGEMENTS.slice(0, 8)).toEqual(arrangements);
     const counts = {
       console: { roles: 138, aa: 135 },
       night: { roles: 144, aa: 141 },
@@ -202,10 +202,11 @@ describe('all-eight shared manifest revision 3', () => {
     expect(data.sharedPalette.selection).toBe('higher-contrast-on-every-actual-ground');
   });
 
-  it('publishes one deterministic versioned all-eight input without mutating the old v2 input', () => {
+  it('publishes deterministic sixteen-ID input while preserving the original ordered eight and old v2 input', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof snapshot;
     expect(data.version).toBe(3);
-    expect(Object.keys(data.arrangements)).toEqual(arrangements);
+    expect(Object.keys(data.arrangements).slice(0, 8)).toEqual(arrangements);
+    expect(Object.keys(data.arrangements)).toEqual(DRAFT_ARRANGEMENTS);
     expect(data.metadata.catalogueVersion).toBe(3);
     expect(data.metadata.promotion.fallbackDefault).toBe(false);
     expect(data.metadata.promotion.fullRulesAfterPromotion).toEqual([

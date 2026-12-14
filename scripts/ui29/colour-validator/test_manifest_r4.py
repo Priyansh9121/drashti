@@ -14,11 +14,11 @@ builder_spec.loader.exec_module(builder)
 
 
 class ManifestRevision4Tests(unittest.TestCase):
-    def test_display_group_rule_is_preserved_under_the_current_revision5_pin(self):
+    def test_display_group_rule_is_preserved_under_the_current_revision6_pin(self):
         manifest = subject.load_manifest()
-        self.assertEqual(manifest['revision'], 5)
+        self.assertEqual(manifest['revision'], 6)
         self.assertEqual(subject.MANIFEST_SHA256,
-                         '22e08d23fa27a707220659949e08c08aebc0c117ea30cec43e2b5a30dc31a46d')
+                         '1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7')
         self.assertEqual(manifest['metadata']['familyReservedDisplayGroups'], ['Default'])
         with self.assertRaises(ValueError):
             subject.load_manifest(HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json')

@@ -26,16 +26,17 @@ APPROVED_C_TINTS = {
 
 
 class ManifestRevision5Tests(unittest.TestCase):
-    def test_revision5_pin_preserves_all_previous_roles_pairs_and_numeric_rules(self):
+    def test_revision5_contract_is_preserved_under_the_current_revision6_pin(self):
         current = subject.load_manifest()
-        self.assertEqual(current['revision'], 5)
+        self.assertEqual(current['revision'], 6)
         self.assertEqual(subject.MANIFEST_SHA256,
-                         '22e08d23fa27a707220659949e08c08aebc0c117ea30cec43e2b5a30dc31a46d')
+                         '1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7')
         previous = json.loads((SOURCE / 'combination-manifest.v3-r4.json').read_text())
-        for arrangement, config in current['arrangements'].items():
-            self.assertEqual(config['revision'], 5)
-            self.assertEqual({key: value for key, value in config.items() if key != 'revision'},
-                             {key: value for key, value in previous['arrangements'][arrangement].items() if key != 'revision'})
+        for arrangement, original in previous['arrangements'].items():
+            config = current['arrangements'][arrangement]
+            self.assertEqual((config['revision'], config['roleInventoryRevision']), (6, 4))
+            self.assertEqual({key: value for key, value in config.items() if key not in ('revision', 'roleInventoryRevision')},
+                             {key: value for key, value in original.items() if key not in ('revision', 'roleInventoryRevision')})
         self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
         self.assertEqual(current['metadata']['promotion'], previous['metadata']['promotion'])
         self.assertEqual(current['metadata']['core']['derivedRevision'], 3)
@@ -46,7 +47,9 @@ class ManifestRevision5Tests(unittest.TestCase):
     def test_actual_adapter_applies_exact_nineteen_c_tints_and_twenty_derived_red_fills(self):
         original = json.loads((SOURCE / 'core-surface-basis.v1.json').read_text())
         changes = reds = 0
-        for arrangement in subject.load_manifest()['arrangements']:
+        # This historical r5 correction matrix protects its original eight arrangements.
+        # The additional eight actual r6 adapters have their own independent coverage.
+        for arrangement in json.loads((SOURCE / 'combination-manifest.v3-r5.json').read_text())['arrangements']:
             bases = subject._core_bases(arrangement)
             for actual, initial in zip(bases, original['sets']):
                 self.assertEqual(actual['id'], initial['id'])
