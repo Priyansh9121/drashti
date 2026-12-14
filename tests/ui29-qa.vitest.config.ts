@@ -10,6 +10,7 @@ export default defineConfig({
       'tests/e2e/ui29-basics-contract.test.ts',
       'tests/e2e/ui29-flow-budget.test.ts',
       'tests/e2e/ui29-basics-mock-follow-up.test.ts',
+      'tests/e2e/ui29-basics-strip-cards.test.ts',
     ],
     maxWorkers: 1,
     fileParallelism: false,

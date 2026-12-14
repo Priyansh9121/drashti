@@ -32,14 +32,14 @@ test('one granted integrated native More/rename/Find collector pilot', async ({
   );
   const run = readBasicsRun();
   assert.equal(run.candidate, candidate, 'Use the actual candidate/current own checked catalogue handoff');
-  const running = await launchQaApp(info);
+  const running = await launchQaApp(info, undefined, { classicScrollbars: run.scrollbars === 'classic11' });
   const { app, win, userData } = running;
   const evidence: unknown[] = [];
   const failures: { state: string; name: string; message: string; code: string | null }[] = [];
   const probe = async (state: string, selector: string) => {
     const root = win.locator(selector);
     await expect(root).toBeVisible();
-    const measured = await measureBasicsDom(win, 'sound-native-focus-pilot', [selector]);
+    const measured = await measureBasicsDom(win, 'sound-native-focus-pilot', [selector], run.scrollbars);
     const targetsBefore = measured.focusTargets;
     let afterEntrance: { root: number; targets: { selector: string; count: number }[] } | null = null;
     try {

@@ -7,7 +7,11 @@ export const NATIVE_BASICS_STRIP =
   '.arrangement-grid:is([data-arrangement="big-live"],[data-arrangement="video-watch"]) [data-arrangement-slot="middle"] [data-playlist-layout="grid"][data-playlist-filmstrip] :is([data-testid="slide-list"],[data-testid="slide-rows"])';
 
 /** Actual native key/geometry observations. No tabIndex injection, fake cards, show command or copied UI. */
-export async function measureBasicsScrolling(page: Page, selectors: string[]) {
+export async function measureBasicsScrolling(
+  page: Page,
+  selectors: string[],
+  expectedClassicScrollbarHeight?: 11,
+) {
   const discovered = await page.evaluate(
     ({ selectors, native }) => {
       const path = (element: Element) => {
@@ -70,6 +74,9 @@ export async function measureBasicsScrolling(page: Page, selectors: string[]) {
       windowDriftPx: null,
       engineUnchanged: null,
       keyboard: null,
+      cards: null,
+      classicScrollbarHeight: null,
+      ...(expectedClassicScrollbarHeight === undefined ? {} : { expectedClassicScrollbarHeight }),
     };
     if (!found.nativeHost) {
       scrollers.push(observation);
@@ -162,6 +169,21 @@ export async function measureBasicsScrolling(page: Page, selectors: string[]) {
             ? null
             : Math.max(0, ...cards.map((card) => card.getBoundingClientRect().bottom - (bottom - overlay)));
         const last = cards.at(-1)?.getBoundingClientRect();
+        const cardBoxes = cards.map((card) => {
+          const parts: string[] = [];
+          for (let at: Element | null = card; at && at !== document.documentElement; at = at.parentElement)
+            parts.unshift(
+              `${at.tagName.toLowerCase()}:nth-child(${at.parentElement ? [...at.parentElement.children].indexOf(at) + 1 : 1})`,
+            );
+          const box = card.getBoundingClientRect();
+          return {
+            element: `html > ${parts.join(' > ')}`,
+            left: box.left,
+            top: box.top,
+            width: box.width,
+            height: box.height,
+          };
+        });
         let left = 0,
           top = 0,
           right = innerWidth,
@@ -184,6 +206,7 @@ export async function measureBasicsScrolling(page: Page, selectors: string[]) {
             ? Math.max(0, left - last.left, last.right - right, top - last.top, last.bottom - floor)
             : null,
           cardCount: cards.length,
+          cards: cardBoxes,
           classicScrollbarHeight: classic,
           overlayScrollbarHeight: overlay,
           reservedBottomPadding: css.paddingBottom,
@@ -205,6 +228,8 @@ export async function measureBasicsScrolling(page: Page, selectors: string[]) {
       observation.cardCount = geometry.cardCount;
       observation.scrollbarCoverPx = geometry.scrollbarCoverPx;
       observation.lastCardCutPx = geometry.lastCardCutPx;
+      observation.cards = geometry.cards;
+      observation.classicScrollbarHeight = geometry.classicScrollbarHeight;
       evidence.push({ element: found.element, geometry });
       if (observation.keyboard) {
         const left = await readKey('ArrowLeft');
@@ -235,5 +260,36 @@ export async function measureBasicsScrolling(page: Page, selectors: string[]) {
     }
     scrollers.push(observation);
   }
-  return { scrollers, evidence };
+  const monitorFrames = await page.evaluate(() => {
+    return [...document.querySelectorAll('.arrangement-grid[data-arrangement="video-watch"]')]
+      .filter((grid) => {
+        const rect = grid.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && !grid.closest('[hidden],[inert]');
+      })
+      .map((grid) => {
+        const frame = (selector: string) => {
+          const found = [...grid.querySelectorAll(selector)].filter((node) => {
+            const css = getComputedStyle(node),
+              box = node.getBoundingClientRect();
+            return (
+              css.display !== 'none' &&
+              css.visibility === 'visible' &&
+              Number(css.opacity) > 0 &&
+              box.width > 0 &&
+              box.height > 0
+            );
+          });
+          if (found.length !== 1) return null;
+          const box = found[0]?.getBoundingClientRect();
+          return box ? { element: selector, width: box.width, height: box.height } : null;
+        };
+        return {
+          element: 'N LIVE/NEXT',
+          arrangement: 'video-watch',
+          live: frame('[data-testid="live-preview"]'),
+          next: frame('[data-testid="arrangement-next-preview"]') ?? frame('[data-testid="next-up"]'),
+        };
+      });
+  });
+  return { scrollers, evidence, monitorFrames };
 }

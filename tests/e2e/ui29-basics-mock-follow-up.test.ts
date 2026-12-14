@@ -11,6 +11,13 @@ const base = () => ({
   clientHeight: 100,
   scrollHeight: 100,
   cardCount: 6,
+  cards: Array.from({ length: 6 }, (_, index) => ({
+    element: `#card-${index}`,
+    left: index * 131,
+    top: 54,
+    width: 123,
+    height: 69,
+  })),
   scrollbarCoverPx: 0,
   lastCardCutPx: 0,
   windowDriftPx: 0,
@@ -25,6 +32,17 @@ const sample = (changes: Record<string, unknown> = {}) => ({
   checks: [{ kind: 'target-size', element: '#native-strip', actual: 24 }] as BasicsCheck[],
   unmeasured: [],
   scrollers: [{ ...base(), ...changes }],
+  monitorFrames:
+    changes['arrangement'] === 'video-watch'
+      ? [
+          {
+            element: '#N-program',
+            arrangement: 'video-watch',
+            live: { element: '#live', width: 500, height: 281 },
+            next: { element: '#next', width: 500, height: 281 },
+          },
+        ]
+      : [],
 });
 const faults = (changes: Record<string, unknown> = {}) => basicsFaults(sample(changes));
 

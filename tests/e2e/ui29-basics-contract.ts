@@ -91,6 +91,8 @@ export interface BasicsCheck {
   detail?: string;
   /** Intentional horizontal strip clipping is accepted only with a successful matching native probe. */
   scrollHost?: string;
+  /** Actual authored1fr native card border box only; never a text, target or focus exception. */
+  fluidGridCard?: boolean;
 }
 export interface BasicsObservation {
   source: 'real-app-dom';
@@ -102,6 +104,20 @@ export interface BasicsObservation {
   unmeasured: string[];
   /** Real native inner-scroller evidence. No metadata-only allowance or inferred keyboard PASS. */
   scrollers?: BasicsScrollerObservation[];
+  monitorFrames?: BasicsMonitorFrames[];
+}
+export interface BasicsCardBox {
+  element: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+export interface BasicsMonitorFrames {
+  element: string;
+  arrangement: string | null;
+  live: { element: string; width: number; height: number } | null;
+  next: { element: string; width: number; height: number } | null;
 }
 export interface BasicsScrollerObservation {
   element: string;
@@ -112,6 +128,9 @@ export interface BasicsScrollerObservation {
   clientHeight: number | null;
   scrollHeight: number | null;
   cardCount: number;
+  cards?: BasicsCardBox[] | null;
+  classicScrollbarHeight?: number | null;
+  expectedClassicScrollbarHeight?: number;
   scrollbarCoverPx: number | null;
   lastCardCutPx: number | null;
   windowDriftPx: number | null;
@@ -223,6 +242,7 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
   ]);
   const partial: BasicsCheck[] = [];
   for (const check of observation.checks) {
+    if (check.kind === 'rest-pixel' && check.fluidGridCard === true) continue;
     if (check.kind === 'strip-partial-horizontal') {
       partial.push(check);
       continue;
@@ -312,10 +332,79 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
         issue('horizontal-scroll', maximum, 0, 'only the actual native G/N slide strip may scroll sideways');
       continue;
     }
+    if (scroller.expectedClassicScrollbarHeight !== undefined) {
+      if (
+        scroller.expectedClassicScrollbarHeight !== 11 ||
+        !measured(scroller.classicScrollbarHeight ?? null)
+      )
+        unknown('actual classic11px scrollbar measurement unavailable');
+      else if (scroller.classicScrollbarHeight !== 11)
+        issue(
+          'strip-classic-scrollbar',
+          scroller.classicScrollbarHeight ?? null,
+          11,
+          'classic11 requires the measured native gutter, not an overlay or padding',
+        );
+      if (maximum === 0) unknown('classic11 coverage requires an overflowing native strip');
+    }
     if (!Number.isInteger(scroller.cardCount) || scroller.cardCount < 1) {
       if (maximum > 0) unknown('overflowing native strip has no measured actual cards');
       continue;
     }
+    if (scroller.cards?.length !== scroller.cardCount) {
+      faults.push({
+        rule: 10,
+        element: scroller.element,
+        measure: 'unmeasured',
+        actualPx: null,
+        expectedPx: null,
+        offPx: null,
+        detail: 'every actual native strip card requires its own unrounded bounds',
+      });
+    } else
+      for (const card of scroller.cards) {
+        for (const axis of ['left', 'top', 'width', 'height'] as const) {
+          const actual = card[axis],
+            expected = Math.round(actual);
+          if (!Number.isFinite(actual))
+            faults.push({
+              rule: 10,
+              element: card.element,
+              measure: 'unmeasured',
+              actualPx: null,
+              expectedPx: null,
+              offPx: null,
+              detail: `strip card ${axis} unavailable`,
+            });
+          else if (actual !== expected)
+            faults.push({
+              rule: 10,
+              element: card.element,
+              measure: `strip-card-${axis}`,
+              actualPx: actual,
+              expectedPx: expected,
+              offPx: Math.abs(actual - expected),
+              detail: 'fixed G/N card boxes stay on whole pixels',
+            });
+        }
+        if (scroller.arrangement === 'video-watch')
+          for (const [axis, expected] of [
+            ['width', 123],
+            ['height', 69],
+          ] as const) {
+            const actual = card[axis];
+            if (Number.isFinite(actual) && actual !== expected)
+              faults.push({
+                rule: 10,
+                element: card.element,
+                measure: `n-card-${axis}`,
+                actualPx: actual,
+                expectedPx: expected,
+                offPx: Math.abs(actual - expected),
+                detail: 'N native card must be exactly123x69',
+              });
+          }
+      }
     for (const [name, value] of [
       ['strip-scrollbar-cover', scroller.scrollbarCoverPx],
       ['strip-last-card', scroller.lastCardCutPx],
@@ -351,6 +440,67 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
     else if (!scroller.engineUnchanged)
       issue('strip-show-change', 0, 1, 'strip keys must never dispatch a show change');
     if (faults.length === before) verifiedStrips.add(scroller.element);
+  }
+  const monitors = observation.monitorFrames ?? [];
+  if (
+    observation.scrollers?.some((strip) => strip.nativeHost && strip.arrangement === 'video-watch') &&
+    !monitors.some((pair) => pair.arrangement === 'video-watch')
+  ) {
+    faults.push({
+      rule: 10,
+      element: 'N LIVE/NEXT',
+      measure: 'unmeasured',
+      actualPx: null,
+      expectedPx: null,
+      offPx: null,
+      detail: 'actual N LIVE/NEXT frame sizes required',
+    });
+  }
+  for (const pair of monitors) {
+    if (pair.arrangement !== 'video-watch') continue;
+    if (
+      !pair.live ||
+      !pair.next ||
+      ![pair.live.width, pair.live.height, pair.next.width, pair.next.height].every(
+        (value) => Number.isFinite(value) && value > 0,
+      )
+    ) {
+      faults.push({
+        rule: 10,
+        element: pair.element,
+        measure: 'unmeasured',
+        actualPx: null,
+        expectedPx: null,
+        offPx: null,
+        detail: 'actual N LIVE/NEXT frame dimensions unavailable',
+      });
+      continue;
+    }
+    for (const frame of [pair.live, pair.next])
+      for (const axis of ['width', 'height'] as const) {
+        if (!Number.isInteger(frame[axis]))
+          faults.push({
+            rule: 10,
+            element: frame.element,
+            measure: 'n-frame-whole-pixel',
+            actualPx: frame[axis],
+            expectedPx: Math.round(frame[axis]),
+            offPx: Math.abs(frame[axis] - Math.round(frame[axis])),
+            detail: axis,
+          });
+      }
+    for (const axis of ['width', 'height'] as const)
+      if (pair.next[axis] !== pair.live[axis]) {
+        faults.push({
+          rule: 10,
+          element: pair.element,
+          measure: `n-frame-${axis}`,
+          actualPx: pair.next[axis],
+          expectedPx: pair.live[axis],
+          offPx: Math.abs(pair.next[axis] - pair.live[axis]),
+          detail: 'N actual LIVE/NEXT frames must have the same size',
+        });
+      }
   }
   for (const check of partial) {
     if (

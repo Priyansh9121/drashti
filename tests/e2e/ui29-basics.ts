@@ -127,11 +127,14 @@ type Scenario = z.infer<typeof scenario>;
 type Step = z.infer<typeof step>;
 export type BasicsRun = z.infer<typeof handoffSchema> & {
   samples: { arrangement: string; id: string; base: 'dark' | 'light'; tokens: Record<string, string> }[];
+  scrollbars: 'native' | 'classic11';
 };
 const checksum = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 /** No palette math, default promotion, receipt synthesis, borrowed catalogue or fake bridge. */
 export function readBasicsRun(file = process.env['UI29_BASICS_HANDOFF']): BasicsRun {
+  const scrollbars = process.env['UI29_BASICS_SCROLLBARS'] ?? 'native';
+  assert(scrollbars === 'native' || scrollbars === 'classic11', 'Unknown actual basics scrollbar mode');
   assert(
     file,
     'UI29_BASICS_HANDOFF must pin the mounted candidate, own checked catalogues and reviewed real-App scenarios',
@@ -194,7 +197,7 @@ export function readBasicsRun(file = process.env['UI29_BASICS_HANDOFF']): Basics
         `${id}: missing original ${mode} scope or guard scenario`,
       );
   }
-  return { ...handoff, samples };
+  return { ...handoff, samples, scrollbars };
 }
 
 async function chooseBasicsCell(app: ElectronApplication, win: Page, run: BasicsRun, cell: BasicsCell) {
@@ -342,7 +345,9 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
   assert(owned, `reviewed basics scope missing: ${scope}`);
   const scenarios = owned.scenarios.filter((s) => s.mode === cell.mode);
   assert(scenarios.length > 0, `no ${cell.mode} scenario for ${scope}`);
-  const { app, win, userData } = await launchQaApp(info);
+  const { app, win, userData } = await launchQaApp(info, undefined, {
+    classicScrollbars: run.scrollbars === 'classic11',
+  });
   const evidence: unknown[] = [];
   try {
     await chooseBasicsCell(app, win, run, cell);
@@ -358,7 +363,7 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
         const input = win.locator(field.selector);
         if (await input.getAttribute('placeholder')) {
           await input.fill('');
-          const blank = await measureBasicsDom(win, scope, scenario.roots);
+          const blank = await measureBasicsDom(win, scope, scenario.roots, run.scrollbars);
           const metric = await basicsNativeMetric(win, blank, field.selector);
           assert(metric, `${field.selector}: actual placeholder baseline unavailable`);
           placeholders.set(field.selector, metric.baseline);
@@ -394,7 +399,7 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
         await document.fonts.ready;
       });
       await settled(win);
-      const measured = await measureBasicsDom(win, scope, scenario.roots);
+      const measured = await measureBasicsDom(win, scope, scenario.roots, run.scrollbars);
       measured.observation.checks.push(...(await alignmentChecks(win, scenario.alignment)));
       for (const [selector, expected] of placeholders)
         measured.observation.checks.push({
@@ -429,6 +434,7 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
         scope,
         scenario: scenario.id,
         candidate: run.candidate,
+        scrollbars: run.scrollbars,
         source: owned.source,
         touchedFiles: owned.touchedFiles,
         observation: measured.observation,
@@ -441,7 +447,7 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
       ).toEqual([]);
       // Measure the final settled state as well; the tracker never converts missing JS motion counters to zero.
       await settled(win);
-      const rest = await measureBasicsDom(win, scope, scenario.roots);
+      const rest = await measureBasicsDom(win, scope, scenario.roots, run.scrollbars);
       const restFaults = basicsFaults(rest.observation);
       evidence.push({
         cell,

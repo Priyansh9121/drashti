@@ -34,6 +34,7 @@ export async function measureBasicsDom(
   page: Page,
   scope: string,
   selectors: string[],
+  scrollbars: 'native' | 'classic11' = 'native',
 ): Promise<DomBasicsResult> {
   const result: DomBasicsResult = await page.evaluate(
     ({ scope, selectors, nativeStrip }) => {
@@ -72,6 +73,63 @@ export async function measureBasicsDom(
       const stripOf = (node: Element) => {
         const strip = node.closest(nativeStrip);
         return strip && getComputedStyle(strip).gridAutoFlow.startsWith('column') ? strip : null;
+      };
+      const nativeCardGrid = (node: Element) => {
+        if (!node.matches('[data-testid="slide-thumb"],[data-testid="playlist-item"]')) return null;
+        // A deck's inner slide cards remain cards even when their outer playlist item is a spanning group.
+        if (
+          node.matches('[data-testid="playlist-item"]') &&
+          node.closest('[data-item-row]')?.matches('[data-item-group],[data-item-kind="header"]')
+        )
+          return null;
+        const list = node.closest(
+          '[data-testid="slide-list"],[data-testid="slide-rows"],[data-testid="playlist-items"]',
+        );
+        return list?.closest('[data-playlist-layout="grid"]') && getComputedStyle(list).display === 'grid'
+          ? list
+          : null;
+      };
+      const fluidGrids = new WeakMap<Element, boolean>();
+      const fluidCard = (node: Element) => {
+        const grid = nativeCardGrid(node);
+        if (!grid || stripOf(node) || getComputedStyle(grid).gridAutoFlow.startsWith('column')) return false;
+        const cached = fluidGrids.get(grid);
+        if (cached !== undefined) return cached;
+        const declarations: string[] = [];
+        let readable = true;
+        const inspect = (rules: CSSRuleList) => {
+          for (const rule of rules) {
+            if (rule instanceof CSSMediaRule && !matchMedia(rule.conditionText).matches) continue;
+            if (rule instanceof CSSSupportsRule && !CSS.supports(rule.conditionText)) continue;
+            if (rule instanceof CSSStyleRule) {
+              const columns = rule.style.getPropertyValue('grid-template-columns').trim();
+              if (columns) {
+                try {
+                  if (grid.matches(rule.selectorText)) declarations.push(columns);
+                } catch {
+                  readable = false;
+                }
+              }
+            }
+            if ('cssRules' in rule) inspect((rule as CSSGroupingRule).cssRules);
+            if (rule instanceof CSSImportRule && rule.styleSheet) inspect(rule.styleSheet.cssRules);
+          }
+        };
+        try {
+          for (const sheet of document.styleSheets) inspect(sheet.cssRules);
+        } catch {
+          readable = false;
+        }
+        const inline = grid instanceof HTMLElement ? grid.style.gridTemplateColumns.trim() : '';
+        if (inline) declarations.push(inline);
+        // Actual native uniform1fr rules, not a guessed exemption for every grid or .card class.
+        const uniformFr = (value: string) =>
+          /^(?:1fr|minmax\(.+,\s*1fr\s*\)|repeat\(\s*(?:auto-fill|auto-fit|[1-9]\d*)\s*,\s*(?:minmax\(.+,\s*1fr\s*\)|1fr)\s*\))$/u.test(
+            value,
+          );
+        const fluid = readable && declarations.length > 0 && declarations.every(uniformFr);
+        fluidGrids.set(grid, fluid);
+        return fluid;
       };
       const visible = (node: Element) => {
         const css = getComputedStyle(node),
@@ -233,8 +291,10 @@ export async function measureBasicsDom(
         add('target-size', name, hitBox.width, undefined, 'actual native click-region width');
         add('target-size', name, hitBox.height, undefined, 'actual native click-region height');
         const multiline = control instanceof HTMLTextAreaElement;
+        const tile = nativeCardGrid(control) !== null;
         if (
           !multiline &&
+          !tile &&
           control.matches(
             'button, input:not([type="checkbox"]):not([type="radio"]), select, [role="button"], [role="switch"], [role="slider"]',
           )
@@ -246,7 +306,13 @@ export async function measureBasicsDom(
           width: box.width,
           height: box.height,
         }))
-          add('rest-pixel', name, value, undefined, axis);
+          checks.push({
+            kind: 'rest-pixel',
+            element: name,
+            actual: value,
+            detail: axis,
+            ...(fluidCard(control) ? { fluidGridCard: true } : {}),
+          });
         const cut = clipping(hitBox, hitTarget(control).parentElement ?? control);
         add('clipping', name, cut.x, undefined, 'control horizontal');
         add('clipping', name, cut.y, undefined, 'control vertical');
@@ -591,8 +657,13 @@ export async function measureBasicsDom(
     { scope, selectors, nativeStrip: NATIVE_BASICS_STRIP },
   );
   await measureNativeText(page, result);
-  const scrolling = await measureBasicsScrolling(page, selectors);
+  const scrolling = await measureBasicsScrolling(
+    page,
+    selectors,
+    scrollbars === 'classic11' ? 11 : undefined,
+  );
   result.observation.scrollers = scrolling.scrollers;
+  result.observation.monitorFrames = scrolling.monitorFrames;
   result.scrollEvidence = scrolling.evidence;
   const metrics = { ...result.textMetrics, ...basicsNativeMetrics(result) };
   for (const row of result.rows) {
