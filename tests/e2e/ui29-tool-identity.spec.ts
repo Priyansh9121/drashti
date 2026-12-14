@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import { contrastRatio } from '../../src/shared/contrast';
+import type { CombinationToolId } from '../../src/shared/appearance/combination-contract';
+import { fixtureToolHue } from './ui29-tool-identity-fixture';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { chooseView } from './playlist-view';
@@ -37,21 +39,8 @@ const hex = (rgb: string): string => {
   return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 };
 
-// A minimal, explicit contract fixture from the approved role examples. It exercises component inheritance;
+// A minimal, explicit contract fixture from the canonical shared palette. It exercises component inheritance;
 // it is never a catalogue, a saved appearance, a complete combination or the global application owned by piece4.
-const HUES = {
-  audio: ['#b195ff', '#6d3fd6'],
-  stage: ['#3ccfbb', '#0b7368'],
-  messages: ['#6aa8ff', '#2659d4'],
-  chat: ['#f47bb8', '#b0225f'],
-  timers: ['#b5dc4a', '#4f7212'],
-  'lower-thirds': ['#3fcde6', '#0b6f86'],
-  'video-inputs': ['#5fd68a', '#17793f'],
-  'picture-in-picture': ['#8f97ff', '#4b44d8'],
-  'qr-code': ['#a3adbd', '#4a5568'],
-  midi: ['#a3adbd', '#4a5568'],
-  osc: ['#a3adbd', '#4a5568'],
-} as const;
 
 const groundOf = async (part: Locator): Promise<string> =>
   hex(
@@ -64,9 +53,8 @@ const groundOf = async (part: Locator): Promise<string> =>
     }),
   );
 
-const fixtureHue = (id: keyof typeof HUES, ground: string): string => {
-  const [light, deep] = HUES[id];
-  const hue = contrastRatio(light, ground) >= contrastRatio(deep, ground) ? light : deep;
+const fixtureHue = (id: CombinationToolId, ground: string): string => {
+  const hue = fixtureToolHue(id, ground);
   expect(contrastRatio(hue, ground), `fixture ${id}`).toBeGreaterThanOrEqual(3);
   return hue;
 };
@@ -117,6 +105,8 @@ for (const size of [
           }
           return { fill: s.backgroundColor, glyph: s.color, ground };
         });
+        expect(hex(drawn.fill), `${name} supplied chip`).toBe(chip);
+        expect(hex(drawn.glyph), `${name} supplied glyph`).toBe(glyph);
         expect(contrastRatio(hex(drawn.glyph), hex(drawn.fill)), name).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(hex(drawn.fill), hex(drawn.ground)), name).toBeGreaterThanOrEqual(3);
         expect((await cutOff(button)).width, name).toBe(0);
