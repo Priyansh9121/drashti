@@ -114,7 +114,7 @@ export interface MusicPanelProps {
   presentation?: 'legacy' | 'desk';
 }
 
-export function MusicPanel({ platform = 'darwin', presentation = 'legacy' }: MusicPanelProps = {}) {
+export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
   const pro = useMode((s) => s.mode === 'pro');
   const view = useMusic((s) => s.view);
   const shownId = useMusic((s) => s.shownId);
@@ -133,14 +133,14 @@ export function MusicPanel({ platform = 'darwin', presentation = 'legacy' }: Mus
   const playWords = useRef<HTMLSpanElement>(null);
   return (
     <div className="space-y-2 px-3 pb-3" data-testid="music-panel">
-      {presentation === 'legacy' && playing && (
+      {playing && (
         <p className="flex items-center gap-1.5 text-xs" role="status" data-testid="music-now">
           {paused ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
           <Truncate text={`${paused ? 'Paused: ' : ''}${playing.title}`} className="min-w-0 flex-1" />
         </p>
       )}
       {/* The track's time bar (Session 54), its elapsed time and time left: a click or a drag moves it. */}
-      {presentation === 'legacy' && playing && <TrackBar />}
+      {playing && <TrackBar />}
       {!shown ? (
         // None yet: it asks for one (Session 55, Part 13), each way in a button, and sounds dropped here start one.
         <AudioDrop playlistId={null} className="rounded-md border border-dashed border-line-strong">
@@ -206,7 +206,7 @@ export function MusicPanel({ platform = 'darwin', presentation = 'legacy' }: Mus
             />
             {/* Play or Pause: its words where the row has their room, else its icon in a 32 px square, named by its
                 label and its tooltip (shown only then) as previous and next are (play-words.ts). */}
-            {presentation === 'desk' && isShownPlaying ? null : isShownPlaying && !paused ? (
+            {isShownPlaying && !paused ? (
               <Tooltip content="Pause" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>
                 <Button
                   variant="secondary"

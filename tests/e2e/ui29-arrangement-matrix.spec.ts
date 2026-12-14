@@ -92,7 +92,7 @@ for (const cell of matrixCells())
           await toolbar.evaluate((node) =>
             node.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot'),
           ),
-        ).toBe(placement === 'topbar' ? 'top' : placement === 'grid' ? 'tool' : 'rail');
+        ).toBe(placement === 'topbar' ? 'top' : placement === 'grid' ? 'live' : 'rail');
         for (const tool of EXPECTED_LIVE_TOOLS) {
           const slot = win.getByTestId(`tool-slot-${tool.id}`);
           const trigger = win.getByTestId(`tool-rail-${tool.id}`);
@@ -151,26 +151,38 @@ for (const cell of matrixCells())
           const played = await d.music.play(made.id);
           if (!played.ok) throw new Error(played.message);
         }, mediaId);
-        await expect(desk).toContainText('Placeholder parity sound');
-        await desk.getByTestId('sound-desk-play').click();
+        const originalAudioRow = win.locator('[data-testid="time-bar-row"][data-playing="audio"]');
+        await expect(originalAudioRow).toHaveCount(1);
+        await expect(desk.locator('[data-testid="time-bar-row"][data-playing="audio"]')).toHaveCount(1);
+        await desk.getByRole('button', { name: /^(Play|Pause)$/u }).click();
         await expect
           .poll(async () => (await engineSnapshot(win)).state.layers.audio?.pausedAtMs !== undefined)
           .toBe(true);
         if (!(await win.getByTestId('tool-slot-audio').isVisible())) await openRegionTool(win, 'audio');
         const audio = win.getByTestId('audio-group');
-        await expect(audio.getByTestId('audio-time-options')).toBeVisible();
-        await expect(win.locator('[data-testid="time-bar-row"][data-playing="audio"]')).toHaveCount(0);
-        await expect(win.getByTestId('sound-level-audio-slider')).toHaveCount(0);
-        await expect(audio.getByTestId('music-now')).toHaveCount(0);
-        await expect(audio.getByTestId('music-time-bar')).toHaveCount(0);
-        const time = desk.getByTestId('sound-desk-time');
+        await expect(audio.getByTestId('audio-time-options')).toHaveCount(0);
+        await expect(desk.getByTestId('sound-level-audio-slider')).toBeVisible();
+        await expect(desk.getByTestId('sound-level-video-slider')).toBeVisible();
+        await expect(audio.getByTestId('music-now')).toContainText('Placeholder parity sound');
+        await expect(audio.getByTestId('music-time-bar')).toBeVisible();
+        await expect(audio.getByTestId('music-play')).toBeVisible();
+        const output = desk.getByTestId('sound-status').or(desk.getByTestId('sound-warning'));
+        await output.click();
+        const screens = win.getByRole('dialog', { name: 'Screens', exact: true });
+        await expect(screens).toBeVisible();
+        await win.keyboard.press('Escape');
+        await expect(screens).toHaveCount(0);
+        await expect(output).toBeFocused();
+        const time = originalAudioRow.getByRole('slider');
         await time.press('Home');
         await time.press('ArrowRight');
         await expect.poll(async () => (await engineSnapshot(win)).state.layers.audio?.pausedAtMs).toBe(5000);
-        const more = audio.getByTestId('time-bar-more');
+        const more = originalAudioRow.getByTestId('time-bar-more');
         await more.click();
         await win.getByRole('menuitem', { name: 'Repeat from here (A)', exact: true }).click();
-        await expect(audio.getByTestId('audio-repeat-a')).toContainText('5s');
+        await more.click();
+        await expect(win.getByRole('menuitem', { name: '…to here (B)', exact: true })).toBeEnabled();
+        await win.keyboard.press('Escape');
         await time.press('ArrowRight');
         await expect.poll(async () => (await engineSnapshot(win)).state.layers.audio?.pausedAtMs).toBe(10000);
         await more.click();
@@ -178,7 +190,7 @@ for (const cell of matrixCells())
         await expect
           .poll(async () => (await engineSnapshot(win)).state.layers.audio?.ab?.clip)
           .toEqual({ startMs: 5000, endMs: 10000 });
-        await expect(desk.getByTestId('sound-desk-ab')).toBeVisible();
+        await expect(originalAudioRow.getByTestId('time-bar-ab')).toBeVisible();
         await more.click();
         await win.getByRole('menuitem', { name: 'Stop repeating A-B', exact: true }).click();
         await expect.poll(async () => (await engineSnapshot(win)).state.layers.audio?.ab ?? null).toBeNull();
@@ -189,7 +201,8 @@ for (const cell of matrixCells())
         await win.keyboard.press('Escape');
         await expect(details).toHaveCount(0);
         coverage.push({
-          journey: 'P0004 actual audio secondary menu and original repeat/media targets',
+          journey:
+            'P0004 original audio row More/A-B/media targets, native Audio controls and Sound-to-Screens',
           mode: 'pro',
           rows: ['P0004', 'P1443', 'P1444', 'P1445', 'P1449', 'P1450', 'P1454'],
           assertions: 1,
@@ -199,7 +212,7 @@ for (const cell of matrixCells())
           win,
           `UI29 ${cell.arrangement}/${cell.colour.name} audio secondary ${cell.width}x${cell.height}`,
         );
-        await desk.getByTestId('sound-desk-stop').click();
+        await win.getByTestId('layer-bar').locator('[data-clear-room="audio"] > button').click();
         await expect.poll(async () => (await engineSnapshot(win)).state.layers.audio).toBeNull();
       } else {
         // Original Simple layout/feature guards remain, including the real lower-thirds/messages absence.

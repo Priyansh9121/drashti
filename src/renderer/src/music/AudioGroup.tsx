@@ -1,6 +1,4 @@
 import { type ReactNode, useEffect } from 'react';
-import { AudioTimeOptions } from '../markers/AudioTimeOptions';
-import { AudioToolLevels } from '../sound/SoundLevels';
 import { MusicStepsAside } from '../sound/MusicStepsAside';
 import { LIVE_SECTION, PanelGroup } from '../ui/Panel';
 import { Music } from '../ui/icons';
@@ -17,13 +15,11 @@ import { connectMusic } from './music-store';
 export function AudioGroup({
   platform,
   section = false,
-  presentation = 'legacy',
-  secondary = presentation === 'desk' ? <AudioTimeOptions /> : undefined,
 }: {
   platform: string;
   section?: boolean;
   presentation?: 'legacy' | 'desk';
-  /** Existing audio extras; desk defaults to the canonical More/AB actions before its old row moves. */
+  /** Compatibility only; the original audio row keeps its own More/A-B commands. */
   secondary?: ReactNode;
 }) {
   // The lists are known while the heading shows, folded or not: its + names a new list past them and imports into the
@@ -42,9 +38,7 @@ export function AudioGroup({
       actions={<AudioAddMenu />}
       data-testid="audio-group"
     >
-      <MusicPanel platform={platform} presentation={presentation} />
-      {presentation === 'desk' && <AudioToolLevels />}
-      {secondary}
+      <MusicPanel platform={platform} />
       {/* Music steps aside under a video with sound (Session 55, Part 7). */}
       <MusicStepsAside />
     </PanelGroup>

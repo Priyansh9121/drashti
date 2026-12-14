@@ -110,17 +110,24 @@ function setup(playing = true) {
 }
 
 describe('Audio body when Sounddesk supplies current playback', () => {
-  it('does not duplicate the current track, timebar or Play/Pause in the tool', () => {
+  it('retains the original MusicPanel track, time and Play/Pause controls in Audio', () => {
     setup();
     const html = renderToStaticMarkup(createElement<MusicPanelProps>(MusicPanel, { presentation: 'desk' }));
-    expect(html).not.toContain('data-testid="music-now"');
-    expect(html).not.toContain('data-testid="music-time-bar"');
-    expect(html).not.toContain('data-testid="music-pause"');
-    expect(html).not.toContain('data-testid="music-play"');
-    for (const label of ['Previous track', 'Next track', 'Move in the track playing'])
-      expect(html).toContain(label);
-    for (const id of ['music-playlists', 'music-tracks', 'music-add'])
+    for (const id of ['music-now', 'music-time-bar', 'music-pause'])
       expect(html).toContain(`data-testid="${id}"`);
+  });
+
+  it('uses both original level sliders and both original Sound on/Muted switches', () => {
+    setup();
+    const html = renderToStaticMarkup(createElement(AudioToolLevels));
+    for (const id of [
+      'sound-level-audio-slider',
+      'sound-level-video-slider',
+      'sound-mute-audio',
+      'sound-mute-video',
+    ])
+      expect(html).toContain(`data-testid="${id}"`);
+    expect(html).toContain('Sound on');
   });
 
   it('keeps a way to start the selected playlist when nothing plays', () => {
@@ -138,44 +145,7 @@ describe('Audio body when Sounddesk supplies current playback', () => {
     expect(html).toContain('Placeholder current');
   });
 
-  it('keeps Video volume and both mute switches in Audio without a duplicate Audio slider', () => {
-    setup();
-    const html = renderToStaticMarkup(createElement(AudioToolLevels));
-    expect(html).toContain('data-testid="sound-level-video-slider"');
-    expect(html).toContain('data-testid="sound-mute-video"');
-    expect(html).toContain('data-testid="sound-mute-audio"');
-    expect(html).not.toContain('data-testid="sound-level-audio-slider"');
-  });
-
-  it('mounts the original audio More actions in the desk secondary slot without another transport', () => {
-    setup();
-    const state = useEngine.getState().state;
-    if (!state?.layers.audio) throw new Error('The fixture requires a track');
-    useEngine.setState({
-      state: {
-        ...state,
-        layers: {
-          ...state.layers,
-          audio: { ...state.layers.audio, ab: { loop: true, clip: { startMs: 1000, endMs: 3000 } } },
-        },
-      },
-    });
-    const html = renderToStaticMarkup(
-      createElement<Parameters<typeof AudioGroup>[0]>(AudioGroup, {
-        platform: 'darwin',
-        presentation: 'desk',
-      }),
-    );
-    expect(html).toContain('data-testid="audio-time-options"');
-    expect(html).toContain('data-testid="time-bar-more"');
-    expect(html).toContain('data-testid="time-bar-ab"');
-    expect(html).not.toContain('data-testid="music-now"');
-    expect(html).not.toContain('data-testid="music-time-bar"');
-    expect(html).not.toContain('data-testid="time-bar-play"');
-    expect(html).not.toContain('data-testid="time-bar-pause"');
-  });
-
-  it('mounts one canonical menu when the parent supplies that same secondary explicitly', () => {
+  it('keeps only the original Audio body without extra levels or a new secondary menu', () => {
     setup();
     const html = renderToStaticMarkup(
       createElement<Parameters<typeof AudioGroup>[0]>(AudioGroup, {
@@ -184,8 +154,19 @@ describe('Audio body when Sounddesk supplies current playback', () => {
         secondary: createElement(AudioTimeOptions),
       }),
     );
-    expect(html.match(/data-testid="audio-time-options"/g)).toHaveLength(1);
-    expect(html.match(/data-testid="time-bar-more"/g)).toHaveLength(1);
+    for (const id of [
+      'music-now',
+      'music-time-bar',
+      'music-pause',
+      'music-playlists',
+      'music-tracks',
+      'music-add',
+    ])
+      expect(html).toContain(`data-testid="${id}"`);
+    expect(html).not.toContain('data-testid="audio-time-options"');
+    expect(html).not.toContain('data-testid="audio-tool-levels"');
+    expect(html).not.toContain('data-testid="sound-level-audio-slider"');
+    expect(html).not.toContain('data-testid="sound-level-video-slider"');
   });
 
   it('retains the legacy body and original Simple eligibility', () => {

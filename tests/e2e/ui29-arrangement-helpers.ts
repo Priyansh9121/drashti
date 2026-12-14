@@ -183,7 +183,11 @@ const accessLists = new Set<AccessStandIn>();
 const liveApps = new Set<ElectronApplication>();
 const launches = new WeakMap<TestInfo, number>();
 /** Unlike the general fixture, this launcher never sweeps/deletes a previous test's profile. */
-export async function launchQaApp(info: TestInfo, userData = mkdtempSync(join(tmpdir(), 'ui29-qa-'))) {
+export async function launchQaApp(
+  info: TestInfo,
+  userData = mkdtempSync(join(tmpdir(), 'ui29-qa-')),
+  options: { appearance?: string; seedPlaceholders?: boolean } = {},
+) {
   const access = await letInBeforeStart(userData);
   accessLists.add(access.standIn);
   const launch = (launches.get(info) ?? 0) + 1;
@@ -203,12 +207,12 @@ export async function launchQaApp(info: TestInfo, userData = mkdtempSync(join(tm
       DRASHTI_TEST_QUIET: '1',
       DRASHTI_TEST_KEEP_SCREENS: '0',
       DRASHTI_TEST_AUTO_SCREENS: '0',
-      DRASHTI_TEST_SEED_PLACEHOLDERS: '1',
+      DRASHTI_TEST_SEED_PLACEHOLDERS: options.seedPlaceholders === false ? '' : '1',
       DRASHTI_TEST_STAGE_AT_START: 'on',
       DRASHTI_TEST_MOTION_AT_START: 'calm',
       DRASHTI_TEST_PUT_BACK: 'held',
       DRASHTI_TEST_LOG_COPY: info.outputPath(`app-${launch}.log`),
-      DRASHTI_TEST_APPEARANCE: '',
+      DRASHTI_TEST_APPEARANCE: options.appearance ?? '',
     },
   });
   liveApps.add(app);
@@ -359,15 +363,29 @@ export async function expectProGeometry(win: Page, cell: QaCell) {
     bar = win.getByTestId('layer-bar'),
     desk = win.getByTestId('sound-desk');
   for (const part of [
-    desk.getByTestId('sound-desk-play'),
-    desk.getByTestId('sound-desk-volume'),
-    desk.getByTestId('sound-desk-stop'),
+    desk.getByTestId('sound-level-audio-slider'),
+    desk.getByTestId('sound-level-video-slider'),
+    desk.getByTestId('sound-mute-audio'),
+    desk.getByTestId('sound-mute-video'),
+    desk.getByTestId('sound-status').or(desk.getByTestId('sound-warning')),
   ])
     await expectWhole(part, 'fixed Sound control');
-  for (const id of ['sound-desk-fade', 'sound-desk-meter', 'sound-desk-readout', 'sound-desk-effects'])
+  const output = desk.getByTestId('sound-desk-output');
+  const sound = output.getByTestId('sound-status').or(output.getByTestId('sound-warning'));
+  await expect(sound).toHaveCount(1);
+  const [soundBox, deskBox] = await Promise.all([boxOf(sound), boxOf(desk)]);
+  expect(soundBox.x + soundBox.width).toBe(deskBox.x + deskBox.width - 4);
+  expect(soundBox.y + soundBox.height).toBeLessThanOrEqual(deskBox.y + 68 + 3);
+  for (const id of [
+    'sound-desk-fade',
+    'sound-desk-stop',
+    'sound-desk-volume',
+    'sound-desk-meter',
+    'sound-desk-readout',
+    'sound-desk-effects',
+  ])
     await expect(desk.getByTestId(id)).toHaveCount(0);
-  await expect(desk.locator('.sound-desk__actions button')).toHaveCount(1);
-  await expect(desk.locator('.sound-desk__actions button')).toHaveText('Stop');
+  await expect(desk.locator('.sound-desk__actions')).toHaveCount(0);
   expect(
     positionFaults(cell.arrangement, cell, {
       bar: await boxOf(bar),
