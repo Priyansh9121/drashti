@@ -34,8 +34,11 @@ const layer = (page: Page) => page.locator('[data-layer="slide"]').first();
 
 async function programPage(app: ElectronApplication, win: Page): Promise<Page> {
   await win.getByTestId('open-stream').click();
+  await win.getByTestId('stream-layout-slides').click();
   const program = await windowShowing(app, (page) => page.url().includes('stream.html'), 'program');
   await expect(program.getByTestId('program-root')).toBeVisible();
+  await expect(program.getByTestId('program-root')).toHaveAttribute('data-layout', 'slides');
+  await expect(program.getByTestId('program-picture')).toHaveAttribute('data-kind', 'scene');
   await expect(program.getByTestId('program-root')).toHaveAttribute(
     'data-warm-up',
     /^(done|skipped|not-needed)$/u,
@@ -306,7 +309,13 @@ for (const appearance of ['white', 'black']) {
       await holdClock(app, kirtanAt + 200);
       for (const page of screens) {
         await expect(layer(page)).toHaveAttribute('data-transition', 'line-cascade');
-        await expect(page.locator('[data-transition-flash]')).toHaveCount(0);
+        // The common renderer retains an inert host for every catalogue kind; a kirtan never lights it.
+        const flash = layer(page).locator('[data-transition-flash]');
+        await expect(flash).toHaveCount(1);
+        await expect(flash).toHaveCSS('opacity', '0');
+        await expect(layer(page).locator('[data-transition-flash]:not([style*="opacity: 0;"])')).toHaveCount(
+          0,
+        );
       }
 
       const longAt = await begin(app, win, id, 'impact-cut', 2400, screens);
