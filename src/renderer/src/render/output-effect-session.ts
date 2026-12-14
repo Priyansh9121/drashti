@@ -7,8 +7,8 @@ export interface OutputEffectFrame {
   incoming?: CanvasImageSource;
   turn?: number;
 }
-export interface OutputEffectBackend {
-  draw: (shader: string, frame: OutputEffectFrame) => boolean;
+export interface OutputEffectBackend<F extends OutputEffectFrame = OutputEffectFrame> {
+  draw: (shader: string, frame: F) => boolean;
   dispose: () => void;
 }
 export interface OutputEffectOptions {
@@ -19,18 +19,20 @@ export interface OutputEffectOptions {
   gpu: boolean;
   reducedPreview?: boolean;
   onFailure?: () => void;
+  onStop?: (reason: 'closed' | 'superseded' | 'failed') => void;
 }
-export interface OutputEffectSession {
-  draw(shader: string, frame: OutputEffectFrame): boolean;
+export interface OutputEffectSession<F extends OutputEffectFrame = OutputEffectFrame> {
+  draw(shader: string, frame: F): boolean;
   dispose(): void;
 }
-const previews = new WeakMap<Document, OutputEffectSession>();
+type StopReason = 'closed' | 'superseded' | 'failed';
+const previews = new WeakMap<Document, { stop: (reason: StopReason) => void }>();
 
 /** No backend is constructed until a permitted, visible effect is actually playing. */
-export function createOutputEffectSession(
+export function createOutputEffectSession<F extends OutputEffectFrame = OutputEffectFrame>(
   options: OutputEffectOptions,
-  factory: (canvas: HTMLCanvasElement) => OutputEffectBackend,
-): OutputEffectSession | null {
+  factory: (canvas: HTMLCanvasElement) => OutputEffectBackend<F>,
+): OutputEffectSession<F> | null {
   if (
     options.scope === 'operator' ||
     !options.active ||
@@ -40,24 +42,37 @@ export function createOutputEffectSession(
   )
     return null;
   const doc = options.canvas.ownerDocument;
-  if (options.scope === 'preview') previews.get(doc)?.dispose();
-  let backend: OutputEffectBackend;
+  if (options.scope === 'preview') previews.get(doc)?.stop('superseded');
+  let backend: OutputEffectBackend<F>;
   try {
     backend = factory(options.canvas);
   } catch {
+    options.onStop?.('failed');
     options.onFailure?.();
     return null;
   }
   let closed = false;
+  const stop = (reason: StopReason) => {
+    if (closed) return;
+    closed = true;
+    options.canvas.removeEventListener('webglcontextlost', lost);
+    if (options.scope === 'preview' && previews.get(doc)?.stop === stop) previews.delete(doc);
+    try {
+      backend.dispose();
+    } catch {
+      /* A lost context can fail during release; the caller must still switch to its native fallback. */
+    }
+    options.onStop?.(reason);
+  };
   const failed = () => {
-    session.dispose();
+    stop('failed');
     options.onFailure?.();
   };
   const lost = (event: Event) => {
     event.preventDefault();
     failed();
   };
-  const session: OutputEffectSession = {
+  const session: OutputEffectSession<F> = {
     draw(shader, frame) {
       if (closed) return false;
       if (
@@ -73,20 +88,16 @@ export function createOutputEffectSession(
       try {
         if (backend.draw(shader, frame)) return true;
       } catch {
-        /* Restore the native Fade on every unavailable/failed renderer. */
+        /* The caller chooses the transition Fade or the Max LT's animated Pro version. */
       }
       failed();
       return false;
     },
     dispose() {
-      if (closed) return;
-      closed = true;
-      options.canvas.removeEventListener('webglcontextlost', lost);
-      if (options.scope === 'preview' && previews.get(doc) === session) previews.delete(doc);
-      backend.dispose();
+      stop('closed');
     },
   };
   options.canvas.addEventListener('webglcontextlost', lost);
-  if (options.scope === 'preview') previews.set(doc, session);
+  if (options.scope === 'preview') previews.set(doc, { stop });
   return session;
 }
