@@ -66,6 +66,10 @@
   border-radius: 0;
 }
 
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-playlist-details] {
+  min-width: 0;
+}
+
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] {
   width: var(--compact-thumbnail-width, 64px);
   height: var(--compact-thumbnail-height, 36px);

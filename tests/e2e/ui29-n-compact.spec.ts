@@ -54,7 +54,26 @@ async function measureStrip(strip: Locator) {
         bottomShortfall: Math.max(0, rect.bottom - bottom),
       };
     });
+    const verticalAncestors = [];
+    for (let parent: HTMLElement | null = list; parent; parent = parent.parentElement) {
+      const rect = parent.getBoundingClientRect();
+      const css = getComputedStyle(parent);
+      verticalAncestors.push({
+        tag: parent.tagName,
+        testId: parent.getAttribute('data-testid'),
+        className: parent.getAttribute('class'),
+        y: rect.y,
+        height: rect.height,
+        clientHeight: parent.clientHeight,
+        scrollHeight: parent.scrollHeight,
+        scrollTop: parent.scrollTop,
+        overflowY: css.overflowY,
+        minHeight: css.minHeight,
+        flex: css.flex,
+      });
+    }
     return {
+      verticalAncestors,
       layout: document.documentElement.dataset['layout'],
       fonts: document.fonts.status,
       viewport: { width: innerWidth, height: innerHeight },
