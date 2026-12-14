@@ -11,6 +11,7 @@ import { reportFitFailuresTo } from '../../render/shrink-to-fit';
 import { installFitFailureTestIfAsked } from '../../render/fit-failure-test';
 import { WindowBoundary } from '../../ui/WindowBoundary';
 import { EditorWindow } from './EditorWindow';
+import { installEditorToggleMotion } from '../../motion/editor-toggle-bindings';
 
 /*
  * The slide editor's own window (Session 55, Part 17a; src/main/library/slide-editor-window.ts): a presentation's
@@ -19,6 +20,9 @@ import { EditorWindow } from './EditorWindow';
  */
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
+const disposeToggleMotion = installEditorToggleMotion(document);
+window.addEventListener('pagehide', disposeToggleMotion, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(disposeToggleMotion);
 // Drashti's own fonts and the studio's at once (the Words group offers them all), so slides draw in them at once.
 void preloadFonts();
 preloadStudioFonts();
