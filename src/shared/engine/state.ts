@@ -533,6 +533,13 @@ export interface LowerThirdLayer extends LowerThird {
   shownAt: number;
 }
 
+/** Runtime-only predecessor for one seeked replacement. Older snapshots may omit it; saved records are unchanged. */
+export interface LowerThirdTakeover {
+  from: LowerThirdLayer;
+  at: number;
+  toId: string;
+}
+
 /**
  * What the picture-in-picture box holds (Session 50): a video input, a video or picture from Media, or the slides
  * (the slide as designed, made small, while the main picture shows the background).
@@ -803,6 +810,8 @@ export interface EngineState {
    * every screen. Null once one is shown again, after Clear all (which takes it off at once) and Put it back.
    */
   lowerThirdOff: { layer: LowerThirdLayer; at: number } | null;
+  /** The immediate predecessor of the current Take, bounded to one saved layer rather than a history tree. */
+  lowerThirdTakeover?: LowerThirdTakeover | null;
   /**
    * The picture-in-picture box just taken off (Session 50), and when by the engine's clock: its out plays from then,
    * the same on every screen. Null once a box is up again, after Clear all (which takes it off at once) and Put it
@@ -892,6 +901,7 @@ export function initialEngineState(): EngineState {
     look: NO_LOOK,
     slideOff: null,
     lowerThirdOff: null,
+    lowerThirdTakeover: null,
     pipOff: null,
     stage: NO_STAGE,
   };

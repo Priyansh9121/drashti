@@ -2,16 +2,24 @@ import type { EngineMessage } from '../../shared/engine/protocol';
 import type { EngineState, LowerThirdLayer } from '../../shared/engine/state';
 import { choreographyOf } from '../../shared/lower-third-choreographies';
 import { NEAREST_ALPHA17_MOTION } from '../../shared/lower-third-styles';
+import { reviewedLowerThird } from '../../shared/lower-third-29';
 
 function compatibleLayer(layer: LowerThirdLayer): LowerThirdLayer {
   const original = layer.look.motion;
   const motion = original === undefined ? undefined : NEAREST_ALPHA17_MOTION[original];
   // An alpha.28 choreography: the nearest design move the older page knows (it would play the default slide).
-  const nearest = choreographyOf(layer.animation)?.nearest;
-  if (motion === undefined && nearest === undefined) return layer;
+  // An older page has none of the new paint faces. Its existing whole-box Fade retains every word and logo
+  // without sending unknown IDs, shader/Lottie work or a guessed spatial version of the new choreography.
+  const nearest =
+    choreographyOf(layer.animation)?.nearest ??
+    (reviewedLowerThird(layer.animation) ? 'fade-steady' : undefined);
+  const exit =
+    layer.outAnimation !== undefined && reviewedLowerThird(layer.outAnimation) ? 'fade-steady' : undefined;
+  if (motion === undefined && nearest === undefined && exit === undefined) return layer;
   return {
     ...layer,
     ...(nearest !== undefined && { animation: nearest }),
+    ...(exit !== undefined && { outAnimation: exit }),
     ...(motion !== undefined && { look: { ...layer.look, motion } }),
   };
 }
@@ -28,24 +36,33 @@ export function engineForAlpha17Phone(message: EngineMessage, state: EngineState
   if (message.kind === 'snapshot') {
     const live = lowerThird && compatibleLayer(lowerThird);
     const leaving = compatibleExit(state.lowerThirdOff);
-    if (live === lowerThird && leaving === state.lowerThirdOff) return message;
+    if (live === lowerThird && leaving === state.lowerThirdOff && !Object.hasOwn(state, 'lowerThirdTakeover'))
+      return message;
+    // That page has no handover renderer. Never send its unknown predecessor animation IDs or new state field.
+    const projected = {
+      ...state,
+      layers: live === lowerThird ? state.layers : { ...state.layers, lowerThird: live },
+      lowerThirdOff: leaving,
+    };
+    delete projected.lowerThirdTakeover;
     return {
       ...message,
-      state: { ...state, layers: { ...state.layers, lowerThird: live }, lowerThirdOff: leaving },
+      state: projected,
     };
   }
 
   // engineDescend sends each changed layer whole. Keep all other ops and the original revision.
-  let ops: typeof message.ops | undefined;
-  for (const [i, op] of message.ops.entries()) {
+  const nativeOps = message.ops.filter((op) => op.path[0] !== 'lowerThirdTakeover');
+  let ops: typeof message.ops | undefined = nativeOps.length === message.ops.length ? undefined : nativeOps;
+  for (const [i, op] of nativeOps.entries()) {
     const [field, layer] = op.path;
     if (op.path.length === 2 && field === 'layers' && layer === 'lowerThird' && lowerThird) {
       const value = compatibleLayer(lowerThird);
-      if (value !== lowerThird) (ops ??= message.ops.slice())[i] = { ...op, value };
+      if (value !== lowerThird) (ops ??= nativeOps.slice())[i] = { ...op, value };
     }
     if (op.path.length === 1 && field === 'lowerThirdOff') {
       const value = compatibleExit(state.lowerThirdOff);
-      if (value !== state.lowerThirdOff) (ops ??= message.ops.slice())[i] = { ...op, value };
+      if (value !== state.lowerThirdOff) (ops ??= nativeOps.slice())[i] = { ...op, value };
     }
   }
   return ops ? { ...message, ops } : message;

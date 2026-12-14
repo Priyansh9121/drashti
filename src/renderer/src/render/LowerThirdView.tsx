@@ -1,16 +1,9 @@
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { LowerThirdLayer } from '../../../shared/engine/state';
+import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
 import type { AnimationFrame, LowerThirdAnimation } from '../../../shared/lower-third-animations';
-import {
-  animationById,
-  animationFrame,
-  animationLength,
-  cutIntoUnits as cut,
-  heldFrame,
-  REST,
-} from '../../../shared/lower-third-animations';
+import { animationById, cutIntoUnits as cut, REST } from '../../../shared/lower-third-animations';
 import { flareCss } from '../../../shared/lower-third-choreographies';
 import { MAX_LIGHTS } from '../../../shared/lower-third-max';
 import { maxLightAllowed } from './max-light-allowed';
@@ -30,12 +23,32 @@ import { mediaUrl } from '../../../shared/media';
 import { useMediaAttempt } from './media-attempts';
 import { PreviewPicture, usePreviewsOnly } from './previews';
 import type { Size } from '../../../shared/scaling';
+import type { Movement } from '../../../shared/looks';
+import {
+  lowerThirdLiveFrame,
+  lowerThirdLiveLength,
+  lowerThirdLiveTier,
+  lowerThirdTakeoverFrame,
+  lowerThirdTakeoverLength,
+  lowerThirdTakeoverGeometry,
+  type LowerThirdLiveOptions,
+} from '../../../shared/lower-third-live';
+import {
+  readReviewedPaintTargets,
+  paintReviewedWords,
+  reviewedRoleInk,
+  type ReviewedPaintTargets,
+} from './lower-third-29-paint';
+import { createReviewedOrnamentHost, type ReviewedOrnamentHost } from './lower-third-29-ornament';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
 import { liftGlideOffset, liftGlideTransform, useBandGlide, useLiftGlide } from './lift-glide';
 import { detectLang } from '../../../shared/text-runs';
 import { textLang } from './lang';
+import './lower-third-29.css';
+import { useReviewedEnvironment } from './lower-third-29-environment';
+import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -78,17 +91,18 @@ function runFor(
   off: { layer: LowerThirdLayer; at: number } | null,
   place: 'hall' | 'stream',
   now: number,
+  options: LowerThirdLiveOptions,
 ): Run {
   if (layer && showsOn(layer.where, place)) {
     const a = animationById(layer.animation);
     const { units } = cut(shownLines(layer.lines), a);
-    const phase = now - layer.shownAt >= animationLength(a, 'in', units) ? 'still' : 'in';
+    const phase = now - layer.shownAt >= lowerThirdLiveLength(a, 'in', units, options) ? 'still' : 'in';
     return { layer, phase, start: layer.shownAt };
   }
   if (off && showsOn(off.layer.where, place)) {
     const a = outAnimationOf(off.layer);
     const { units } = cut(shownLines(off.layer.lines), a);
-    if (now - off.at < animationLength(a, 'out', units))
+    if (now - off.at < lowerThirdLiveLength(a, 'out', units, options))
       return { layer: off.layer, phase: 'out', start: off.at };
   }
   return { layer: null, phase: 'gone', start: 0 };
@@ -103,6 +117,19 @@ interface Drawing {
   motion: LowerThirdMotion;
   /** When it went up (its moving background's time starts then). */
   shownAt: number;
+  movement: Movement;
+  tier: LowerThirdLiveOptions['tier'];
+  reduced: boolean;
+  drawing: LowerThirdLiveOptions['drawing'];
+  replacement?: Replacement | undefined;
+  glide: ReturnType<typeof useBandGlide>;
+}
+
+interface Replacement {
+  role: 'from' | 'to';
+  at: number;
+  tier: LowerThirdLiveOptions['tier'];
+  onEnd?: () => void;
 }
 
 interface PaintPart {
@@ -124,6 +151,12 @@ interface PaintTargets {
   lines: PaintPart[];
   pieces: PaintPart[];
   piecesPerPanel: number;
+  reviewed: ReviewedPaintTargets | null;
+  ornament: ReviewedOrnamentHost | null;
+  liveRay: HTMLElement | null;
+  liveOrnament: HTMLElement | null;
+  wordFaces: HTMLElement[];
+  gpuFace: HTMLElement | null;
 }
 
 function indexedParts(root: HTMLElement, attribute: string): PaintPart[] {
@@ -145,7 +178,7 @@ function readPaintTargets(
     root,
     band,
     units: indexedParts(band, 'data-lt-unit'),
-    accent: designed ? band.querySelector<HTMLElement>('[data-lt-accent]') : null,
+    accent: band.querySelector<HTMLElement>('[data-lt-accent]'),
     panel: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel]') : null,
     flare: designed ? band.querySelector<HTMLElement>('[data-lt-flare]') : null,
     logo: designed ? band.querySelector<HTMLElement>('[data-lt-logo]') : null,
@@ -153,6 +186,12 @@ function readPaintTargets(
     lines: designed ? indexedParts(band, 'data-lt-design-line') : [],
     pieces,
     piecesPerPanel: pieces.filter(({ element }) => element.dataset['ltPanel'] === '0').length,
+    reviewed: readReviewedPaintTargets(band),
+    ornament: null,
+    liveRay: band.querySelector('[data-lt-live-ray]'),
+    liveOrnament: band.querySelector('[data-lt-live-ornament]'),
+    wordFaces: Array.from(band.querySelectorAll('[data-lt-word-face]')),
+    gpuFace: band.querySelector('[data-lt-gpu-face]'),
   };
 }
 
@@ -187,10 +226,18 @@ function paintDesign({ accent, panel, flare, logo, lines }: PaintTargets, frame?
 }
 
 /** Paint a whole frame: the band, a design's parts and the words. */
-function paintFrame(targets: PaintTargets, animation: LowerThirdAnimation, frame: AnimationFrame): void {
+function paintFrame(
+  targets: PaintTargets,
+  animation: LowerThirdAnimation,
+  frame: AnimationFrame,
+  forceDesign = false,
+): void {
   paintLowerThirdPose(targets.band.style, frame.box);
-  if (animation.composition) paintDesign(targets, frame);
-  for (const { element, index } of targets.units) paintLowerThirdPose(element.style, frame.unit(index));
+  if (animation.composition || forceDesign) paintDesign(targets, frame);
+  if (targets.reviewed) paintReviewedWords(targets.reviewed, frame);
+  targets.ornament?.draw(frame.reviewed?.parts.gl);
+  for (const { element, index } of targets.units)
+    paintLowerThirdPose(element.style, frame.unit(index, targets.reviewed?.contexts.get(element)));
 }
 
 /**
@@ -200,10 +247,15 @@ function paintFrame(targets: PaintTargets, animation: LowerThirdAnimation, frame
 function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: number, held = false): void {
   paintBandParts(targets, drawing, t, now);
   if (targets.light.length === 0) return;
-  const { phase, animation, units, shownAt } = drawing;
+  const { phase, animation, units, shownAt, movement, tier, reduced, drawing: policyDrawing } = drawing;
   const light = animation.choreography?.light;
   const clip = !light ? null : phase === 'in' || phase === 'out' ? phase : phase === 'still' ? 'loop' : null;
-  const ms = clip === 'loop' ? now - shownAt - animationLength(animation, 'in', units) : t;
+  const ms =
+    clip === 'loop'
+      ? now -
+        shownAt -
+        lowerThirdLiveLength(animation, 'in', units, { movement, tier, reduced, drawing: policyDrawing })
+      : t;
   const showing = light ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held) : false;
   if (!light)
     for (const video of targets.light) {
@@ -215,31 +267,95 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
 
 function paintBandParts(
   targets: PaintTargets,
-  { phase, animation, units, length, motion, shownAt }: Drawing,
+  {
+    phase,
+    animation,
+    units,
+    length,
+    motion,
+    shownAt,
+    movement,
+    tier,
+    reduced,
+    drawing,
+    replacement,
+    glide,
+  }: Drawing,
   t: number,
   now: number,
 ): void {
-  const { root, band, units: unitElements } = targets;
+  const { root } = targets;
   const moving = phase === 'in' || phase === 'out';
   const at = moving ? String(Math.round(Math.min(t, length))) : '';
   if (root.dataset['ltAt'] !== at) root.dataset['ltAt'] = at;
-  if (phase !== 'gone') paintMotion(targets, motion, now - shownAt);
-  // Still, a choreography rests where its in ended, or moves gently (its idle, alpha.28).
-  const held =
-    !moving && phase !== 'gone'
-      ? heldFrame(animation, now - shownAt - animationLength(animation, 'in', units), units)
-      : null;
-  if (held) {
-    paintFrame(targets, animation, held);
-    return;
+  if (phase === 'gone') return;
+  paintMotion(
+    targets,
+    motion,
+    reduced || (drawing !== 'alpha28' && (tier === 'standard' || movement === 'calm')) ? 0 : now - shownAt,
+  );
+  const options = { movement, tier, reduced, drawing };
+  const into = phase === 'still' ? now - shownAt - lowerThirdLiveLength(animation, 'in', units, options) : t;
+  const live = lowerThirdLiveFrame(animation, phase, into, units, options);
+  const transfer = replacement
+    ? lowerThirdTakeoverFrame(now - replacement.at, { ...options, tier: replacement.tier })
+    : null;
+  const faces = replacement && transfer ? transfer[replacement.role] : null;
+  const shift = faces ? liftGlideOffset(glide, now) : 0;
+  const offset = liftGlideTransform(shift);
+  if (faces) root.dataset['ltReplacementGlide'] = String(shift);
+  const fade = (pose: AnimationFrame['box'] | undefined, alpha: number, transform = '') => ({
+    ...(pose ?? REST),
+    opacity: (pose?.opacity ?? 1) * alpha,
+    transform: [pose?.transform ?? '', transform].filter(Boolean).join(' '),
+  });
+  const project =
+    faces && replacement?.role === 'to' && movement === 'bold'
+      ? `translate(calc(var(--lt-take-x, 0px) * ${String(1 - faces.plate)}), calc(var(--lt-take-y, 0px) * ${String(1 - faces.plate)})) scale(calc(1 + (var(--lt-take-sx, 1) - 1) * ${String(1 - faces.plate)}), calc(1 + (var(--lt-take-sy, 1) - 1) * ${String(1 - faces.plate)}))`
+      : '';
+  const groundAlpha = faces?.plate ?? 1;
+  const frame = faces
+    ? {
+        ...live.frame,
+        box: REST,
+        panel: fade(live.frame.panel, groundAlpha, [project, offset].filter(Boolean).join(' ')),
+        line: (i: number) =>
+          fade(
+            live.frame.line?.(i) ?? live.frame.panel,
+            groundAlpha,
+            [project, offset].filter(Boolean).join(' '),
+          ),
+        accent: fade(live.frame.accent, faces.ornament),
+        flare: fade(live.frame.flare, faces.ornament),
+        logo: fade(live.frame.logo ?? live.frame.panel, faces.words, offset),
+      }
+    : live.frame;
+  paintFrame(targets, animation, frame, faces !== null);
+  if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
+  for (const word of targets.wordFaces) {
+    word.style.opacity = faces ? String(faces.words) : '';
+    word.style.transform = offset;
   }
-  if (!moving) {
-    paintLowerThirdPose(band.style, REST);
-    for (const { element } of unitElements) paintLowerThirdPose(element.style, REST);
-    if (animation.composition) paintDesign(targets);
-    return;
+  for (const part of [targets.panel, ...targets.lines.map((line) => line.element)]) {
+    if (!part) continue;
+    if (faces) part.style.transformOrigin = '0 0';
+    part.style.zIndex = faces ? '0' : '';
   }
-  paintFrame(targets, animation, animationFrame(animation, phase, t, units));
+  for (const part of [targets.accent, targets.flare]) {
+    if (!part || targets.panel?.contains(part)) continue;
+    if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
+  }
+  if (targets.gpuFace) {
+    targets.gpuFace.style.opacity = faces ? String(faces.ornament) : '';
+    targets.gpuFace.style.transform = offset;
+  }
+  if (targets.liveOrnament) targets.liveOrnament.style.opacity = String(live.ornament?.opacity ?? 0);
+  if (targets.liveOrnament && faces) {
+    targets.liveOrnament.style.opacity = String((live.ornament?.opacity ?? 0) * faces.ornament);
+    targets.liveOrnament.style.transform = offset;
+  } else if (targets.liveOrnament) targets.liveOrnament.style.transform = '';
+  if (targets.liveRay)
+    targets.liveRay.style.transform = `translateX(${String(-100 + 600 * (live.ornament?.progress ?? 0))}%)`;
 }
 
 /** A shape of colour (the band's, or a line's), with the moving background's pieces inside it (and a flare). */
@@ -286,10 +402,7 @@ const LIGHT_BOX: CSSProperties = {
   transform: 'translateY(-50%)',
   pointerEvents: 'none',
 };
-/**
- * A Max emblem (480 x 480: a diya, a lotus) on top of its band's start, a little past it, its square 1.2 times the
- * band's height: clear of the words, and on the screen however near its edge the band starts.
- */
+/** The old picture anchor's geometry, retained as a neutral empty slot; bundled emblem artwork is never drawn. */
 const LIGHT_EMBLEM: CSSProperties = {
   position: 'absolute',
   left: 0,
@@ -338,7 +451,7 @@ function designRule(look: LowerThirdLook, style: StyleDrawing, size: number): Cs
   };
 }
 
-export function LowerThirdView({
+function LowerThirdPicture({
   layer,
   off,
   canvas,
@@ -347,6 +460,10 @@ export function LowerThirdView({
   bandSince,
   bandOff,
   frozenAt,
+  movement: requestedMovement = 'bold',
+  preview = false,
+  reduced = false,
+  replacement,
 }: {
   layer: LowerThirdLayer | null;
   /** The one just hidden, and when (state.lowerThirdOff): its out plays from then. */
@@ -371,14 +488,56 @@ export function LowerThirdView({
   bandOff?: number | undefined;
   /** A template thumbnail paints one frame at this clock time. */
   frozenAt?: number | undefined;
+  /** Existing output Look/Movement; the operator Motion setting is never a producer. */
+  movement?: Movement;
+  /** The existing studio/transition preview surface; never a producer for audience output. */
+  preview?: boolean;
+  /** Explicit output comfort only. The operator's MotionChoice is not a producer for this flag. */
+  reduced?: boolean;
+  replacement?: Replacement | undefined;
 }) {
+  const candidate = layer ?? off?.layer;
+  const candidateAnimation = candidate
+    ? animationById(layer ? candidate.animation : (candidate.outAnimation ?? candidate.animation))
+    : null;
+  const environment = useReviewedEnvironment(candidateAnimation !== null, preview, requestedMovement);
+  const movement = environment.movement;
+  const { tier, drawing } = resolveLowerThirdTier(candidate);
   // Drawn again when the clock jumps (a test holding it, the warm-up, a node's or a phone's clock set) and at the
   // frame its in or out is over (below). Every drawing, whatever asked for it, draws what the engine's time says now.
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => (frozenAt === undefined ? onClockJump(redraw) : undefined), [frozenAt]);
-  const held = frozenAt !== undefined || clockHeld();
-  const now = frozenAt ?? engineNow();
-  const run = runFor(layer, off, place, now);
+  useEffect(
+    () => (frozenAt === undefined && !environment.frozen && !reduced ? onClockJump(redraw) : undefined),
+    [frozenAt, environment.frozen, reduced],
+  );
+  const held = frozenAt !== undefined || clockHeld() || environment.frozen || reduced;
+  const settled =
+    candidate && candidateAnimation
+      ? (layer ? candidate.shownAt : (off?.at ?? candidate.shownAt)) +
+        lowerThirdLiveLength(
+          candidateAnimation,
+          layer ? 'in' : 'out',
+          unitCount(candidate.lines, candidateAnimation),
+          { movement, tier, reduced, drawing },
+        )
+      : 0;
+  const now = environment.frozen ? settled : (frozenAt ?? engineNow());
+  const replacementOptions = {
+    movement,
+    tier: replacement?.tier ?? tier,
+    reduced: reduced || environment.frozen,
+    drawing,
+  };
+  const replacing =
+    replacement !== undefined &&
+    now - replacement.at < lowerThirdTakeoverLength(replacementOptions) &&
+    !replacementOptions.reduced;
+  const run: Run =
+    replacement && layer && showsOn(layer.where, place)
+      ? replacement.role === 'from' && !replacing
+        ? { layer: null, phase: 'gone', start: replacement.at }
+        : { layer, phase: 'still', start: layer.shownAt }
+      : runFor(layer, off, place, now, { movement, tier, reduced, drawing });
   // The words and look follow the layer (one changed while up keeps its time).
   const shown = run.layer;
   const { phase, start } = run;
@@ -386,14 +545,27 @@ export function LowerThirdView({
   const animation = shown && phase === 'out' ? outAnimationOf(shown) : animationById(shown?.animation ?? '');
   const { pieces, units } = cut(shownLines(shown?.lines ?? []), animation);
   const composing = animation.composition !== undefined;
-  const designed =
+  const reviewed = animation.reviewed ?? (shown ? animationById(shown.animation).reviewed : undefined);
+  const reviewedRest = reviewed?.pose(1);
+  const nativeDesigned =
     composing ||
     (phase === 'out' && shown !== null && animationById(shown.animation).composition !== undefined);
+  const designed = nativeDesigned || replacing;
   const bandRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const targetsRef = useRef<PaintTargets | null>(null);
-  const length = phase === 'in' || phase === 'out' ? animationLength(animation, phase, units) : 0;
-  const motion: LowerThirdMotion = shown?.look.motion ?? 'none';
+  const ornamentCanvas = useRef<HTMLCanvasElement>(null);
+  const ornamentBinding = useRef<{
+    host: ReviewedOrnamentHost;
+    canvas: HTMLCanvasElement;
+    key: string;
+  } | null>(null);
+  const [canvasGeneration, renewCanvas] = useReducer((n: number) => n + 1, 0);
+  const length =
+    phase === 'in' || phase === 'out'
+      ? lowerThirdLiveLength(animation, phase, units, { movement, tier, reduced, drawing })
+      : 0;
+  const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
   const own = shown ? (canvas.height * shown.look.bottom) / 100 : 0;
@@ -401,7 +573,72 @@ export function LowerThirdView({
   // Where it was drawn when the band went: it moves back down from there, from part way up if the band went before it
   // was up (the A wave). Kept from the drawing before: where it was laid out and how it was moving (useBandGlide).
   const glide = useBandGlide({ shown: shown !== null, own, bottom, shownAt, bandSince, bandOff });
-  useLiftGlide(rootRef, glide);
+  useLiftGlide(rootRef, environment.frozen || reduced || replacing ? null : glide);
+  const ornamentActive = !held && phase !== 'gone' && replacement?.role !== 'from';
+  useLayoutEffect(() => {
+    const videos = Array.from(
+      bandRef.current?.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]') ?? [],
+    );
+    return () => {
+      for (const video of videos) if (!video.paused) video.pause();
+    };
+  }, [shown?.id, candidateAnimation?.choreography?.light, ornamentActive, movement]);
+  useLayoutEffect(() => {
+    return () => {
+      ornamentBinding.current?.host.dispose();
+      ornamentBinding.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const target = ornamentCanvas.current;
+    const band = bandRef.current;
+    const size = band ? { width: band.clientWidth, height: band.clientHeight } : null;
+    const stop = () => {
+      if (!ornamentBinding.current) return;
+      ornamentBinding.current.host.dispose();
+      ornamentBinding.current = null;
+      // A disposed WebGL context cannot be reused safely. Renew only the canvas, retaining words and native glide.
+      renewCanvas();
+    };
+    if (
+      !target ||
+      !size ||
+      size.width <= 0 ||
+      size.height <= 0 ||
+      !reviewed?.gl ||
+      !ornamentActive ||
+      movement !== 'bold' ||
+      !environment.visible ||
+      !environment.gpu ||
+      environment.frozen
+    ) {
+      stop();
+      return;
+    }
+    const key = JSON.stringify([shown?.id, shownAt, reviewed.gl, environment.scope]);
+    const previous = ornamentBinding.current;
+    if (previous && (previous.canvas !== target || previous.key !== key)) {
+      stop();
+      return;
+    }
+    if (previous) {
+      previous.host.resize(size);
+      return;
+    }
+    const host = createReviewedOrnamentHost(
+      {
+        canvas: target,
+        scope: environment.scope,
+        active: true,
+        visible: environment.visible,
+        gpu: environment.gpu,
+        reducedPreview: environment.frozen,
+        size,
+      },
+      reviewed.gl,
+    );
+    if (host) ornamentBinding.current = { host, canvas: target, key };
+  });
   // Frame by frame from the engine's clock, while it moves (and, with a moving background, while it is up). At the
   // frame its in or out is over, drawn again at once, still (or gone), before that frame is shown. Started and
   // stopped as each drawing is put on the page, so no frame paints a move it no longer draws.
@@ -410,13 +647,39 @@ export function LowerThirdView({
     if (held) return;
     const moving = phase === 'in' || phase === 'out';
     // Still: frame by frame only for a moving background or a choreography's idle (alpha.28).
-    const idle = phase === 'still' && animation.choreography?.idle !== undefined;
-    if (!moving && !idle && (phase === 'gone' || motion === 'none')) return;
-    const drawing = { phase, animation, units, length, motion, shownAt };
+    const idle =
+      phase === 'still' &&
+      (drawing === 'alpha28' ? animation.choreography?.idle !== undefined : tier !== 'standard');
+    if (!moving && !idle && !replacing && (phase === 'gone' || motion === 'none')) return;
+    const draw: Drawing = {
+      phase,
+      animation,
+      units,
+      length,
+      motion,
+      shownAt,
+      movement,
+      tier,
+      reduced,
+      drawing,
+      replacement: replacing ? replacement : undefined,
+      glide,
+    };
     let frame = 0;
     const tick = () => {
       const at = engineNow();
       const t = at - start;
+      if (
+        replacing &&
+        at - replacement.at >=
+          lowerThirdTakeoverLength({ movement, tier: replacement.tier, reduced, drawing })
+      ) {
+        flushSync(() => {
+          redraw();
+          if (replacement.role === 'to') replacement.onEnd?.();
+        });
+        return;
+      }
       if (moving && t >= length) {
         flushSync(redraw);
         return;
@@ -424,7 +687,7 @@ export function LowerThirdView({
       const targets = targetsRef.current;
       if (!targets) return;
       // Still, with a moving background: only its pieces move (and a choreography's idle, its parts).
-      if (moving || idle) paintBand(targets, drawing, t, at);
+      if (moving || idle || replacing) paintBand(targets, draw, t, at);
       else paintMotion(targets, motion, at - shownAt);
       frame = requestAnimationFrame(tick);
     };
@@ -432,30 +695,79 @@ export function LowerThirdView({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [phase, start, length, animation, units, motion, shownAt, held]);
+  }, [
+    phase,
+    start,
+    length,
+    animation,
+    units,
+    motion,
+    shownAt,
+    held,
+    movement,
+    tier,
+    reduced,
+    drawing,
+    replacing,
+    replacement,
+    glide,
+  ]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
     const root = rootRef.current;
     const band = bandRef.current;
     const targets = root && band ? readPaintTargets(root, band, motion, designed) : null;
+    if (targets) targets.ornament = ornamentBinding.current?.host ?? null;
     targetsRef.current = targets;
     if (!targets) return;
     // A design keeps its layout when it leaves with a different animation.
     if (designed && !composing) paintDesign(targets);
-    paintBand(targets, { phase, animation, units, length, motion, shownAt }, now - start, now, held);
+    paintBand(
+      targets,
+      {
+        phase,
+        animation,
+        units,
+        length,
+        motion,
+        shownAt,
+        movement,
+        tier,
+        reduced,
+        drawing,
+        replacement: replacing ? replacement : undefined,
+        glide,
+      },
+      now - start,
+      now,
+      held,
+    );
   });
   if (!shown || phase === 'gone') return null;
   const look = shown.look;
   const size = (canvas.height * look.size) / 100;
   const justify = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';
   const style = styleDrawing(look, size);
-  const accent = style.accent ?? (designed ? designRule(look, style, size) : null);
+  const accent = style.accent ?? (nativeDesigned ? designRule(look, style, size) : null);
   const motionPiecesCss = motionPieces(motion, look);
   // A choreography's flare, inside its panel (alpha.28): light or colour crossing it, or a frame round it.
   const flareKind = animationById(shown.animation).choreography?.flare;
   // A Max template's light, over the panel (alpha.28): never in a thumbnail, nor where a light may not play.
   const lightOf = animationById(shown.animation).choreography?.light;
-  const light = designed && frozenAt === undefined && lightOf && maxLightAllowed() ? lightOf : null;
+  const lightEligible =
+    !reviewed &&
+    designed &&
+    frozenAt === undefined &&
+    !environment.frozen &&
+    !reduced &&
+    movement === 'bold' &&
+    replacement?.role !== 'from' &&
+    environment.scope !== 'operator';
+  // The owner removed baked symbols from ALL templates. Keep saved words and the user's separate logo. The
+  // neutral old picture anchor has no src, glyph, procedural symbol or graphics context of its own.
+  const neutralPictureSlot = lightEligible && lightOf && MAX_LIGHTS[lightOf].shape === 'emblem';
+  const light =
+    lightEligible && lightOf && MAX_LIGHTS[lightOf].shape === 'strip' && maxLightAllowed() ? lightOf : null;
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
@@ -472,12 +784,24 @@ export function LowerThirdView({
       data-lt-style={style.style}
       data-lt-motion={motion}
       data-lt-font={look.font}
+      data-lt-reviewed={reviewed?.id}
+      data-lt-live-tier={tier}
+      data-lt-replacement-role={replacing ? replacement.role : undefined}
       style={{
+        ...({ '--lt29-pixel': `${String(canvas.height / 1080)}px` } as CSSProperties),
+        ...(reviewed
+          ? ({
+              '--lt29-accent': look.accent ?? DEFAULT_ACCENT,
+            } as CSSProperties)
+          : {}),
         position: 'absolute',
         left: 0,
         right: 0,
         bottom,
-        transform: liftGlideTransform(liftGlideOffset(glide, now)) || undefined,
+        transform:
+          liftGlideTransform(
+            liftGlideOffset(environment.frozen || reduced || replacing ? null : glide, now),
+          ) || undefined,
         display: 'flex',
         justifyContent: justify,
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
@@ -504,7 +828,9 @@ export function LowerThirdView({
           (designed ? (
             <div data-lt-design-panel="" style={{ position: 'absolute', inset: 0 }}>
               <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0}>
-                {flareKind && <div aria-hidden="true" data-lt-flare="" style={flareCss(flareKind, look)} />}
+                {flareKind && !reviewed && (
+                  <div aria-hidden="true" data-lt-flare="" style={flareCss(flareKind, look)} />
+                )}
               </Shape>
             </div>
           ) : (
@@ -515,7 +841,7 @@ export function LowerThirdView({
             aria-hidden="true"
             data-lt-light={light}
             data-lt-light-shape={MAX_LIGHTS[light].shape}
-            style={MAX_LIGHTS[light].shape === 'emblem' ? LIGHT_EMBLEM : LIGHT_BOX}
+            style={LIGHT_BOX}
           >
             {LIGHT_CLIPS.map((clip) => (
               <video
@@ -531,12 +857,84 @@ export function LowerThirdView({
             ))}
           </div>
         )}
-        {accent && <div aria-hidden="true" data-lt-accent="" style={accent} />}
+        {neutralPictureSlot && (
+          <div
+            aria-hidden="true"
+            data-lt-light-shape="emblem"
+            data-lt-neutral-picture-slot=""
+            style={LIGHT_EMBLEM}
+          />
+        )}
+        {tier !== 'standard' && !reduced && !environment.frozen && (
+          <div
+            aria-hidden="true"
+            data-lt-live-ornament=""
+            style={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none' }}
+          >
+            <div
+              data-lt-live-ray=""
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: '25%',
+                background: 'linear-gradient(105deg, transparent, rgba(255,255,255,.4), transparent)',
+              }}
+            />
+          </div>
+        )}
+        {reviewed?.gl && !reduced && !environment.frozen && (
+          <div
+            aria-hidden="true"
+            data-lt-gpu-face=""
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}
+          >
+            <canvas
+              key={canvasGeneration}
+              ref={ornamentCanvas}
+              aria-hidden="true"
+              data-lt-reviewed-canvas=""
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                opacity: 0,
+                pointerEvents: 'none',
+              }}
+            />
+          </div>
+        )}
+        {reviewed ? (
+          <>
+            <div
+              aria-hidden="true"
+              data-lt-accent=""
+              data-lt-reviewed-accent=""
+              data-lt29-kind={reviewedRest?.accent?.kind ?? ''}
+            />
+            <div
+              aria-hidden="true"
+              data-lt-flare=""
+              data-lt-reviewed-flare=""
+              data-lt29-kind={reviewedRest?.flare?.kind ?? ''}
+            />
+          </>
+        ) : (
+          accent && <div aria-hidden="true" data-lt-accent="" style={accent} />
+        )}
         {logo && (
           <div
             aria-hidden="true"
             data-lt-logo=""
-            style={{ position: 'relative', flex: 'none', width: slot, height: slot }}
+            style={{
+              position: 'relative',
+              flex: 'none',
+              width: slot,
+              height: slot,
+              zIndex: replacing ? 3 : undefined,
+            }}
           >
             <LogoPicture media={logo.media} />
           </div>
@@ -598,8 +996,11 @@ export function LowerThirdView({
                       </div>
                     )}
                     <div
+                      data-lt-reviewed-mask={reviewed ? i : undefined}
+                      data-lt-word-face=""
                       style={{
                         position: 'relative',
+                        zIndex: replacing ? 3 : undefined,
                         overflow: 'hidden',
                         // Room past the words, taken back by the margin so nothing moves: their line box is the
                         // Latin font's, and the tops and tails of Gujarati and Hindi vowel signs, and the words
@@ -609,7 +1010,59 @@ export function LowerThirdView({
                         ...(!composing ? { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } : {}),
                       }}
                     >
-                      {words}
+                      {reviewed ? (
+                        <div
+                          data-lt-reviewed-words={i}
+                          style={{
+                            position: 'relative',
+                            display: 'inline-block',
+                            zIndex: 1,
+                            ...(i > 0 && reviewedRest?.role?.bar
+                              ? { color: reviewedRoleInk(look.text, look.accent ?? DEFAULT_ACCENT) }
+                              : {}),
+                          }}
+                        >
+                          {i > 0 && reviewedRest?.role?.bar && (
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                position: 'absolute',
+                                inset: '-0.08em -0.25em',
+                                background: look.accent ?? DEFAULT_ACCENT,
+                                borderRadius: '0.07em',
+                                zIndex: -1,
+                              }}
+                            />
+                          )}
+                          {words}
+                          {i === 0 && (
+                            <span
+                              aria-hidden="true"
+                              data-lt-reviewed-caret=""
+                              style={{
+                                position: 'absolute',
+                                inset: '10% 0',
+                                pointerEvents: 'none',
+                                opacity: 0,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  left: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: '0.075em',
+                                  marginLeft: '0.06em',
+                                  background: look.accent ?? DEFAULT_ACCENT,
+                                }}
+                              />
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        words
+                      )}
                     </div>
                   </>
                 ) : style.fill === 'lines' ? (
@@ -630,6 +1083,113 @@ export function LowerThirdView({
           })}
         </Words>
       </div>
+    </div>
+  );
+}
+
+export type LowerThirdViewProps = Omit<Parameters<typeof LowerThirdPicture>[0], 'replacement'> & {
+  /** Runtime predecessor of the existing Take action; no saved-template or operator-control field. */
+  takeover?: LowerThirdTakeover | null;
+};
+
+/** Two landed pictures share a single replacement clock. Only their paint grounds change geometry. */
+export function LowerThirdView(props: LowerThirdViewProps) {
+  const pair = useRef<HTMLDivElement>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const to = props.layer;
+  const state = props.takeover;
+  const tier = to ? lowerThirdLiveTier(to) : 'standard';
+  const hasInput = to !== null || props.off !== null;
+  const environment = useReviewedEnvironment(hasInput, props.preview ?? false, props.movement ?? 'bold');
+  useEffect(
+    () =>
+      hasInput && props.frozenAt === undefined && !environment.frozen && !props.reduced
+        ? onClockJump(redraw)
+        : undefined,
+    [hasInput, props.frozenAt, environment.frozen, props.reduced],
+  );
+  const eligible =
+    state !== null &&
+    state !== undefined &&
+    to !== null &&
+    state.toId === to.id &&
+    state.from.id !== to.id &&
+    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+    tier !== 'standard' &&
+    !props.reduced &&
+    showsOn(to.where, props.place) &&
+    showsOn(state.from.where, props.place);
+  const active =
+    eligible &&
+    !environment.frozen &&
+    (props.frozenAt ?? engineNow()) - state.at <
+      lowerThirdTakeoverLength({ movement: environment.movement, tier, reduced: props.reduced });
+  useLayoutEffect(() => {
+    const from = pair.current?.querySelector<HTMLElement>('[data-lt-replacement-role="from"] [data-lt-band]');
+    const incoming = pair.current?.querySelector<HTMLElement>(
+      '[data-lt-replacement-role="to"] [data-lt-band]',
+    );
+    if (!from || !incoming || !eligible || incoming.offsetWidth === 0 || incoming.offsetHeight === 0) return;
+    const local = (element: HTMLElement) => {
+      let x = 0,
+        y = 0;
+      for (
+        let part: HTMLElement | null = element;
+        part && part !== pair.current;
+        part = part.offsetParent instanceof HTMLElement ? part.offsetParent : null
+      ) {
+        x += part.offsetLeft;
+        y += part.offsetTop;
+      }
+      return { x, y, width: element.offsetWidth, height: element.offsetHeight };
+    };
+    const root = incoming.closest<HTMLElement>('[data-lt-replacement-role="to"]');
+    if (!root) return;
+    const geometry = lowerThirdTakeoverGeometry(
+      local(from),
+      local(incoming),
+      Number(
+        from.closest<HTMLElement>('[data-lt-replacement-role="from"]')?.dataset['ltReplacementGlide'] ?? 0,
+      ),
+      Number(root.dataset['ltReplacementGlide'] ?? 0),
+    );
+    if (!geometry) return;
+    // Bounds are read once at this React layout commit (word/look/size changes), never by an animation frame.
+    root.style.setProperty('--lt-take-x', `${String(geometry.x)}px`);
+    root.style.setProperty('--lt-take-y', `${String(geometry.y)}px`);
+    root.style.setProperty('--lt-take-sx', String(geometry.scaleX));
+    root.style.setProperty('--lt-take-sy', String(geometry.scaleY));
+  }, [
+    eligible,
+    state,
+    to,
+    props.canvas.width,
+    props.canvas.height,
+    props.lift,
+    props.bandSince,
+    props.bandOff,
+  ]);
+  if (!hasInput) return null;
+  return (
+    <div
+      ref={pair}
+      data-lt-replacement-pair={eligible ? '' : undefined}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+    >
+      {active && (
+        <LowerThirdPicture
+          key={state.from.id}
+          {...props}
+          layer={state.from}
+          off={null}
+          replacement={{ role: 'from', at: state.at, tier }}
+        />
+      )}
+      <LowerThirdPicture
+        key={to?.id ?? props.off?.layer.id}
+        {...props}
+        replacement={eligible ? { role: 'to', at: state.at, tier, onEnd: redraw } : undefined}
+      />
     </div>
   );
 }

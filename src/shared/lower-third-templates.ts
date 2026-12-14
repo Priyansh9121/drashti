@@ -4,6 +4,8 @@ import { DESIGN_MOTIONS, isDesignMotion } from './lower-third-design-motions';
 import { ALPHA28_DESIGNS } from './lower-third-designs-28';
 import { LOWER_THIRD_DESIGNS } from './lower-third-designs';
 import { MORE_LOWER_THIRD_DESIGNS, type MoreDesign } from './lower-third-designs-more';
+import { legacyLowerThirdTier } from './lower-third-legacy-tiers-29';
+import { abstractLegacyName29 } from './lower-third-legacy-names-29';
 import { isOffered, OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdInput, type LowerThirdLook } from './lower-thirds';
@@ -18,12 +20,14 @@ const motionOr = (motion: LowerThirdMotion): LowerThirdMotion =>
 export interface LowerThirdTemplate {
   id: string;
   name: string;
+  /** Compatibility discovery only; aliases are never the visible label or part of the saved input. */
+  searchAliases?: readonly string[];
   /** Left and right name the side it enters from. Up rises from below and down drops from above. */
   direction: 'left' | 'right' | 'up' | 'down' | 'centre';
   kind: 'slide' | 'wipe' | 'reveal' | 'pop' | 'letters';
   feel: 'quick' | 'elegant' | 'bold' | 'calm';
   speed: AnimationSpeed;
-  /** The gallery's tier (alpha.28): every template before alpha.28 is Standard. */
+  /** The gallery's effective tier: still, animated, or GPU-assisted. */
   tier: LowerThirdTier;
   input: LowerThirdInput;
 }
@@ -243,7 +247,7 @@ const MORE_TEMPLATES: readonly LowerThirdTemplate[] = MORE_LOWER_THIRD_DESIGNS.f
   },
 );
 
-export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
+const LEGACY_TEMPLATES: readonly LowerThirdTemplate[] = [
   ...STUDIO_TEMPLATES,
   ...LOWER_THIRD_DESIGNS.map(({ id, name, feel, animation, look }): LowerThirdTemplate => {
     const { direction, kind, speed } = DESIGN_MOTIONS[animation];
@@ -284,7 +288,15 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
   })),
 ];
 
-/** The gallery's templates of one tier (alpha.28), in the gallery's order. */
+/** Keep every saved input intact; the source-audited alpha.29 policy changes gallery metadata only. */
+export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = LEGACY_TEMPLATES.map((template) => ({
+  ...template,
+  name: abstractLegacyName29(template.id) ?? template.name,
+  ...(abstractLegacyName29(template.id) ? { searchAliases: [template.name] } : {}),
+  tier: legacyLowerThirdTier(template.id) ?? template.tier,
+}));
+
+/** The gallery's templates of one effective tier, in the original gallery order. */
 export const templatesOfTier = (tier: LowerThirdTier): LowerThirdTemplate[] =>
   LOWER_THIRD_TEMPLATES.filter((t) => t.tier === tier);
 

@@ -44,8 +44,10 @@ function withLayers(state: EngineState, layers: Partial<Layers>): EngineState {
 }
 
 function clearLayer(state: EngineState, layer: LayerName): EngineState {
-  if (isLayerEmpty(state.layers, layer)) return state;
-  return withLayers(state, { [layer]: layer === 'messages' ? [] : null });
+  const next = isLayerEmpty(state.layers, layer)
+    ? state
+    : withLayers(state, { [layer]: layer === 'messages' ? [] : null });
+  return layer === 'lowerThird' && state.lowerThirdTakeover ? { ...next, lowerThirdTakeover: null } : next;
 }
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] | null {
@@ -270,12 +272,22 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
       const was = state.layers.lowerThird;
       const layer = was?.id === action.layer.id ? { ...action.layer, shownAt: was.shownAt } : action.layer;
       if (sameData(was, layer) && state.lowerThirdOff === null) return state;
-      return { ...withLayers(state, { lowerThird: layer }), lowerThirdOff: null };
+      const lowerThirdTakeover =
+        was?.id === layer.id
+          ? (state.lowerThirdTakeover ?? null)
+          : was
+            ? { from: was, at: layer.shownAt, toId: layer.id }
+            : null;
+      return { ...withLayers(state, { lowerThird: layer }), lowerThirdOff: null, lowerThirdTakeover };
     }
     case 'lowerThird/hide': {
       const was = state.layers.lowerThird;
       if (!was) return state;
-      return { ...withLayers(state, { lowerThird: null }), lowerThirdOff: { layer: was, at: action.at } };
+      return {
+        ...withLayers(state, { lowerThird: null }),
+        lowerThirdOff: { layer: was, at: action.at },
+        lowerThirdTakeover: null,
+      };
     }
     case 'pip/set':
       // A box up (Session 50): nothing is leaving any more.
@@ -313,6 +325,7 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
             // A lower third put back is up again: no out plays (Session 44); a box too (Session 50), and a timer for
             // the audience (Session 55).
             lowerThirdOff: action.layers.lowerThird ? null : state.lowerThirdOff,
+            lowerThirdTakeover: null,
             pipOff: action.layers.pip ? null : state.pipOff,
             ...(action.layers.timer ? { timerOff: null } : {}),
           };

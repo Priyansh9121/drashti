@@ -151,6 +151,7 @@ function templateWords(t: LowerThirdTemplate): readonly string[] {
   const { style, motion, font } = t.input.look;
   return [
     ...searchWords(t.name),
+    ...(t.searchAliases ?? []).flatMap(searchWords),
     ...searchWords(animationById(t.input.animation).name).filter((w) => !DIRECTION_SET.has(w)),
     ...(style ? [style, ...searchWords(STYLE_NAMES[style])] : []),
     ...(motion && motion !== 'none' ? [motion, ...searchWords(MOTION_NAMES[motion])] : []),
