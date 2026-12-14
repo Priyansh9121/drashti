@@ -71,11 +71,19 @@ R5 follows BUILD-SPEC 8.3 and the sanctioned `rules.py`: the seven named groups 
 stage and card. Blank retains canonical shade/AA/neutral-chroma checks. The earlier all-eight pairwise
 interpretation was a checker error and is corrected after an AssertionError red; its numeric floor remains 10.
 
-`catalogue_builder.py` constructs only Console and Daylight. It calls piece 4's actual `coreSurfaceBasis` through
+`catalogue_builder.py` completes assigned A/C and I–L cores; its original catalogue-search CLI remains A/C-only.
+It calls piece 4's actual `coreSurfaceBasis` through
 the in-memory bridge, preserves every supplied approved core token, explicitly fills the missing canonical roles,
 and keeps all flags false. Bounded deterministic candidate construction calls this same checker's R1–R6 and R7
 comparison. Every final draft then receives the entire real structural parse and FULL R1–R8 analysis, including
 every core, near-copy pair and family/base count. Search rejection counts and complete failures are retained.
+
+I–L completion fills literal side-zone roles only where their own manifest declares them, preserves every supplied
+canonical core field, and rejects peer arrangements. An unsupplied bar-line can reuse an existing word colour only
+for an explicitly declared bar divider meeting the unchanged two-sided contrast floor. Main boundaries gain no
+escape. The ten-entry I core probe now passes R1–R7; its catalogue-size/family/base R8 failures remain and prevent
+promotion. J/K/L retain eleven protected strict-main failures reported for an owner/source ruling; the builder never
+repairs those supplied grounds. Full-probe receipts retain all failed checks rather than claiming catalogue readiness.
 
 `schema_bridge.cjs` bundles the existing strict TypeScript parser in memory with the already installed esbuild
 and zod dependencies. It writes no bundle, modifies no application file and installs no library. Structural
