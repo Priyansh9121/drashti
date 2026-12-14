@@ -108,6 +108,57 @@ const CONTACTS = {
     top: ['left', 'middle', 'right'],
     bottom: ['left', 'middle', 'desk'],
   },
+  'cross-desk': {
+    main: [
+      ['middle', 'left'],
+      ['left', 'right'],
+      ['left', 'side'],
+      ['left', 'desk'],
+      ['middle', 'side'],
+      ['right', 'desk'],
+    ],
+    top: ['middle', 'left', 'right'],
+    bottom: ['side', 'left', 'desk'],
+  },
+  'inner-spine': {
+    main: [
+      ['left', 'top'],
+      ['middle', 'top'],
+      ['middle', 'right'],
+      ['right', 'side'],
+      ['right', 'desk'],
+      ['side', 'desk'],
+    ],
+    top: ['left', 'middle', 'right', 'side'],
+    bottom: ['left', 'middle', 'right', 'desk'],
+  },
+  'broadcast-bridge': {
+    main: [
+      ['left', 'right'],
+      ['left', 'middle'],
+      ['left', 'desk'],
+      ['middle', 'right'],
+      ['right', 'side'],
+      ['middle', 'side'],
+      ['middle', 'desk'],
+      ['side', 'desk'],
+    ],
+    top: ['left', 'right'],
+    bottom: ['left', 'desk'],
+  },
+  'paired-bays': {
+    main: [
+      ['middle', 'left'],
+      ['left', 'top'],
+      ['top', 'right'],
+      ['top', 'desk'],
+      ['right', 'side'],
+      ['right', 'desk'],
+      ['side', 'desk'],
+    ],
+    top: ['middle', 'left', 'right', 'side'],
+    bottom: ['middle', 'left', 'desk'],
+  },
 } as const satisfies Record<ExpansionArrangementId, ExpansionTopology>;
 
 /** Only literal top/bottom contacts allow the unchanged two-sided divider; every body/rail pair is strict. */
