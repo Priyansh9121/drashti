@@ -13,6 +13,7 @@ import { cx } from '../ui/cx';
 import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
 import { useSheetMotion } from '../ui/structure-motion';
 import { SPACE_PILL } from './space-pill';
+import { TodayCalendar } from './StatusBar';
 import { PresentationList } from './PresentationList';
 
 /*
@@ -32,7 +33,16 @@ import { PresentationList } from './PresentationList';
  * back, with the keyboard, as it closes. Kept gone while the library's sheet stands aside for a drag from it, so nothing
  * under the pointer moves.
  */
-export function SpaceButtons({ library, flow }: { library: boolean; flow: boolean }) {
+export function SpaceButtons({
+  library,
+  flow,
+  calendar = true,
+}: {
+  library: boolean;
+  flow: boolean;
+  /** Today's date at the row's end: Pro Mode's (Simple Mode's is in its top bar, as its row is there only at times). */
+  calendar?: boolean;
+}) {
   const libraryOpen = useLibraryTab((s) => s.open);
   const flowOpen = useFlowPanel((s) => s.open);
   if (!spaceButtonsShown({ library, flow }, { library: libraryOpen, flow: flowOpen })) return null;
@@ -44,6 +54,14 @@ export function SpaceButtons({ library, flow }: { library: boolean; flow: boolea
     <div className="flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1">
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
+      {/* Today's date and festivals at the row's end (alpha.28.1, the owner's "also remove this line from bottom": in
+          the status bar until then), its room held until a calendar gives the day; in the library's or the Sabha
+          flow's heading while either is open, as this row is not. */}
+      {calendar && (
+        <span className="ml-auto flex">
+          <TodayCalendar />
+        </span>
+      )}
     </div>
   );
 }
@@ -170,6 +188,9 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
           Library
         </h2>
         <KirtanBundleButton />
+        {/* Today's date and festivals (alpha.28.1: in the status bar until then), as at the space buttons' end, which
+            the open library hides. */}
+        <TodayCalendar />
         <IconButton
           icon={X}
           label="Close the library"

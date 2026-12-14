@@ -84,7 +84,7 @@ import { RecoveryBanner } from './RecoveryBanner';
 import { AccessEndsNotice } from '../access/AccessEndsNotice';
 import { StageMessageControl } from './StageControls';
 import { InputOnAudience } from './InputOnAudience';
-import { NoticeArea, StatusBar } from './StatusBar';
+import { AppInfoMark, NoticeArea } from './StatusBar';
 import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
 import { MessagesPanel } from './MessagesSection';
@@ -295,7 +295,11 @@ function ProApp({ info }: { info: AppInfo | null }) {
         give="row"
       />
       <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
-        <SoundLevels />
+        <SoundLevels
+          onOpenSound={() => {
+            setScreensOpen(true);
+          }}
+        />
       </div>
     </div>
   );
@@ -575,7 +579,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
           }
         />
       )}
-      <NoticeArea />
+      <NoticeArea platform={platform} onOpenScreens={openScreens} />
       <LinkDialog />
       {/* A chat message's popup (alpha.24): over the middle column's foot, so above the quick bar and the bar of clears
       together, over none of their buttons; without the columns (the practice show), just above them. */}
@@ -583,7 +587,9 @@ function ProApp({ info }: { info: AppInfo | null }) {
       {/* The quick bar (Session 55, Part 8), just above the bar of clears: hidden when empty. */}
       <QuickBar platform={platform} run={run} />
       <LayerBar platform={platform} run={run} />
-      <StatusBar info={info} onOpenScreens={openScreens} onOpenCalendar={openCalendar} />
+      {/* No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): each of its parts has a home
+          of its own (StatusBar.tsx), so the bar of clears is the window's last line. */}
+      <AppInfoMark info={info} />
 
       <RemoveConfirm undoKey={shortcutText('undo', platform)} />
       <RemovePlaylistConfirm undoKey={shortcutText('undo', platform)} />

@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
   FULL_LEVELS,
+  kindLevel,
   silentWords,
   SOUND_KINDS,
   type SoundKind,
@@ -9,7 +10,9 @@ import {
 import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { cx } from '../ui/cx';
-import { Volume2, VolumeX } from '../ui/icons';
+import { AlertTriangle, Volume2, VolumeX } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
+import { connectSound, useSound } from '../screens/sound-store';
 import { latestSender } from './latest-sender';
 // The sliders' quiet rail and thumb (the LIVE column audit's L6), wherever the levels are drawn.
 import '../operator/layout-live.css';
@@ -43,7 +46,7 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
   if (!result.ok) useNotice.setState({ text: result.message });
 }
 
-export function SoundLevels() {
+export function SoundLevels({ onOpenSound = null }: { onOpenSound?: (() => void) | null }) {
   const levels = useEngine((s) => s.state?.sound?.levels) ?? FULL_LEVELS;
   // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
   // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
@@ -54,19 +57,35 @@ export function SoundLevels() {
       role="group"
       aria-label="Sound levels"
       // Its top and bottom give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
-      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-2 [@media(max-height:699px)]:gap-3 [@media(max-height:699px)]:space-y-0"
+      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-[minmax(0,31fr)_minmax(0,24fr)] [@media(max-height:699px)]:gap-2 [@media(max-height:699px)]:space-y-0"
       data-testid="sound-levels"
       data-live-give="levels-top levels-bottom"
     >
       {SOUND_KINDS.map((kind) => (
-        <LevelLine key={kind} kind={kind} level={levels[kind]} />
+        <LevelLine
+          key={kind}
+          kind={kind}
+          level={levels[kind]}
+          // Where the sound goes, before Audio's name (alpha.28.1: in the status bar until then); Video keeps the same
+          // room, so both sliders start on one line. Below 700 px tall, the rows side by side, Video needs none, and
+          // each half is as its row needs at least (Audio 124 px: Sound, its name, a 24 px slider and its mute, 4 px
+          // apart; Video 96), 31 : 24, 8 px between: both fit beside Simple Mode's Record in the LIVE column at its least
+          // (232 px for the two, operator-fit).
+          lead={
+            kind === 'audio' ? (
+              <SoundStatus onOpen={onOpenSound} />
+            ) : (
+              <span aria-hidden="true" className="h-6 w-6 shrink-0 [@media(max-height:699px)]:hidden" />
+            )
+          }
+        />
       ))}
     </div>
   );
 }
 
 /** One level: its name, its slider and its percent, and its switch. */
-function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
+function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; lead: ReactNode }) {
   const id = useId();
   const said = Math.round(level.level * 100);
   // Where the hand left it, until the engine has said it (a moment after the last move).
@@ -80,7 +99,11 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
   );
   const shown = moving ?? said;
   return (
-    <div className="flex min-w-0 items-center gap-2" data-testid={`sound-level-${kind}`}>
+    <div
+      className="flex min-w-0 items-center gap-2 [@media(max-height:699px)]:gap-1"
+      data-testid={`sound-level-${kind}`}
+    >
+      {lead}
       <span id={`${id}-name`} className="w-10 shrink-0 text-sm font-medium text-fg">
         {NAMES[kind]}
       </span>
@@ -114,7 +137,7 @@ function LevelLine({ kind, level }: { kind: SoundKind; level: SoundLevel }) {
         // shrink to a 24 px target when 200% zoom leaves the LIVE column at its 300 px minimum: both named levels
         // and their mute switches then remain reachable beside Record or the video input. It grows with the row.
         className={cx(
-          'live-level h-6 min-w-16 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
+          'live-level h-6 min-w-8 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
           level.muted ? '[--live-level-fill:var(--color-muted)]' : '[--live-level-fill:var(--color-accent)]',
         )}
         style={{ '--live-level': shown / 100 } as CSSProperties}
@@ -151,7 +174,7 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
       data-show-control=""
       onClick={() => void setMuted(kind, !muted)}
       className={cx(
-        'inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs font-bold select-none [@media(max-height:699px)]:w-7',
+        'inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs font-bold select-none [@media(max-height:699px)]:w-6',
         muted
           ? 'border-danger bg-danger-bg text-danger-fg hover:border-danger-fg active:shadow-[inset_0_0_0_1px_var(--color-danger-fg)]'
           : 'border-success bg-success-bg text-success-fg hover:border-success-fg active:shadow-[inset_0_0_0_1px_var(--color-success-fg)]',
@@ -166,8 +189,9 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
 }
 
 /**
- * What cannot be heard, said in the status bar in red while it is (X33), so the hall is never silent unseen: a kind
- * muted, or left at 0 % (shared/sound.ts silentWords).
+ * What cannot be heard, said in red while it is (X33), so the hall is never silent unseen: a kind muted, or left at 0 %
+ * (shared/sound.ts silentWords). In the status bar until alpha.28.1, a card with the notices since (NoticeArea): its
+ * place is there always, to be read out, and takes no room while it says nothing.
  */
 export function MutedStatus() {
   const levels = useEngine((s) => s.state?.sound?.levels);
@@ -176,14 +200,58 @@ export function MutedStatus() {
     <span
       role="status"
       data-testid="sound-muted-status"
+      data-notice-card=""
       className={cx(
         'shrink-0',
         words !== '' &&
-          'flex items-center gap-1.5 rounded-sm border border-danger bg-danger-bg px-1.5 py-0.5 font-bold text-danger-fg',
+          'pointer-events-auto mt-1 flex items-center gap-1.5 rounded-sm border border-danger bg-danger-bg px-1.5 py-0.5 text-xs font-bold text-danger-fg',
       )}
     >
       {words !== '' && <VolumeX size={13} aria-hidden="true" className="shrink-0" />}
       {words}
     </span>
+  );
+}
+
+/**
+ * Where the sound goes (alpha.28.1, the owner's "also remove this line from bottom": the status bar went): the LIVE
+ * column's Audio row's own button, before its name (SoundLevels.tsx), its icon alone: a speaker, or yellow with a
+ * warning while the chosen output is not connected. Its words and both levels are its name, description and tooltip,
+ * as they were in the bar; in Pro Mode it opens Screens to choose the output.
+ */
+export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
+  const status = useSound((s) => s.status);
+  const audio = useEngine((s) => Math.round(kindLevel(s.state, 'audio') * 100));
+  const video = useEngine((s) => Math.round(kindLevel(s.state, 'video') * 100));
+  const chosen = status?.chosen;
+  const missing = status?.state === 'missing' && chosen != null;
+  const words = missing
+    ? `Sound output "${chosen.label}" not connected`
+    : `Sound: ${status?.chosen?.label ?? 'System default'}`;
+  useEffect(() => {
+    connectSound();
+  }, []);
+  if (!status) return <span aria-hidden="true" className="h-6 w-6 shrink-0" />;
+  const IconShape = missing ? AlertTriangle : Volume2;
+  const levels = `Audio: ${audio}%, Video: ${video}%`;
+  const choose = onOpen ? ' · Choose the sound output in Screens' : '';
+  return (
+    <Tooltip content={`${words} · ${levels}${choose}`} describes={false}>
+      <button
+        type="button"
+        onClick={onOpen ?? undefined}
+        disabled={!onOpen}
+        aria-label={words}
+        aria-description={`${levels}${choose}`}
+        data-bar-answer={missing ? 'warning' : 'quiet'}
+        className={cx(
+          'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm',
+          missing ? 'bg-warning-bg text-warning-fg' : 'text-muted',
+        )}
+        data-testid={missing ? 'sound-warning' : 'sound-status'}
+      >
+        <IconShape size={14} aria-hidden="true" className="shrink-0" />
+      </button>
+    </Tooltip>
   );
 }

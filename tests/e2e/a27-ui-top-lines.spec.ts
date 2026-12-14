@@ -43,7 +43,6 @@ const lines = (win: Page) =>
     );
     const strips = [...(column?.querySelectorAll('[data-strip]') ?? [])].filter(seen);
     const header = document.querySelector('[data-header]');
-    const footer = document.querySelector('footer[aria-label="Status"]');
     const headerParts = header
       ? [
           ...header.querySelectorAll(
@@ -51,16 +50,31 @@ const lines = (win: Page) =>
           ),
         ].filter(seen)
       : [];
-    const footerParts = footer ? [...footer.querySelectorAll('button')].filter(seen) : [];
-    // The calendar's held slot after Help (call B), so its empty room is never a gap between Sound and Help.
-    const slot = footer?.querySelector('.status-calendar-slot')?.getBoundingClientRect();
-    const help = footer?.querySelector('[data-testid="help-toggle"]')?.getBoundingClientRect();
-    const calendarAfterHelp = slot !== undefined && help !== undefined && slot.left >= help.right;
-    // The screens' summary and Sound: their icon and words centred in their held slots (the slot's centre against
-    // the middle of what is drawn in it: the icon and the words' own runs).
-    const slotted = footer
+    // The calendar's held room (call B's, the status bar's until alpha.28.1): last of Pro Mode's left column's space
+    // buttons, after Sabha flow, and in Simple Mode's top bar after the screens' count; 24 px square, on their line,
+    // drawn or not, so its coming moves nothing.
+    const held = '[data-testid="today-calendar"], [data-testid="today-calendar-room"]';
+    const today = column?.querySelector(held) ?? null;
+    const inTopBar = header?.querySelector(held) ?? null;
+    const room = (today ?? inTopBar)?.getBoundingClientRect();
+    const before = (
+      today
+        ? column?.querySelector('[data-testid="sabha-flow-button"]')
+        : header?.querySelector('[data-testid="screens-summary"]')
+    )?.getBoundingClientRect();
+    const calendarHeld =
+      (today === null) !== (inTopBar === null) &&
+      room !== undefined &&
+      before !== undefined &&
+      Math.abs(room.width - 24) <= 0.5 &&
+      Math.abs(room.height - 24) <= 0.5 &&
+      room.left >= before.right &&
+      Math.abs(room.top + room.height / 2 - (before.top + before.height / 2)) <= 0.5;
+    // The screens' count (the top bar's since alpha.28.1) and Sound (LIVE's Audio row's): what each draws centred in its
+    // own 24 px box (its centre against the middle of what is drawn in it: the icon or the digits).
+    const slotted = header
       ? [
-          ...footer.querySelectorAll(
+          ...document.querySelectorAll(
             '[data-testid="screens-summary"], [data-testid="sound-status"], [data-testid="sound-warning"]',
           ),
         ]
@@ -115,13 +129,10 @@ const lines = (win: Page) =>
         border: header ? parseFloat(getComputedStyle(header).borderBottomWidth) : 0,
         parts: headerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
       },
-      calendarAfterHelp,
+      calendarHeld,
+      // The calendar (or its room) at the end of the pills' last line, which it ends since alpha.28.1.
+      today: box(today),
       slotted,
-      footer: {
-        middle: box(footer)?.middle ?? 0,
-        border: footer ? parseFloat(getComputedStyle(footer).borderTopWidth) : 0,
-        parts: footerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
-      },
     };
   });
 
@@ -129,7 +140,7 @@ const lines = (win: Page) =>
 const near = (a: number | null | undefined, b: number | null | undefined) =>
   a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
 
-test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, the top bar’s buttons as tall as each other, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, the status bar’s words too at 2048 wide (ui-top11)', async () => {
+test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar and the strips shares its centre, the top bar’s buttons as tall as each other, the screens’ count and Sound centred in their boxes and the calendar’s room held (the status bar’s until alpha.28.1), in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, and at 2048 wide (ui-top11)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -198,13 +209,19 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
       for (const icon of got.headingIcons)
         if (!near(icon, headingIcon)) faults.push(`the headings' icons at ${String(got.headingIcons)}`);
       // The pills side by side, or one under the other where the column is narrow: each line of them starts where the
-      // rows start, its first pill's icon on the headings' icon line, and ends where the rows end.
+      // rows start, its first pill's icon on the headings' icon line, and ends where the rows end (with the calendar's
+      // 24 px box, on its line, since alpha.28.1: the line's last part then).
       const pillLines = [...new Set(got.pills.map((p) => Math.round(p.middle ?? 0)))].map((middle) =>
         got.pills.filter((p) => Math.round(p.middle ?? 0) === middle),
       );
       for (const line of pillLines) {
         const first = line.reduce((a, b) => ((a.left ?? 0) <= (b.left ?? 0) ? a : b));
-        const last = line.reduce((a, b) => ((a.right ?? 0) >= (b.right ?? 0) ? a : b));
+        const today = got.today;
+        const ends = [
+          ...line,
+          ...(today && Math.round(today.middle) === Math.round(line[0]?.middle ?? NaN) ? [today] : []),
+        ];
+        const last = ends.reduce((a, b) => ((a.right ?? 0) >= (b.right ?? 0) ? a : b));
         if (!near(first.left, left))
           faults.push(`a line of pills starts at ${String(first.left)}, the rows at ${String(left)}`);
         if (!near(first.icon, headingIcon))
@@ -237,24 +254,23 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
           if (!near(b.height, tall))
             faults.push(`top bar: ${b.name} is ${String(b.height)} px tall, not ${String(tall)}`);
       }
-      const footerMiddle = got.footer.middle + got.footer.border / 2;
-      for (const part of got.footer.parts)
-        if (!near(part.middle, footerMiddle))
-          faults.push(
-            `status bar: ${part.name} centred at ${String(part.middle)}, not ${String(footerMiddle)}`,
-          );
-      if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
-      expect(got.slotted.length, `${at}: the screens' summary and Sound`).toBe(2);
+      // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts in their homes.
+      if (!got.calendarHeld)
+        faults.push('the calendar’s room is not held after Sabha flow (Pro) or the screens’ count (Simple)');
+      if (mode === 'pro' && got.today === null)
+        faults.push('Pro Mode: the calendar is not in the left column');
+      expect(got.slotted.length, `${at}: the screens' count and Sound`).toBe(2);
       for (const part of got.slotted)
         if (Math.abs(part.off) > 0.5)
-          faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
+          faults.push(`${part.name} is ${part.off.toFixed(1)} px off its box's centre`);
       expect(faults, at).toEqual([]);
     }
   }
 
-  // Wider than CI's screens allow: the status bar's words come from 1536 px ("No screens set up" in the summary's
-  // 144 px slot, Sound's in its 176: 33 px off its middle in Simple Mode before, as ui-centre11 and ui-live11 saw), so
-  // the page is drawn at half size and CI's 1024 × 645 lays out as 2048 × 1290.
+  // Wider than CI's screens allow (the status bar's words came from 1536 px until alpha.28.1: "No screens set up" in the
+  // summary's 144 px slot, Sound's in its 176, 33 px off its middle in Simple Mode before, as ui-centre11 and ui-live11
+  // saw; the count and Sound are 24 px boxes since), so the page is drawn at half size and CI's 1024 × 645 lays out as
+  // 2048 × 1290.
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await app.evaluate(({ BrowserWindow }) => {
     for (const w of BrowserWindow.getAllWindows())
@@ -266,23 +282,27 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
     await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
     await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
     const got = await settledRead(win, wide, () => lines(win), `${at}: the window settled`);
-    // The summary's words drawn, not for screen readers only.
-    const said = await win.getByTestId('screens-summary').evaluate((el) => {
+    // The summary's count drawn (the top bar's, since alpha.28.1: the status bar drew its words from 1536 px), its words
+    // its name and its tooltip.
+    const summary = win.getByTestId('screens-summary');
+    await expect(summary, `${at}: the summary's words`).toHaveAccessibleName('No screens set up');
+    const said = await summary.evaluate((el) => {
       const runs: string[] = [];
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode())
         if (n.textContent?.trim() && !n.parentElement?.closest('.sr-only')) runs.push(n.textContent.trim());
       return runs.join(' ');
     });
-    expect(said, `${at}: the summary's words`).toBe('No screens set up');
+    expect(said, `${at}: the summary's count`).toBe('0');
     // Each against its own slot only: at half size a 1 px line may be drawn as a whole screen pixel, so the bar's
     // centre is checked at full size above.
     const faults: string[] = [];
-    if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
-    expect(got.slotted.length, `${at}: the screens' summary and Sound`).toBe(2);
+    if (!got.calendarHeld)
+      faults.push('the calendar’s room is not held after Sabha flow (Pro) or the screens’ count (Simple)');
+    expect(got.slotted.length, `${at}: the screens' count and Sound`).toBe(2);
     for (const part of got.slotted)
       if (Math.abs(part.off) > 0.5)
-        faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
+        faults.push(`${part.name} is ${part.off.toFixed(1)} px off its box's centre`);
     expect(faults, at).toEqual([]);
   }
   await app.close();

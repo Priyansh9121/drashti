@@ -17,6 +17,7 @@ import { FlowNowNext } from './FlowNowNext';
 import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
+import { TodayCalendar } from '../operator/StatusBar';
 import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
   canAddItem,
@@ -244,6 +245,9 @@ function OpenFlowSpace() {
           Sabha flow
         </h2>
         {help.button}
+        {/* Today's date and festivals (alpha.28.1: in the status bar until then), as at the space buttons' end, in Pro
+            Mode (Simple Mode's is in its top bar, always in sight). */}
+        {setup && <TodayCalendar />}
         <IconButton
           icon={X}
           label={CLOSE_FLOW_LABEL}

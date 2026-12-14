@@ -1,15 +1,10 @@
-import './status-bar.css';
-import { HelpSwitch } from '../help/HelpSwitch';
-import { useWhatIsThis } from '../help/WhatIsThis';
 import { showReport } from '../help/report-store';
-import { useEffect } from 'react';
-import { kindLevel } from '../../../shared/sound';
-import { useStatusPriority } from './status-priority';
+import { type ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { festivalsLine, samvatLine } from '../../../shared/calendar';
 import { useEngine } from '../engine/engine-store';
-import type { AppInfo } from '../../../shared/app-info';
-import { appInfoParts, describeAppInfo } from '../../../shared/app-info';
+import { openCalendar } from '../calendar/calendar-store';
+import { type AppInfo, describeAppInfo } from '../../../shared/app-info';
 import { cancelImport, dismissFinished, useImports } from '../library/import-store';
 import { showInMedia } from '../library/library-store';
 import { exportMedia } from '../library/export-file';
@@ -19,9 +14,8 @@ import { convertingWords, jobBusy } from '../library/converting';
 import { useMode } from './mode-store';
 import { ImportNoticeLine } from './ImportNoticeLine';
 import { importProgressText } from './import-status-text';
-import { connectSound, useSound } from '../screens/sound-store';
 import { Button } from '../ui/Button';
-import { AlertTriangle, CalendarDays, Info, Volume2, X } from '../ui/icons';
+import { AlertTriangle, CalendarDays, Info, X } from '../ui/icons';
 import { Progress } from '../ui/Progress';
 import { plural } from '../ui/text';
 import { Tooltip } from '../ui/Tooltip';
@@ -30,7 +24,6 @@ import { cx } from '../ui/cx';
 import { useArrival, useLeaving } from '../ui/motion';
 import { useNotice, useTaskProgress } from './actions';
 import { useNoticePlace } from './notice-place';
-import { ScreensSummary } from './StatusLine';
 import { SwitchedOffStatus } from './ScreenSwitches';
 import { connectNodes, openDashboard, useNodes } from '../nodes/nodes-store';
 import { nodeWarnings } from '../../../shared/nodes';
@@ -41,81 +34,16 @@ import { LinkStatus } from '../links/LinkDialog';
 import { showSave, stopSave, useSaves } from '../markers/save-store';
 import { MutedStatus } from '../sound/SoundLevels';
 import { CaptionsWarning } from '../captions/CaptionsWarning';
-import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
 import { focusDisplay } from '../screens/screens-store';
 import { ScreensSaidNotice } from '../screens/ScreensSaid';
-import { GOLD_LINE_BORDER } from '../ui/signature';
 
 /*
- * The status bar along the very bottom: the screens connected, where the
- * sound goes, an import or backup under way, what the screens did by
- * themselves (a display plugged in, Stage on with no Stage screen), and the
- * version (in its place, while the access list does not answer, the line
- * saying so). Notices pop up just above it (NoticeArea).
- *
- * Its own controls hold still (alpha.24, lead 2's statusbar; alpha.25 item 17): what is always there comes first, in
- * its order (the screens' summary and Sound in fixed slots; Help, with its ?'s room held; the calendar), and
- * what comes and goes after it (Audience off and Stage off with Turn on, the warnings, what is muted, the captions'
- * warning), then the passing news, which gives up its room, the screens' line and the version's place. So nothing
- * that is always there moves as anything comes or goes (until then Sound and Help moved some 163 px as Stage off came
- * and went). Each control a 24 px target (WCAG 2.5.8), its focus ring inside its own edge (status-bar.css), so the
- * window's edge, 1.5 px under the controls, cuts none of it.
+ * What the status bar at the window's foot said until alpha.28.1, each in a home of its own (the owner, 14 Dec 2026:
+ * "also remove this line from bottom"): the screens' summary and Help in the top bar, the sound on LIVE's Audio row,
+ * the calendar beside the left column's space buttons and in the Sabha flow's heading, the access line in the top
+ * bar's states, the version in About, and what comes and goes (the screens' news, Audience or Stage off, warnings, an
+ * import, a save, a backup) in cards with the notices (NoticeArea), so the bottom tool strip is the window's last line.
  */
-
-/** Where the sound goes, with the two effective levels when its held slot needs the compact form. */
-export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
-  const status = useSound((s) => s.status);
-  const audio = useEngine((s) => Math.round(kindLevel(s.state, 'audio') * 100));
-  const video = useEngine((s) => Math.round(kindLevel(s.state, 'video') * 100));
-  const chosen = status?.chosen;
-  const missing = status?.state === 'missing' && chosen != null;
-  const words = missing
-    ? `Sound output "${chosen.label}" not connected`
-    : `Sound: ${status?.chosen?.label ?? 'System default'}`;
-  const { slotRef, wordsRef, compact } = useStatusPriority(words, status !== null);
-  useEffect(() => {
-    connectSound();
-  }, []);
-  if (!status) return <span aria-hidden="true" className="status-sound h-6 shrink-0" />;
-  const IconShape = missing ? AlertTriangle : Volume2;
-  const levels = `Audio: ${audio}%, Video: ${video}%`;
-  return (
-    // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3): they repeat its
-    // name and description.
-    <Tooltip
-      content={`${words} · ${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
-      describes={false}
-    >
-      <button
-        ref={slotRef}
-        type="button"
-        onClick={onOpen ?? undefined}
-        disabled={!onOpen}
-        aria-label={words}
-        aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
-        // Centred in its held slot, as the screens' summary is (alpha.27, ui-top11); it answers the pointer and a press
-        // (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
-        data-bar-answer={missing ? 'warning' : 'quiet'}
-        className={cx(
-          'status-sound flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
-          missing ? 'bg-warning-bg text-warning-fg' : 'text-muted',
-        )}
-        data-testid={missing ? 'sound-warning' : 'sound-status'}
-        data-compact={compact}
-      >
-        <IconShape size={13} aria-hidden="true" className="shrink-0" />
-        <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
-          {words}
-        </span>
-        {compact && (
-          <span aria-hidden="true" className="truncate">
-            {audio === video ? `${audio}%` : `${audio}/${video}%`}
-          </span>
-        )}
-      </button>
-    </Tooltip>
-  );
-}
 
 export function describeRun(run: {
   status: string;
@@ -263,45 +191,41 @@ function TaskStatus() {
   );
 }
 
-/** Today's words share a bounded room held from first paint, including when no calendar supplies the date. */
-function TodayStatus({ onOpen }: { onOpen: (() => void) | null }) {
+/**
+ * Today's date and festivals (alpha.28.1: the status bar went): a calendar button at the end of the left column's
+ * space buttons and in the Sabha flow's heading (sabha-flow/), its icon alone, in the warning colour on a festival;
+ * its words are its name and tooltip. In Pro Mode it opens the Calendar; in Simple Mode it only says the day.
+ */
+export function TodayCalendar() {
   const day = useEngine((s) => s.state?.calendar ?? null);
-  const festivals = day ? festivalsLine(day, 'en') : '';
-  const words = day ? `${samvatLine(day, 'en')}${festivals ? ` · ${festivals}` : ''}` : '';
-  // Measure the held room, not the compact button: otherwise its 24 px fallback could never expand again.
-  const { slotRef, wordsRef, compact } = useStatusPriority(words, day !== null);
+  const pro = useMode((s) => s.mode === 'pro');
+  // Its room held before the calendar gives the day, so nothing beside it moves when it comes.
+  if (!day) return <span aria-hidden="true" className="h-6 w-6 shrink-0" data-testid="today-calendar-room" />;
+  const festivals = festivalsLine(day, 'en');
+  const words = `${samvatLine(day, 'en')}${festivals ? ` · ${festivals}` : ''}`;
+  const onOpen = pro
+    ? () => {
+        openCalendar();
+      }
+    : null;
   return (
-    // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), round the held
-    // room (the button lies in it, absolute), shown only while there is a date.
-    <Tooltip
-      content={`${words}${onOpen ? ' · The calendar' : ''}`}
-      describes={false}
-      onlyWhen={() => day !== null}
-    >
-      <span
-        ref={slotRef}
-        className="status-calendar-slot relative h-6 shrink-0"
-        aria-hidden={!day || undefined}
-      >
-        {day && (
-          <button
-            type="button"
-            onClick={onOpen ?? undefined}
-            disabled={!onOpen}
-            aria-label={words}
-            data-testid="today-calendar"
-            data-compact={compact}
-            data-bar-answer="quiet"
-            className="status-calendar absolute top-0 left-0 flex h-6 min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-muted"
-          >
-            <CalendarDays size={13} aria-hidden="true" className="shrink-0" />
-            <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
-              {samvatLine(day, 'en')}
-              {festivals && <strong className="text-warning-fg">{` · ${festivals}`}</strong>}
-            </span>
-          </button>
+    <Tooltip content={`${words}${onOpen ? ' · The calendar' : ''}`} describes={false}>
+      <button
+        type="button"
+        onClick={onOpen ?? undefined}
+        disabled={!onOpen}
+        aria-label={words}
+        data-testid="today-calendar"
+        data-festival={festivals ? 'true' : undefined}
+        data-bar-answer="quiet"
+        className={cx(
+          'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm',
+          festivals ? 'text-warning-fg' : 'text-muted',
         )}
-      </span>
+      >
+        <CalendarDays size={14} aria-hidden="true" className="shrink-0" />
+        <span className="sr-only">{words}</span>
+      </button>
     </Tooltip>
   );
 }
@@ -337,84 +261,84 @@ function NodeWarnings() {
   );
 }
 
-export function StatusBar({
-  info,
+/**
+ * What the status bar said that comes and goes (alpha.28.1, the owner's "also remove this line from bottom"): the
+ * screens' and nodes' news, Audience or Stage off with Turn on, the backup's and the update's warnings, a download,
+ * what is muted, the captions' warning, then an import, a save, a conversion or a long task under way. Each is its own
+ * card over the bottom of the window with the notices (NoticeArea), in the order the bar had them; a card with nothing
+ * to say draws nothing. The screens' summary, Help and the calendar went to the top bar and the left column, the sound
+ * to LIVE's Audio row, the access line to the top bar's states and the version to About.
+ */
+function StatusCards({
+  platform,
   onOpenScreens,
-  onOpenCalendar = null,
+  pro,
 }: {
-  info: AppInfo | null;
-  /** Null in Simple Mode, where the screens cannot be set up. */
+  platform: string;
   onOpenScreens: (() => void) | null;
-  /** The Calendar dialog (Pro Mode). */
-  onOpenCalendar?: (() => void) | null;
+  pro: boolean;
 }) {
-  // What is this? (Sessions 31–36): its ? before the bar's passing news, its words just above it (Pro Mode only); its
-  // room held while Help is off, so nothing after it moves as Help goes on or off (alpha.24, statusbar).
-  const help = useWhatIsThis('statusbar', { keepRoom: true });
-  // Live Captions… opens from the captions' line in Pro Mode only (the dialog is Pro Mode's).
-  const pro = useMode((s) => s.mode === 'pro');
   return (
-    <>
-      <footer
-        // Its top edge a gold hairline (alpha.28, P12 Signature 3: brand.ts), the look's own line where no gold holds.
-        className={cx(
-          'flex h-7 shrink-0 items-center gap-3 border-t bg-ink px-2 text-xs text-muted max-[1280px]:gap-2',
-          GOLD_LINE_BORDER,
-        )}
-        aria-label="Status"
-      >
-        {/* Fixed slots reserve the compact budget before any warning arrives. Their words collapse within the
-            slots, so neither a disconnected output nor a failed screen can move the next control. */}
-        <ScreensSummary onOpen={openDashboard} />
-        <SoundStatus onOpen={onOpenScreens} />
-        {/* Help (alpha.24): the one switch for every ? and the buttons' keys, where the bar's ? was, in both modes; the
-            bar's own ? after it while Help is on (Pro Mode's), from 1280 px wide, its room held while Help is off. */}
-        <HelpSwitch platform={info?.platform ?? 'darwin'} ask={help.button} />
-        {/* The calendar after Help (alpha.27, ui-top11, the lead's call B; before it until then): its slot is held empty
-            until a calendar gives today's date (24 px below 1536 wide, up to 200 px from it), which left a gap between
-            Sound and Help of 77 px at 1280 and 256 at 1920. After Help the held room joins the free space before the
-            passing news, and a date arriving still moves nothing: Help is before it, and its room is the same. */}
-        <TodayStatus onOpen={onOpenCalendar} />
-        {/* What comes and goes, after it, its room taken from the passing news'. Audience or Stage off (Session 50),
-            with Turn on: in both modes. */}
+    <div className="flex w-full flex-col items-end" data-testid="status-cards">
+      <StatusCard>
         <SwitchedOffStatus />
+      </StatusCard>
+      <ScreensSaidNotice
+        onChange={
+          onOpenScreens
+            ? (displayId) => {
+                focusDisplay(displayId);
+                onOpenScreens();
+              }
+            : null
+        }
+      />
+      <StatusCard>
         <NodeWarnings />
+      </StatusCard>
+      <StatusCard>
         <BackupWarning />
+      </StatusCard>
+      <StatusCard>
         <UpdateStatus />
-        <LinkStatus platform={info?.platform ?? 'darwin'} />
-        {/* Audio or Video muted (X33): in red while it is, in both modes. */}
-        <MutedStatus />
-        {/* Captions on but showing nothing, and why (cap-threads): in both modes. */}
+      </StatusCard>
+      <StatusCard>
+        <LinkStatus platform={platform} />
+      </StatusCard>
+      <MutedStatus />
+      <StatusCard>
         <CaptionsWarning canOpen={pro} />
-        {/* Ahead of what comes and goes: an import's long line runs on under the version's words, never under a button. */}
-        <div aria-live="polite" className="flex min-w-0 flex-1 items-center gap-3">
+      </StatusCard>
+      <div aria-live="polite" className="flex w-full flex-col items-end">
+        <StatusCard>
           <LinkConversionStatus />
+        </StatusCard>
+        <StatusCard>
           <ImportStatus />
-          <SaveStatus platform={info?.platform ?? 'darwin'} />
+        </StatusCard>
+        <StatusCard>
+          <SaveStatus platform={platform} />
+        </StatusCard>
+        <StatusCard>
           <TaskStatus />
-        </div>
-        <div className="flex items-center self-stretch">
-          {/* What the screens did by themselves, in one line (alpha.24, lead 2's screensaid; under the top bar before,
-              where it moved the whole window down as it came): before the access line, its room taken from the passing
-              news' only, so nothing moves as it comes or goes; Change… and Set up Stage screen… in Pro Mode. */}
-          <ScreensSaidNotice
-            onChange={
-              onOpenScreens
-                ? (displayId) => {
-                    focusDisplay(displayId);
-                    onOpenScreens();
-                  }
-                : null
-            }
-          />
-          {/* Can't reach the access list (alpha.24, the owner's QA24-ACCESS-STRIP A; a strip under the top bar before):
-              in place of the version and in its room, while the list does not answer. */}
-          <AccessOfflineNotice>
-            <AppInfoWords info={info} />
-          </AccessOfflineNotice>
-        </div>
-      </footer>
-    </>
+        </StatusCard>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One card's ground: the notices' own, so its words read over what is under it, 4 px above it as theirs (no gap in the
+ * stack: the places that are always there to be read out, empty, would take it); nothing drawn when it is empty.
+ */
+function StatusCard({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-notice-card=""
+      className="pointer-events-auto mt-1 flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line/60 bg-panel-3/90 p-0.5 text-xs text-fg empty:hidden"
+    >
+      {children}
+    </div>
   );
 }
 
@@ -450,18 +374,35 @@ function LinkConversionStatus() {
  * no live column (the practice show), it floats in the corner over the window as before, a control the keyboard is on
  * staying in sight through it (WCAG 2.4.11).
  */
-export function NoticeArea() {
+/**
+ * The area's 8 px under its last card in the live column's foot, only while a card shows: with none it takes no height,
+ * so the column's room is as it was when the area drew nothing (LiveColumn.tsx measures the foot).
+ */
+const SPACED = '[&:has([data-notice-card]:not(:empty))]:pb-2';
+
+export function NoticeArea({
+  platform,
+  onOpenScreens,
+}: {
+  platform: string;
+  /** Null in Simple Mode, where the screens cannot be set up. */
+  onOpenScreens: (() => void) | null;
+}) {
   const notice = useNotice((s) => s.text);
   const imports = useImportNotices((s) => s.notices);
   const canFindMissing = useMode((s) => s.mode === 'pro');
   const place = useNoticePlace((s) => s.place);
-  if (!notice && imports.length === 0) return null;
   const shown = imports.slice(0, 4);
   const more = imports.length - shown.length;
   const cards = (
     <>
+      <StatusCards platform={platform} onOpenScreens={onOpenScreens} pro={canFindMissing} />
       {shown.length > 0 && (
-        <div data-testid="import-notice-stack" className="flex w-full flex-col items-end gap-1">
+        <div
+          data-testid="import-notice-stack"
+          data-notice-card=""
+          className="mt-1 flex w-full flex-col items-end gap-1"
+        >
           {more > 0 && (
             <div className="flex items-center gap-2 rounded-md bg-panel-3/75 px-2 py-1 text-xs text-fg">
               <span>{plural(more, 'more import notice')}</span>
@@ -481,7 +422,7 @@ export function NoticeArea() {
   if (place)
     return createPortal(
       <div
-        className="pointer-events-none flex flex-col items-end gap-1 px-3 pt-1 pb-2"
+        className={cx('pointer-events-none flex flex-col items-end px-3', SPACED)}
         data-testid="notice-area"
       >
         {cards}
@@ -492,7 +433,7 @@ export function NoticeArea() {
     // An anchor with no height on the bars' top edge: the notices stand over the bottom of the window.
     <div className="relative z-30 h-0 shrink-0">
       <div
-        className="pointer-events-none absolute right-3 bottom-2 flex w-[min(38rem,calc(100vw-1.5rem))] flex-col items-end gap-1"
+        className="pointer-events-none absolute right-3 bottom-2 flex w-[min(38rem,calc(100vw-1.5rem))] flex-col items-end"
         data-testid="notice-area"
       >
         {cards}
@@ -517,7 +458,8 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
       role="alert"
       data-testid="operator-notice"
       data-motion={arriving}
-      className="pointer-events-none flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-(--text-xs--line-height) text-fg"
+      data-notice-card=""
+      className="pointer-events-none mt-1 flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-(--text-xs--line-height) text-fg"
     >
       <Info size={13} aria-hidden="true" className="mt-px shrink-0 text-accent" />
       <p className="min-w-0 flex-1 break-words">{notice}</p>
@@ -572,20 +514,14 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
 }
 
 /**
- * The version, last in the row (alpha.23, lead 2's QA23-STAGE8-4): "Drashti 1.0.0" shown; Electron's version and the
- * system's after it for screen readers and in its tooltip, the whole line there, so the row fits CI's 1024 × 645.
+ * The version is in About alone since alpha.28.1 (help/AboutDialog.tsx; the owner's "also remove this line from bottom").
+ * Here, never seen nor read out (hidden), is the line the main process told this window, so its self-test
+ * (main/selftest.ts) and the end-to-end tests (operatorReady) still know the window is up and listening.
  */
-function AppInfoWords({ info }: { info: AppInfo | null }) {
-  // As wide as its place (the access line's room, AccessOfflineNotice), its words at the place's end, as before.
-  if (!info) return <span data-testid="app-info" className="flex-1 shrink-0 text-right text-faint" />;
-  const { short, rest } = appInfoParts(info);
+export function AppInfoMark({ info }: { info: AppInfo | null }) {
   return (
-    // Its words are in it already, for screen readers: the tooltip only shows the whole line.
-    <Tooltip content={describeAppInfo(info)} describes={false}>
-      <span data-testid="app-info" className="flex-1 shrink-0 text-right text-faint">
-        {short}
-        <span className="sr-only">{rest}</span>
-      </span>
-    </Tooltip>
+    <span hidden data-testid="app-info">
+      {info ? describeAppInfo(info) : ''}
+    </span>
   );
 }
