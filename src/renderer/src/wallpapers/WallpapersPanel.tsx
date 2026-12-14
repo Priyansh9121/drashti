@@ -98,18 +98,30 @@ export function wallpaperTarget(wallpaper: Wallpaper, chosen: boolean): FileTarg
   };
 }
 
-export function WallpaperTile({
-  wallpaper,
-  chosen,
-  picker = false,
-  onChosen,
-}: {
+interface WallpaperTileProps {
   wallpaper: Wallpaper;
   chosen: boolean;
   picker?: boolean;
   onChosen?: () => void;
-}) {
+}
+
+export function WallpaperTile(props: WallpaperTileProps) {
   const [over, setOver] = useState(false);
+  return <WallpaperTileView {...props} over={over} setOver={setOver} />;
+}
+
+/** The tile's existing commands and drop behavior, independently of its local drag feedback state. */
+export function WallpaperTileView({
+  wallpaper,
+  chosen,
+  picker = false,
+  onChosen,
+  over,
+  setOver,
+}: WallpaperTileProps & {
+  over: boolean;
+  setOver: (over: boolean) => void;
+}) {
   const shown = wallpaper.pictures.find((p) => !p.missing && !p.unplayable);
   const count = wallpaper.pictures.length;
   // Its pictures gone from the library (QA24-WALLBLACK-1): said, never a black square.
@@ -324,7 +336,6 @@ export function WallpapersPanel({
   }, []);
   const wallpapers = view?.wallpapers ?? [];
   const chosenOne = wallpapers.find((w) => w.id === view?.chosenId) ?? null;
-  const noneChosen = chosenOne === null;
   // With the text large, the empty card scrolls with nothing focusable in it: it takes the keyboard while it does.
   const [emptyBox, emptyScrolls] = useScrolls();
   return (
@@ -390,7 +401,7 @@ export function WallpapersPanel({
         )}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
-      {wallpapers.length === 0 && !picker ? (
+      {wallpapers.length === 0 ? (
         <div
           ref={emptyBox}
           role="group"
@@ -415,29 +426,6 @@ export function WallpapersPanel({
           data-wallpaper-grid={picker ? '' : undefined}
           className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
         >
-          {picker && (
-            <li>
-              <button
-                type="button"
-                data-testid="wallpaper-none"
-                data-wallpaper-choice=""
-                aria-label="None (black)"
-                aria-pressed={noneChosen}
-                onClick={() => void chooseWallpaperFromPicker(null, onChosen)}
-              >
-                <span data-wallpaper-picture="" className="wallpaper-none-picture">
-                  None (black)
-                  {noneChosen && (
-                    <span className="wallpaper-picker-badge" aria-hidden="true">
-                      <Check size={11} />
-                      In use
-                    </span>
-                  )}
-                </span>
-                <span data-wallpaper-name="">None</span>
-              </button>
-            </li>
-          )}
           {wallpapers.map((w) => (
             <WallpaperTile
               key={w.id}
@@ -447,21 +435,6 @@ export function WallpapersPanel({
               onChosen={onChosen}
             />
           ))}
-          {picker && wallpapers.length === 0 && (
-            <li className="wallpaper-picker-empty">
-              <div role="group" aria-label="No wallpapers yet">
-                <EmptyState
-                  icon={WallpaperIcon}
-                  title="No wallpapers yet"
-                  compact
-                  data-testid="wallpapers-empty"
-                >
-                  Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
-                  screens.
-                </EmptyState>
-              </div>
-            </li>
-          )}
         </ul>
       )}
       {picker && (

@@ -1,7 +1,6 @@
 .wallpaper-picker {
   --wallpaper-surface: var(--zone-left-surface);
   --wallpaper-selected: var(--zone-left-selected);
-  --wallpaper-edge: var(--zone-left-edge);
   --wallpaper-line: var(--zone-left-line);
   --wallpaper-band: var(--zone-left-band);
   --wallpaper-text: var(--zone-left-text);
@@ -21,7 +20,7 @@
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  outline: 1px solid var(--clear-background-edge);
+  outline: 1px solid var(--wallpaper-edge);
   outline-offset: -1px;
   border-radius: 8px;
   background: var(--wallpaper-surface);
@@ -31,8 +30,7 @@
 
 .wallpaper-picker[data-wallpaper-zone='right'] {
   --wallpaper-surface: var(--zone-right-surface);
-  --wallpaper-selected: var(--zone-right-selected);
-  --wallpaper-edge: var(--zone-right-edge);
+  --wallpaper-selected: var(--zone-right-band);
   --wallpaper-line: var(--zone-right-line);
   --wallpaper-band: var(--zone-right-band);
   --wallpaper-text: var(--zone-right-text);
@@ -61,6 +59,7 @@
 }
 
 .wallpaper-picker [data-testid='wallpaper-picker-count'] {
+  color: var(--wallpaper-muted);
   font-size: 11px;
   font-weight: 400;
 }
@@ -107,15 +106,8 @@
   justify-content: center;
   overflow: hidden;
   padding: 0;
-  border: 1px solid var(--clear-background-edge);
+  border: 1px solid var(--wallpaper-edge);
   border-radius: 5px;
-}
-
-.wallpaper-none-picture {
-  background: black;
-  color: white;
-  font-size: 11px;
-  font-weight: 700;
 }
 
 .wallpaper-picker [data-wallpaper-choice][aria-pressed='true'] [data-wallpaper-picture] {
@@ -159,10 +151,6 @@
   display: flex;
 }
 
-.wallpaper-picker-empty {
-  grid-column: 1 / -1;
-}
-
 .wallpaper-picker-hint {
   display: flex;
   min-height: 28px;
@@ -183,6 +171,12 @@
 .wallpaper-picker-hint > span {
   min-width: 0;
   flex: 1;
+}
+
+@media (forced-colors: none) {
+  .wallpaper-picker [data-wallpaper-choice]:hover {
+    background: var(--wallpaper-selected);
+  }
 }
 
 @container wallpaper-picker (width < 220px) {

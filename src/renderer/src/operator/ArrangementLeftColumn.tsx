@@ -41,7 +41,7 @@ export function ArrangementListColumn({
       style={{ '--flow-min-room': `${minimum}px` } as CSSProperties}
     >
       <LeftColumn
-        head={<SpaceButtons library flow arrangement />}
+        head={<SpaceButtons library flow arrangement calendar={false} />}
         top={
           <div className="arrangement-list-lists" data-queue-open={openId === null ? undefined : ''}>
             <PlaylistPanel platform={platform} />
