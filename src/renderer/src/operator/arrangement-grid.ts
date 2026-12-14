@@ -1,4 +1,5 @@
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import type { PlaylistLayout } from '../playlists/PlaylistLayout';
 
 export type ArrangementToolPlacement = 'topbar' | 'rail' | 'grid';
 export type ArrangementSlidePresentation = 'cards' | 'filmstrip' | 'cues';
@@ -24,6 +25,9 @@ export interface ArrangementGridGeometry {
   readonly slides: ArrangementSlidePresentation;
   readonly side: boolean;
   readonly previewMax: number | null;
+  readonly playlistLayout: PlaylistLayout;
+  readonly playlistPreviewWidth: number;
+  readonly livePresentation: 'column' | 'compact' | 'studio' | 'big';
   readonly listIndex: number;
   readonly liveIndex: number;
   readonly sideIndex: number | null;
@@ -44,6 +48,9 @@ interface ArrangementDefinition {
   readonly liveArea?: 'studio' | 'big';
   readonly preview?: readonly [number, number];
   readonly approvedNarrowBudget?: boolean;
+  readonly playlistLayout?: PlaylistLayout;
+  readonly playlistPreviewWidth?: number;
+  readonly livePresentation?: 'column' | 'compact' | 'studio' | 'big';
 }
 
 const STANDARD_AREAS = ['top top top', 'left middle right', 'wall middle right', 'bar bar bar'];
@@ -51,6 +58,8 @@ const STANDARD_AREAS = ['top top top', 'left middle right', 'wall middle right',
 // Exact approved layouts-2/ARRANGEMENTS-I-P.json geometry; setting IDs/schema stay appearance-owned.
 const IP_DEFINITIONS = {
   'companion-desk': {
+    playlistLayout: 'grid',
+    livePresentation: 'compact',
     name: 'Companion desk',
     letter: 'I',
     words: 'Slides above a compact LIVE preview, with tools beside them.',
@@ -69,6 +78,9 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'reading-desk': {
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
+    livePresentation: 'compact',
     name: 'Reading desk',
     letter: 'J',
     words: 'A broad reading column beside slides and a compact LIVE preview.',
@@ -81,6 +93,8 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'media-workbench': {
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
     name: 'Media workbench',
     letter: 'K',
     words: 'Tools and Sound between the slides and the far-right LIVE preview.',
@@ -93,6 +107,8 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'laptop-deck': {
+    playlistLayout: 'grid',
+    livePresentation: 'compact',
     name: 'Laptop deck',
     letter: 'L',
     words: 'Wide slides above a compact LIVE and tool deck.',
@@ -105,6 +121,9 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'lyrics-desk': {
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
+    livePresentation: 'compact',
     name: 'Lyrics desk',
     letter: 'M',
     words: 'Two columns of word-first slides beside the LIVE preview.',
@@ -117,6 +136,9 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'video-watch': {
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
+    livePresentation: 'big',
     name: 'Video watch',
     letter: 'N',
     words: 'A slide strip above a large LIVE preview, with tools beside it.',
@@ -147,6 +169,8 @@ const IP_DEFINITIONS = {
     approvedNarrowBudget: true,
   },
   'room-to-read': {
+    playlistLayout: 'cards',
+    playlistPreviewWidth: 256,
     name: 'Room to read',
     letter: 'P',
     words: 'Wide lists and one column of large slide cards beside LIVE.',
@@ -199,6 +223,7 @@ const DEFINITIONS = {
     slides: 'cards',
   },
   'slides-first': {
+    livePresentation: 'compact',
     name: 'Slides first',
     letter: 'E',
     words: 'More room for slides, with a compact LIVE preview.',
@@ -225,6 +250,7 @@ const DEFINITIONS = {
     liveArea: 'studio',
   },
   'big-live': {
+    playlistLayout: 'grid',
     name: 'Big LIVE',
     letter: 'G',
     words: 'A large LIVE preview above a strip of slides.',
@@ -288,6 +314,9 @@ export function arrangementGrid(arrangement: ArrangementId, width: number): Arra
     slides: definition.slides,
     side: sideIndex !== null,
     previewMax: definition.preview ? interpolate(definition.preview) : null,
+    playlistLayout: definition.playlistLayout ?? 'list',
+    playlistPreviewWidth: definition.playlistPreviewWidth ?? 208,
+    livePresentation: definition.livePresentation ?? definition.liveArea ?? 'column',
     listIndex,
     liveIndex,
     sideIndex,

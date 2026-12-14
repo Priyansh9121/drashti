@@ -6,6 +6,7 @@ import { endWindow, freshWindow } from '../help/fresh-window';
 import { createToolDockStore } from './tool-dock-store';
 import { PRO_TOOL_IDS } from './tool-dock-state';
 import type { ArrangementLiveToolsProps } from './ArrangementLiveTools';
+import { arrangementChoices } from './arrangement-grid';
 
 afterEach(endWindow);
 
@@ -42,6 +43,11 @@ async function draw(arrangement: ArrangementId, width = 1024) {
 
 const placement = (id: ArrangementId) =>
   id === 'night' || id === 'studio' ? 'rail' : id === 'daylight' ? 'grid' : 'topbar';
+
+// Physical build registrations include I–P; the runtime setting type remains source4-owned until its next API.
+function physicalChoice(id: string) {
+  return arrangementChoices().find((choice) => choice.id === id);
+}
 
 describe('Header and live tools on the actual all-eight grid', () => {
   it.each(ARRANGEMENT_IDS)(
@@ -128,4 +134,30 @@ it('places Daylight’s tool grid above the Live monitor, as the approved C phot
   expect(html.indexOf('data-testid="arrangement-live"')).toBeLessThan(
     html.indexOf('data-testid="tool-drawer-scroll"'),
   );
+});
+
+describe('approved I–P purposes use the same native LIVE and tool composition', () => {
+  for (const [id, tools, live] of [
+    ['companion-desk', 'rail', 'compact'],
+    ['reading-desk', 'grid', 'compact'],
+    ['media-workbench', 'topbar', 'column'],
+    ['laptop-deck', 'topbar', 'compact'],
+    ['lyrics-desk', 'rail', 'compact'],
+    ['video-watch', 'rail', 'big'],
+    ['stage-cues', 'rail', 'column'],
+    ['room-to-read', 'rail', 'column'],
+  ] as const) {
+    it(`${id}: retains one toolbar and original body, with the purpose’s monitor presentation`, async () => {
+      const selected = physicalChoice(id);
+      expect(selected).toBeDefined();
+      if (!selected) throw new Error('The approved physical arrangement is missing.');
+      const html = await draw(selected.id);
+      expect(html).toContain(`data-arrangement-tools="${tools}"`);
+      expect(html).toContain(`data-live-presentation="${live}"`);
+      expect(html.match(/role="toolbar"/gu)).toHaveLength(1);
+      expect(html.match(/data-testid="arrangement-live"/gu)).toHaveLength(1);
+      expect(html.match(/data-testid="sound-desk"/gu)).toHaveLength(1);
+      expect(html.split('Owned slides')).toHaveLength(2);
+    });
+  }
 });

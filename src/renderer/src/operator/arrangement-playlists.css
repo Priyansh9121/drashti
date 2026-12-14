@@ -1,5 +1,5 @@
 /* The existing View choice gates both presentations; cards and the other views retain their own geometry. */
-.arrangement-grid[data-arrangement='big-live']
+:is(.arrangement-grid[data-arrangement='big-live'], .arrangement-grid[data-arrangement='video-watch'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='grid']
   :is([data-testid='slide-list'], [data-testid='slide-rows']) {
@@ -19,7 +19,7 @@
 }
 
 /* Playlist headings, notes, folding and mixed items stay in their existing order above each deck's strip. */
-.arrangement-grid[data-arrangement='big-live']
+:is(.arrangement-grid[data-arrangement='big-live'], .arrangement-grid[data-arrangement='video-watch'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='grid']
   [data-testid='playlist-items'] {
@@ -27,7 +27,7 @@
 }
 
 /* A compact cue retains its picture (including missing/overset marks), words, group, media cues and LIVE/NEXT. */
-.arrangement-grid[data-arrangement='cue-list']
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-testid='slide-thumb'] {
@@ -37,14 +37,14 @@
   padding-block: 2px;
 }
 
-.arrangement-grid[data-arrangement='cue-list']
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-testid='row-number'] {
   width: 24px;
 }
 
-.arrangement-grid[data-arrangement='cue-list']
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-testid='group-color'] {
@@ -52,14 +52,14 @@
   height: 18px;
 }
 
-.arrangement-grid[data-arrangement='cue-list']
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-slide-preview] {
   width: 36px;
 }
 
-.arrangement-grid[data-arrangement='cue-list']
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-slide-preview]
@@ -70,7 +70,7 @@
   gap: 6px;
 }
 
-.arrangement-grid[data-arrangement='cue-list']
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='list']
   [data-slide-preview]
@@ -81,7 +81,7 @@
 }
 
 @media not (forced-colors: active) {
-  .arrangement-grid[data-arrangement='cue-list']
+  :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
     [data-arrangement-slot='middle']
     [data-playlist-layout='list']
     li:nth-child(even)
@@ -89,17 +89,33 @@
     background-color: var(--zone-middle-row-alt);
   }
 
-  .arrangement-grid[data-arrangement='cue-list']
+  :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
     [data-arrangement-slot='middle']
     [data-playlist-layout='list']
     [data-testid='slide-thumb'][aria-current='true'] {
     border-inline-start-color: var(--zone-middle-live-row);
   }
 
-  .arrangement-grid[data-arrangement='cue-list']
+  :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
     [data-arrangement-slot='middle']
     [data-playlist-layout='list']
     [data-testid='slide-thumb'][data-next='true'] {
     border-inline-start-color: var(--zone-middle-next-row);
   }
+}
+
+/* Lyrics desk keeps native words first; saved List/cards still use their original presentation. */
+.arrangement-grid[data-arrangement='lyrics-desk']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  [data-testid='slide-thumb'] {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.arrangement-grid[data-arrangement='lyrics-desk']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  [data-slide-preview] {
+  order: 1;
 }

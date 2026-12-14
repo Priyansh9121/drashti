@@ -113,7 +113,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-arrangement-gutter={gutter('middle')}
         style={{ gridArea: 'middle' }}
       >
-        <PlaylistLayoutDefault layout={arrangement === 'big-live' ? 'grid' : 'list'}>
+        <PlaylistLayoutDefault layout={grid.playlistLayout} previewWidth={grid.playlistPreviewWidth}>
           {slots.middle}
         </PlaylistLayoutDefault>
         <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />

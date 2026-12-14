@@ -56,12 +56,7 @@ export function ArrangementLiveTools({
   const placement = geometry.tools;
   const compact = useCompactTools(placement);
   const controller = dock?.controller ?? toolDockStore;
-  const presentation =
-    geometry.liveArea === 'right'
-      ? arrangement === 'slides-first'
-        ? 'compact'
-        : 'column'
-      : geometry.liveArea;
+  const presentation = geometry.livePresentation;
   return (
     <ToolDock
       {...dock}

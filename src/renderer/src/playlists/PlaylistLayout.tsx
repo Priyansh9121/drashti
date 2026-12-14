@@ -8,10 +8,25 @@ import { readPersisted, usePersistentState, writePersisted } from '../ui/persist
 export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
 export type PlaylistLayout = (typeof PLAYLIST_LAYOUTS)[number];
 const DefaultLayout = createContext<PlaylistLayout>('list');
+const DefaultPreviewWidth = createContext(208);
 
 /** A middle-column default only; a playlist's explicit View choice always takes precedence. */
-export function PlaylistLayoutDefault({ layout, children }: { layout: PlaylistLayout; children: ReactNode }) {
-  return <DefaultLayout value={layout}>{children}</DefaultLayout>;
+export function PlaylistLayoutDefault({
+  layout,
+  previewWidth = 208,
+  children,
+}: {
+  layout: PlaylistLayout;
+  previewWidth?: number;
+  children: ReactNode;
+}) {
+  return (
+    <DefaultLayout value={layout}>
+      <DefaultPreviewWidth value={isPlaylistPreviewWidth(previewWidth) ? previewWidth : 208}>
+        {children}
+      </DefaultPreviewWidth>
+    </DefaultLayout>
+  );
 }
 
 export const isPlaylistLayout = (value: unknown): value is PlaylistLayout =>
@@ -22,6 +37,7 @@ export const isPlaylistPreviewWidth = (value: unknown): value is number =>
 /** Display preferences only: never edits a playlist, its marks or the live engine. */
 export function usePlaylistLayout(key: string) {
   const defaultLayout = useContext(DefaultLayout);
+  const defaultWidth = useContext(DefaultPreviewWidth);
   const storedKey = `playlist.layout.${key}`;
   const [selection, setSelection] = useState(() => ({
     key: storedKey,
@@ -41,7 +57,13 @@ export function usePlaylistLayout(key: string) {
     },
     [storedKey],
   );
-  const [width, setWidth] = usePersistentState('playlist.previewWidth', 208, isPlaylistPreviewWidth);
+  const [storedWidth, setStoredWidth] = usePersistentState<number | null>(
+    'playlist.previewWidth',
+    null,
+    isPlaylistPreviewWidth,
+  );
+  const width = storedWidth ?? defaultWidth;
+  const setWidth = useCallback((next: number) => setStoredWidth(next), [setStoredWidth]);
   const style = { '--playlist-preview-width': `${width}px` } as CSSProperties;
   return { layout: layout ?? defaultLayout, setLayout, width, setWidth, style };
 }
