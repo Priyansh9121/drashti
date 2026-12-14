@@ -123,7 +123,8 @@ export function StudioPreview({
   const [round, setRound] = useState(0);
   const [played, setPlayed] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
-  const environment = useReviewedEnvironment(true, true, 'bold');
+  // A Play preview plays under Reduce motion (the lead, 10 Dec 2026); a hovered tile stays settled.
+  const environment = useReviewedEnvironment(true, true, 'bold', thumbnail === 'play');
   const lines = input.lines.some((l) => l.trim() !== '') ? input.lines : SAMPLE;
   // Asked to play (`play` changed), or round again: up from now. Typing a line or changing a colour changes it in place.
   const pausedOrIdle = paused || thumbnail === 'still' || environment.frozen;
@@ -200,6 +201,7 @@ export function StudioPreview({
       {width > 0 && (
         <LowerThirdView
           preview
+          played={thumbnail === 'play'}
           movement={environment.movement}
           layer={now}
           off={going}

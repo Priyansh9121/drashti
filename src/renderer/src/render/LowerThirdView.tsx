@@ -462,6 +462,7 @@ function LowerThirdPicture({
   frozenAt,
   movement: requestedMovement = 'bold',
   preview = false,
+  played = false,
   reduced = false,
   replacement,
 }: {
@@ -492,6 +493,8 @@ function LowerThirdPicture({
   movement?: Movement;
   /** The existing studio/transition preview surface; never a producer for audience output. */
   preview?: boolean;
+  /** A preview the operator asked to play (a template's Play preview): it plays under Reduce motion. */
+  played?: boolean;
   /** Explicit output comfort only. The operator's MotionChoice is not a producer for this flag. */
   reduced?: boolean;
   replacement?: Replacement | undefined;
@@ -500,7 +503,7 @@ function LowerThirdPicture({
   const candidateAnimation = candidate
     ? animationById(layer ? candidate.animation : (candidate.outAnimation ?? candidate.animation))
     : null;
-  const environment = useReviewedEnvironment(candidateAnimation !== null, preview, requestedMovement);
+  const environment = useReviewedEnvironment(candidateAnimation !== null, preview, requestedMovement, played);
   const movement = environment.movement;
   const { tier, drawing } = resolveLowerThirdTier(candidate);
   // Drawn again when the clock jumps (a test holding it, the warm-up, a node's or a phone's clock set) and at the
@@ -1100,7 +1103,12 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   const state = props.takeover;
   const tier = to ? lowerThirdLiveTier(to) : 'standard';
   const hasInput = to !== null || props.off !== null;
-  const environment = useReviewedEnvironment(hasInput, props.preview ?? false, props.movement ?? 'bold');
+  const environment = useReviewedEnvironment(
+    hasInput,
+    props.preview ?? false,
+    props.movement ?? 'bold',
+    props.played ?? false,
+  );
   useEffect(
     () =>
       hasInput && props.frozenAt === undefined && !environment.frozen && !props.reduced

@@ -53,8 +53,27 @@ function subscribe(changed: () => void): () => void {
   };
 }
 
+/**
+ * Whether a lower third holds its settled frame: never moving while it cannot be seen, nor in an operator's preview
+ * under Motion off or Reduce motion, except one the operator asked to play (a template's Play preview, the lead, 10 Dec
+ * 2026), which plays under Reduce motion. Audience output reads neither.
+ */
+export function reviewedFrozen(
+  enabled: boolean,
+  operatorPreview: boolean,
+  played: boolean,
+  { visible, motion, reduced }: { visible: boolean; motion: string | undefined; reduced: boolean },
+): boolean {
+  return enabled && (!visible || (operatorPreview && (motion === 'off' || (reduced && !played))));
+}
+
 /** Only a preview reads operator comfort. Real output retains its existing Look/Movement. */
-export function useReviewedEnvironment(enabled: boolean, preview: boolean, requested: Movement) {
+export function useReviewedEnvironment(
+  enabled: boolean,
+  preview: boolean,
+  requested: Movement,
+  played = false,
+) {
   const state = useSyncExternalStore(
     enabled ? subscribe : noSubscription,
     enabled ? snapshot : inactive,
@@ -68,7 +87,11 @@ export function useReviewedEnvironment(enabled: boolean, preview: boolean, reque
       ? 'operator'
       : 'output';
   const visible = !enabled || visibility !== 'hidden';
-  const frozen = enabled && (!visible || (operatorPreview && (motion === 'off' || reduced === 'yes')));
+  const frozen = reviewedFrozen(enabled, operatorPreview, played, {
+    visible,
+    motion,
+    reduced: reduced === 'yes',
+  });
   const movement: Movement = operatorPreview && (motion !== 'lively' || chip !== 'yes') ? 'calm' : requested;
   return {
     preview: operatorPreview,
