@@ -30,6 +30,113 @@
   display: none;
 }
 
+/* N116: fit pictures to the real content box ABOVE a permanently reserved native scrollbar. */
+.arrangement-grid[data-arrangement='video-watch']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid'][data-playlist-filmstrip='compact']
+  :is([data-testid='slide-list'], [data-testid='slide-rows']) {
+  grid-auto-columns: var(--compact-card-width, 68px);
+  grid-auto-rows: minmax(0, 1fr);
+  align-items: start;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+  padding-block: 4px;
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='slide-list'], [data-testid='slide-rows'])
+  > li {
+  min-width: 0;
+  height: var(--compact-card-height, 40px);
+  margin: 0;
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-thumb'] {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: var(--compact-card-width, 68px);
+  height: var(--compact-card-height, 40px);
+  min-height: 24px;
+  padding: 0;
+  gap: 0;
+  border-radius: 0;
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] {
+  width: var(--compact-thumbnail-width, 64px);
+  height: var(--compact-thumbnail-height, 36px);
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0;
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  [data-testid='slide-thumb']
+  > [data-testid='group-color'] {
+  display: none;
+}
+
+/* Original group rail, missing/overset pictures, input/sound marks and their tooltips remain in the card. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] + span {
+  position: absolute;
+  inset: auto 4px 4px 4px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='slide-label'], [data-testid='slide-line']) {
+  display: none;
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='thumb-input'], [data-testid='thumb-audio'])
+  > span {
+  display: none;
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='row-number'], [data-next-tag], [data-testid='live-dot']) {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='row-number'] {
+  top: 4px;
+  right: 4px;
+  width: auto;
+  padding-inline: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--zone-middle-text, var(--color-fg));
+  background-color: var(--zone-middle-surface, var(--color-panel));
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] :is([data-next-tag], [data-testid='live-dot']) {
+  right: 4px;
+  bottom: 4px;
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-next-tag] {
+  padding-inline: 4px;
+  line-height: 12px;
+  background-color: var(--color-next-wash);
+}
+
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-thumb'][data-next='true'] {
+  border-style: dashed;
+  border-color: var(--color-next);
+}
+
 .arrangement-grid
   [data-playlist-filmstrip]
   :is([data-testid='slide-thumb'], [data-testid='slide-list'], [data-testid='slide-rows']):focus-visible {

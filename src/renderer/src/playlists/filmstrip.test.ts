@@ -1,6 +1,96 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { KeyboardEvent } from 'react';
-import { filmstripProps, filmstripScrollLeft } from './filmstrip';
+import {
+  compactFilmstripDimensions,
+  filmstripProps,
+  filmstripScrollLeft,
+  observeCompactFilmstrip,
+} from './filmstrip';
+
+describe('N compact cards fit the measured strip below its classic scrollbar', () => {
+  it.each([
+    [69, 112, 63, 116, 67],
+    [57, 80, 45, 84, 49],
+    [88, 144, 81, 148, 85],
+    [40, 64, 36, 68, 40],
+  ])('fits %spx content with an exact whole-pixel16:9 thumbnail', (room, tw, th, cw, ch) => {
+    expect(compactFilmstripDimensions(room)).toEqual({
+      thumbnailWidth: tw,
+      thumbnailHeight: th,
+      cardWidth: cw,
+      cardHeight: ch,
+    });
+  });
+
+  it('never crosses the actual content box, including fractional resize measurements', () => {
+    for (let room = 40; room <= 200; room += 0.25) {
+      const box = compactFilmstripDimensions(room);
+      expect(box, `${room}px must fit`).not.toBeNull();
+      if (!box) throw new Error('Missing compact geometry');
+      expect(Object.values(box).every(Number.isInteger)).toBe(true);
+      expect(box.thumbnailWidth * 9).toBe(box.thumbnailHeight * 16);
+      expect(box.cardWidth - box.thumbnailWidth).toBe(4);
+      expect(box.cardHeight - box.thumbnailHeight).toBe(4);
+      expect(box.cardHeight).toBeLessThanOrEqual(room);
+      expect(room - box.cardHeight).toBeLessThan(9);
+      expect(box.cardWidth).toBeGreaterThanOrEqual(24);
+      expect(box.cardHeight).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it('reports insufficient room instead of silently shrinking state marks below their minimum', () => {
+    for (const room of [39.99, 0, -1, NaN, Infinity]) expect(compactFilmstripDimensions(room)).toBeNull();
+  });
+
+  it('measures only compact N, leaving G and saved non-grid views without a resize owner', () => {
+    expect(filmstripProps('compact').ref).toBe(observeCompactFilmstrip);
+    expect(filmstripProps('labelled').ref).toBeUndefined();
+    expect(filmstripProps(null)).toEqual({});
+  });
+
+  it('uses the actual client box after the scrollbar, updates on resize, and releases only its own styles', () => {
+    const values = new Map<string, string>([['--compact-card-height', 'old-height']]);
+    let height = 77;
+    let resize = () => undefined;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const strip = {
+      get clientHeight() {
+        return height;
+      },
+      style: {
+        getPropertyValue: (name: string) => values.get(name) ?? '',
+        setProperty: (name: string, value: string) => values.set(name, value),
+      },
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: () => ({ paddingTop: '4px', paddingBottom: '4px' }),
+          ResizeObserver: class {
+            constructor(callback: () => undefined) {
+              resize = callback;
+            }
+            observe = observe;
+            disconnect = disconnect;
+          },
+        },
+      },
+    };
+    const release = observeCompactFilmstrip(strip as unknown as HTMLUListElement);
+    expect(observe).toHaveBeenCalledExactlyOnceWith(strip);
+    expect(values.get('--compact-thumbnail-height')).toBe('63px');
+    expect(values.get('--compact-card-height')).toBe('67px');
+    height = 65;
+    resize();
+    expect(values.get('--compact-thumbnail-height')).toBe('45px');
+    expect(values.get('--compact-card-height')).toBe('49px');
+    values.set('--compact-card-width', 'newer-owner');
+    release?.();
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(values.get('--compact-card-height')).toBe('old-height');
+    expect(values.get('--compact-thumbnail-height')).toBe('');
+    expect(values.get('--compact-card-width')).toBe('newer-owner');
+  });
+});
 
 describe('native inner filmstrip scrolling, without show commands or window movement', () => {
   it.each([

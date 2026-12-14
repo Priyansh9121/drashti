@@ -319,6 +319,7 @@ function useRowBody({
         data-next={isNext ? 'true' : undefined}
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
+        title={label}
         aria-label={`${label}${line !== '' ? `: ${line}` : ''}${group.name !== '' ? `, ${group.name}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
         onClick={handlers.onClick}
         onDoubleClick={opens ? handlers.onDoubleClick : undefined}
