@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ui29_validator_v3', HERE / 'validator.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-MANIFEST = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3.json').read_text())
+MANIFEST = json.loads((HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r2.json').read_text())
 
 
 def pool(arrangement='console'):
@@ -41,10 +41,11 @@ class SharedPaletteV3Tests(unittest.TestCase):
 
     def test_public_manifest_is_the_exact_committed_v3_input(self):
         self.assertEqual(subject.load_manifest()['version'], 3)
+        self.assertEqual(subject.load_manifest().get('revision'), 2)
         self.assertEqual(subject.load_manifest(), MANIFEST)
 
     def test_every_arrangement_runs_every_actual_aa_pair_and_all_rules(self):
-        expected = {'console': 131, 'night': 135, 'daylight': 131, 'mirror': 131,
+        expected = {'console': 131, 'night': 137, 'daylight': 131, 'mirror': 131,
                     'slides-first': 131, 'studio': 137, 'big-live': 135, 'cue-list': 135}
         for arrangement, count in expected.items():
             with self.subTest(arrangement=arrangement):
@@ -141,6 +142,15 @@ class SharedPaletteV3Tests(unittest.TestCase):
         self.assertNotIn('catalogue', result)
         self.assertTrue(blockers)
         self.assertFalse(result['analysis']['eligibleForPromotion'])
+
+    def test_r5_named_group_pairs_match_the_sanctioned_reference_and_blank_stays_neutral(self):
+        # BUILD-SPEC8.3 R5 / rules.py: named groups exclude Blank from pairwise distances.
+        report = self.run_rules(pool())
+        distances = [item for item in report['checks'] if item['rule'] == 'R5' and item['metric'] == 'deltaE2000']
+        self.assertEqual(len(distances), 2 * 2 * 21)
+        self.assertFalse(any('--group-blank-' in role for item in distances for role in item['roles']))
+        self.assertEqual(len([item for item in report['checks'] if item['rule'] == 'R5'
+                              and item['id'].endswith('-blank-chroma')]), 2 * 2)
 
 
 if __name__ == '__main__':
