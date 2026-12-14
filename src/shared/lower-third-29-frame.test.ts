@@ -42,4 +42,10 @@ describe('reviewed poses through the existing lower-third frame API', () => {
     heldFrame(a, 9321, 2);
     expect(sample()).toBe(before);
   });
+
+  it('moves native line-style backplates with the reviewed panel instead of leaving them up', () => {
+    const frame = animationFrame(animationById('ribbon-left'), 'in', 250, 2);
+    expect(frame.line?.(0), 'first native line backplate').toEqual(frame.panel);
+    expect(frame.line?.(1), 'second native line backplate').toEqual(frame.panel);
+  });
 });

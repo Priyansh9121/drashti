@@ -101,6 +101,8 @@ export interface ReviewedLowerThird {
   name: string;
   family: string;
   tier: LowerThirdTier;
+  /** The frozen review's original label, retained independently of the final live tier rule. */
+  sourceTier: LowerThirdTier;
   inMs: number;
   outMs: number;
   unit: Exclude<AnimationUnit, 'box'>;
@@ -126,7 +128,8 @@ function lt(
     id,
     name,
     family,
-    tier,
+    tier: tier === 'standard' ? 'pro' : tier,
+    sourceTier: tier,
     inMs,
     outMs: Math.round(inMs * 0.7),
     unit: 'line',
