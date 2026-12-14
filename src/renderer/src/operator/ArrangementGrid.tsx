@@ -221,6 +221,8 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             data-arrangement-divider={divider.column}
             data-zone={divider.zone}
             style={{
+              // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
+              position: 'absolute',
               left: divider.position,
               ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
                 ? {

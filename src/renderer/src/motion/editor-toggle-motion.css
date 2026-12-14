@@ -1,0 +1,4 @@
+/* Existing Inspector state is immediate; D-01 owns only its native knob's temporary transform. */
+:root[data-editor-toggle-motion] [data-testid='inspector'] [data-toggle-track] > span {
+  transition: none !important;
+}

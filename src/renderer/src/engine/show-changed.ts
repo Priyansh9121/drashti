@@ -7,11 +7,29 @@ import { stopInterfaceFade } from '../../../shared/interface-fade';
  */
 
 let at = -Infinity;
+const listeners = new Set<() => void>();
+
+/** Operator decoration observes the existing show-change clock; it never holds or changes a show command. */
+export function onShowChanged(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 /** A change of the show was applied in this window, now. */
 export function noteShowChange(): void {
   stopInterfaceFade();
   at = performance.now();
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
 }
 
 /** How long ago the show last changed in this window, in ms (Infinity before any change). */

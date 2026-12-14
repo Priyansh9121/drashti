@@ -31,6 +31,7 @@ export interface RowHandlers {
 
 export type SlideRowBodyProps = Pick<
   SlideRowProps,
+  | 'compact'
   | 'number'
   | 'label'
   | 'line'
@@ -56,6 +57,7 @@ export type SlideRowBodyProps = Pick<
 /** The body's props, named one by one: never a parent's whole spread. */
 export function rowBodyProps(props: SlideRowProps, handlers: RowHandlers): SlideRowBodyProps {
   return {
+    ...(props.compact ? { compact: true } : {}),
     number: props.number,
     label: props.label,
     line: props.line,

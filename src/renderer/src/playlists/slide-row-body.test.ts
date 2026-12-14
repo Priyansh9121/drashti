@@ -94,6 +94,15 @@ describe("a slide row's body", () => {
     }
   });
 
+  it('forwards the approved compact thumbnail mode without changing native handlers or show state', () => {
+    const body = rowBodyProps({ ...drawn(), compact: true }, handlers);
+    expect(body).toHaveProperty('compact', true);
+    expect(body.handlers).toBe(handlers);
+    expect(body.at).toBe(at);
+    expect(body.live).toBe(false);
+    expect(same(rowBodyProps(drawn(), handlers), rowBodyProps(drawn(), handlers))).toBe(true);
+  });
+
   it('says which handlers it has, as the row had them', () => {
     expect(rowBodyProps(drawn(), handlers)).toMatchObject({
       opens: true,
