@@ -88,6 +88,16 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
     '--arrangement-preview-max': grid.previewMax === null ? 'none' : `${grid.previewMax}px`,
   };
   const toolZone = grid.side ? 'side' : 'right';
+  const desk = (
+    <div
+      className="arrangement-slot"
+      data-arrangement-slot="desk"
+      data-zone="desk"
+      style={grid.soundArea === 'desk' ? { gridArea: 'desk' } : undefined}
+    >
+      {slots.desk}
+    </div>
+  );
   return (
     <div
       className="arrangement-grid"
@@ -161,11 +171,10 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
           <div className="arrangement-slot" data-arrangement-slot="tool" data-zone={toolZone}>
             {slots.tool}
           </div>
-          <div className="arrangement-slot" data-arrangement-slot="desk" data-zone="desk">
-            {slots.desk}
-          </div>
+          {grid.soundArea === 'desk' ? null : desk}
         </div>
       </div>
+      {grid.soundArea === 'desk' ? desk : null}
       <div
         className="arrangement-slot"
         data-arrangement-slot="wallpaper"

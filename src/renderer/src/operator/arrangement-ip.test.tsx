@@ -32,10 +32,14 @@ function choice(id: string) {
 }
 
 describe('owner-approved I–P physical geometry, independent of palette and saved state', () => {
-  it('retains A–H first and adds exactly the eight approved I–P choices', () => {
+  it('retains A–H first and all eight approved I–P choices before the approved Q–T batch', () => {
     expect(arrangementChoices().map((grid) => grid.id)).toEqual([
       ...originals,
       ...entries.map(([, entry]) => entry.id),
+      'cross-desk',
+      'inner-spine',
+      'broadcast-bridge',
+      'paired-bays',
     ]);
   });
 

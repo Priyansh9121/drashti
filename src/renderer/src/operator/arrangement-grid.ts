@@ -1,4 +1,5 @@
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import type { ApprovedArrangementId } from '../../../shared/appearance/arrangement-registration';
 import type { PlaylistLayout } from '../playlists/PlaylistLayout';
 
 export type ArrangementToolPlacement = 'topbar' | 'rail' | 'grid';
@@ -20,7 +21,8 @@ export interface ArrangementGridGeometry {
   readonly firstColumn: number;
   readonly listColumn: number;
   readonly liveArea: 'right' | 'studio' | 'big';
-  readonly wallZone: 'left' | 'right';
+  readonly wallZone: 'left' | 'right' | 'middle' | 'side';
+  readonly soundArea: 'right' | 'side' | 'desk';
   readonly tools: ArrangementToolPlacement;
   readonly slides: ArrangementSlidePresentation;
   readonly side: boolean;
@@ -51,9 +53,99 @@ interface ArrangementDefinition {
   readonly playlistLayout?: PlaylistLayout;
   readonly playlistPreviewWidth?: number;
   readonly livePresentation?: 'column' | 'compact' | 'studio' | 'big';
+  readonly soundArea?: 'right' | 'side' | 'desk';
 }
 
 const STANDARD_AREAS = ['top top top', 'left middle right', 'wall middle right', 'bar bar bar'];
+
+// Exact owner-preapproved layouts-2/ARRANGEMENTS-Q-T.json parent partitions.
+const QT_DEFINITIONS = {
+  'cross-desk': {
+    name: 'Cross desk',
+    letter: 'Q',
+    words: 'A central reading column between slide/tool and LIVE/Sound bays.',
+    columns: [[300, 340], [264, 300], '1fr'],
+    rows: [54, '1fr', 148, 80, 36, 42],
+    areas: [
+      'top top top',
+      'middle left right',
+      'side left right',
+      'side left desk',
+      'wall left desk',
+      'bar bar bar',
+    ],
+    tools: 'topbar',
+    slides: 'cards',
+    soundArea: 'desk',
+    preview: [216, 280],
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
+    approvedNarrowBudget: true,
+  },
+  'inner-spine': {
+    name: 'Inner spine',
+    letter: 'R',
+    words: 'An internal tool rail separates lists from slides, LIVE and tools.',
+    columns: [[224, 258], [58, 58], '1fr', [300, 340], [250, 290]],
+    rows: [54, '1fr', 36, 42],
+    areas: [
+      'top top top top top',
+      'left rail middle right side',
+      'wall rail middle right side',
+      'bar bar bar bar bar',
+    ],
+    tools: 'rail',
+    slides: 'cards',
+    soundArea: 'side',
+    preview: [268, 308],
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
+    approvedNarrowBudget: true,
+  },
+  'broadcast-bridge': {
+    name: 'Broadcast bridge',
+    letter: 'S',
+    words: 'Compact LIVE above a slide/tool workbench and shared Sound foot.',
+    columns: [[224, 258], '1fr', [250, 290]],
+    rows: [54, 264, '1fr', 80, 36, 42],
+    areas: [
+      'top top top',
+      'left right right',
+      'left middle side',
+      'left desk desk',
+      'wall desk desk',
+      'bar bar bar',
+    ],
+    tools: 'topbar',
+    slides: 'cards',
+    soundArea: 'desk',
+    preview: [176, 176],
+    livePresentation: 'compact',
+    playlistLayout: 'grid',
+    playlistPreviewWidth: 160,
+    approvedNarrowBudget: true,
+  },
+  'paired-bays': {
+    name: 'Paired bays',
+    letter: 'T',
+    words: 'Slides and reading beside an internal rail and paired LIVE/tool bays.',
+    columns: [[224, 258], [250, 288], [58, 58], '1fr', [250, 290]],
+    rows: [54, '1fr', 80, 36, 42],
+    areas: [
+      'top top top top top',
+      'middle left rail right side',
+      'middle left rail desk desk',
+      'wall left rail desk desk',
+      'bar bar bar bar bar',
+    ],
+    tools: 'rail',
+    slides: 'cards',
+    soundArea: 'desk',
+    preview: [216, 280],
+    playlistLayout: 'list',
+    approvedNarrowBudget: true,
+  },
+} satisfies Record<string, ArrangementDefinition>;
 
 // Exact approved layouts-2/ARRANGEMENTS-I-P.json geometry; setting IDs/schema stay appearance-owned.
 const IP_DEFINITIONS = {
@@ -271,7 +363,8 @@ const DEFINITIONS = {
     slides: 'cues',
   },
   ...IP_DEFINITIONS,
-} satisfies Record<ArrangementId, ArrangementDefinition>;
+  ...QT_DEFINITIONS,
+} satisfies Record<ApprovedArrangementId, ArrangementDefinition>;
 
 /** Pure geometry only; shared setting ids and all colour/persistence policy belong to appearance. */
 export function arrangementGrid(arrangement: ArrangementId, width: number): ArrangementGridGeometry {
@@ -290,6 +383,11 @@ export function arrangementGrid(arrangement: ArrangementId, width: number): Arra
   const liveIndex = indexOf(definition.liveArea ?? 'right');
   const sideIndex = indexOf('side');
   const railIndex = indexOf('rail');
+  const wallRow = definition.areas.findIndex((row) => row.split(' ').includes('wall'));
+  const wallIndex = definition.areas[wallRow]?.split(' ').indexOf('wall') ?? -1;
+  const wallZone = definition.areas[wallRow - 1]?.split(' ')[wallIndex];
+  if (wallZone !== 'left' && wallZone !== 'right' && wallZone !== 'middle' && wallZone !== 'side')
+    throw new Error('Wallpaper needs its actual adjoining region ground.');
   if (listIndex === null || liveIndex === null) throw new Error('An arrangement needs list and LIVE areas.');
   const firstColumn = columns[0];
   const listColumn = columns[listIndex];
@@ -309,7 +407,8 @@ export function arrangementGrid(arrangement: ArrangementId, width: number): Arra
     firstColumn,
     listColumn,
     liveArea: definition.liveArea ?? 'right',
-    wallZone: liveIndex === 0 ? 'right' : 'left',
+    wallZone,
+    soundArea: definition.soundArea ?? (sideIndex === null ? 'right' : 'side'),
     tools: definition.tools,
     slides: definition.slides,
     side: sideIndex !== null,

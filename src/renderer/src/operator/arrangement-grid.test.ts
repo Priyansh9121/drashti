@@ -141,7 +141,7 @@ describe('approved eight operator arrangements, separate from type/density', () 
     }
   });
 
-  it('publishes all sixteen choices in approved order, retaining A–H without colour or density choices', () => {
+  it('publishes all twenty choices in approved order, retaining A–H without colour or density choices', () => {
     const choices = arrangementChoices();
     expect(choices.map((choice) => choice.id)).toEqual([
       ...approved.map((fixture) => fixture.id),
@@ -153,6 +153,10 @@ describe('approved eight operator arrangements, separate from type/density', () 
       'video-watch',
       'stage-cues',
       'room-to-read',
+      'cross-desk',
+      'inner-spine',
+      'broadcast-bridge',
+      'paired-bays',
     ]);
     expect(choices.map((choice) => choice.name)).toEqual([
       'Console and paper',
@@ -171,8 +175,12 @@ describe('approved eight operator arrangements, separate from type/density', () 
       'Video watch',
       'Stage cues',
       'Room to read',
+      'Cross desk',
+      'Inner spine',
+      'Broadcast bridge',
+      'Paired bays',
     ]);
-    expect(new Set(choices.map((choice) => choice.letter)).size).toBe(16);
+    expect(new Set(choices.map((choice) => choice.letter)).size).toBe(20);
   });
 
   it('publishes the approved compact and large program maxima independently of palette values', () => {

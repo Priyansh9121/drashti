@@ -1,0 +1,107 @@
+{
+  "Q": {
+    "name": "Cross desk",
+    "ground": "A",
+    "tools": "top bar",
+    "show": "native slide views in the upper-left bay; original open tool below them",
+    "live": "program in the upper-right bay; native Sound occupies its own exact 116px right foot",
+    "photo_set": "N2",
+    "id": "cross-desk",
+    "purpose": "Read the existing shared Library/Sabha space in a full-height central column while preparing slides above an open tool on the left and monitoring program above native Sound on the right. Both outer columns have different vertical cuts; no new space, splitter or output.",
+    "approval": "owner-approved-in-advance-review-may-reject",
+    "geometry": {
+      "cols1024": [300, 264, "1fr"],
+      "cols1280": [340, 300, "1fr"],
+      "rows": [54, "1fr", 148, 80, 36, 42],
+      "areas": [
+        "top top top",
+        "middle left right",
+        "side left right",
+        "side left desk",
+        "wall left desk",
+        "bar bar bar"
+      ],
+      "toolArea": "top",
+      "soundArea": "desk",
+      "previewMaxWidth": [216, 280]
+    }
+  },
+  "R": {
+    "name": "Inner spine",
+    "ground": "B",
+    "tools": "rail",
+    "show": "all original slide views in a dedicated middle bay beyond the internal rail",
+    "live": "full-height confidence program beside a separate open-tool/Sound column",
+    "photo_set": "N1",
+    "id": "inner-spine",
+    "purpose": "Separate four existing work bays with an internal tool spine: whole Library/Sabha column, the original tool rail, slides, program, then the open tool with native Sound. A new fifth column changes navigation structure; no second tool store or duplicated body.",
+    "approval": "owner-approved-in-advance-review-may-reject",
+    "geometry": {
+      "cols1024": [224, 58, "1fr", 300, 250],
+      "cols1280": [258, 58, "1fr", 340, 290],
+      "rows": [54, "1fr", 36, 42],
+      "areas": [
+        "top top top top top",
+        "left rail middle right side",
+        "wall rail middle right side",
+        "bar bar bar bar bar"
+      ],
+      "toolArea": "rail",
+      "soundArea": "side",
+      "previewMaxWidth": [268, 308]
+    }
+  },
+  "S": {
+    "name": "Broadcast bridge",
+    "ground": "C",
+    "tools": "top bar",
+    "show": "native slide views in the lower workbench beside the one open tool",
+    "live": "compact program across the upper work deck; original transports stay underneath its picture; native Sound bridges the two work bays below",
+    "photo_set": "L2",
+    "id": "broadcast-bridge",
+    "purpose": "Prioritise a compact complete confidence program above a slide/tool workbench, with native Sound as a shared horizontal foot under both work bays. Library/Sabha stays a whole first column. The extra cross-column Sound junction makes this a new partition rather than swapping Laptop deck zones.",
+    "approval": "owner-approved-in-advance-review-may-reject",
+    "geometry": {
+      "cols1024": [224, "1fr", 250],
+      "cols1280": [258, "1fr", 290],
+      "rows": [54, 264, "1fr", 80, 36, 42],
+      "areas": [
+        "top top top",
+        "left right right",
+        "left middle side",
+        "left desk desk",
+        "wall desk desk",
+        "bar bar bar"
+      ],
+      "toolArea": "top",
+      "soundArea": "desk",
+      "previewMaxWidth": [176, 176]
+    }
+  },
+  "T": {
+    "name": "Paired bays",
+    "ground": "A",
+    "tools": "rail",
+    "show": "native slide views in the whole first physical column; no new cue mode",
+    "live": "program and the one open tool occupy separate upper-right bays over a common exact 116px native Sound foot",
+    "photo_set": "N2",
+    "id": "paired-bays",
+    "purpose": "Follow slides at the first edge and the whole Library/Sabha column next to them; an internal rail then opens two independent program/tool bays joined by one native Sound foot. The flow column continues to the bottom while Wallpaper remains below the first physical slide column.",
+    "approval": "owner-approved-in-advance-review-may-reject",
+    "geometry": {
+      "cols1024": [224, 250, 58, "1fr", 250],
+      "cols1280": [258, 288, 58, "1fr", 290],
+      "rows": [54, "1fr", 80, 36, 42],
+      "areas": [
+        "top top top top top",
+        "middle left rail right side",
+        "middle left rail desk desk",
+        "wall left rail desk desk",
+        "bar bar bar bar bar"
+      ],
+      "toolArea": "rail",
+      "soundArea": "desk",
+      "previewMaxWidth": [216, 280]
+    }
+  }
+}

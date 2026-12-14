@@ -52,6 +52,12 @@ export function arrangementColumns(
   if (!centralLive && typeof fixedMinimum !== 'number')
     throw new Error('LIVE needs a fixed or fractional column.');
   const minLive = centralLive ? grid.flexMinimum : Number(fixedMinimum);
+  const side = sideIndex === null ? null : grid.columns[sideIndex];
+  const narrowSide = sideIndex === null ? null : narrow.columns[sideIndex];
+  if (centralLive && (typeof side !== 'number' || typeof narrowSide !== 'number'))
+    throw new Error('Central LIVE needs its fixed side column.');
+  // Extra fixed bays (T) keep their current width; only the original side bay gives up room.
+  const centralOtherMinimum = centralLive ? other - Number(side) + Number(narrowSide) : otherMinimum;
   const minimumWidth = Math.max(
     960,
     narrow.listColumn + minLive + otherMinimum + (centralLive ? 0 : grid.flexMinimum),
@@ -62,11 +68,11 @@ export function arrangementColumns(
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
   const liveDefault = centralLive ? room - grid.listColumn - other : Number(grid.columns[liveIndex]);
   const liveMax = centralLive
-    ? room - narrow.listColumn - otherMinimum
+    ? room - narrow.listColumn - centralOtherMinimum
     : Math.min(620, room - narrow.listColumn - other - grid.flexMinimum);
   // As in the existing Columns: preserve LIVE's wanted width first, then give the list the remaining room.
   const live = clamp(finite(sizes.live, liveDefault), minLive, liveMax);
-  const listMax = Math.min(520, room - live - (centralLive ? otherMinimum : other + grid.flexMinimum));
+  const listMax = Math.min(520, room - live - (centralLive ? centralOtherMinimum : other + grid.flexMinimum));
   const list = clamp(finite(sizes.list, grid.listColumn), narrow.listColumn, listMax);
   const columns = [...grid.columns];
   columns[listIndex] = list;
@@ -87,8 +93,17 @@ export function arrangementColumns(
   const rows = grid.areas.map((row) => row.split(' '));
   const divider = (column: ArrangementResizableColumn): ArrangementColumnDivider => {
     const index = column === 'list' ? listIndex : liveIndex;
+    const rightmostLive = centralLive && liveIndex === columns.length - 1;
     const grow: 1 | -1 =
-      column === 'list' ? (index === columns.length - 1 ? -1 : 1) : centralLive || index === 0 ? 1 : -1;
+      column === 'list'
+        ? index === columns.length - 1 || (rightmostLive && index + 1 === liveIndex)
+          ? -1
+          : 1
+        : rightmostLive
+          ? -1
+          : centralLive || index === 0
+            ? 1
+            : -1;
     const boundaryIndex = index + (grow === 1 ? 1 : 0);
     const divided = rows.flatMap((row, at) => {
       const before = row[boundaryIndex - 1];

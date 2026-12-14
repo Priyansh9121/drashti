@@ -25,7 +25,7 @@ vi.mock('../ui/Dialog', async (original) => ({
 }));
 
 describe('Appearance dialog arrangement integration', () => {
-  it('mounts all sixteen approved choices while preserving Main selection, density, Motion and Moving', () => {
+  it('mounts all twenty approved choices while preserving Main selection, density, Motion and Moving', () => {
     state.view = {
       choice: 'follow',
       shown: 'white',
@@ -56,6 +56,10 @@ describe('Appearance dialog arrangement integration', () => {
       'video-watch',
       'stage-cues',
       'room-to-read',
+      'cross-desk',
+      'inner-spine',
+      'broadcast-bridge',
+      'paired-bays',
     ]);
     expect(
       choices.filter((match) => match[0].includes('aria-checked="true"')).map((match) => match[1]),
