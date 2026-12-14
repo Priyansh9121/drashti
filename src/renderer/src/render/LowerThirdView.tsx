@@ -1,3 +1,5 @@
+import { NativeVectorOrnament29 } from './native-vector-ornament-29';
+import { vectorOrnament29 } from '../../../shared/lower-third-vector-ornaments-29';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -157,6 +159,7 @@ interface PaintTargets {
   liveOrnament: HTMLElement | null;
   wordFaces: HTMLElement[];
   gpuFace: HTMLElement | null;
+  vectorPaths: { element: SVGPathElement; index: number }[];
 }
 
 function indexedParts(root: HTMLElement, attribute: string): PaintPart[] {
@@ -188,6 +191,10 @@ function readPaintTargets(
     piecesPerPanel: pieces.filter(({ element }) => element.dataset['ltPanel'] === '0').length,
     reviewed: readReviewedPaintTargets(band),
     ornament: null,
+    vectorPaths: Array.from(band.querySelectorAll<SVGPathElement>('[data-lt-vector-path]'), (element) => ({
+      element,
+      index: Number(element.dataset['ltVectorPath']),
+    })),
     liveRay: band.querySelector('[data-lt-live-ray]'),
     liveOrnament: band.querySelector('[data-lt-live-ornament]'),
     wordFaces: Array.from(band.querySelectorAll('[data-lt-word-face]')),
@@ -236,6 +243,12 @@ function paintFrame(
   if (animation.composition || forceDesign) paintDesign(targets, frame);
   if (targets.reviewed) paintReviewedWords(targets.reviewed, frame);
   targets.ornament?.draw(frame.reviewed?.parts.gl);
+  const kind = animation.reviewed?.lottie;
+  const vector = kind ? vectorOrnament29(kind, frame.reviewed?.parts.lottie ?? 0) : null;
+  for (const { element, index } of targets.vectorPaths) {
+    element.style.strokeDashoffset = String(1 - (vector?.paths[index]?.progress ?? 0));
+    element.style.opacity = String(vector?.paths[index]?.opacity ?? 1);
+  }
   for (const { element, index } of targets.units)
     paintLowerThirdPose(element.style, frame.unit(index, targets.reviewed?.contexts.get(element)));
 }
@@ -884,6 +897,9 @@ function LowerThirdPicture({
               }}
             />
           </div>
+        )}
+        {reviewed?.lottie && movement !== 'calm' && !reduced && !environment.frozen && (
+          <NativeVectorOrnament29 kind={reviewed.lottie} />
         )}
         {reviewed?.gl && !reduced && !environment.frozen && (
           <div
