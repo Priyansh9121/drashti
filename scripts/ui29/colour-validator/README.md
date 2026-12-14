@@ -3,15 +3,21 @@
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
 Current source: piece 4's canonical twenty-ID commit
-`1f6e708b2befffe13fb04ebbc0a20b28db29f480`, including canonical16
+`7defa21526d9328e489aea9f6ec95d16637c0770`, including authorised r8 parent
+`030cd26300d0e7e032c1b6909700b988cfcab0d1`, canonical20
+`1f6e708b2befffe13fb04ebbc0a20b28db29f480`, canonical16
 `84d848b31e907a4232a327022521208336da1b73` and registration
-`2b798749840c6422a59e9182e6e8e7f825cb5a43`; manifest v3 revision 7 / role inventory 5 SHA256
-`fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc`.
-Checker 3.0.8 consumes the literal A–T roles, actual grounds, contacts and canonical core adapter.
-All A–P numeric rules, roles, pairs and core values remain byte-equivalent apart from metadata counters.
-Derived revision 3 is unchanged. I–T use only the exact already-approved core references and derived fixes;
-their stronger new contacts still require full actual checks and can expose a canonical conflict.
+`2b798749840c6422a59e9182e6e8e7f825cb5a43`; manifest v3 revision 9 / role inventory 5 SHA256
+`c509c7414308f6b9dc0e0ac6ca4cce50c1c096cd7c96af34649a98f73f4dcc47`.
+Checker 3.0.9 consumes the literal A–T roles, actual grounds, contacts and canonical core adapter.
+All twenty numeric rules, roles, grounds and contacts remain exact apart from revision counters.
+The canonical adapter now includes the authorised J/K/L and M/O/P same-core ground bindings, two local tints,
+eleven preserved old J/K/L lines, and five necessary new O LIVE-row fields. Derived revision 3, original
+8.8 data, shared palette, historic snapshots, words and default policy remain exact. Q/R/S/T protected conflicts
+remain subject to their own ruling and canonical source; this publication does not extend prior authority.
 No catalogue/mapping/core correction is borrowed or invented by this checker.
+Immutable twenty-ID revision-7 checker 3.0.8 remains at
+`5f2045b338bcdb5b47451ff3eded40d98ccb57cb`; historical r7 receipts retain their original pin.
 Immutable sixteen-ID revision-6 checker 3.0.7 remains at
 `dd6144d5a3d93381ad70fbf4e1388d81de10c107`; its matching source and full r6 receipts remain historical evidence.
 Immutable eight-ID revision-5 checker 3.0.6 remains at
@@ -85,8 +91,8 @@ I–L completion fills literal side-zone roles only where their own manifest dec
 canonical core field, and rejects peer arrangements. An unsupplied bar-line can reuse an existing word colour only
 for an explicitly declared bar divider meeting the unchanged two-sided contrast floor. Main boundaries gain no
 escape. The ten-entry I core probe now passes R1–R7; its catalogue-size/family/base R8 failures remain and prevent
-promotion. J/K/L retain eleven protected strict-main failures reported for an owner/source ruling; the builder never
-repairs those supplied grounds. Full-probe receipts retain all failed checks rather than claiming catalogue readiness.
+promotion. J/K/L now consume the canonical authorised bindings and preserved completed lines; the builder never
+repairs supplied grounds itself. Full promotion still requires every numeric, source and structure gate and both defaults.
 
 `schema_bridge.cjs` bundles the existing strict TypeScript parser in memory with the already installed esbuild
 and zod dependencies. It writes no bundle, modifies no application file and installs no library. Structural
@@ -114,10 +120,12 @@ A/C now each have 100 complete review-data entries with full r5 promotion proof,
 and adding 50 new zone compositions each. Every new composition has a previously unused light-zone / zone-lightness
 order and changes at least two zones by 8 L* from each prior same-arrangement item, in addition to the unchanged
 full R1–R8 checks. These are additional construction guards, never shared-rule waivers. Each catalogue has ten
-genuine families with ten entries each. The latest direct-user approve-all covers the exact current200 served
-review items; the scoped receipt is OWNER-APPROVE-ALL-AC100.json. The full r6 replay passed 552460 checks;
-a fresh r7 replay is required after this checker publication,
-and real-app BASICS still gates activation. Numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
+genuine families with ten entries each. The owner's approve-all covers only A/C sets 1–50 each, which existed
+on the review page at that time. Sets 51–100 each are **included, pending owner review (created after approve-all)**;
+they ship unless rejected on the review page and do not wait for positive approval. The corrected scope and exact
+old/new IDs are in OWNER-APPROVE-ALL-AC100.json. Full r6 and r7 replays each passed 552460 checks;
+real integrated BASICS first and then the full local run still gate activation. Numeric promotion does not set
+the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
 pre/post reports, rejection logs, generator sources and uniqueness tables are in N/reports/ui29/colours/a/.
 I–L have 100 prose-only new composition ideas each in I-L-COMPOSITION-PLAN.md; they carry no values or role aliases.
 
