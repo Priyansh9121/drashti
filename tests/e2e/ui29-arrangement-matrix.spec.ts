@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { selectLiveTool } from './live-tools';
+import { messagesArrived } from './live-tools';
+import { openRegionTool } from './ui29-tool-regions';
 import { makeTestTone } from './test-media';
 import type { PageGlobals } from './helpers';
 import { QA_DENSITIES, matrixCells, type QaCoverage } from './ui29-arrangement-contract';
@@ -13,6 +14,7 @@ import {
   expectArrangedWallpaperToggle,
   expectProGeometry,
   expectSimpleGeometry,
+  expectNativeMenuParity,
   exerciseArrangementBottom,
   exerciseHeader,
   importAndGetIds,
@@ -89,7 +91,8 @@ for (const cell of matrixCells())
         // The desk never moves when the real Messages body opens or scrolls.
         const desk = win.getByTestId('sound-desk');
         const fixed = await boxOf(desk);
-        await selectLiveTool(win, 'messages');
+        if (!(await win.getByTestId('tool-slot-messages').isVisible())) await openRegionTool(win, 'messages');
+        await messagesArrived(win.getByTestId('tool-slot-messages'));
         expect(await boxOf(desk)).toEqual(fixed);
         await qaSlot(win, 'tool').evaluate((root) => {
           for (const node of [root, ...root.querySelectorAll('*')])
@@ -116,7 +119,7 @@ for (const cell of matrixCells())
         await expect
           .poll(async () => (await engineSnapshot(win)).state.layers.audio?.pausedAtMs !== undefined)
           .toBe(true);
-        await desk.getByTestId('sound-desk-effects').click();
+        if (!(await win.getByTestId('tool-slot-audio').isVisible())) await openRegionTool(win, 'audio');
         const audio = win.getByTestId('audio-group');
         await expect(audio.getByTestId('audio-time-options')).toBeVisible();
         await expect(win.locator('[data-testid="time-bar-row"][data-playing="audio"]')).toHaveCount(0);
@@ -183,6 +186,8 @@ for (const cell of matrixCells())
         });
       }
       coverage.push(...(await runParityRecipes(win, app, run, cell.mode)));
+      await setMode(win, cell.mode);
+      coverage.push(await expectNativeMenuParity(app, cell.mode));
       await requireAllParityRows(run, coverage, cell.mode, info);
     } finally {
       await app.close();

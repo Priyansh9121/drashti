@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
+/** Final1a:54px top in every arrangement; non-D513px, D549px;96/192 visible reading floors unchanged. */
 /** QA expectations come from BUILD-SPEC0a/1a/2/5/7 and PARITY-PHOTOS, independent of grid calculations. */
 export const QA_ARRANGEMENTS = [
   { id: 'console', tools: 'topbar', minimumFlowHeight: 513 },
-  { id: 'night', tools: 'rail', minimumFlowHeight: 523 },
-  { id: 'daylight', tools: 'grid', minimumFlowHeight: 523 },
+  { id: 'night', tools: 'rail', minimumFlowHeight: 513 },
+  { id: 'daylight', tools: 'grid', minimumFlowHeight: 513 },
   { id: 'mirror', tools: 'topbar', minimumFlowHeight: 549 },
   { id: 'slides-first', tools: 'topbar', minimumFlowHeight: 513 },
-  { id: 'studio', tools: 'rail', minimumFlowHeight: 523 },
+  { id: 'studio', tools: 'rail', minimumFlowHeight: 513 },
   { id: 'big-live', tools: 'topbar', minimumFlowHeight: 513 },
   { id: 'cue-list', tools: 'topbar', minimumFlowHeight: 513 },
 ] as const;

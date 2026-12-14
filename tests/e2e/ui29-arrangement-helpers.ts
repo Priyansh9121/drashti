@@ -37,6 +37,13 @@ import {
   type QaParityRow,
 } from './ui29-arrangement-contract';
 import baseline from './ui29-parity-baseline.json';
+import {
+  QA_NATIVE_MENUS,
+  nativeMenuFaults,
+  flattenNativeMenu,
+  type QaNativeMenuNode,
+} from './ui29-native-menu-parity';
+import type { MenuItem } from 'electron';
 
 const sha = z.string().regex(/^[0-9a-f]{40}$/u);
 const hash = z.string().regex(/^[0-9a-f]{64}$/u);
@@ -358,11 +365,13 @@ export async function expectProGeometry(win: Page, cell: QaCell) {
   for (const part of [
     desk.getByTestId('sound-desk-play'),
     desk.getByTestId('sound-desk-volume'),
-    desk.getByTestId('sound-desk-fade'),
     desk.getByTestId('sound-desk-stop'),
-    desk.getByTestId('sound-desk-effects'),
   ])
     await expectWhole(part, 'fixed Sound control');
+  for (const id of ['sound-desk-fade', 'sound-desk-meter', 'sound-desk-readout', 'sound-desk-effects'])
+    await expect(desk.getByTestId(id)).toHaveCount(0);
+  await expect(desk.locator('.sound-desk__actions button')).toHaveCount(1);
+  await expect(desk.locator('.sound-desk__actions button')).toHaveText('Stop');
   expect(
     positionFaults(cell.arrangement, cell, {
       bar: await boxOf(bar),
@@ -481,6 +490,32 @@ export async function expectSimpleGeometry(win: Page) {
   expect(await win.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 }
 
+/** Inspect the real native menu after the UI mode settles; no copied Menu constructor or fake callbacks. */
+export async function expectNativeMenuParity(app: ElectronApplication, mode: QaMode): Promise<QaCoverage> {
+  const entries = QA_NATIVE_MENUS.filter((e) => e.platform === undefined || e.platform === process.platform);
+  const tree = await app.evaluate(({ Menu }) => {
+    const walk = (items: MenuItem[]): QaNativeMenuNode[] =>
+      items.map((item) => ({
+        id: item.id,
+        label: item.label,
+        visible: item.visible,
+        enabled: item.enabled,
+        ...(item.submenu ? { children: walk(item.submenu.items) } : {}),
+      }));
+    return walk(Menu.getApplicationMenu()?.items ?? []);
+  });
+  const actual = flattenNativeMenu(tree);
+  expect(
+    nativeMenuFaults(entries, actual, mode),
+    'native menu entry reachability and original Pro/Simple guards',
+  ).toEqual([]);
+  return {
+    journey: 'real native application menu, all seven original Tools entries and mode guards',
+    mode,
+    rows: [...new Set(entries.map((e) => e.row))],
+    assertions: 1,
+  };
+}
 /** Additional per-row recipes are reviewed entry-point/action mappings, executed here, never just accepted as PASS. */
 export async function runParityRecipes(
   win: Page,

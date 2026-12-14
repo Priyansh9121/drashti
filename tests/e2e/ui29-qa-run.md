@@ -1,6 +1,6 @@
 # Alpha.29 parity QA
 
-Run the real integrated app, with its own new Black and White entries for all eight arrangements. The suite registers 64 matrix cases (eight arrangements × Black/White × two sizes × Pro/Simple), checking all three retained Saral/Ek/Rekha densities in each. The 32 flow cases additionally exercise both modes, open/Close/Esc, the existing Library overlay, both remembered states across real restarts, unchanged live engine state, pinned controls and the exact 96px read-list / 192px PDF-frame floors. Pro column minima are the binding per-arrangement values. Simple keeps the alpha.28 layout and eligibility.
+Run the real integrated app, with its own new Black and White entries for all eight arrangements. The suite registers 64 matrix cases (eight arrangements × Black/White × two sizes × Pro/Simple), checking all three retained Saral/Ek/Rekha densities in each. The 32 flow cases additionally exercise both modes, open/Close/Esc, the existing Library overlay, both remembered states across real restarts, unchanged live engine state, pinned controls and the exact 96px read-list / 192px PDF-frame floors. Pro column minima follow the Main final BUILD-SPEC1a ruling of14Dec12:4x:513px in every arrangement except D549px, with the54px header in all8. The earlier523px B/C/F mock figure is superseded. All96/192 visible reading floors and pinned content sizes stay exact. Simple keeps the alpha.28 layout and eligibility.
 
 The components already merged here are checked sources, not an assembled app or a palette substitute. Do not run this against a tip whose App still mounts the legacy layout. No screenshot, video, trace, new picture or profile cleanup is part of this runner. Profiles and logs remain for inspection. The standard launch fixture sweeps older passed profiles, so this QA runner uses the existing access stand-in with a test-local Electron launch and preserves profiles. It checks quit codes/signals. Existing production security and access rules are unchanged.
 
@@ -27,7 +27,7 @@ The task's normal heavy/lane rules still apply. Listing cases uses the same comm
 
 `ui29-parity-baseline.json` is the immutable source/evidence projection of all 3,504 IDs from QA's PARITY-28.md, pinned to d516cc4d0a39c50de81651aee58fbd55379af1d5. It does not label any row as passed. The full central inventory remains authoritative for arrangement destinations. All original feature/mode/role/device restrictions still apply; for example, a Pro-only row in Simple needs a real guard assertion, never a new Pro feature.
 
-The built-in journeys cover binding Header placement/actions, the actual bottom/Wallpaper actions and original audio A/B/media-information path. Each additional recipe contains:
+The built-in journeys cover binding Header placement/actions, 29 original native-menu rows (expanding all seven Tools values and retaining Pro-only guards), the actual bottom/Wallpaper actions and original audio A/B/media-information path. Each additional recipe contains:
 
 ```json
 {

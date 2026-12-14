@@ -3,6 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { ENGLISH, writeFlows } from './sabha-flow-fixtures';
+import { cutOff } from './window-size';
+import { expectArrangedFlowFloor } from './ui29-left';
 import {
   QA_ARRANGEMENTS,
   QA_COLOURS,
@@ -56,11 +58,16 @@ async function floors(win: Page, id: QaArrangement, simple = false) {
     await expectWhole(panel.getByRole('tab', { name, exact: true }), `pinned ${name}`);
   await panel.getByRole('tab', { name: 'Read list', exact: true }).click();
   await expect(panel.getByTestId('flow-row')).toHaveCount(ENGLISH.items.length);
-  const listHeight = (await boxOf(panel.getByRole('tabpanel'))).height;
+  const listRoom = await cutOff(panel.locator('#sabha-flow-panel-list'));
+  expect(listRoom.box.height, 'read-list frame height').toBeGreaterThanOrEqual(96);
+  const listHeight = listRoom.box.height - listRoom.height;
   expect(listHeight, 'original read-list floor').toBeGreaterThanOrEqual(96);
   await panel.getByRole('tab', { name: 'PDF page', exact: true }).click();
   await expect(panel.getByTestId('flow-page').first()).toBeVisible();
-  const pageHeight = (await boxOf(panel.getByRole('tabpanel'))).height;
+  const pageRoom = await cutOff(panel.getByTestId('flow-page-view'));
+  expect(pageRoom.box.height, 'PDF frame height').toBeGreaterThanOrEqual(192);
+  const pageHeight = pageRoom.box.height - pageRoom.height;
+  if (!simple) await expectArrangedFlowFloor(win, 'page');
   expect(pageHeight, 'original PDF-frame floor').toBeGreaterThanOrEqual(192);
   // Per-arrangement mock column minima apply to Pro. Simple keeps the alpha.28 geometry and both reading floors.
   if (!simple)

@@ -154,3 +154,25 @@ describe('fixed placement and flow-floor guards', () => {
     },
   );
 });
+
+describe('Main final 54px-header budget from BUILD-SPEC1a 14Dec12:4x', () => {
+  it('accepts exactly513px in every non-mirrored layout and requires549px only in D', () => {
+    for (const id of [
+      'console',
+      'night',
+      'daylight',
+      'slides-first',
+      'studio',
+      'big-live',
+      'cue-list',
+    ] as const) {
+      expect(flowRoomFaults(id, { column: 513, list: 96, page: 192, pinnedCut: [] })).toEqual([]);
+      expect(flowRoomFaults(id, { column: 512, list: 96, page: 192, pinnedCut: [] })).toContain(
+        'column: below513px',
+      );
+    }
+    expect(flowRoomFaults('mirror', { column: 548, list: 96, page: 192, pinnedCut: [] })).toContain(
+      'column: below549px',
+    );
+  });
+});
