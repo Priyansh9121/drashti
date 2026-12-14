@@ -85,6 +85,9 @@ export default defineConfig(
     // The bundled programs (FFmpeg, yt-dlp, Deno), fetched, never ours to lint.
     'vendor/**',
     'node_modules/**',
+    // The colour core producers' inactive proposals, kept for review only: the adopted code is
+    // src/shared/appearance (linted there), and these copies are in no tsconfig.
+    'scripts/ui29/colour-validator/source-candidates/**',
   ]),
   js.configs.recommended,
   {
