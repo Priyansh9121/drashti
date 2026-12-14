@@ -27,21 +27,27 @@ export function TransitionReworkEffects({
   onFailure: (kind: TransitionReworkKind) => void;
 }) {
   const svg = useRef<SVGSVGElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null);
+    canvas = useRef<HTMLCanvasElement>(null),
+    root = useRef<HTMLDivElement>(null);
   const id = useId();
   const { width, height } = size;
   useLayoutEffect(() => {
+    // The effects host is this layer's parent. Mounted with it in one commit, its ref is not attached yet when this
+    // runs (React runs a child's layout effects first), and this effect would never run again: the transition drew no
+    // decoration and cut no reading holes. Its element is already in the page as this layer's parent.
+    const hostElement =
+      host.current ?? (root.current?.parentElement as HTMLDivElement | null | undefined) ?? null;
     if (
-      !host.current ||
+      !hostElement ||
       !svg.current ||
       !canvas.current ||
       scope === 'operator' ||
       (scope === 'preview' && reducedPreview)
     )
       return;
-    const style = getComputedStyle(host.current);
+    const style = getComputedStyle(hostElement);
     const binding = bindTransitionRework({
-      host: host.current,
+      host: hostElement,
       canvas: canvas.current,
       svg: svg.current,
       kind,
@@ -65,6 +71,7 @@ export function TransitionReworkEffects({
   if (scope === 'operator' || (scope === 'preview' && reducedPreview)) return null;
   return (
     <div
+      ref={root}
       data-transition-rework={kind}
       aria-hidden="true"
       style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none', overflow: 'hidden' }}
