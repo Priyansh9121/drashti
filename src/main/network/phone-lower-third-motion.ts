@@ -3,6 +3,7 @@ import type { EngineState, LowerThirdLayer } from '../../shared/engine/state';
 import { choreographyOf } from '../../shared/lower-third-choreographies';
 import { NEAREST_ALPHA17_MOTION } from '../../shared/lower-third-styles';
 import { reviewedLowerThird } from '../../shared/lower-third-29';
+import { isTemplateAnimation29, isTemplateStyle29 } from '../../shared/lower-third-template-registration-29';
 
 function compatibleLayer(layer: LowerThirdLayer): LowerThirdLayer {
   const original = layer.look.motion;
@@ -10,17 +11,22 @@ function compatibleLayer(layer: LowerThirdLayer): LowerThirdLayer {
   // An alpha.28 choreography: the nearest design move the older page knows (it would play the default slide).
   // An older page has none of the new paint faces. Its existing whole-box Fade retains every word and logo
   // without sending unknown IDs, shader/Lottie work or a guessed spatial version of the new choreography.
+  // An alpha.29 template's own animation and style (lower-third-template-registration-29.ts): the same whole-box Fade,
+  // in the plain box an older page draws for a style it lacks, with the template's words, colours and logo as they are.
+  const newer = (id: string) => reviewedLowerThird(id) !== null || isTemplateAnimation29(id);
   const nearest =
-    choreographyOf(layer.animation)?.nearest ??
-    (reviewedLowerThird(layer.animation) ? 'fade-steady' : undefined);
-  const exit =
-    layer.outAnimation !== undefined && reviewedLowerThird(layer.outAnimation) ? 'fade-steady' : undefined;
-  if (motion === undefined && nearest === undefined && exit === undefined) return layer;
+    choreographyOf(layer.animation)?.nearest ?? (newer(layer.animation) ? 'fade-steady' : undefined);
+  const exit = layer.outAnimation !== undefined && newer(layer.outAnimation) ? 'fade-steady' : undefined;
+  const style = isTemplateStyle29(layer.look.style) ? 'box' : undefined;
+  if (motion === undefined && nearest === undefined && exit === undefined && style === undefined)
+    return layer;
   return {
     ...layer,
     ...(nearest !== undefined && { animation: nearest }),
     ...(exit !== undefined && { outAnimation: exit }),
-    ...(motion !== undefined && { look: { ...layer.look, motion } }),
+    ...((motion !== undefined || style !== undefined) && {
+      look: { ...layer.look, ...(motion !== undefined && { motion }), ...(style !== undefined && { style }) },
+    }),
   };
 }
 

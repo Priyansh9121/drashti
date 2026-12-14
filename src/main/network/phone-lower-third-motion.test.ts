@@ -3,7 +3,9 @@ import type { EngineMessage } from '../../shared/engine/protocol';
 import { type EngineState, initialEngineState, type LowerThirdLayer } from '../../shared/engine/state';
 import { CHOREOGRAPHIES, CHOREOGRAPHY_IDS } from '../../shared/lower-third-choreographies';
 import { isDesignMotion } from '../../shared/lower-third-design-motions';
-import { DEFAULT_LOWER_THIRD_LOOK } from '../../shared/lower-thirds';
+import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../shared/lower-thirds';
+import { TEMPLATE_DESIGNS_29 } from '../../shared/lower-third-template-data-29';
+import { TEMPLATE_REGISTRATIONS_29 } from '../../shared/lower-third-template-registration-29';
 import { engineForAlpha17Phone } from './phone-lower-third-motion';
 
 /*
@@ -55,5 +57,67 @@ describe('engineForAlpha17Phone', () => {
     const sent = engineForAlpha17Phone(message, message.state);
     if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
     expect(sent.state.layers.lowerThird?.animation).toBe('design-lift');
+  });
+
+  it('sends every alpha.29 template as the whole-box Fade in a plain box, its words, colours and logo unchanged', () => {
+    expect(TEMPLATE_REGISTRATIONS_29).toHaveLength(200);
+    for (const design of TEMPLATE_DESIGNS_29) {
+      const input = lowerThirdInputSchema.parse(design.template.input);
+      const up: LowerThirdLayer = {
+        id: 'lt-1',
+        lines: [...input.lines],
+        look: { ...input.look },
+        logo: { media: 'media-logo-1' },
+        where: input.where,
+        animation: input.animation,
+        outAnimation: input.animation,
+        shownAt: 1000,
+      };
+      const message = snapshot(up, up);
+      const sent = engineForAlpha17Phone(message, message.state);
+      if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
+      for (const shown of [sent.state.layers.lowerThird, sent.state.lowerThirdOff?.layer]) {
+        expect(shown, design.id).toEqual({
+          ...up,
+          animation: 'fade-steady',
+          outAnimation: 'fade-steady',
+          look: { ...up.look, style: 'box' },
+        });
+      }
+      // The engine's own state is never changed.
+      expect(message.state.layers.lowerThird, design.id).toBe(up);
+    }
+  });
+
+  it('sends a template lower third changed in an op the same way, keeping every other op and its revision', () => {
+    const design = TEMPLATE_DESIGNS_29[30];
+    if (!design) throw new Error('Expected a template');
+    const input = lowerThirdInputSchema.parse(design.template.input);
+    const up: LowerThirdLayer = {
+      id: 'lt-1',
+      lines: [...input.lines],
+      look: { ...input.look },
+      where: input.where,
+      animation: input.animation,
+      shownAt: 1000,
+    };
+    const base = snapshot(up, null).state;
+    const other = { path: ['layers', 'slide'], value: null };
+    const message: EngineMessage = {
+      kind: 'patch',
+      version: 1,
+      baseRev: 6,
+      rev: 7,
+      ops: [other, { path: ['layers', 'lowerThird'], value: up }],
+      sentAt: 0,
+    };
+    const sent = engineForAlpha17Phone(message, base);
+    if (sent.kind !== 'patch') throw new Error('Expected a patch');
+    expect([sent.baseRev, sent.rev]).toEqual([6, 7]);
+    expect(sent.ops[0]).toBe(other);
+    expect(sent.ops[1]).toEqual({
+      path: ['layers', 'lowerThird'],
+      value: { ...up, animation: 'fade-steady', look: { ...up.look, style: 'box' } },
+    });
   });
 });
