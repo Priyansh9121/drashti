@@ -3,7 +3,7 @@ import original from './__fixtures__/lower-third-legacy-inputs-29.json';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from './lower-thirds';
 import { LOWER_THIRD_TEMPLATES } from './lower-third-templates';
 import { findTemplates } from './lower-third-search';
-import { motionPieces, MOTION_NAMES, MOTION_PERIOD_MS } from './lower-third-styles';
+import { motionAt, motionPieces, MOTION_NAMES, MOTION_PERIOD_MS } from './lower-third-styles';
 import { animationById } from './lower-third-animations';
 
 const NAMES = [
@@ -22,6 +22,54 @@ const NAMES = [
 ] as const;
 
 describe('abstract legacy names and light chain without changing saved keys', () => {
+  it('draws the stored bloom as two offset open rails of rectangular segments rather than a radial flower', () => {
+    const pieces = motionPieces('bloom', DEFAULT_LOWER_THIRD_LOOK);
+    expect(pieces).toHaveLength(8);
+    expect(MOTION_PERIOD_MS.bloom).toBe(96000);
+    expect(new Set(pieces.map((piece) => piece['left'])).size).toBeGreaterThanOrEqual(6);
+    expect(new Set(pieces.map((piece) => piece['top'])).size).toBe(2);
+    for (const piece of pieces) {
+      expect(piece['borderRadius']).toBe('0');
+      expect(piece['transformOrigin']).toBe('0 50%');
+      expect(Number.parseFloat(String(piece['width']))).toBeGreaterThan(
+        Number.parseFloat(String(piece['height'])) * 3,
+      );
+    }
+    for (const ms of [0, 3000, 12000, 47000, 96000]) {
+      for (const pose of motionAt('bloom', ms, pieces.length))
+        expect(pose.transform).not.toContain('rotate(');
+    }
+  });
+
+  it('draws the stored petals as unequal square-ended narrow light slivers', () => {
+    const pieces = motionPieces('petals', DEFAULT_LOWER_THIRD_LOOK);
+    expect(pieces).toHaveLength(6);
+    expect(MOTION_PERIOD_MS.petals).toBe(10000);
+    expect(new Set(pieces.map((piece) => piece['width'])).size).toBeGreaterThanOrEqual(3);
+    for (const piece of pieces) {
+      expect(piece['borderRadius']).toBe('0');
+      expect(Number.parseFloat(String(piece['height']))).toBeLessThanOrEqual(0.08);
+      expect(Number.parseFloat(String(piece['width']))).toBeGreaterThan(
+        Number.parseFloat(String(piece['height'])) * 3,
+      );
+    }
+  });
+
+  it('draws the stored lanterns as five square-ended light segments without the old rounded body', () => {
+    const pieces = motionPieces('lanterns', DEFAULT_LOWER_THIRD_LOOK);
+    expect(pieces).toHaveLength(5);
+    expect(MOTION_PERIOD_MS.lanterns).toBe(16000);
+    for (const piece of pieces) {
+      expect(piece['borderRadius']).toBe('0');
+      expect(Number.parseFloat(String(piece['width']))).toBeLessThanOrEqual(0.08);
+      expect(Number.parseFloat(String(piece['height']))).toBeGreaterThan(
+        Number.parseFloat(String(piece['width'])) * 3,
+      );
+      expect(piece['clipPath']).toBeUndefined();
+      expect(piece['border']).toBeUndefined();
+    }
+  });
+
   it.each([
     { name: 'bloom', read: () => MOTION_NAMES.bloom, expected: 'Segments opening' },
     { name: 'lanterns', read: () => MOTION_NAMES.lanterns, expected: 'Light segments rising' },

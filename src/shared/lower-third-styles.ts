@@ -581,15 +581,15 @@ const TWELVE = {
     name: 'Slivers falling',
     periodMs: 10_000,
     feel: 'calm',
-    // Six petals in the second colour and white float down, swaying and turning slowly.
+    // Six plain square-ended light slivers follow the original falling/swaying paths.
     pieces: (look) =>
-      PETALS.map((p) => ({
+      PETALS.map((p, i) => ({
         ...at,
         left: `${String(p.left)}%`,
         top: '-0.3em',
-        width: '0.3em',
-        height: '0.17em',
-        borderRadius: '0.17em 0',
+        width: `${String(0.24 + (i % 3) * 0.06)}em`,
+        height: '0.06em',
+        borderRadius: '0',
         background: p.light ? 'rgba(255, 255, 255, 0.8)' : hexAlpha(accentOf(look), 0.85),
       })),
     at: (turn, count) =>

@@ -13,8 +13,8 @@ import {
 
 /*
  * The Lower Thirds studio's moving backgrounds, part 2 (Session 58, alpha.18): eleven more, the 20th to the 30th,
- * original designs. Calm ones for a mandir hall first (a flower opening, a spotlight swaying, fireflies, rings
- * turning, lanterns floating up, kites, a garland swaying), then a few livelier (bars dancing, fireworks, hexagons
+ * original designs. Calm ones first (segments opening, a spotlight swaying, fireflies, rings
+ * turning, light segments rising, diagonal planes, light points swaying), then a few livelier (bars dancing, fireworks, hexagons
  * pulsing, tiles flipping). They join the studio's registry (lower-third-styles.ts, MOTIONS) at its one marked line.
  *
  * Drawn as the first seven are (render/LowerThirdView.tsx draws them): at most 12 pieces, each drawn once (a fill, a
@@ -68,7 +68,7 @@ const RINGS: readonly { size: number; turns: number }[] = [
   { size: 3.3, turns: 2 },
 ];
 
-/** Lanterns: where each rises (percent across), and when it starts (part of the way round). */
+/** Legacy-key rising segments: where each rises and when it starts. */
 const LANTERNS: readonly { left: number; start: number }[] = [
   { left: 12, start: 0 },
   { left: 31, start: 0.6 },
@@ -120,7 +120,7 @@ const HEXAGON = 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)';
 
 /** C12's eleven, by key (the key a lower third keeps, so never renamed): calm ones first. */
 export const MORE_MOTIONS = {
-  // Eight petals round a point near the band's end, opening and closing slowly as the flower turns.
+  // Two offset open rails of unequal plain segments, gently opening along their own axes.
   bloom: {
     name: 'Segments opening',
     feel: 'calm',
@@ -129,24 +129,22 @@ export const MORE_MOTIONS = {
       const a = accentOf(look);
       return Array.from({ length: 8 }, (_, j) => ({
         ...at,
-        left: '86%',
-        top: '50%',
-        width: '0.3em',
-        height: '0.95em',
-        marginLeft: '-0.15em',
-        marginTop: '-0.95em',
-        borderRadius: '50%',
-        transformOrigin: '50% 100%',
+        left: pc(j < 4 ? 68 + j * 5 : 75 + (j - 4) * 6),
+        top: j < 4 ? '35%' : '64%',
+        width: em(0.32 + (j % 4) * 0.07),
+        height: '0.07em',
+        borderRadius: '0',
+        transformOrigin: '0 50%',
         background:
           j % 2 === 0
             ? `linear-gradient(0deg, ${hexAlpha(a, 0.65)}, ${hexAlpha(a, 0.1)})`
             : `linear-gradient(0deg, ${white(0.4)}, ${white(0.05)})`,
       }));
     },
-    // Once round each loop (under 4 degrees a second), opening and closing eight times (12 s each).
+    // Keep the original twelve-second opening rhythm within the stored ninety-six-second loop.
     at: (turn, count) =>
       each(count, (j) => ({
-        transform: transformOf(rotateBy(45 * j + 360 * turn), scaleBy(0.62 + 0.38 * swell(frac(8 * turn)))),
+        transform: stretch(0.62 + 0.38 * swell(frac(8 * turn + (j < 4 ? 0 : 0.25))), 1),
         opacity: 1,
       })),
   },
@@ -242,7 +240,7 @@ export const MORE_MOTIONS = {
       })),
   },
 
-  // Glowing lanterns rising slowly from below the band, swaying and tilting a little, and fading as they leave.
+  // Square-ended light segments rise and fade along the original deterministic paths, without object contours.
   lanterns: {
     name: 'Light segments rising',
     feel: 'calm',
@@ -250,14 +248,14 @@ export const MORE_MOTIONS = {
     pieces: (look) => {
       const a = accentOf(look);
       const glow = `linear-gradient(180deg, ${white(0.8)} 0%, ${hexAlpha(a, 0.85)} 40%, ${hexAlpha(a, 0.45)} 100%)`;
-      return LANTERNS.map((l) => ({
+      return LANTERNS.map((l, i) => ({
         ...at,
         left: pc(l.left),
         bottom: '-0.55em',
-        width: '0.3em',
-        height: '0.4em',
-        marginLeft: '-0.15em',
-        borderRadius: '0.1em 0.1em 0.15em 0.15em',
+        width: '0.07em',
+        height: em(0.32 + (i % 3) * 0.08),
+        marginLeft: '-0.035em',
+        borderRadius: '0',
         background: glow,
       }));
     },
