@@ -1,5 +1,11 @@
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import { Splitter } from '../ui/Splitter';
+import {
+  arrangementColumns,
+  type ArrangementColumnSizes,
+  type ArrangementResizableColumn,
+} from './arrangement-columns';
 import { arrangementGrid } from './arrangement-grid';
 import { popPlaceRef } from './pop-place';
 import './arrangement-grid.css';
@@ -19,6 +25,8 @@ export interface ArrangementSlots {
 export interface ArrangementGridProps {
   readonly arrangement: ArrangementId;
   readonly slots: ArrangementSlots;
+  readonly columnSizes?: ArrangementColumnSizes;
+  readonly onColumnResize?: (column: ArrangementResizableColumn, width: number | null) => void;
 }
 
 function currentWidth(): number {
@@ -32,9 +40,10 @@ function hearWidth(changed: () => void): () => void {
 }
 
 /** Stable region hosts; region bodies, tool state and palette application remain with their owners. */
-export function ArrangementGrid({ arrangement, slots }: ArrangementGridProps) {
+export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResize }: ArrangementGridProps) {
   const width = useSyncExternalStore(hearWidth, currentWidth, currentWidth);
   const grid = arrangementGrid(arrangement, width);
+  const columns = arrangementColumns(grid, width, columnSizes);
   const rows = [
     `${grid.topHeight}px`,
     ...(grid.side ? ['auto'] : []),
@@ -43,13 +52,14 @@ export function ArrangementGrid({ arrangement, slots }: ArrangementGridProps) {
     `${grid.barHeight}px`,
   ].join(' ');
   const style: CSSProperties & Record<`--arrangement-${string}`, string> = {
-    gridTemplateColumns: grid.columns
+    gridTemplateColumns: columns.columns
       .map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : `${column}px`))
       .join(' '),
     gridTemplateRows: rows,
     gridTemplateAreas: grid.areas.map((row) => `"${row}"`).join(' '),
-    '--arrangement-first-column': `${grid.firstColumn}px`,
-    '--arrangement-list-column': `${grid.listColumn}px`,
+    minWidth: columns.minimumWidth,
+    '--arrangement-first-column': `${columns.firstColumn}px`,
+    '--arrangement-list-column': `${columns.listColumn}px`,
     '--arrangement-preview-max': grid.previewMax === null ? 'none' : `${grid.previewMax}px`,
   };
   const toolZone = grid.side ? 'side' : 'right';
@@ -60,6 +70,7 @@ export function ArrangementGrid({ arrangement, slots }: ArrangementGridProps) {
       data-arrangement={arrangement}
       data-window-width={width}
       data-arrangement-side={grid.side ? 'true' : 'false'}
+      data-arrangement-resizable={onColumnResize ? 'true' : undefined}
       data-tool-placement={grid.tools}
       data-slide-presentation={grid.slides}
       style={style}
@@ -139,6 +150,38 @@ export function ArrangementGrid({ arrangement, slots }: ArrangementGridProps) {
       >
         {slots.bar}
       </div>
+      {onColumnResize &&
+        columns.dividers.map((divider) => (
+          <div
+            key={divider.column}
+            className="arrangement-divider"
+            data-arrangement-divider={divider.column}
+            data-zone={divider.zone}
+            style={{
+              left: divider.position,
+              top: grid.topHeight,
+              bottom:
+                grid.barHeight +
+                (divider.column === (arrangement === 'mirror' ? 'live' : 'list') ? grid.wallHeight : 0),
+            }}
+          >
+            <Splitter
+              value={divider.value}
+              min={divider.min}
+              max={divider.max}
+              defaultValue={divider.defaultValue}
+              label={divider.label}
+              grow={divider.grow}
+              variant="column"
+              className="h-full"
+              data-resize-column={divider.column}
+              onChange={(value) => onColumnResize(divider.column, value)}
+              onReset={() =>
+                onColumnResize(divider.column, divider.column === 'live' ? null : divider.defaultValue)
+              }
+            />
+          </div>
+        ))}
     </div>
   );
 }
