@@ -1,0 +1,151 @@
+import { useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import type { ArrangementId } from '../../../shared/appearance/arrangements';
+import type { OperatorAction } from '../../../shared/keymap';
+import type { ArrangementGridProps, ArrangementSlots } from './ArrangementGrid';
+import { ArrangementGrid } from './ArrangementGrid';
+import { arrangementGrid } from './arrangement-grid';
+import { AudioGroup } from '../music/AudioGroup';
+import { MarkerJumps } from '../markers/MarkersDialog';
+import { PlayingBars } from '../markers/PlayingBars';
+import { ResumeOffers } from '../markers/ResumeOffers';
+import { SoundDeskConnected } from '../sound/SoundDeskConnected';
+import { Header } from './Header';
+import { LiveMonitor } from './ArrangementLive';
+import { ArrangementTools } from './ArrangementTools';
+import { ToolDock } from './ToolDock';
+import { ToolRail } from './ToolRail';
+import { toolDockStore } from './tool-dock-store';
+import type { ToolId } from './tool-dock-state';
+import type { ToolRailPlacement } from './tool-dock-navigation';
+import { VideoCueStrip } from './VideoCueStrip';
+import './arrangement-live-tools.css';
+
+export interface ArrangementLiveToolsProps {
+  readonly arrangement: ArrangementId;
+  readonly platform: string;
+  readonly run: (action: OperatorAction) => void;
+  readonly onOpenScreens: () => void;
+  readonly onOpenSound: (() => void) | null;
+  readonly slots: Pick<ArrangementSlots, 'left' | 'middle' | 'wallpaper' | 'bar'>;
+  /** Original non-audio bodies supplied by App; the canonical AudioGroup uses its desk presentation. */
+  readonly renderTool: (id: ToolId) => ReactNode;
+  readonly day?: ReactNode;
+  readonly dock?: Pick<
+    ComponentProps<typeof ToolDock>,
+    'controller' | 'statuses' | 'modalBoundary' | 'openWindow'
+  >;
+  readonly columnSizes?: ArrangementGridProps['columnSizes'];
+  readonly onColumnResize?: ArrangementGridProps['onColumnResize'];
+}
+
+/** Controlled Pro composition; App keeps its existing global dialogs, banners and Simple branch. */
+export function ArrangementLiveTools({
+  arrangement,
+  platform,
+  run,
+  onOpenScreens,
+  onOpenSound,
+  slots,
+  renderTool,
+  day,
+  dock,
+  columnSizes,
+  onColumnResize,
+}: ArrangementLiveToolsProps) {
+  const geometry = arrangementGrid(arrangement, 1024);
+  const placement = geometry.tools;
+  const compact = useCompactTools(placement);
+  const controller = dock?.controller ?? toolDockStore;
+  const presentation =
+    geometry.liveArea === 'right'
+      ? arrangement === 'slides-first'
+        ? 'compact'
+        : 'column'
+      : geometry.liveArea;
+  return (
+    <ToolDock
+      {...dock}
+      controller={controller}
+      mode="pro"
+      renderTool={(id) =>
+        id === 'audio' ? <AudioGroup platform={platform} section presentation="desk" /> : renderTool(id)
+      }
+      layout={({ navigation, body, notices }) => {
+        const tools = (
+          <ArrangementTools placement={placement}>
+            <ToolRail {...navigation} placement={placement} compact={compact} />
+          </ArrangementTools>
+        );
+        return (
+          <ArrangementGrid
+            arrangement={arrangement}
+            columnSizes={columnSizes}
+            onColumnResize={onColumnResize}
+            slots={{
+              ...slots,
+              top: (
+                <Header
+                  platform={platform}
+                  onOpenScreens={onOpenScreens}
+                  arranged
+                  day={day}
+                  toolPlacement={placement}
+                  tools={placement === 'topbar' ? tools : undefined}
+                />
+              ),
+              live: (
+                <>
+                  {placement === 'grid' ? tools : null}
+                  <LiveMonitor
+                    platform={platform}
+                    run={run}
+                    presentation={presentation}
+                    details={
+                      <>
+                        <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
+                        <ResumeOffers />
+                        <MarkerJumps />
+                      </>
+                    }
+                  />
+                </>
+              ),
+              tool: (
+                <div className="arrangement-tool-stack">
+                  {body}
+                  {notices}
+                </div>
+              ),
+              desk: (
+                <SoundDeskConnected
+                  onOpenSound={onOpenSound}
+                  onOpenAudio={() => controller.request('audio', 'external')}
+                />
+              ),
+              rail: placement === 'rail' ? tools : null,
+            }}
+          />
+        );
+      }}
+    />
+  );
+}
+
+/** Subscribe only at the label-density boundary; the grid still owns every physical column width. */
+function useCompactTools(placement: ToolRailPlacement): boolean {
+  const boundary = placement === 'topbar' ? 1440 : placement === 'grid' ? 1100 : 0;
+  const source = useMemo(
+    () => ({
+      read: () => boundary > 0 && (typeof window === 'undefined' ? 1024 : window.innerWidth) < boundary,
+      hear: (changed: () => void) => {
+        if (boundary === 0 || typeof window === 'undefined' || typeof window.matchMedia !== 'function')
+          return () => undefined;
+        const query = window.matchMedia(`(width < ${boundary}px)`);
+        query.addEventListener('change', changed);
+        return () => query.removeEventListener('change', changed);
+      },
+    }),
+    [boundary],
+  );
+  return useSyncExternalStore(source.hear, source.read, source.read);
+}

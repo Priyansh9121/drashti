@@ -21,6 +21,7 @@ import { ToolRail } from './ToolRail';
 import { ArrangementNotices } from './ArrangementNotices';
 import './arrangement-live.css';
 import type { ToolDockNavigation, ToolDockNavigationProps } from './tool-dock-navigation';
+import type { ToolDockLayout, ToolDockLayoutParts } from './tool-dock-layout';
 import {
   followOpenTool,
   revealOpenTool,
@@ -67,9 +68,12 @@ export function ToolDock({
   controller = toolDockStore,
   modalBoundary = dialogModalBoundary,
   navigation: renderNavigation,
+  layout: renderLayout,
 }: {
   /** One optional navigation renderer/portal, using this dock's canonical controller callbacks. */
   navigation?: ToolDockNavigation;
+  /** Place this dock's original parts in the controlled arrangement grid. */
+  layout?: ToolDockLayout;
   renderTool?: (id: ToolId) => ReactNode;
   renderSlots?: (slot: (id: ToolId, child: ReactNode) => ReactNode) => ReactNode;
   mode?: ToolDockMode;
@@ -87,7 +91,7 @@ export function ToolDock({
   const selected = state.selected[state.mode];
   const root = useRef<HTMLDivElement>(null);
   const panelScroller = useRef<HTMLDivElement>(null);
-  const arranged = renderNavigation !== undefined;
+  const arranged = renderNavigation !== undefined || renderLayout !== undefined;
   const slots = useRef(new Map<ToolId, HTMLDivElement>());
   const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
   const ownedPortalFocus = useRef(new Map<ToolId, HTMLElement>());
@@ -306,6 +310,38 @@ export function ToolDock({
       )}
     </div>
   );
+  const panel = (
+    <div
+      ref={panelScroller}
+      data-testid="tool-drawer-scroll"
+      data-live-whole-box=""
+      // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
+      role={drawerName === null ? undefined : 'group'}
+      aria-label={drawerName ?? undefined}
+      tabIndex={drawerName === null ? undefined : 0}
+      // It keeps a scrollbar's room whether its panel overflows or not (scrollbar-gutter: stable, as LIVE's scroller,
+      // LiveColumn.tsx): where the system draws a bar that takes room (Windows), a taller panel opening would narrow
+      // the tools' box under 21rem and move every button from two a row to one (GA28 rehearsal 2, a25-rail-drawer :330).
+      // Positioned, it keeps what a panel holds for screen readers alone (.sr-only, positioned) in the box it scrolls
+      // in: MIDI's and OSC's reached 31 px past LIVE's room at 1024 × 645, which scrolled and drew a bar (GA28b).
+      className={
+        arranged
+          ? 'arrangement-tool-body relative min-h-0 flex-1 focus-visible:-outline-offset-2'
+          : `relative flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`
+      }
+    >
+      {/* The tools' box (alpha.28, a28-e2e-base): two a row only where every name keeps its words beside its status
+          mark, as ToolRail.tsx says; its grid holds the drawer too (tool-accordion.ts). */}
+      {arranged ? (
+        drawer
+      ) : (
+        <div className="@container/tools shrink-0">
+          <ToolRail {...navigationProps} drawer={drawer} />
+        </div>
+      )}
+    </div>
+  );
+  const notices = arranged ? <ArrangementNotices /> : null;
   return (
     <div
       ref={root}
@@ -313,46 +349,22 @@ export function ToolDock({
       className={`group/dock flex min-w-0 flex-col ${arranged || standing ? 'h-full min-h-0' : ''}`}
     >
       <ToolStatusRegion eligible={eligible} statuses={statuses} />
-      {renderNavigation && <DockNavigation render={renderNavigation} value={navigationProps} />}
-      {/* alpha.28 UI (Direction A, ui29 R2): the labelled tools, the open one's panel right under its button (the owner,
-          11 Dec 2026; tool-accordion.ts), scrolling as one
-          box while LIVE stands: the grid of named tools is too tall to stay fixed above a panel that scrolls alone (it
-          left the panel a sliver at 1410 × 900). The box Chat's messages scroll in (live-stand.ts, wholeNeeds). Below
-          700 px tall at first (alpha.28, ui29 P4e), and up to 740 since the owner's "Yes, up to 740" (11 Dec 2026), it
-          is the size its parts measure against (live-stand.ts OWN_ROOM_WINDOW): there the open panel scrolls here and
-          LIVE stands whatever it holds, so Chat's messages are no taller than it (ChatSection.tsx). */}
-      <div
-        ref={panelScroller}
-        data-testid="tool-drawer-scroll"
-        data-live-whole-box=""
-        // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
-        role={drawerName === null ? undefined : 'group'}
-        aria-label={drawerName ?? undefined}
-        tabIndex={drawerName === null ? undefined : 0}
-        // It keeps a scrollbar's room whether its panel overflows or not (scrollbar-gutter: stable, as LIVE's scroller,
-        // LiveColumn.tsx): where the system draws a bar that takes room (Windows), a taller panel opening would narrow
-        // the tools' box under 21rem and move every button from two a row to one (GA28 rehearsal 2, a25-rail-drawer :330).
-        // Positioned, it keeps what a panel holds for screen readers alone (.sr-only, positioned) in the box it scrolls
-        // in: MIDI's and OSC's reached 31 px past LIVE's room at 1024 × 645, which scrolled and drew a bar (GA28b).
-        className={
-          arranged
-            ? 'arrangement-tool-body relative min-h-0 flex-1 focus-visible:-outline-offset-2'
-            : `relative flex min-w-0 flex-col gap-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] focus-visible:-outline-offset-2 [@media(max-height:740px)]:[container-type:size]' : ''}`
-        }
-      >
-        {/* The tools' box (alpha.28, a28-e2e-base): two a row only where every name keeps its words beside its status
-            mark, as ToolRail.tsx says; its grid holds the drawer too (tool-accordion.ts). */}
-        {arranged ? (
-          drawer
-        ) : (
-          <div className="@container/tools shrink-0">
-            <ToolRail {...navigationProps} drawer={drawer} />
-          </div>
-        )}
-      </div>
-      {arranged && <ArrangementNotices />}
+      {renderLayout ? (
+        <DockLayout render={renderLayout} value={{ navigation: navigationProps, body: panel, notices }} />
+      ) : (
+        <>
+          {renderNavigation && <DockNavigation render={renderNavigation} value={navigationProps} />}
+          {panel}
+          {notices}
+        </>
+      )}
     </div>
   );
+}
+
+/** A stable React boundary keeps the same keyed body while its owner places the original parts. */
+function DockLayout({ render, value }: { render: ToolDockLayout; value: ToolDockLayoutParts }) {
+  return render(value);
 }
 
 /** A stable React boundary: navigation receives ref-registration callbacks, never render-time ref reads. */
