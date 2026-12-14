@@ -1,3 +1,4 @@
+import stApproved from './st-authorised-r10.fixture.json';
 import before from './core-basis-r7-before-consumer-bindings.json';
 import type { DraftArrangement } from '../combination-manifest';
 import type { CoreCombinationId } from '../core-surface-basis';
@@ -70,6 +71,15 @@ export function baseline(arrangement: string, id: string) {
   return { ...record, tokens };
 }
 export function expected(arrangement: DraftArrangement, id: CoreCombinationId) {
+  const st = stApproved.find((entry) => entry.layout === arrangement && entry.id === id);
+  if (st) {
+    const tokens: Record<string, string> = {};
+    for (const [role, value] of Object.entries(st.tokens)) {
+      if (typeof value !== 'string') throw new Error('Approved S/T fixture values must be strings.');
+      tokens[role] = value;
+    }
+    return { ...st, tokens };
+  }
   const old = baseline(arrangement, id);
   const original: Readonly<Record<string, string>> = old.tokens;
   const tokens: Record<string, string> = { ...original };

@@ -1,3 +1,4 @@
+import { expected as approvedReference } from './fixtures/core-consumer-corrections.fixture';
 import { describe, expect, it } from 'vitest';
 import previous from './combination-manifest.v3-r8.json';
 import before from './fixtures/core-basis-r8-before-row-fills.json';
@@ -38,7 +39,7 @@ describe('conditionally authorised O row fills: needed by the unchanged row-mark
     },
   );
 
-  it('adds only the five new O live-row fields across200 references and preserves every r8 supplied value', () => {
+  it('keeps the five O row fields exact across200 references alongside authorised later corrections', () => {
     let changed = 0;
     expect(before).toHaveLength(200);
     for (const old of before) {
@@ -54,20 +55,25 @@ describe('conditionally authorised O row fills: needed by the unchanged row-mark
           missingRoles: old.missingRoles.filter((name) => name !== role),
         });
         changed++;
-      } else expect(actual, `${old.layout}/${id}`).toEqual(old);
+      } else
+        expect(actual, `${old.layout}/${id}`).toEqual(approvedReference(old.layout as DraftArrangement, id));
     }
     expect(changed).toBe(5);
   });
 
   it('versions the additive field policy without changing twenty inventories, rule floors or the combined r8 policies', () => {
     const current = JSON.parse(serializeCombinationManifests()) as typeof previous & {
-      metadata: { coreRowFills: unknown };
-      source: { coreRowFillRuling: unknown };
+      metadata: { coreRowFills: unknown; coreStConsumerBindings: unknown };
+      source: { coreRowFillRuling: unknown; coreStConsumerBindingRuling: unknown };
     };
-    expect(current.revision).toBe(9);
+    expect(current.revision).toBe(10);
     expect(current.metadata.coreRowFills).toMatchObject({ revision: 1 });
-    const { coreRowFills: _addedPolicy, ...metadata } = current.metadata;
-    const { coreRowFillRuling: _newRuling, ...source } = current.source;
+    const { coreRowFills: _addedPolicy, coreStConsumerBindings: _stPolicy, ...metadata } = current.metadata;
+    const {
+      coreRowFillRuling: _newRuling,
+      coreStConsumerBindingRuling: _stRuling,
+      ...source
+    } = current.source;
     expect(metadata).toEqual(previous.metadata);
     expect(source).toEqual(previous.source);
     expect(current.sharedPalette).toEqual(previous.sharedPalette);

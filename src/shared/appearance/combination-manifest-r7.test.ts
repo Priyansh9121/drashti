@@ -1,3 +1,4 @@
+import { baseline, expected as approvedReference } from './fixtures/core-consumer-corrections.fixture';
 import { describe, expect, it } from 'vitest';
 import approved from './approved-arrangements-i-t.v2.json';
 import historical from './approved-arrangements-i-p.v1.json';
@@ -132,7 +133,7 @@ describe('approved Q-T canonical twenty-ID colour contract', () => {
     expect(Object.keys(data['arrangements'] as object)).toEqual(ids);
     expect(data).toMatchObject({
       version: 3,
-      revision: 9,
+      revision: 10,
       metadata: { catalogueVersion: 3, roleInventoryRevision: 5, promotion: previous.metadata.promotion },
     });
   });
@@ -294,12 +295,19 @@ describe('approved Q-T canonical twenty-ID colour contract', () => {
         base: core.base,
         complete: false,
       });
-      for (const [role, value] of Object.entries(original.tokens))
-        expect(basis.tokens[role], `${id}/${core.id}/${role}`).toBe(value);
+      for (const [role, value] of Object.entries(original.tokens)) {
+        expect(baseline(id, core.id).tokens[role], `original/${id}/${core.id}/${role}`).toBe(value);
+        expect(basis.tokens[role], `${id}/${core.id}/${role}`).toBe(
+          approvedReference(id, core.id).tokens[role],
+        );
+      }
       const raw = rawCore.sets.find((set) => set.id === core.id);
       expect(raw).toBeDefined();
       for (const [role, value] of Object.entries(raw?.tokens ?? {}))
-        if (role.startsWith('--zone-side-')) expect(basis.tokens[role], `${id}/${role}`).toBe(value);
+        if (role.startsWith('--zone-side-')) {
+          expect(baseline(id, core.id).tokens[role], `original/${id}/${role}`).toBe(value);
+          expect(basis.tokens[role], `${id}/${role}`).toBe(approvedReference(id, core.id).tokens[role]);
+        }
       expect(Object.isFrozen(basis.tokens)).toBe(true);
     }
   });

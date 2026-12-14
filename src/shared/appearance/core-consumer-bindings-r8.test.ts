@@ -17,13 +17,13 @@ describe('authorised r8 canonical same-core consumer corrections', () => {
     },
   );
 
-  it('keeps all140 references in the other fourteen arrangements byte/value exact', () => {
+  it('retains all140 other approved references including authorised later corrections', () => {
     const untouched = DRAFT_ARRANGEMENTS.filter((id) => !affected.some((entry) => entry === id));
     expect(untouched).toHaveLength(14);
     for (const arrangement of untouched)
       for (const core of CORE_COMBINATIONS)
         expect(coreSurfaceBasis(arrangement, core.id), `${arrangement}/${core.id}`).toEqual(
-          baseline(arrangement, core.id),
+          expected(arrangement, core.id),
         );
   });
 
@@ -51,16 +51,30 @@ describe('authorised r8 canonical same-core consumer corrections', () => {
     expect(count).toBe(11);
   });
 
-  it('publishes revision9 with all20 roles, actual grounds, rules, defaults and core identities unchanged', () => {
+  it('publishes revision10 with all20 roles, actual grounds, rules, defaults and core identities unchanged', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & {
-      metadata: { coreConsumerBindings: unknown; coreRowFills: unknown };
-      source: { coreConsumerBindingRuling: unknown; coreRowFillRuling: unknown };
+      metadata: { coreConsumerBindings: unknown; coreRowFills: unknown; coreStConsumerBindings: unknown };
+      source: {
+        coreConsumerBindingRuling: unknown;
+        coreRowFillRuling: unknown;
+        coreStConsumerBindingRuling: unknown;
+      };
     };
-    expect(data.revision).toBe(9);
+    expect(data.revision).toBe(10);
     expect(data.metadata.coreConsumerBindings).toMatchObject({ revision: 1 });
-    const { coreConsumerBindings: _policies, coreRowFills: _rowFills, ...metadata } = data.metadata;
+    const {
+      coreConsumerBindings: _policies,
+      coreRowFills: _rowFills,
+      coreStConsumerBindings: _st,
+      ...metadata
+    } = data.metadata;
     expect(metadata).toEqual(previous.metadata);
-    const { coreConsumerBindingRuling: _ruling, coreRowFillRuling: _rowRuling, ...source } = data.source;
+    const {
+      coreConsumerBindingRuling: _ruling,
+      coreRowFillRuling: _rowRuling,
+      coreStConsumerBindingRuling: _stRuling,
+      ...source
+    } = data.source;
     expect(source).toEqual(previous.source);
     expect(data.sharedPalette).toEqual(previous.sharedPalette);
     expect(Object.keys(data.arrangements)).toEqual(Object.keys(previous.arrangements));
