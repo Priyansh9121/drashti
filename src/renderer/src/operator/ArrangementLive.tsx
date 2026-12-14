@@ -27,8 +27,9 @@ export function ArrangementLive({
   details,
 }: ArrangementLiveProps) {
   return (
-    <section
+    <aside
       className="arrangement-live"
+      aria-label="Live"
       data-testid="arrangement-live"
       data-live-presentation={presentation}
     >
@@ -38,7 +39,7 @@ export function ArrangementLive({
       </div>
       {controls}
       {details !== undefined && <div data-testid="arrangement-live-details">{details}</div>}
-    </section>
+    </aside>
   );
 }
 

@@ -16,6 +16,13 @@ const order = (html: string, ids: readonly string[]) => {
 };
 
 describe('arrangement LIVE composition', () => {
+  it('retains the named Live complementary landmark', () => {
+    const html = renderToStaticMarkup(
+      createElement(ArrangementLive, { program: mark('program'), controls: mark('transport') }),
+    );
+    expect(html).toMatch(/^<aside\b/u);
+    expect(html).toContain('aria-label="Live"');
+  });
   it.each(['column', 'compact', 'studio', 'big'] as const)(
     '%s keeps program, transport and live details in that order',
     (presentation: LivePresentation) => {
