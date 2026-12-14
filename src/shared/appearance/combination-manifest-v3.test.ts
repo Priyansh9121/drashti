@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import snapshot from './combination-manifest.v3.json';
+import snapshot from './combination-manifest.v3-r2.json';
 import {
   combinationManifest,
   DRAFT_ARRANGEMENTS,
@@ -46,7 +46,7 @@ describe('all-eight shared manifest revision 3', () => {
     expect(DRAFT_ARRANGEMENTS).toEqual(arrangements);
     const counts = {
       console: { roles: 135, aa: 131 },
-      night: { roles: 139, aa: 135 },
+      night: { roles: 141, aa: 137 },
       daylight: { roles: 135, aa: 131 },
       mirror: { roles: 135, aa: 131 },
       'slides-first': { roles: 135, aa: 131 },

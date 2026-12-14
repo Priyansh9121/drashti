@@ -17,9 +17,9 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     expect(manifest.roles).not.toContain('--zone-top-panel');
   });
 
-  it('requires Night studio’s four additional band stripes', () => {
+  it('requires Night studio’s band stripes and distinct Library/Playlist roles', () => {
     const manifest = combinationManifest('night');
-    expect(manifest.roles).toHaveLength(139);
+    expect(manifest.roles).toHaveLength(141);
     for (const zone of ['left', 'middle', 'right', 'desk'])
       expect(manifest.roles).toContain(`--zone-${zone}-stripe`);
   });
@@ -36,7 +36,7 @@ describe('BUILD-SPEC v2 colour-combination role coverage', () => {
     for (const arrangement of ['console', 'night', 'daylight'] as const) {
       const manifest = combinationManifest(arrangement);
       const roles = new Set(manifest.roles);
-      expect(manifest.aaPairs).toHaveLength(arrangement === 'night' ? 135 : 131);
+      expect(manifest.aaPairs).toHaveLength(arrangement === 'night' ? 137 : 131);
       expect(new Set(manifest.aaPairs.map((pair) => pair.id)).size).toBe(manifest.aaPairs.length);
       for (const pair of manifest.aaPairs) {
         expect(roles.has(pair.foreground), pair.id).toBe(true);
