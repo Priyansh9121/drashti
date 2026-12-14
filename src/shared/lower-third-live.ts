@@ -5,9 +5,12 @@ import {
   REST,
   type AnimationFrame,
   type LowerThirdAnimation,
+  type Pose,
 } from './lower-third-animations';
 import type { LowerThirdTier } from './lower-third-choreographies';
 import type { Movement } from './looks';
+import { animationById } from './lower-third-animations';
+import type { LowerThirdInput } from './lower-thirds';
 
 /** Output-only policy. Canonical classification of saved records belongs to the catalogue owner. */
 export interface LowerThirdLiveOptions {
@@ -27,6 +30,20 @@ const smooth = (p: number) => {
   return t * t * (3 - 2 * t);
 };
 const segment = (p: number, start: number, end: number) => smooth((p - start) / (end - start));
+
+/** Bottom's published source rule applied to saved fields; no inferred template name, UUID map or saved mutation. */
+export function lowerThirdLiveTier(
+  input: Pick<LowerThirdInput, 'animation' | 'outAnimation' | 'look'>,
+): LowerThirdTier {
+  const incoming = animationById(input.animation);
+  const outgoing = animationById(input.outAnimation ?? input.animation);
+  if ([incoming, outgoing].some((a) => a.reviewed?.tier === 'max' || a.choreography?.light !== undefined))
+    return 'max';
+  // Native whole-box Fade is the opacity-only family. All unit/composition/choreography/reviewed moves have
+  // independent parts or spatial motion; a native moving background makes an otherwise still fade animated too.
+  const plain = (a: LowerThirdAnimation) => a.unit === 'box' && /^fade-(?:quick|steady|slow)$/u.test(a.id);
+  return (input.look.motion ?? 'none') === 'none' && plain(incoming) && plain(outgoing) ? 'standard' : 'pro';
+}
 
 export function lowerThirdLiveLength(
   animation: LowerThirdAnimation,
@@ -65,6 +82,19 @@ export function lowerThirdLiveFrame(
   options: LowerThirdLiveOptions,
 ): LowerThirdLiveFrame {
   const still = options.tier === 'standard' || options.reduced;
+  if (!still && options.movement === 'bold' && phase !== 'still') {
+    const length = lowerThirdLiveLength(animation, phase, units, options);
+    const frame = animationFrame(animation, phase, t, units, 'bold');
+    const maxWords =
+      options.tier === 'max' ||
+      animation.reviewed?.tier === 'max' ||
+      animation.choreography?.light !== undefined;
+    return {
+      frame: maxWords ? boundedMaxWords(animation, phase, t, units, length, frame) : frame,
+      ornament: null,
+      needsFrame: t < length,
+    };
+  }
   const settled = landed(animation, units);
   if (still || options.movement === 'calm') {
     const length = phase === 'still' ? 0 : lowerThirdLiveLength(animation, phase, units, options);
@@ -82,14 +112,6 @@ export function lowerThirdLiveFrame(
     if (phase !== 'still' || still)
       return { frame, ornament: null, needsFrame: !options.reduced && phase !== 'still' && t < length };
     return { frame, ornament: liveOrnament(t, true), needsFrame: true };
-  }
-  if (phase !== 'still') {
-    const length = lowerThirdLiveLength(animation, phase, units, options);
-    return {
-      frame: animationFrame(animation, phase, t, units, 'bold'),
-      ornament: null,
-      needsFrame: t < length,
-    };
   }
   const idle = heldFrame(animation, Math.max(0, t), units, 'bold');
   // An original idle contributes only decoration. Words, logo, plate and line grounds are landed, even if an
@@ -114,6 +136,47 @@ export function lowerThirdLiveFrame(
     }),
   };
   return { frame, ornament: liveOrnament(t, false), needsFrame: true };
+}
+
+/** Preserve each source curve while limiting the old percentage-based Max word travel at1080p. */
+function boundedMaxWord(pose: Pose): Pose {
+  const legacy = /^translate\((-?[\d.]+)%, (-?[\d.]+)%\)$/u.exec(pose.transform);
+  if (!legacy) return pose;
+  const x = (Number(legacy[1]) * 24) / 145;
+  const y = (Number(legacy[2]) * 24) / 145;
+  const scale = Math.min(1, 24 / Math.max(1, Math.hypot(x, y)));
+  const pixel = (v: number) =>
+    `calc(var(--lt29-pixel, 1px) * ${String(Math.round(v * scale * 100000) / 100000)})`;
+  return { ...pose, transform: x === 0 && y === 0 ? '' : `translate(${pixel(x)}, ${pixel(y)})` };
+}
+
+function boundedMaxWords(
+  animation: LowerThirdAnimation,
+  phase: 'in' | 'out',
+  t: number,
+  units: number,
+  length: number,
+  frame: AnimationFrame,
+): AnimationFrame {
+  const textAt = phase === 'in' ? (Math.max(0, t) * length) / Math.min(600, length) : t;
+  const text = phase === 'in' ? animationFrame(animation, phase, textAt, units, 'bold') : frame;
+  return {
+    ...frame,
+    unit: (i, context) => boundedMaxWord(text.unit(i, context)),
+    ...(frame.reviewed &&
+      text.reviewed && {
+        reviewed: {
+          parts: {
+            ...frame.reviewed.parts,
+            name: text.reviewed.parts.name,
+            role: text.reviewed.parts.role,
+            nu: text.reviewed.parts.nu,
+            ru: text.reviewed.parts.ru,
+          },
+          words: (line) => boundedMaxWord(text.reviewed?.words(line) ?? REST),
+        },
+      }),
+  };
 }
 
 function liveOrnament(t: number, calm: boolean): NonNullable<LowerThirdLiveFrame['ornament']> {

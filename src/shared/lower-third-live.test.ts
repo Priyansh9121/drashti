@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { animationById, type AnimationFrame, type LowerThirdAnimation } from './lower-third-animations';
 import { LOWER_THIRD_29_IDS } from './lower-third-29';
+import { CHOREOGRAPHIES, CHOREOGRAPHY_IDS } from './lower-third-choreographies';
 import * as Live from './lower-third-live';
 
 type Options = Live.LowerThirdLiveOptions;
@@ -103,6 +104,39 @@ describe('the final tier rule on the output lifecycle', () => {
     lifecycle(a, 'out', 40, options);
     lifecycle(a, 'still', 854623, options);
     expect(sample()).toBe(before);
+  });
+
+  it('lands every reviewed and legacy GPU Max word by600ms within24px and without clipped matras', () => {
+    const ids = [
+      ...LOWER_THIRD_29_IDS.filter((id) => animationById(id).reviewed?.tier === 'max'),
+      ...CHOREOGRAPHY_IDS.filter((id) => CHOREOGRAPHIES[id].light !== undefined),
+    ];
+    expect(ids).toHaveLength(12);
+    for (const id of ids) {
+      const a = animationById(id);
+      for (const at of [0, 150, 300, 450, 600]) {
+        const sample = lifecycle(a, 'in', at, { tier: 'max', movement: 'bold' });
+        const poses = [
+          sample.frame.unit(0),
+          sample.frame.unit(1),
+          sample.frame.unit(2),
+          ...(sample.frame.reviewed ? [sample.frame.reviewed.words(0), sample.frame.reviewed.words(1)] : []),
+        ];
+        for (const pose of poses) {
+          const travel = Array.from(
+            pose.transform.matchAll(/var\(--lt29-pixel, 1px\) \* (-?[\d.]+)/gu),
+            (m) => Number(m[1]),
+          );
+          if (pose.transform) expect(travel, `${id} explicit1080p travel at${at}ms`).toHaveLength(2);
+          expect(Math.hypot(...travel), `${id} travel at${at}ms`).toBeLessThanOrEqual(24);
+          expect(pose.clip, `${id} matra box at${at}ms`).toBe('');
+          if (at === 600) {
+            expect(pose.opacity, `${id} readable at600ms`).toBe(1);
+            expect(pose.transform, `${id} landed at600ms`).toBe('');
+          }
+        }
+      }
+    }
   });
 });
 
