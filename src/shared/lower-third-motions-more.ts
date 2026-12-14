@@ -13,8 +13,8 @@ import {
 
 /*
  * The Lower Thirds studio's moving backgrounds, part 2 (Session 58, alpha.18): eleven more, the 20th to the 30th,
- * original designs. Calm ones for a mandir hall first (a flower opening, a spotlight swaying, fireflies, rings
- * turning, lanterns floating up, kites, a garland swaying), then a few livelier (bars dancing, fireworks, hexagons
+ * original designs. Calm ones first (segments opening, a spotlight swaying, fireflies, rings
+ * turning, light segments rising, diagonal planes, light points swaying), then a few livelier (bars dancing, fireworks, hexagons
  * pulsing, tiles flipping). They join the studio's registry (lower-third-styles.ts, MOTIONS) at its one marked line.
  *
  * Drawn as the first seven are (render/LowerThirdView.tsx draws them): at most 12 pieces, each drawn once (a fill, a
@@ -68,7 +68,7 @@ const RINGS: readonly { size: number; turns: number }[] = [
   { size: 3.3, turns: 2 },
 ];
 
-/** Lanterns: where each rises (percent across), and when it starts (part of the way round). */
+/** Legacy-key rising segments: where each rises and when it starts. */
 const LANTERNS: readonly { left: number; start: number }[] = [
   { left: 12, start: 0 },
   { left: 31, start: 0.6 },
@@ -85,7 +85,7 @@ const KITES: readonly { left: number; top: number }[] = [
   { left: 86, top: 62 },
 ];
 
-/** The garland's flowers: across (percent) and how low each hangs (0 at its ends, 1 at its middle). */
+/** Positions for the legacy-key light chain, across and along its curve; the stored key stays unchanged. */
 const GARLAND: readonly { left: number; sag: number }[] = Array.from({ length: 9 }, (_, i) => {
   const left = 6 + 11 * i;
   return { left, sag: 1 - ((left - 50) / 44) ** 2 };
@@ -120,33 +120,31 @@ const HEXAGON = 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)';
 
 /** C12's eleven, by key (the key a lower third keeps, so never renamed): calm ones first. */
 export const MORE_MOTIONS = {
-  // Eight petals round a point near the band's end, opening and closing slowly as the flower turns.
+  // Two offset open rails of unequal plain segments, gently opening along their own axes.
   bloom: {
-    name: 'Flower opening',
+    name: 'Segments opening',
     feel: 'calm',
     periodMs: 96_000,
     pieces: (look) => {
       const a = accentOf(look);
       return Array.from({ length: 8 }, (_, j) => ({
         ...at,
-        left: '86%',
-        top: '50%',
-        width: '0.3em',
-        height: '0.95em',
-        marginLeft: '-0.15em',
-        marginTop: '-0.95em',
-        borderRadius: '50%',
-        transformOrigin: '50% 100%',
+        left: pc(j < 4 ? 68 + j * 5 : 75 + (j - 4) * 6),
+        top: j < 4 ? '35%' : '64%',
+        width: em(0.32 + (j % 4) * 0.07),
+        height: '0.07em',
+        borderRadius: '0',
+        transformOrigin: '0 50%',
         background:
           j % 2 === 0
             ? `linear-gradient(0deg, ${hexAlpha(a, 0.65)}, ${hexAlpha(a, 0.1)})`
             : `linear-gradient(0deg, ${white(0.4)}, ${white(0.05)})`,
       }));
     },
-    // Once round each loop (under 4 degrees a second), opening and closing eight times (12 s each).
+    // Keep the original twelve-second opening rhythm within the stored ninety-six-second loop.
     at: (turn, count) =>
       each(count, (j) => ({
-        transform: transformOf(rotateBy(45 * j + 360 * turn), scaleBy(0.62 + 0.38 * swell(frac(8 * turn)))),
+        transform: stretch(0.62 + 0.38 * swell(frac(8 * turn + (j < 4 ? 0 : 0.25))), 1),
         opacity: 1,
       })),
   },
@@ -242,22 +240,22 @@ export const MORE_MOTIONS = {
       })),
   },
 
-  // Glowing lanterns rising slowly from below the band, swaying and tilting a little, and fading as they leave.
+  // Square-ended light segments rise and fade along the original deterministic paths, without object contours.
   lanterns: {
-    name: 'Lanterns floating up',
+    name: 'Light segments rising',
     feel: 'calm',
     periodMs: 16_000,
     pieces: (look) => {
       const a = accentOf(look);
       const glow = `linear-gradient(180deg, ${white(0.8)} 0%, ${hexAlpha(a, 0.85)} 40%, ${hexAlpha(a, 0.45)} 100%)`;
-      return LANTERNS.map((l) => ({
+      return LANTERNS.map((l, i) => ({
         ...at,
         left: pc(l.left),
         bottom: '-0.55em',
-        width: '0.3em',
-        height: '0.4em',
-        marginLeft: '-0.15em',
-        borderRadius: '0.1em 0.1em 0.15em 0.15em',
+        width: '0.07em',
+        height: em(0.32 + (i % 3) * 0.08),
+        marginLeft: '-0.035em',
+        borderRadius: '0',
         background: glow,
       }));
     },
@@ -308,24 +306,27 @@ export const MORE_MOTIONS = {
       }),
   },
 
-  // A garland of flowers in the second colour hanging along the top of the band, swaying gently.
+  // Small abstract light points along a curve, with the original key, count and gentle motion.
   garland: {
-    name: 'Garland swaying',
+    name: 'Light points swaying',
     feel: 'calm',
     periodMs: 7000,
     pieces: (look) => {
       const a = accentOf(look);
-      const flower = `radial-gradient(circle at 40% 35%, ${white(0.5)} 0%, ${hexAlpha(a, 0.7)} 45%, ${hexAlpha(a, 0.5)} 100%)`;
-      return GARLAND.map((g) => ({
-        ...at,
-        left: pc(g.left),
-        top: em(0.04 + 0.42 * g.sag),
-        width: '0.26em',
-        height: '0.26em',
-        marginLeft: '-0.13em',
-        borderRadius: '50%',
-        background: flower,
-      }));
+      const pointGlow = `radial-gradient(circle, ${white(0.4)} 0% 20%, ${hexAlpha(a, 0.25)} 35%, ${hexAlpha(a, 0)} 70%)`;
+      return GARLAND.map((g, i) => {
+        const size = [0.08, 0.1, 0.12][i % 3] ?? 0.08;
+        return {
+          ...at,
+          left: pc(g.left),
+          top: em(0.04 + 0.42 * g.sag),
+          width: em(size),
+          height: em(size),
+          marginLeft: em(-size / 2),
+          borderRadius: '50%',
+          background: pointGlow,
+        };
+      });
     },
     // The middle swings most, and each a moment after the one before.
     at: (turn, count) =>

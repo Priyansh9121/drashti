@@ -34,7 +34,7 @@ const TWELVE: Record<string, { name: string; feel: 'calm' | 'lively' }> = {
   lamps: { name: 'Lamps glowing', feel: 'calm' },
   mist: { name: 'Mist drifting', feel: 'calm' },
   rays: { name: 'Rays of light', feel: 'calm' },
-  petals: { name: 'Petals falling', feel: 'calm' },
+  petals: { name: 'Slivers falling', feel: 'calm' },
   ripples: { name: 'Ripples spreading', feel: 'calm' },
   stars: { name: 'Stars twinkling', feel: 'calm' },
   tint: { name: 'Colours changing gently', feel: 'calm' },
