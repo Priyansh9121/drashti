@@ -9,6 +9,23 @@ import { resolveTransitionKind } from './catalogue-motion';
 import { phase2UnitFrame } from './transitions-phase2';
 
 describe('the owner build-allowed R2 structures replace exactly eighteen existing variants', () => {
+  it('releases every native word mask at the600ms deadline even for saved millisecond paces between presets', () => {
+    for (const item of TRANSITION_REWORKS)
+      for (let durationMs = 1201; durationMs <= 1500; durationMs++) {
+        const words = transitionReworkFrame(
+          item.kind,
+          600 / durationMs,
+          { width: 1920, height: 1080 },
+          durationMs,
+        )?.words;
+        expect(words?.in, `${item.kind} ${durationMs}ms`).toMatchObject({
+          opacity: 1,
+          transform: '',
+          clip: '',
+        });
+        expect(words?.out.opacity, `${item.kind} ${durationMs}ms`).toBe(0);
+      }
+  });
   it.each(TRANSITION_REWORKS)(
     'routes the actual catalogue to the replacement structure for $kind',
     (item) => {

@@ -465,7 +465,10 @@ export function approvedReworkFrame(
   if (!snapshot || !metadata) return undefined;
   // Saved slow paces retain their full decoration timeline; words still settle by600ms.
   const duration = durationMs ?? metadata.durationMs;
-  const words = sampleApprovedRework(kind, clamp(progress) * Math.max(1, duration / 1200)) ?? snapshot;
+  // Normalize only the stretched word clock: division by a saved millisecond pace must not leave0.5 one ULP short at600ms.
+  const wordProgress =
+    duration > 1200 ? Number((clamp(progress) * (duration / 1200)).toFixed(12)) : clamp(progress);
+  const words = sampleApprovedRework(kind, wordProgress) ?? snapshot;
   const incoming = {
     opacity: words.incomingWords.opacity,
     transform: words.incomingWords.y ? `translateY(${n((words.incomingWords.y * size.height) / 720)}px)` : '',
