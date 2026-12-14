@@ -26,15 +26,15 @@ APPROVED_C_TINTS = {
 
 
 class ManifestRevision5Tests(unittest.TestCase):
-    def test_revision5_contract_is_preserved_under_the_current_revision6_pin(self):
+    def test_revision5_contract_is_preserved_under_the_current_revision7_pin(self):
         current = subject.load_manifest()
-        self.assertEqual(current['revision'], 6)
+        self.assertEqual(current['revision'], 7)
         self.assertEqual(subject.MANIFEST_SHA256,
-                         '1a12c7f3b72cba9d21cd32f0b4a9369bed6b123924536c80cca06aae0533d1c7')
+                         'fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc')
         previous = json.loads((SOURCE / 'combination-manifest.v3-r4.json').read_text())
         for arrangement, original in previous['arrangements'].items():
             config = current['arrangements'][arrangement]
-            self.assertEqual((config['revision'], config['roleInventoryRevision']), (6, 4))
+            self.assertEqual((config['revision'], config['roleInventoryRevision']), (7, 5))
             self.assertEqual({key: value for key, value in config.items() if key not in ('revision', 'roleInventoryRevision')},
                              {key: value for key, value in original.items() if key not in ('revision', 'roleInventoryRevision')})
         self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
