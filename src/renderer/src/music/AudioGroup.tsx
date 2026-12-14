@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect } from 'react';
+import { AudioTimeOptions } from '../markers/AudioTimeOptions';
 import { AudioToolLevels } from '../sound/SoundLevels';
 import { MusicStepsAside } from '../sound/MusicStepsAside';
 import { LIVE_SECTION, PanelGroup } from '../ui/Panel';
@@ -17,12 +18,12 @@ export function AudioGroup({
   platform,
   section = false,
   presentation = 'legacy',
-  secondary,
+  secondary = presentation === 'desk' ? <AudioTimeOptions /> : undefined,
 }: {
   platform: string;
   section?: boolean;
   presentation?: 'legacy' | 'desk';
-  /** Existing audio-specific extras, supplied by the LIVE owner when its audio row moves here. */
+  /** Existing audio extras; desk defaults to the canonical More/AB actions before its old row moves. */
   secondary?: ReactNode;
 }) {
   // The lists are known while the heading shows, folded or not: its + names a new list past them and imports into the
