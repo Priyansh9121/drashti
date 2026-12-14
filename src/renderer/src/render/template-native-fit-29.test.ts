@@ -50,9 +50,24 @@ describe('native template measured typography fitting', () => {
   });
   it('does not emit a nonfinite native height into the authored floor layout', () => {
     let called = false;
-    const box = nativeTemplateFitBox29({ id: 'bad-layout', heightLimit: 120, sourceHeightScale: 1, sourceFontSize: 20, sourceLineHeight: 30, style: { fontSize: '', lineHeight: '' }, width: () => 200, scrollWidth: () => 20, scrollHeight: () => NaN, connected: () => true }, () => { called = true; });
+    const box = nativeTemplateFitBox29(
+      {
+        id: 'bad-layout',
+        heightLimit: 120,
+        sourceHeightScale: 1,
+        sourceFontSize: 20,
+        sourceLineHeight: 30,
+        style: { fontSize: '', lineHeight: '' },
+        width: () => 200,
+        scrollWidth: () => 20,
+        scrollHeight: () => NaN,
+        connected: () => true,
+      },
+      () => {
+        called = true;
+      },
+    );
     box?.settle(1, false);
     expect(called).toBe(false);
   });
-
 });
