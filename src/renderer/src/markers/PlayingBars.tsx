@@ -113,6 +113,20 @@ export function PlayingBars({
   );
 }
 
+/** The original fixed audio-layer row, for the arranged desk; its native controls and row key stay together. */
+export function PlayingAudioRow() {
+  const state = useEngine((s) => s.state);
+  const practising = usePractice((s) => s.on);
+  const pro = useMode((s) => s.mode) === 'pro';
+  const row = useMemo(
+    () => playingRows(state).find((item) => item.playing.ref.layer === 'audio') ?? null,
+    [state],
+  );
+  return !practising && row ? (
+    <Row key={row.key} row={row} pro={pro} fixed repeating={repeatingOf(state, row.playing.ref)} />
+  ) : null;
+}
+
 /** Whether the background video or the sound goes round from A to B now (alpha.20, the time bar's ⋯). */
 function repeatingOf(state: EngineState | null, ref: PlayingRef): boolean {
   if (ref.layer === 'background') {
