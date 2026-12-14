@@ -16,7 +16,12 @@ import { diffState } from '../../shared/engine/patch';
 import type { EngineMessage, EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, type EngineState, initialEngineState } from '../../shared/engine/state';
 import { lowerThirdSchema, NEW_LOWER_THIRD } from '../../shared/lower-thirds';
-import type { ToDevice } from '../../shared/network';
+import {
+  ALPHA18_PHONE_LOWER_THIRD_MOTIONS,
+  PHONE_LOWER_THIRD_MOTIONS,
+  type ToDevice,
+} from '../../shared/network';
+import { TEMPLATE_DESIGNS_29 } from '../../shared/lower-third-template-data-29';
 import type { DeviceAuth, DeviceRequest } from '../../shared/network-api';
 import { PHONE_REFUSAL } from '../../shared/phone-rule';
 import type * as PhoneRule from '../../shared/phone-rule';
@@ -785,7 +790,9 @@ describe('the network server', () => {
     s.engine({ kind: 'snapshot', version: ENGINE_STATE_VERSION, rev: 5, state: showing, sentAt: 1100 });
     const [oldTab, currentTab] = await Promise.all([feed(port), feed(port)]);
     oldTab.ws.send(JSON.stringify({ type: 'hello', token: REMOTE_TOKEN }));
-    currentTab.ws.send(JSON.stringify({ type: 'hello', token: REMOTE_TOKEN, lowerThirdMotions: 'alpha.18' }));
+    currentTab.ws.send(
+      JSON.stringify({ type: 'hello', token: REMOTE_TOKEN, lowerThirdMotions: PHONE_LOWER_THIRD_MOTIONS }),
+    );
 
     const tabs = [
       { ...oldTab, mirror: new EngineMirror(), schema: alpha17LowerThirdSchema, motion: 'line' },
@@ -826,6 +833,61 @@ describe('the network server', () => {
     await expectLayer(3, 'snapshot', true);
     patch(6, hiding, showing);
     await expectLayer(4, 'patch');
+    for (const tab of tabs) tab.ws.close();
+  });
+
+  // Independent review of 1676e1f8b (15 Dec 2026): an alpha.18 to alpha.28 page (its hello says 'alpha.18') draws no
+  // style it lacks and throws on one, blanking the page. It is sent an alpha.29 template as the plain box and the
+  // whole-box Fade; a current page is sent the template as it is.
+  it('sends an alpha.29 template to a page left open from alpha.18 to alpha.28 as a plain box and the Fade', async () => {
+    const { port, server: s } = await start();
+    const design = TEMPLATE_DESIGNS_29[40];
+    if (!design) throw new Error('Expected a template');
+    const lowerThird = lowerThirdSchema.parse({ ...design.template.input, id: 'placeholder-template' });
+    const active = { ...lowerThird, shownAt: 1000 };
+    const initial = initialEngineState();
+    const showing = { ...initial, layers: { ...initial.layers, lowerThird: active } };
+    const hiding = { ...initial, lowerThirdOff: { layer: active, at: 2000 } };
+    s.engine({ kind: 'snapshot', version: ENGINE_STATE_VERSION, rev: 5, state: showing, sentAt: 1100 });
+    const [olderTab, currentTab] = await Promise.all([feed(port), feed(port)]);
+    olderTab.ws.send(
+      JSON.stringify({
+        type: 'hello',
+        token: REMOTE_TOKEN,
+        lowerThirdMotions: ALPHA18_PHONE_LOWER_THIRD_MOTIONS,
+      }),
+    );
+    currentTab.ws.send(
+      JSON.stringify({ type: 'hello', token: REMOTE_TOKEN, lowerThirdMotions: PHONE_LOWER_THIRD_MOTIONS }),
+    );
+    const older = { ...lowerThird, animation: 'fade-steady', look: { ...lowerThird.look, style: 'box' } };
+    const tabs = [
+      { ...olderTab, mirror: new EngineMirror(), expected: older },
+      { ...currentTab, mirror: new EngineMirror(), expected: lowerThird },
+    ];
+    const expectLayer = async (index: number, leaving: boolean) => {
+      for (const tab of tabs) {
+        await until(() => tab.messages.length > index);
+        const envelope = tab.messages[index];
+        if (envelope?.type !== 'engine') throw new Error('Expected an engine message');
+        expect(tab.mirror.apply(envelope.message)).toBe('applied');
+        const layer = leaving ? tab.mirror.state?.lowerThirdOff?.layer : tab.mirror.state?.layers.lowerThird;
+        if (!layer) throw new Error('Expected a lower third');
+        const { shownAt, ...third } = layer;
+        expect(third).toEqual(tab.expected);
+        expect(shownAt).toBe(active.shownAt);
+      }
+    };
+    await expectLayer(1, false);
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: 5,
+      rev: 6,
+      ops: diffState(showing, hiding),
+      sentAt: 2000,
+    });
+    await expectLayer(2, true);
     for (const tab of tabs) tab.ws.close();
   });
 

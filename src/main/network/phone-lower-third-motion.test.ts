@@ -6,7 +6,7 @@ import { isDesignMotion } from '../../shared/lower-third-design-motions';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../shared/lower-thirds';
 import { TEMPLATE_DESIGNS_29 } from '../../shared/lower-third-template-data-29';
 import { TEMPLATE_REGISTRATIONS_29 } from '../../shared/lower-third-template-registration-29';
-import { engineForAlpha17Phone } from './phone-lower-third-motion';
+import { engineForAlpha17Phone, engineForAlpha18Phone } from './phone-lower-third-motion';
 
 /*
  * A phone or tablet page still running older code knows neither alpha.18's backgrounds nor alpha.28's choreographies:
@@ -119,5 +119,131 @@ describe('engineForAlpha17Phone', () => {
       path: ['layers', 'lowerThird'],
       value: { ...up, animation: 'fade-steady', look: { ...up.look, style: 'box' } },
     });
+  });
+});
+
+/** A template lower third, as the engine has it up. */
+function templateLayer(index: number, overrides: Partial<LowerThirdLayer> = {}): LowerThirdLayer {
+  const design = TEMPLATE_DESIGNS_29[index];
+  if (!design) throw new Error('Expected a template');
+  const input = lowerThirdInputSchema.parse(design.template.input);
+  return {
+    id: 'lt-1',
+    lines: [...input.lines],
+    look: { ...input.look },
+    logo: { media: 'media-logo-1' },
+    where: input.where,
+    animation: input.animation,
+    shownAt: 1000,
+    ...overrides,
+  };
+}
+
+/*
+ * alpha.18 to alpha.28 pages (their hello says 'alpha.18') know alpha.18's backgrounds but none of alpha.29's
+ * templates. Their styleDrawing returns nothing for a style it lacks, and their LowerThirdView then throws: the page
+ * goes blank (independent review of 1676e1f8b, 15 Dec 2026). They are sent each template as the plain box and the
+ * whole-box Fade, and everything else as it is.
+ */
+describe('engineForAlpha18Phone', () => {
+  it('sends every alpha.29 template, up or going, as the whole-box Fade in a plain box, nothing else changed', () => {
+    for (const [i, design] of TEMPLATE_DESIGNS_29.entries()) {
+      const up = templateLayer(i, {
+        outAnimation: TEMPLATE_DESIGNS_29[(i + 1) % 200]?.template.input.animation,
+      });
+      const message = snapshot(up, up);
+      const before = structuredClone(message);
+      const sent = engineForAlpha18Phone(message, message.state);
+      if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
+      for (const shown of [sent.state.layers.lowerThird, sent.state.lowerThirdOff?.layer])
+        expect(shown, design.id).toEqual({
+          ...up,
+          animation: 'fade-steady',
+          outAnimation: 'fade-steady',
+          look: { ...up.look, style: 'box' },
+        });
+      // The engine's own state and the message are never changed, not even inside.
+      expect(message, design.id).toEqual(before);
+    }
+  });
+
+  it('keeps what those pages know: backgrounds, choreographies, reviewed poses and every other animation', () => {
+    for (const id of [
+      ...CHOREOGRAPHY_IDS,
+      'design-lift',
+      'slide-left-steady',
+      'fade-steady',
+      'letter-drop',
+    ]) {
+      const message = snapshot(layer(id), layer(id));
+      const sent = engineForAlpha18Phone(message, message.state);
+      if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
+      // The very same lower thirds, up and going (the new handover field is all that is left out).
+      expect(sent.state.layers.lowerThird, id).toBe(message.state.layers.lowerThird);
+      expect(sent.state.lowerThirdOff, id).toBe(message.state.lowerThirdOff);
+    }
+  });
+
+  it('maps a template style with a known animation, and a template animation out after a known one in, each alone', () => {
+    const styled = templateLayer(5, { animation: 'slide-left-steady' });
+    const outOnly = { ...layer('slide-left-steady'), outAnimation: templateLayer(7).animation };
+    const message = snapshot(styled, outOnly);
+    const sent = engineForAlpha18Phone(message, message.state);
+    if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
+    expect(sent.state.layers.lowerThird).toEqual({ ...styled, look: { ...styled.look, style: 'box' } });
+    expect(sent.state.lowerThirdOff?.layer).toEqual({ ...outOnly, outAnimation: 'fade-steady' });
+  });
+
+  it('sends a template going in a lowerThirdOff op the same way, and never the new handover field', () => {
+    const going = templateLayer(12);
+    const base = initialEngineState();
+    const state: EngineState = { ...base, lowerThirdOff: { layer: going, at: 2000 } };
+    const other = { path: ['layers', 'slide'], value: null };
+    const message: EngineMessage = {
+      kind: 'patch',
+      version: 1,
+      baseRev: 8,
+      rev: 9,
+      ops: [
+        other,
+        { path: ['lowerThirdOff'], value: state.lowerThirdOff },
+        { path: ['lowerThirdTakeover'], value: null },
+      ],
+      sentAt: 0,
+    };
+    const before = structuredClone(message);
+    const sent = engineForAlpha18Phone(message, state);
+    if (sent.kind !== 'patch') throw new Error('Expected a patch');
+    expect([sent.baseRev, sent.rev]).toEqual([8, 9]);
+    expect(sent.ops).toHaveLength(2);
+    expect(sent.ops[0]).toBe(other);
+    expect(sent.ops[1]).toEqual({
+      path: ['lowerThirdOff'],
+      value: {
+        layer: { ...going, animation: 'fade-steady', look: { ...going.look, style: 'box' } },
+        at: 2000,
+      },
+    });
+    expect(message).toEqual(before);
+    // A snapshot with the handover field: never sent it either.
+    const snap = {
+      ...snapshot(null, null),
+      state: { ...snapshot(null, null).state, lowerThirdTakeover: null },
+    };
+    const sentSnapshot = engineForAlpha18Phone(snap, snap.state);
+    if (sentSnapshot.kind !== 'snapshot') throw new Error('Expected a snapshot');
+    expect(Object.hasOwn(sentSnapshot.state, 'lowerThirdTakeover')).toBe(false);
+  });
+});
+
+describe('engineForAlpha17Phone, an alpha.28 choreography going out', () => {
+  it('sends it as its nearest design move, as it does one coming in (review of 1676e1f8b)', () => {
+    for (const id of CHOREOGRAPHY_IDS) {
+      const going = { ...layer('slide-left-steady'), outAnimation: id };
+      const message = snapshot(going, null);
+      const sent = engineForAlpha17Phone(message, message.state);
+      if (sent.kind !== 'snapshot') throw new Error('Expected a snapshot');
+      expect(sent.state.layers.lowerThird?.outAnimation, id).toBe(CHOREOGRAPHIES[id].nearest);
+    }
   });
 });
