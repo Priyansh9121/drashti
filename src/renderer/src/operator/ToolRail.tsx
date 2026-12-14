@@ -213,6 +213,15 @@ function LegacyToolRail({
   );
 }
 
+/** The chosen marker stays inside the trigger, including a portalled overflow trigger. */
+const placedOpenBar = (
+  <span
+    aria-hidden="true"
+    data-tool-open-bar=""
+    className={`pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
+  />
+);
+
 /** Arranged navigation retains the dock's controller and one mounted trigger per eligible tool. */
 function PlacedToolRail({
   eligible,
@@ -239,6 +248,7 @@ function PlacedToolRail({
   const expanded = open && hasMore;
   const focusedOverflow = overflow.includes(roving) ? roving : (overflow[0] ?? roving);
   const foldedFocus = overflow.includes(roving) || (visible.length === 0 && hasMore);
+  const foldedSelection = selected !== null && overflow.includes(selected);
   const foldedStates = running.filter((status) => overflow.includes(status.toolId));
   const moreWords = ['More tools', ...foldedStates.map((status) => status.label)].join('. ');
   const close = (focus: boolean) => {
@@ -342,7 +352,7 @@ function PlacedToolRail({
           role={folded ? 'menuitem' : undefined}
           size="sm"
           variant={active ? 'secondary' : 'ghost'}
-          className="placed-tool-trigger"
+          className="relative placed-tool-trigger"
           style={toolIdentityStyle(id)}
           data-testid={`tool-rail-${id}`}
           aria-expanded={active}
@@ -393,6 +403,7 @@ function PlacedToolRail({
               </span>
             </>
           )}
+          {active && (!folded || expanded) && placedOpenBar}
         </Button>
       </Tooltip>
     );
@@ -432,7 +443,7 @@ function PlacedToolRail({
           <Button
             size="sm"
             variant="ghost"
-            className="placed-tool-more"
+            className="relative placed-tool-more"
             data-testid="tool-more"
             aria-label={moreWords}
             aria-haspopup="menu"
@@ -459,6 +470,7 @@ function PlacedToolRail({
                 {foldedStates.length}
               </span>
             )}
+            {foldedSelection && !expanded && placedOpenBar}
           </Button>
         )}
       </div>
