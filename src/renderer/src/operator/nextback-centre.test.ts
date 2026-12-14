@@ -16,11 +16,20 @@ import { NextBack, NOTHING_NEXT, Oops } from './NextBack';
 const markup = (oops = true): string =>
   renderToStaticMarkup(createElement(NextBack, { platform: 'darwin', run: () => undefined, oops }));
 // The files that place Oops (a renderer test reads no files: Vite hands them over).
-const sources = import.meta.glob<string>(['./LivePreview.tsx', './App.tsx', '../practice/PracticeShow.tsx'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+const sources = import.meta.glob<string>(
+  [
+    './LivePreview.tsx',
+    './App.tsx',
+    '../practice/PracticeShow.tsx',
+    './ArrangementLive.tsx',
+    './NextBack.tsx',
+  ],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
 const here = (file: string): string => {
   const text = sources[`./${file}`] ?? sources[file];
   if (text === undefined) throw new Error(`Not read: ${file}`);
@@ -336,7 +345,7 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     expect(simple).toContain(`>${NOTHING_NEXT}</p>`);
   });
 
-  it('Pro Mode: Oops is beside the LIVE word, not under Back and Next (P5)', () => {
+  it('Oops: beside the LIVE word in the practice show (P5); with Back and Next in arranged Pro Mode (alpha.29)', () => {
     expect(markup()).not.toContain('show-oops');
     expect(markup(false)).not.toContain('show-oops');
     const preview = here('LivePreview.tsx');
@@ -347,10 +356,20 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
       preview.indexOf('data-testid="live-preview"'),
     );
     expect(line).toMatch(/\{blackout && <Badge[^}]*\}\s*\{help\.button\}\s*\{oops\}\s*<\/div>/u);
-    for (const file of ['App.tsx', '../practice/PracticeShow.tsx'])
-      expect(here(file), file).toMatch(
-        /<LivePreview oops=\{<Oops platform=\{platform\} run=\{run\} \/>\} \/>/u,
-      );
+    // The practice show keeps Oops beside the LIVE word, as in alpha.28.
+    expect(here('../practice/PracticeShow.tsx')).toMatch(
+      /<LivePreview oops=\{<Oops platform=\{platform\} run=\{run\} \/>\} \/>/u,
+    );
+    // alpha.29 (owner-approved BUILD-SPEC: "Back · Next · Oops" under the program): Pro Mode's arranged LIVE gives
+    // Oops to NextBack's arranged transport, and its LIVE picture carries none.
+    const arranged = here('ArrangementLive.tsx');
+    expect(arranged).toMatch(/program=\{<LivePreview \/>\}/u);
+    expect(arranged).not.toMatch(/<LivePreview oops=/u);
+    expect(arranged).toMatch(/<NextBack\s+platform=\{platform\}\s+run=\{run\}\s+arranged\b/u);
+    expect(here('NextBack.tsx')).toMatch(
+      /if \(arranged\)\s*return \(\s*<ArrangementTransport[^]*?oops=\{<Oops platform=\{platform\} run=\{run\} \/>\}/u,
+    );
+    expect(here('App.tsx')).not.toMatch(/<LivePreview oops=/u);
     // Oops there is 24 px high, as the ? beside it, so the LIVE word's line (h-6) never grows.
     expect(button(oopsMarkup(), 'show-oops').own.split(/\s+/u)).toContain('h-6');
   });

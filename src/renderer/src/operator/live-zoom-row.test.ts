@@ -13,12 +13,21 @@ import { NextBack } from './NextBack';
  * Go and Cancel (their bar comes on Go).
  */
 
-// The three files' own text (a renderer test reads no files: Vite hands them over).
-const sources = import.meta.glob<string>(['./App.tsx', './LiveZoom.tsx', '../simple/SimpleApp.tsx'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+// The files' own text (a renderer test reads no files: Vite hands them over).
+const sources = import.meta.glob<string>(
+  [
+    './App.tsx',
+    './LiveZoom.tsx',
+    '../simple/SimpleApp.tsx',
+    './ArrangementLive.tsx',
+    './ArrangementLiveTools.tsx',
+  ],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
 const here = (file: string): string => {
   const text = sources[`./${file}`] ?? sources[file];
   if (text === undefined) throw new Error(`Not read: ${file}`);
@@ -56,9 +65,12 @@ describe("the live zoom's buttons on Up next's line (Oops's until alpha.28)", ()
   });
 
   it('Pro Mode gives them to NextBack, not to the time bars’ kept room', () => {
-    const source = here('App.tsx');
-    expect(source).toMatch(/<NextBack[^>]*\btools=\{<LiveZoomControls \/>\}/u);
-    expect(source).toMatch(/under=\{\s*<VideoCueStrip \/>\s*\}/u);
+    // alpha.29: Pro Mode's LIVE is the arrangement's (ArrangementLive.tsx); its NextBack, arranged, gets the tools.
+    const source = here('ArrangementLive.tsx');
+    expect(source).toMatch(
+      /<NextBack\s+platform=\{platform\}\s+run=\{run\}\s+arranged\b[^]*?\btools=\{<LiveZoomControls \/>\}\s*\/>/u,
+    );
+    expect(here('ArrangementLiveTools.tsx')).toMatch(/under=\{\s*<VideoCueStrip \/>\s*\}/u);
   });
 
   it('Simple Mode keeps them under the time bars, in their kept room, as before alpha.27 (rc1 review)', () => {
