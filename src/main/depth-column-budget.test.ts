@@ -206,6 +206,8 @@ const touches = (complex: string) => {
     )
   );
 };
+/** The resizable arrangement grid (operator/arrangement-grid.css, alpha.29 Pro Mode), as its rules begin. */
+const ARRANGED = ".arrangement-grid[data-arrangement-resizable='true']";
 /** Every stylesheet in the renderer, by its path from src/renderer/src. */
 const STYLESHEETS = readdirSync(renderer, { recursive: true, encoding: 'utf8' })
   .map((path) => path.replace(/\\/gu, '/'))
@@ -331,10 +333,16 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
 
   it('the practice show’s middle (a section) has Depth’s viewport, as the others’ main does: the divider’s 24 px once', () => {
     expect(MIDDLES, 'what each window puts in the middle: no other is a section').toEqual({
-      'operator/App.tsx': 'main',
       'practice/PracticeShow.tsx': 'section',
       'simple/SimpleApp.tsx': 'main',
     });
+    // alpha.29: Pro Mode lays out the owner-approved arrangement, not Columns. Its middle slot is the same main
+    // (operator/Middle.tsx), and look-depth.css spells no arrangement, so Depth adds no room there (below: its 24 px).
+    const app = text('operator/App.tsx');
+    expect(app).not.toMatch(/<Columns\b/u);
+    expect(app).toMatch(/\bmiddle: <Middle platform=\{platform\} \/>,/u);
+    expect(rootTag(text('operator/Middle.tsx'), 'Middle')).toBe('main');
+    expect(depthCss).not.toMatch(/arrangement/u);
     const selected = MIDDLE_CHILD.slice(':is('.length, -1).split(', ');
     expect(
       Object.values(MIDDLES).filter((tag) => tag === undefined || !selected.includes(tag)),
@@ -365,6 +373,7 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
       'look-depth.css’s at-rules: the one every rule lies in',
     ).toEqual(['@media not (forced-colors: active)']);
     const problems: string[] = [];
+    const arranged: string[] = [];
     // The rules setting each side of each element's padding and margin: a rule once however many of its spellings name
     // that element, and two rules only where they set one side (the depthbudget-nits review's note, U8).
     const rulesPer = new Map<string, Set<number>>();
@@ -379,6 +388,10 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
         );
         if (sets.length === 0) continue;
         for (const complex of topLevel(rule.selector).filter(touches)) {
+          if (path === 'operator/arrangement-grid.css' && complex.startsWith(ARRANGED)) {
+            arranged.push(`${complex} { ${JSON.stringify(rule.decls)} }`);
+            continue;
+          }
           if (path !== 'styles/look-depth.css' || !complex.startsWith(`${SCOPE} `)) {
             problems.push(`${path}: ${complex}`);
             continue;
@@ -401,6 +414,20 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
         }
       }
     expect(problems, 'padding or margin on these elements that the model above would not read').toEqual([]);
+    // The arrangement's own splitter room (alpha.29, every look): its gutter keeps the divider's 24 px, and the chat
+    // card's place in the middle slot takes them back, so it spans the whole middle, as in Columns.
+    expect(
+      arranged,
+      'the arranged middle: only the chat card place, given back the divider\u2019s reach',
+    ).toEqual([
+      `${ARRANGED} [data-arrangement-slot='middle'][data-arrangement-gutter='end'] [data-testid='pop-place'] { ${JSON.stringify({ 'margin-inline-end': `-${String(target.reach)}px` })} }`,
+    ]);
+    expect(
+      rulesOf(strip('operator/arrangement-grid.css'))
+        .filter((rule) => rule.selector === `${ARRANGED} [data-arrangement-gutter='end']`)
+        .map((rule) => rule.decls),
+      'the arrangement gutter: the divider\u2019s reach, once',
+    ).toEqual([{ 'padding-inline-end': `${String(target.reach)}px` }]);
     expect(
       [...rulesPer]
         .filter(([, rules]) => rules.size > 1)
