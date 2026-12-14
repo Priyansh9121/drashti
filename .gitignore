@@ -28,3 +28,6 @@ migration-samples/
 /.scratch/
 # every appearance, side by side, from a screenshots run (Session 40): for choosing, never committed
 /docs/screenshots/appearances/
+
+# Retained local handover evidence; never product source.
+/work/lead-lt/
