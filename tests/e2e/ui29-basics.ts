@@ -429,6 +429,7 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
         source: owned.source,
         touchedFiles: owned.touchedFiles,
         observation: measured.observation,
+        scrollEvidence: measured.scrollEvidence,
         faults,
       });
       expect(
@@ -445,6 +446,7 @@ export async function sweepBasicsCell(run: BasicsRun, scope: string, cell: Basic
         scenario: scenario.id,
         phase: 'rest',
         observation: rest.observation,
+        scrollEvidence: rest.scrollEvidence,
         faults: restFaults,
       });
       expect(restFaults, `${basicsKey(cell)}/${scope}/${scenario.id}: final resting geometry`).toEqual([]);

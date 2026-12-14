@@ -78,6 +78,10 @@ export type BasicsKind =
   | 'focus-ring'
   | 'focus-clipping'
   | 'layout-drift'
+  | 'line-height-pixel'
+  | 'picture-height-pixel'
+  | 'bar-layout-space'
+  | 'strip-partial-horizontal'
   | 'rest-pixel';
 export interface BasicsCheck {
   kind: BasicsKind;
@@ -85,6 +89,8 @@ export interface BasicsCheck {
   actual: number;
   expected?: number;
   detail?: string;
+  /** Intentional horizontal strip clipping is accepted only with a successful matching native probe. */
+  scrollHost?: string;
 }
 export interface BasicsObservation {
   source: 'real-app-dom';
@@ -94,6 +100,31 @@ export interface BasicsObservation {
   checks: BasicsCheck[];
   /** Missing native text metrics, unsupported clipping, lost roots, etc. Never an implicit PASS. */
   unmeasured: string[];
+  /** Real native inner-scroller evidence. No metadata-only allowance or inferred keyboard PASS. */
+  scrollers?: BasicsScrollerObservation[];
+}
+export interface BasicsScrollerObservation {
+  element: string;
+  arrangement: string | null;
+  nativeHost: boolean;
+  clientWidth: number | null;
+  scrollWidth: number | null;
+  clientHeight: number | null;
+  scrollHeight: number | null;
+  cardCount: number;
+  scrollbarCoverPx: number | null;
+  lastCardCutPx: number | null;
+  windowDriftPx: number | null;
+  engineUnchanged: boolean | null;
+  keyboard: {
+    initial: number;
+    home: number;
+    right: number;
+    end: number;
+    left: number;
+    restored: number;
+    focused: boolean;
+  } | null;
 }
 export interface BasicsFault {
   rule: BasicsRule;
@@ -176,6 +207,10 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
     'focus-ring': 8,
     'focus-clipping': 8,
     'layout-drift': 10,
+    'line-height-pixel': 10,
+    'picture-height-pixel': 10,
+    'bar-layout-space': 10,
+    'strip-partial-horizontal': 4,
     'rest-pixel': 10,
   };
   const zero = new Set<BasicsKind>([
@@ -184,8 +219,14 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
     'overlap',
     'focus-clipping',
     'layout-drift',
+    'bar-layout-space',
   ]);
+  const partial: BasicsCheck[] = [];
   for (const check of observation.checks) {
+    if (check.kind === 'strip-partial-horizontal') {
+      partial.push(check);
+      continue;
+    }
     let expected = check.expected;
     let off: number;
     let tolerance = 0;
@@ -206,7 +247,7 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
     } else if (check.kind === 'spacing-grid') {
       expected = Math.round(check.actual / 4) * 4;
       off = Math.abs(check.actual - expected);
-    } else if (check.kind === 'rest-pixel') {
+    } else if (['rest-pixel', 'line-height-pixel', 'picture-height-pixel'].includes(check.kind)) {
       expected = Math.round(check.actual);
       off = Math.abs(check.actual - expected);
     } else if (check.kind === 'text-inset') {
@@ -229,6 +270,104 @@ export function basicsFaults(observation: BasicsObservation): BasicsFault[] {
         detail: check.detail ?? '',
       });
     }
+  }
+  const verifiedStrips = new Set<string>();
+  for (const scroller of observation.scrollers ?? []) {
+    const before = faults.length;
+    const measured = (value: number | null): value is number =>
+      typeof value === 'number' && Number.isFinite(value);
+    const issue = (
+      measure: string,
+      actual: number | null,
+      expected: number | null,
+      detail: string,
+      off = actual !== null && expected !== null ? Math.abs(actual - expected) : null,
+    ) =>
+      faults.push({
+        rule: 4,
+        element: scroller.element,
+        measure,
+        actualPx: actual,
+        expectedPx: expected,
+        offPx: off,
+        detail,
+      });
+    const unknown = (detail: string) => issue('unmeasured', null, null, detail);
+    if (
+      !measured(scroller.clientWidth) ||
+      scroller.clientWidth <= 0 ||
+      !measured(scroller.scrollWidth) ||
+      scroller.scrollWidth < scroller.clientWidth ||
+      !measured(scroller.clientHeight) ||
+      scroller.clientHeight <= 0 ||
+      !measured(scroller.scrollHeight) ||
+      scroller.scrollHeight < scroller.clientHeight
+    ) {
+      unknown('native scroller dimensions unavailable or inconsistent');
+      continue;
+    }
+    const maximum = scroller.scrollWidth - scroller.clientWidth;
+    if (!scroller.nativeHost || !['big-live', 'video-watch'].includes(scroller.arrangement ?? '')) {
+      if (maximum > 0)
+        issue('horizontal-scroll', maximum, 0, 'only the actual native G/N slide strip may scroll sideways');
+      continue;
+    }
+    if (!Number.isInteger(scroller.cardCount) || scroller.cardCount < 1) {
+      if (maximum > 0) unknown('overflowing native strip has no measured actual cards');
+      continue;
+    }
+    for (const [name, value] of [
+      ['strip-scrollbar-cover', scroller.scrollbarCoverPx],
+      ['strip-last-card', scroller.lastCardCutPx],
+      ['strip-window-scroll', scroller.windowDriftPx],
+      ['strip-vertical-scroll', scroller.scrollHeight - scroller.clientHeight],
+    ] as const) {
+      if (!measured(value) || value < 0) unknown(`${name}: actual pixel measurement unavailable`);
+      else if (value > 0) issue(name, value, 0, 'native cards stay whole and the window stays still');
+    }
+    if (maximum === 0) continue; // This state has no horizontal scrolling to exercise; it is not overflow-coverage proof.
+    const key = scroller.keyboard;
+    if (!key || ![key.initial, key.home, key.right, key.end, key.left, key.restored].every(Number.isFinite)) {
+      unknown('actual Home/Right/End/Left keyboard positions unavailable');
+      continue;
+    }
+    if (!key.focused)
+      issue('strip-keyboard-focus', 0, 1, 'the native strip itself must hold real keyboard focus');
+    if (key.home !== 0) issue('strip-keyboard-home', key.home, 0, 'actual Home key must reach the start');
+    if (key.end !== maximum)
+      issue(
+        'strip-keyboard-end',
+        key.end,
+        maximum,
+        'actual End key must reach the entire native scroll range',
+      );
+    if (!(key.right > key.home && key.right <= maximum))
+      issue('strip-keyboard-right', key.right, null, 'actual ArrowRight must move inside the native strip');
+    if (!(key.left < key.end && key.left >= 0))
+      issue('strip-keyboard-left', key.left, null, 'actual ArrowLeft must move inside the native strip');
+    if (key.restored !== key.initial)
+      issue('strip-restore', key.restored, key.initial, 'restore only the test-owned view position');
+    if (scroller.engineUnchanged === null) unknown('actual show snapshot comparison unavailable');
+    else if (!scroller.engineUnchanged)
+      issue('strip-show-change', 0, 1, 'strip keys must never dispatch a show change');
+    if (faults.length === before) verifiedStrips.add(scroller.element);
+  }
+  for (const check of partial) {
+    if (
+      Number.isFinite(check.actual) &&
+      check.actual >= 0 &&
+      (check.actual === 0 || (check.scrollHost && verifiedStrips.has(check.scrollHost)))
+    )
+      continue;
+    faults.push({
+      rule: 4,
+      element: check.element,
+      measure: 'strip-partial-horizontal',
+      actualPx: Number.isFinite(check.actual) ? check.actual : null,
+      expectedPx: 0,
+      offPx: Number.isFinite(check.actual) ? Math.abs(check.actual) : null,
+      detail: 'intentional horizontal clipping requires complete matching G/N native probe evidence',
+    });
   }
   return faults;
 }

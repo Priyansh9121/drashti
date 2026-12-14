@@ -1,0 +1,32 @@
+{
+  "kind": "Read-only review/native source references, not native App measurements",
+  "sources": [
+    {
+      "path": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/review/basics-sweep.cjs",
+      "sha256": "026f4b33d764c4c64e2c14fdb507c19b477dcf5df52a33277ff24ddbce9d5399"
+    },
+    {
+      "path": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/BASICS-MOCK-SWEEP-29.md",
+      "sha256": "9d73c97188f9e3e4347cbc9005d8fe5e9c04eaa8004a0b30d03329965e35b596"
+    },
+    {
+      "path": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/BASICS-CHECKLIST.md",
+      "sha256": "0d7d6a1859d9c022fc9c0726c342242abfc351659036314ae488a57909db058b"
+    },
+    {
+      "path": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/build/BASICS-NATIVE-PORT-29.md",
+      "sha256": "f0bef3139c3bf1a3ddfb1e9dedf4e24754283ba0d9b44f7a6ef1b4eb9110f0c9"
+    }
+  ],
+  "mockClaim": "20arrangements x2sizes xEnglish/Gujarati; reported0 apart from named N geometry and G/N strip exceptions;80mock contrast checks and170mock tool openings are not native R1-R8/AA/functional acceptance.",
+  "nativePolicy": "Window cannot scroll sideways; only actual G/N native inner Thumbnail-grid strips may scroll if keyboard scrolling, whole last card and scrollbar clearance are measured. N116compact fallback remains; no automatic148change.",
+  "notCopied": [
+    "mock23.5px target cutoff",
+    "mock0.5px overlap tolerance",
+    "mock1px inline baseline tolerance",
+    "mock0.02fractional epsilon",
+    "mock2px assumed shadow ring",
+    "blanket18px font line height",
+    "mock UI/colour/control fixtures"
+  ]
+}
