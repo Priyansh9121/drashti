@@ -14,6 +14,11 @@ export interface AuthoredSceneProps29 {
   userLogo?: ReactNode;
   /** Optional sole-kernel output. Without it, the authored animated Pro paint remains. */
   gpuLayer?: ReactNode;
+  /**
+   * The caller's paint for each later frame of the existing engine clock, with no React render per frame (pass a
+   * stable callback); null once this drawing is gone. Painting returns whether any part changed.
+   */
+  onPainter?: (paint: ((frame: TemplateSceneFrame29) => boolean) | null) => void;
 }
 /** One source-coordinate stage keeps vector motion, native word fitting and all protected grounds in register. */
 export function AuthoredLowerThirdScene29({
@@ -23,6 +28,7 @@ export function AuthoredLowerThirdScene29({
   frame,
   userLogo,
   gpuLayer,
+  onPainter,
 }: AuthoredSceneProps29) {
   const root = useRef<HTMLDivElement>(null);
   const binding = useRef<TemplatePaintBinding29 | null>(null);
@@ -33,11 +39,14 @@ export function AuthoredLowerThirdScene29({
   const hasLogo = Boolean(userLogo),
     hasGpu = Boolean(gpuLayer);
   useLayoutEffect(() => {
-    binding.current = root.current ? bindTemplatePaint29(root.current) : null;
+    const bound = root.current ? bindTemplatePaint29(root.current) : null;
+    binding.current = bound;
+    onPainter?.(bound ? (next) => paintTemplateParts29(bound, next.poses, next.clock) : null);
     return () => {
       binding.current = null;
+      onPainter?.(null);
     };
-  }, [design, input.lines, input.look, hasLogo, hasGpu]);
+  }, [design, input.lines, input.look, hasLogo, hasGpu, onPainter]);
   useLayoutEffect(() => {
     if (binding.current) paintTemplateParts29(binding.current, frame.poses, frame.clock);
   }, [frame, design, input.lines, input.look, hasLogo, hasGpu]);
