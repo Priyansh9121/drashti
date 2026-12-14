@@ -39,6 +39,7 @@ import {
 import { systemPrefersReducedMotion } from '../motion/policy';
 import { subscribeReducedMotion } from '../motion/preference';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
+import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manifest';
 
 /*
  * The Appearance window (Sessions 39–40; View › Appearance…, Pro Mode): every appearance drawn as a small
@@ -58,11 +59,13 @@ import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
  * Follow the computer's picture: Black and White in the same palette-preserving Depth structure as the
  * named appearances and one's own choices.
  */
-export function FollowPreview() {
+export function FollowPreview({ defaults }: { defaults?: readonly Appearance[] }) {
+  const black = defaults?.find((appearance) => appearance.id === 'black') ?? BLACK;
+  const white = defaults?.find((appearance) => appearance.id === 'white') ?? WHITE;
   return (
     <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <DepthPreview appearance={BLACK} />
-      <DepthPreview appearance={WHITE} />
+      <DepthPreview appearance={black} />
+      <DepthPreview appearance={white} />
     </div>
   );
 }
@@ -212,13 +215,30 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
     words === '' || c.name.toLowerCase().includes(words) || (c.family ?? '').toLowerCase().includes(words);
   // Favourites first, in the order they were starred, each shown there and not again in its family.
   const starred = new Set(view?.favourites ?? []);
-  const groups = GROUP_ORDER.map((name) => ({
-    name,
-    choices:
-      name === FAVOURITES
-        ? (view?.favourites ?? []).flatMap((id) => all.filter((c) => c.id === id && found(c)))
-        : all.filter((c) => c.family === name && !starred.has(c.id) && found(c)),
-  })).filter((g) => g.choices.length > 0);
+  const hasCatalogue = all.some((choice) => choice.family === CORE_DISPLAY_GROUP);
+  const families = [...new Set(all.flatMap((choice) => (choice.family === null ? [] : [choice.family])))];
+  const groupOrder = hasCatalogue
+    ? [
+        CORE_DISPLAY_GROUP,
+        FAVOURITES,
+        ...families.filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY),
+        OWN_FAMILY,
+      ]
+    : GROUP_ORDER;
+  // The approved ten stay first; a starred core retains its star without duplicating its radio.
+  const groups = groupOrder
+    .map((name) => ({
+      name,
+      choices:
+        name === FAVOURITES
+          ? (view?.favourites ?? []).flatMap((id) =>
+              all.filter((c) => c.id === id && c.family !== CORE_DISPLAY_GROUP && found(c)),
+            )
+          : all.filter(
+              (c) => c.family === name && (!starred.has(c.id) || name === CORE_DISPLAY_GROUP) && found(c),
+            ),
+    }))
+    .filter((g) => g.choices.length > 0);
   const followShown = found(follow);
   const choices: Choice[] = [...(followShown ? [follow] : []), ...groups.flatMap((g) => g.choices)];
   const ids = choices.map((c) => c.id);
@@ -249,7 +269,11 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         }}
         {...choiceCard(checked, cx('flex flex-col gap-2 p-2', c.id === FOLLOW && 'col-span-2'))}
       >
-        {c.appearance ? <AppearancePreview appearance={c.appearance} depth /> : <FollowPreview />}
+        {c.appearance ? (
+          <AppearancePreview appearance={c.appearance} depth />
+        ) : (
+          <FollowPreview defaults={view?.list} />
+        )}
         <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 flex-1 truncate font-bold text-fg" title={c.name}>
             {c.name}

@@ -200,7 +200,14 @@ export interface Appearance {
   /** The window's zones (Session 44, zones.ts): the left column, the middle, the right column, the layer bar. */
   readonly zones: Zones;
   /** A built-in one's family (Session 60); one a person makes has none (it is in "Your own"). */
-  readonly family?: AppearanceFamily;
+  readonly family?: string;
+  /** Curated catalogue cores are displayed first without changing their actual numeric family. */
+  readonly displayGroup?: 'Default';
+  /** Exact curated source for previews; custom/legacy appearances retain their original model. */
+  readonly combination?: {
+    readonly arrangement: ArrangementId;
+    readonly tokens: Readonly<Record<string, string>>;
+  };
   /** A live one's moving touch (Session 60); a still one has none. */
   readonly moving?: LookMoving;
   /**
@@ -211,7 +218,7 @@ export interface Appearance {
 }
 
 /** The family an appearance is shown in. */
-export const familyOf = (a: Appearance): AppearanceFamily | typeof OWN_FAMILY => a.family ?? OWN_FAMILY;
+export const familyOf = (a: Appearance): string => a.displayGroup ?? a.family ?? OWN_FAMILY;
 
 /**
  * Drawn on Black's or White's own ground: Black, White and their colour combos (alpha.28, combos.ts). Their window,
@@ -328,7 +335,7 @@ export interface AppearanceView {
 }
 
 /** The editor's marks, seen against any slide: the same in every appearance. */
-const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
+export const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
 
 /** The states on dark surfaces: Drashti's as they always were. */
 export const DARK_STATES = {
