@@ -267,16 +267,7 @@ for (const { mode, phones } of [
         if (mode === 'pro') await expect(win.getByTestId('slide-grid')).toBeVisible();
         const expected =
           mode === 'pro'
-            ? [
-                'playlists',
-                'wallpapers',
-                'slides',
-                'controls',
-                'nextback',
-                'live',
-                tool.help,
-                ...(size.width >= 1280 ? ['statusbar'] : []),
-              ]
+            ? ['playlists', 'wallpapers', 'slides', 'controls', 'nextback', 'live', tool.help]
                 .map((id) => `what-is-this-${id}`)
                 .sort()
             : [];

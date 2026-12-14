@@ -8,8 +8,9 @@ import { connectKeyHints, toggleHelp, useHelp } from './help-store';
 import { connectHelpMenu } from './help-menu';
 
 /*
- * The status bar's Help switch (alpha.24, the owner's "non-congusted UI"; help-store.ts): where the bar's ? was, in Pro
- * and Simple Mode. On, every ? shows (Pro Mode's: Simple Mode has none) and the keys beside the buttons' words; off,
+ * The Help switch (alpha.24, the owner's "non-congusted UI"; help-store.ts): in the status bar where its ? was until
+ * alpha.28.1, in the bottom strip of show controls since (operator/LayerBar.tsx; the owner: "also remove this line from
+ * bottom"), in Pro and Simple Mode. On, every ? shows (Pro Mode's: Simple Mode has none) and the keys beside the buttons' words; off,
  * neither, so the window is calm. A toggle button (aria-pressed), named Help; its ? a picture of the word. It changes at
  * once, as everything that shows or hides help does: nothing moves.
  */
@@ -44,8 +45,11 @@ const NARROW = 'max-[1280px]:w-6 max-[1280px]:justify-center max-[1280px]:px-0';
 export function HelpSwitch({
   platform,
   ask = null,
+  className,
 }: {
   platform: string;
+  /** Its height where it stands: the strip of show controls' 32 px since alpha.28.1 (its buttons' one row). */
+  className?: string;
   /**
    * The status bar's own ? (useWhatIsThis's, null while Help is off), after the switch: gone below 1280 px, as the
    * header's are, so a narrow bar holds no more than it did with its ? alone.
@@ -76,6 +80,7 @@ export function HelpSwitch({
           className={cx(
             'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm border border-transparent px-1.5 font-medium text-muted aria-pressed:border-field aria-pressed:bg-panel-2 aria-pressed:text-fg',
             NARROW,
+            className,
           )}
         >
           <span

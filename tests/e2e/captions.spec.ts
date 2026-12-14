@@ -165,7 +165,7 @@ test('off until turned on and marked Trial; on, what is heard shows on the stage
  * Live Captions… opens the dialog, which says what was measured; off, the line goes. Simple Mode shows the line too,
  * without the button (the dialog is Pro Mode's).
  */
-test('captions resting because the computer cannot keep up say so in the status bar, and the dialog says what was measured', async () => {
+test('captions resting because the computer cannot keep up say so with the status cards (the status bar until alpha.28.1), and the dialog says what was measured', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp({ ...NO_PLACEHOLDERS, ...SPEECH, DRASHTI_TEST_SPEECH_HOLD: '1' });
   try {
@@ -183,11 +183,10 @@ test('captions resting because the computer cannot keep up say so in the status 
     await expect(line).toHaveText('Captions are resting: this computer cannot keep up.Live Captions…', {
       timeout: 15_000,
     });
-    await expectFits(
-      win.getByRole('contentinfo', { name: 'Status' }),
-      'the status bar with captions resting',
-    );
-    await expectNoSeriousA11yIssues(win, 'Captions resting, in the status bar');
+    // A status card with the notices since alpha.28.1 (the owner: "also remove this line from bottom"): whole in sight.
+    await expectFits(win.getByTestId('status-cards'), 'the status cards with captions resting');
+    await expect(line).toBeInViewport({ ratio: 1 });
+    await expectNoSeriousA11yIssues(win, 'Captions resting, with the status cards');
 
     // Its button opens the dialog, which says what was measured.
     await line.getByRole('button', { name: 'Live Captions…' }).click();
@@ -479,17 +478,15 @@ test('"Captions in" under Speaker’s language: greyed out with the reason, the 
     await expectFits(dialog, 'the Live captions dialog, the translation pack gone, at 1024 × 645');
     await expectNoSeriousA11yIssues(win, 'Live captions, the translation pack gone');
 
-    // The status bar says so, with the dialog closed.
+    // The status cards say so (the status bar until alpha.28.1), with the dialog closed.
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     const line = win.getByTestId('captions-warning');
     await expect(line).toHaveText(
       'Translated captions are off: the translation model pack is not on this computer.Live Captions…',
     );
-    await expectFits(
-      win.getByRole('contentinfo', { name: 'Status' }),
-      'the status bar, translated captions off',
-    );
+    await expectFits(win.getByTestId('status-cards'), 'the status cards, translated captions off');
+    await expect(line).toBeInViewport({ ratio: 1 });
 
     // The engine stopped: the reason, its fault, and Try again (choosing Hindi again: main tries once more, df4a47045).
     await chooseMenuItem(app, 'live-captions');

@@ -239,7 +239,8 @@ test('Pro Mode at 1024 × 645: Audio stays inside the live column when it scroll
     ),
   ).toBeGreaterThan(0);
   expect(await win.evaluate(() => document.scrollingElement?.scrollHeight)).toBe(CI_WINDOW.height);
-  await expect(win.getByRole('contentinfo', { name: 'Status' })).toBeInViewport({ ratio: 1 });
+  // The window's last row whole in sight: the show controls' strip since alpha.28.1 (the status bar until then).
+  await expect(win.getByRole('region', { name: 'Show controls' })).toBeInViewport({ ratio: 1 });
   await app.close();
 });
 
@@ -403,6 +404,9 @@ const proBar = (first: string, lit: string[], wallpaper: string, blackout: strin
   // (P7: the top bar's alone, opening its own window).
   'Lower Thirds',
   'What is this? Show controls',
+  // Help's switch, just after the strip's ?, since alpha.28.1 (the status bar's until then: the owner's "also remove
+  // this line from bottom"): its ? and its word.
+  '?Help',
   wallpaper,
   blackout,
 ];
@@ -622,6 +626,8 @@ test('Simple Mode’s bar fits from 1008 px wide, its Slide, Background and Audi
       if (lit.includes(layer)) return `Clear ${layer} (on screen) ${key}`;
       return `Clear ${layer}`;
     }),
+    // Help's switch before the Wallpaper since alpha.28.1, as in Pro Mode's (the status bar's until then).
+    '?Help',
     wallpaper,
     blackout,
   ];

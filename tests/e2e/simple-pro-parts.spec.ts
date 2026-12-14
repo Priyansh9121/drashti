@@ -587,7 +587,8 @@ test('Simple Mode’s bar: Slide, Background and Audio beside Clear all, as Pro 
     return { slide: l.slide !== null, background: l.background !== null, audio: l.audio !== null };
   };
   await upAll();
-  // In the order of their keys, beside Clear all, before the Wallpaper and Black-out; lit, with their keys.
+  // In the order of their keys, beside Clear all, before the Wallpaper and Black-out; lit, with their keys. Help's
+  // switch just before the Wallpaper since alpha.28.1 (the status bar's until then), as in Pro Mode's strip.
   const names = await bar
     .locator('button')
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''));
@@ -596,6 +597,7 @@ test('Simple Mode’s bar: Slide, Background and Audio beside Clear all, as Pro 
     'simple-clear-slide',
     'simple-clear-background',
     'simple-clear-audio',
+    'help-toggle',
     'simple-wallpaper',
     'simple-blackout',
   ]);
@@ -668,8 +670,10 @@ test('Simple Mode from CI’s 1024 × 645 up: Audio under the time bar and above
       const audio = at('[data-testid="audio-group"]');
       const times = at('[data-testid="time-bars"]');
       const bar = at('[data-testid="simple-buttons"]');
-      const status = at('footer[aria-label="Status"]');
-      if (!live || !audio || !times || !bar || !status) return ['a part is missing'];
+      // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): the bar along the bottom is
+      // the window's last row.
+      if (document.querySelector('footer[aria-label="Status"]')) return ['a status bar'];
+      if (!live || !audio || !times || !bar) return ['a part is missing'];
       if (document.documentElement.scrollHeight > innerHeight + 1) {
         // Named: what is placed out of the flow below the window (it escapes any column's scroll), and where.
         const below = [...document.body.querySelectorAll('*')].filter((el) => {
@@ -689,8 +693,7 @@ test('Simple Mode from CI’s 1024 × 645 up: Audio under the time bar and above
       if (document.documentElement.scrollWidth > innerWidth + 1) out.push('the page scrolls sideways');
       if (audio.top < times.bottom - 0.5) out.push('Audio is not under the time bar');
       if (live.bottom > bar.top + 0.5) out.push('the right column runs under the bar along the bottom');
-      if (bar.bottom > status.top + 0.5) out.push('the bar runs under the status bar');
-      if (status.bottom > innerHeight + 0.5) out.push('the status bar is cut off');
+      if (bar.bottom > innerHeight + 0.5) out.push('the bar along the bottom is cut off');
       if (audio.left < live.left - 0.5 || audio.right > live.right + 0.5)
         out.push('Audio sticks out of its column');
       return out;

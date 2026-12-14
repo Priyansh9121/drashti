@@ -6,14 +6,16 @@ import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals }
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
- * The screens' one line in the status bar (alpha.24, lead 2's screensaid; the release lead's rules): "No screen is set to
- * Stage." as Stage goes on with no Stage screen, a display plugged in given its job, the computer mirroring its screen.
- * Until alpha.24 it came in the window's flow under the top bar, and the whole window under it moved some 50 px down as
- * it came, the LIVE picture, Back, Next, Oops and every column (and the LIVE block, its column shorter, went from
- * standing still to scrolling). Now it is said in the status bar, before the access line's place: nothing above the
- * status bar moves, at any frame, as it comes or goes, in Pro and Simple Mode, at CI's 1024 × 645 and at 1410 × 900;
- * nothing in the status bar either; and at 1024 × 645 it and the access line ("No access list") show together, each
- * in short words, whole (no "…"), the whole line in its tooltip and to a screen reader. Placeholder words only.
+ * The screens' one line (alpha.24, lead 2's screensaid; the release lead's rules): "No screen is set to Stage." as Stage
+ * goes on with no Stage screen, a display plugged in given its job, the computer mirroring its screen. Until alpha.24 it
+ * came in the window's flow under the top bar, and the whole window under it moved some 50 px down as it came, the LIVE
+ * picture, Back, Next, Oops and every column (and the LIVE block, its column shorter, went from standing still to
+ * scrolling). From alpha.24 it was said in the status bar; since alpha.28.1, with no status bar (the owner: "also remove
+ * this line from bottom"; the file keeps its name), it is a status card with the notices at the LIVE column's foot, and
+ * the access line ("No access list") is last of the top bar's states. Nothing in the window moves, at any frame, as the
+ * line comes or goes, in Pro and Simple Mode, at CI's 1024 × 645 and at 1410 × 900; nothing in the top bar, the strip
+ * or the steady controls either; and at 1024 × 645 it and the access line show together, each in short words, whole
+ * (no "…"), the whole line in its tooltip and to a screen reader. Placeholder words only.
  */
 
 /** Stage off at the start, as an installed Drashti starts (stage-switch.spec.ts), and no display set to Stage. */
@@ -51,9 +53,15 @@ const STILL = [
 /** The screens' line, wherever it is. */
 const said = (win: Page) => win.getByTestId('screens-said');
 const noStageLine = (win: Page) => win.locator('[data-testid="screens-said"][data-kind="no-stage"]');
-const footer = (win: Page) => win.locator('footer[aria-label="Status"]');
+/** The status cards, with the notices at the LIVE column's foot (alpha.28.1; the status bar's items until then). */
+const cards = (win: Page) => win.getByTestId('status-cards');
 
-/** The placeholder presentation's first slide up, as in a show. */
+/**
+ * The placeholder presentation (its name the operator's own, LIVE_NAME), its first slide up, as in a show. The top bar's
+ * live line holds the name, and gives way to the access line there (alpha.28.1): the name alone may end in “…”, whole
+ * in the line's tooltip, as any name an operator gives (fit.ts).
+ */
+const LIVE_NAME = 'Language test slides';
 const slideUp = (win: Page) =>
   win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
@@ -165,32 +173,37 @@ async function stageOffAndQuiet(win: Page, mode: 'pro' | 'simple'): Promise<void
   }
 }
 
-/** Stage on from the status bar's Turn on (both modes have it), with no screen set to Stage: the line comes. */
-async function stageOnFromTheStatusBar(win: Page): Promise<void> {
+/** Stage on from Stage off's Turn on (both modes have it; its card's since alpha.28.1), with no Stage screen: the line comes. */
+async function stageOnFromItsCard(win: Page): Promise<void> {
   await win.getByTestId('switch-off-stage').getByRole('button', { name: 'Turn on Stage' }).click();
   await expect(win.getByTestId('switch-off-stage')).toHaveCount(0);
   await expect(noStageLine(win).getByTestId('screens-said-text')).toHaveText(NO_STAGE_WHOLE);
 }
 
-/** The line in the status bar: inside its box, one line, never taller than it. */
-async function inTheStatusBar(win: Page, line: Locator, what: string): Promise<void> {
-  const bar = await footer(win).boundingBox();
+/**
+ * The line with the status cards (the status bar's until alpha.28.1): among them, inside their place at the LIVE
+ * column's foot and in sight there, one line (the status bar's 24 px controls' height), never taller.
+ */
+async function inTheCards(win: Page, line: Locator, what: string): Promise<void> {
+  await expect(cards(win).getByTestId('screens-said'), what).toHaveCount(1);
+  const place = await win.getByTestId('notice-place').boundingBox();
   const box = await line.boundingBox();
-  expect(bar, what).not.toBeNull();
+  expect(place, what).not.toBeNull();
   expect(box, what).not.toBeNull();
-  const b = bar ?? { x: 0, y: 0, width: 0, height: 0 };
+  const b = place ?? { x: 0, y: 0, width: 0, height: 0 };
   const l = box ?? { x: -1, y: -1, width: 0, height: 0 };
   expect(
     l.y >= b.y - 0.5 &&
       l.y + l.height <= b.y + b.height + 0.5 &&
       l.x >= b.x - 0.5 &&
       l.x + l.width <= b.x + b.width + 0.5,
-    `${what}: the line ${JSON.stringify(l)} in the status bar ${JSON.stringify(b)}`,
+    `${what}: the line ${JSON.stringify(l)} in the notices' place ${JSON.stringify(b)}`,
   ).toBe(true);
+  expect(l.height, `${what}: one line`).toBeLessThanOrEqual(24.5);
 }
 
 for (const mode of ['pro', 'simple'] as const)
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode: Stage on with no Stage screen says so in the status bar, and nothing in the window moves as it comes or goes, at 1024 × 645 and 1410 × 900: the LIVE picture, Back, Next${mode === 'pro' ? ', Oops' : ''}, the three columns and every show control, at every frame`, async () => {
+  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode: Stage on with no Stage screen says so with the status cards (the status bar until alpha.28.1), and nothing in the window moves as it comes or goes, at 1024 × 645 and 1410 × 900: the LIVE picture, Back, Next${mode === 'pro' ? ', Oops' : ''}, the three columns and every show control, at every frame`, async () => {
     test.setTimeout(150_000);
     const { app } = await launchApp(STAGE_OFF);
     try {
@@ -221,15 +234,15 @@ for (const mode of ['pro', 'simple'] as const)
             before.some((p) => p.includes(` ${id}: `)),
             `${where}: ${id} is there`,
           ).toBe(true);
-        // On: the line comes, in the status bar; nothing above it moved at any frame, and it all stays.
+        // On: the line comes, with the status cards; nothing in the window moved at any frame, and it all stays.
         expect(await startWatching(win)).toBe(before.length);
-        await stageOnFromTheStatusBar(win);
+        await stageOnFromItsCard(win);
         await letTimePass(win, 1000, 'a second of frames after the line came');
         const coming = await stopWatching(win);
         expect(coming.looks, `${where}: looked at every frame`).toBeGreaterThan(10);
         expect(coming.moved, `${where}: what moved as the line came`).toEqual([]);
         expect(await stillParts(win), `${where}: with the line`).toEqual(before);
-        await inTheStatusBar(win, noStageLine(win), where);
+        await inTheCards(win, noStageLine(win), where);
         // Closed: it goes, and nothing moves either.
         expect(await startWatching(win)).toBe(before.length);
         await noStageLine(win).getByRole('button', { name: 'Dismiss' }).click();
@@ -245,22 +258,34 @@ for (const mode of ['pro', 'simple'] as const)
   });
 
 /**
- * The status bar, and every control and part in it named by its test id, exactly where it is (to the fraction of a
- * pixel): none of it may move as the screens' line comes or goes (the line's own place apart).
+ * The top bar and the strip of show controls, and every control and part in them named by its test id, and the steady
+ * controls that were the status bar's (Sound, the calendar), exactly where each is (to the fraction of a pixel): none
+ * may move as the screens' line comes or goes (alpha.28.1; the status bar's parts until then).
  */
-const statusBar = (win: Page) =>
+const fixedParts = (win: Page) =>
   win.evaluate(() => {
-    const bar = document.querySelector('footer[aria-label="Status"]');
-    if (!bar) return ['no status bar'];
+    const rows = [
+      document.querySelector('[data-header]'),
+      document.querySelector('section[aria-label="Show controls"]'),
+    ];
+    if (rows.some((row) => row === null)) return ['the top bar or the strip missing'];
     const out: string[] = [];
     const parts = [
-      bar,
-      ...bar.querySelectorAll(
-        'button, a[href], input, select, [role="button"], [role="switch"], [tabindex], [data-testid]',
+      ...rows.flatMap((row) =>
+        row
+          ? [
+              row,
+              ...row.querySelectorAll(
+                'button, a[href], input, select, [role="button"], [role="switch"], [tabindex], [data-testid]',
+              ),
+            ]
+          : [],
+      ),
+      ...document.querySelectorAll(
+        '[data-testid="sound-status"], [data-testid="sound-warning"], [data-testid="today-calendar"], [data-testid="today-calendar-room"]',
       ),
     ];
     for (const el of parts) {
-      if (el.closest('[data-testid="screens-said-place"]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName.toLowerCase();
@@ -269,29 +294,34 @@ const statusBar = (win: Page) =>
     return out;
   });
 
-/** Words in sight in `el`, whole (not cut, not past it) and inside the status bar. */
-const wordsWhole = (el: Locator) =>
-  el.evaluate((words) => {
+/**
+ * Words in sight in `el`, whole (not cut, not past it) and inside its home: the status cards' place for the screens'
+ * line, the top bar for the access line (the status bar for both until alpha.28.1).
+ */
+const wordsWhole = (el: Locator, home: string) =>
+  el.evaluate((words, home) => {
     const r = words.getBoundingClientRect();
-    const bar = document.querySelector('footer[aria-label="Status"]')?.getBoundingClientRect();
+    const box = document.querySelector(home)?.getBoundingClientRect();
     const problems: string[] = [];
     if (r.width <= 1 || r.height <= 1) problems.push('not in sight');
     if (words.scrollWidth > words.clientWidth + 1)
       problems.push(`cut (${String(words.scrollWidth)} > ${String(words.clientWidth)} px)`);
     if (words.scrollHeight > words.clientHeight + 1) problems.push('cut at the bottom');
     if (
-      !bar ||
-      r.left < bar.left - 0.5 ||
-      r.right > bar.right + 0.5 ||
-      r.top < bar.top - 0.5 ||
-      r.bottom > bar.bottom + 0.5
+      !box ||
+      r.left < box.left - 0.5 ||
+      r.right > box.right + 0.5 ||
+      r.top < box.top - 0.5 ||
+      r.bottom > box.bottom + 0.5
     )
-      problems.push('not inside the status bar');
+      problems.push(`not inside ${home}`);
     return { text: words.textContent, problems };
-  });
+  }, home);
+const CARDS_HOME = '[data-testid="notice-place"]';
+const TOP_BAR = '[data-header]';
 
 for (const mode of ['pro', 'simple'] as const)
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645: the access line and the screens’ line together in the status bar, each in short words, whole, the whole line in its tooltip; nothing in the status bar moves as the screens’ line comes or goes`, async () => {
+  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645: the access line (the top bar’s) and the screens’ line (with the status cards) together, each in short words, whole, the whole line in its tooltip; nothing in the top bar, the strip or the steady controls moves as the screens’ line comes or goes (the status bar’s until alpha.28.1)`, async () => {
     test.setTimeout(150_000);
     const { app, access: list } = await launchApp({ ...STAGE_OFF, ...QUICK });
     try {
@@ -299,56 +329,62 @@ for (const mode of ['pro', 'simple'] as const)
       await operatorReady(win);
       await slideUp(win);
       await sizeOperatorWindow(app, win, CI_WINDOW);
-      // The list stops answering: after 12 s here, "No access list" in the version's place.
+      // The list stops answering: after 12 s here, "No access list", last of the top bar's states.
       stopAnswering(list);
       const access = win.getByTestId('access-offline-notice');
       await expect(access).toBeVisible({ timeout: 30_000 });
       await stageOffAndQuiet(win, mode);
+      await expect(win.locator(TOP_BAR).getByTestId('access-offline-notice')).toBeVisible();
       // The line's place, a status region, is there before anything is said, empty.
-      await expect(footer(win).getByTestId('screens-said-place')).toHaveAttribute('role', 'status');
-      await expect(footer(win).getByTestId('screens-said-place').getByTestId('screens-said')).toHaveCount(0);
-      await stageOnFromTheStatusBar(win);
+      await expect(cards(win).getByTestId('screens-said-place')).toHaveAttribute('role', 'status');
+      await expect(cards(win).getByTestId('screens-said-place').getByTestId('screens-said')).toHaveCount(0);
+      await stageOnFromItsCard(win);
       const line = noStageLine(win);
       const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, both lines`;
-      await inTheStatusBar(win, line, where);
+      await inTheCards(win, line, where);
       // Read out as it comes: its place is a status region, there before it came, holding it now.
-      const place = footer(win).getByTestId('screens-said-place');
+      const place = cards(win).getByTestId('screens-said-place');
       await expect(place, where).toHaveAttribute('role', 'status');
       await expect(place.getByTestId('screens-said'), where).toHaveCount(1);
       await expect(access, where).toBeVisible();
-      // Both whole: nothing in the status bar cut short, over another or past its edge (fit.ts).
+      // Both whole: nothing in the top bar or the LIVE column cut short, over another or past its edge (fit.ts), nor
+      // past the window's end.
       await expect
-        .poll(async () => (await fitFaults(win, [])).filter((f) => f.startsWith('the status bar')), {
-          message: `${where}: what does not fit in the status bar`,
-        })
+        .poll(() => homeFaults(win), { message: `${where}: what does not fit in their homes` })
         .toEqual([]);
       // Each in its short words, whole; the whole line read out and in its tooltip.
-      const shown = await wordsWhole(line.getByTestId('screens-said-short'));
+      const shown = await wordsWhole(line.getByTestId('screens-said-short'), CARDS_HOME);
       expect(shown.problems, `${where}: the screens’ line’s words in sight`).toEqual([]);
       expect(shown.text, where).toBe(NO_STAGE_SHORT);
-      const offline = await wordsWhole(win.getByTestId('access-offline-short'));
+      const offline = await wordsWhole(win.getByTestId('access-offline-short'), TOP_BAR);
       expect(offline.problems, `${where}: the access line’s words in sight`).toEqual([]);
       await expect(line.getByTestId('screens-said-text'), where).toHaveText(NO_STAGE_WHOLE);
       if (mode === 'pro')
         await expect(line.getByTestId('screens-said-set-up-stage'), where).toHaveText('Set up Stage screen…');
       else await expect(line.getByTestId('screens-said-set-up-stage'), where).toHaveCount(0);
-      // The two side by side, never one over the other: the screens' line first.
+      // The two never one over the other (the screens' line first, beside it, in the status bar until alpha.28.1): the
+      // access line in the top bar, the screens' line under it at the LIVE column's foot.
       const a = await line.boundingBox();
       const b = await access.boundingBox();
       expect(
-        a && b ? a.x + a.width <= b.x + 0.5 : false,
-        `${where}: the screens’ line before the access line`,
+        a && b ? b.y + b.height <= a.y + 0.5 : false,
+        `${where}: the access line above the screens’ line, apart`,
       ).toBe(true);
-      // Its whole line in its tooltip, where the mouse rests on its words.
+      // Its whole line in its tooltip, where the mouse rests on its words, come from elsewhere as a hand comes: Turn on
+      // Stage was in Stage off's card where the line's card is now (alpha.28.1), so the pointer that pressed it rests on
+      // the line already, and a move within it brings no pointer in (in the status bar the line came beside the button).
+      await win.mouse.move(0, 0);
+      await expect(win.locator('[role="tooltip"]')).toHaveCount(0);
       await line.getByTestId('screens-said-short').hover();
       await expect(win.locator('[role="tooltip"]'), where).toHaveText(NO_STAGE_WHOLE);
       await win.mouse.move(0, 0);
       await expect(win.locator('[role="tooltip"]')).toHaveCount(0);
       // Each button its own tooltip on keyboard focus (the release lead's alpha.25 item 40, in saidwords): Set up Stage
-      // screen… says what it does, the X says Dismiss with the line. By the keyboard from the Help switch before them.
-      await win.getByTestId('help-toggle').focus();
+      // screen… says what it does, the X says Dismiss with the line. By the keyboard, from what is before them (the Help
+      // switch was, in the status bar, until alpha.28.1): back from the X, then on.
+      await line.getByRole('button', { name: 'Dismiss' }).focus();
+      await win.keyboard.press('Shift+Tab');
       if (mode === 'pro') {
-        await win.keyboard.press('Tab');
         await expect(line.getByTestId('screens-said-set-up-stage'), where).toBeFocused();
         await expect(win.locator('[role="tooltip"]'), where).toHaveText(
           'Set up Stage screen…: opens Screens, to give a display the Stage job',
@@ -361,60 +397,82 @@ for (const mode of ['pro', 'simple'] as const)
         (document.activeElement as HTMLElement | null)?.blur();
       });
       await expect(win.locator('[role="tooltip"]')).toHaveCount(0);
-      // Closed and said again (Stage on again with no Stage screen, Stage already on): nothing else in the status bar
-      // moves as it goes or comes, the access line's place among them.
-      const withLine = await statusBar(win);
+      // Closed and said again (Stage on again with no Stage screen, Stage already on): nothing in the top bar, the strip
+      // or the steady controls moves as it goes or comes, the access line among them.
+      const withLine = await fixedParts(win);
       await line.getByRole('button', { name: 'Dismiss' }).click();
       await expect(said(win)).toHaveCount(0);
-      expect(await statusBar(win), `${where}: nothing in the status bar moved as the line went`).toEqual(
-        withLine,
-      );
+      expect(
+        await fixedParts(win),
+        `${where}: nothing in the top bar or the strip moved as the line went`,
+      ).toEqual(withLine);
       const on = await win.evaluate(() =>
         (globalThis as PageGlobals).drashti.screenSwitches.turn('stage', true),
       );
       expect(on.ok).toBe(true);
       await expect(line.getByTestId('screens-said-text')).toHaveText(NO_STAGE_WHOLE);
-      expect(await statusBar(win), `${where}: nothing in the status bar moved as the line came`).toEqual(
-        withLine,
-      );
+      expect(
+        await fixedParts(win),
+        `${where}: nothing in the top bar or the strip moved as the line came`,
+      ).toEqual(withLine);
     } finally {
       await app.close();
     }
   });
 
 /**
- * Everything in the status bar that does not fit at the window's size: fitFaults' own (cut, cut short, over another,
- * past its region), and the bar's items needing more than its width, or one past its end (the version's or the
- * access line's place, cut at the window's edge).
+ * Everything that was the status bar's that does not fit at the window's size, in its home since alpha.28.1: fitFaults'
+ * own in the top bar and the LIVE column (cut, cut short, over another, past its region; the live name alone may end in
+ * “…”); the top bar needing more than
+ * its width, or the access line past its end (cut at the window's edge); a status card wider than the LIVE column or
+ * needing more than its own width; and Sound not a whole 24 px button inside its Audio row.
  */
-const barFaults = async (win: Page): Promise<string[]> => [
-  ...(await fitFaults(win, [])).filter((f) => f.startsWith('the status bar')),
+const homeFaults = async (win: Page): Promise<string[]> => [
+  ...(await fitFaults(win, [LIVE_NAME])).filter(
+    (f) => f.startsWith('the header') || f.startsWith('the live column'),
+  ),
   ...(await win.evaluate(() => {
-    const bar = document.querySelector<HTMLElement>('footer[aria-label="Status"]');
-    if (!bar) return ['no status bar'];
+    if (document.querySelector('footer[aria-label="Status"]')) return ['a status bar'];
+    const header = document.querySelector<HTMLElement>('[data-header]');
+    const place = document.querySelector<HTMLElement>('[data-testid="notice-place"]');
+    if (!header || !place) return ['no top bar or no notices’ place'];
     const out: string[] = [];
-    if (bar.scrollWidth > bar.clientWidth + 1)
-      out.push(`the status bar's items need ${String(bar.scrollWidth)} px of its ${String(bar.clientWidth)}`);
-    // Sound's words whole, by any amount (the bar's one item that gives way, with an ellipsis): its words' own width
-    // within its box, to the hundredth of a pixel (scrollWidth and fitFaults see whole pixels only).
-    const sound = bar.querySelector<HTMLElement>('[data-testid="sound-status"] .truncate');
-    if (sound) {
-      const range = document.createRange();
-      range.selectNodeContents(sound);
-      const words = range.getBoundingClientRect().width;
-      const room = sound.getBoundingClientRect().width;
-      if (words > room + 0.01) out.push(`Sound's words cut by ${(words - room).toFixed(2)} px`);
+    if (header.scrollWidth > header.clientWidth + 1)
+      out.push(
+        `the top bar's items need ${String(header.scrollWidth)} px of its ${String(header.clientWidth)}`,
+      );
+    const edge = header.getBoundingClientRect();
+    const access = document.querySelector('[data-testid="access-offline-notice"]');
+    if (access && access.getBoundingClientRect().width > 0) {
+      const r = access.getBoundingClientRect();
+      if (!header.contains(access) || r.right > edge.right + 0.5 || r.left < edge.left - 0.5)
+        out.push(`the access line past the top bar's end (${r.right.toFixed(1)} > ${edge.right.toFixed(1)})`);
     }
-    const edge = bar.getBoundingClientRect();
-    const end = edge.right - Number.parseFloat(getComputedStyle(bar).paddingRight);
-    for (const el of bar.querySelectorAll('[data-testid], button')) {
-      const r = el.getBoundingClientRect();
+    const column = place.getBoundingClientRect();
+    for (const card of document.querySelectorAll<HTMLElement>(
+      '[data-testid="status-cards"] [data-notice-card]',
+    )) {
+      const r = card.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      if (r.right > end + 0.5 || r.left < edge.left - 0.5)
-        out.push(
-          `${el.getAttribute('data-testid') ?? el.textContent.trim().slice(0, 30)} past the status bar's end (${r.right.toFixed(1)} > ${end.toFixed(1)})`,
-        );
+      const id = card.getAttribute('data-testid') ?? card.textContent.trim().slice(0, 30);
+      if (r.left < column.left - 0.5 || r.right > column.right + 0.5)
+        out.push(`${id} wider than the LIVE column`);
+      if (card.scrollWidth > card.clientWidth + 1)
+        out.push(`${id} needs ${String(card.scrollWidth)} px of its ${String(card.clientWidth)}`);
     }
+    const sound = document.querySelector('[data-testid="sound-status"], [data-testid="sound-warning"]');
+    const row = sound?.parentElement?.getBoundingClientRect();
+    const r = sound?.getBoundingClientRect();
+    if (!r || !row) out.push('no Sound on the Audio row');
+    else if (
+      r.width !== 24 ||
+      r.height !== 24 ||
+      r.left < row.left - 0.5 ||
+      r.right > row.right + 0.5 ||
+      r.top < row.top - 0.5 ||
+      r.bottom > row.bottom + 0.5
+    )
+      out.push(`Sound ${r.width.toFixed(2)} × ${r.height.toFixed(2)}, not whole in its row`);
     return out;
   })),
 ];
@@ -508,7 +566,7 @@ const AUTO = {
   DRASHTI_TEST_DISPLAY_SERIALS: 'PJ-A,PJ-B',
 };
 
-/** Each step in turn, at 1024 × 645: the line as it should be, and everything in the status bar fitting. */
+/** Each step in turn, at 1024 × 645: the line as it should be, and everything that was the status bar's fitting. */
 async function sweep(win: Page, mode: 'pro' | 'simple', steps: Step[], access: string): Promise<void> {
   for (const step of steps) {
     const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode, ${access}, Audience ${step.audience ? 'on' : 'off'}, Stage ${step.stage ? 'on' : 'off'}, ${step.act}, the line ${step.line}`;
@@ -524,7 +582,7 @@ async function sweep(win: Page, mode: 'pro' | 'simple', steps: Step[], access: s
     else {
       const line = win.locator(`[data-testid="screens-said"][data-kind="${step.line}"]`);
       await expect(line, where).toBeVisible();
-      await inTheStatusBar(win, line, where);
+      await inTheCards(win, line, where);
       // Its words in sight, whole. With Audience off in a window under 1280 px wide they give way (its icon and
       // buttons stay, the whole line in its tooltip and read out), so the bar's items all fit, on the lines that keep
       // an action button (Pro Mode's Stage line and set lines) and on Simple Mode's set lines (news only: the screens
@@ -532,12 +590,13 @@ async function sweep(win: Page, mode: 'pro' | 'simple', steps: Step[], access: s
       // 2's (C): the warnings that matter; an icon and an X alone would not say what the line is).
       const short = line.getByTestId('screens-said-short');
       const givesWay = step.line === 'set' || (step.line === 'no-stage' && mode === 'pro');
-      if (step.audience || !givesWay) expect((await wordsWhole(short)).problems, where).toEqual([]);
+      if (step.audience || !givesWay)
+        expect((await wordsWhole(short, CARDS_HOME)).problems, where).toEqual([]);
       else await expect(short, where).toBeHidden();
       await expect(line.getByTestId('screens-said-text'), where).not.toBeEmpty();
     }
     await expect
-      .poll(() => barFaults(win), { message: `${where}: what does not fit in the status bar` })
+      .poll(() => homeFaults(win), { message: `${where}: what does not fit in its home` })
       .toEqual([]);
   }
 }
@@ -556,7 +615,7 @@ const KINDS = {
 
 for (const mode of ['pro', 'simple'] as const)
   for (const kind of ['no-stage', 'set2', 'set1', 'mirroring'] as const)
-    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, ${KINDS[kind].name}: Audience on and off × Stage on and off × the line × the access line, the status bar’s items all fit, nothing cut at its end, Sound’s words whole${kind === 'no-stage' ? '; Stage’s line closes as Stage goes off' : ''}${(mode === 'simple' && kind === 'no-stage') || kind === 'mirroring' ? '; its short words kept with Audience off (a warning with no action button)' : ''}`, async () => {
+    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1024 × 645, ${KINDS[kind].name}: Audience on and off × Stage on and off × the line × the access line, everything that was the status bar’s fits in its home, nothing cut at the top bar’s end, Sound whole${kind === 'no-stage' ? '; Stage’s line closes as Stage goes off' : ''}${(mode === 'simple' && kind === 'no-stage') || kind === 'mirroring' ? '; its short words kept with Audience off (a warning with no action button)' : ''}`, async () => {
       test.setTimeout(180_000);
       const { app, access: list } = await launchApp({ ...QUICK, ...KINDS[kind].env });
       try {
@@ -588,7 +647,7 @@ for (const mode of ['pro', 'simple'] as const)
               ? { version: SET2_STEPS, access: SET2_STEPS }
               : ONE_LINE_STEPS(kind === 'set1' ? 'set' : 'mirroring');
         await sweep(win, mode, steps.version, 'the version showing');
-        // The list stops answering: "No access list" in the version's place, and the same again.
+        // The list stops answering: "No access list" in the top bar, and the same again.
         stopAnswering(list);
         await expect(win.getByTestId('access-offline-notice')).toBeVisible({ timeout: 30_000 });
         await sweep(win, mode, steps.access, 'No access list showing');

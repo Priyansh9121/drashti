@@ -12,6 +12,7 @@
 .arrangement-wallpaper-row {
   --wallpaper-surface: var(--zone-left-surface);
   --wallpaper-text: var(--zone-left-text);
+  --wallpaper-selected: var(--zone-left-selected);
   --wallpaper-edge: var(--clear-background-edge);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 30px;
@@ -26,6 +27,7 @@
 [data-arrangement='mirror'] .arrangement-wallpaper-row {
   --wallpaper-surface: var(--zone-right-surface);
   --wallpaper-text: var(--zone-right-text);
+  --wallpaper-selected: var(--zone-right-selected);
 }
 
 .arrangement-wallpaper-row > button {
@@ -60,8 +62,8 @@
 }
 
 .arrangement-wallpaper-row > .arrangement-wallpaper-choose[aria-expanded='true'] {
-  background: var(--zone-left-selected);
-  color: var(--zone-left-text);
+  background: var(--wallpaper-selected);
+  color: var(--wallpaper-text);
 }
 
 .arrangement-wallpaper-row > button > * {

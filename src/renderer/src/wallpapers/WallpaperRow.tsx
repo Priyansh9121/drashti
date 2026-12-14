@@ -15,7 +15,7 @@ import './wallpaper-row.css';
 export interface WallpaperRowProps {
   platform: string;
   run: (action: OperatorAction) => void;
-  /** Must open working wallpaper access; the replacement picker’s appearance awaits separate approval. */
+  /** Opens the approved chooser, without toggling the wallpaper cover. */
   onChoose: () => void;
   pickerExpanded?: boolean;
   pickerControls?: string;
@@ -28,7 +28,7 @@ export interface WallpaperRowViewProps extends Omit<WallpaperRowProps, 'platform
   keys?: string;
 }
 
-/** The approved split control. Its caller owns the working chooser; no picker appearance is defined here. */
+/** The approved split control. Its caller owns the chooser’s state and placement. */
 export function WallpaperRowView({
   on,
   view,

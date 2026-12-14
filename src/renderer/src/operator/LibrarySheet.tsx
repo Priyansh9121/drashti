@@ -13,6 +13,7 @@ import { cx } from '../ui/cx';
 import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
 import { useSheetMotion } from '../ui/structure-motion';
 import { SPACE_PILL } from './space-pill';
+import { TodayCalendar } from './StatusBar';
 import { PresentationList } from './PresentationList';
 
 /*
@@ -36,11 +37,14 @@ export function SpaceButtons({
   library,
   flow,
   arrangement = false,
+  calendar = true,
 }: {
   library: boolean;
   flow: boolean;
   /** The approved arrangement head; the default keeps the existing Simple Mode behavior. */
   arrangement?: boolean;
+  /** Today's date at the row's end: Pro Mode's (Simple Mode's is in its top bar, as its row is there only at times). */
+  calendar?: boolean;
 }) {
   const libraryOpen = useLibraryTab((s) => s.open);
   const flowOpen = useFlowPanel((s) => s.open);
@@ -58,6 +62,14 @@ export function SpaceButtons({
     >
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
+      {/* Today's date and festivals at the row's end (alpha.28.1, the owner's "also remove this line from bottom": in
+          the status bar until then), its room held until a calendar gives the day; in the library's or the Sabha
+          flow's heading while either is open, as this row is not. */}
+      {calendar && (
+        <span className="ml-auto flex">
+          <TodayCalendar />
+        </span>
+      )}
     </div>
   );
 }
@@ -184,6 +196,9 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
           Library
         </h2>
         <KirtanBundleButton />
+        {/* Today's date and festivals (alpha.28.1: in the status bar until then), as at the space buttons' end, which
+            the open library hides. */}
+        <TodayCalendar />
         <IconButton
           icon={X}
           label="Close the library"

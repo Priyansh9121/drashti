@@ -14,7 +14,7 @@ import './arrangement-left.css';
 export interface ArrangementListColumnProps {
   platform: string;
   foot: ReactNode;
-  /** Keep working wallpaper access until the approved picker is ready. */
+  /** Optional existing wallpaper content for callers that still provide it in the list column. */
   legacyWallpapers?: ReactNode;
 }
 

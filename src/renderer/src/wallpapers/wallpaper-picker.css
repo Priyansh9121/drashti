@@ -1,14 +1,20 @@
 .wallpaper-picker {
   --wallpaper-surface: var(--zone-left-surface);
+  --wallpaper-selected: var(--zone-left-selected);
+  --wallpaper-edge: var(--zone-left-edge);
+  --wallpaper-line: var(--zone-left-line);
   --wallpaper-band: var(--zone-left-band);
   --wallpaper-text: var(--zone-left-text);
   --wallpaper-muted: var(--zone-left-muted);
   --wallpaper-on-band: var(--zone-left-on-band);
   --color-panel: var(--wallpaper-surface);
-  --color-panel-2: var(--zone-left-selected);
-  --color-panel-3: var(--zone-left-selected);
+  --color-panel-2: var(--wallpaper-selected);
+  --color-panel-3: var(--wallpaper-selected);
   --color-fg: var(--wallpaper-text);
   --color-muted: var(--wallpaper-muted);
+  --color-heading: var(--wallpaper-text);
+  --color-field: var(--wallpaper-edge);
+  --color-line: var(--wallpaper-line);
   container: wallpaper-picker / inline-size;
   z-index: 40;
   display: flex;
@@ -25,6 +31,9 @@
 
 .wallpaper-picker[data-wallpaper-zone='right'] {
   --wallpaper-surface: var(--zone-right-surface);
+  --wallpaper-selected: var(--zone-right-selected);
+  --wallpaper-edge: var(--zone-right-edge);
+  --wallpaper-line: var(--zone-right-line);
   --wallpaper-band: var(--zone-right-band);
   --wallpaper-text: var(--zone-right-text);
   --wallpaper-muted: var(--zone-right-muted);
@@ -161,7 +170,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  border-top: 1px solid var(--zone-left-line);
+  border-top: 1px solid var(--wallpaper-line);
   color: var(--wallpaper-muted);
   font-size: 11px;
   line-height: 16px;

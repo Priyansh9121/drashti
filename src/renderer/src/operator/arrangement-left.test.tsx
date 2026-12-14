@@ -36,6 +36,7 @@ describe('the arranged Library and Sabha flow head', () => {
     expect(html).toContain('data-testid="sabha-flow-button"');
     expect(html).toContain('Library');
     expect(html).toContain('Sabha flow');
+    expect(html).toContain('data-testid="today-calendar-room"');
     expect(html).not.toContain('truncate');
   });
 
