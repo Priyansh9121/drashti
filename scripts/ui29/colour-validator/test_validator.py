@@ -174,14 +174,15 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             subject.strict_parse(data, "promoted")
 
-    def test_old_two_flag_source_cannot_promote_even_after_real_parser_and_all_numeric_rules(self):
+    def test_pending_core_source_cannot_promote_even_after_real_parser_and_all_numeric_rules(self):
         data = pool(count=50)
         original = copy.deepcopy(data)
         with mock.patch.object(subject, "_run_rules", return_value=numeric_double()) as rules:
             with mock.patch.object(subject, "strict_parse", wraps=subject.strict_parse) as parser:
                 result = subject.promote_catalogue(data, MANIFEST)
         self.assertEqual(rules.call_count, 1)
-        self.assertEqual([call.args[1] for call in parser.call_args_list], ["analysis"])
+        self.assertEqual([call.args[1] for call in parser.call_args_list
+                          if call.args[1] in ("analysis", "promoted")], ["analysis"])
         self.assertFalse(result["promoted"])
         self.assertNotIn("catalogue", result)
         self.assertTrue(result["analysis"]["structure"]["passed"])
@@ -189,7 +190,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(result["analysis"]["promotionBlockers"])
         self.assertEqual(data, original)
 
-    def test_single_anchor_promoted_input_still_runs_all_rules_when_shared_schema_rejects_it(self):
+    def test_single_flag_promoted_input_still_runs_all_rules_when_v3_rejects_it(self):
         data = pool(count=50)
         data["defaultIds"] = data.pop("intendedDefaultIds")
         data["combinations"][0]["default"] = True

@@ -6,6 +6,7 @@ second independently authored schema. This module never certifies rendering or
 owner approval and never installs a palette.
 """
 import argparse
+import copy
 from collections import Counter
 from functools import lru_cache
 import hashlib
@@ -19,7 +20,7 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r2.json'
 MANIFEST_SHA256 = 'd536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec'
-CHECKER_VERSION = '3.0.2-diagnostic'
+CHECKER_VERSION = '3.0.3-diagnostic'
 RULES = tuple('R' + str(number) for number in range(1, 9))
 _spec = importlib.util.spec_from_file_location('ui29_colour_math', HERE / 'colour_math.py')
 colour = importlib.util.module_from_spec(_spec)
@@ -81,12 +82,45 @@ def _promotion_blockers(manifest):
     metadata = manifest['metadata']
     promotion = metadata['promotion']
     blockers = []
-    if promotion.get('markedEntries') != 1:
-        blockers.append('The canonical schema still requires two promoted flags; the approved policy requires '
-                        'one Black promotion anchor and a separate versioned runtime Black/White policy.')
+    if promotion.get('markedEntries') != 2:
+        blockers.append('Canonical v3 requires exactly Black/dark and White/light as its two promoted defaults.')
     if promotion.get('requirePublishedCoreValues') and metadata['core']['valuesStatus'] == 'pending-BUILD-SPEC-8.8':
         blockers.append('The canonical manifest has not yet incorporated the published section 8.8 core values.')
     return blockers
+
+
+@lru_cache(maxsize=8)
+def _core_bases(arrangement):
+    return strict_parse({'arrangement': arrangement}, 'core-bases')
+
+
+def _core_source_validation(data):
+    """Compare actual supplied core values with piece 4's actual canonical adapter."""
+    try:
+        expected = _core_bases(data.get('arrangement'))
+    except ValueError as error:
+        return {'passed': False, 'source': 'piece4 actual coreSurfaceBasis', 'errors': [{'error': str(error)}]}
+    entries = data.get('combinations', [])
+    actual = {entry.get('id'): entry for entry in entries if isinstance(entry, dict)} if isinstance(entries, list) else {}
+    errors = []
+    compared = 0
+    for basis in expected:
+        identifier = basis['id']
+        entry = actual.get(identifier)
+        if entry is None:
+            errors.append({'coreId': identifier, 'error': 'Missing mandatory core entry.'})
+            continue
+        if entry.get('base') != basis['base']:
+            errors.append({'candidateId': identifier, 'field': 'base', 'expected': basis['base'], 'actual': entry.get('base')})
+        tokens = entry.get('tokens', {})
+        for role, value in basis['tokens'].items():
+            supplied = tokens.get(role) if isinstance(tokens, dict) else None
+            compared += 1
+            if supplied != value:
+                errors.append({'candidateId': identifier, 'role': role, 'expected': value, 'actual': supplied,
+                               'error': 'The approved canonical core role value must be byte-exact.'})
+    return {'passed': not errors, 'source': 'piece4 actual coreSurfaceBasis',
+            'coreEntries': len(expected), 'comparedRoles': compared, 'errors': errors}
 
 
 def compare_main_surfaces(first, second, config):
@@ -357,6 +391,7 @@ def _report(data, manifest, stage, evidence=None):
     except ValueError as error:
         structure = {'passed': False, 'parser': 'piece4 actual TypeScript strict parser', 'stage': stage, 'error': str(error)}
     result = _run_rules(data, manifest, evidence)
+    core_source = _core_source_validation(data)
     checks = result.get('checks', [])
     executed = result.get('rulesExecuted', sorted({item['rule'] for item in checks}))
     counts = {rule: {'checks': sum(item['rule'] == rule for item in checks),
@@ -385,15 +420,16 @@ def _report(data, manifest, stage, evidence=None):
             if item.get('candidateId'):
                 rejected.add(item['candidateId'])
             rejected.update(item.get('combinationIds', []))
+    rejected.update(item['candidateId'] for item in core_source['errors'] if item.get('candidateId'))
     numeric_passed = bool(result.get('numericPassed')) and set(executed) == set(RULES)
-    passed = numeric_passed and structure['passed']
+    passed = numeric_passed and structure['passed'] and core_source['passed']
     blockers = _promotion_blockers(manifest)
     return {**result, 'checkerVersion': CHECKER_VERSION, 'status': 'DRAFT_INTERNAL', 'stage': stage,
             'manifestSha256': MANIFEST_SHA256, 'checkerSha256': _checker_hash(), 'inputSha256': _digest(data),
             'arrangement': data.get('arrangement'),
             'systemDefaultIds': data.get('intendedDefaultIds', data.get('defaultIds')),
             'promotionBlockers': blockers,
-            'structure': structure, 'rulesExecuted': executed, 'numericPassed': numeric_passed,
+            'structure': structure, 'coreSource': core_source, 'rulesExecuted': executed, 'numericPassed': numeric_passed,
             'eligibleForPromotion': stage == 'analysis' and passed and not blockers,
             'passed': stage == 'promoted' and passed and not blockers,
             'promoted': stage == 'promoted' and passed and not blockers, 'ownerApproved': False, 'installed': False,
@@ -416,13 +452,27 @@ def validate_catalogue(data, manifest=None, evidence=None):
 def promote_catalogue(data, manifest=None, evidence=None):
     manifest = _manifest(manifest)
     analysis = analyze_catalogue(data, manifest, evidence)
-    # This exact pinned source still describes two true flags and pending core values.
-    # No legacy Console serializer or guessed replacement for piece 4's fields is retained.
-    return {'status': 'DRAFT_INTERNAL', 'promoted': False, 'analysis': analysis,
-            'ownerApproved': False, 'installed': False,
-            'reason': ('Promotion unavailable: ' + ' '.join(analysis['promotionBlockers'])
-                       if analysis['promotionBlockers'] else
-                       'A matching approved single-anchor shared serialization is required; no fallback.')}
+    if not analysis['eligibleForPromotion']:
+        return {'status': 'DRAFT_INTERNAL', 'promoted': False, 'analysis': analysis,
+                'ownerApproved': False, 'installed': False,
+                'reason': ('Promotion unavailable: ' + ' '.join(analysis['promotionBlockers'])
+                           if analysis['promotionBlockers'] else
+                           'Full analysis or both-default structure failed; no fallback.')}
+    promoted = copy.deepcopy(data)
+    defaults = promoted.pop('intendedDefaultIds')
+    promoted['defaultIds'] = defaults
+    marked_ids = set(defaults.values())
+    for entry in promoted['combinations']:
+        entry['default'] = entry['id'] in marked_ids
+    # validate_catalogue invokes the real strict v3 parser AND every full rule again.
+    validation = validate_catalogue(promoted, manifest, evidence)
+    result = {'status': 'DRAFT_INTERNAL', 'promoted': validation['passed'],
+              'analysis': analysis, 'validation': validation, 'ownerApproved': False, 'installed': False}
+    if validation['passed']:
+        result['catalogue'] = promoted
+    else:
+        result['reason'] = 'The required post-parse full check failed; promotion revoked.'
+    return result
 
 
 def exit_code(operation, result):

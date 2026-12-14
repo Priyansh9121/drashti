@@ -79,24 +79,24 @@ def complete_tokens(arrangement, supplied):
     tokens.setdefault('--zone-desk-meter-hot', '#f2b23e')
     tokens.setdefault('--zone-bar-blackout', '#000000')
     tokens.setdefault('--zone-bar-on-blackout', '#ffffff')
-    tokens['--frame-live-on-card'] = '#ff5c5c'
-    tokens['--frame-next-on-card'] = '#f29a3a'
+    tokens.setdefault('--frame-live-on-card', '#ff5c5c')
+    tokens.setdefault('--frame-next-on-card', '#f29a3a')
     for context, grounds in config['tools']['grounds'].items():
         for tool, pair in palette['tools'].items():
             tokens.setdefault('--tool-' + tool + '-' + context, _pick(pair, tokens[grounds[0]]))
     for tool in palette['tools']:
-        tokens['--tool-' + tool + '-on-chrome'] = _glyph(tokens['--tool-' + tool + '-chrome'])
+        tokens.setdefault('--tool-' + tool + '-on-chrome', _glyph(tokens['--tool-' + tool + '-chrome']))
     for context, groups in config['groups'].items():
         for slug, role in groups.items():
             ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == slug + '-' + context)
-            tokens[role] = _pick(palette['groups'][slug], tokens[ground])
-    tokens['--clear-all-edge'] = tokens['--zone-bar-text']
-    tokens['--clear-slide-edge'] = _pick({'light': '#e9e6e1', 'deep': '#2b2f36'}, tokens['--zone-bar-surface'])
+            tokens.setdefault(role, _pick(palette['groups'][slug], tokens[ground]))
+    tokens.setdefault('--clear-all-edge', tokens['--zone-bar-text'])
+    tokens.setdefault('--clear-slide-edge', _pick({'light': '#e9e6e1', 'deep': '#2b2f36'}, tokens['--zone-bar-surface']))
     for slug, tool in config['tools']['clearIdentities'].items():
-        tokens['--clear-' + slug + '-edge'] = _pick(palette['tools'][tool], tokens['--zone-bar-surface'])
+        tokens.setdefault('--clear-' + slug + '-edge', _pick(palette['tools'][tool], tokens['--zone-bar-surface']))
     wallpaper_ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == 'wallpaper-chosen-frame')
-    tokens['--wallpaper-chosen-edge'] = _pick(palette['tools']['messages'], tokens[wallpaper_ground])
-    tokens['--wallpaper-on-chosen'] = _glyph(tokens['--wallpaper-chosen-edge'])
+    tokens.setdefault('--wallpaper-chosen-edge', _pick(palette['tools']['messages'], tokens[wallpaper_ground]))
+    tokens.setdefault('--wallpaper-on-chosen', _glyph(tokens['--wallpaper-chosen-edge']))
     if set(tokens) != set(config['roles']):
         raise ValueError('Constructed roles differ from the exact canonical inventory: ' + str(set(tokens) ^ set(config['roles'])))
     return dict(sorted(tokens.items()))

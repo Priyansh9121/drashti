@@ -35,6 +35,22 @@ class CatalogueBuilderTests(unittest.TestCase):
             return
         self.fail('A/C construction must reject an unowned arrangement rather than borrow its catalogue.')
 
+    def test_supplied_derived_values_are_preserved_and_invalid_values_reach_the_common_checker(self):
+        entry = subject.core_entries('console')[0]
+        supplied = dict(entry['tokens'])
+        for role in ('--clear-background-edge', '--group-verse-stage', '--frame-live-on-card',
+                     '--tool-audio-on-chrome', '--wallpaper-chosen-edge', '--wallpaper-on-chosen'):
+            supplied[role] = '#010101'
+        completed = subject.complete_tokens('console', supplied)
+        self.assertEqual(completed, supplied)
+        entry['tokens'] = completed
+        report = subject.validator._run_rules({'arrangement': 'console', 'combinations': [entry]},
+                                              subject.validator.load_manifest())
+        checks = [item for item in report['checks'] if item['id'] == 'clear-background-palette']
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]['colours'], ['#010101'])
+        self.assertFalse(checks[0]['passed'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
