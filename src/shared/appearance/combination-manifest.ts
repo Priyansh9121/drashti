@@ -1,4 +1,13 @@
-import { ARRANGEMENT_IDS, isArrangementId, type ArrangementId } from './arrangements';
+import type { ArrangementId } from './arrangements';
+import {
+  APPROVED_ARRANGEMENT_IDS,
+  isApprovedArrangementId,
+  isExpansionArrangementId,
+  expansionColourContext,
+  expansionRegistration,
+  type ApprovedArrangementId,
+} from './arrangement-registration';
+import { expansionColourTopology } from './expansion-colour-topology';
 import {
   SHARED_COLOUR_PALETTE_SOURCE,
   SHARED_COLOUR_PALETTE_VERSION,
@@ -20,11 +29,11 @@ import {
 } from './combination-contract';
 import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-generator';
 
-/** All eight window grids; unrelated to the preserved type/density Layout setting. */
-export const DRAFT_ARRANGEMENTS = ARRANGEMENT_IDS;
-export type DraftArrangement = ArrangementId;
-export const COMBINATION_MANIFEST_REVISION = 5;
-export const ROLE_INVENTORY_REVISION = 3;
+/** All twenty approved grids; unrelated to the preserved type/density Layout setting. */
+export const DRAFT_ARRANGEMENTS = APPROVED_ARRANGEMENT_IDS;
+export type DraftArrangement = ApprovedArrangementId;
+export const COMBINATION_MANIFEST_REVISION = 7;
+export const ROLE_INVENTORY_REVISION = 5;
 export const CORE_DISPLAY_GROUP = 'Default';
 
 /** Ordinary reference names only; these are no longer arrangement defaults. */
@@ -128,8 +137,13 @@ export interface ZonePair {
 
 /** Pure metadata only. Palette values and the common numerical acceptance implementation are not here. */
 export function combinationManifest(arrangement: DraftArrangement) {
-  if (!isArrangementId(arrangement)) throw new Error('Unknown arrangement; no palette is borrowed.');
-  const side = arrangement === 'studio' || arrangement === 'big-live';
+  if (!isApprovedArrangementId(arrangement)) throw new Error('Unknown arrangement; no palette is borrowed.');
+  const expansion = isExpansionArrangementId(arrangement) ? expansionColourContext(arrangement) : null;
+  const topology = expansion ? expansionColourTopology(arrangement) : null;
+  const side = expansion?.side ?? (arrangement === 'studio' || arrangement === 'big-live');
+  const striped = arrangement === 'night' || expansion?.coreGround === 'B';
+  const cues = arrangement === 'cue-list' || expansion?.slides === 'cues';
+  const chipZone = expansion?.chipZone ?? (arrangement === 'daylight' ? 'right' : 'top');
   const zones: readonly string[] = side ? [...COMBINATION_ZONES, 'side'] : COMBINATION_ZONES;
   const roles = zones.flatMap((zone) => zoneBase.map((role) => zoneRole(zone, role)));
   for (const [zone, names] of Object.entries(extraRoles))
@@ -143,14 +157,12 @@ export function combinationManifest(arrangement: DraftArrangement) {
     ...Object.values(FRAME_ON_CARD_TOKENS),
     ...Object.values(WALLPAPER_COLOUR_TOKENS),
   );
-  const stripes = arrangement === 'night' ? ['left', 'middle', 'right', 'desk'] : [];
+  const stripes = striped ? ['left', 'middle', 'right', 'desk'] : [];
   roles.push(...stripes.map((zone) => zoneRole(zone, 'stripe')));
-  if (arrangement === 'night')
-    roles.push(NIGHT_BAND_STRIPE_TOKENS.library, NIGHT_BAND_STRIPE_TOKENS.playlist);
+  if (striped) roles.push(NIGHT_BAND_STRIPE_TOKENS.library, NIGHT_BAND_STRIPE_TOKENS.playlist);
   if (arrangement === 'studio')
     roles.push(zoneRole('right', 'next-edge'), zoneRole('right', 'on-next-label'));
-  if (arrangement === 'cue-list')
-    roles.push(...['row-alt', 'live-row', 'next-row'].map((role) => zoneRole('middle', role)));
+  if (cues) roles.push(...['row-alt', 'live-row', 'next-row'].map((role) => zoneRole('middle', role)));
   roles.sort();
 
   const aaPairs: AaPair[] = [];
@@ -176,12 +188,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     aa(`desk-${meter}`, zoneRole('desk', meter), zoneRole('desk', 'surface'), 3);
   aa('next-button-words', zoneRole('right', 'surface'), zoneRole('right', 'text'), 4.5);
   for (const tool of COMBINATION_TOOL_IDS) {
-    aa(
-      `${tool}-chip`,
-      toolTokenName(tool, 'chrome'),
-      zoneRole(arrangement === 'daylight' ? 'right' : 'top', 'surface'),
-      3,
-    );
+    aa(`${tool}-chip`, toolTokenName(tool, 'chrome'), zoneRole(chipZone, 'surface'), 3);
     aa(`${tool}-glyph`, toolTokenName(tool, 'on-chrome'), toolTokenName(tool, 'chrome'), 4.5);
     aa(`${tool}-list`, toolTokenName(tool, 'list'), zoneRole('left', 'surface'), 3);
     aa(`${tool}-selected-list`, toolTokenName(tool, 'list'), zoneRole('left', 'selected'), 3);
@@ -197,25 +204,30 @@ export function combinationManifest(arrangement: DraftArrangement) {
   aa(
     'wallpaper-edge',
     WALLPAPER_COLOUR_TOKENS.edge,
-    zoneRole(arrangement === 'mirror' ? 'right' : 'left', 'surface'),
+    zoneRole(expansion?.wallpaperZone ?? (arrangement === 'mirror' ? 'right' : 'left'), 'surface'),
     3,
   );
   for (const [state, role] of Object.entries(FRAME_ON_CARD_TOKENS))
     aa(`card-frame-${state}`, role, zoneRole('middle', 'card'), 3);
   for (const zone of stripes) aa(`${zone}-stripe`, zoneRole(zone, 'stripe'), zoneRole(zone, 'band'), 3);
-  if (arrangement === 'night') {
+  if (striped) {
     aa('library-stripe', NIGHT_BAND_STRIPE_TOKENS.library, zoneRole('left', 'band'), 3);
     aa('playlist-stripe', NIGHT_BAND_STRIPE_TOKENS.playlist, zoneRole('left', 'band'), 3);
   }
 
-  const wallpaperColumn = arrangement === 'mirror' ? 'right' : 'left';
+  const wallpaperColumn = expansion?.wallpaperZone ?? (arrangement === 'mirror' ? 'right' : 'left');
   aa('wallpaper-chosen-frame', WALLPAPER_COLOUR_TOKENS.chosenEdge, zoneRole(wallpaperColumn, 'surface'), 3);
   aa('wallpaper-chosen-words', WALLPAPER_COLOUR_TOKENS.onChosen, WALLPAPER_COLOUR_TOKENS.chosenEdge, 4.5);
   aa('wallpaper-on-toggle', WALLPAPER_COLOUR_TOKENS.toggleFill, zoneRole(wallpaperColumn, 'surface'), 3);
   aa('wallpaper-on-toggle-words', WALLPAPER_COLOUR_TOKENS.onToggle, WALLPAPER_COLOUR_TOKENS.toggleFill, 4.5);
   aa('wallpaper-picker-count', zoneRole(wallpaperColumn, 'muted'), zoneRole(wallpaperColumn, 'band'), 4.5);
-  if (arrangement === 'mirror')
-    aa('wallpaper-picker-open-words', zoneRole('right', 'text'), zoneRole('right', 'band'), 4.5);
+  if (wallpaperColumn !== 'left')
+    aa(
+      'wallpaper-picker-open-words',
+      zoneRole(wallpaperColumn, 'text'),
+      zoneRole(wallpaperColumn, 'band'),
+      4.5,
+    );
   for (const use of ['name', 'hint', 'f12'])
     aa(
       `wallpaper-${use}`,
@@ -228,7 +240,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     aa('preview-next-edge', zoneRole('right', 'next-edge'), zoneRole('right', 'surface'), 3);
     aa('preview-next-label', zoneRole('right', 'on-next-label'), zoneRole('right', 'next-edge'), 4.5);
   }
-  if (arrangement === 'cue-list') {
+  if (cues) {
     for (const word of ['text', 'muted'])
       aa(`alternate-row-${word}`, zoneRole('middle', word), zoneRole('middle', 'row-alt'), 4.5);
     for (const state of ['live', 'next'])
@@ -274,7 +286,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     'big-live': sideMain,
     'cue-list': baseMain,
   };
-  for (const [a, b] of touching[arrangement]) main(a, b);
+  for (const [a, b] of topology?.main ?? touching[arrangement as ArrangementId]) main(a, b);
   const bar = (a: 'top' | 'bar', b: string, role: 'band' | 'surface') =>
     zonePairs.push({
       id: `${a}-${b}`,
@@ -286,8 +298,10 @@ export function combinationManifest(arrangement: DraftArrangement) {
       deltaEMin: COLOUR_RULES.R2.deltaE,
       divider: { role: zoneRole(a, 'line'), widthPx: 2, contrastMin: 3 },
     });
-  for (const zone of side ? ['left', 'right', 'side'] : ['left', 'middle', 'right']) bar('top', zone, 'band');
-  for (const zone of arrangement === 'mirror' ? ['right', 'middle', 'left'] : ['left', 'middle', 'desk'])
+  for (const zone of topology?.top ?? (side ? ['left', 'right', 'side'] : ['left', 'middle', 'right']))
+    bar('top', zone, 'band');
+  for (const zone of topology?.bottom ??
+    (arrangement === 'mirror' ? ['right', 'middle', 'left'] : ['left', 'middle', 'desk']))
     bar('bar', zone, 'surface');
 
   const hueContexts = ['chrome', 'list', 'live', 'desk'] as const;
@@ -310,39 +324,40 @@ export function combinationManifest(arrangement: DraftArrangement) {
     revision: COMBINATION_MANIFEST_REVISION,
     roleInventoryRevision: ROLE_INVENTORY_REVISION,
     arrangement,
+    ...(expansion
+      ? { approvedExpansion: { ...expansionRegistration(arrangement), colourContexts: expansion } }
+      : {}),
     roles,
     aaPairs,
     zonePairs,
     signalAnchors: { warning: zoneRole('desk', 'meter-hot'), success: zoneRole('desk', 'meter') },
-    bandStripes:
-      arrangement === 'night'
-        ? [
-            {
-              id: 'library',
-              foreground: NIGHT_BAND_STRIPE_TOKENS.library,
-              background: zoneRole('left', 'band'),
-            },
-            {
-              id: 'playlist',
-              foreground: NIGHT_BAND_STRIPE_TOKENS.playlist,
-              background: zoneRole('left', 'band'),
-            },
-            {
-              id: 'slides',
-              foreground: NIGHT_BAND_STRIPE_TOKENS.slides,
-              background: zoneRole('middle', 'band'),
-            },
-            { id: 'live', foreground: NIGHT_BAND_STRIPE_TOKENS.live, background: zoneRole('right', 'band') },
-            {
-              id: 'open-tool',
-              foreground: NIGHT_BAND_STRIPE_TOKENS.openTool,
-              background: zoneRole('right', 'band'),
-            },
-            { id: 'sound', foreground: NIGHT_BAND_STRIPE_TOKENS.sound, background: zoneRole('desk', 'band') },
-          ]
-        : [],
-    openToolStripeRoles:
-      arrangement === 'night' ? COMBINATION_TOOL_IDS.map((id) => toolTokenName(id, 'live')) : [],
+    bandStripes: striped
+      ? [
+          {
+            id: 'library',
+            foreground: NIGHT_BAND_STRIPE_TOKENS.library,
+            background: zoneRole('left', 'band'),
+          },
+          {
+            id: 'playlist',
+            foreground: NIGHT_BAND_STRIPE_TOKENS.playlist,
+            background: zoneRole('left', 'band'),
+          },
+          {
+            id: 'slides',
+            foreground: NIGHT_BAND_STRIPE_TOKENS.slides,
+            background: zoneRole('middle', 'band'),
+          },
+          { id: 'live', foreground: NIGHT_BAND_STRIPE_TOKENS.live, background: zoneRole('right', 'band') },
+          {
+            id: 'open-tool',
+            foreground: NIGHT_BAND_STRIPE_TOKENS.openTool,
+            background: zoneRole(expansion?.openToolZone ?? 'right', 'band'),
+          },
+          { id: 'sound', foreground: NIGHT_BAND_STRIPE_TOKENS.sound, background: zoneRole('desk', 'band') },
+        ]
+      : [],
+    openToolStripeRoles: striped ? COMBINATION_TOOL_IDS.map((id) => toolTokenName(id, 'live')) : [],
     bandPairs: zones.map((zone) => ({
       id: `${zone}-band`,
       rule: 'R3',
@@ -354,7 +369,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     tools: {
       paletteRef: 'sharedPalette.tools',
       grounds: {
-        chrome: [zoneRole(arrangement === 'daylight' ? 'right' : 'top', 'surface')],
+        chrome: [zoneRole(chipZone, 'surface')],
         list: [zoneRole('left', 'surface'), zoneRole('left', 'selected')],
         live: [zoneRole(side ? 'side' : 'right', 'band')],
         desk: [zoneRole('desk', 'surface')],
@@ -428,7 +443,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     ],
     mainSurfaces: ['top', 'left', 'middle', 'right', 'desk'].map((zone) => zoneRole(zone, 'surface')),
     tintChroma:
-      arrangement === 'daylight'
+      arrangement === 'daylight' || expansion?.coreGround === 'C'
         ? { roles: ['left', 'middle', 'right'].map((zone) => zoneRole(zone, 'surface')), min: 4 }
         : null,
     systemDefaultIds: SYSTEM_DEFAULT_IDS,
@@ -468,6 +483,23 @@ export function serializeCombinationManifests(): string {
         daylightTintRuling:
           '14 Dec answer to 12:20: minimal C-only failing core zone-surface tints; other seven arrangements grounds and all bands, identity and tool palette byte-exact',
         displayGroupRuling: '14 Dec: Default is a display group, never a family or an R8 waiver',
+        approvedExpansion: {
+          source: 'layouts-2/ARRANGEMENTS-I-P.json',
+          sha256: '8b5e717bd1dc08dfb571d78a3bbfcceb129225f6eff45b5f93205a2dc00fd209',
+          registrationVersion: 1,
+          approval: '14 Dec explicit owner approve-all/build order for currently reviewed I-P',
+          topology: 'Actual grid and 116px nested Sound desk contacts; no A-H adjacency substitution',
+          coreGrounds:
+            'Exact reviewed A/B/C core ground references, approved hexes only; own catalogues required',
+        },
+        approvedAdditionalExpansion: {
+          source: 'layouts-2/ARRANGEMENTS-Q-T.json',
+          sha256: '6b1e3fe34a72b3a5d3116c708f39626a3581ab972a8cf9a1f1d0f747a7c95a9c',
+          registrationVersion: 2,
+          approval: '14 Dec explicit owner approved-all/build order; live review may reject',
+          topology: 'Actual Q-T grids including five-column internal rails and explicit 116px Sound feet',
+          coreGrounds: 'Exact source A/B/C ten-core ground references; only existing approved derived values',
+        },
         wallpaperBindingCorrections: {
           '--clear-background-edge': WALLPAPER_COLOUR_TOKENS.edge,
           '--zone-right-live-label': WALLPAPER_COLOUR_TOKENS.toggleFill,

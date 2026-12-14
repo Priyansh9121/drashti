@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_IDS, type ArrangementId } from './arrangements';
-import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
+import {
+  CORE_COMBINATIONS,
+  DRAFT_ARRANGEMENTS,
+  combinationManifest,
+  type DraftArrangement,
+} from './combination-manifest';
 import {
   parseColourChoice,
   migrateLegacyColourChoice,
@@ -11,7 +16,7 @@ import {
 import { createCatalogueRegistry, loadCatalogueRegistry } from './catalogue-registry';
 
 // Deliberately invalid numeric colours; these only probe structure/selection, never AA or catalogue approval.
-function catalogue(arrangement: ArrangementId = 'console') {
+function catalogue(arrangement: DraftArrangement = 'console') {
   return {
     version: 3,
     status: 'draft',
@@ -31,7 +36,7 @@ function catalogue(arrangement: ArrangementId = 'console') {
     }),
   };
 }
-function analysis(arrangement: ArrangementId = 'console') {
+function analysis(arrangement: DraftArrangement = 'console') {
   const { defaultIds: intendedDefaultIds, ...rest } = catalogue(arrangement);
   return {
     ...rest,
@@ -40,7 +45,7 @@ function analysis(arrangement: ArrangementId = 'console') {
   };
 }
 function all() {
-  return Object.fromEntries(ARRANGEMENT_IDS.map((id) => [id, catalogue(id)]));
+  return Object.fromEntries(DRAFT_ARRANGEMENTS.map((id) => [id, catalogue(id)]));
 }
 
 describe('colour choice and existing choose-string arrangement commands', () => {
@@ -103,10 +108,10 @@ describe('colour choice and existing choose-string arrangement commands', () => 
 });
 
 describe('complete own-catalogue structural registry', () => {
-  it('loads all eight own catalogues and uses their own system choices without borrowing', () => {
+  it('loads all twenty own catalogues and uses their own system choices without borrowing', () => {
     const r = createCatalogueRegistry(all());
-    expect(r.arrangements).toEqual(ARRANGEMENT_IDS);
-    for (const id of ARRANGEMENT_IDS) {
+    expect(r.arrangements).toEqual(DRAFT_ARRANGEMENTS);
+    for (const id of DRAFT_ARRANGEMENTS) {
       expect(r.catalogue(id)).toMatchObject({
         arrangement: id,
         version: 3,
@@ -127,14 +132,14 @@ describe('complete own-catalogue structural registry', () => {
     expect(() => createCatalogueRegistry({ ...input, other: catalogue() })).toThrow();
     expect(() => createCatalogueRegistry({ ...input, console: analysis() })).toThrow();
   });
-  it('reads only the eight fixed app-data filenames and returns independent immutable records', () => {
+  it('reads only the twenty fixed app-data filenames and returns independent immutable records', () => {
     const names: string[] = [];
     const input = all();
     const r = loadCatalogueRegistry((name) => {
       names.push(name);
       return input[name.slice(0, -5)];
     });
-    expect(names).toEqual(ARRANGEMENT_IDS.map((id) => `${id}.json`));
+    expect(names).toEqual(DRAFT_ARRANGEMENTS.map((id) => `${id}.json`));
     expect(r.get('night', 'black')).toMatchObject({ arrangement: 'night', id: 'black' });
     expect(Object.isFrozen(r.catalogue('night'))).toBe(true);
     expect(() => r.catalogue('saral' as ArrangementId)).toThrow();

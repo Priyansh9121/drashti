@@ -1,0 +1,222 @@
+{
+  "version": 2,
+  "registrations": [
+    {
+      "id": "companion-desk",
+      "letter": "I",
+      "name": "Companion desk",
+      "purpose": "Two-screen operation with the existing native PiP on the second screen; this operator keeps a compact confidence program below slides and a full-height tool desk.",
+      "geometry": {
+        "cols1024": [236, "1fr", 250, 58],
+        "cols1280": [270, "1fr", 290, 58],
+        "rows": [54, "1fr", 216, 36, 42],
+        "areas": [
+          "top top top top",
+          "left middle side rail",
+          "left right side rail",
+          "wall right side rail",
+          "bar bar bar bar"
+        ],
+        "toolArea": "rail",
+        "soundArea": "side",
+        "previewMaxWidth": [236, 236]
+      }
+    },
+    {
+      "id": "reading-desk",
+      "letter": "J",
+      "name": "Reading desk",
+      "purpose": "PDF and Sabha-flow reading: a broad full-height list/flow column makes the existing PDF page and Now/Next easier to read; no simultaneous second flow space or forced open state.",
+      "geometry": {
+        "cols1024": [384, "1fr", 288],
+        "cols1280": [432, "1fr", 340],
+        "rows": [54, "1fr", 36, 42],
+        "areas": ["top top top", "left middle right", "wall middle right", "bar bar bar"],
+        "toolArea": "right",
+        "soundArea": "right",
+        "previewMaxWidth": [228, 260]
+      }
+    },
+    {
+      "id": "media-workbench",
+      "letter": "K",
+      "name": "Media workbench",
+      "purpose": "Prepare existing media and tool settings while watching program: the open tool and Sound have their own column between slide selection and LIVE, rather than sharing LIVE height.",
+      "geometry": {
+        "cols1024": [236, "1fr", 250, 300],
+        "cols1280": [270, "1fr", 290, 340],
+        "rows": [54, "1fr", 36, 42],
+        "areas": ["top top top top", "left middle side right", "wall middle side right", "bar bar bar bar"],
+        "toolArea": "top",
+        "soundArea": "side",
+        "previewMaxWidth": [268, 308]
+      }
+    },
+    {
+      "id": "laptop-deck",
+      "letter": "L",
+      "name": "Laptop deck",
+      "purpose": "Compact laptop work: slides span the wide upper deck; confidence program and the existing tool/Sound desk sit beneath, while Library/Sabha flow keeps its whole column.",
+      "geometry": {
+        "cols1024": [224, "1fr", 250],
+        "cols1280": [258, "1fr", 290],
+        "rows": [54, "1fr", 200, 36, 42],
+        "areas": ["top top top", "left middle middle", "left right side", "wall right side", "bar bar bar"],
+        "toolArea": "top",
+        "soundArea": "side",
+        "previewMaxWidth": [216, 216]
+      }
+    },
+    {
+      "id": "lyrics-desk",
+      "letter": "M",
+      "name": "Lyrics desk",
+      "purpose": "Kirtan lyric selection: two broad columns of existing slide cards expose more words and group context; this does not add a lyrics editor, auto-scroll or a second player.",
+      "geometry": {
+        "cols1024": [236, "1fr", 284, 58],
+        "cols1280": [270, "1fr", 318, 58],
+        "rows": [54, "1fr", 36, 42],
+        "areas": ["top top top top", "left middle right rail", "wall middle right rail", "bar bar bar bar"],
+        "toolArea": "rail",
+        "soundArea": "right",
+        "previewMaxWidth": [236, 268]
+      }
+    },
+    {
+      "id": "video-watch",
+      "letter": "N",
+      "name": "Video watch",
+      "purpose": "Video-heavy playback: the existing slide filmstrip stays above a large central program, leaving the original video time/cue/marker/resume controls with program and the tool/Sound column separate.",
+      "geometry": {
+        "cols1024": [224, "1fr", 250, 58],
+        "cols1280": [258, "1fr", 290, 58],
+        "rows": [54, 116, "1fr", 36, 42],
+        "areas": [
+          "top top top top",
+          "left middle side rail",
+          "left right side rail",
+          "wall right side rail",
+          "bar bar bar bar"
+        ],
+        "toolArea": "rail",
+        "soundArea": "side",
+        "previewMaxWidth": [460, 600]
+      }
+    },
+    {
+      "id": "stage-cues",
+      "letter": "O",
+      "name": "Stage cues",
+      "purpose": "Stage-manager calling: LIVE on the left, existing Sabha flow/Now/Next in the central column, and slide cue rows on the right. No new cue acknowledgement, clock or stage output is introduced.",
+      "geometry": {
+        "cols1024": [300, 280, "1fr", 58],
+        "cols1280": [340, 320, "1fr", 58],
+        "rows": [54, "1fr", 36, 42],
+        "areas": ["top top top top", "right left middle rail", "wall left middle rail", "bar bar bar bar"],
+        "toolArea": "rail",
+        "soundArea": "right",
+        "previewMaxWidth": [268, 308]
+      }
+    },
+    {
+      "id": "room-to-read",
+      "letter": "P",
+      "name": "Room to read",
+      "purpose": "A spacious alternative for users of the existing Rekha/type settings: wide lists, one column of large slide cards and a stable tool rail. No new accessibility mode or automatic setting change.",
+      "geometry": {
+        "cols1024": [288, "1fr", 312, 58],
+        "cols1280": [320, "1fr", 360, 58],
+        "rows": [54, "1fr", 36, 42],
+        "areas": ["top top top top", "left middle right rail", "wall middle right rail", "bar bar bar bar"],
+        "toolArea": "rail",
+        "soundArea": "right",
+        "previewMaxWidth": [280, 328]
+      }
+    },
+    {
+      "id": "cross-desk",
+      "letter": "Q",
+      "name": "Cross desk",
+      "purpose": "Read the existing shared Library/Sabha space in a full-height central column while preparing slides above an open tool on the left and monitoring program above native Sound on the right. Both outer columns have different vertical cuts; no new space, splitter or output.",
+      "geometry": {
+        "cols1024": [300, 264, "1fr"],
+        "cols1280": [340, 300, "1fr"],
+        "rows": [54, "1fr", 148, 80, 36, 42],
+        "areas": [
+          "top top top",
+          "middle left right",
+          "side left right",
+          "side left desk",
+          "wall left desk",
+          "bar bar bar"
+        ],
+        "toolArea": "top",
+        "soundArea": "desk",
+        "previewMaxWidth": [216, 280]
+      }
+    },
+    {
+      "id": "inner-spine",
+      "letter": "R",
+      "name": "Inner spine",
+      "purpose": "Separate four existing work bays with an internal tool spine: whole Library/Sabha column, the original tool rail, slides, program, then the open tool with native Sound. A new fifth column changes navigation structure; no second tool store or duplicated body.",
+      "geometry": {
+        "cols1024": [224, 58, "1fr", 300, 250],
+        "cols1280": [258, 58, "1fr", 340, 290],
+        "rows": [54, "1fr", 36, 42],
+        "areas": [
+          "top top top top top",
+          "left rail middle right side",
+          "wall rail middle right side",
+          "bar bar bar bar bar"
+        ],
+        "toolArea": "rail",
+        "soundArea": "side",
+        "previewMaxWidth": [268, 308]
+      }
+    },
+    {
+      "id": "broadcast-bridge",
+      "letter": "S",
+      "name": "Broadcast bridge",
+      "purpose": "Prioritise a compact complete confidence program above a slide/tool workbench, with native Sound as a shared horizontal foot under both work bays. Library/Sabha stays a whole first column. The extra cross-column Sound junction makes this a new partition rather than swapping Laptop deck zones.",
+      "geometry": {
+        "cols1024": [224, "1fr", 250],
+        "cols1280": [258, "1fr", 290],
+        "rows": [54, 264, "1fr", 80, 36, 42],
+        "areas": [
+          "top top top",
+          "left right right",
+          "left middle side",
+          "left desk desk",
+          "wall desk desk",
+          "bar bar bar"
+        ],
+        "toolArea": "top",
+        "soundArea": "desk",
+        "previewMaxWidth": [176, 176]
+      }
+    },
+    {
+      "id": "paired-bays",
+      "letter": "T",
+      "name": "Paired bays",
+      "purpose": "Follow slides at the first edge and the whole Library/Sabha column next to them; an internal rail then opens two independent program/tool bays joined by one native Sound foot. The flow column continues to the bottom while Wallpaper remains below the first physical slide column.",
+      "geometry": {
+        "cols1024": [224, 250, 58, "1fr", 250],
+        "cols1280": [258, 288, 58, "1fr", 290],
+        "rows": [54, "1fr", 80, 36, 42],
+        "areas": [
+          "top top top top top",
+          "middle left rail right side",
+          "middle left rail desk desk",
+          "wall left rail desk desk",
+          "bar bar bar bar bar"
+        ],
+        "toolArea": "rail",
+        "soundArea": "desk",
+        "previewMaxWidth": [216, 280]
+      }
+    }
+  ]
+}
