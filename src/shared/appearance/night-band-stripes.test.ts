@@ -9,7 +9,7 @@ import {
 } from './combination-manifest';
 import { coreSurfaceBasis } from './core-surface-basis';
 import previous from './combination-manifest.v3.json';
-import snapshot from './combination-manifest.v3-r8.json';
+import snapshot from './combination-manifest.v3-r9.json';
 import stripeSnapshot from './combination-manifest.v3-r2.json';
 
 const bindings = [
@@ -95,13 +95,13 @@ describe('Night six-stripe contract revision', () => {
   });
 
   it('versions the additive role inventory without changing catalogue v3 or the old snapshot', () => {
-    expect(COMBINATION_MANIFEST_REVISION).toBe(8);
+    expect(COMBINATION_MANIFEST_REVISION).toBe(9);
     expect(stripeSnapshot.version).toBe(3);
     expect(stripeSnapshot.revision).toBe(2);
     expect(stripeSnapshot.arrangements.night.roles).toHaveLength(141);
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & { revision: number };
     expect(data.version).toBe(3);
-    expect(data.revision).toBe(8);
+    expect(data.revision).toBe(9);
     expect(data.metadata.catalogueVersion).toBe(3);
     expect(previous.arrangements.night.roles).toHaveLength(139);
     expect(serializeCombinationManifests()).toBe(`${JSON.stringify(snapshot, null, 2)}\n`);

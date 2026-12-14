@@ -51,16 +51,16 @@ describe('authorised r8 canonical same-core consumer corrections', () => {
     expect(count).toBe(11);
   });
 
-  it('publishes revision8 with all20 roles, actual grounds, rules, defaults and core identities unchanged', () => {
+  it('publishes revision9 with all20 roles, actual grounds, rules, defaults and core identities unchanged', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & {
-      metadata: { coreConsumerBindings: unknown };
-      source: { coreConsumerBindingRuling: unknown };
+      metadata: { coreConsumerBindings: unknown; coreRowFills: unknown };
+      source: { coreConsumerBindingRuling: unknown; coreRowFillRuling: unknown };
     };
-    expect(data.revision).toBe(8);
+    expect(data.revision).toBe(9);
     expect(data.metadata.coreConsumerBindings).toMatchObject({ revision: 1 });
-    const { coreConsumerBindings: _policies, ...metadata } = data.metadata;
+    const { coreConsumerBindings: _policies, coreRowFills: _rowFills, ...metadata } = data.metadata;
     expect(metadata).toEqual(previous.metadata);
-    const { coreConsumerBindingRuling: _ruling, ...source } = data.source;
+    const { coreConsumerBindingRuling: _ruling, coreRowFillRuling: _rowRuling, ...source } = data.source;
     expect(source).toEqual(previous.source);
     expect(data.sharedPalette).toEqual(previous.sharedPalette);
     expect(Object.keys(data.arrangements)).toEqual(Object.keys(previous.arrangements));

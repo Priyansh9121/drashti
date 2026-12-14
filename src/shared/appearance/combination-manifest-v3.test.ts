@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import snapshot from './combination-manifest.v3-r8.json';
+import snapshot from './combination-manifest.v3-r9.json';
 import {
   combinationManifest,
   DRAFT_ARRANGEMENTS,

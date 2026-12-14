@@ -86,5 +86,14 @@ export function expected(arrangement: DraftArrangement, id: CoreCombinationId) {
     tokens[target] = donor;
   }
   Object.assign(tokens, tints[arrangement]?.[id]);
+  const approvedRows: Readonly<Partial<Record<CoreCombinationId, string>>> = {
+    black: '#ff7f79',
+    white: '#cf242e',
+    teal: '#fd7671',
+    plum: '#ff706c',
+    'rich-gold': '#fd7671',
+  };
+  const row = arrangement === 'stage-cues' ? approvedRows[id] : undefined;
+  if (row !== undefined) tokens['--zone-middle-live-row'] = row;
   return { ...old, tokens, missingRoles: old.missingRoles.filter((role) => !Object.hasOwn(tokens, role)) };
 }
