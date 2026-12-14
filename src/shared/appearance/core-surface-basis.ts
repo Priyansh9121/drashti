@@ -3,6 +3,7 @@ import { isArrangementId, type ArrangementId } from './arrangements';
 import { CORE_COMBINATIONS, combinationManifest } from './combination-manifest';
 import { OPAQUE_HEX_PATTERN } from './layout-token-generator';
 import snapshot from './core-surface-basis.v1.json';
+import { NIGHT_BAND_STRIPE_TOKENS } from './combination-contract';
 
 export type CoreCombinationId = (typeof CORE_COMBINATIONS)[number]['id'];
 export interface CoreSurfaceBasis {
@@ -85,6 +86,9 @@ export function coreSurfaceBasis(layout: ArrangementId, id: CoreCombinationId): 
     tokens['--zone-middle-stripe'] = entry.stripes.slides;
     tokens['--zone-right-stripe'] = entry.stripes.live;
     tokens['--zone-desk-stripe'] = entry.stripes.desk;
+    tokens[NIGHT_BAND_STRIPE_TOKENS.library] = entry.stripes.library;
+    tokens[NIGHT_BAND_STRIPE_TOKENS.playlist] = entry.stripes.playlist;
+    tokens[NIGHT_BAND_STRIPE_TOKENS.openTool] = entry.stripes.tool;
   }
   const manifest = combinationManifest(layout);
   if (Object.keys(tokens).some((role) => !manifest.roles.includes(role)))
