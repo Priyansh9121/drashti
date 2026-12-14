@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './__fixtures__/transition-reworks-approved-r3.json';
+import latestSoftCut from './__fixtures__/soft-cut-owner-160.json';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { TRANSITION_REWORK_SOURCE_SHA256, TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
@@ -59,7 +60,7 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
     expect(PHASE2_TRANSITIONS.find((row) => row.kind === item.id)).toMatchObject({
       name: item.name,
       tier: item.tier,
-      durationMs: item.defaultMs,
+      durationMs: item.id === latestSoftCut.kind ? latestSoftCut.durationMs : item.defaultMs,
     });
   });
   it.each(fixture.items)('ports the approved abstract geometry and native word poses for $id', (item) => {

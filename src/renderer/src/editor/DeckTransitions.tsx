@@ -14,6 +14,7 @@ import {
   type TransitionKind,
 } from '../../../shared/model';
 import { Field, NumberInput, Select } from '../ui/Field';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 
 /*
  * A deck's slide's transitions in the slide editor (Session 54, C2): more than PowerPoint, Drashti's own transition,
@@ -61,19 +62,29 @@ export function withStepTransition(
 }
 
 /** Seconds as typed, kept as milliseconds (0.1 s to 10 s), as the slide editor's other transitions are. */
-function Taking({ ms, onChange, testId }: { ms: number; onChange: (ms: number) => void; testId: string }) {
+function Taking({
+  ms,
+  onChange,
+  testId,
+  exact = false,
+}: {
+  ms: number;
+  onChange: (ms: number) => void;
+  testId: string;
+  exact?: boolean;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <Field label="Taking" layout="inline">
       <NumberInput
         unit="s"
-        min={0.1}
+        min={exact ? 0.16 : 0.1}
         max={10}
-        step={0.1}
+        step={exact ? 0.01 : 0.1}
         data-testid={testId}
-        value={draft ?? String(Math.round(ms / 100) / 10)}
+        value={draft ?? String(exact ? ms / 1000 : Math.round(ms / 100) / 10)}
         onFocus={() => {
-          setDraft(String(Math.round(ms / 100) / 10));
+          setDraft(String(exact ? ms / 1000 : Math.round(ms / 100) / 10));
         }}
         onBlur={() => {
           setDraft(null);
@@ -82,7 +93,7 @@ function Taking({ ms, onChange, testId }: { ms: number; onChange: (ms: number) =
           setDraft(e.target.value);
           const n = Number(e.target.value);
           if (e.target.value.trim() !== '' && Number.isFinite(n))
-            onChange(Math.round(Math.min(10, Math.max(0.1, n)) * 1000));
+            onChange(Math.round(Math.min(10, Math.max(exact ? 0.16 : 0.1, n)) * 1000));
         }}
       />
     </Field>
@@ -120,7 +131,11 @@ function OwnTransition({
                   ? CUT
                   : {
                       kind: v as TransitionKind,
-                      durationMs: t && t.kind !== 'cut' ? t.durationMs : NEW_MS,
+                      durationMs: phase2DurationOnSelection(
+                        v,
+                        t,
+                        t && t.kind !== 'cut' ? t.durationMs : NEW_MS,
+                      ),
                     };
               onChange({ transition, mode: value?.mode ?? 'instead' });
             }
@@ -155,6 +170,7 @@ function OwnTransition({
           </Field>
           <Taking
             ms={t.durationMs}
+            exact={t.kind === 'soft-cut'}
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {
               onChange({ ...value, transition: { kind: t.kind, durationMs } });

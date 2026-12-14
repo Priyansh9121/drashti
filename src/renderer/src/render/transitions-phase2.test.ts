@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
+import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 
 // Exact current review IDs. This independent list pins the approved batch and its order.
 export const REVIEWED_PHASE2_IDS = [
@@ -59,7 +60,12 @@ describe('the approved forty output transitions', () => {
     'finishes each word shader by the legibility deadline while pictures keep dissolving: %s',
     (shader) => {
       expect(frame('gl-' + shader, 0).gpuProgress).toBe(0);
-      expect(frame('gl-' + shader, 0.3).gpuProgress).toBeCloseTo(0.5, 12);
+      const metadata = PHASE2_TRANSITIONS.find((item) => item.kind === 'gl-' + shader);
+      if (!metadata) throw new Error('The shader must have its production duration');
+      expect(frame('gl-' + shader, 0.3).gpuProgress).toBeCloseTo(
+        Math.max(0.5, metadata.durationMs / 2000),
+        12,
+      );
       const deadline = frame('gl-' + shader, 0.6);
       expect(deadline.gpuProgress).toBe(1);
       expect(deadline.pictures.in).toBeLessThan(1);

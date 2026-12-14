@@ -93,9 +93,13 @@ export function transitionPhase2Frame(
 ): Phase2TransitionFrame | undefined {
   if (!isPhase2Transition(kind)) return undefined;
   if (isTransitionRework(kind)) return transitionReworkFrame(kind, progress, size, durationMs);
+  const metadata = PHASE2_TRANSITIONS.find((item) => item.kind === kind);
   const p = clamp(progress);
   // The reviewed choreography is fitted to the legibility deadline, independently of the saved duration.
-  const q = clamp(p / 0.6);
+  const q =
+    metadata && 'shader' in metadata
+      ? clamp(Number(Math.max(p / 0.6, p * ((durationMs ?? metadata.durationMs) / 600)).toFixed(12)))
+      : clamp(p / 0.6);
   let outgoing: Pose = { op: 1 - io(q) };
   let incoming: Pose = { op: io(q) };
   let light: (Pose & { background: string }) | undefined;
@@ -182,7 +186,6 @@ export function transitionPhase2Frame(
       incoming = {};
       break;
   }
-  const metadata = PHASE2_TRANSITIONS.find((item) => item.kind === kind);
   const unit = kind === 'light-first' ? 'line' : metadata && 'unit' in metadata ? metadata.unit : undefined;
   const e = EASE.smooth(p);
   const result: Phase2TransitionFrame = {

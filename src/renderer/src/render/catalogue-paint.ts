@@ -9,6 +9,7 @@ import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { paintBoundTransitionRework } from './transition-rework-binding';
 import { paintReworkWordEntries, restoreReworkWordEntries } from './transition-rework-word-paint';
+import { paintBoundTransitionShader } from './transition-shader-binding';
 
 export interface CatalogueLayers {
   in: HTMLDivElement | null;
@@ -227,6 +228,16 @@ export function paintCatalogueLayers(
   }
   const effects = layers.effects;
   if (!effects) return;
+  if (frame.gpu) {
+    const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
+    if (result !== 'painted' && result !== 'settled') {
+      const fallback = catalogueFrame('dissolve', progress, size);
+      paint(layers.wordsIn, fallback.words.in);
+      paint(layers.wordsOut, fallback.words.out);
+      paint(layers.ornamentsIn, fallback.ornaments.in);
+      paint(layers.ornamentsOut, fallback.ornaments.out);
+    }
+  }
   if (frame.rework && paintBoundTransitionRework(effects, frame.rework, progress, size) === 'fallback') {
     restoreReworkWordEntries(layers.wordsIn);
     const fallback = catalogueFrame('dissolve', progress, size);

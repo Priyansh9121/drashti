@@ -10,7 +10,7 @@ import type { Movement, SlideStyle } from '../../../shared/looks';
 import type { Lang, RenderSlide, SlideElement, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_SCALE } from '../../../shared/model';
 import { isAddedTransition } from '../../../shared/transition-registry';
-import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
+import { isPhase2Transition, type Phase2TransitionKind } from '../../../shared/phase2-transition-registry';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
@@ -33,6 +33,7 @@ import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
 import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { TransitionShaderEffects } from './TransitionShaderEffects';
 import { reworkRevealMode } from './transition-rework-word-entry';
 import { transitionEffectPageScope } from './transition-rework-binding';
 import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
@@ -814,7 +815,7 @@ export function SlideLayerView({
   const [seen, setSeen] = useState(layer);
   const [effectFailures, setEffectFailures] = useState<{
     gpu: boolean;
-    kinds: readonly TransitionReworkKind[];
+    kinds: readonly Phase2TransitionKind[];
   }>({ gpu: false, kinds: [] });
   const effectFailure = useCallback(
     (kind: TransitionReworkKind) =>
@@ -826,6 +827,14 @@ export function SlideLayerView({
           kinds: [...old.kinds, kind],
         };
       }),
+    [],
+  );
+  const shaderFailure = useCallback(
+    (kind: Phase2TransitionKind, gpu: boolean) =>
+      setEffectFailures((old) => ({
+        gpu: old.gpu || gpu,
+        kinds: old.kinds.includes(kind) ? old.kinds : [...old.kinds, kind],
+      })),
     [],
   );
   const surfaceScope = effectScope ?? transitionEffectPageScope(document);
@@ -1410,6 +1419,23 @@ export function SlideLayerView({
               gpu={!drawsWithoutChip() && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={effectFailure}
+            />
+          )}
+          {partsAtMiddle?.gpu && catalogueKind && isPhase2Transition(catalogueKind) && (
+            <TransitionShaderEffects
+              key={`${onKey ?? ''}:${off ? keyOf(off) : ''}:${catalogueKind}`}
+              kind={catalogueKind}
+              shader={partsAtMiddle.gpu}
+              host={effectsRef}
+              incoming={wordsInRef}
+              outgoing={wordsOutRef}
+              incomingOrnaments={ornamentsInRef}
+              outgoingOrnaments={ornamentsOutRef}
+              size={canvas}
+              scope={surfaceScope}
+              gpu={!drawsWithoutChip() && !effectFailures.gpu}
+              reducedPreview={reduced}
+              onFailure={shaderFailure}
             />
           )}
           {partsAtMiddle?.light && (

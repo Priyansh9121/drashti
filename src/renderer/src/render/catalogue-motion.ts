@@ -1,9 +1,13 @@
 import type { Movement } from '../../../shared/looks';
 import type { TransitionKind } from '../../../shared/model';
 import { resolveSlideMotion } from '../motion/policy';
-import { isPhase2Transition, PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
+import {
+  isPhase2Transition,
+  PHASE2_TRANSITIONS,
+  phase2MinimumDuration,
+  type Phase2TransitionKind,
+} from '../../../shared/phase2-transition-registry';
 import { isAddedTransition } from '../../../shared/transition-registry';
-import { isTransitionRework, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -15,7 +19,7 @@ export interface CatalogueMotionPolicy {
   /** The actual output page's GPU availability, never the operator's comfort setting. */
   gpuAvailable?: boolean;
   /** A failed CPU surface does not disable other reworks; GPU loss separately selects the Max Fade paths. */
-  failedKinds?: readonly TransitionReworkKind[];
+  failedKinds?: readonly Phase2TransitionKind[];
 }
 
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
@@ -23,7 +27,7 @@ export function resolveTransitionKind(
   requested: TransitionKind,
   policy: CatalogueMotionPolicy,
 ): TransitionKind {
-  if (isTransitionRework(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
+  if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
   if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
     const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
     if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';
@@ -60,5 +64,7 @@ export function resolveTransitionDuration(
   durationMs: number,
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
-  return isPhase2Transition(requested) ? Math.min(1500, Math.max(300, durationMs)) : durationMs;
+  return isPhase2Transition(requested)
+    ? Math.min(1500, Math.max(phase2MinimumDuration(requested), durationMs))
+    : durationMs;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import {
   BOLD_ONLY_KINDS,
   CUT,
@@ -76,6 +77,7 @@ function Seconds({
   min,
   max,
   testId,
+  exact = false,
 }: {
   label: string;
   ms: number;
@@ -83,6 +85,7 @@ function Seconds({
   min: number;
   max: number;
   testId?: string;
+  exact?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -91,11 +94,11 @@ function Seconds({
         unit="s"
         min={min}
         max={max}
-        step={0.1}
+        step={exact ? 0.01 : 0.1}
         data-testid={testId}
-        value={draft ?? String(Math.round(ms / 100) / 10)}
+        value={draft ?? String(exact ? ms / 1000 : Math.round(ms / 100) / 10)}
         onFocus={() => {
-          setDraft(String(Math.round(ms / 100) / 10));
+          setDraft(String(exact ? ms / 1000 : Math.round(ms / 100) / 10));
         }}
         onBlur={() => {
           setDraft(null);
@@ -146,7 +149,11 @@ function TransitionField({
             else
               onChange({
                 kind: v as TransitionKind,
-                durationMs: value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
+                durationMs: phase2DurationOnSelection(
+                  v,
+                  value,
+                  value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
+                ),
               });
           }}
         >
@@ -174,7 +181,8 @@ function TransitionField({
           <Seconds
             label="Taking"
             ms={value.durationMs}
-            min={0.1}
+            min={value.kind === 'soft-cut' ? 0.16 : 0.1}
+            exact={value.kind === 'soft-cut'}
             max={10}
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {

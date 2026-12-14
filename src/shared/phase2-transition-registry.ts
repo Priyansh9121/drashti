@@ -1,5 +1,5 @@
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
-/** Forty stable phase-2 slots; eighteen owner build-allowed R2 structures replace their original variants. */
+/** Forty stable slots; the eighteen reviewed structures replace their variants in place. */
 export const PHASE2_TRANSITIONS = [
   REWORKS[0],
   REWORKS[1],
@@ -90,7 +90,23 @@ export function isPhase2Transition(kind: string): kind is Phase2TransitionKind {
 }
 
 export const PHASE2_SPEEDS = { quick: 0.6, steady: 1, slow: 1.6 } as const;
+/** The latest explicit owner relay keeps the new soft-cut slot at its reviewed160ms, below the ordinary floor. */
+export const phase2MinimumDuration = (kind: Phase2TransitionKind): number =>
+  kind === 'soft-cut' ? 160 : 300;
 export function phase2TransitionPace(kind: Phase2TransitionKind, speed: keyof typeof PHASE2_SPEEDS): number {
   const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === kind);
-  return Math.min(1500, Math.max(300, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])));
+  return Math.min(
+    1500,
+    Math.max(phase2MinimumDuration(kind), Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
+  );
+}
+
+/** A new approved selection starts at its reviewed pace; reselecting/loading a saved kind keeps its length. */
+export function phase2DurationOnSelection(
+  kind: string,
+  previous: { kind: string; durationMs: number } | null,
+  otherwise: number,
+): number {
+  if (previous?.kind === kind) return previous.durationMs;
+  return PHASE2_TRANSITIONS.find((item) => item.kind === kind)?.durationMs ?? otherwise;
 }

@@ -138,7 +138,9 @@ describe('approved phase-2 routing through the existing shared painter', () => {
         phase2TransitionPace(item.kind, speed),
       );
       expect(paces).toEqual([...paces].sort((a, b) => a - b));
-      expect(paces.every((ms) => Number.isInteger(ms) && ms >= 300 && ms <= 1500)).toBe(true);
+      const minimum = item.kind === 'soft-cut' ? 160 : 300;
+      expect(paces.every((ms) => Number.isInteger(ms) && ms >= minimum && ms <= 1500)).toBe(true);
+      if (item.kind === 'soft-cut') expect(paces).toEqual([160, 160, 256]);
     }
   });
 

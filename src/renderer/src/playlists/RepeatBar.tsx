@@ -2,7 +2,13 @@ import { useState } from 'react';
 import type { TransitionKind } from '../../../shared/model';
 import { TRANSITION_NAMES } from '../../../shared/model';
 import type { RepeatSettings } from '../../../shared/repeat';
-import { REPEAT_SECONDS, REPEAT_TRANSITION_MS, REPEAT_TRANSITIONS } from '../../../shared/repeat';
+import {
+  REPEAT_SECONDS,
+  REPEAT_TRANSITION_MS,
+  REPEAT_TRANSITIONS,
+  repeatTransitionMinimum,
+} from '../../../shared/repeat';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
 import { Field, NumberInput, Select } from '../ui/Field';
@@ -17,13 +23,17 @@ import { startRepeat, stopRepeat } from './repeat-actions';
  * more than half the seconds each (it is shortened to fit).
  */
 
-/** The settings with the transition's length fitted: 0.3 to 3 s, at most half the seconds each; none for a cut. */
+/** Legacy0.3–3s/half-duration limits, with only the new reviewed soft-cut admitting160ms; none for a cut. */
 export function fitted(settings: RepeatSettings): RepeatSettings {
   const { kind } = settings.transition;
   if (kind === 'cut') return { secondsEach: settings.secondsEach, transition: { kind, durationMs: 0 } };
   const half = Math.floor((settings.secondsEach * 1000) / 2);
   const wanted = settings.transition.durationMs > 0 ? settings.transition.durationMs : 1000;
-  const durationMs = Math.min(Math.max(wanted, REPEAT_TRANSITION_MS.min), REPEAT_TRANSITION_MS.max, half);
+  const durationMs = Math.min(
+    Math.max(wanted, repeatTransitionMinimum(kind)),
+    REPEAT_TRANSITION_MS.max,
+    half,
+  );
   return { secondsEach: settings.secondsEach, transition: { kind, durationMs } };
 }
 
@@ -129,7 +139,11 @@ function RepeatSettingsBar({
               ...settings,
               transition: {
                 kind: e.target.value as TransitionKind,
-                durationMs: settings.transition.durationMs,
+                durationMs: phase2DurationOnSelection(
+                  e.target.value,
+                  settings.transition,
+                  settings.transition.durationMs,
+                ),
               },
             });
           }}
@@ -146,9 +160,9 @@ function RepeatSettingsBar({
           <NumberInput
             data-testid="repeat-transition-seconds"
             unit="s"
-            min={REPEAT_TRANSITION_MS.min / 1000}
+            min={repeatTransitionMinimum(kind) / 1000}
             max={Math.min(REPEAT_TRANSITION_MS.max, (settings.secondsEach * 1000) / 2) / 1000}
-            step={0.1}
+            step={kind === 'soft-cut' ? 0.01 : 0.1}
             value={length}
             onChange={(e) => {
               setLength(e.target.value);

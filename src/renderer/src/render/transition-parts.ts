@@ -1,4 +1,5 @@
 import type { TransitionReworkPaint } from './transition-rework-types';
+import type { TransitionShader } from '../../../shared/phase2-transition-registry';
 /** A seeked word/ornament layer. The old catalogue keeps its rectangular clips; approved phase2 also has output-only geometric reveals. */
 export interface PartFrame {
   opacity: number;
@@ -41,4 +42,6 @@ export interface TransitionPartsFrame {
   unit?: 'line' | 'word' | 'grapheme';
   outgoingAbove?: boolean;
   rework?: TransitionReworkPaint;
+  gpu?: TransitionShader;
+  gpuProgress?: number;
 }
