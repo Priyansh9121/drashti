@@ -6,7 +6,7 @@ import base from '../playwright.config';
 export default defineConfig({
   ...base,
   testDir: './e2e',
-  globalSetup: './global-setup.ts',
+  globalSetup: undefined,
   testMatch: '**/ui29-operator-motion.spec.ts',
   retries: 0,
   workers: 1,

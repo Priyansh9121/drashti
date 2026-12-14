@@ -1,6 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  launchApp as launchNative,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+/** An explicit profile is never enrolled in the general fixture's passing-profile sweep. */
+async function launchApp(env: Record<string, string>) {
+  const folder = test.info().outputPath('profiles');
+  mkdirSync(folder, { recursive: true });
+  return launchNative(env, mkdtempSync(join(folder, 'profile-')));
+}
 
 interface Observation {
   mode: 'lively' | 'calm' | 'off';
