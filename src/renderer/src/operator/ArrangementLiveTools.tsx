@@ -94,22 +94,24 @@ export function ArrangementLiveTools({
                 />
               ),
               live: (
-                <LiveMonitor
-                  platform={platform}
-                  run={run}
-                  presentation={presentation}
-                  details={
-                    <>
-                      <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
-                      <ResumeOffers />
-                      <MarkerJumps />
-                    </>
-                  }
-                />
+                <>
+                  {placement === 'grid' ? tools : null}
+                  <LiveMonitor
+                    platform={platform}
+                    run={run}
+                    presentation={presentation}
+                    details={
+                      <>
+                        <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
+                        <ResumeOffers />
+                        <MarkerJumps />
+                      </>
+                    }
+                  />
+                </>
               ),
               tool: (
                 <div className="arrangement-tool-stack">
-                  {placement === 'grid' ? tools : null}
                   {body}
                   {notices}
                 </div>
