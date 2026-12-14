@@ -19,6 +19,7 @@ export function MeasuredTemplateReading29({ scene, lines, ...props }: MeasuredTe
   const fonts = useFontArrivals(allFaces);
   const baseline = useMemo(() => templateReadingLayout29(scene, lines), [scene, lines]);
   const lookKey = JSON.stringify(props.look);
+  const hasLogo = Boolean(props.userLogo);
   const layout = useMemo(() => templateReadingLayout29(scene, lines, measured), [scene, lines, measured]);
   useLayoutEffect(() => {
     const host = root.current;
@@ -72,6 +73,7 @@ export function MeasuredTemplateReading29({ scene, lines, ...props }: MeasuredTe
     // Native content and actual canvas/font changes alone invalidate fitting, never source paint time.
   }, [
     baseline,
+    hasLogo,
     lookKey,
     props.look.size,
     props.originalLook.size,
