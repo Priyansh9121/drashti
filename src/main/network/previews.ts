@@ -34,6 +34,7 @@ export class PreviewMaker {
   constructor(
     private readonly dir: string,
     private readonly ffmpeg: string | null,
+    private readonly letGoChild: typeof letGo = letGo,
   ) {}
 
   /** The preview's file (made now if need be), or null when it cannot be made. */
@@ -108,7 +109,7 @@ export class PreviewMaker {
       // Too long: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1), so its exit
       // settles this whatever it was stuck in.
       const timer = setTimeout(() => {
-        letGo(child);
+        this.letGoChild(child);
       }, TIMEOUT_MS);
       child.on('error', () => {
         clearTimeout(timer);
