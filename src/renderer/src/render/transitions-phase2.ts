@@ -19,6 +19,8 @@ export interface Phase2TransitionFrame extends TransitionPartsFrame {
   unit?: 'line' | 'word' | 'grapheme';
   outgoingAbove?: boolean;
   gpu?: TransitionShader;
+  /** Word/ornament shader clock, settled by p0.6; picture layers continue on their own dissolve clock. */
+  gpuProgress?: number;
 }
 
 interface Pose {
@@ -273,7 +275,7 @@ export function transitionPhase2Frame(
     flash: 0,
     ...(unit ? { unit } : {}),
     ...(outgoingAbove ? { outgoingAbove: true } : {}),
-    ...(metadata && 'shader' in metadata ? { gpu: metadata.shader } : {}),
+    ...(metadata && 'shader' in metadata ? { gpu: metadata.shader, gpuProgress: q } : {}),
     ...(light ? { light: { ...pose(light, size), background: light.background } } : {}),
   };
   if (q >= 1) {

@@ -55,6 +55,20 @@ const frame = (kind: string, progress: number) => {
 };
 
 describe('the approved forty output transitions', () => {
+  it.each(['ripple', 'noise', 'curtain', 'page', 'particles', 'swirl', 'pixel'])(
+    'finishes each word shader by the legibility deadline while pictures keep dissolving: %s',
+    (shader) => {
+      expect(frame('gl-' + shader, 0).gpuProgress).toBe(0);
+      expect(frame('gl-' + shader, 0.3).gpuProgress).toBeCloseTo(0.5, 12);
+      const deadline = frame('gl-' + shader, 0.6);
+      expect(deadline.gpuProgress).toBe(1);
+      expect(deadline.pictures.in).toBeLessThan(1);
+      expect(deadline.pictures.out).toBeGreaterThan(0);
+      expect(frame('gl-' + shader, 1).gpuProgress).toBe(1);
+      expect(frame('fold', 0.3).gpuProgress).toBeUndefined();
+    },
+  );
+
   it.each(REVIEWED_PHASE2_IDS)('registers %s after all existing kinds', (kind) => {
     expect(TRANSITION_KINDS, kind).toContain(kind);
   });
