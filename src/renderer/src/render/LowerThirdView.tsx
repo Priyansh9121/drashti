@@ -48,6 +48,7 @@ import { detectLang } from '../../../shared/text-runs';
 import { textLang } from './lang';
 import './lower-third-29.css';
 import { useReviewedEnvironment } from './lower-third-29-environment';
+import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -119,6 +120,7 @@ interface Drawing {
   movement: Movement;
   tier: LowerThirdLiveOptions['tier'];
   reduced: boolean;
+  drawing: LowerThirdLiveOptions['drawing'];
   replacement?: Replacement | undefined;
   glide: ReturnType<typeof useBandGlide>;
 }
@@ -245,12 +247,14 @@ function paintFrame(
 function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: number, held = false): void {
   paintBandParts(targets, drawing, t, now);
   if (targets.light.length === 0) return;
-  const { phase, animation, units, shownAt, movement, tier, reduced } = drawing;
+  const { phase, animation, units, shownAt, movement, tier, reduced, drawing: policyDrawing } = drawing;
   const light = animation.choreography?.light;
   const clip = !light ? null : phase === 'in' || phase === 'out' ? phase : phase === 'still' ? 'loop' : null;
   const ms =
     clip === 'loop'
-      ? now - shownAt - lowerThirdLiveLength(animation, 'in', units, { movement, tier, reduced })
+      ? now -
+        shownAt -
+        lowerThirdLiveLength(animation, 'in', units, { movement, tier, reduced, drawing: policyDrawing })
       : t;
   const showing = light ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held) : false;
   if (!light)
@@ -263,7 +267,20 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
 
 function paintBandParts(
   targets: PaintTargets,
-  { phase, animation, units, length, motion, shownAt, movement, tier, reduced, replacement, glide }: Drawing,
+  {
+    phase,
+    animation,
+    units,
+    length,
+    motion,
+    shownAt,
+    movement,
+    tier,
+    reduced,
+    drawing,
+    replacement,
+    glide,
+  }: Drawing,
   t: number,
   now: number,
 ): void {
@@ -272,8 +289,12 @@ function paintBandParts(
   const at = moving ? String(Math.round(Math.min(t, length))) : '';
   if (root.dataset['ltAt'] !== at) root.dataset['ltAt'] = at;
   if (phase === 'gone') return;
-  paintMotion(targets, motion, reduced || tier === 'standard' || movement === 'calm' ? 0 : now - shownAt);
-  const options = { movement, tier, reduced };
+  paintMotion(
+    targets,
+    motion,
+    reduced || (drawing !== 'alpha28' && (tier === 'standard' || movement === 'calm')) ? 0 : now - shownAt,
+  );
+  const options = { movement, tier, reduced, drawing };
   const into = phase === 'still' ? now - shownAt - lowerThirdLiveLength(animation, 'in', units, options) : t;
   const live = lowerThirdLiveFrame(animation, phase, into, units, options);
   const transfer = replacement
@@ -481,7 +502,7 @@ function LowerThirdPicture({
     : null;
   const environment = useReviewedEnvironment(candidateAnimation !== null, preview, requestedMovement);
   const movement = environment.movement;
-  const tier = candidate ? lowerThirdLiveTier(candidate) : 'standard';
+  const { tier, drawing } = resolveLowerThirdTier(candidate);
   // Drawn again when the clock jumps (a test holding it, the warm-up, a node's or a phone's clock set) and at the
   // frame its in or out is over (below). Every drawing, whatever asked for it, draws what the engine's time says now.
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -497,7 +518,7 @@ function LowerThirdPicture({
           candidateAnimation,
           layer ? 'in' : 'out',
           unitCount(candidate.lines, candidateAnimation),
-          { movement, tier, reduced },
+          { movement, tier, reduced, drawing },
         )
       : 0;
   const now = environment.frozen ? settled : (frozenAt ?? engineNow());
@@ -505,6 +526,7 @@ function LowerThirdPicture({
     movement,
     tier: replacement?.tier ?? tier,
     reduced: reduced || environment.frozen,
+    drawing,
   };
   const replacing =
     replacement !== undefined &&
@@ -515,7 +537,7 @@ function LowerThirdPicture({
       ? replacement.role === 'from' && !replacing
         ? { layer: null, phase: 'gone', start: replacement.at }
         : { layer, phase: 'still', start: layer.shownAt }
-      : runFor(layer, off, place, now, { movement, tier, reduced });
+      : runFor(layer, off, place, now, { movement, tier, reduced, drawing });
   // The words and look follow the layer (one changed while up keeps its time).
   const shown = run.layer;
   const { phase, start } = run;
@@ -541,7 +563,7 @@ function LowerThirdPicture({
   const [canvasGeneration, renewCanvas] = useReducer((n: number) => n + 1, 0);
   const length =
     phase === 'in' || phase === 'out'
-      ? lowerThirdLiveLength(animation, phase, units, { movement, tier, reduced })
+      ? lowerThirdLiveLength(animation, phase, units, { movement, tier, reduced, drawing })
       : 0;
   const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
@@ -625,9 +647,11 @@ function LowerThirdPicture({
     if (held) return;
     const moving = phase === 'in' || phase === 'out';
     // Still: frame by frame only for a moving background or a choreography's idle (alpha.28).
-    const idle = phase === 'still' && tier !== 'standard';
+    const idle =
+      phase === 'still' &&
+      (drawing === 'alpha28' ? animation.choreography?.idle !== undefined : tier !== 'standard');
     if (!moving && !idle && !replacing && (phase === 'gone' || motion === 'none')) return;
-    const drawing = {
+    const draw: Drawing = {
       phase,
       animation,
       units,
@@ -637,6 +661,7 @@ function LowerThirdPicture({
       movement,
       tier,
       reduced,
+      drawing,
       replacement: replacing ? replacement : undefined,
       glide,
     };
@@ -646,7 +671,8 @@ function LowerThirdPicture({
       const t = at - start;
       if (
         replacing &&
-        at - replacement.at >= lowerThirdTakeoverLength({ movement, tier: replacement.tier, reduced })
+        at - replacement.at >=
+          lowerThirdTakeoverLength({ movement, tier: replacement.tier, reduced, drawing })
       ) {
         flushSync(() => {
           redraw();
@@ -661,7 +687,7 @@ function LowerThirdPicture({
       const targets = targetsRef.current;
       if (!targets) return;
       // Still, with a moving background: only its pieces move (and a choreography's idle, its parts).
-      if (moving || idle || replacing) paintBand(targets, drawing, t, at);
+      if (moving || idle || replacing) paintBand(targets, draw, t, at);
       else paintMotion(targets, motion, at - shownAt);
       frame = requestAnimationFrame(tick);
     };
@@ -681,6 +707,7 @@ function LowerThirdPicture({
     movement,
     tier,
     reduced,
+    drawing,
     replacing,
     replacement,
     glide,
@@ -707,6 +734,7 @@ function LowerThirdPicture({
         movement,
         tier,
         reduced,
+        drawing,
         replacement: replacing ? replacement : undefined,
         glide,
       },
@@ -1086,6 +1114,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     to !== null &&
     state.toId === to.id &&
     state.from.id !== to.id &&
+    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
     tier !== 'standard' &&
     !props.reduced &&
     showsOn(to.where, props.place) &&

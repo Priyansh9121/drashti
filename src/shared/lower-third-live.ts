@@ -9,8 +9,7 @@ import {
 } from './lower-third-animations';
 import type { LowerThirdTier } from './lower-third-choreographies';
 import type { Movement } from './looks';
-import { animationById } from './lower-third-animations';
-import type { LowerThirdInput } from './lower-thirds';
+import { resolveLowerThirdTier, type LowerThirdTierResolution } from './lower-third-tier-29';
 import { lowerThirdFadeEase } from './lower-third-29-frame';
 
 /** Output-only policy. Canonical classification of saved records belongs to the catalogue owner. */
@@ -18,6 +17,8 @@ export interface LowerThirdLiveOptions {
   tier: LowerThirdTier;
   movement: Movement;
   reduced?: boolean;
+  /** The canonical resolver's native fallback must not acquire Standard's new timing or a live loop. */
+  drawing?: LowerThirdTierResolution['drawing'];
 }
 export interface LowerThirdLiveFrame {
   frame: AnimationFrame;
@@ -32,19 +33,8 @@ const smooth = (p: number) => {
 };
 const segment = (p: number, start: number, end: number) => smooth((p - start) / (end - start));
 
-/** Bottom's published source rule applied to saved fields; no inferred template name, UUID map or saved mutation. */
-export function lowerThirdLiveTier(
-  input: Pick<LowerThirdInput, 'animation' | 'outAnimation' | 'look'>,
-): LowerThirdTier {
-  const incoming = animationById(input.animation);
-  const outgoing = animationById(input.outAnimation ?? input.animation);
-  if ([incoming, outgoing].some((a) => a.reviewed?.tier === 'max' || a.choreography?.light !== undefined))
-    return 'max';
-  // Native whole-box Fade is the opacity-only family. All unit/composition/choreography/reviewed moves have
-  // independent parts or spatial motion; a native moving background makes an otherwise still fade animated too.
-  const plain = (a: LowerThirdAnimation) => a.unit === 'box' && /^fade-(?:quick|steady|slow)$/u.test(a.id);
-  return (input.look.motion ?? 'none') === 'none' && plain(incoming) && plain(outgoing) ? 'standard' : 'pro';
-}
+/** Compatibility export; the catalogue owner's resolver is the sole saved-input policy. */
+export const lowerThirdLiveTier = (input: unknown): LowerThirdTier => resolveLowerThirdTier(input).tier;
 
 export function lowerThirdLiveLength(
   animation: LowerThirdAnimation,
@@ -53,6 +43,7 @@ export function lowerThirdLiveLength(
   options: LowerThirdLiveOptions,
 ): number {
   if (options.reduced) return 0;
+  if (options.drawing === 'alpha28') return animationLength(animation, phase, units, options.movement);
   if (options.tier === 'standard' || options.movement === 'calm') return phase === 'in' ? 250 : 180;
   return animationLength(animation, phase, units, 'bold');
 }
@@ -82,6 +73,18 @@ export function lowerThirdLiveFrame(
   units: number,
   options: LowerThirdLiveOptions,
 ): LowerThirdLiveFrame {
+  if (options.drawing === 'alpha28' && !options.reduced) {
+    const idle = phase === 'still' ? heldFrame(animation, Math.max(0, t), units, options.movement) : null;
+    return {
+      frame:
+        phase === 'still'
+          ? (idle ?? landed(animation, units))
+          : animationFrame(animation, phase, t, units, options.movement),
+      ornament: null,
+      needsFrame:
+        phase === 'still' ? idle !== null : t < animationLength(animation, phase, units, options.movement),
+    };
+  }
   const still = options.tier === 'standard' || options.reduced;
   if (!still && options.movement === 'bold' && phase !== 'still') {
     const length = lowerThirdLiveLength(animation, phase, units, options);
@@ -203,7 +206,11 @@ export interface LowerThirdTakeoverFrame {
   done: boolean;
 }
 export function lowerThirdTakeoverLength(options: LowerThirdLiveOptions): number {
-  return options.reduced || options.tier === 'standard' ? 0 : options.movement === 'calm' ? 250 : 600;
+  return options.reduced || options.tier === 'standard' || options.drawing === 'alpha28'
+    ? 0
+    : options.movement === 'calm'
+      ? 250
+      : 600;
 }
 
 export interface LowerThirdLocalBox {

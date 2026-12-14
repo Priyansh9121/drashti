@@ -1,7 +1,8 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
 import { animationById } from '../../../../shared/lower-third-animations';
-import { lowerThirdLiveLength, lowerThirdLiveTier } from '../../../../shared/lower-third-live';
+import { lowerThirdLiveLength } from '../../../../shared/lower-third-live';
+import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
@@ -37,7 +38,7 @@ const FULL: CSSProperties = { position: 'absolute', inset: 0 };
 export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', movement: Movement): number {
   const animation = phase === 'in' ? animationById(input.animation) : outAnimationOf(input);
   return lowerThirdLiveLength(animation, phase, unitCount(input.lines, animation), {
-    tier: lowerThirdLiveTier(input),
+    ...resolveLowerThirdTier(input),
     movement,
   });
 }
