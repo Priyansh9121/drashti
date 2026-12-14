@@ -309,7 +309,13 @@ for (const appearance of ['white', 'black']) {
       await holdClock(app, kirtanAt + 200);
       for (const page of screens) {
         await expect(layer(page)).toHaveAttribute('data-transition', 'line-cascade');
-        await expect(page.locator('[data-transition-flash]')).toHaveCount(0);
+        // The common renderer retains an inert host for every catalogue kind; a kirtan never lights it.
+        const flash = layer(page).locator('[data-transition-flash]');
+        await expect(flash).toHaveCount(1);
+        await expect(flash).toHaveCSS('opacity', '0');
+        await expect(layer(page).locator('[data-transition-flash]:not([style*="opacity: 0;"])')).toHaveCount(
+          0,
+        );
       }
 
       const longAt = await begin(app, win, id, 'impact-cut', 2400, screens);
