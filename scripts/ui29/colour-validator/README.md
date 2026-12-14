@@ -17,7 +17,7 @@ Black/dark and White/light, `defaultIds:{dark:'black',light:'white'}` and runtim
 and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and manifest;
 the published derived-role revision is consumed without a core waiver. This checker uses the real shared adapter
 and strict schema without inventing fields. Complete A/C
-draft catalogues each contain ten cores and forty additional sets. Every source revision requires a fresh
+review catalogues each contain ten cores and ninety additional sets. Every source revision requires a fresh
 full catalogue check; old passing checks cannot be grandfathered. C's surface-tint rule remains chroma >= 4
 on left/middle/right surfaces; the lead explicitly approved the minimal canonical corrections.
 Only successful full promotion produces a catalogue.
@@ -93,6 +93,14 @@ Missing/wrong-base Black OR White cannot pass. Pending source still cannot promo
 success; promoted input receives all rules even after structural rejection. Actual numerical
 fixtures run the real math. Read QA's sole `build/PARITY-28.md` before every commit; this offline checker moves
 or removes no app capability and makes no joined feature-parity claim.
+
+A/C now each have 100 complete numerically promoted review-data entries, preserving their accepted first50
+and adding 50 new zone compositions each. Every new composition has a previously unused light-zone / zone-lightness
+order and changes at least two zones by 8 L* from each prior same-arrangement item, in addition to the unchanged
+full R1–R8 checks. These are additional construction guards, never shared-rule waivers. Each catalogue has ten
+genuine families with ten entries each. The new50 each need individual live owner review before product activation;
+numeric promotion does not set the CLI's ownerApproved or installed indicators. Exact first50 and hundred-set
+pre/post reports, rejection logs, generator sources and uniqueness tables are in N/reports/ui29/colours/a/.
 
 Every analysis/validation also compares actual core metadata and every role supplied by piece 4's real
 `coreSurfaceBasis` adapter. Missing cores, wrong source bases or changed approved values produce a failed
