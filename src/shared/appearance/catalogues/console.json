@@ -2,10 +2,6 @@
   "version": 3,
   "status": "draft",
   "arrangement": "console",
-  "intendedDefaultIds": {
-    "dark": "black",
-    "light": "white"
-  },
   "combinations": [
     {
       "id": "black",
@@ -13,7 +9,7 @@
       "base": "dark",
       "family": "Deep night",
       "arrangement": "console",
-      "default": false,
+      "default": true,
       "tokens": {
         "--clear-all-edge": "#f2f3f5",
         "--clear-audio-edge": "#d095f6",
@@ -161,7 +157,7 @@
       "base": "light",
       "family": "Daylight",
       "arrangement": "console",
-      "default": false,
+      "default": true,
       "tokens": {
         "--clear-all-edge": "#14171c",
         "--clear-audio-edge": "#715693",
@@ -986,7 +982,7 @@
         "--wallpaper-edge": "#87b88d",
         "--wallpaper-on-chosen": "#121316",
         "--wallpaper-on-toggle": "#121316",
-        "--wallpaper-toggle-fill": "#ee3b31",
+        "--wallpaper-toggle-fill": "#ef3a33",
         "--zone-bar-band": "#171817",
         "--zone-bar-blackout": "#000000",
         "--zone-bar-edge": "#c8ccd3",
@@ -1282,7 +1278,7 @@
         "--wallpaper-edge": "#87b88d",
         "--wallpaper-on-chosen": "#121316",
         "--wallpaper-on-toggle": "#121316",
-        "--wallpaper-toggle-fill": "#fd4734",
+        "--wallpaper-toggle-fill": "#fe453b",
         "--zone-bar-band": "#17171d",
         "--zone-bar-blackout": "#000000",
         "--zone-bar-edge": "#c8ccd3",
@@ -7407,5 +7403,9 @@
         "--zone-top-text": "#f2f3f5"
       }
     }
-  ]
+  ],
+  "defaultIds": {
+    "dark": "black",
+    "light": "white"
+  }
 }
