@@ -237,11 +237,7 @@ test.afterAll(async () => {
   await Promise.allSettled([...accessLists].map((a) => a.close()));
 });
 test.afterEach(async ({ browserName: _browserName }, info) => {
-  if (
-    info.status === info.expectedStatus ||
-    !info.errors.some((e) => /hover|tooltip|pointer/iu.test(e.message ?? ''))
-  )
-    return;
+  if (info.status === info.expectedStatus) return;
   if (process.platform === 'darwin') {
     try {
       const position = execFileSync(
