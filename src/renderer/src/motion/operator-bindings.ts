@@ -81,8 +81,9 @@ export function installOperatorMotion(doc: Document): () => void {
       : root.dataset['interfaceMotion'] === 'lively' && root.dataset['chip'] === 'yes'
         ? 'lively'
         : 'calm';
-  const cause = (): 'pointer' | 'keyboard' =>
-    win.performance.now() - gesture.at < 500 ? gesture.kind : 'keyboard';
+  const recentInput = (): 'pointer' | 'keyboard' | 'none' =>
+    win.performance.now() - gesture.at < 500 ? gesture.kind : 'none';
+  const cause = (): 'pointer' | 'keyboard' => (recentInput() === 'pointer' ? 'pointer' : 'keyboard');
   const facts = () => ({
     mode: mode(),
     reduced: reduce.matches,
@@ -91,6 +92,7 @@ export function installOperatorMotion(doc: Document): () => void {
     visible: !doc.hidden && !forced.matches,
     sinceShow: Math.min(sinceShowChanged(), win.performance.now() - showPressedAt),
     finePointer: fine.matches,
+    recentInput: recentInput(),
   });
   const runtime = createOperatorRuntime({
     facts,
@@ -682,6 +684,7 @@ export function installOperatorMotion(doc: Document): () => void {
       savedMode: root.dataset['interfaceMotion'] ?? null,
       chip: root.dataset['chip'] ?? null,
       finePointer: fine.matches,
+      recentInput: recentInput(),
       opened: root.hasAttribute('data-opened'),
       sinceShow: facts().sinceShow,
       systemReduced: reduce.matches,

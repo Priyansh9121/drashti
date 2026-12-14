@@ -23,6 +23,7 @@ export interface OperatorFacts {
   visible: boolean;
   sinceShow: number;
   finePointer: boolean;
+  recentInput: 'pointer' | 'keyboard' | 'none';
 }
 export interface OperatorRequest {
   key: object;
@@ -72,12 +73,17 @@ export function createOperatorRuntime(port: OperatorPort) {
       return null;
     return f.mode === 'lively' && f.chip ? 'lively' : 'calm';
   };
-  const allowed = (request: OperatorRequest, mode: Exclude<OperatorMode, 'off'>) =>
-    request.cause !== 'keyboard' &&
-    (!request.pointerOnly || request.cause === 'pointer') &&
-    (request.cause !== 'pointer' || port.facts().finePointer) &&
-    (!request.ambient || mode === 'lively') &&
-    request.safe();
+  const allowed = (request: OperatorRequest, mode: Exclude<OperatorMode, 'off'>) => {
+    const facts = port.facts();
+    return (
+      request.cause !== 'keyboard' &&
+      facts.recentInput !== 'keyboard' &&
+      (!request.pointerOnly || request.cause === 'pointer') &&
+      (!(request.cause === 'pointer' || facts.recentInput === 'pointer') || facts.finePointer) &&
+      (!request.ambient || mode === 'lively') &&
+      request.safe()
+    );
+  };
   const totals = () => {
     let activeTransient = 0,
       activeAmbient = 0;
