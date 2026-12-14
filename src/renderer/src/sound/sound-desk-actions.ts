@@ -57,7 +57,14 @@ export class SoundDeskActions {
     const state = this.ports.current();
     if (!state.key || state.disabled || state.muted || state.paused || state.volume <= 0) return;
     const volume = cleanLevel(state.volume);
-    this.run = { key: state.key, from: volume, expected: volume, pending: null, began: Date.now(), clearing: false };
+    this.run = {
+      key: state.key,
+      from: volume,
+      expected: volume,
+      pending: null,
+      began: Date.now(),
+      clearing: false,
+    };
     this.ports.changed(true);
     this.schedule(this.run);
   }
@@ -67,10 +74,12 @@ export class SoundDeskActions {
     this.cancel();
     const epoch = this.epoch;
     // A pending old ramp write finishes first. Only this latest manual value can follow it.
-    this.serial = this.serial.then(async () => {
-      if (this.disposed || epoch !== this.epoch || this.ports.current().disabled) return;
-      await this.ports.writeLevel(cleanLevel(level));
-    }).catch(() => undefined);
+    this.serial = this.serial
+      .then(async () => {
+        if (this.disposed || epoch !== this.epoch || this.ports.current().disabled) return;
+        await this.ports.writeLevel(cleanLevel(level));
+      })
+      .catch(() => undefined);
   }
 
   stop(): void {
@@ -82,14 +91,26 @@ export class SoundDeskActions {
     if (!state.key || state.disabled) return;
     // Stop never waits for the fade's clock or its next write.
     const cleared = this.ports.clearAudio();
-    if (!fade) { void cleared.catch(() => undefined); return; }
-    this.serial = this.serial.then(async () => {
-      await cleared;
-      const current = this.ports.current();
-      if (this.disposed || epoch !== this.epoch || current.key !== null || current.disabled || current.muted ||
-        (current.volume !== fade.expected && current.volume !== fade.pending)) return;
-      await this.ports.writeLevel(fade.from);
-    }).catch(() => undefined);
+    if (!fade) {
+      void cleared.catch(() => undefined);
+      return;
+    }
+    this.serial = this.serial
+      .then(async () => {
+        await cleared;
+        const current = this.ports.current();
+        if (
+          this.disposed ||
+          epoch !== this.epoch ||
+          current.key !== null ||
+          current.disabled ||
+          current.muted ||
+          (current.volume !== fade.expected && current.volume !== fade.pending)
+        )
+          return;
+        await this.ports.writeLevel(fade.from);
+      })
+      .catch(() => undefined);
   }
 
   changed(): void {
@@ -115,8 +136,13 @@ export class SoundDeskActions {
     if (this.disposed || this.run !== run) return false;
     const state = this.ports.current();
     const sameSource = state.key === run.key || (run.clearing && state.key === null);
-    return sameSource && !state.disabled && !state.muted && !state.paused &&
-      (state.volume === run.expected || state.volume === run.pending);
+    return (
+      sameSource &&
+      !state.disabled &&
+      !state.muted &&
+      !state.paused &&
+      (state.volume === run.expected || state.volume === run.pending)
+    );
   }
 
   private schedule(run: Fade): void {
@@ -134,25 +160,40 @@ export class SoundDeskActions {
     const epoch = this.epoch;
     const progress = Math.max(0, Math.min(1, (Date.now() - run.began) / MUSIC_FADE_OUT_MS));
     const next = cleanLevel(run.from * (1 - progress));
-    this.serial = this.serial.then(async () => {
-      if (epoch !== this.epoch || !this.owns(run)) return;
-      run.pending = next;
-      const ok = await this.ports.writeLevel(next);
-      if (epoch !== this.epoch || this.run !== run || this.disposed) return;
-      if (!ok) { this.cancel(); return; }
-      run.expected = next;
-      run.pending = null;
-      if (!this.owns(run)) { this.cancel(); return; }
-      if (progress < 1) { this.schedule(run); return; }
-      run.clearing = true;
-      await this.ports.clearAudio();
-      // A new track, manual level or mute during the clear takes ownership. Never restore over it.
-      if (epoch !== this.epoch || this.run !== run || this.disposed) return;
-      if (!this.owns(run) || this.ports.current().key !== null) { this.cancel(); return; }
-      run.pending = run.from;
-      await this.ports.writeLevel(run.from);
-      if (epoch === this.epoch && this.run === run) this.cancel();
-    }).catch(() => { if (this.run === run) this.cancel(); });
+    this.serial = this.serial
+      .then(async () => {
+        if (epoch !== this.epoch || !this.owns(run)) return;
+        run.pending = next;
+        const ok = await this.ports.writeLevel(next);
+        if (epoch !== this.epoch || this.run !== run) return;
+        if (!ok) {
+          this.cancel();
+          return;
+        }
+        run.expected = next;
+        run.pending = null;
+        if (!this.owns(run)) {
+          this.cancel();
+          return;
+        }
+        if (progress < 1) {
+          this.schedule(run);
+          return;
+        }
+        run.clearing = true;
+        await this.ports.clearAudio();
+        // A new track, manual level or mute during the clear takes ownership. Never restore over it.
+        if (epoch !== this.epoch || this.run !== run) return;
+        if (!this.owns(run) || this.ports.current().key !== null) {
+          this.cancel();
+          return;
+        }
+        run.pending = run.from;
+        await this.ports.writeLevel(run.from);
+        if (epoch === this.epoch && this.run === run) this.cancel();
+      })
+      .catch(() => {
+        if (this.run === run) this.cancel();
+      });
   }
 }
-

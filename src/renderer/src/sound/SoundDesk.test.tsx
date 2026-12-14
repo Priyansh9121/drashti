@@ -78,4 +78,45 @@ describe('Sounddesk body', () => {
     expect(html).toContain('height:116px');
     expect(html).not.toMatch(/aria-live="(?:polite|assertive)"/u);
   });
+
+  it('retains the existing Sound output control when the legacy levels move to the desk', () => {
+    const html = renderToStaticMarkup(
+      createElement(SoundDesk, {
+        ...props,
+        soundOutput: createElement(
+          'button',
+          { type: 'button', 'data-testid': 'placeholder-sound-output' },
+          'Sound output',
+        ),
+      }),
+    );
+    expect(html).toContain('data-testid="placeholder-sound-output"');
+    expect(html).toContain('Sound output');
+  });
+
+  it('retains the current-track and Paused announcements while its meter stays quiet', () => {
+    if (!props.track) throw new Error('The fixture requires a track');
+    const html = renderToStaticMarkup(
+      createElement(SoundDesk, {
+        ...props,
+        track: { ...props.track, paused: true },
+        meterLevel: 0,
+      }),
+    );
+    expect(html.match(/role="status"/gu)).toHaveLength(1);
+    expect(html).toContain('Paused:');
+    expect(html).toContain('aria-live="off"');
+  });
+
+  it('keeps the existing A-B status visible when the old audio time row moves', () => {
+    if (!props.track) throw new Error('The fixture requires a track');
+    const html = renderToStaticMarkup(
+      createElement(SoundDesk, {
+        ...props,
+        track: { ...props.track, repeating: true },
+      }),
+    );
+    expect(html).toContain('data-testid="sound-desk-ab"');
+    expect(html).toContain('A-B');
+  });
 });

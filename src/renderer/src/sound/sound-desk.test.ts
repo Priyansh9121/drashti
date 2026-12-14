@@ -119,6 +119,12 @@ describe('Sounddesk uses the existing audio state', () => {
     stopped.stopped = { at: 2000 };
     expect(soundDeskModel(stopped, view, 5000).meterLevel).toBe(0);
   });
+
+  it('carries the existing A-B repeat status to the desk', () => {
+    const repeating = state(false);
+    audioOf(repeating).ab = { loop: false };
+    expect(soundDeskModel(repeating, view, 5000).track?.repeating).toBe(true);
+  });
 });
 
 describe('the Sounddesk decorative meter', () => {

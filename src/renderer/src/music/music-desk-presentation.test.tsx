@@ -6,7 +6,7 @@ import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
 import { useMusic } from './music-store';
 import type * as MusicStore from './music-store';
-import { MusicPanel } from './MusicPanel';
+import { MusicPanel, type MusicPanelProps } from './MusicPanel';
 import { AudioToolLevels } from '../sound/SoundLevels';
 
 vi.mock('../engine/engine-store', async (original) => {
@@ -95,7 +95,7 @@ function setup(playing = true) {
 describe('Audio body when Sounddesk supplies current playback', () => {
   it('does not duplicate the current track, timebar or Play/Pause in the tool', () => {
     setup();
-    const html = renderToStaticMarkup(createElement(MusicPanel, { presentation: 'desk' }));
+    const html = renderToStaticMarkup(createElement<MusicPanelProps>(MusicPanel, { presentation: 'desk' }));
     expect(html).not.toContain('data-testid="music-now"');
     expect(html).not.toContain('data-testid="music-time-bar"');
     expect(html).not.toContain('data-testid="music-pause"');
@@ -108,7 +108,7 @@ describe('Audio body when Sounddesk supplies current playback', () => {
 
   it('keeps a way to start the selected playlist when nothing plays', () => {
     setup(false);
-    const html = renderToStaticMarkup(createElement(MusicPanel, { presentation: 'desk' }));
+    const html = renderToStaticMarkup(createElement<MusicPanelProps>(MusicPanel, { presentation: 'desk' }));
     expect(html).toContain('data-testid="music-play"');
     expect(html).toContain('Play');
   });

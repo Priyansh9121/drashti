@@ -29,6 +29,7 @@ export function soundDeskModel(
       startMs: bar.startMs,
       endMs: bar.endMs,
       markers: row.playing.marks,
+      repeating: audio?.ab !== undefined,
     },
     volume,
     muted: level.muted,
