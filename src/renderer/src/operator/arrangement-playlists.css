@@ -99,6 +99,13 @@
   background: none;
   box-shadow: none;
 }
+/* The legacy Depth LIVE tint must not turn the compact state frame into a painted ground. */
+.arrangement-grid[data-arrangement='video-watch']
+  [data-playlist-filmstrip='compact']
+  [data-testid='slide-thumb']:is([aria-current='true'], [data-next='true']) {
+  background: none;
+  box-shadow: none;
+}
 /* A state frame is only an inset edge. It never acquires a zone surface or covers the native words. */
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card]::after {
   content: '';
