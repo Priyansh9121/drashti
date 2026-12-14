@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REVIEWED_LOWER_THIRDS } from '../../src/shared/lower-third-29';
-import {
-  animationById,
-  animationFrame,
-  cutIntoUnits,
-  heldFrame,
-  type AnimationFrame,
-} from '../../src/shared/lower-third-animations';
+import { animationById, cutIntoUnits, type AnimationFrame } from '../../src/shared/lower-third-animations';
+import { lowerThirdLiveFrame } from '../../src/shared/lower-third-live';
 
 const languages = [
   {
@@ -23,7 +18,10 @@ describe('canonical reviewed frame API: necessary source readability, not a pixe
   it.each(cases)('$id/$language exposes EVERY word/grapheme by the actual600ms entry frame', (item) => {
     const animation = animationById(item.id);
     const { pieces, units } = cutIntoUnits([...item.lines], animation);
-    const frame = animationFrame(animation, 'in', 600, units, 'bold');
+    const frame = lowerThirdLiveFrame(animation, 'in', 600, units, {
+      tier: item.tier,
+      movement: 'bold',
+    }).frame;
     expect(frame.reviewed, 'actual reviewed drawing must exist').toBeDefined();
     for (const [line, parts] of pieces.entries()) {
       const active = parts.filter((part) => part.unit !== null);
@@ -60,9 +58,10 @@ describe('canonical reviewed frame API: necessary source readability, not a pixe
     };
     for (const comfort of ['bold', 'calm'] as const) {
       const period = item.idle?.periodMs ?? 8000;
-      const rest = wordPoses(heldFrame(animation, 0, units, comfort));
+      const options = { tier: item.tier, movement: comfort };
+      const rest = wordPoses(lowerThirdLiveFrame(animation, 'still', 0, units, options).frame);
       for (const at of [period * 0.25, period * 0.5, period, period * 1.25, period * 2])
-        expect(wordPoses(heldFrame(animation, at, units, comfort))).toEqual(rest);
+        expect(wordPoses(lowerThirdLiveFrame(animation, 'still', at, units, options).frame)).toEqual(rest);
     }
   });
 });
