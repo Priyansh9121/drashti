@@ -58,9 +58,12 @@
   height: 28px;
 }
 
-[data-arrangement='night'] .arrangement-list-column [data-strip],
+[data-arrangement='night'] .arrangement-list-column [data-strip] {
+  border-inline-start: 3px solid var(--zone-left-library-stripe);
+}
+
 [data-arrangement='night'] .arrangement-list-band {
-  border-inline-start: 3px solid var(--zone-left-stripe);
+  border-inline-start: 3px solid var(--zone-left-playlist-stripe);
 }
 
 .arrangement-list-column [data-testid='sabha-flow'] {
