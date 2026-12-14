@@ -7,6 +7,7 @@ import {
 } from './lower-third-animations';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
 import { MOTION_FEEL } from './lower-third-styles';
+import { isTemplateAnimation29, isTemplateStyle29 } from './lower-third-template-registration-29';
 import { LOWER_THIRD_SECONDS } from './lower-thirds';
 
 /*
@@ -335,6 +336,35 @@ export function searchOffered(query: string): typeof OFFERED_LIST {
 export const OFFERED_STYLES: readonly LowerThirdStyle[] = OFFERED.flatMap((r) =>
   r.kind === 'style' ? [r.key] : [],
 );
+
+/*
+ * A picked template's own style and animation (owner ruling 15 Dec 2026). The 200 alpha.29 templates' styles and
+ * animations are not added to every menu: each is listed only while a lower third that has it is the one picked,
+ * its style after the offered ones and its animation first, under a heading of its own.
+ */
+export const TEMPLATE_OWN_GROUP = 'This template’s own';
+
+/** The style menu: the offered styles and, while a template is picked, that template's own style. */
+export function styleChoices(current: LowerThirdStyle | undefined): readonly LowerThirdStyle[] {
+  return current !== undefined && isTemplateStyle29(current) && !OFFERED_STYLES.includes(current)
+    ? [...OFFERED_STYLES, current]
+    : OFFERED_STYLES;
+}
+
+/** An animation list (what a search found): while a template is picked, its own animation first. */
+export function withTemplateOwn(
+  items: typeof OFFERED_LIST,
+  current: string | undefined,
+): typeof OFFERED_LIST {
+  if (
+    current === undefined ||
+    !isTemplateAnimation29(current) ||
+    items.some((i) => i.animation.id === current)
+  )
+    return items;
+  return [{ group: TEMPLATE_OWN_GROUP, animation: animationById(current) }, ...items];
+}
+
 const offeredBackgrounds = OFFERED.flatMap((r) => (r.kind === 'background' ? [r.key] : []));
 /** The backgrounds offered, as the studio lists them: None, then the calm ones, then the lively ones. */
 export const OFFERED_MOTIONS: readonly LowerThirdMotion[] = [

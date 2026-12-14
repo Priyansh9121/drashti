@@ -29,7 +29,12 @@ import {
   OFFERED_STYLES,
   outName,
   searchOffered,
+  styleChoices,
+  TEMPLATE_OWN_GROUP,
+  withTemplateOwn,
 } from './lower-third-studio';
+import { findAnimations } from './lower-third-search';
+import { isTemplateAnimation29, isTemplateStyle29 } from './lower-third-template-registration-29';
 import { BEST_LOWER_THIRD_TEMPLATES, LOWER_THIRD_TEMPLATES } from './lower-third-templates';
 import {
   LOWER_THIRD_MOTIONS,
@@ -452,7 +457,7 @@ describe('the model: a lower third that hides itself, its out, its style', () =>
     );
   });
 
-  it('templates use placeholder words only, each a lower third the library takes, from what is offered', () => {
+  it('templates use placeholder words only, each a lower third the library takes, from what is offered (an alpha.29 template: its own, while it is picked)', () => {
     expect(LOWER_THIRD_TEMPLATES.length).toBeGreaterThanOrEqual(6);
     const offeredIds = new Set([
       ...OFFERED_ANIMATIONS.map((a) => a.id),
@@ -463,12 +468,44 @@ describe('the model: a lower third that hides itself, its out, its style', () =>
       expect(lowerThirdInputSchema.safeParse(t.input).success, t.name).toBe(true);
       for (const line of t.input.lines.filter((l) => l.trim() !== ''))
         expect(line, t.name).toMatch(/^(Placeholder|નમૂના|नमूना)/u);
-      expect(offeredIds.has(t.input.animation), t.name).toBe(true);
-      if (t.input.outAnimation) expect(offeredIds.has(t.input.outAnimation), t.name).toBe(true);
-      expect(OFFERED_STYLES, t.name).toContain(t.input.look.style ?? 'box');
+      // Owner ruling 15 Dec 2026: an alpha.29 template's own animation and style are listed while it is picked.
+      const listed = (id: string, side: 'in' | 'out') =>
+        isTemplateAnimation29(id)
+          ? withTemplateOwn(findAnimations('', side), id)[0]?.animation.id === id
+          : offeredIds.has(id);
+      expect(listed(t.input.animation, 'in'), t.name).toBe(true);
+      if (t.input.outAnimation) expect(listed(t.input.outAnimation, 'out'), t.name).toBe(true);
+      expect(styleChoices(t.input.look.style), t.name).toContain(t.input.look.style ?? 'box');
       if (t.input.look.motion) expect(OFFERED_MOTIONS, t.name).toContain(t.input.look.motion);
     }
     expect(new Set(LOWER_THIRD_TEMPLATES.map((t) => t.name)).size).toBe(LOWER_THIRD_TEMPLATES.length);
+  });
+
+  it('lists an alpha.29 template’s own style and animation only while it is picked, once, and nothing else', () => {
+    const own = LOWER_THIRD_TEMPLATES.filter(
+      (t) => isTemplateStyle29(t.input.look.style) && isTemplateAnimation29(t.input.animation),
+    );
+    expect(own.length).toBe(200);
+    const all = findAnimations('', 'in');
+    // Nothing picked, an offered one, or a library one left out of the menus: the menus as they are.
+    for (const current of [undefined, ...OFFERED_STYLES]) expect(styleChoices(current)).toBe(OFFERED_STYLES);
+    for (const current of [undefined, '', ...OFFERED_ANIMATIONS.map((a) => a.id)])
+      expect(withTemplateOwn(all, current)).toBe(all);
+    for (const a of LOWER_THIRD_ANIMATIONS.filter((x) => !isTemplateAnimation29(x.id)))
+      expect(withTemplateOwn(all, a.id)).toBe(all);
+    for (const t of own) {
+      const style = t.input.look.style;
+      expect(styleChoices(style)).toEqual([...OFFERED_STYLES, style]);
+      const listed = withTemplateOwn(all, t.input.animation);
+      expect(listed).toHaveLength(all.length + 1);
+      expect(listed[0]).toEqual({ group: TEMPLATE_OWN_GROUP, animation: animationById(t.input.animation) });
+      expect(listed.slice(1)).toEqual(all);
+      // Never twice: a list that has it already is left as it is.
+      expect(withTemplateOwn(listed, t.input.animation)).toBe(listed);
+    }
+    // The menus every other time: none of the 200 styles or 171 animations.
+    expect(OFFERED_STYLES.some((x) => isTemplateStyle29(x))).toBe(false);
+    expect(all.some((x) => isTemplateAnimation29(x.animation.id))).toBe(false);
   });
 });
 
