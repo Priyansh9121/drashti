@@ -27,7 +27,7 @@ The task's normal heavy/lane rules still apply. Listing cases uses the same comm
 
 `ui29-parity-baseline.json` is the immutable source/evidence projection of all 3,504 IDs from QA's PARITY-28.md, pinned to d516cc4d0a39c50de81651aee58fbd55379af1d5. It does not label any row as passed. The full central inventory remains authoritative for arrangement destinations. All original feature/mode/role/device restrictions still apply; for example, a Pro-only row in Simple needs a real guard assertion, never a new Pro feature.
 
-The built-in journeys cover binding Header placement/actions, 29 original native-menu rows (expanding all seven Tools values and retaining Pro-only guards), the actual bottom/Wallpaper actions and original audio A/B/media-information path. Each additional recipe contains:
+The built-in journeys cover all ten original Pro tool names and actual bodies (including the original More path), single chosen-tool region/bar and unobscured name/Calendar in320 planned arrangement/colour/size states; binding Header placement/actions, 29 original native-menu rows (expanding all seven Tools values and retaining Pro-only guards), the actual bottom/Wallpaper actions and original audio A/B/media-information path. Each additional recipe contains:
 
 ```json
 {

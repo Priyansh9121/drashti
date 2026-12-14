@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { messagesArrived } from './live-tools';
-import { openRegionTool } from './ui29-tool-regions';
+import { EXPECTED_LIVE_TOOLS, messagesArrived } from './live-tools';
+import { assertChosenToolRegion, openRegionTool } from './ui29-tool-regions';
 import { makeTestTone } from './test-media';
 import type { PageGlobals } from './helpers';
-import { QA_DENSITIES, matrixCells, type QaCoverage } from './ui29-arrangement-contract';
+import { QA_ARRANGEMENTS, QA_DENSITIES, matrixCells, type QaCoverage } from './ui29-arrangement-contract';
 import {
   boxOf,
   chooseQaSample,
@@ -79,6 +79,43 @@ for (const cell of matrixCells())
       await expect.poll(async () => (await engineSnapshot(win)).state.live.slideIndex).toBe(1);
       if (cell.mode === 'pro') {
         coverage.push(await exerciseHeader(win, app, cell));
+        const placement = QA_ARRANGEMENTS.find((a) => a.id === cell.arrangement)?.tools;
+        assert(placement);
+        const toolbar = win.getByRole('toolbar', { name: 'Tools', exact: true });
+        await expect(toolbar).toHaveCount(1);
+        await expect(toolbar.locator('..')).toHaveAttribute('data-tool-placement', placement);
+        await expect(toolbar).toHaveAttribute(
+          'aria-orientation',
+          placement === 'rail' ? 'vertical' : 'horizontal',
+        );
+        expect(
+          await toolbar.evaluate((node) =>
+            node.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot'),
+          ),
+        ).toBe(placement === 'topbar' ? 'top' : placement === 'grid' ? 'tool' : 'rail');
+        for (const tool of EXPECTED_LIVE_TOOLS) {
+          const slot = win.getByTestId(`tool-slot-${tool.id}`);
+          const trigger = win.getByTestId(`tool-rail-${tool.id}`);
+          const throughMore = !(await trigger.isVisible());
+          if (throughMore) {
+            await win.getByTestId('tool-more').focus();
+            await win.getByTestId('tool-more').press('Enter');
+          }
+          await expect(trigger).toHaveAccessibleName(tool.name);
+          if (!(await slot.isVisible())) await openRegionTool(win, tool.id);
+          else if (throughMore) await win.keyboard.press('Escape');
+          await expect(win.locator('[data-tool-body]')).toHaveCount(1);
+          await expect(win.locator('[data-tool-body]')).toHaveAttribute('data-tool-body', tool.id);
+          for (const id of tool.body) await expect(slot.getByTestId(id)).toBeVisible();
+          if (tool.id === 'messages') await messagesArrived(slot);
+          await assertChosenToolRegion(win, tool.id);
+        }
+        coverage.push({
+          journey: 'all ten original Pro tool names, real bodies, chosen regions and More access',
+          mode: 'pro',
+          rows: ['P2147', 'P2151', 'P2152'],
+          assertions: 1,
+        });
         await exerciseArrangementBottom(win);
         await expectArrangedWallpaperToggle(win);
         await win.getByTestId('wallpaper-picker-close').click();
