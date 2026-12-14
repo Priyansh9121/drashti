@@ -33,6 +33,7 @@ import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
 import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { reworkRevealMode } from './transition-rework-word-entry';
 import { transitionEffectPageScope } from './transition-rework-binding';
 import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import { systemPrefersReducedMotion } from '../motion/policy';
@@ -1151,8 +1152,9 @@ export function SlideLayerView({
   // only dissolve. Slides as designed only (a lower third has its own); none for a cut or a Calm dissolve.
   const move = fading ? moveNow : null;
   const partsAtMiddle = catalogueKind ? catalogueFrame(catalogueKind, 0.5, canvas) : null;
-  const reveal: Reveal | undefined =
-    partsAtMiddle?.unit === 'grapheme'
+  const reveal: Reveal | undefined = partsAtMiddle?.rework
+    ? reworkRevealMode(on?.slide.kirtan ?? off?.slide.kirtan ?? false)
+    : partsAtMiddle?.unit === 'grapheme'
       ? 'phase2-graphemes'
       : partsAtMiddle?.unit === 'word'
         ? 'phase2-words'

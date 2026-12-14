@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fixture from './__fixtures__/transition-reworks-approved-r2.json';
+import fixture from './__fixtures__/transition-reworks-approved-r3.json';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { TRANSITION_REWORK_SOURCE_SHA256, TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
@@ -8,7 +8,7 @@ import { catalogueFrame } from './catalogue-paint';
 import { resolveTransitionKind } from './catalogue-motion';
 import { phase2UnitFrame } from './transitions-phase2';
 
-describe('the owner build-allowed R2 structures replace exactly eighteen existing variants', () => {
+describe('the reviewed R3 structures and owner-directed word timing preserve the same eighteen slots', () => {
   it('releases every native word mask at the600ms deadline even for saved millisecond paces between presets', () => {
     for (const item of TRANSITION_REWORKS)
       for (let durationMs = 1201; durationMs <= 1500; durationMs++) {
@@ -41,7 +41,7 @@ describe('the owner build-allowed R2 structures replace exactly eighteen existin
       expect(resolveTransitionKind(kind, { movement: 'bold', gpuAvailable: false })).toBe('dissolve');
     },
   );
-  it('does not leave the old per-unit movement running under the new whole-face choreography', () => {
+  it('does not leave the old per-unit translation running under stationary native-word entry', () => {
     for (const kind of ['lines-settle', 'words-drift', 'slide-up'])
       expect(phase2UnitFrame(kind, 'in', 0.2, 0, 10, { width: 1920, height: 1080 })).toMatchObject({
         opacity: 1,

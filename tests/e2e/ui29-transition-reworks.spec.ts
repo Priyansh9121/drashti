@@ -41,6 +41,17 @@ const sample = (page: Page) =>
     return {
       pictures: { in: part('[data-slide-in]'), out: part('[data-slide-out]') },
       incoming: part('[data-words-in]'),
+      wordUnits: [
+        ...element.querySelectorAll<HTMLElement>(
+          '[data-words-in] [data-rework-word], [data-words-in] [data-rework-line]',
+        ),
+      ].map((unit) => ({
+        opacity:
+          Number(unit.style.opacity) *
+          Number(element.querySelector<HTMLElement>('[data-words-in]')?.style.opacity ?? 1),
+        transform: unit.style.transform,
+        clip: unit.style.clipPath,
+      })),
       outgoing: part('[data-words-out]'),
       effect: effect?.getAttribute('data-transition-rework') ?? null,
       commands: [...(effect?.querySelectorAll('[data-rework-command]') ?? [])].map((node) =>
@@ -147,9 +158,14 @@ for (const appearance of ['white', 'black'])
               'data-transition-rework',
               item.kind,
             );
-            await expect.poll(async () => (await sample(page)).incoming?.opacity).toBeCloseTo(0.5, 5);
+            await expect.poll(async () => (await sample(page)).wordUnits.length).toBeGreaterThan(0);
             const value = await sample(page);
             first.push(value);
+            expect(
+              value.wordUnits.every(
+                (unit) => unit.opacity >= 0 && unit.opacity <= 1 && unit.transform === '' && unit.clip === '',
+              ),
+            ).toBe(true);
             expect(value.pictures.in).toMatchObject({ transform: '', clip: '', mask: '', filter: '' });
             expect(value.pictures.out).toMatchObject({ transform: '', clip: '', mask: '', filter: '' });
             expect((value.pictures.in?.opacity ?? 0) + (value.pictures.out?.opacity ?? 0)).toBeCloseTo(1, 8);
@@ -175,6 +191,7 @@ for (const appearance of ['white', 'black'])
             await expect
               .poll(async () => (await sample(page)).incoming)
               .toMatchObject({ opacity: 1, transform: '', clip: '', mask: '', filter: '' });
+            expect((await sample(page)).wordUnits.every((unit) => unit.opacity === 1)).toBe(true);
           }
           await holdClock(app, at + item.durationMs * 0.3);
           for (const [index, page] of pages.entries())

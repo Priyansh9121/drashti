@@ -8,6 +8,7 @@ import { phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
 import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { paintBoundTransitionRework } from './transition-rework-binding';
+import { paintReworkWordEntries, restoreReworkWordEntries } from './transition-rework-word-paint';
 
 export interface CatalogueLayers {
   in: HTMLDivElement | null;
@@ -152,6 +153,7 @@ export function paintCatalogueLayers(
   durationMs?: number,
 ): void {
   // Next commits the interrupted slide before using it as the new outgoing slide.
+  restoreReworkWordEntries(layers.wordsOut);
   for (const unit of layers.wordsOut?.querySelectorAll<HTMLElement>(
     '[data-reveal-line], [data-reveal-word], [data-reveal-grapheme]',
   ) ?? []) {
@@ -183,7 +185,7 @@ export function paintCatalogueLayers(
     ] as const) {
       if (element) element.style.zIndex = String(incoming === !frame.outgoingAbove ? 2 : 1);
     }
-    if (frame.unit) {
+    if (frame.unit && !frame.rework) {
       const selector =
         frame.unit === 'grapheme'
           ? '[data-reveal-grapheme]'
@@ -215,9 +217,18 @@ export function paintCatalogueLayers(
     fresh.forEach((unit, index) => paint(unit, cascadeUnitFrame(kind, index, fresh.length, progress)));
   }
   if (refrain?.pairs.length) paintRefrain(layers, refrain, progress);
+  if (frame.rework) {
+    paintReworkWordEntries(layers.wordsIn, frame.rework, size);
+    // Existing native readable floors must arrive at least as quickly as their newly ordered words.
+    if (layers.wordsIn && layers.ornamentsIn)
+      layers.ornamentsIn.style.opacity = String(
+        Math.max(frame.ornaments.in.opacity, Number(layers.wordsIn.style.opacity)),
+      );
+  }
   const effects = layers.effects;
   if (!effects) return;
   if (frame.rework && paintBoundTransitionRework(effects, frame.rework, progress, size) === 'fallback') {
+    restoreReworkWordEntries(layers.wordsIn);
     const fallback = catalogueFrame('dissolve', progress, size);
     paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
     paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });

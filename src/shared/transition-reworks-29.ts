@@ -1,6 +1,6 @@
-/** Direct owner/lead build relay for frozen R2 DATA d341ea8c…; IDs are the existing phase-2 slots. */
+/** Reviewed R3 structures and direct owner/lead word-entry refinement; IDs stay in the same phase-2 slots. */
 export const TRANSITION_REWORK_SOURCE_SHA256 =
-  'd341ea8c65288160bc2fd0a8f7ec778cc1231e184e96650ac65bdd2c82d80015';
+  'f2e4a883129a6f6d813624648898a54e7608aaef24422e0cc4a3c0f68fd38540';
 export const TRANSITION_REWORKS = [
   { kind: 'dip-white', name: 'Prism ignition', family: 'Light', tier: 'pro', durationMs: 1000 },
   { kind: 'dip-colour', name: 'Granular shelf', family: 'Reveal', tier: 'pro', durationMs: 1000 },

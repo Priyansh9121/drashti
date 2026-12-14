@@ -6,10 +6,12 @@ export function Phase2TextUnits({
   text,
   locale,
   unit,
+  paintOnly = false,
 }: {
   text: string;
   locale?: string;
   unit: 'word' | 'grapheme';
+  paintOnly?: boolean;
 }) {
   return (
     <>
@@ -23,10 +25,15 @@ export function Phase2TextUnits({
             {leading}
             {body && (
               <span
-                data-reveal-word={unit === 'word' ? '' : undefined}
-                style={{ display: 'inline-block', position: 'relative', whiteSpace: 'nowrap' }}
+                data-reveal-word={!paintOnly && unit === 'word' ? '' : undefined}
+                data-rework-word={paintOnly ? '' : undefined}
+                style={
+                  paintOnly
+                    ? { display: 'inline' }
+                    : { display: 'inline-block', position: 'relative', whiteSpace: 'nowrap' }
+                }
               >
-                {unit === 'word'
+                {unit === 'word' || paintOnly
                   ? body
                   : graphemeUnits(body, locale).map((cluster, at) => (
                       <span

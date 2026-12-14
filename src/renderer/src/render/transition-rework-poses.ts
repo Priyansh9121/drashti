@@ -2,8 +2,10 @@ import type { Size } from '../../../shared/scaling';
 import { TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
 import type { ReworkCommand, ReworkMask, ReworkSnapshot } from './transition-rework-types';
 import type { ReworkTransitionFrame } from './transition-reworks';
+import { reworkWordAlpha, reworkWordProgress, reworkWordRootCue } from './transition-rework-word-entry';
+import { REWORK_ELLIPSE_BASIS } from './transition-rework-ellipse';
 
-// Standalone port of approved R2 d341ea8c…; no runtime review-page/data dependency.
+// Standalone reviewed R3 geometry; incoming word entry additionally follows the direct owner refinement.
 const clamp = (x: number) => (Number.isNaN(x) ? 0 : Math.max(0, Math.min(1, x)));
 const ease = (x: number) => {
   const t = clamp(x);
@@ -211,8 +213,12 @@ function sample(index: number, p: number): ReworkSnapshot {
     case 8: {
       const x = -80 + 1400 * u,
         bend = 130 * a;
-      const d = `M 0 0 L ${round(x)} 0 C ${round(x - bend)} 180 ${round(x + bend)} 360 ${round(x)} 540 L ${round(x)} 720 L 0 720 Z`;
-      incomingMask = p >= 0.5 ? null : { primitive: 'path', d };
+      const front = Array.from({ length: 13 }, (_, index) => {
+        const t = index / 12;
+        return [x - 3 * (1 - t) ** 2 * t * bend + 3 * (1 - t) * t ** 2 * bend, 540 * t];
+      });
+      incomingMask =
+        p >= 0.5 ? null : { primitive: 'polygon', points: [[0, 0], ...front, [x, 720], [0, 720]] };
       commands.push(
         command(
           'ribbon-boundary',
@@ -255,13 +261,20 @@ function sample(index: number, p: number): ReworkSnapshot {
     case 10: {
       const r = 1600 * u,
         cut = 520 * (1 - u);
+      const arc = (cx: number, cy: number, rx: number, ry: number, reverse: boolean) =>
+        (reverse ? REWORK_ELLIPSE_BASIS.reverse : REWORK_ELLIPSE_BASIS.forward).map(([cos, sin]) => [
+          cx + rx * cos,
+          cy + ry * sin,
+        ]);
       incomingMask =
         p >= 0.5
           ? null
           : {
-              primitive: 'difference-ellipses',
-              outer: { cx: 640, cy: 520 - 180 * u, rx: r, ry: r * 0.85 },
-              inner: { cx: 960 + 640 * u, cy: 180, rx: cut, ry: cut * 0.8 },
+              primitive: 'polygon',
+              points: [
+                ...arc(640, 520 - 180 * u, r, r * 0.85, false),
+                ...arc(960 + 640 * u, 180, cut, cut * 0.8, true),
+              ],
               fillRule: 'evenodd',
             };
       commands.push(ellipse('lens-rim', 640, 520 - 180 * u, r, r * 0.85, a * 0.25));
@@ -439,7 +452,7 @@ export function reworkMaskClip(mask: ReworkMask | null, size: Size): string {
   if (mask.primitive === 'rect')
     return `inset(${n((mask.y / 720) * 100)}% ${n(((1280 - mask.x - mask.width) / 1280) * 100)}% ${n(((720 - mask.y - mask.height) / 720) * 100)}% ${n((mask.x / 1280) * 100)}%)`;
   if (mask.primitive === 'polygon')
-    return `polygon(${mask.points.map((point) => `${n(((point[0] ?? 0) / 1280) * 100)}% ${n(((point[1] ?? 0) / 720) * 100)}%`).join(', ')})`;
+    return `polygon(${mask.fillRule === 'evenodd' ? 'evenodd, ' : ''}${mask.points.map((point) => `${n(((point[0] ?? 0) / 1280) * 100)}% ${n(((point[1] ?? 0) / 720) * 100)}%`).join(', ')})`;
   if (mask.primitive === 'path') {
     let coordinate = 0;
     const d = mask.d.replace(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi, (value) =>
@@ -466,11 +479,10 @@ export function approvedReworkFrame(
   // Saved slow paces retain their full decoration timeline; words still settle by600ms.
   const duration = durationMs ?? metadata.durationMs;
   // Normalize only the stretched word clock: division by a saved millisecond pace must not leave0.5 one ULP short at600ms.
-  const wordProgress =
-    duration > 1200 ? Number((clamp(progress) * (duration / 1200)).toFixed(12)) : clamp(progress);
+  const wordProgress = reworkWordProgress(progress, duration);
   const words = sampleApprovedRework(kind, wordProgress) ?? snapshot;
   const incoming = {
-    opacity: words.incomingWords.opacity,
+    opacity: reworkWordAlpha(reworkWordRootCue(metadata.kind), wordProgress),
     transform: words.incomingWords.y ? `translateY(${n((words.incomingWords.y * size.height) / 720)}px)` : '',
     clip: reworkMaskClip(words.incomingWords.mask, size),
   };
@@ -478,7 +490,7 @@ export function approvedReworkFrame(
     pictures: { in: snapshot.pictures.incoming, out: snapshot.pictures.outgoing },
     words: { in: incoming, out: { opacity: words.outgoingWords.opacity, transform: '', clip: '' } },
     ornaments: {
-      in: { opacity: incoming.opacity, transform: '', clip: '' },
+      in: { opacity: words.incomingWords.opacity, transform: '', clip: '' },
       out: { opacity: words.outgoingWords.opacity, transform: '', clip: '' },
     },
     lines: [],
@@ -487,6 +499,7 @@ export function approvedReworkFrame(
     rework: {
       kind: metadata.kind,
       commands: snapshot.decoration,
+      wordProgress,
       ...('scene' in metadata ? { scene: metadata.scene } : {}),
     },
   };

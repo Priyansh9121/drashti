@@ -11,7 +11,7 @@ export interface ReworkCommand {
 }
 export type ReworkMask =
   | { primitive: 'rect'; x: number; y: number; width: number; height: number }
-  | { primitive: 'polygon'; points: readonly (readonly number[])[] }
+  | { primitive: 'polygon'; points: readonly (readonly number[])[]; fillRule?: 'evenodd' }
   | { primitive: 'path'; d: string }
   | {
       primitive: 'difference-ellipses';
@@ -29,6 +29,7 @@ export interface ReworkSnapshot {
 export interface TransitionReworkPaint {
   kind: TransitionReworkKind;
   commands: readonly ReworkCommand[];
+  wordProgress: number;
   scene?: TransitionReworkScene;
 }
 export interface ReworkGPUFrame extends OutputEffectFrame {

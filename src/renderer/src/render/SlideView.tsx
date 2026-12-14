@@ -213,11 +213,13 @@ function RevealRuns({
   runs,
   words,
   phase2,
+  paintOnly = false,
 }: {
   el: TextElement;
   runs: readonly TextRun[];
   words: boolean;
   phase2?: 'line' | 'word' | 'grapheme';
+  paintOnly?: boolean;
 }) {
   const langOf = useHtmlLang();
   return (
@@ -226,10 +228,11 @@ function RevealRuns({
         <Fragment key={li}>
           <span
             data-reveal-line={li}
+            data-rework-line={paintOnly && phase2 === 'line' ? '' : undefined}
             data-reveal-empty={hasWords(line) ? undefined : ''}
             style={{
               position: 'relative',
-              ...(phase2 === 'line' ? { display: 'inline-block', maxInlineSize: '100%' } : {}),
+              ...(phase2 === 'line' && !paintOnly ? { display: 'inline-block', maxInlineSize: '100%' } : {}),
             }}
           >
             {line.pieces.map((piece, pi) => {
@@ -238,7 +241,7 @@ function RevealRuns({
               return (
                 <span key={pi} lang={locale} style={runStyle(piece.run, el)}>
                   {phase2 && phase2 !== 'line' && piece.text !== '\n' ? (
-                    <Phase2TextUnits text={piece.text} locale={locale} unit={phase2} />
+                    <Phase2TextUnits text={piece.text} locale={locale} unit={phase2} paintOnly={paintOnly} />
                   ) : words && piece.text !== '\n' ? (
                     wordUnits(piece.text, locale).map((unit, ui) => (
                       <span key={ui} data-reveal-word="" style={{ position: 'relative' }}>
@@ -450,6 +453,7 @@ function ListedRuns({ el, runs, reveal }: { el: TextElement; runs: readonly Text
             data-line={li}
             data-list={mark ?? undefined}
             data-reveal-line={reveal ? li : undefined}
+            data-rework-line={reveal === 'rework-lines' ? '' : undefined}
             data-reveal-empty={reveal && blank ? '' : undefined}
             style={{
               position: reveal ? 'relative' : undefined,
@@ -487,11 +491,14 @@ function ListedRuns({ el, runs, reveal }: { el: TextElement; runs: readonly Text
                     lang={locale}
                     style={runStyle(piece.run, el)}
                   >
-                    {reveal === 'phase2-words' || reveal === 'phase2-graphemes' ? (
+                    {reveal === 'phase2-words' ||
+                    reveal === 'phase2-graphemes' ||
+                    reveal === 'rework-words' ? (
                       <Phase2TextUnits
                         text={piece.text}
                         locale={locale}
-                        unit={reveal === 'phase2-words' ? 'word' : 'grapheme'}
+                        unit={reveal === 'phase2-graphemes' ? 'grapheme' : 'word'}
+                        paintOnly={reveal === 'rework-words'}
                       />
                     ) : reveal === 'words' ? (
                       wordUnits(piece.text, locale).map((unit, ui) => (
@@ -698,14 +705,15 @@ function TextView({
             runs={el.runs && el.runs.length > 0 ? el.runs : [{ text: el.text }]}
             words={reveal === 'words'}
             phase2={
-              reveal === 'phase2-lines'
+              reveal === 'phase2-lines' || reveal === 'rework-lines'
                 ? 'line'
-                : reveal === 'phase2-words'
+                : reveal === 'phase2-words' || reveal === 'rework-words'
                   ? 'word'
                   : reveal === 'phase2-graphemes'
                     ? 'grapheme'
                     : undefined
             }
+            paintOnly={reveal === 'rework-lines' || reveal === 'rework-words'}
           />
         ) : el.runs && el.runs.length > 0 ? (
           <Runs el={el} runs={el.runs} />
@@ -1366,7 +1374,8 @@ export function SlideBackdropView({
 export type SlideText = 'shown' | 'hidden' | 'only' | 'pictures' | 'ornaments';
 
 /** Words revealed one line, or one word, after another (Session 27). */
-export type Reveal = 'lines' | 'words' | 'phase2-lines' | 'phase2-words' | 'phase2-graphemes';
+export type Reveal =
+  'lines' | 'words' | 'phase2-lines' | 'phase2-words' | 'phase2-graphemes' | 'rework-lines' | 'rework-words';
 
 /** One slide at its design size. Parents scale it with Placed. */
 export const SlideView = memo(function SlideView({

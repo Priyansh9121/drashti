@@ -146,7 +146,7 @@ describe('the approved forty output transitions', () => {
       ['extruded-quad', 18, 'left'],
       ['extruded-quad', 24, 'right'],
     ]);
-    expect(frame('circle-corner', 0.21).words.in.clip).toMatch(/^path\(evenodd,/u);
+    expect(frame('circle-corner', 0.21).words.in.clip).toMatch(/^polygon\(evenodd,/u);
     expect(frame('blinds', 0.21).words.in.mask).toMatch(/^repeating-linear-gradient\(/u);
     expect(frame('dots-open', 0.21).words.in.mask).toMatch(/^radial-gradient\(/u);
     const zipper = frame('uncover-left', 0.21);

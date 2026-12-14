@@ -1,5 +1,6 @@
 import type { Size } from '../../../shared/scaling';
 import type { ReworkReadingRect, TransitionReworkPaint } from './transition-rework-types';
+import { invalidateReworkWordLayout } from './transition-rework-word-paint';
 import {
   createTransitionReworkSurface,
   type ReworkSurface,
@@ -57,6 +58,7 @@ export function bindTransitionRework(
     measuredHeight = 0;
   const invalidate = () => {
     dirty = true;
+    for (const root of options.words()) invalidateReworkWordLayout(root);
   };
   const release = () => {
     const old = surface;
