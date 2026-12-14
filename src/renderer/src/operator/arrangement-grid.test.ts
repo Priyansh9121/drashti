@@ -46,8 +46,8 @@ const approved = [
     id: 'studio',
     narrow: [206, '1fr', 250, 58],
     wide: [236, '1fr', 290, 58],
-    // Binding PARITY-PHOTOS moves Studio navigation into LIVE's grid; original column topology is pending clarification.
-    tools: 'grid',
+    // The main lead confirms section2/tokens/approved photo: Studio keeps the far-right rail, with PiP on top.
+    tools: 'rail',
     slides: 'cards',
     areas: [
       'top top top top',

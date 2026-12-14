@@ -98,7 +98,7 @@ const DEFINITIONS = {
       'wall middle side rail',
       'bar bar bar bar',
     ],
-    tools: 'grid',
+    tools: 'rail',
     slides: 'cards',
     liveArea: 'studio',
   },

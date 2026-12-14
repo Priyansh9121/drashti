@@ -1,0 +1,105 @@
+/* The existing View choice gates both presentations; cards and the other views retain their own geometry. */
+.arrangement-grid[data-arrangement='big-live']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  :is([data-testid='slide-list'], [data-testid='slide-rows']) {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--playlist-preview-width);
+  grid-auto-rows: max-content;
+  align-content: start;
+  justify-content: start;
+  gap: 0.625rem;
+  overflow-x: auto;
+  overflow-y: auto;
+  padding-inline: 4px;
+  scroll-padding-inline: 4px;
+  --slide-indent: 0px;
+}
+
+/* Playlist headings, notes, folding and mixed items stay in their existing order above each deck's strip. */
+.arrangement-grid[data-arrangement='big-live']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  [data-testid='playlist-items'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A compact cue retains its picture (including missing/overset marks), words, group, media cues and LIVE/NEXT. */
+.arrangement-grid[data-arrangement='cue-list']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-testid='slide-thumb'] {
+  min-height: 30px;
+  gap: 4px;
+  border-radius: 0;
+  padding-block: 2px;
+}
+
+.arrangement-grid[data-arrangement='cue-list']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-testid='row-number'] {
+  width: 24px;
+}
+
+.arrangement-grid[data-arrangement='cue-list']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-testid='group-color'] {
+  width: 3px;
+  height: 18px;
+}
+
+.arrangement-grid[data-arrangement='cue-list']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-slide-preview] {
+  width: 36px;
+}
+
+.arrangement-grid[data-arrangement='cue-list']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-slide-preview]
+  + span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.arrangement-grid[data-arrangement='cue-list']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-slide-preview]
+  + span
+  > :is(:first-child, [data-testid='slide-line']) {
+  min-width: 0;
+  flex: 1;
+}
+
+@media not (forced-colors: active) {
+  .arrangement-grid[data-arrangement='cue-list']
+    [data-arrangement-slot='middle']
+    [data-playlist-layout='list']
+    li:nth-child(even)
+    > [data-testid='slide-thumb']:not([aria-current], [data-next], [data-found], :hover, :active) {
+    background-color: var(--zone-middle-row-alt);
+  }
+
+  .arrangement-grid[data-arrangement='cue-list']
+    [data-arrangement-slot='middle']
+    [data-playlist-layout='list']
+    [data-testid='slide-thumb'][aria-current='true'] {
+    border-inline-start-color: var(--zone-middle-live-row);
+  }
+
+  .arrangement-grid[data-arrangement='cue-list']
+    [data-arrangement-slot='middle']
+    [data-playlist-layout='list']
+    [data-testid='slide-thumb'][data-next='true'] {
+    border-inline-start-color: var(--zone-middle-next-row);
+  }
+}
