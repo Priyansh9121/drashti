@@ -17,9 +17,9 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3.json'
-MANIFEST_SHA256 = '5ad6e927dd0749cef96341f1e157843663ae89ad37c69848c3eb103df1b750b6'
-CHECKER_VERSION = '3.0.0-diagnostic'
+MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r2.json'
+MANIFEST_SHA256 = 'd536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec'
+CHECKER_VERSION = '3.0.2-diagnostic'
 RULES = tuple('R' + str(number) for number in range(1, 9))
 _spec = importlib.util.spec_from_file_location('ui29_colour_math', HERE / 'colour_math.py')
 colour = importlib.util.module_from_spec(_spec)
@@ -87,6 +87,15 @@ def _promotion_blockers(manifest):
     if promotion.get('requirePublishedCoreValues') and metadata['core']['valuesStatus'] == 'pending-BUILD-SPEC-8.8':
         blockers.append('The canonical manifest has not yet incorporated the published section 8.8 core values.')
     return blockers
+
+
+def compare_main_surfaces(first, second, config):
+    """The same R7 comparison serves search selection and the final full checker."""
+    distances = {role: colour.dE(first['tokens'][role], second['tokens'][role])
+                 for role in config['mainSurfaces']}
+    count = sum(value >= config['rules']['R7']['deltaE'] for value in distances.values())
+    return {'distances': distances, 'count': count,
+            'passed': count >= config['rules']['R7']['minDifferentSurfaces']}
 
 
 def _run_rules(data, manifest, evidence=None):
@@ -277,7 +286,9 @@ def _run_rules(data, manifest, evidence=None):
             for slug, role in groups.items():
                 ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == slug + '-' + context)
                 palette_checks('R5', context + '-' + slug, entry, role, palette['groups'][slug], [ground])
-            for first, second in itertools.combinations(groups, 2):
+            # BUILD-SPEC8.3 R5 and sanctioned rules.py both distinguish named groups from neutral Blank.
+            named_groups = [slug for slug in groups if slug != 'blank']
+            for first, second in itertools.combinations(named_groups, 2):
                 refs = [groups[first], groups[second]]
                 scalar('R5', context + '-' + first + '-' + second, entry, refs, 'deltaE2000', rules['R5']['deltaE'],
                        lambda values, refs=refs: colour.dE(values[refs[0]], values[refs[1]]), context=context)
@@ -317,8 +328,8 @@ def _run_rules(data, manifest, evidence=None):
         item = {'rule': 'R7', 'id': identifier, 'candidateId': None, 'combinationIds': [first.get('id'), second.get('id')],
                 'roles': surfaces, 'metric': 'main-surfaces-differing', 'floor': rules['R7']['minDifferentSurfaces']}
         try:
-            distances = {role: colour.dE(first['tokens'][role], second['tokens'][role]) for role in surfaces}
-            count = sum(distance >= rules['R7']['deltaE'] for distance in distances.values())
+            comparison = compare_main_surfaces(first, second, config)
+            distances, count = comparison['distances'], comparison['count']
             item.update(value=count, floorPerSurface=rules['R7']['deltaE'], distances=distances,
                         colours=[[first['tokens'][role], second['tokens'][role]] for role in surfaces],
                         passed=count >= rules['R7']['minDifferentSurfaces'])
