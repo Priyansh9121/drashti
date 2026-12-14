@@ -36,7 +36,14 @@ interface Observation {
   paintNodes: number;
 }
 type TraceWindow = typeof globalThis & {
-  operatorPaintCalls: { paint: boolean; protected: boolean; properties: string[] }[];
+  operatorPaintCalls: {
+    paint: boolean;
+    protected: boolean;
+    properties: string[];
+    target: { tag: string; isConnected: boolean; id: string; data: Record<string, string> };
+    options: { duration: number | string | null; easing: string | null; suppliedAs: string };
+    stack: string | null;
+  }[];
 };
 
 /** Missing lifecycle evidence fails; an unobserved engine is never reported as zero. */
@@ -84,16 +91,44 @@ async function trackPaint(win: Page) {
       const keys = Array.isArray(frames)
         ? frames.flatMap((frame) => Object.keys(frame))
         : Object.keys(frames ?? {});
+      const duration = typeof options === 'number' ? options : options?.duration;
       w.operatorPaintCalls.push({
         paint: this.closest('[data-operator-motion-paint]') !== null,
         protected:
           this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
           this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
         properties: [...new Set(keys.filter((key) => !['offset', 'easing', 'composite'].includes(key)))],
+        target: {
+          tag: this.tagName,
+          isConnected: this.isConnected,
+          id: this.id,
+          data: Object.fromEntries(
+            [...this.attributes]
+              .filter((attribute) => attribute.name.startsWith('data-'))
+              .map((attribute) => [attribute.name, attribute.value]),
+          ),
+        },
+        options: {
+          duration:
+            duration === undefined ? null : typeof duration === 'number' ? duration : String(duration),
+          easing: typeof options === 'object' ? (options.easing ?? null) : null,
+          suppliedAs: options === undefined ? 'absent' : typeof options,
+        },
+        stack: new Error('Operator Element.animate call').stack ?? null,
       });
       return native.call(this, frames, options);
     };
   });
+}
+
+async function recordPaintCalls(win: Page, phase: string) {
+  const calls = await win.evaluate(() => (globalThis as TraceWindow).operatorPaintCalls);
+  await test.info().attach(`operator-animate-${phase}.json`, {
+    body: JSON.stringify({ phase, calls }, null, 2),
+    contentType: 'application/json',
+  });
+  console.log('OPERATOR_ANIMATE_CALLS', JSON.stringify({ phase, calls }));
+  return calls;
 }
 
 const protectedBoxes = (win: Page) =>
@@ -149,8 +184,10 @@ for (const systemReduced of [false, true])
 for (const mode of ['calm', 'lively'] as const)
   test(`${mode}: the native target, label and show boxes stay still while its paint responds`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
+    let evidenceWindow: Page | undefined;
     try {
       const win = await operatorPage(app);
+      evidenceWindow = win;
       await operatorReady(win);
       await sizeOperatorWindow(app, win, CI_WINDOW);
       await motion(win, mode);
@@ -186,7 +223,7 @@ for (const mode of ['calm', 'lively'] as const)
       expect(after.factoryStarts).toBeGreaterThan(before.factoryStarts);
       expect(after.peakTransient).toBeLessThanOrEqual(3);
       expect(after.peakAmbient).toBeLessThanOrEqual(1);
-      const calls = await win.evaluate(() => (globalThis as TraceWindow).operatorPaintCalls);
+      const calls = await recordPaintCalls(win, `${mode}-before-assertion`);
       expect(calls.length).toBeGreaterThan(0);
       for (const call of calls) {
         expect(call.paint).toBe(true);
@@ -198,7 +235,12 @@ for (const mode of ['calm', 'lively'] as const)
       await win.getByTestId('library-close').click();
       await expect(button).toBeFocused();
     } finally {
-      await app.close();
+      try {
+        if (evidenceWindow && !evidenceWindow.isClosed())
+          await recordPaintCalls(evidenceWindow, `${mode}-before-teardown`);
+      } finally {
+        await app.close();
+      }
     }
   });
 

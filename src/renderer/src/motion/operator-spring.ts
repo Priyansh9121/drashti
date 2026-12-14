@@ -1,3 +1,11 @@
+import { supportsFlags } from 'motion-dom';
+
+/** Set the lead-authorised Electron capability before any operator Motion call. */
+export function prepareOperatorSpring(): void {
+  // Electron Chromium supports linear(); avoid Motion's detached animation-based capability probe.
+  supportsFlags['linearEasing'] = true;
+}
+
 /** The approved spring samples; the binding 2% bound is applied before WAAPI receives the curve. */
 export const OPERATOR_SPRING = { mass: 1, stiffness: 400, damping: 30 } as const;
 export const OPERATOR_SPRING_DURATION_MS = 500;

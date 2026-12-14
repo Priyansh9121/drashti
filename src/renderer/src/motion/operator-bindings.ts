@@ -4,7 +4,11 @@ import type { AnimationPlaybackControlsWithThen } from 'motion-dom';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
 import { ownOperatorMotion } from './operator-owner';
 import { operatorChannels, type OperatorChannel } from './operator-items';
-import { operatorSpringProgress, OPERATOR_SPRING_DURATION_MS } from './operator-spring';
+import {
+  operatorSpringProgress,
+  OPERATOR_SPRING_DURATION_MS,
+  prepareOperatorSpring,
+} from './operator-spring';
 import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
 import {
   createOperatorRuntime,
@@ -42,6 +46,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const win = doc.defaultView;
   if (!win || !doc.body.classList.contains('operator') || doc.body.classList.contains('output'))
     return () => undefined;
+  prepareOperatorSpring();
   const root = doc.documentElement;
   const reduce = win.matchMedia('(prefers-reduced-motion: reduce)');
   const fine = win.matchMedia('(hover: hover) and (pointer: fine)');
