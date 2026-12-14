@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import approved from './approved-arrangements-i-p.v1.json';
 import { ARRANGEMENT_IDS } from './arrangements';
 import { DRAFT_ARRANGEMENTS } from './combination-manifest';
+import pinnedR5 from './combination-manifest.v3-r5.json';
 import {
   APPROVED_ARRANGEMENT_IDS,
   expansionColourContext,
@@ -29,10 +30,11 @@ function entry(value: ReturnType<typeof copy>, index = 0) {
 }
 
 describe('approved I-P registration independent of pinned A-H colour acceptance', () => {
-  it('publishes exactly the sixteen approved IDs while leaving the current r5 acceptance list intact', () => {
+  it('publishes exactly sixteen colour-contract IDs while preserving the mounted A-H and immutable r5 lists', () => {
     expect(APPROVED_ARRANGEMENT_IDS).toEqual([...baseline, ...additions]);
     expect(ARRANGEMENT_IDS).toEqual(baseline);
-    expect(DRAFT_ARRANGEMENTS).toEqual(baseline);
+    expect(DRAFT_ARRANGEMENTS).toEqual([...baseline, ...additions]);
+    expect(Object.keys(pinnedR5.arrangements)).toEqual(baseline);
   });
 
   it('recognizes every approved ID and rejects density, colour, future and malformed identities', () => {

@@ -19,6 +19,16 @@ export const APPROVED_ARRANGEMENT_IDS = Object.freeze([
   ...EXPANSION_ARRANGEMENT_IDS,
 ] as const);
 export type ApprovedArrangementId = (typeof APPROVED_ARRANGEMENT_IDS)[number];
+const CORE_GROUNDS: Readonly<Record<ExpansionArrangementId, 'A' | 'B' | 'C'>> = Object.freeze({
+  'companion-desk': 'A',
+  'reading-desk': 'C',
+  'media-workbench': 'A',
+  'laptop-deck': 'C',
+  'lyrics-desk': 'B',
+  'video-watch': 'A',
+  'stage-cues': 'B',
+  'room-to-read': 'C',
+});
 
 const track = z.union([z.number().int().positive(), z.literal('1fr')]);
 const geometrySchema = z
@@ -57,6 +67,10 @@ export function isApprovedArrangementId(value: unknown): value is ApprovedArrang
   return typeof value === 'string' && APPROVED_ARRANGEMENT_IDS.some((id) => id === value);
 }
 
+export function isExpansionArrangementId(value: unknown): value is ExpansionArrangementId {
+  return typeof value === 'string' && EXPANSION_ARRANGEMENT_IDS.some((id) => id === value);
+}
+
 /** Refuse stale, foreign or modified geometry rather than quietly registering an unreviewed variant. */
 export function parseExpansionRegistrationContract(input: unknown): ExpansionRegistrationContract {
   const parsed = contractSchema.parse(input);
@@ -82,6 +96,7 @@ export function expansionRegistration(id: unknown): ExpansionRegistration {
 }
 
 export interface ExpansionColourContext {
+  readonly coreGround: 'A' | 'B' | 'C';
   readonly side: boolean;
   readonly chipZone: 'top' | 'right';
   readonly openToolZone: 'right' | 'side';
@@ -100,6 +115,7 @@ export function expansionColourContext(id: unknown): Readonly<ExpansionColourCon
   if (listColumn < 0 || wallColumn < 0 || (wallpaperZone !== 'left' && wallpaperZone !== 'right'))
     throw new Error('The approved grid must identify its list column and Wallpaper ground.');
   return Object.freeze({
+    coreGround: CORE_GROUNDS[ownId],
     side: geometry.soundArea === 'side',
     chipZone: geometry.toolArea === 'right' ? 'right' : 'top',
     openToolZone: geometry.soundArea,
