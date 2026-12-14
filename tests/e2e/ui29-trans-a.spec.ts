@@ -83,12 +83,14 @@ async function sample(
   kind: TransitionKind,
   ms: number,
   progress = 0.4,
+  /** How long the screen plays it, when that is not the length asked for (Calm's own Fade). */
+  playedMs = ms,
 ) {
   await setTransition(win, id, { kind, durationMs: ms });
   await settledSlide(app, win, out, id, 0, ms);
   await holdClock(app, 0);
   const layer = await take(win, id, 1);
-  await holdClock(app, layer.shownAt + ms * progress);
+  await holdClock(app, layer.shownAt + playedMs * progress);
   await expect(out.locator('[data-layer="slide"]')).toHaveAttribute('data-fade', progress.toFixed(3));
   return layer;
 }
@@ -220,11 +222,10 @@ for (const appearance of ['white', 'black']) {
         }
         await setMovement(app, 'calm');
         await expect(audience.getByTestId('output-root')).toHaveAttribute('data-movement', 'calm');
-        await sample(app, win, audience, id, 'push-in', 780);
-        await expect(audience.locator('[data-layer="slide"]')).toHaveAttribute(
-          'data-transition',
-          'focus-pull',
-        );
+        // Under Calm an added transition plays as the existing 500 ms Fade (trans-b's Calm policy; owner ruling
+        // 15 Dec 2026), whatever length was asked for.
+        await sample(app, win, audience, id, 'push-in', 780, 0.4, 500);
+        await expect(audience.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'dissolve');
         await setMovement(app, 'bold');
         await expect(audience.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
         await sample(app, win, audience, id, 'word-rise', 900);
