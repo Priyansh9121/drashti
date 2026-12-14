@@ -8,38 +8,29 @@ import {
 } from './filmstrip';
 
 describe('N compact cards fit the measured strip below its classic scrollbar', () => {
-  it.each([
-    [69, 112, 63, 116, 67],
-    [57, 80, 45, 84, 49],
-    [88, 144, 81, 148, 85],
-    [40, 64, 36, 68, 40],
-  ])('fits %spx content with an exact whole-pixel16:9 thumbnail', (room, tw, th, cw, ch) => {
+  it.each([69, 77, 88, 200])('uses the approved123x69 card when %spx fits', (room) => {
     expect(compactFilmstripDimensions(room)).toEqual({
-      thumbnailWidth: tw,
-      thumbnailHeight: th,
-      cardWidth: cw,
-      cardHeight: ch,
+      thumbnailWidth: 123,
+      thumbnailHeight: 69,
+      cardWidth: 123,
+      cardHeight: 69,
     });
   });
 
-  it('never crosses the actual content box, including fractional resize measurements', () => {
-    for (let room = 40; room <= 200; room += 0.25) {
+  it('never changes approved whole-pixel dimensions during a resize', () => {
+    for (let room = 69; room <= 200; room += 0.25) {
       const box = compactFilmstripDimensions(room);
       expect(box, `${room}px must fit`).not.toBeNull();
       if (!box) throw new Error('Missing compact geometry');
       expect(Object.values(box).every(Number.isInteger)).toBe(true);
-      expect(box.thumbnailWidth * 9).toBe(box.thumbnailHeight * 16);
-      expect(box.cardWidth - box.thumbnailWidth).toBe(4);
-      expect(box.cardHeight - box.thumbnailHeight).toBe(4);
+      expect(box).toEqual({ thumbnailWidth: 123, thumbnailHeight: 69, cardWidth: 123, cardHeight: 69 });
       expect(box.cardHeight).toBeLessThanOrEqual(room);
-      expect(room - box.cardHeight).toBeLessThan(9);
-      expect(box.cardWidth).toBeGreaterThanOrEqual(24);
-      expect(box.cardHeight).toBeGreaterThanOrEqual(24);
     }
   });
 
-  it('reports insufficient room instead of silently shrinking state marks below their minimum', () => {
-    for (const room of [39.99, 0, -1, NaN, Infinity]) expect(compactFilmstripDimensions(room)).toBeNull();
+  it('reports room below69px instead of shrinking the approved cards', () => {
+    for (const room of [68.99, 40, 39.99, 0, -1, NaN, Infinity])
+      expect(compactFilmstripDimensions(room)).toBeNull();
   });
 
   it('measures only compact N, leaving G and saved non-grid views without a resize owner', () => {
@@ -84,7 +75,7 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
         defaultView: {
           getComputedStyle: () => ({
             paddingTop: '4px',
-            paddingBottom: gutter > 0 ? '4px' : '16px',
+            paddingBottom: gutter > 0 ? '4px' : '15px',
             borderTopWidth: '0px',
             borderBottomWidth: '0px',
           }),
@@ -100,17 +91,17 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
     };
     const release = observeCompactFilmstrip(strip as unknown as HTMLUListElement);
     expect(observe).toHaveBeenCalledExactlyOnceWith(strip);
-    expect(values.get('--compact-thumbnail-height')).toBe('63px');
-    expect(values.get('--compact-card-height')).toBe('67px');
+    expect(values.get('--compact-thumbnail-height')).toBe('69px');
+    expect(values.get('--compact-card-height')).toBe('69px');
     expect(values.get('--compact-overlay-gutter')).toBe('0px');
-    height = 65;
+    height = 88;
     resize();
-    expect(values.get('--compact-thumbnail-height')).toBe('45px');
-    expect(values.get('--compact-card-height')).toBe('49px');
+    expect(values.get('--compact-thumbnail-height')).toBe('69px');
+    expect(values.get('--compact-card-height')).toBe('69px');
     gutter = 0;
     resize();
-    expect(values.get('--compact-overlay-gutter')).toBe('12px');
-    expect(values.get('--compact-card-height')).toBe('40px');
+    expect(values.get('--compact-overlay-gutter')).toBe('11px');
+    expect(values.get('--compact-card-height')).toBe('69px');
     values.set('--compact-card-width', 'newer-owner');
     release?.();
     expect(disconnect).toHaveBeenCalledOnce();

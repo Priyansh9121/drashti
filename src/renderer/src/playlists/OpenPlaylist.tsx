@@ -1714,6 +1714,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                     );
                     return (
                       <SlideRow
+                        compact={layout.filmstrip === 'compact'}
                         // Dragged within its deck, or out of it (Session 55, Part 4b): a presentation's, not a
                         // passage's or a Repeat Slides playlist's step.
                         onDragStart={

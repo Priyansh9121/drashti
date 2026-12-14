@@ -30,94 +30,158 @@
   display: none;
 }
 
-/* N116: fit pictures to the real content box ABOVE a permanently reserved native scrollbar. */
+/* N116 approved fixed boxes:28px native header +88px strip;11px is reserved in BOTH scrollbar modes. */
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] {
+  box-sizing: border-box;
+  flex: 0 0 28px;
+  height: 28px;
+  min-height: 28px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding-block: 0;
+  border-block: 0;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] :is(h2, [data-testid='slides-actions']) {
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  line-height: 20px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button {
+  height: 24px;
+  min-height: 24px;
+  padding-block: 0;
+  line-height: 16px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button[aria-label] {
+  width: 24px;
+  min-width: 24px;
+  padding-inline: 4px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button[aria-label] > span:not(.sr-only) {
+  display: none;
+}
 .arrangement-grid[data-arrangement='video-watch']
   [data-arrangement-slot='middle']
   [data-playlist-layout='grid'][data-playlist-filmstrip='compact']
   :is([data-testid='slide-list'], [data-testid='slide-rows']) {
-  grid-auto-columns: var(--compact-card-width, 68px);
-  grid-auto-rows: minmax(0, 1fr);
+  flex: 0 0 88px;
+  height: 88px;
+  min-height: 88px;
+  max-height: 88px;
+  grid-auto-columns: 123px;
+  grid-auto-rows: 69px;
   align-items: start;
   overflow-x: scroll;
   overflow-y: hidden;
-  /* A stable vertical gutter clips Chromium's last column; reserve only the real bottom scrollbar lane. */
   scrollbar-gutter: auto;
-  padding-block: 4px calc(4px + var(--compact-overlay-gutter, 12px));
+  padding-block: 4px calc(4px + var(--compact-overlay-gutter, 11px));
 }
-
 .arrangement-grid
   [data-playlist-filmstrip='compact']
   :is([data-testid='slide-list'], [data-testid='slide-rows'])
   > li {
   min-width: 0;
-  height: var(--compact-card-height, 40px);
+  height: 69px;
   margin: 0;
 }
-
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-thumb'] {
   position: relative;
   display: block;
   box-sizing: border-box;
-  width: var(--compact-card-width, 68px);
-  height: var(--compact-card-height, 40px);
+  width: 123px;
+  height: 69px;
   min-height: 24px;
   padding: 0;
   gap: 0;
+  border: 0;
   border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
-
+/* A state frame is only an inset edge. It never acquires a zone surface or covers the native words. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  background: none;
+  pointer-events: none;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card][aria-current='true']::after {
+  border-color: var(--color-live-edge);
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card][data-next='true']::after {
+  border-style: dashed;
+  border-color: var(--color-next);
+}
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  [data-compact-card][data-found='true']:not([aria-current])::after {
+  border-color: var(--color-warning);
+}
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-playlist-details] {
   min-width: 0;
 }
-
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] {
-  width: var(--compact-thumbnail-width, 64px);
-  height: var(--compact-thumbnail-height, 36px);
-  aspect-ratio: 16 / 9;
+  position: absolute;
+  inset: 0;
+  width: 123px;
+  height: 69px;
+  aspect-ratio: auto;
   border: 0;
   border-radius: 0;
+  object-fit: cover;
 }
-
 .arrangement-grid
   [data-playlist-filmstrip='compact']
   [data-testid='slide-thumb']
   > [data-testid='group-color'] {
   display: none;
 }
-
-/* Original group rail, missing/overset pictures, input/sound marks and their tooltips remain in the card. */
+/* Keep native cue/missing/preparing/overset marks and their tooltips; the existing reading extract wraps to3 lines. */
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] + span {
   position: absolute;
-  inset: auto 4px 4px 4px;
+  inset: 4px 8px 16px;
   display: flex;
+  flex-direction: column;
+  justify-content: center;
   gap: 4px;
-  align-items: center;
 }
-
-.arrangement-grid
-  [data-playlist-filmstrip='compact']
-  :is([data-testid='slide-label'], [data-testid='slide-line']) {
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-label'] {
   display: none;
 }
-
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-line'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  max-height: 39px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--zone-middle-text, var(--color-fg));
+  background-color: var(--zone-middle-surface, var(--color-panel));
+}
 .arrangement-grid
   [data-playlist-filmstrip='compact']
   :is([data-testid='thumb-input'], [data-testid='thumb-audio'])
   > span {
   display: none;
 }
-
 .arrangement-grid
   [data-playlist-filmstrip='compact']
   :is([data-testid='row-number'], [data-next-tag], [data-live-dot]) {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   margin: 0;
 }
-
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='row-number'] {
-  top: 4px;
-  right: 4px;
+  bottom: 4px;
+  left: 4px;
   width: 40px;
   padding-inline: 4px;
   font-size: 12px;
@@ -125,29 +189,21 @@
   color: var(--zone-middle-text, var(--color-fg));
   background-color: var(--zone-middle-surface, var(--color-panel));
 }
-
 .arrangement-grid [data-playlist-filmstrip='compact'] :is([data-next-tag], [data-live-dot]) {
   right: 4px;
   bottom: 4px;
 }
-
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-live-dot] {
   width: 12px;
   min-width: 12px;
   height: 12px;
 }
-
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-next-tag] {
   width: 40px;
   padding-inline: 4px;
   line-height: 12px;
   text-align: center;
   background-color: var(--color-next-wash);
-}
-
-.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-thumb'][data-next='true'] {
-  border-style: dashed;
-  border-color: var(--color-next);
 }
 
 .arrangement-grid

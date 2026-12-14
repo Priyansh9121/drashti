@@ -46,6 +46,20 @@ async function measureStrip(strip: Locator) {
       return {
         name: card.getAttribute('aria-label'),
         title: card.title,
+        fit: picture.dataset['thumbnailFit'],
+        objectFit: getComputedStyle(picture).objectFit,
+        text: (() => {
+          const line = card.querySelector<HTMLElement>('[data-testid="slide-line"]');
+          if (!line) throw new Error('Missing native reading extract');
+          const css = getComputedStyle(line);
+          const r = line.getBoundingClientRect();
+          return {
+            clamp: css.webkitLineClamp,
+            lineHeight: css.lineHeight,
+            height: r.height,
+            words: line.textContent,
+          };
+        })(),
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, bottom: rect.bottom },
         picture: { x: p.x, y: p.y, width: p.width, height: p.height },
         number: { x: n.x, y: n.y, width: n.width, height: n.height },
@@ -105,6 +119,7 @@ async function measureStrip(strip: Locator) {
         clientHeight: list.clientHeight,
         scrollWidth: list.scrollWidth,
         scrollLeft: list.scrollLeft,
+        scrollHeight: list.scrollHeight,
       },
       top,
       bottom,
@@ -113,6 +128,7 @@ async function measureStrip(strip: Locator) {
         list.clientHeight -
         Number.parseFloat(style.borderTopWidth) -
         Number.parseFloat(style.borderBottomWidth),
+      overlayGutter: Number.parseFloat(style.getPropertyValue('--compact-overlay-gutter')),
       gap: Number.parseFloat(style.columnGap),
       padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
       cards,
@@ -121,7 +137,7 @@ async function measureStrip(strip: Locator) {
   });
 }
 
-async function proveStrip(win: Page, host: Locator, name: string) {
+async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: number) {
   const strip = host.locator('[data-testid="slide-list"], [data-testid="slide-rows"]');
   const cards = strip.getByTestId('slide-thumb');
   await expect(cards).toHaveCount(16);
@@ -139,17 +155,27 @@ async function proveStrip(win: Page, host: Locator, name: string) {
     path: geometryPath,
     contentType: 'application/json',
   });
-  expect(
-    before.gutter,
-    'actual classic scrollbar consumes11px; overlay-scrollbar evidence is insufficient',
-  ).toBe(11);
+  expect(before.gutter, 'actual requested native scrollbar mode').toBe(nativeGutter);
+  expect(before.gutter + before.overlayGutter, 'equal11px total scrollbar reservation').toBe(11);
+  expect(before.list.height).toBe(88);
+  expect(before.list.scrollHeight, 'the strip must never scroll vertically').toBe(before.list.clientHeight);
   expect(before.windowSideways).toBe(0);
   expect(before.gap % 4).toBe(0);
-  for (const padding of before.padding) expect(Number.parseFloat(padding) % 4).toBe(0);
+  for (const padding of before.padding.slice(0, 2)) expect(Number.parseFloat(padding) % 4).toBe(0);
+  expect((Number.parseFloat(before.padding[2] ?? '') - before.overlayGutter) % 4).toBe(0);
+  expect(Number.parseFloat(before.padding[3] ?? '') % 4).toBe(0);
   for (const card of before.cards) {
     expect(card.topShortfall, `${name}: ${card.name} top`).toBe(0);
     expect(card.bottomShortfall, `${name}: ${card.name} under scrollbar`).toBe(0);
-    expect(card.picture.width * 9).toBe(card.picture.height * 16);
+    expect({ width: card.rect.width, height: card.rect.height }).toEqual({ width: 123, height: 69 });
+    expect({ width: card.picture.width, height: card.picture.height }).toEqual({ width: 123, height: 69 });
+    expect(card.fit).toBe('cover');
+    expect(card.objectFit).toBe('cover');
+    expect(card.text.clamp).toBe('3');
+    expect(card.text.lineHeight).toBe('13px');
+    expect(card.text.height).toBeGreaterThan(0);
+    expect(card.text.height).toBeLessThanOrEqual(39);
+    expect(card.text.words).toContain('જય સ્વામિનારાયણ');
     expect(Object.values(card.rect).every(Number.isInteger), `${name}: whole card bounds`).toBe(true);
     expect(Object.values(card.picture).every(Number.isInteger), `${name}: whole thumbnail bounds`).toBe(true);
     expect(Object.values(card.number).every(Number.isInteger), `${name}: whole number badge bounds`).toBe(
@@ -207,101 +233,147 @@ async function proveStrip(win: Page, host: Locator, name: string) {
   expect(await cutOff(liveMark)).toMatchObject({ height: 0, width: 0 });
   await expect(cards.nth(1).locator('[data-next-tag]')).toBeVisible();
   expect(await cutOff(cards.nth(1).locator('[data-next-tag]'))).toMatchObject({ height: 0, width: 0 });
-  expect(await cards.first().evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe('2px');
-  expect(await cards.nth(1).evaluate((node) => getComputedStyle(node).borderTopStyle)).toBe('dashed');
+  for (const [index, border] of [
+    [0, 'solid'],
+    [1, 'dashed'],
+  ] as const) {
+    const frame = await cards.nth(index).evaluate((node) => {
+      const own = getComputedStyle(node),
+        edge = getComputedStyle(node, '::after');
+      const box = node.getBoundingClientRect();
+      return {
+        width: box.width,
+        height: box.height,
+        ownBackground: own.backgroundColor,
+        edgeBackground: edge.backgroundColor,
+        edgeImage: edge.backgroundImage,
+        border: edge.borderTopWidth,
+        style: edge.borderTopStyle,
+        insets: [edge.top, edge.right, edge.bottom, edge.left],
+        zone: node.matches('.arrangement-slot[data-zone]'),
+      };
+    });
+    const framePath = test.info().outputPath(`${name}-frame-${String(index)}.json`);
+    writeFileSync(framePath, JSON.stringify(frame, null, 2));
+    expect(frame).toEqual({
+      width: 123,
+      height: 69,
+      ownBackground: 'rgba(0, 0, 0, 0)',
+      edgeBackground: 'rgba(0, 0, 0, 0)',
+      edgeImage: 'none',
+      border: '2px',
+      style: border,
+      insets: ['0px', '0px', '0px', '0px'],
+      zone: false,
+    });
+  }
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });
 }
 
-for (const viewport of [
-  { width: 1024, height: 645 },
-  { width: 1280, height: 720 },
-]) {
-  test(`N116 compact native cards clear classic scrollbar at ${viewport.width}x${viewport.height}`, async () => {
-    const profiles = test.info().outputPath('profiles');
-    mkdirSync(profiles, { recursive: true });
-    const userData = mkdtempSync(join(profiles, 'profile-'));
-    const access = await letInBeforeStart(userData);
-    // Put the app path first; the native NSArgumentDomain receives the exact two macOS arguments.
-    const app = await electron.launch({
-      args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', '-AppleShowScrollBars', 'Always'],
-      env: appEnv({
-        ...access.env,
-        DRASHTI_USER_DATA_DIR: userData,
-        DRASHTI_NO_QUIT_CONFIRM: '1',
-        DRASHTI_TEST_NO_WIZARD: '1',
-        DRASHTI_ROLE: 'main',
-        DRASHTI_TEST_QUIET: '1',
-        DRASHTI_TEST_KEEP_SCREENS: '0',
-        DRASHTI_TEST_AUTO_SCREENS: '0',
-        DRASHTI_TEST_SEED_PLACEHOLDERS: '1',
-        DRASHTI_TEST_MOTION_AT_START: 'off',
-      }),
+for (const scrollbar of [
+  { name: 'classic', preference: 'Always', gutter: 11 },
+  { name: 'overlay', preference: 'WhenScrolling', gutter: 0 },
+])
+  for (const viewport of [
+    { width: 1024, height: 645 },
+    { width: 1280, height: 720 },
+  ]) {
+    test(`N116 fixed123x69 native cards clear ${scrollbar.name} scrollbar at ${viewport.width}x${viewport.height}`, async () => {
+      const profiles = test.info().outputPath('profiles');
+      mkdirSync(profiles, { recursive: true });
+      const userData = mkdtempSync(join(profiles, 'profile-'));
+      const access = await letInBeforeStart(userData);
+      // Put the app path first; the native NSArgumentDomain receives the exact two macOS arguments.
+      const app = await electron.launch({
+        args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', '-AppleShowScrollBars', scrollbar.preference],
+        env: appEnv({
+          ...access.env,
+          DRASHTI_USER_DATA_DIR: userData,
+          DRASHTI_NO_QUIT_CONFIRM: '1',
+          DRASHTI_TEST_NO_WIZARD: '1',
+          DRASHTI_ROLE: 'main',
+          DRASHTI_TEST_QUIET: '1',
+          DRASHTI_TEST_KEEP_SCREENS: '0',
+          DRASHTI_TEST_AUTO_SCREENS: '0',
+          DRASHTI_TEST_SEED_PLACEHOLDERS: '1',
+          DRASHTI_TEST_MOTION_AT_START: 'off',
+        }),
+      });
+      try {
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        await sizeOperatorWindow(app, win, viewport);
+        const argv = await app.evaluate(() => process.argv);
+        expect(
+          argv.slice(argv.indexOf('-AppleShowScrollBars'), argv.indexOf('-AppleShowScrollBars') + 2),
+        ).toEqual(['-AppleShowScrollBars', scrollbar.preference]);
+        expect(
+          await win.evaluate(() =>
+            (globalThis as PageGlobals).drashti.appearance.choose('arrangement:video-watch'),
+          ),
+        ).toEqual({ ok: true });
+        expect(
+          await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('black')),
+        ).toEqual({ ok: true });
+        await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'video-watch');
+        const made = await win.evaluate(async (name) => {
+          const d = (globalThis as PageGlobals).drashti;
+          const deck = await d.library.newFromWords(
+            name,
+            Array.from({ length: 16 }, (_, i) => `જય સ્વામિનારાયણ ${i + 1} · Native slide ${i + 1}`).join(
+              '\n\n',
+            ),
+          );
+          if (!deck.ok) throw new Error(deck.message);
+          const list = await d.playlists.create('પરીક્ષણ compact playlist', null, false);
+          if (!list.ok || !list.ids[0]) throw new Error('Native playlist not created');
+          const added = await d.playlists.addItems(list.ids[0], null, [
+            { kind: 'presentation', presentationId: deck.id },
+          ]);
+          if (!added.ok) throw new Error(added.message);
+          return { presentationId: deck.id, playlistId: list.ids[0] };
+        }, title);
+        const library = await openLibrary(win);
+        await library.getByTestId('presentation-row').filter({ hasText: title }).click();
+        await closeLibrary(win);
+        for (const layout of ['saral', 'ek', 'rekha'] as const) {
+          expect(
+            await win.evaluate(
+              (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
+              layout,
+            ),
+          ).toEqual({ ok: true });
+          const host = win.getByTestId('slide-grid');
+          await expect(host).toHaveAttribute('data-playlist-filmstrip', 'compact');
+          expect((await host.boundingBox())?.height).toBe(116);
+          await proveStrip(
+            win,
+            host,
+            `${scrollbar.name}-${viewport.width}-presentation-${layout}`,
+            scrollbar.gutter,
+          );
+        }
+        await win.locator(`[data-testid="playlist-node"][data-node-id="${made.playlistId}"]`).click();
+        const playlist = win.getByTestId('open-playlist');
+        await chooseView(playlist, 'grid');
+        for (const layout of ['saral', 'ek', 'rekha'] as const) {
+          expect(
+            await win.evaluate(
+              (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
+              layout,
+            ),
+          ).toEqual({ ok: true });
+          await proveStrip(
+            win,
+            playlist,
+            `${scrollbar.name}-${viewport.width}-playlist-${layout}`,
+            scrollbar.gutter,
+          );
+        }
+        // Retain the own-colour gate, while recording native geometry if that later provider is absent.
+        await assertOwnNColours(win);
+      } finally {
+        await app.close();
+      }
     });
-    try {
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await sizeOperatorWindow(app, win, viewport);
-      const argv = await app.evaluate(() => process.argv);
-      expect(
-        argv.slice(argv.indexOf('-AppleShowScrollBars'), argv.indexOf('-AppleShowScrollBars') + 2),
-      ).toEqual(['-AppleShowScrollBars', 'Always']);
-      expect(
-        await win.evaluate(() =>
-          (globalThis as PageGlobals).drashti.appearance.choose('arrangement:video-watch'),
-        ),
-      ).toEqual({ ok: true });
-      expect(
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('black')),
-      ).toEqual({ ok: true });
-      await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'video-watch');
-      const made = await win.evaluate(async (name) => {
-        const d = (globalThis as PageGlobals).drashti;
-        const deck = await d.library.newFromWords(
-          name,
-          Array.from({ length: 16 }, (_, i) => `જય સ્વામિનારાયણ ${i + 1} · Native slide ${i + 1}`).join(
-            '\n\n',
-          ),
-        );
-        if (!deck.ok) throw new Error(deck.message);
-        const list = await d.playlists.create('પરીક્ષણ compact playlist', null, false);
-        if (!list.ok || !list.ids[0]) throw new Error('Native playlist not created');
-        const added = await d.playlists.addItems(list.ids[0], null, [
-          { kind: 'presentation', presentationId: deck.id },
-        ]);
-        if (!added.ok) throw new Error(added.message);
-        return { presentationId: deck.id, playlistId: list.ids[0] };
-      }, title);
-      const library = await openLibrary(win);
-      await library.getByTestId('presentation-row').filter({ hasText: title }).click();
-      await closeLibrary(win);
-      for (const layout of ['saral', 'ek', 'rekha'] as const) {
-        expect(
-          await win.evaluate(
-            (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
-            layout,
-          ),
-        ).toEqual({ ok: true });
-        const host = win.getByTestId('slide-grid');
-        await expect(host).toHaveAttribute('data-playlist-filmstrip', 'compact');
-        expect((await host.boundingBox())?.height).toBe(116);
-        await proveStrip(win, host, `${viewport.width}-presentation-${layout}`);
-      }
-      await win.locator(`[data-testid="playlist-node"][data-node-id="${made.playlistId}"]`).click();
-      const playlist = win.getByTestId('open-playlist');
-      await chooseView(playlist, 'grid');
-      for (const layout of ['saral', 'ek', 'rekha'] as const) {
-        expect(
-          await win.evaluate(
-            (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
-            layout,
-          ),
-        ).toEqual({ ok: true });
-        await proveStrip(win, playlist, `${viewport.width}-playlist-${layout}`);
-      }
-      // Retain the own-colour gate, while recording native geometry if that later provider is absent.
-      await assertOwnNColours(win);
-    } finally {
-      await app.close();
-    }
-  });
-}
+  }

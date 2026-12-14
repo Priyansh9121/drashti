@@ -9,17 +9,11 @@ export interface CompactFilmstripDimensions {
   readonly cardHeight: number;
 }
 
-/** The actual strip content box already excludes its scrollbar and padding. */
+/** The approved whole-pixel box is fixed; a short host must be reported, never used to shrink it. */
 export function compactFilmstripDimensions(contentHeight: number): CompactFilmstripDimensions | null {
-  if (!Number.isFinite(contentHeight) || contentHeight < 40) return null;
-  // Two native2px state borders surround an integer16:9 picture. Spacing stays on the4px grid.
-  const unit = Math.floor((contentHeight - 4) / 9);
-  return {
-    thumbnailWidth: unit * 16,
-    thumbnailHeight: unit * 9,
-    cardWidth: unit * 16 + 4,
-    cardHeight: unit * 9 + 4,
-  };
+  return Number.isFinite(contentHeight) && contentHeight >= 69
+    ? { thumbnailWidth: 123, thumbnailHeight: 69, cardWidth: 123, cardHeight: 69 }
+    : null;
 }
 
 /** Stable React ref: resize only the compact N pictures, never their116px region or remembered View size. */
@@ -41,15 +35,15 @@ export function observeCompactFilmstrip(strip: HTMLUListElement | null): (() => 
       strip.clientHeight -
       Number.parseFloat(before.borderTopWidth) -
       Number.parseFloat(before.borderBottomWidth);
-    // Classic bars already own layout room. Overlay bars get their own12px bottom lane on the4px grid.
-    write('--compact-overlay-gutter', nativeGutter > 0 ? 0 : 12);
+    // Both scrollbar modes reserve exactly11px. A classic scrollbar already consumes its own share.
+    write('--compact-overlay-gutter', Math.max(0, 11 - nativeGutter));
     const style = view.getComputedStyle(strip);
     // clientHeight excludes the real classic scrollbar; subtract only actual inner padding, never a guessed11px.
     const height =
       strip.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom);
     const fitted = compactFilmstripDimensions(height);
     // An undersized host stays visibly diagnosable; no viewport/floor/target-size waiver is hidden here.
-    const box = fitted ?? compactFilmstripDimensions(40);
+    const box = fitted ?? compactFilmstripDimensions(69);
     if (!box) return;
     write('--compact-thumbnail-width', box.thumbnailWidth);
     write('--compact-thumbnail-height', box.thumbnailHeight);

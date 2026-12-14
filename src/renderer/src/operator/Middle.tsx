@@ -313,6 +313,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
           {rows.map((r) =>
             r.kind === 'slide' ? (
               <SlideRow
+                compact={layout.filmstrip === 'compact'}
                 key={r.key}
                 number={r.number}
                 label={r.label}

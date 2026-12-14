@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest';
 
 const source = (file: string) => readFileSync(new URL(`../renderer/src/${file}`, import.meta.url), 'utf8');
 describe('native arranged filmstrip source boundaries, not runtime basics proof', () => {
+  it('reserves the exact fixed strip and paints state frames without any surface ground', () => {
+    const compactCss = source('operator/arrangement-playlists.css');
+    expect(compactCss).toContain('flex: 0 0 88px;');
+    expect(compactCss).toContain('grid-auto-rows: 69px;');
+    expect(compactCss).toContain('height: 28px;');
+    expect(compactCss).toContain('object-fit: cover;');
+    expect(compactCss).toContain('-webkit-line-clamp: 3;');
+    expect(compactCss).toContain('[data-compact-card]::after');
+    expect(compactCss).toContain('background: none;');
+  });
+
   it('keeps the native list accessible names and applies the same existing-body scroll adapter in both hosts', () => {
     for (const file of ['operator/Middle.tsx', 'playlists/OpenPlaylist.tsx']) {
       const code = source(file);

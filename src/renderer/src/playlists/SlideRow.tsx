@@ -38,7 +38,15 @@ import { useInputNamed } from '../video-inputs/video-inputs-store';
  * file missing (Session 52), the library's Missing in its corner instead: the background stays as it was when the
  * slide goes up.
  */
-function CueBackground({ cue, background }: { cue: BackgroundCue; background: MediaBackground }) {
+function CueBackground({
+  cue,
+  background,
+  cover = false,
+}: {
+  cue: BackgroundCue;
+  background: MediaBackground;
+  cover?: boolean;
+}) {
   const { mediaId, media, fit } = background;
   if (cue.missing)
     return (
@@ -53,7 +61,7 @@ function CueBackground({ cue, background }: { cue: BackgroundCue; background: Me
     );
   return (
     <span data-testid="thumb-background" data-media-id={mediaId} title={cue.name} className="contents">
-      <MediaStill mediaId={mediaId} media={media} fit={fit} />
+      <MediaStill mediaId={mediaId} media={media} fit={cover ? 'fill' : fit} />
       {cue.unplayable !== null && (
         <span
           data-testid="thumb-unplayable"
@@ -133,6 +141,8 @@ function SoundMissingBadge({ cue }: { cue: AudioCue }) {
 }
 
 export interface SlideRowProps {
+  /** Only the approved N compact filmstrip uses a cover thumbnail; other rows stay unchanged. */
+  compact?: boolean;
   /** Its number, for jumping to it. */
   number: number;
   /** "<name>_N". */
@@ -255,6 +265,7 @@ export function rowPath(): RowPath {
 
 /** A slide row's markup and effects: today's row draws them in its body, alpha.25's (tests only) in itself. */
 function useRowBody({
+  compact = false,
   number,
   label,
   line,
@@ -311,6 +322,7 @@ function useRowBody({
         draggable={drags}
         onDragStart={drags ? handlers.onDragStart : undefined}
         data-testid="slide-thumb"
+        data-compact-card={compact ? '' : undefined}
         data-show-control
         data-index={at.position}
         data-slide-id={info.id}
@@ -373,10 +385,13 @@ function useRowBody({
           className="pointer-events-none relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
           data-slide-preview
+          data-thumbnail-fit={compact ? 'cover' : undefined}
         >
           <GroupColourBar name={group.name} saved={group.color} context="card" />
-          {background && behind?.kind === 'media' && <CueBackground cue={background} background={behind} />}
-          <PlacedInParent content={info.slide} mode="fit" className="absolute inset-0">
+          {background && behind?.kind === 'media' && (
+            <CueBackground cue={background} background={behind} cover={compact} />
+          )}
+          <PlacedInParent content={info.slide} mode={compact ? 'fill' : 'fit'} className="absolute inset-0">
             <OversetWatch onChange={setOver}>
               <SlideView slide={info.slide} media="still" />
             </OversetWatch>
