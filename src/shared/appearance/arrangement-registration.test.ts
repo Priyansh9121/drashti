@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import approved from './approved-arrangements-i-p.v1.json';
-import { ARRANGEMENT_IDS } from './arrangements';
+import { A_H_ARRANGEMENT_IDS, ARRANGEMENT_IDS } from './arrangements';
 import { DRAFT_ARRANGEMENTS } from './combination-manifest';
 import pinnedR5 from './combination-manifest.v3-r5.json';
 import {
@@ -31,9 +31,10 @@ function entry(value: ReturnType<typeof copy>, index = 0) {
 }
 
 describe('approved I-P registration independent of pinned A-H colour acceptance', () => {
-  it('publishes exactly twenty colour-contract IDs while preserving the mounted A-H and immutable r5 lists', () => {
+  it('publishes exactly twenty colour-contract IDs while preserving the immutable A-H reference and r5 lists', () => {
     expect(APPROVED_ARRANGEMENT_IDS).toEqual([...baseline, ...additions, ...throughT]);
-    expect(ARRANGEMENT_IDS).toEqual(baseline);
+    expect(A_H_ARRANGEMENT_IDS).toEqual(baseline);
+    expect(ARRANGEMENT_IDS).toEqual([...baseline, ...additions, ...throughT]);
     expect(DRAFT_ARRANGEMENTS).toEqual([...baseline, ...additions, ...throughT]);
     expect(Object.keys(pinnedR5.arrangements)).toEqual(baseline);
   });

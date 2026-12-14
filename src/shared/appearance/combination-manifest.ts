@@ -1,4 +1,4 @@
-import type { ArrangementId } from './arrangements';
+import type { ReferenceArrangementId } from './arrangements';
 import {
   APPROVED_ARRANGEMENT_IDS,
   isApprovedArrangementId,
@@ -272,7 +272,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     ['middle', 'side'],
     ['side', 'desk'],
   ] as const;
-  const touching: Record<ArrangementId, readonly (readonly [string, string])[]> = {
+  const touching: Record<ReferenceArrangementId, readonly (readonly [string, string])[]> = {
     console: baseMain,
     night: [...baseMain, ['right', 'top'], ['desk', 'top']],
     daylight: baseMain,
@@ -286,7 +286,7 @@ export function combinationManifest(arrangement: DraftArrangement) {
     'big-live': sideMain,
     'cue-list': baseMain,
   };
-  for (const [a, b] of topology?.main ?? touching[arrangement as ArrangementId]) main(a, b);
+  for (const [a, b] of topology?.main ?? touching[arrangement as ReferenceArrangementId]) main(a, b);
   const bar = (a: 'top' | 'bar', b: string, role: 'band' | 'surface') =>
     zonePairs.push({
       id: `${a}-${b}`,

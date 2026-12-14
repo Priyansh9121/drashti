@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import approved from './approved-arrangements-i-p.v1.json';
 import approvedThroughT from './approved-arrangements-i-t.v2.json';
-import { A_H_ARRANGEMENT_IDS } from './arrangements';
+import { A_H_ARRANGEMENT_IDS } from './arrangement-reference-ids';
 
 /** Exact reviewed I-P identities; colour seeds in the review are not catalogue data. */
 export const EXPANSION_ARRANGEMENT_IDS = [

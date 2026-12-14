@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ArrangementId } from './arrangements';
+import type { ReferenceArrangementId } from './arrangements';
 import { CORE_COMBINATIONS, combinationManifest, type DraftArrangement } from './combination-manifest';
 import {
   isApprovedArrangementId,
@@ -82,13 +82,13 @@ export function coreSurfaceBasis(layout: DraftArrangement, id: CoreCombinationId
   if (!entry) throw new Error('Unknown core combination identity.');
   const expansion = isExpansionArrangementId(layout) ? expansionColourContext(layout) : null;
   // The approved I-T source explicitly names these ten-core grounds, never another catalogue.
-  const reference: ArrangementId = expansion
+  const reference: ReferenceArrangementId = expansion
     ? expansion.coreGround === 'A'
       ? 'console'
       : expansion.coreGround === 'B'
         ? 'night'
         : 'daylight'
-    : (layout as ArrangementId);
+    : (layout as ReferenceArrangementId);
   const side = expansion?.side ?? (layout === 'studio' || layout === 'big-live');
   const striped = reference === 'night';
   const tokens = Object.fromEntries(

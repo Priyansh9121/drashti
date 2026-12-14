@@ -87,7 +87,7 @@ describe('colour choice and existing choose-string arrangement commands', () => 
     ])
       expect(() => parseColourChoice(input)).toThrow();
   });
-  it('round-trips only eight strict arrangement IDs through the existing string route', () => {
+  it('round-trips all twenty strict arrangement IDs through the existing string route', () => {
     for (const id of ARRANGEMENT_IDS) {
       const command = arrangementChoiceCommand(id);
       expect(command.length).toBeLessThanOrEqual(80);

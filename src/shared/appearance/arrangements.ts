@@ -1,16 +1,8 @@
-/** Window arrangements are independent of the existing Saral/Ek/Rekha density setting. */
-export const A_H_ARRANGEMENT_IDS = [
-  'console',
-  'night',
-  'daylight',
-  'mirror',
-  'slides-first',
-  'studio',
-  'big-live',
-  'cue-list',
-] as const;
-/** The mounted runtime and immutable r5 palette contract expand together with the approved grid join. */
-export const ARRANGEMENT_IDS = A_H_ARRANGEMENT_IDS;
+import { APPROVED_ARRANGEMENT_IDS } from './arrangement-registration';
+export { A_H_ARRANGEMENT_IDS, type ReferenceArrangementId } from './arrangement-reference-ids';
+
+/** Approved window arrangements, independent of the existing Saral/Ek/Rekha density setting. */
+export const ARRANGEMENT_IDS = APPROVED_ARRANGEMENT_IDS;
 export type ArrangementId = (typeof ARRANGEMENT_IDS)[number];
 export const DEFAULT_ARRANGEMENT: ArrangementId = 'console';
 
