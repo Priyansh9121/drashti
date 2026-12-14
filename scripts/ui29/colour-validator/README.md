@@ -2,16 +2,17 @@
 
 Piece 14 owns this directory. Pieces 4, 15 and 16 consume the exact committed version; they do not fork or weaken it.
 
-Current state: version-3 **diagnostics only**, consuming piece 4's all-eight source commit
-`88f8a576a531d38bea8c361065d4ca41e8213756`, manifest v3 revision 2 SHA256
-`d536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec`.
+Current source: piece 4's all-eight commit
+`3fae289329ce62a2eb72d30e3438e62034f55559`, manifest v3 revision 3 SHA256
+`3e57734d9bbaba18aefa25837ad1bd8ab79d132ba6164427f5b5f4cbc27e3798`.
 The final lead ruling withdraws the one-anchor proposal: committed v3 is canonical, with exactly two true flags,
 Black/dark and White/light, `defaultIds:{dark:'black',light:'white'}` and runtime system selection. Both entries
 and the entire catalogue must fully pass. Piece 4 owns the corrected derived-role source and next manifest;
-the currently pinned revision still marks core values pending. This checker consumes the real shared adapter
+the published derived-role revision is consumed without a core waiver. This checker uses the real shared adapter
 and strict schema without inventing fields. Complete A/C
-draft catalogues each contain ten exact approved cores and forty additional checked sets. The whole catalogues
-remain unpromoted because core inputs fail actual AA checks. No catalogue/default has been accepted here.
+draft catalogues each contain ten cores and forty additional sets. Every source revision requires a fresh
+full catalogue check; old passing checks cannot be grandfathered. C's unchanged surface-tint rule remains
+a documented source clarification, not a silent exemption. Only successful full promotion produces a catalogue.
 
 The validator consumes piece 4's emitted version-3 JSON manifest and diagnostic candidate input described in
 `N/reports/ui29/colours/V3-PLUMBING.md`. Its two-default promotion policy is the final canonical ruling.

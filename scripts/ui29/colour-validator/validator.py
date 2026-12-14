@@ -18,9 +18,9 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r2.json'
-MANIFEST_SHA256 = 'd536be6f2cf2bf314c8a29ebb9df284009798d8934823aecaee213afaf59d3ec'
-CHECKER_VERSION = '3.0.3-diagnostic'
+MANIFEST_PATH = HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json'
+MANIFEST_SHA256 = '3e57734d9bbaba18aefa25837ad1bd8ab79d132ba6164427f5b5f4cbc27e3798'
+CHECKER_VERSION = '3.0.4'
 RULES = tuple('R' + str(number) for number in range(1, 9))
 _spec = importlib.util.spec_from_file_location('ui29_colour_math', HERE / 'colour_math.py')
 colour = importlib.util.module_from_spec(_spec)
@@ -269,7 +269,7 @@ def _run_rules(data, manifest, evidence=None):
                            lambda values, refs=refs, matrix=matrix: colour.dE(values[refs[0]], values[refs[1]], matrix),
                            subrule='cvd-adjacent', context=context, model=model, severity=1.0)
             for identity, role in identities.items():
-                for reserved_role in reserved:
+                for reserved_role in (reserved if identity in tools['reservedIdentities'] else ()):
                     refs = [role, reserved_role]
                     scalar('R4', context + '-' + identity + '-reserved-' + reserved_role, entry, refs,
                            'deltaE2000', rules['R4']['reservedDeltaE'],
@@ -311,6 +311,17 @@ def _run_rules(data, manifest, evidence=None):
             scalar('R4', 'clear-' + slug + '-hue', entry, [role], 'hue-distance-degrees', rules['R4']['hueTolerance'],
                    lambda values, role=role, centre=centre: abs((colour.lch(values[role])[2] - centre + 180) % 360 - 180),
                    maximum=True, subrule='clear-identity', hueCentre=centre)
+        wallpaper = next(pair for pair in config['aaPairs'] if pair['id'] == 'wallpaper-edge')
+        wallpaper_identity = tools['clearIdentities']['background']
+        wallpaper_role = wallpaper['foreground']
+        palette_checks('R4', 'wallpaper-edge', entry, wallpaper_role, palette['tools'][wallpaper_identity],
+                       [wallpaper['background']])
+        chroma_check('wallpaper-edge-chroma', entry, wallpaper_role, palette['tools'][wallpaper_identity],
+                     subrule='wallpaper-identity')
+        centre = tools['hueCentres'][wallpaper_identity]
+        scalar('R4', 'wallpaper-edge-hue', entry, [wallpaper_role], 'hue-distance-degrees', rules['R4']['hueTolerance'],
+               lambda values, role=wallpaper_role, centre=centre: abs((colour.lch(values[role])[2] - centre + 180) % 360 - 180),
+               maximum=True, subrule='wallpaper-identity', hueCentre=centre)
         declared_cues = evidence.get('toolCues', tools['requiredVisibleCues'])
         record('R4', 'tool-icon-and-name', entry, [], 'declared-visible-cues', tools['requiredVisibleCues'],
                lambda values: (declared_cues, all(cue in declared_cues for cue in tools['requiredVisibleCues'])),
@@ -321,7 +332,7 @@ def _run_rules(data, manifest, evidence=None):
                 ground = next(pair['background'] for pair in config['aaPairs'] if pair['id'] == slug + '-' + context)
                 palette_checks('R5', context + '-' + slug, entry, role, palette['groups'][slug], [ground])
             # BUILD-SPEC8.3 R5 and sanctioned rules.py both distinguish named groups from neutral Blank.
-            named_groups = [slug for slug in groups if slug != 'blank']
+            named_groups = config['groupPairwiseSlugs']
             for first, second in itertools.combinations(named_groups, 2):
                 refs = [groups[first], groups[second]]
                 scalar('R5', context + '-' + first + '-' + second, entry, refs, 'deltaE2000', rules['R5']['deltaE'],

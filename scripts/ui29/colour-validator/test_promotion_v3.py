@@ -29,7 +29,7 @@ class FinalV3PromotionTests(unittest.TestCase):
     def test_committed_two_flag_policy_is_not_an_incompatibility_blocker(self):
         blockers = subject._promotion_blockers(MANIFEST)
         self.assertFalse(any('one Black' in blocker or 'single-anchor' in blocker for blocker in blockers))
-        self.assertTrue(any('core values' in blocker for blocker in blockers))
+        self.assertEqual(blockers, [])
 
     def test_two_flags_strict_parse_and_second_full_check_before_returning_a_catalogue(self):
         data = source_pool()
