@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { animationById, type AnimationFrame, type LowerThirdAnimation } from './lower-third-animations';
+import { LOWER_THIRD_29_IDS } from './lower-third-29';
+import * as Live from './lower-third-live';
+
+type Options = Live.LowerThirdLiveOptions;
+type Frame = Live.LowerThirdLiveFrame;
+type Phase = 'in' | 'out' | 'still';
+function lifecycle(a: LowerThirdAnimation, phase: Phase, t: number, options: Options): Frame {
+  const method = Live.lowerThirdLiveFrame;
+  expect(method, 'an output lifecycle separate from the unchanged source pose API').toBeTypeOf('function');
+  return method(a, phase, t, 8, options);
+}
+function length(phase: 'in' | 'out', options: Options): number {
+  const method = Live.lowerThirdLiveLength;
+  expect(method, 'the effective output phase deadline').toBeTypeOf('function');
+  return method(animationById('ribbon-gl'), phase, 8, options);
+}
+function words(frame: AnimationFrame) {
+  return [
+    frame.box,
+    frame.logo,
+    Array.from({ length: 8 }, (_, i) => frame.unit(i)),
+    frame.reviewed && [frame.reviewed.words(0), frame.reviewed.words(1)],
+  ];
+}
+
+describe('the final tier rule on the output lifecycle', () => {
+  it('gives Standard only250/180 fades, settled words and no on-air loop', () => {
+    const options: Options = { tier: 'standard', movement: 'bold' };
+    expect(length('in', options)).toBe(250);
+    expect(length('out', options)).toBe(180);
+    const a = animationById('ribbon-gl');
+    const start = lifecycle(a, 'in', 0, options);
+    const middle = lifecycle(a, 'in', 125, options);
+    const end = lifecycle(a, 'in', 250, options);
+    expect(start.frame.box.opacity).toBe(0);
+    expect(middle.frame.box.opacity).toBeGreaterThan(0);
+    expect(middle.frame.box.opacity).toBeLessThan(1);
+    expect(end.frame.box).toEqual({ opacity: 1, transform: '', clip: '', origin: '' });
+    for (const sample of [start, middle, end]) {
+      expect(sample.frame.unit(0).transform).toBe('');
+      expect(sample.ornament).toBeNull();
+    }
+    expect(lifecycle(a, 'out', 180, options).frame.box.opacity).toBe(0);
+    for (const at of [0, 1400, 12000]) {
+      const held = lifecycle(a, 'still', at, options);
+      expect(held.needsFrame).toBe(false);
+      expect(held.ornament).toBeNull();
+      expect(words(held.frame)).toEqual(words(end.frame));
+    }
+  });
+
+  it('keeps every reviewed and native Pro word stationary while a continuous ornament advances', () => {
+    for (const id of [...LOWER_THIRD_29_IDS, 'slide-left-steady', 'lt28-word-punch']) {
+      const a = animationById(id);
+      const options: Options = { tier: 'pro', movement: 'bold' };
+      const first = lifecycle(a, 'still', 0, options);
+      const next = lifecycle(a, 'still', 1377, options);
+      expect(first.needsFrame, id).toBe(true);
+      expect(next.ornament, id).not.toEqual(first.ornament);
+      expect(words(next.frame), id).toEqual(words(first.frame));
+      expect(next.frame.box.transform, id).toBe('');
+      expect(next.frame.box.clip, id).toBe('');
+    }
+  });
+
+  it('keeps Calm loops subtle with static words', () => {
+    const a = animationById('ribbon-gl');
+    const options: Options = { tier: 'max', movement: 'calm' };
+    const initial = lifecycle(a, 'still', 0, options);
+    for (const at of [345, 1000, 3700, 11000]) {
+      const sample = lifecycle(a, 'still', at, options);
+      expect(sample.needsFrame).toBe(true);
+      expect(sample.ornament?.opacity).toBeLessThanOrEqual(0.12);
+      expect(words(sample.frame)).toEqual(words(initial.frame));
+      expect(sample.frame.reviewed?.parts.gl).toBeUndefined();
+    }
+  });
+
+  it('cuts and creates no loop under explicit output reduction', () => {
+    for (const tier of ['standard', 'pro', 'max'] as const) {
+      const options: Options = { tier, movement: 'bold', reduced: true };
+      expect(length('in', options)).toBe(0);
+      expect(length('out', options)).toBe(0);
+      const a = animationById('ribbon-gl');
+      for (const phase of ['in', 'still', 'out'] as const) {
+        const sample = lifecycle(a, phase, 0, options);
+        expect(sample.needsFrame).toBe(false);
+        expect(sample.ornament).toBeNull();
+        expect(sample.frame.box.opacity).toBe(phase === 'out' ? 0 : 1);
+        expect(sample.frame.reviewed?.parts.gl).toBeUndefined();
+      }
+    }
+  });
+
+  it('seeks any live frame without history, timers or incremental state', () => {
+    const a = animationById('sidebar-glint');
+    const options: Options = { tier: 'pro', movement: 'bold' };
+    const sample = () => JSON.stringify(lifecycle(a, 'still', 1234, options));
+    const before = sample();
+    lifecycle(a, 'in', 400, options);
+    lifecycle(a, 'out', 40, options);
+    lifecycle(a, 'still', 854623, options);
+    expect(sample()).toBe(before);
+  });
+});
+
+function takeover(at: number, options: Options): Live.LowerThirdTakeoverFrame {
+  const method = Live.lowerThirdTakeoverFrame;
+  expect(method, 'a seeked plate-to-ornament-to-words handover').toBeTypeOf('function');
+  return method(at, options);
+}
+describe('the existing Take action’s output handover', () => {
+  it('hands over plate, ornament and words in order, without an empty gap or an out-then-in', () => {
+    const options: Options = { tier: 'pro', movement: 'bold' };
+    const initial = takeover(0, options);
+    expect(initial.from.words).toBe(1);
+    expect(initial.to.words).toBe(0);
+    const plate = takeover(180, options);
+    expect(plate.to.plate).toBeGreaterThan(plate.to.ornament);
+    expect(plate.to.ornament).toBeGreaterThanOrEqual(plate.to.words);
+    const ornament = takeover(340, options);
+    expect(ornament.to.plate).toBe(1);
+    expect(ornament.to.ornament).toBeGreaterThan(ornament.to.words);
+    for (const at of [0, 60, 180, 300, 480, 600]) {
+      const sample = takeover(at, options);
+      expect(sample.from.plate + sample.to.plate).toBeGreaterThanOrEqual(1);
+      expect(sample.from.words + sample.to.words).toBeCloseTo(1);
+    }
+    expect(takeover(600, options)).toEqual({
+      from: { plate: 0, ornament: 0, words: 0 },
+      to: { plate: 1, ornament: 1, words: 1 },
+      done: true,
+    });
+  });
+
+  it('uses one crossfade in Calm, and an immediate cut for Standard or Reduced', () => {
+    const calm = takeover(125, { tier: 'pro', movement: 'calm' });
+    expect(calm.to.plate).toBe(calm.to.words);
+    expect(calm.to.ornament).toBe(calm.to.words);
+    expect(calm.from.words + calm.to.words).toBeCloseTo(1);
+    for (const options of [
+      { tier: 'standard', movement: 'bold' },
+      { tier: 'max', movement: 'bold', reduced: true },
+    ] as const)
+      expect(takeover(0, options)).toEqual({
+        from: { plate: 0, ornament: 0, words: 0 },
+        to: { plate: 1, ornament: 1, words: 1 },
+        done: true,
+      });
+  });
+});

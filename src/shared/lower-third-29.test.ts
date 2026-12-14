@@ -35,7 +35,8 @@ describe('the48 reviewed lower-third animations', () => {
       const reviewed = animation.reviewed;
       expect(reviewed, `${item.id}: actual approved pose source`).toBeDefined();
       if (!reviewed) throw new Error('A reviewed animation must retain its source pose');
-      expect(reviewed.tier).toBe(item.tier);
+      expect(reviewed.sourceTier).toBe(item.tier);
+      expect(reviewed.tier).toBe(item.tier === 'standard' ? 'pro' : item.tier);
       expect(reviewed.idle?.periodMs ?? null).toBe(item.idleMs);
       const samples = [
         ...reference.progress.map((p) => sample(reviewed.pose(p, null))),

@@ -91,6 +91,7 @@ export function reviewedFrame(
   return {
     box: alpha === 1 ? REST : { ...REST, opacity: alpha },
     panel,
+    line: () => panel,
     accent: reviewedPose(parts.accent, HIDDEN),
     flare: reviewedPose(flare, HIDDEN),
     // A transparent plate is a design choice; the user's original logo remains with the name.
