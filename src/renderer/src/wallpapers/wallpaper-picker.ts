@@ -1,3 +1,4 @@
+import { leaveOperatorPaint } from '../motion/operator-owner';
 import { chooseWallpaper } from './wallpaper-store';
 
 export interface WallpaperPickerBox {
@@ -43,4 +44,12 @@ export function wallpaperGridIndex(current: number, key: string, count: number, 
   if (key === 'ArrowDown' && current + columns < count) return current + columns;
   if (key === 'ArrowUp' && current - columns >= 0) return current - columns;
   return current;
+}
+/** Closing remains an immediate native command, independent of optional operator paint. */
+export function dismissWallpaperPicker(node: HTMLElement | null, onClose: () => void): void {
+  try {
+    leaveOperatorPaint(node, 'pop');
+  } finally {
+    onClose();
+  }
 }

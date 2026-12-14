@@ -1,0 +1,235 @@
+import { expect, test, type Page } from '@playwright/test';
+import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+interface Observation {
+  mode: 'lively' | 'calm' | 'off';
+  systemReduced: boolean;
+  opened: boolean;
+  sinceShow: number;
+  factoryStarts: number;
+  animationFactoryStarts: number;
+  knobAnimationStarts: number;
+  timerStarts: number;
+  frameStarts: number;
+  activeTimers: number;
+  activeFrames: number;
+  activeTransient: number;
+  activeAmbient: number;
+  peakTransient: number;
+  peakAmbient: number;
+  paintNodes: number;
+}
+type TraceWindow = typeof globalThis & {
+  operatorPaintCalls: { paint: boolean; protected: boolean; properties: string[] }[];
+};
+
+/** Missing lifecycle evidence fails; an unobserved engine is never reported as zero. */
+async function observation(win: Page): Promise<Observation> {
+  const value = await win.evaluate(() => {
+    const read: unknown = Reflect.get(
+      document.documentElement,
+      Symbol.for('drashti.operator-motion.observation'),
+    );
+    return typeof read === 'function'
+      ? { found: true, value: (read as () => Observation)() }
+      : { found: false, value: null };
+  });
+  expect(value.found, 'the actual operator entry installs the approved paint owner').toBe(true);
+  if (!value.value) throw new Error('Missing operator lifecycle observation');
+  for (const key of [
+    'factoryStarts',
+    'animationFactoryStarts',
+    'knobAnimationStarts',
+    'timerStarts',
+    'frameStarts',
+    'activeTimers',
+    'activeFrames',
+    'paintNodes',
+  ] as const)
+    expect(Number.isFinite(value.value[key]), `observed ${key}`).toBe(true);
+  return value.value;
+}
+
+async function motion(win: Page, mode: Observation['mode']) {
+  expect(
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.appearance.setMotion(m), mode),
+  ).toEqual({ ok: true });
+  await expect(win.locator('html')).toHaveAttribute('data-interface-motion', mode);
+}
+
+async function trackPaint(win: Page) {
+  await win.evaluate(() => {
+    const w = globalThis as TraceWindow;
+    w.operatorPaintCalls = [];
+    const native = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as
+      Element['animate'] | undefined;
+    if (!native) throw new Error('Native animation observation unavailable');
+    Element.prototype.animate = function (this: Element, frames, options) {
+      const keys = Array.isArray(frames)
+        ? frames.flatMap((frame) => Object.keys(frame))
+        : Object.keys(frames ?? {});
+      w.operatorPaintCalls.push({
+        paint: this.closest('[data-operator-motion-paint]') !== null,
+        protected:
+          this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
+          this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
+        properties: [...new Set(keys.filter((key) => !['offset', 'easing', 'composite'].includes(key)))],
+      });
+      return native.call(this, frames, options);
+    };
+  });
+}
+
+const protectedBoxes = (win: Page) =>
+  win.locator('[data-show-control]').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }),
+  );
+
+for (const systemReduced of [false, true])
+  test(`Reduced owner creates no target, animation, timer, frame or paint (${systemReduced ? 'system override' : 'saved off'})`, async () => {
+    const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await motion(win, systemReduced ? 'lively' : 'off');
+      if (systemReduced) await win.emulateMedia({ reducedMotion: 'reduce' });
+      await win.reload();
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, CI_WINDOW);
+      const before = await observation(win);
+      expect(before).toMatchObject({
+        mode: 'off',
+        systemReduced,
+        factoryStarts: 0,
+        animationFactoryStarts: 0,
+        knobAnimationStarts: 0,
+        timerStarts: 0,
+        frameStarts: 0,
+        paintNodes: 0,
+      });
+      const library = await openLibrary(win);
+      await library.getByTestId('library-close').click();
+      await win.getByTestId('library-button').press('Enter');
+      await expect(win.getByTestId('library-sheet')).toBeVisible();
+      await win.keyboard.press('Escape');
+      expect(await observation(win)).toMatchObject({
+        factoryStarts: 0,
+        animationFactoryStarts: 0,
+        knobAnimationStarts: 0,
+        timerStarts: 0,
+        frameStarts: 0,
+        activeTimers: 0,
+        activeFrames: 0,
+        paintNodes: 0,
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+for (const mode of ['calm', 'lively'] as const)
+  test(`${mode}: the native target, label and show boxes stay still while its paint responds`, async () => {
+    const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, CI_WINDOW);
+      await motion(win, mode);
+      await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+      await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
+      await trackPaint(win);
+      const button = win.getByTestId('library-button');
+      const beforeBox = await button.boundingBox();
+      expect(beforeBox).not.toBeNull();
+      if (!beforeBox) throw new Error('Missing native Library button');
+      const label = await button.textContent();
+      const show = await protectedBoxes(win);
+      expect(show.length).toBeGreaterThan(0);
+      const before = await observation(win);
+      await win.mouse.move(beforeBox.x + beforeBox.width / 2, beforeBox.y + beforeBox.height / 2);
+      await win.mouse.down();
+      const during = await button.boundingBox();
+      expect(during).not.toBeNull();
+      if (!during) throw new Error('Native target moved away');
+      for (const key of ['x', 'y', 'width', 'height'] as const)
+        expect(Math.abs(during[key] - beforeBox[key])).toBeLessThanOrEqual(0.01);
+      expect(await button.textContent()).toBe(label);
+      const currentShow = await protectedBoxes(win);
+      expect(currentShow).toHaveLength(show.length);
+      for (let i = 0; i < show.length; i++) {
+        const a = show[i],
+          b = currentShow[i];
+        if (!a || !b) throw new Error('A protected target vanished');
+        for (const key of ['x', 'y', 'width', 'height'] as const)
+          expect(Math.abs(a[key] - b[key])).toBeLessThanOrEqual(0.01);
+      }
+      const after = await observation(win);
+      expect(after.factoryStarts).toBeGreaterThan(before.factoryStarts);
+      expect(after.peakTransient).toBeLessThanOrEqual(3);
+      expect(after.peakAmbient).toBeLessThanOrEqual(1);
+      const calls = await win.evaluate(() => (globalThis as TraceWindow).operatorPaintCalls);
+      expect(calls.length).toBeGreaterThan(0);
+      for (const call of calls) {
+        expect(call.paint).toBe(true);
+        expect(call.protected).toBe(false);
+        expect(call.properties.every((property) => ['transform', 'opacity'].includes(property))).toBe(true);
+      }
+      await win.mouse.up();
+      await expect(win.getByTestId('library-sheet')).toBeVisible();
+      await win.getByTestId('library-close').click();
+      await expect(button).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  });
+
+test('a live Off change cancels actual owned paint immediately and cannot replay on keyboard input', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await motion(win, 'lively');
+    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+    await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
+    const pair = await win.getByTestId('library-button').evaluate(async (button) => {
+      const read: unknown = Reflect.get(
+        document.documentElement,
+        Symbol.for('drashti.operator-motion.observation'),
+      );
+      if (typeof read !== 'function') throw new Error('Missing lifecycle observer');
+      const current = read as () => Observation;
+      const r = button.getBoundingClientRect();
+      button.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          pointerType: 'mouse',
+          clientX: r.x + r.width / 2,
+          clientY: r.y + r.height / 2,
+        }),
+      );
+      const running = current();
+      document.documentElement.dataset['interfaceMotion'] = 'off';
+      await Promise.resolve();
+      return { running, stopped: current() };
+    });
+    expect(pair.running.activeTransient).toBeGreaterThan(0);
+    expect(pair.stopped).toMatchObject({
+      mode: 'off',
+      activeTransient: 0,
+      activeAmbient: 0,
+      activeTimers: 0,
+      activeFrames: 0,
+      paintNodes: 0,
+    });
+    const before = await observation(win);
+    await win.getByTestId('library-button').press('Enter');
+    await expect(win.getByTestId('library-sheet')).toBeVisible();
+    expect((await observation(win)).factoryStarts).toBe(before.factoryStarts);
+  } finally {
+    await app.close();
+  }
+});
