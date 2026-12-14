@@ -1,5 +1,5 @@
 /** Window arrangements are independent of the existing Saral/Ek/Rekha density setting. */
-export const ARRANGEMENT_IDS = [
+export const A_H_ARRANGEMENT_IDS = [
   'console',
   'night',
   'daylight',
@@ -9,6 +9,8 @@ export const ARRANGEMENT_IDS = [
   'big-live',
   'cue-list',
 ] as const;
+/** The mounted runtime and immutable r5 palette contract expand together with the approved grid join. */
+export const ARRANGEMENT_IDS = A_H_ARRANGEMENT_IDS;
 export type ArrangementId = (typeof ARRANGEMENT_IDS)[number];
 export const DEFAULT_ARRANGEMENT: ArrangementId = 'console';
 
