@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { HeaderMore } from './HeaderMore';
+import { HeaderCalendar } from './HeaderCalendar';
+import type { ToolRailPlacement } from './tool-dock-navigation';
 import './header-arrangement.css';
 // The bars in each Layout, and how their own controls answer (alpha.28 UI pass, P1).
 import './layout-topbar.css';
@@ -48,7 +49,11 @@ function Words({
   crowded: boolean;
   children: string;
 }) {
-  return <span className={wordsClass(button, crowded)}>{children}</span>;
+  return (
+    <span data-header-words="" className={wordsClass(button, crowded)}>
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -80,10 +85,12 @@ export function Header({
   arranged = false,
   day,
   tools,
+  toolPlacement = 'topbar',
 }: {
   arranged?: boolean;
   day?: ReactNode;
   tools?: ReactNode;
+  toolPlacement?: ToolRailPlacement;
   platform: string;
   onOpenScreens: () => void;
   /** More on the right (the Simple Mode switch). */
@@ -117,15 +124,6 @@ export function Header({
       <AccessOfflineNotice />
     </HeaderStates>
   );
-  const retainedStates = (
-    <HeaderStates>
-      <OscBadge />
-      <div className="min-w-0 flex-1 overflow-hidden">
-        <LiveStatus />
-      </div>
-      <AccessOfflineNotice />
-    </HeaderStates>
-  );
   const auxiliaryControls = (
     <>
       <Tooltip content="Stream: to YouTube, and recording" side="bottom">
@@ -156,6 +154,47 @@ export function Header({
       </Tooltip>
     </>
   );
+  const pip = (
+    <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
+      <Tooltip
+        content={
+          pipOn
+            ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
+            : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
+        }
+        side="bottom"
+      >
+        <Button
+          variant="ghost"
+          icon={pipOn ? undefined : PictureInPicture2}
+          onClick={() => {
+            openPip();
+          }}
+          data-testid="open-pip"
+          data-tool-icon-owner="picture-in-picture"
+          style={toolIdentityStyle('picture-in-picture')}
+          data-live={pipOn ? 'true' : undefined}
+          className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
+        >
+          {pipOn && (
+            <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
+              <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
+            </span>
+          )}
+          <Words button="pip" crowded={crowded}>
+            Picture in Picture
+          </Words>
+          <ArrowUpRight
+            size={14}
+            aria-hidden="true"
+            data-opens-window=""
+            className={cx('shrink-0', wordsClass('pip', crowded))}
+          />
+        </Button>
+      </Tooltip>
+    </span>
+  );
+  const pipInTools = arranged && toolPlacement === 'topbar';
   return (
     <>
       <header
@@ -186,15 +225,14 @@ export function Header({
             </button>
           </h1>
           <GujaratiName className={wordmarkClass(crowded)} />
-          {arranged && <span className="arrangement-header-day">{day}</span>}
         </div>
-        {arranged ? (
-          <>
-            <div className="arrangement-header-status">{retainedStates}</div>
-            <div className="arrangement-header-tools">{tools}</div>
-          </>
-        ) : (
-          headerStates
+        {arranged && <HeaderCalendar day={day} />}
+        {headerStates}
+        {arranged && (
+          <div className="arrangement-header-tools">
+            {tools}
+            {pipInTools && pip}
+          </div>
         )}
 
         <div
@@ -203,7 +241,7 @@ export function Header({
           data-crowded={crowded ? 'true' : undefined}
         >
           {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-          {!arranged && auxiliaryControls}
+          {auxiliaryControls}
           <Divider />
           {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
               header near Screens/Stream/Phones"), where Ready? was until then. Since alpha.28 (P6, P8; the owner: "only
@@ -212,44 +250,7 @@ export function Header({
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-          <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
-            <Tooltip
-              content={
-                pipOn
-                  ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
-                  : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
-              }
-              side="bottom"
-            >
-              <Button
-                variant="ghost"
-                icon={pipOn ? undefined : PictureInPicture2}
-                onClick={() => {
-                  openPip();
-                }}
-                data-testid="open-pip"
-                data-tool-icon-owner="picture-in-picture"
-                style={toolIdentityStyle('picture-in-picture')}
-                data-live={pipOn ? 'true' : undefined}
-                className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
-              >
-                {pipOn && (
-                  <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
-                    <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
-                  </span>
-                )}
-                <Words button="pip" crowded={crowded}>
-                  Picture in Picture
-                </Words>
-                <ArrowUpRight
-                  size={14}
-                  aria-hidden="true"
-                  data-opens-window=""
-                  className={cx('shrink-0', wordsClass('pip', crowded))}
-                />
-              </Button>
-            </Tooltip>
-          </span>
+          {!pipInTools && pip}
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
               alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
@@ -261,16 +262,7 @@ export function Header({
             </Button>
           </Tooltip>
           {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
-          {arranged ? (
-            <HeaderMore>
-              <OnAirBadges />
-              <NetworkBadge compact={crowded} />
-              {auxiliaryControls}
-              <ScreenSwitchButtons platform={platform} />
-            </HeaderMore>
-          ) : (
-            <ScreenSwitchButtons platform={platform} />
-          )}
+          <ScreenSwitchButtons platform={platform} iconWords={arranged} />
           <Divider />
           {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
           <Tooltip
@@ -283,6 +275,7 @@ export function Header({
               onClick={toSimple.onClick}
               onDoubleClick={toSimple.onDoubleClick}
               data-space-next=""
+              data-testid="simple-mode-switch"
               className={iconClass('simple', crowded)}
             >
               <Words button="simple" crowded={crowded}>
