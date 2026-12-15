@@ -32,11 +32,29 @@ import { contrastRatio, over } from '../shared/contrast';
 const source = (file: string) => readFileSync(join(__dirname, '..', 'renderer', 'src', file), 'utf8');
 const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\s+/gu, ' ');
 
+// Both sweeps below read every set of all twenty catalogues, each set's appearance and vars, and each zone's grounds:
+// made once for the file and read by both (it was all made twice), as the code under test makes them; neither sweep
+// changes what it reads.
+let setsRead: readonly DraftCombination[] | undefined;
 const sets = () => {
   const dir = join(__dirname, '..', 'shared', 'appearance', 'catalogues');
-  return readdirSync(dir)
+  return (setsRead ??= readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
-    .flatMap((name) => parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8'))).combinations);
+    .flatMap((name) => parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8'))).combinations));
+};
+const looks = new Map<
+  DraftCombination,
+  { a: ReturnType<typeof combinationAppearance>; vars: ReturnType<typeof appearanceVars> }
+>();
+/** A set's appearance and the vars it draws (combinationAppearance, appearanceVars), made once. */
+const lookOf = (entry: DraftCombination) => {
+  let look = looks.get(entry);
+  if (!look) {
+    const a = combinationAppearance(entry);
+    look = { a, vars: appearanceVars(a) };
+    looks.set(entry, look);
+  }
+  return look;
 };
 const token = (entry: DraftCombination, name: string): string => {
   const value = entry.tokens[name];
@@ -54,8 +72,18 @@ const given = (vars: Readonly<Record<string, string>>, name: string): string | u
 const zonesOf = (entry: DraftCombination): SetZone[] =>
   SET_ZONES.filter((zone) => entry.tokens[`--zone-${zone}-surface`] !== undefined);
 
+/** Every ground a zone draws on in a set (groundsMade, with the vars lookOf made for it), once a set and zone. */
+const groundsKept = new Map<DraftCombination, Map<SetZone, readonly [string, string][]>>();
+function grounds(entry: DraftCombination, zone: SetZone): readonly [string, string][] {
+  let byZone = groundsKept.get(entry);
+  if (!byZone) groundsKept.set(entry, (byZone = new Map<SetZone, readonly [string, string][]>()));
+  let kept = byZone.get(zone);
+  if (!kept) byZone.set(zone, (kept = groundsMade(entry, lookOf(entry).vars, zone)));
+  return kept;
+}
+
 /** Every ground a zone draws on in a set, as the CSS mixes it (Depth on), with the presses the set gives it. */
-function grounds(
+function groundsMade(
   entry: DraftCombination,
   vars: Readonly<Record<string, string>>,
   zone: SetZone,
@@ -178,8 +206,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     };
     for (const entry of sets()) {
       measured += 1;
-      const a = combinationAppearance(entry);
-      const vars = appearanceVars(a);
+      const { a, vars } = lookOf(entry);
       const dark = entry.base === 'dark';
       for (const zone of zonesOf(entry)) {
         const surface = token(entry, `--zone-${zone}-surface`);
@@ -187,7 +214,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
         const accent = hex(vars, `--set-accent-${zone}`);
         const warning = hex(vars, `--set-warning-${zone}`);
         const mark = hex(vars, `--set-live-edge-${zone}`);
-        for (const [fill, ground] of grounds(entry, vars, zone)) {
+        for (const [fill, ground] of grounds(entry, zone)) {
           at(`${zone} words on ${fill}`, contrastRatio(words, ground), 4.5, entry);
           at(`${zone} accent on ${fill}`, contrastRatio(accent, ground), 4.5, entry);
           at(`${zone} warning on ${fill}`, contrastRatio(warning, ground), 4.5, entry);
@@ -231,7 +258,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       // Outside the columns: the window draws the left zone's colours (its LIVE mark the left's, above). The window's
       // own LIVE edge stays the set's: LIVE's frame (appearance-professional:510).
       expect(a.colours['live-edge'].toLowerCase()).toBe(token(entry, '--zone-right-live-edge'));
-      const windowGrounds = grounds(entry, vars, 'left');
+      const windowGrounds = grounds(entry, 'left');
       expect(vars['--set-words-window']?.toLowerCase()).toBe(a.colours.fg.toLowerCase());
       for (const [fill, ground] of windowGrounds) {
         at(
@@ -314,15 +341,14 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       changed[what] = (changed[what] ?? 0) + 1;
     };
     for (const entry of sets()) {
-      const a = combinationAppearance(entry);
-      const vars = appearanceVars(a);
+      const { a, vars } = lookOf(entry);
       const live = token(entry, '--zone-right-live-label');
       if (contrastRatio('#ffffff', live) >= 4.5 && a.colours.live.toLowerCase() !== live) count('live');
       const onair = token(entry, '--tool-audio-list');
       expect(a.colours.onair.toLowerCase()).toBe(onair);
       if (contrastRatio('#ffffff', onair) >= 4.5 && vars['--set-onair-words'] !== '#ffffff') count('onair');
       for (const zone of zonesOf(entry)) {
-        const on = grounds(entry, vars, zone).map(([, ground]) => ground);
+        const on = grounds(entry, zone).map(([, ground]) => ground);
         const reads = (colour: string, least: number) => on.every((g) => contrastRatio(colour, g) >= least);
         const accent = token(entry, '--zone-left-selected-edge');
         if (reads(accent, 4.5) && vars[`--set-accent-${zone}`] !== accent) count('accent');
@@ -345,7 +371,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
         }
       }
       const heading = token(entry, '--zone-left-on-band');
-      const left = grounds(entry, vars, 'left').map(([, ground]) => ground);
+      const left = grounds(entry, 'left').map(([, ground]) => ground);
       if (left.every((g) => contrastRatio(heading, g) >= 4.5) && vars['--set-heading-window'] !== heading)
         count('heading');
     }
