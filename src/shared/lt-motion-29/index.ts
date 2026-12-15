@@ -3,3 +3,4 @@
  * The view imports this module once; tests import an item file directly.
  */
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './gold-sparks';
