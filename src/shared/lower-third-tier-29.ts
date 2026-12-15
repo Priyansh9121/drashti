@@ -5,6 +5,7 @@ import { DESIGN_MOTIONS } from './lower-third-design-motions';
 import { LOWER_THIRD_MOTIONS, LOWER_THIRD_STYLES } from './lower-third-styles';
 import { isTemplateStyle29 } from './lower-third-template-registration-29';
 import { LOWER_THIRD_TIER_RULES_29, REVIEWED_LOWER_THIRD_TIERS_29 } from './lower-third-tier-data-29';
+import { cutText } from './text';
 
 /** Classification policy; it neither validates/rewrites saved input nor creates drawing resources. */
 export interface LowerThirdTierResolution {
@@ -81,6 +82,24 @@ function ownData(record: object, key: string): unknown {
 }
 
 const shortId = (value: unknown): value is string => typeof value === 'string' && value.length <= 256;
+const known = (value: unknown, ids: ReadonlyMap<string, unknown> | ReadonlySet<string>): boolean =>
+  shortId(value) && ids.has(value);
+
+/** A saved value as a log line names it: a short id quoted, anything else by its kind (never its contents). */
+const named = (value: unknown): string =>
+  typeof value === 'string' ? JSON.stringify(cutText(value, 64)) : value === null ? 'null' : typeof value;
+const UNKNOWN_SAID = new Set<string>();
+const UNKNOWN_SAID_MAX = 64;
+
+/** Said once per template and saved fields (the resolver runs at every drawing), to the window's or main's log. */
+function unknownOnce(style: string, fields: readonly unknown[]): void {
+  const line = `${style} saved with ${fields.map(named).join(' / ')}`;
+  if (UNKNOWN_SAID.has(line) || UNKNOWN_SAID.size >= UNKNOWN_SAID_MAX) return;
+  UNKNOWN_SAID.add(line);
+  console.warn(
+    `Lower third template ${line} (animation / out / background motion): one is not known here, so it plays its own animation at its own tier.`,
+  );
+}
 
 /** Resolve saved fields, never the library UUID or a claimed tier/template name. */
 export function resolveLowerThirdTier(saved: unknown): LowerThirdTierResolution {
@@ -95,15 +114,28 @@ export function resolveLowerThirdTier(saved: unknown): LowerThirdTierResolution 
     const style = styleValue === undefined ? 'box' : styleValue;
     const motion = motionValue === undefined ? 'none' : motionValue;
     const outAnimation = out === undefined ? animation : out;
+    // An alpha.29 template draws its own authored scene, so its style is its tier: the animation, exit or background
+    // motion it is saved with never makes it richer. A Standard one has no loop or takeover to draw at Pro or Max. Its
+    // lengths are its own animation's too (lower-third-template-length-29.ts). One saved with an animation, exit or
+    // background motion this Drashti does not know (a hand-edited or corrupted file: the schema refuses them) plays
+    // its own animation at that tier and says so once: never the legacy drawing, which for a template is no frame.
+    const templateStyle = isTemplateStyle29(style) ? style : undefined;
+    const templateTier = templateStyle === undefined ? undefined : STYLE_TIERS.get(templateStyle);
+    if (templateStyle !== undefined && templateTier) {
+      if (
+        !known(animation, ANIMATION_TIERS) ||
+        !known(outAnimation, ANIMATION_TIERS) ||
+        !known(motion, MOTIONS)
+      )
+        unknownOnce(templateStyle, [animation, outAnimation, motion]);
+      return POLICIES[templateTier];
+    }
     if (!shortId(animation) || !shortId(outAnimation) || !shortId(style) || !shortId(motion))
       return LEGACY_DRAWING;
     const incomingTier = ANIMATION_TIERS.get(animation);
     const outgoingTier = ANIMATION_TIERS.get(outAnimation);
     const styleTier = STYLE_TIERS.get(style);
     if (!incomingTier || !outgoingTier || !styleTier || !MOTIONS.has(motion)) return LEGACY_DRAWING;
-    // An alpha.29 template draws its own authored scene, so its style is its tier: the animation, exit or background
-    // motion it is saved with never makes it richer. A Standard one has no loop or takeover to draw at Pro or Max.
-    if (isTemplateStyle29(style)) return POLICIES[styleTier];
     const tier = richer(
       richer(incomingTier, outgoingTier),
       richer(styleTier, motion === 'none' ? 'standard' : 'pro'),
