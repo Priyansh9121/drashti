@@ -7,7 +7,7 @@ import { arrangementGrid } from './arrangement-grid';
 /*
  * A colour set fits each line between the columns to the columns it stands between (shared/appearance/set-words.ts,
  * DIVIDER_SIDES). This holds that table to the grid: in every arrangement and width, the zone each line is drawn in
- * (ArrangementGrid.tsx's `data-zone`) and the zone of every area it runs beside, along its whole length.
+ * (ArrangementGrid.tsx's `data-zone`) and the two columns' zones on each part of its length.
  */
 describe('the lines between the columns, as a colour set fits them', () => {
   it('stand between the zones DIVIDER_SIDES names, in every arrangement and width', () => {
@@ -30,12 +30,13 @@ describe('the lines between the columns, as a colour set fits them', () => {
           if (!divider) throw new Error(`${id}: no ${column} line`);
           const beside = new Set<string>();
           for (let at = divider.rowStart - 1; at < divider.rowEnd - 1; at++)
-            for (const area of [rows[at]?.[divider.boundaryIndex - 1], rows[at]?.[divider.boundaryIndex]])
-              beside.add(zoneOf(area));
+            beside.add(
+              `${zoneOf(rows[at]?.[divider.boundaryIndex - 1])}|${zoneOf(rows[at]?.[divider.boundaryIndex])}`,
+            );
           const side = DIVIDER_SIDES[id]?.[column];
           expect(side?.zone, `${id} ${String(width)}: the ${column} line's zone`).toBe(divider.zone);
           expect([...beside].sort(), `${id} ${String(width)}: the ${column} line runs beside`).toEqual(
-            [...(side?.between ?? [])].sort(),
+            (side?.between ?? []).map(([a, b]) => `${a}|${b}`).sort(),
           );
         }
       }
