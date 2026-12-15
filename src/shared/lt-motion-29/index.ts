@@ -22,3 +22,7 @@ import './underline-sweep';
 import './word-cascade-fade';
 import './word-cascade-settle';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './corner-brackets';
+import './ribbon-left';
+import './ribbon-unfold';
+import './sidebar-rise';
