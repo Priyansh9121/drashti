@@ -4,7 +4,6 @@ import axe from 'axe-core';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { settled } from './a11y';
-import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -125,7 +124,7 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
-  const show = await setUpPlaceholderShow(win, { video: false });
+  await setUpPlaceholderShow(win, { video: false });
   await win.reload();
   await operatorReady(win);
   // The kirtan's rows in the middle: its first slide LIVE, its second NEXT, each with its group chip.
@@ -144,17 +143,15 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
   await expect(
     win.getByTestId('column-middle').getByRole('list', { name: `Slides of ${KIRTAN}` }),
   ).toBeVisible();
-  expect(
-    await win.evaluate(
-      (presentationId) =>
-        (globalThis as PageGlobals).drashti.engine.dispatch({
-          type: 'goLive',
-          presentationId,
-          slideIndex: 0,
-        }),
-      show.kirtanId,
-    ),
-  ).toMatchObject({ ok: true });
+  // Up from its own row, as an operator puts it up: NEXT is the playlist's next place, so an engine Take with no row
+  // behind it marks none.
+  await win
+    .getByTestId('column-middle')
+    .getByRole('button', { name: new RegExp(`^${KIRTAN}_1:`, 'u') })
+    .click();
+  await expect(
+    win.getByTestId('column-middle').getByRole('button', { name: new RegExp(`^${KIRTAN}_2:.*, next`, 'u') }),
+  ).toBeVisible();
 
   const placements = new Set<string>();
   for (const { arrangement, id } of SAMPLES) {
