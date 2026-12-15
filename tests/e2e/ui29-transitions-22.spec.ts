@@ -437,19 +437,25 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
               .toBeGreaterThan(0.5);
           pixels.push(await signature(audience));
         }
+        if (shader && index === 1) {
+          // A repeated moment draws the same pixels. Sought back before its word clock settles: at settle the binding
+          // releases its context for good (transition-shader-binding.test.ts pins it), as a live screen only runs on.
+          // gl-particles' clock settles before half way (1300 ms against a 600 ms word clock).
+          await holdClock(app, at + ms * 0.1);
+          await expect
+            .poll(async () => (await sample(audience)).shader)
+            .toEqual({ name: shader, display: '' });
+          const again = pixels[0] ?? [];
+          await expect
+            .poll(async () => difference(await signature(audience), again), {
+              message: `${item.kind} seeks again`,
+            })
+            .toBeLessThan(2);
+        }
       }
       // The operator's own LIVE scene draws no GPU effect.
       await expect(win.locator('canvas[data-transition-shader]')).toHaveCount(0);
-      if (shader) {
-        await holdClock(app, at + ms * 0.1);
-        await expect.poll(async () => (await sample(audience)).shader).toEqual({ name: shader, display: '' });
-        const again = pixels[0] ?? [];
-        await expect
-          .poll(async () => difference(await signature(audience), again), {
-            message: `${item.kind} seeks again`,
-          })
-          .toBeLessThan(2);
-      } else {
+      if (!shader) {
         for (const [index] of pages.entries()) {
           const states = new Set(first.map((frames) => JSON.stringify(frames[index]?.motion)));
           expect(states.size, `${item.kind} moves its words or ornaments`).toBeGreaterThan(1);
