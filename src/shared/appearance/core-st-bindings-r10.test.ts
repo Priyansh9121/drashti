@@ -90,8 +90,8 @@ describe('authorised S/T revision10 source adoption, independent proposed-DATA o
 
   it('publishes the current revision while preserving every prior rule, role, context, default and JKL/MOP/O policy', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & {
-      source: { coreStConsumerBindingRuling: unknown };
-      metadata: { coreStConsumerBindings: unknown };
+      source: { coreStConsumerBindingRuling: unknown; coreQrConsumerBindingRuling: unknown };
+      metadata: { coreStConsumerBindings: unknown; coreQrConsumerBindings: unknown };
     };
     expect(data.revision).toBe(11);
     expect(data.metadata.coreStConsumerBindings).toMatchObject({
