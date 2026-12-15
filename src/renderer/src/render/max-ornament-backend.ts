@@ -17,6 +17,9 @@ const valid = (frame: OrnamentFrame) =>
       node.rz,
       node.scale,
       node.opacity,
+      node.sx ?? 1,
+      node.sy ?? 1,
+      node.sz ?? 1,
     ]),
   ].every(Number.isFinite);
 
