@@ -67,6 +67,7 @@ import {
   type LtBox29,
   type LtMotion29,
   type LtMotionContext29,
+  type LtNode29,
 } from '../../../shared/lt-motion-29/contract';
 import {
   LtMotionOverlay29,
@@ -76,6 +77,8 @@ import {
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
+  forgetLtPaint29,
+  ltDrawnAs29,
   measureLtBox29,
   paintLtFrame29,
   readLtMotionTargets29,
@@ -206,6 +209,8 @@ function takeoverLength29(
 interface Live29 {
   motion: LtMotion29;
   ctx: LtMotionContext29;
+  /** Its scene's nodes (scene(ctx)): what a change of phase paints back to rest (paintLtFrame29). */
+  scene: readonly LtNode29[];
   /** A Max item's GPU volumes (lt-motion-volume-29.tsx), painted with its overlay. */
   volume: { readonly current: LtVolumeLayer29 | null };
 }
@@ -512,7 +517,15 @@ function paintBandParts(
   paintFrame(targets, animation, frame, faces !== null);
   const overlay = targets.motion29;
   if (overlay) {
-    if (ownFrame) paintLtFrame29(overlay, ownFrame);
+    // A change of item, phase, movement or reduced paints its nodes back to rest first; an out starts from what is on
+    // screen. A phase the item does not draw hides the overlay, and the next one it draws starts afresh (finding 4, A188).
+    if (ownFrame && own && owned)
+      paintLtFrame29(overlay, ownFrame, {
+        as: ltDrawnAs29(own.motion.id, own.ctx),
+        phase: owned.phase,
+        nodes: own.scene,
+      });
+    else forgetLtPaint29(overlay);
     // Drawn only in the phases the item owns (its scene stands for the reviewed item's own parts there); an outgoing
     // one's overlay goes with its ground.
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
@@ -872,7 +885,10 @@ function LowerThirdPicture({
   });
   const live29 = useRef<Live29 | null>(null);
   useLayoutEffect(() => {
-    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29, volume: volume29.layer } : null;
+    live29.current =
+      motion29 && ctx29 && scene29
+        ? { motion: motion29, ctx: ctx29, scene: scene29, volume: volume29.layer }
+        : null;
     if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
   });
   const px29 = canvas.height / 1080;
