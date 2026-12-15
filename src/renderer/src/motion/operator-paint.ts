@@ -25,12 +25,17 @@ export function operatorTargetVisible(target: HTMLElement): boolean {
   for (let parent: HTMLElement | null = target; parent; parent = parent.parentElement) {
     const style = win.getComputedStyle(parent);
     if (style.visibility === 'hidden' || style.display === 'none' || style.opacity === '0') return false;
+    if (parent === target) continue;
+    // A box is read only for an ancestor that clips (this runs every frame an effect plays: alpha.29 sc-panim).
+    const clipX = style.overflowX !== 'visible',
+      clipY = style.overflowY !== 'visible';
+    if (!clipX && !clipY) continue;
     const box = parent.getBoundingClientRect();
-    if (parent !== target && style.overflowX !== 'visible') {
+    if (clipX) {
       left = Math.max(left, box.left + parent.clientLeft);
       right = Math.min(right, box.left + parent.clientLeft + parent.clientWidth);
     }
-    if (parent !== target && style.overflowY !== 'visible') {
+    if (clipY) {
       top = Math.max(top, box.top + parent.clientTop);
       bottom = Math.min(bottom, box.top + parent.clientTop + parent.clientHeight);
     }

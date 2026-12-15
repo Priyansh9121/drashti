@@ -97,6 +97,34 @@ describe('the approved operator layer owns paint without delaying existing state
     expect(h.frames.size + h.timers.size).toBe(0);
   });
 
+  it('asks an effect whether it is visible only straight after its request was found safe (sc-panim)', () => {
+    const h = harness();
+    const asked: string[] = [];
+    const create = h.port.create;
+    h.port.create = (request, mode, done) => {
+      const effect = create(request, mode, done);
+      return {
+        ...effect,
+        visible: () => {
+          asked.push('visible');
+          return effect.visible();
+        },
+      };
+    };
+    const runtime = createOperatorRuntime(h.port);
+    const safe = () => {
+      asked.push('safe');
+      return true;
+    };
+    expect(runtime.play(h.request({ safe }))).toBe(true);
+    runtime.sync();
+    for (const frame of [...h.frames.values()]) frame();
+    expect(asked.length).toBeGreaterThan(2);
+    asked.forEach((step, i) => {
+      if (step === 'visible') expect(asked[i - 1]).toBe('safe');
+    });
+  });
+
   it('keeps keyboard, protected show subtrees and coarse-pointer decoration inert', () => {
     const h = harness();
     for (const request of [h.request({ cause: 'keyboard' }), h.request({ safe: () => false })])

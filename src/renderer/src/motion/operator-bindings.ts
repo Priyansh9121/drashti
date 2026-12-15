@@ -190,7 +190,10 @@ export function installOperatorMotion(doc: Document): () => void {
         finish: () => {
           for (const animation of animations) animation.complete();
         },
-        visible: () => paint.node.isConnected && operatorTargetVisible(host),
+        // The runtime asks this only straight after allowed(), whose safe() has just walked plan.host's visibility
+        // (every plan but a leaving ghost, which is its own host): walking it again on every frame doubled the cost
+        // (alpha.29 sc-panim). The ghost's own box is still walked here.
+        visible: () => paint.node.isConnected && (!plan.exitBox || operatorTargetVisible(host)),
         tick: (elapsed) => {
           if (!cancelled && activeMode === 'lively') plan.frame?.(paint.node, elapsed);
         },
