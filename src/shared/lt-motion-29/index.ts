@@ -39,3 +39,5 @@ import './underline-sweep';
 import './word-cascade-fade';
 import './word-cascade-settle';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './gold-sparks';
+import './particles-gl';
