@@ -39,6 +39,8 @@ interface Frame {
   /** performance.now() at the frame. */
   t: number;
   pictures: Picture[];
+  /** A Max light's clips on the page (video[data-lt-light-clip]). */
+  clips: number;
 }
 
 /** Every frame the screen draws for this long: each lower third drawn, with its words as drawn. */
@@ -56,6 +58,7 @@ const watch = (out: Page, ms: number): Promise<Frame[]> =>
       const roots = [...document.querySelectorAll<HTMLElement>('[data-testid="lower-third-layer"]')];
       frames.push({
         t: performance.now(),
+        clips: document.querySelectorAll('video[data-lt-light-clip]').length,
         pictures: roots.map((root) => {
           const lines = [...root.querySelectorAll('[data-lt-line]')];
           const leaves = lines
@@ -101,7 +104,7 @@ const templateInput = (design: (typeof TEMPLATE_DESIGNS_29)[number], id: string,
 type Input = ReturnType<typeof inputOf>;
 
 /** What a takeover drew, for the report (console: TAKEOVER-SEEN). */
-const summary = (frames: Frame[], a: string, b: string) => {
+const summary = (frames: Frame[], a: string, b: string, lightSeeks: number) => {
   const both = frames.filter((f) => roles(f) === 'from,to');
   const sums = both.map((f) => (of(f, a)?.words ?? 0) + (of(f, b)?.words ?? 0));
   const first = frames.findIndex((f) => of(f, b) !== undefined);
@@ -117,6 +120,9 @@ const summary = (frames: Frame[], a: string, b: string) => {
     settledAfterMs:
       first >= 0 && settled >= 0 ? round((frames[settled]?.t ?? 0) - (frames[first]?.t ?? 0)) : null,
     endWords: round(of(frames.at(-1) ?? { t: 0, pictures: [] }, b)?.words ?? 0),
+    maxGapMs: round(Math.max(0, ...frames.slice(1).map((f, i) => f.t - (frames[i]?.t ?? f.t)))),
+    lightClips: Math.max(0, ...frames.map((f) => f.clips)),
+    lightSeeks,
   };
 };
 
@@ -225,6 +231,26 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     await setUpScreen(win);
     const out = await outputPage(app);
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    // Every seek of a Max light's clip, counted per Take (a clip seeked back each frame stalls a cold decoder).
+    await out.evaluate(() => {
+      const page = globalThis as { ltLightSeeks?: number };
+      page.ltLightSeeks = 0;
+      document.addEventListener(
+        'seeking',
+        (event) => {
+          if (event.target instanceof HTMLVideoElement && event.target.dataset['ltLightClip'] !== undefined)
+            page.ltLightSeeks = (page.ltLightSeeks ?? 0) + 1;
+        },
+        true,
+      );
+    });
+    const seeks = (reset: boolean) =>
+      out.evaluate((zero) => {
+        const page = globalThis as { ltLightSeeks?: number };
+        const seen = page.ltLightSeeks ?? 0;
+        if (zero) page.ltLightSeeks = 0;
+        return seen;
+      }, reset);
     let n = 0;
     // What is on air (each step's B), set as it is shown.
     let up = null as Input | null;
@@ -249,11 +275,13 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
         'data-lt-phase',
         'still',
       );
+      await seeks(true);
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
       const frames = await watch(out, ms);
+      const lightSeeks = await seeks(true);
       up = input;
-      console.info(`TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, a, input.id) })}`);
-      return { frames, a, b: input.id };
+      console.info(`TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, a, input.id, lightSeeks) })}`);
+      return { frames, a, b: input.id, lightSeeks };
     };
     const id = () => `takeover-${String(n++)}`;
 
@@ -267,8 +295,16 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       [max, `Bold, ${max} (Max) over ${pro1}`],
       [pro2, `Bold, ${pro2} over ${max} (Max)`],
     ] as const) {
-      const { frames, a, b } = await take(inputOf(id(), animation, `Placeholder ${String(n)}`), 1500, what);
+      const { frames, a, b, lightSeeks } = await take(
+        inputOf(id(), animation, `Placeholder ${String(n)}`),
+        1500,
+        what,
+      );
       expectHandover(frames, a, b, what, 600);
+      // The Max one's light: drawn as it takes over, its clip held at its first frame until its loop begins.
+      if (animation === max)
+        expect(Math.max(...frames.map((f) => f.clips)), `${what}: its light's clips`).toBeGreaterThan(0);
+      expect(lightSeeks, `${what}: a light clip seeked over and over`).toBeLessThanOrEqual(3);
     }
     // A Take 200 ms into a handover: the one coming becomes the one going (one predecessor only), the first goes at
     // once, never three drawn, nothing stuck. Its words as drawn either side of that Take are logged for the report.
