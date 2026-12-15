@@ -91,36 +91,78 @@ describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of
     has: 200,
     full: 200,
     floor: 170,
+    badgeGives: 0,
+    badgeIcon: false,
     wordsRoom: 500,
     ...over,
   });
 
   it('1. the group’s words go first: shown only where every tool and the whole line fit beside them', () => {
-    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN }))).toEqual({ folds: 0, words: true });
-    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN - 1 }))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN }))).toEqual({
+      folds: 0,
+      words: true,
+      badgeIcon: false,
+    });
+    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN - 1 }))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+    });
     // Shown, they stay to the last pixel; one short, they go, and no tool folds for them.
-    expect(topBarRoom(bar({ words: true, has: 700 }))).toEqual({ folds: 0, words: true });
-    expect(topBarRoom(bar({ words: true, has: 699 }))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(bar({ words: true, has: 700 }))).toEqual({ folds: 0, words: true, badgeIcon: false });
+    expect(topBarRoom(bar({ words: true, has: 699 }))).toEqual({ folds: 0, words: false, badgeIcon: false });
   });
 
   it('2. a long line shortens next, down to the floor, before any tool folds', () => {
-    expect(topBarRoom(bar({ has: 171, full: 400 }))).toEqual({ folds: 0, words: false });
-    expect(topBarRoom(bar({ has: 170, full: 400 }))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(bar({ has: 171, full: 400 }))).toEqual({ folds: 0, words: false, badgeIcon: false });
+    expect(topBarRoom(bar({ has: 170, full: 400 }))).toEqual({ folds: 0, words: false, badgeIcon: false });
   });
 
   it('3. only then do tools fold, by the floor alone, never by the line’s whole length', () => {
-    expect(topBarRoom(bar({ has: 169, full: 400 }))).toEqual({ folds: 2, words: false });
-    expect(topBarRoom(bar({ has: 169, full: 9999 }))).toEqual({ folds: 2, words: false });
+    expect(topBarRoom(bar({ has: 169, full: 400 }))).toEqual({ folds: 2, words: false, badgeIcon: false });
+    expect(topBarRoom(bar({ has: 169, full: 9999 }))).toEqual({ folds: 2, words: false, badgeIcon: false });
     // With tools folded the words stay icons, however wide the folded room would be.
-    expect(topBarRoom(bar({ folded: 2, has: 100 }))).toEqual({ folds: 4, words: false });
+    expect(topBarRoom(bar({ folded: 2, has: 100 }))).toEqual({ folds: 4, words: false, badgeIcon: false });
     expect(topBarRoom(bar({ folded: 4, has: 100 + 3 * TOP_BAR_CHIP, floor: 400 })).words).toBe(false);
   });
 
   it('shows no words where the bar has none to show (below 1440 px, or the rail and grid)', () => {
-    expect(topBarRoom(bar({ has: 5000, wordsRoom: 0 }))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(bar({ has: 5000, wordsRoom: 0 }))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+    });
   });
 
   it('the line going live or off moves no chip while the floor fits', () => {
     for (const full of [120, 400, 2000]) expect(topBarRoom(bar({ has: 180, full })).folds).toBe(0);
+  });
+
+  it('3. the network’s badge gives up its words after the line, before any tool folds, and has them back with the margin', () => {
+    // Its words take 120 px of the 170 px floor; as its icon and count the floor is 50 px.
+    const badge = (over: Partial<TopBarMeasure>) => bar({ floor: 170, badgeGives: 120, ...over });
+    expect(topBarRoom(badge({ has: 170 }))).toEqual({ folds: 0, words: false, badgeIcon: false });
+    expect(topBarRoom(badge({ has: 169 }))).toEqual({ folds: 0, words: false, badgeIcon: true });
+    expect(topBarRoom(badge({ has: 50 }))).toEqual({ folds: 0, words: false, badgeIcon: true });
+    // Only below its icon's floor do tools fold, and then it stays its icon.
+    expect(topBarRoom(badge({ has: 49 }))).toEqual({ folds: 2, words: false, badgeIcon: true });
+    // Its icon, its words back only with UNFOLD_MARGIN to spare.
+    expect(topBarRoom(badge({ badgeIcon: true, has: 170 + UNFOLD_MARGIN - 1 })).badgeIcon).toBe(true);
+    expect(topBarRoom(badge({ badgeIcon: true, has: 170 + UNFOLD_MARGIN })).badgeIcon).toBe(false);
+    // Folded tools come back for the room its words give before its words do.
+    expect(topBarRoom(badge({ folded: 2, badgeIcon: true, has: 50 - 60 + 120 + UNFOLD_MARGIN }))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: true,
+    });
+  });
+
+  it('the group’s words only with the badge’s words too, and no badge, no icon', () => {
+    expect(topBarRoom(bar({ badgeGives: 120, has: 700 + UNFOLD_MARGIN }))).toEqual({
+      folds: 0,
+      words: true,
+      badgeIcon: false,
+    });
+    expect(topBarRoom(bar({ has: 10 })).badgeIcon).toBe(false);
   });
 });

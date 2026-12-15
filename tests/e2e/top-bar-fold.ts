@@ -3,8 +3,9 @@ import { expect, type Page } from '@playwright/test';
 /*
  * The top bar's measured fold, read in the operator page (the lead's rulings of 16 Dec 2026; top-bar-fold.ts): "Nothing
  * live", its badge and the on-air states always whole; as the bar narrows the group's words become icons first, then a
- * long live line shortens (its full words in its title) to the room "Nothing live" takes, and only then do tools fold
- * into More, from the last, the fewest that floor needs, never one alone. Shared by ui29-topbar-status.spec.ts and the
+ * long live line shortens (its full words in its title) to the room "Nothing live" takes, then the network's badge
+ * (Phones on) gives up its words for its icon and count, and only then do tools fold into More, from the last, the
+ * fewest that floor needs, never one alone. Shared by ui29-topbar-status.spec.ts and the
  * specs that once pinned the fixed fold below 1280 px (live-tools.ts, live-sections, focus-keeper, ui29-tool-identity,
  * a25-rail-drawer, access-stop).
  */
@@ -49,6 +50,13 @@ export interface TopBar {
   /** Whether the group's words show, and how much wider they make the bar (0 where it has none to show). */
   shownWords: boolean;
   wordsRoom: number;
+  /**
+   * The network's badge (Phones on): how wide its words are drawn (0 as its icon and count), whether the top bar made
+   * it its icon and count (data-header-network-icon), and how wide its words are with that put back.
+   */
+  badgeWords: number;
+  badgeIcon: boolean;
+  badgeRoom: number;
 }
 
 /** Runs in the operator page. Self-contained: Playwright sends its source. */
@@ -104,6 +112,17 @@ export function readTopBar(): TopBar {
   header.toggleAttribute('data-header-words-fit', !fit);
   const other = worded();
   header.toggleAttribute('data-header-words-fit', fit);
+  // The network's badge's words in the flow (not its words for screen readers alone), with the icon put back after.
+  const badge = header.querySelector('[data-testid="network-badge"]');
+  const badgeWords = () =>
+    [...(badge?.querySelectorAll(':scope > span > span') ?? [])]
+      .filter((part) => /\p{L}/u.test(part.textContent) && getComputedStyle(part).position !== 'absolute')
+      .reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+  const badgeIcon = header.hasAttribute('data-header-network-icon');
+  const badgeShown = badgeWords();
+  header.toggleAttribute('data-header-network-icon', false);
+  const badgeRoom = badgeWords();
+  header.toggleAttribute('data-header-network-icon', badgeIcon);
   return {
     placement: tools?.getAttribute('data-tool-placement') ?? null,
     chips: ids(bar).filter((id) => id !== 'tool-rail-scroll'),
@@ -118,6 +137,9 @@ export function readTopBar(): TopBar {
     title: words.getAttribute('title'),
     shownWords,
     wordsRoom: Math.abs(now - other),
+    badgeWords: badgeShown,
+    badgeIcon,
+    badgeRoom,
   };
 }
 
@@ -160,10 +182,20 @@ export function topBarFaults(bar: TopBar): string[] {
     out.push(
       `${String(bar.folded.length)} folded with ${String(floorSpare)} px to spare (a chip is ${String(bar.chip)})`,
     );
-  // The group's words give way first: never shown with a tool folded or the line shortened, and shown where they fit.
-  if (bar.shownWords && (bar.folded.length > 0 || bar.short > 0))
+  // The group's words give way first: never shown with a tool folded, the line shortened or the network's badge its
+  // icon, and shown where they fit.
+  if (bar.shownWords && (bar.folded.length > 0 || bar.short > 0 || bar.badgeIcon))
     out.push(
-      `the group's words shown with ${String(bar.folded.length)} folded, the line ${String(bar.short)} px short`,
+      `the group's words shown with ${String(bar.folded.length)} folded, the line ${String(bar.short)} px short${bar.badgeIcon ? ', the network badge its icon' : ''}`,
+    );
+  // The network's badge gives up its words after the line and before any tool folds, and has them where they fit.
+  if (bar.badgeWords > 1 && bar.folded.length > 0)
+    out.push(
+      `${String(bar.folded.length)} folded with the network badge's words shown (${String(bar.badgeWords)} px)`,
+    );
+  if (bar.badgeIcon && bar.folded.length === 0 && floorSpare >= bar.badgeRoom + MARGIN)
+    out.push(
+      `the network badge's words held back with ${String(floorSpare)} px to spare (they take ${String(bar.badgeRoom)})`,
     );
   if (
     !bar.shownWords &&
