@@ -182,10 +182,12 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const v = plateBreathValue('takeover', ms, ctx);
     const words = lncTakeoverWords(ms, ctx);
     const c = plateBreathContour(lncFromBox(ctx), box, v, box.px);
-    // The contour is the ground while it travels; at v 1 it lies exactly on the new plate, which takes over.
+    // The contour is the ground while it travels; at v 1 it lies exactly on the new plate, which takes over. It starts
+    // as the outgoing plate: its colour goes from the outgoing look's ground with it.
     const landed = v >= 1;
     nodes.set('contour', {
       opacity: landed ? 0 : 1,
+      fromInk: 1 - clamp01(v),
       x: c.x,
       y: c.y,
       width: c.width,
