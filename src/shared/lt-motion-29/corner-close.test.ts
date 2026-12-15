@@ -48,7 +48,7 @@ describe('corner-close (JSON keyframes through ltSample29)', () => {
     const mid = motion.frame('out', 170, ctx);
     const e = ltSample29(erase, 170);
     expect(node(mid, 'p2').dashArray).toBe(
-      `0 ${String(Math.round(e * 1000) / 1000)} ${String(Math.round((1 - e) * 1000) / 1000)} 1`,
+      `0 ${String(Math.round(e * 1e6) / 1e6)} ${String(Math.round((1 - e) * 1e6) / 1e6)} 1`,
     );
     expect(node(motion.frame('out', 300, ctx), 'p1').opacity).toBeCloseTo(
       ltSample29(k([180, 0.2], [420, 0]), 300),

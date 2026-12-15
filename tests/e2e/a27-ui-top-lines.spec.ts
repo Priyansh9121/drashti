@@ -21,6 +21,14 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * top bar's group's buttons all as tall, Audience and Stage too. In
  * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720; the
  * status bar again where its words show (from 1536 px), drawn at half size.
+ *
+ * alpha.29, Pro Mode (the Console arrangement, 68105b6ba): the wallpapers are chosen in a picker from the Wallpaper row
+ * at the column's foot, in the tiles' place (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md
+ * §1b), so the column has one heading (Playlists) and the row starts where the rows do; and the date is the top bar's
+ * Calendar button, right after the name, its icon alone in alpha.28.1's 24 px box below 1100 px and its words beside it
+ * from there (badcdf7ba; CHANGES-29.md Layout §3, "The date is the Calendar button"; PARITY-PHOTOS.md row 5). Where its
+ * list column is under 220 px (CI's 1024 × 645), the pills draw their words alone (781956238; BUILD-SPEC.md §1a). Simple
+ * Mode keeps alpha.28's column and top bar (CHANGES-29.md Layout §9).
  * Placeholder content only.
  */
 
@@ -57,16 +65,23 @@ const lines = (win: Page) =>
     const today = column?.querySelector(held) ?? null;
     const inTopBar = header?.querySelector(held) ?? null;
     const room = (today ?? inTopBar)?.getBoundingClientRect();
+    // alpha.29's arranged top bar (Pro Mode): the Calendar button itself, always drawn, after the name.
+    const arranged = header?.hasAttribute('data-header-arranged') === true;
     const before = (
-      today
-        ? column?.querySelector('[data-testid="sabha-flow-button"]')
-        : header?.querySelector('[data-testid="screens-summary"]')
+      arranged
+        ? header.querySelector('.arrangement-header-brand')
+        : today
+          ? column?.querySelector('[data-testid="sabha-flow-button"]')
+          : header?.querySelector('[data-testid="screens-summary"]')
     )?.getBoundingClientRect();
     const calendarHeld =
       (today === null) !== (inTopBar === null) &&
       room !== undefined &&
       before !== undefined &&
-      Math.abs(room.width - 24) <= 0.5 &&
+      (arranged
+        ? inTopBar?.getAttribute('data-testid') === 'today-calendar' &&
+          (innerWidth >= 1100 ? room.width > 24.5 : Math.abs(room.width - 24) <= 0.5)
+        : Math.abs(room.width - 24) <= 0.5) &&
       Math.abs(room.height - 24) <= 0.5 &&
       room.left >= before.right &&
       Math.abs(room.top + room.height / 2 - (before.top + before.height / 2)) <= 0.5;
@@ -102,11 +117,22 @@ const lines = (win: Page) =>
       .map((b) => ({ name: name(b), height: b.getBoundingClientRect().height }));
     return {
       groupHeights,
-      pills: pills.flatMap((p) =>
-        p && seen(p) ? [{ ...box(p), icon: box(p.querySelector('svg'))?.left ?? null }] : [],
-      ),
+      pills: pills.flatMap((p) => {
+        const icon = p?.querySelector('svg');
+        return p && seen(p)
+          ? [{ ...box(p), icon: icon && seen(icon) ? (box(icon)?.left ?? null) : null }]
+          : [];
+      }),
+      // alpha.29, Pro Mode: a list column under 220 px draws its pills' words alone (781956238; ui29 design-zones/
+      // BUILD-SPEC.md §1a "Narrow columns"; tests/e2e/ui29-left.ts expectArrangedListHead).
+      listNarrow:
+        (document.querySelector('.arrangement-list-column')?.getBoundingClientRect().width ?? 220) < 220,
       rows: [...(column?.querySelectorAll('[data-testid="playlist-node"]') ?? [])].filter(seen).map(box),
       tiles: [...(column?.querySelectorAll('[data-testid="wallpaper-tile"]') ?? [])].filter(seen).map(box),
+      // alpha.29, Pro Mode: the Wallpaper row at the column's foot (the grid's wallpaper slot), in the tiles' place.
+      wall: box(
+        document.querySelector('[data-arrangement-slot="wallpaper"] [data-testid="wallpaper-button"]'),
+      ),
       headingIcons: [...(column?.querySelectorAll('[data-strip] h2 svg') ?? [])]
         .filter(seen)
         .map((s) => box(s)?.left),
@@ -130,6 +156,7 @@ const lines = (win: Page) =>
         parts: headerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
       },
       calendarHeld,
+      calendarInTopBar: inTopBar !== null,
       // The calendar (or its room) at the end of the pills' last line, which it ends since alpha.28.1.
       today: box(today),
       slotted,
@@ -140,7 +167,7 @@ const lines = (win: Page) =>
 const near = (a: number | null | undefined, b: number | null | undefined) =>
   a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
 
-test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar and the strips shares its centre, the top bar’s buttons as tall as each other, the screens’ count and Sound centred in their boxes and the calendar’s room held (the status bar’s until alpha.28.1), in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, and at 2048 wide (ui-top11)', async () => {
+test('the left column’s pills, headings, rows, tiles (Pro Mode: the Wallpaper row) and strip buttons share their edges, and every part of the top bar and the strips shares its centre, the top bar’s buttons as tall as each other, the screens’ count and Sound centred in their boxes and the calendar held (Pro Mode: the top bar’s Calendar after the name), in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, and at 2048 wide (ui-top11)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -176,7 +203,10 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
     const chose = await d.wallpapers.choose(walls.ids[0] ?? null);
     if (!chose.ok) throw new Error(chose.message);
   });
-  await expect(win.getByTestId('wallpaper-tile')).toHaveCount(1);
+  // Chosen: Pro Mode's Wallpaper row shows its picture (alpha.29; its tile is in the picker), Simple Mode's tile below.
+  await expect(
+    win.locator('[data-arrangement-slot="wallpaper"] [data-wallpaper-thumbnail]'),
+  ).not.toHaveAttribute('data-wallpaper-thumbnail', '');
 
   // Pro with Help off and on (each ? in its held room), then Simple Mode (no ?).
   for (const [mode, help] of [
@@ -194,15 +224,21 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
       await sizeOperatorWindow(app, win, size);
       const got = await settledRead(win, size, () => lines(win), `${at}: the window settled`);
       expect(got.rows.length, `${at}: playlist rows`).toBeGreaterThan(0);
-      expect(got.tiles.length, `${at}: wallpaper tiles`).toBe(1);
-      expect(got.headingIcons.length, `${at}: Playlists and Wallpapers headings`).toBe(2);
+      // Pro Mode (alpha.29): no tile and no Wallpapers heading in the column, the Wallpaper row in their place.
+      expect(got.tiles.length, `${at}: wallpaper tiles`).toBe(mode === 'pro' ? 0 : 1);
+      expect(got.wall !== null, `${at}: the Wallpaper row`).toBe(mode === 'pro');
+      expect(got.headingIcons.length, `${at}: Playlists and Wallpapers headings`).toBe(
+        mode === 'pro' ? 1 : 2,
+      );
       const [row] = got.rows;
-      const [tile] = got.tiles;
+      const tile = mode === 'pro' ? got.wall : got.tiles[0];
       const left = row?.left ?? NaN;
       const right = row?.right ?? NaN;
       const faults: string[] = [];
       if (!near(tile?.left, left))
-        faults.push(`the tile starts at ${String(tile?.left)}, the rows at ${String(left)}`);
+        faults.push(
+          `the ${mode === 'pro' ? 'Wallpaper row' : 'tile'} starts at ${String(tile?.left)}, the rows at ${String(left)}`,
+        );
       // Pro Mode's Library and Sabha flow pills (Simple Mode shows Sabha flow only when chosen there).
       if (mode === 'pro') expect(got.pills.length, `${at}: the pills`).toBe(2);
       const headingIcon = got.headingIcons[0];
@@ -224,7 +260,11 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
         const last = ends.reduce((a, b) => ((a.right ?? 0) >= (b.right ?? 0) ? a : b));
         if (!near(first.left, left))
           faults.push(`a line of pills starts at ${String(first.left)}, the rows at ${String(left)}`);
-        if (!near(first.icon, headingIcon))
+        if (got.listNarrow) {
+          for (const pill of line)
+            if (pill.icon !== null)
+              faults.push(`a pill's icon drawn at ${String(pill.icon)}, the column under 220 px`);
+        } else if (!near(first.icon, headingIcon))
           faults.push(`a pill's icon at ${String(first.icon)}, the headings' at ${String(headingIcon)}`);
         if (!near(last.right, right))
           faults.push(`a line of pills ends at ${String(last.right)}, the rows at ${String(right)}`);
@@ -256,9 +296,11 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
       }
       // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts in their homes.
       if (!got.calendarHeld)
-        faults.push('the calendar’s room is not held after Sabha flow (Pro) or the screens’ count (Simple)');
-      if (mode === 'pro' && got.today === null)
-        faults.push('Pro Mode: the calendar is not in the left column');
+        faults.push(
+          'the calendar is not after the name (Pro, its own button) nor its room after the screens’ count (Simple)',
+        );
+      if (mode === 'pro' && (got.today !== null || !got.calendarInTopBar))
+        faults.push('Pro Mode: the calendar is not the top bar’s');
       expect(got.slotted.length, `${at}: the screens' count and Sound`).toBe(2);
       for (const part of got.slotted)
         if (Math.abs(part.off) > 0.5)
@@ -298,7 +340,9 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
     // centre is checked at full size above.
     const faults: string[] = [];
     if (!got.calendarHeld)
-      faults.push('the calendar’s room is not held after Sabha flow (Pro) or the screens’ count (Simple)');
+      faults.push(
+        'the calendar is not after the name (Pro, its own button) nor its room after the screens’ count (Simple)',
+      );
     expect(got.slotted.length, `${at}: the screens' count and Sound`).toBe(2);
     for (const part of got.slotted)
       if (Math.abs(part.off) > 0.5)
@@ -502,7 +546,7 @@ const ringCut = (target: Locator) =>
     };
   });
 
-test('the left column’s focus rings are whole: the empty playlists note where it scrolls and so takes the keyboard (1024 × 645, Help off), and the first wallpaper tile (ui-top11’s pass 2: 4 px of each cut before)', async () => {
+test('the left column’s focus rings are whole: the empty playlists note where it scrolls and so takes the keyboard (1024 × 645, Help off; ui-top11’s pass 2: 4 px of it cut before)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -515,6 +559,19 @@ test('the left column’s focus rings are whole: the empty playlists note where 
   expect(onNote.focused, 'the note has the keyboard').toBe(true);
   expect(onNote.ring, 'its ring is drawn').toBe(true);
   expect(onNote.worst, 'px of its ring cut by what holds it').toBeLessThanOrEqual(0.5);
+  await app.close();
+});
+
+/*
+ * alpha.29, Pro Mode: the wallpapers' tiles are in the Wallpaper row's picker (781956238, 33ed72189; ui29 CHANGES-29.md
+ * Layout §5: "The picker does exactly what alpha.28's Wallpapers panel does"; design-zones/BUILD-SPEC.md §1b), so the
+ * first tile's ring is read there, the picker opened from the row's ▾ (as a28-ui-art.spec.ts reads its empty place).
+ */
+test('the first wallpaper tile’s focus ring is whole, in the Wallpaper row’s picker (1024 × 645, Help off; ui-top11’s pass 2: 4 px of it cut before)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
   // A wallpaper: its tile, the first row's, at the list's top edge.
   const picture = await makeTestImage(
     win,
@@ -531,8 +588,15 @@ test('the left column’s focus rings are whole: the empty playlists note where 
     );
     if (!walls.ok) throw new Error(walls.message);
   });
-  const tile = win.locator('[data-left-column]').getByTestId('wallpaper-tile');
+  // Opened as the keyboard opens it (▾ then Enter): the picker gives the first tile the keyboard itself
+  // (wallpaper-picker.ts focusWallpaperPicker), which a pointer's press would leave without its ring.
+  await win.getByTestId('wallpaper-choose').focus();
+  await win.keyboard.press('Enter');
+  const picker = win.getByTestId('wallpaper-picker');
+  await expect(picker).toBeVisible();
+  const tile = picker.getByTestId('wallpaper-tile');
   await expect(tile).toHaveCount(1);
+  await expect(tile).toBeFocused();
   const onTile = await ringCut(tile);
   expect(onTile.focused, 'the tile has the keyboard').toBe(true);
   expect(onTile.ring, 'its ring is drawn').toBe(true);

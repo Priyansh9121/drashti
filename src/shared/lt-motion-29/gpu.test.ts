@@ -224,7 +224,7 @@ describe('the Max GPU contract (ONE unit space, new channels)', () => {
     expect(ltGpuProblems29([{ ...rail, thickness: 2 / 1080 }]).join('\n')).toMatch(/thinnest section/u);
     expect(ltGpuProblems29([{ ...rail, depth: 2 / 1080 }]).join('\n')).toMatch(/thinnest section/u);
     expect(ltGpuProblems29([{ ...rail, profile: 'sheared-cross-section: height 0.09' }]).join('\n')).toMatch(
-      /kernel's words/u,
+      /kernel’s words/u,
     );
     // The contract's thinnest section is exactly the kernel's own minimum, so it builds.
     const thinnest: TemplateVolume29 = {
@@ -250,12 +250,21 @@ describe('the Max GPU contract (ONE unit space, new channels)', () => {
       position: [-5.5, -0.75, 0.2],
       view: { kind: 'perspective', focal: 0.1, vanish: [0, 0] },
     };
-    expect(ltGpuProblems29([eye]).join('\n')).toMatch(/perspective's eye/u);
+    expect(ltGpuProblems29([eye]).join('\n')).toMatch(/perspective’s eye/u);
   });
 
-  it('keeps a point field off the kernel until it can draw one (Pro twin)', () => {
-    const options = { reference: { width: 1100, height: 208 }, accent: '#c9a227', seed: 29 };
-    expect(maxVolumeSpec29('sample', SAMPLE, options)).toBeNull();
+  it('hands a point field to the kernel as its points node (bead, box, diameter, most beads)', () => {
+    // A frame tall enough for the sample's box (the box must lie inside the frame).
+    const options = { reference: { width: 1100, height: 220 }, accent: '#c9a227', seed: 29 };
+    const node = maxVolumeSpec29('sparks', [sample(1)], options)?.nodes[0];
+    if (node?.kind !== 'points') throw new Error('Expected a points node');
+    expect(node.bead).toBe('rounded-rail');
+    expect(node.section).toBeCloseTo(sample(1).depth * 100, 9);
+    expect(node.count).toBe(sample(1).segmentsMax);
+    expect(node.box).toEqual([
+      [0, 30, -20],
+      [1100, -30, 20],
+    ]);
   });
 
   it('checks gpuFor in conformance: pure, in contract, and gpu its sample-band snapshot', () => {

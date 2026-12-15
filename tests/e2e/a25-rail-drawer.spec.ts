@@ -1,12 +1,13 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, letTimePass, operatorPage, operatorReady, slidesOf } from './helpers';
 import {
-  expectProToolInventory,
   EXPECTED_LIVE_TOOLS,
   selectLiveTool,
   launchRailComponents,
   mountLegacyLiveTools,
+  type ExpectedLiveTool,
   type RailComponentGlobals,
 } from './live-tools';
 import { helpOn } from './help';
@@ -14,21 +15,82 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 
+/*
+ * alpha.29: Pro opens in the Console arrangement (68105b6ba), whose tools are chips in the top bar, one horizontal
+ * toolbar (ToolRail.tsx PlacedToolRail, placement 'topbar'; 2d2aa5976, eb8aa9072, 4dd45994e; BUILD-SPEC.md §2 A,
+ * "tools: top bar"), each tool's panel in the open tool's place under LIVE. Where the top bar is narrow it folds QR
+ * code, MIDI and OSC into More (`tool-more`, its menu `tool-more-menu`; tool-rail-layout.ts; BUILD-SPEC.md §2: "At 1024
+ * px, QR, MIDI and OSC fold into More"). The shared live-tools.ts still reads alpha.28's rail (expectProToolInventory:
+ * a vertical toolbar holding all ten; selectLiveTool: the trigger visible at once), so these local equals stand in for
+ * it here. Whether the top bar folds between 1024 and 1440 (1280, 1410) is the owner's open question: only CI's window
+ * pins the fold.
+ */
+
+/** The three the top bar folds into More at CI's window (BUILD-SPEC.md §2). */
+const FOLDED_AT_CI = ['tool-rail-qr-code', 'tool-rail-midi', 'tool-rail-osc'];
+
+/** The place a node lies in the arranged grid. */
+const placeOf = (node: Locator) =>
+  node.evaluate((el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null);
+
+/**
+ * Pro's ten tools in the top bar's toolbar, in order, those it folds after them in More's menu (`folded`, where pinned),
+ * and one Tab stop in the toolbar.
+ */
+async function expectTopBarTools(win: Page, folded: readonly string[] | null): Promise<void> {
+  const bar = win.getByRole('toolbar', { name: 'Tools', exact: true });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute('aria-orientation', 'horizontal');
+  expect(await placeOf(bar), 'the tools in the top bar').toBe('top');
+  const ids = (scope: Locator) =>
+    scope
+      .locator('[data-testid^="tool-rail-"]')
+      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
+  const read = async () => {
+    const inBar = await ids(bar);
+    const inMore = await ids(win.getByTestId('tool-more-menu'));
+    return { all: [...inBar, ...inMore], ...(folded === null ? {} : { inMore }) };
+  };
+  await expect.poll(read).toEqual({
+    all: EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`),
+    ...(folded === null ? {} : { inMore: folded }),
+  });
+  await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
+}
+
+/** Press a tool's trigger as the operator does: its chip, or More and then its item where the top bar folds it. */
+async function pressTool(win: Page, id: ExpectedLiveTool): Promise<void> {
+  const trigger = win.getByTestId(`tool-rail-${id}`);
+  if (!(await trigger.isVisible())) await win.getByTestId('tool-more').click();
+  await trigger.click();
+}
+
+/** selectLiveTool, its trigger reached through More where the top bar folds it; More's menu closed again after. */
+async function chooseTool(win: Page, id: ExpectedLiveTool): Promise<Page> {
+  const trigger = win.getByTestId(`tool-rail-${id}`);
+  const more = win.getByTestId('tool-more');
+  if (!(await trigger.isVisible())) await more.click();
+  const page = await selectLiveTool(win, id);
+  if ((await more.count()) === 1 && (await more.getAttribute('aria-expanded')) === 'true') await more.click();
+  await expect(win.getByTestId('tool-more-menu')).toBeHidden();
+  return page;
+}
+
 // Current-product red: these assertions target the production operator window, never an injected fixture UI.
 // Ten since Picture in Picture became the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture from right side. only keep on top.").
-test('Pro has ten real tools beside LIVE with one dock body or a separate native window after every switch', async () => {
+test('Pro has ten real tools in the top bar with one dock body or a separate native window after every switch', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
-    await expectProToolInventory(win);
+    await expectTopBarTools(win, FOLDED_AT_CI);
     await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
     for (const tool of EXPECTED_LIVE_TOOLS) {
-      await selectLiveTool(win, tool.id);
+      await chooseTool(win, tool.id);
       await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
     }
-    await win.getByTestId('tool-rail-osc').click();
+    await pressTool(win, 'osc');
     await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
   } finally {
     await app.close();
@@ -36,7 +98,7 @@ test('Pro has ten real tools beside LIVE with one dock body or a separate native
 });
 
 for (const motion of ['calm', 'lively'] as const)
-  test(`${motion}: header fold then immediate different rail tool removes only the root-owned exit`, async () => {
+  test(`${motion}: header fold then immediate different top-bar tool removes only the root-owned exit`, async () => {
     // Folds animate only with a graphics chip (motion.ts), and CI's Windows runner reports none, so the chip is chosen
     // here as motionlooks.spec.ts and motionpanels.spec.ts choose it; the data-chip check below proves it took.
     const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
@@ -44,7 +106,8 @@ for (const motion of ['calm', 'lively'] as const)
       const win = await operatorPage(app);
       await operatorReady(win);
       await sizeOperatorWindow(app, win, { width: 1410, height: 900 });
-      await expectProToolInventory(win);
+      // 1410 lies where the fold is the owner's open question: the ten in order, the toolbar's and More's together.
+      await expectTopBarTools(win, null);
       expect(
         await win.evaluate(
           (value) => (globalThis as PageGlobals).drashti.appearance.setMotion(value),
@@ -54,6 +117,10 @@ for (const motion of ['calm', 'lively'] as const)
       await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
       await expect(win.locator('html')).toHaveAttribute('data-opened', '');
       await selectLiveTool(win, 'video-inputs');
+      // QR code's trigger in sight as the operator reaches it: its chip, or More's item where the top bar folds it.
+      const qr = win.getByTestId('tool-rail-qr-code');
+      if (!(await qr.isVisible())) await win.getByTestId('tool-more').click();
+      await expect(qr).toBeVisible();
       await letTimePass(win, 900, 'the unchanged fold guard requires the show to be quiet');
 
       // Both activations use real mounted production controls in one browser task, before an exit can time out.
@@ -99,7 +166,7 @@ for (const motion of ['calm', 'lively'] as const)
       expect(race.aliveBeforeNavigation).toBe(true);
       expect(race.ownedRemaining).toBe(0);
       expect(race.unrelatedPreserved).toEqual([true, true, true]);
-      await selectLiveTool(win, 'qr-code');
+      await chooseTool(win, 'qr-code');
       for (const id of ['show-next', 'show-back']) {
         const control = win.getByTestId(id);
         await expect(control).toBeInViewport({ ratio: 1 });
@@ -339,10 +406,13 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await expect(win.getByTestId('live-text')).toContainText(`${KIRTAN} · slide 1 of 5`);
     const state = () =>
       win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
+    // LIVE's block is the arranged LIVE in the grid's live slot (`arrangement-live`, where LiveColumn's `live-still`
+    // stood in Pro until d10581c36; BUILD-SPEC.md §2 A).
+    expect(await placeOf(win.getByTestId('arrangement-live'))).toBe('live');
     const controls = () =>
       win.evaluate(() =>
         Object.fromEntries(
-          ['live-still', 'show-next', 'show-back'].map((id) => {
+          ['arrangement-live', 'show-next', 'show-back'].map((id) => {
             const node = document.querySelector(`[data-testid="${id}"]`);
             if (!node) throw new Error('Every actual fixed LIVE control is required');
             const { x, y, width, height } = node.getBoundingClientRect();
@@ -357,9 +427,12 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await win.keyboard.press('ArrowDown');
     await expect(win.getByTestId('tool-rail-stage')).toBeFocused();
     await expect(win.locator('[data-tool-body]')).toHaveCount(0);
+    // The toolbar's last item at CI's window is More, which holds QR code, MIDI and OSC (BUILD-SPEC.md §2; ToolRail.tsx
+    // walks the chips, then More); from it the walk goes round to Audio. Down on More opens its menu, as a menu button
+    // does (388b23aa8), so the walk goes on along the top bar with Right (tool-rail-layout.ts toolRailKey).
     await win.keyboard.press('End');
-    await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
-    await win.keyboard.press('ArrowDown');
+    await expect(win.getByTestId('tool-more')).toBeFocused();
+    await win.keyboard.press('ArrowRight');
     await expect(audio).toBeFocused();
     expect(await state()).toEqual(before);
     await win.keyboard.press('Enter');
@@ -401,7 +474,7 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     const running = await state();
     const liveWithTimer = await controls();
     for (const id of ['qr-code', 'midi', 'osc'] as const) {
-      await selectLiveTool(win, id);
+      await chooseTool(win, id);
       await expect(win.getByTestId('timer-row')).toHaveCount(0);
       await expect(status).toHaveAttribute('data-tool-status', 'running');
       expect(await inItsButton()).toEqual(statusBox);
@@ -440,6 +513,10 @@ const WINDOWS_BARS = `
  * theirs as Windows does (11 px, as a25-ui1-depth-targets draws them). Each keeps a bar's room whether it overflows or
  * not (LiveColumn.tsx, ToolDock.tsx), so every tool opened leaves the tools' box and each button as they were, at
  * CI's window, and at least one panel overflows.
+ *
+ * alpha.29: the tools' box is the top bar's toolbar, apart from the box the open panel scrolls in (that box,
+ * `tool-drawer-scroll`, in the open tool's place under LIVE: BUILD-SPEC.md §2 A; eb8aa9072), so the same reads are taken
+ * of the toolbar and its buttons, as a taller panel draws its bar in its own box.
  */
 test('a taller panel never moves the tools: with a scrollbar that takes room, their box and buttons stay as they were at CI’s window', async () => {
   const { app } = await launchApp();
@@ -449,13 +526,16 @@ test('a taller panel never moves the tools: with a scrollbar that takes room, th
     await win.addStyleTag({ content: WINDOWS_BARS });
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await setUpPlaceholderShow(win);
+    const tools = win.getByRole('toolbar', { name: 'Tools', exact: true });
+    expect(await placeOf(tools), 'the tools in the top bar').toBe('top');
     const read = () =>
-      win.getByTestId('tool-drawer-scroll').evaluate((scroll) => {
-        const box = scroll.querySelector<HTMLElement>(':scope > div');
-        const buttons = [...scroll.querySelectorAll<HTMLElement>('[data-testid^="tool-rail-"]')];
-        if (!box || buttons.length === 0) throw new Error('The tools are in their box');
+      tools.evaluate((bar) => {
+        const scroll = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+        const buttons = [...bar.querySelectorAll<HTMLElement>('[data-testid^="tool-rail-"]')];
+        if (!scroll || scroll.contains(bar) || buttons.length === 0)
+          throw new Error('The tools are in their box');
         return {
-          box: box.clientWidth,
+          box: bar.clientWidth,
           buttons: buttons.map(
             (b) => `${b.dataset['testid'] ?? ''} ${String(b.getBoundingClientRect().width)}`,
           ),
@@ -467,7 +547,7 @@ test('a taller panel never moves the tools: with a scrollbar that takes room, th
     const first = await read();
     opened.push(first.overflows);
     for (const id of ['qr-code', 'midi', 'osc'] as const) {
-      await selectLiveTool(win, id);
+      await chooseTool(win, id);
       const now = await read();
       opened.push(now.overflows);
       expect({ box: now.box, buttons: now.buttons }, `${id} open, as with Timers open`).toEqual({

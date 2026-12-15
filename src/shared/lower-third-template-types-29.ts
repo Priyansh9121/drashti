@@ -168,7 +168,8 @@ export interface TemplateMotion29 {
  *   item builds its volumes per band with `LtMotion29.gpuFor(box)`.
  * - The origin is the frame's centre. +x is right, +y up, +z toward the viewer.
  * - `position` is the volume's anchor. Its path, point states, trail offsets and emitter spread are relative to it;
- *   its turns, scales and skews act about it.
+ *   its turns, scales and skews act about it. An item's anchor z is its resting depth (the keys' z adds to it); the
+ *   80 templates' anchor z is not drawn (their reviewed layer never drew it, and keeps that look).
  * - Places along a path (sweep, twist, fold) are fractions of the path's arc length from path[0]. Gap and light
  *   places are in the volume's contour (`contour`; by default the path itself, 0..1).
  * - Limits the kernel can draw (gpu.ts): a section, thickness or bead at least LT_GPU_SECTION_MIN_29 (0.005 units,
@@ -187,8 +188,8 @@ export interface TemplateMotion29 {
  */
 export interface VolumeKeyframe29 {
   readonly p: number;
-  /** Units toward the viewer, added to the anchor's z. */
-  readonly z: number;
+  /** Units toward the viewer, added to the anchor's z. Unkeyed: 0 (at the anchor). */
+  readonly z?: number;
   /** Degrees about the anchor (the kernel clamps a turn to +/-180). */
   readonly rotateY?: number;
   readonly rotateX?: number;
@@ -197,7 +198,8 @@ export interface VolumeKeyframe29 {
   readonly scaleX?: number;
   readonly scaleY?: number;
   readonly scaleZ?: number;
-  readonly opacity: number;
+  /** 0..1. Unkeyed: 1. */
+  readonly opacity?: number;
 
   /** Swept profile: the drawn part of the path, [0, sweep] of its arc length from path[0], capped at its head. 0..1. */
   readonly sweep?: number;
@@ -237,7 +239,7 @@ export interface VolumeKeyframe29 {
   readonly points?: number;
   /**
    * Takeover keys only: 0 = the previous volume's anchor, path and point states, 1 = this volume's own; the kernel
-   * blends them (anchors and points always; a path when both have as many points). The previous volume is the
+   * blends them (anchors and points always; a swept profile's path when both have as many points). The previous volume is the
    * outgoing item's volume with the same id, else previous[i mod n], moved into this band's space. Absent on every
    * key: the template behaviour, the anchor alone travels on ltEase29(p).
    */

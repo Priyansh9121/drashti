@@ -33,6 +33,7 @@ import {
   n2,
 } from './lifecycle-lnc-kit';
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const SWAP_ROLL_SHA256 = '20ffed19dca357109cfbdce1754394b2fa23939dbb0996919c55151e6d1b5d6e';
 export const SWAP_ROLL_OUT_MS = 420;
@@ -285,7 +286,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   return { native: { panel: { op: 1 }, name: { op: 1 }, role: { op: 1 } }, nodes: nodes.list() };
 }
 
-export const SWAP_ROLL_MOTION: LtMotion29 = {
+export const SWAP_ROLL_MOTION: LtMotion29 = ltOutFromLoop29({
   id: 'swap-roll',
   kind: 'lifecycle',
   sha256: SWAP_ROLL_SHA256,
@@ -296,6 +297,6 @@ export const SWAP_ROLL_MOTION: LtMotion29 = {
   loopMs: SWAP_ROLL_LOOP_MS,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(SWAP_ROLL_MOTION);

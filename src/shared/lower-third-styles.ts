@@ -1,3 +1,4 @@
+import { blendFloor29, flooredHexAlpha29, layersFloor29, lookFill29 } from './lower-third-band-floor-29';
 import { TEMPLATE_REGISTRATIONS_29, type TemplateStyleId29 } from './lower-third-template-registration-29';
 import {
   accentOf,
@@ -89,6 +90,26 @@ export interface StyleDrawing {
   fullWidth: boolean;
 }
 
+/** Glass: its band's colour this solid at 100%, under a light from above this strong at its top (and 0.06 below). */
+const GLASS_BAND = 0.6;
+const GLASS_LIGHT = 0.24;
+
+/**
+ * How solid glass's band is drawn: 0.6 × the slider, never under the floor (lower-third-band-floor-29.ts) for its words
+ * under that light. Glass's light leaves light words under 4.5:1 over a white picture even at 100%: there the floor is
+ * the slider at 100%, glass at its most solid, exactly as it always drew at 100%.
+ */
+function glassFill(look: LowerThirdLook): string {
+  const floor = layersFloor29(
+    [look.text],
+    [
+      { colour: look.band, alpha: GLASS_BAND },
+      { colour: '#ffffff', alpha: GLASS_LIGHT, fixed: true },
+    ],
+  );
+  return flooredHexAlpha29(look.band, look.bandOpacity * GLASS_BAND, floor * GLASS_BAND);
+}
+
 /** The shape of a box's corners: just rounded. */
 const corner = (size: number) => size * 0.12;
 
@@ -102,11 +123,15 @@ function hugging(align: LowerThirdLook['align']): Css {
   };
 }
 
-/** How a lower third's style draws, its first line `size` pixels high. One made before the studio is a box. */
+/**
+ * How a lower third's style draws, its first line `size` pixels high. One made before the studio is a box. Every fill
+ * behind the words is as solid as "How solid the band is" says, never under the floor at which they read over any
+ * picture (lower-third-band-floor-29.ts); at 100% each is exactly as before.
+ */
 export function styleDrawing(look: LowerThirdLook, size: number): StyleDrawing {
   const style = look.style ?? 'box';
   const accent = look.accent ?? DEFAULT_ACCENT;
-  const fill = hexAlpha(look.band, look.bandOpacity);
+  const fill = lookFill29(look.band, look.bandOpacity, look.text);
   const pad = `${String(size * 0.3)}px ${String(size * 0.6)}px`;
   const base: StyleDrawing = {
     style,
@@ -154,7 +179,7 @@ export function styleDrawing(look: LowerThirdLook, size: number): StyleDrawing {
       return {
         ...base,
         shape: {
-          background: `linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06)), ${hexAlpha(look.band, look.bandOpacity * 0.6)}`,
+          background: `linear-gradient(180deg, rgba(255, 255, 255, ${String(GLASS_LIGHT)}), rgba(255, 255, 255, 0.06)), ${glassFill(look)}`,
           border: '1px solid rgba(255, 255, 255, 0.4)',
           borderRadius: size * 0.28,
         },
@@ -168,7 +193,7 @@ export function styleDrawing(look: LowerThirdLook, size: number): StyleDrawing {
         shape: {},
         line: (i) => ({
           ...hugging(look.align),
-          background: i === 0 ? fill : hexAlpha(accent, look.bandOpacity),
+          background: i === 0 ? fill : lookFill29(accent, look.bandOpacity, look.text),
           padding: `${String(size * 0.16)}px ${String(size * 0.6)}px`,
           borderRadius: corner(size) * 0.6,
         }),
@@ -276,9 +301,11 @@ const FIRST_SEVEN = {
     periodMs: 6000,
     feel: 'calm',
     fill: true,
+    // The band itself, its colour and the second colour sweeping: as solid as the slider says, never under the floor.
     pieces: (look) => {
-      const a = hexAlpha(look.band, look.bandOpacity);
-      const b = hexAlpha(accentOf(look), look.bandOpacity);
+      const floor = blendFloor29(look.text, look.band, accentOf(look));
+      const a = flooredHexAlpha29(look.band, look.bandOpacity, floor);
+      const b = flooredHexAlpha29(accentOf(look), look.bandOpacity, floor);
       return [
         {
           ...at,

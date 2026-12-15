@@ -86,20 +86,20 @@ function clockClip(p: number): string {
 }
 
 /**
- * A plain (neither WebGL nor reworked) alpha.29 transition's word clock: its words settle by 60 % of its length, as
- * reviewed, and a Slow pace or a longer length never makes them readable later than 600 ms, as the WebGL and reworked
- * kinds' clocks already are. A text-led kind whose reviewed Steady length settles later than that (Letters rise,
- * Typewriter, Verse by verse) keeps its Steady time when slower. At or under its Steady length a kind draws as before.
+ * A plain (neither WebGL nor reworked) alpha.29 transition's word clock: its words settle by 60 % of its length, and
+ * never later than 600 ms (the owner's "words readable by 600 ms"), at every pace and any length, as the WebGL and
+ * reworked kinds' clocks are. Without a length it runs at the kind's reviewed (Steady) one, as the WebGL clock does.
+ * Only a length over 1000 ms stretches it: at Steady, Letters rise, Typewriter and Verse by verse (lead's ruling,
+ * 16 Dec; they settled at 660–720 ms), and any kind at Slow.
  */
 export function phase2PlainWordClock(kind: string, progress: number, durationMs?: number): number {
   const p = clamp(progress);
   const reviewed = PHASE2_TRANSITIONS.find((item) => item.kind === kind)?.durationMs;
-  if (reviewed === undefined || durationMs === undefined || !Number.isFinite(durationMs))
-    return clamp(p / 0.6);
-  const deadline = Math.max(PHASE2_WORDS_READABLE_MS, 0.6 * reviewed);
-  if (0.6 * durationMs <= deadline) return clamp(p / 0.6);
-  // Rounded as the WebGL clock is: the stretched clock must reach 1 at its deadline, not one ULP short.
-  return clamp(Number(((p * durationMs) / deadline).toFixed(12)));
+  if (reviewed === undefined) return clamp(p / 0.6);
+  const length = durationMs !== undefined && Number.isFinite(durationMs) ? durationMs : reviewed;
+  if (0.6 * length <= PHASE2_WORDS_READABLE_MS) return clamp(p / 0.6);
+  // Rounded as the WebGL clock is: the stretched clock must reach 1 at 600 ms, not one ULP short.
+  return clamp(Number(((p * length) / PHASE2_WORDS_READABLE_MS).toFixed(12)));
 }
 
 /** Seekable output only: picture/background boxes retain their complementary dissolve. */

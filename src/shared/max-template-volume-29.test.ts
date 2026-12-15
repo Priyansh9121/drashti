@@ -101,7 +101,7 @@ describe('Max TemplateVolume phases: a seek of the authored keyframes', () => {
     if (!a || !b || a.opacity === b.opacity) throw new Error('Expected a moving first segment');
     const mid = (a.p + b.p) / 2;
     expect(sampleVolumeKeys29(keys, mid).opacity).toBeCloseTo(
-      a.opacity + (b.opacity - a.opacity) * ltEase29(0.5),
+      (a.opacity ?? 1) + ((b.opacity ?? 1) - (a.opacity ?? 1)) * ltEase29(0.5),
       12,
     );
   });

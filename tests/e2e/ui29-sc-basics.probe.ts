@@ -220,6 +220,11 @@ function measure(): ProbeResult {
     ['card', '[data-testid="slide-thumb"]'],
     ['transport', '[data-testid="show-back"], [data-testid="show-next"], [data-testid="show-oops"]'],
     ['frame', '[data-testid="live-preview"], [data-testid="arrangement-next-preview"]'],
+    // The empty playlists note, its centred box and its two buttons (the lead's ruling 1 on point 10): where they rest.
+    [
+      'empty',
+      '[aria-label="No playlists yet"], [aria-label="No playlists yet"] > div, [aria-label="No playlists yet"] button',
+    ],
   ];
   for (const [family, selector] of families)
     for (const e of document.querySelectorAll(selector)) {

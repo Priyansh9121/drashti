@@ -24,13 +24,15 @@ import { makeTestVideo } from './test-media';
  * DRASHTI_TEST_GPU_COMPOSITING=disabled_software, and the output's
  * renderer is held at 4x CPU throttling by CDP for the traced window). Five states: (a) a still slide, (b) a lower
  * third on air with its loop running, (c) a slide transition, (d) a background video playing, (e) nothing up: the
- * chosen wallpaper (two pictures going round) between its fades. For each, two windows: unthrottled and untraced, the
+ * chosen wallpaper (two pictures going round) between its fades, and (f) b's lower third under Black-out. For each,
+ * two windows: unthrottled and untraced, the
  * CPU of the output's renderer, the GPU process and the main process (Electron's own counters; DevTools' throttling
  * spins the throttled thread, so CPU is never read under it); then at 4x, a Chromium trace: the output renderer's main
  * thread split by kind (script, style and layout, paint, GC), its frame callbacks, its main-thread frames and the
  * frames its compositor drew. Then, for two seconds, who asks for frames (each requestAnimationFrame's caller).
  * Figures only: it asserts nothing about them. Placeholder words, generated pictures and a generated video only.
- * DRASHTI_POUT_OUT: the folder for the figures; DRASHTI_POUT_LABEL: the build.
+ * DRASHTI_POUT_OUT: the folder for the figures; DRASHTI_POUT_LABEL: the build; DRASHTI_POUT_LT: b's and f's lower-third
+ * motion (plate-breath when left out; particles-gl moves the most overlay nodes).
  */
 
 const WINDOW_MS = 6000;
@@ -48,6 +50,8 @@ const wanted = (state: string) => ONLY.length === 0 || ONLY.some((x) => state.st
 const SETTLE_MS = 2500;
 const FADE_MS = 4000;
 const THROTTLE = 4;
+/** DRASHTI_POUT_LT: the lower third's motion in states b and f. */
+const LT_MOTION = process.env['DRASHTI_POUT_LT'] ?? 'plate-breath';
 
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
@@ -513,14 +517,14 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     await letTimePass(win, SETTLE_MS, 'the slide settles (its entrance and the late frame reports) first');
     await measure('a-idle-slide');
 
-    if (wanted('b')) {
+    if (wanted('b') || wanted('f')) {
       // (b) A lower third on air with its loop running (plate-breath: a 12 s on-air loop), over the still slide.
       const lowerThird = {
         ...lowerThirdInputSchema.parse({
           lines: ['Placeholder name', 'Placeholder role'],
           look: DEFAULT_LOWER_THIRD_LOOK,
           where: 'hall',
-          animation: 'plate-breath',
+          animation: LT_MOTION,
         }),
         id: 'pout-lt',
       };
@@ -528,6 +532,15 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
       await expect(screen.getByTestId('lower-third-layer')).toHaveCount(1);
       await letTimePass(win, SETTLE_MS, 'the lower third comes in and lands before its loop is measured');
       await measure('b-lower-third-loop');
+      if (wanted('f')) {
+        // (f) The same lower third, still on air, under Black-out: nobody sees it.
+        expect((await dispatch(win, { type: 'setBlackout', on: true })).ok).toBe(true);
+        await expect(screen.getByTestId('blackout')).toHaveCount(1);
+        await letTimePass(win, SETTLE_MS, 'Black-out is up before it is measured');
+        await measure('f-lower-third-under-blackout');
+        expect((await dispatch(win, { type: 'setBlackout', on: false })).ok).toBe(true);
+        await expect(screen.getByTestId('blackout')).toHaveCount(0);
+      }
       expect((await dispatch(win, { type: 'hideLowerThird' })).ok).toBe(true);
       await expect(screen.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 10_000 });
       await letTimePass(win, SETTLE_MS, 'the lower third has gone');

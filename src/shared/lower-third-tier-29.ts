@@ -3,6 +3,7 @@ import { CHOREOGRAPHIES } from './lower-third-choreographies';
 import { LOWER_THIRD_ANIMATIONS } from './lower-third-animations';
 import { DESIGN_MOTIONS } from './lower-third-design-motions';
 import { LOWER_THIRD_MOTIONS, LOWER_THIRD_STYLES } from './lower-third-styles';
+import { isTemplateStyle29 } from './lower-third-template-registration-29';
 import { LOWER_THIRD_TIER_RULES_29, REVIEWED_LOWER_THIRD_TIERS_29 } from './lower-third-tier-data-29';
 
 /** Classification policy; it neither validates/rewrites saved input nor creates drawing resources. */
@@ -100,6 +101,9 @@ export function resolveLowerThirdTier(saved: unknown): LowerThirdTierResolution 
     const outgoingTier = ANIMATION_TIERS.get(outAnimation);
     const styleTier = STYLE_TIERS.get(style);
     if (!incomingTier || !outgoingTier || !styleTier || !MOTIONS.has(motion)) return LEGACY_DRAWING;
+    // An alpha.29 template draws its own authored scene, so its style is its tier: the animation, exit or background
+    // motion it is saved with never makes it richer. A Standard one has no loop or takeover to draw at Pro or Max.
+    if (isTemplateStyle29(style)) return POLICIES[styleTier];
     const tier = richer(
       richer(incomingTier, outgoingTier),
       richer(styleTier, motion === 'none' ? 'standard' : 'pro'),

@@ -285,11 +285,14 @@ export function createLtMotionVolumeHost29(
     volumes: readonly TemplateVolume29[];
     reference: MaxVolumeFrameOf29;
     accent: string;
+    /** The text and ground roles' colours (#rrggbb), for volumes and lights of those roles (else the Pro twin). */
+    text?: string;
+    ground?: string;
     movement: LowerThirdLiveOptions['movement'];
     reduced: boolean;
     seed?: number;
     triangleBudget?: number;
-    /** Takeover: the outgoing item's volumes, whose anchors these remap from. */
+    /** Takeover: the outgoing item's volumes, in this item's frame (ltGpuShift29), which these remap from. */
     previous?: readonly TemplateVolume29[];
     onPro?: () => void;
   },
@@ -301,6 +304,8 @@ export function createLtMotionVolumeHost29(
     lengths: { inMs: number; outMs: number; takeoverMs: number },
     size: Size,
   ): 'max' | 'pro';
+  /** Frames actually drawn (an unchanged frame is not drawn again). */
+  readonly drawn: number;
   dispose(): void;
 } | null {
   if (
@@ -314,6 +319,12 @@ export function createLtMotionVolumeHost29(
   const spec = maxVolumeSpec29(options.id, options.volumes, {
     reference: options.reference,
     accent: options.accent,
+    colours: {
+      ...(options.text === undefined ? {} : { text: options.text }),
+      ...(options.ground === undefined ? {} : { ground: options.ground }),
+    },
+    // An item's anchors rest at their own z (the templates' layer keeps its reviewed look without it).
+    anchorDepth: true,
     seed: options.seed ?? 29,
     triangleBudget: options.triangleBudget ?? 18000,
   });
@@ -322,18 +333,21 @@ export function createLtMotionVolumeHost29(
   const progress = (ms: number, length: number) => (length > 0 ? Math.min(1, Math.max(0, ms / length)) : 1);
   return {
     paint(phase, ms, lengths, size) {
+      const lengthMs = phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs;
       const at: MaxVolumeAt29 =
         phase === 'still'
           ? { phase: 'hold', p: 1, loopMs: ms }
           : {
               phase,
               ...(phase === 'takeover' && options.previous ? { previous: options.previous } : {}),
-              p: progress(
-                ms,
-                phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs,
-              ),
+              p: progress(ms, lengthMs),
+              ms: Math.min(Math.max(0, ms), Math.max(0, lengthMs)),
+              lengthMs,
             };
       return host.paint(maxVolumeFrame29(spec, options.volumes, at), size);
+    },
+    get drawn() {
+      return host.drawn;
     },
     dispose() {
       host.dispose();

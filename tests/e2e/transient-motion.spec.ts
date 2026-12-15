@@ -116,6 +116,90 @@ async function arrives(el: Locator, max: number): Promise<void> {
   expect(seen.delay).toBe('0s');
 }
 
+/** A blank face the operator window's motion owner starts (alpha.29), with the surface it is drawn in. */
+interface Face {
+  host: Element;
+  ms: number;
+  delay: number;
+  properties: string[];
+}
+type FaceWindow = typeof globalThis & { surfaceFaces: Face[] };
+
+/**
+ * alpha.29 (the owner's approved M1-07 menus and tooltips and M1-08 dialogs: N/reports/ui29/motion/APPROVED-29.json):
+ * in the operator window one owner paints a blank face behind a tooltip or a dialog, in transform and opacity only,
+ * and operator-motion.css takes that surface's own CSS entrance away, so its words and hit box never move (a menu's
+ * and a notice's visual children keep their alpha.28 entrance: arrives). Record each face as it starts.
+ */
+async function watchFaces(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const w = globalThis as FaceWindow;
+    w.surfaceFaces = [];
+    const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
+      ?.value as Element['animate'];
+    Element.prototype.animate = function (this: Element, frames, options) {
+      const paint = this.closest('[data-operator-motion-paint]');
+      if (paint?.parentElement) {
+        const timing = typeof options === 'number' ? { duration: options } : (options ?? {});
+        const keys = Array.isArray(frames)
+          ? frames.flatMap((frame) => Object.keys(frame))
+          : Object.keys(frames ?? {});
+        w.surfaceFaces.push({
+          host: paint.parentElement,
+          ms: Number(timing.duration ?? 0),
+          delay: timing.delay ?? 0,
+          properties: [...new Set(keys.filter((key) => !['offset', 'easing', 'composite'].includes(key)))],
+        });
+      }
+      return animate.call(this, frames, options);
+    };
+  });
+}
+
+/**
+ * A tooltip or dialog as alpha.29 brings it in: no CSS entrance on the surface itself (its words and hit box still),
+ * and the owner's face for it (drawn in it, or in its dim) started, in transform or opacity, done within `max` ms.
+ */
+async function paints(el: Locator, max: number): Promise<void> {
+  expect((await style(el)).name, 'the surface’s own words do not move').toBe('none');
+  const faces = () =>
+    el.evaluate((node) =>
+      (globalThis as FaceWindow).surfaceFaces
+        .filter((face) => face.host === node || face.host === node.parentElement)
+        .map(({ ms, delay, properties }) => ({ ms, delay, properties })),
+    );
+  await expect
+    .poll(async () => (await faces()).length, { message: 'the owner paints its face' })
+    .toBeGreaterThan(0);
+  for (const face of await faces()) {
+    expect(face.ms).toBeGreaterThan(0);
+    expect(face.ms + face.delay).toBeLessThanOrEqual(max);
+    expect(face.properties.every((property) => property === 'transform' || property === 'opacity')).toBe(
+      true,
+    );
+  }
+}
+
+/**
+ * A dialog that holds a protected picture or show control arrives still in alpha.29: no CSS entrance, and no face (M1-08's
+ * approved boundary, M1-HANDOFF.md: "A protected descendant vetoes whole-surface motion"; operatorTargetSafe).
+ */
+async function arrivesStill(el: Locator): Promise<void> {
+  expect((await style(el)).name, 'the surface’s own words do not move').toBe('none');
+  await el.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+  expect(
+    await el.evaluate(
+      (node) =>
+        (globalThis as FaceWindow).surfaceFaces.filter(
+          (face) => face.host === node || face.host === node.parentElement,
+        ).length,
+    ),
+    'no face on a surface M1-08 leaves still',
+  ).toBe(0);
+}
+
 function safeExit(record: Exit): void {
   expect(record.closed).toBe(true);
   expect(record.inert).toBe(true);
@@ -143,6 +227,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
     await watchExits(win);
+    await watchFaces(win);
     await openLibrary(win);
     const row = win.getByTestId('presentation-list').getByRole('button').first();
     const show = win.getByTestId('blackout-button');
@@ -153,7 +238,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await screens.hover();
     const tip = win.locator('[role="tooltip"].motionui-tooltip');
     await expect(tip).toBeVisible();
-    await arrives(tip, 120);
+    await paints(tip, 120);
     expect(await show.boundingBox()).toEqual(before);
     await win.keyboard.press('Escape');
     await expect(tip).toHaveCount(0);
@@ -170,7 +255,9 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await screens.click();
     const sheet = win.locator('[data-motion="sheet"]');
     await expect(sheet).toBeVisible();
-    await arrives(sheet, 180);
+    // The Screens sheet holds the screens' live pictures ([data-a11y-picture], ScreenCards.tsx): it arrives still.
+    await expect(sheet.locator('[data-a11y-picture]').first()).toBeAttached();
+    await arrivesStill(sheet);
     await win.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     expect(await show.boundingBox()).toEqual(before);
@@ -186,16 +273,9 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     expect(await show.boundingBox()).toEqual(before);
     await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(notice).toHaveCount(0);
-    await expect
-      .poll(async () => (await exits(win)).map((r) => r.surface))
-      .toEqual(expect.arrayContaining(['tooltip', 'pop', 'sheet', 'notice']));
-    // The Library sheet's own exit, closed before the notice's (a fold's fade at the sheet's pace), not only the Screens
-    // dialog's 'sheet': read once, so a fold that never left fails by its words, not by the poll's time.
-    expect(
-      (await exits(win)).filter((r) => r.surface === 'fold').map((r) => r.pace),
-      'the Library sheet leaves as a fold at the sheet’s pace',
-    ).toContain('sheet');
-    for (const record of await exits(win)) safeExit(record);
+    // Each left at once (alpha.29: the owner's close is a blank face, by pointer only, never a copy of the surface's
+    // words; motion.ts and fold.ts build no leaving copy in the operator window, M1-IMPLEMENTATION-left.md).
+    expect(await exits(win)).toEqual([]);
     await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
     expect(await show.boundingBox()).toEqual(before);
   } finally {
@@ -641,10 +721,11 @@ for (const simple of [false, true]) {
       expect(await chat.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
       await win.mouse.move(1, 1);
       await expect(tip).toHaveCount(0);
+      await watchFaces(win);
       await win.getByTestId('screens-summary').hover();
       await expect(tip).toBeVisible();
       await expect(tip).toHaveAttribute('data-motion', 'pop');
-      await arrives(tip, 120);
+      await paints(tip, 120);
     } finally {
       await app.close();
     }

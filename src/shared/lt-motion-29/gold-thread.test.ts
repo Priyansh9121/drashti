@@ -3,7 +3,7 @@ import { ltEase29, ltMotion29 } from './contract';
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
 import { goldThread29, goldThreadGeometry29, goldThreadGpu29, goldThreadState29 } from './gold-thread';
 import { beamGl29 } from './beam-gl';
-import { ltVolumeChannel29 } from './maxc-shared';
+import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
 
 const bold = sampleLtContext29();
 const box = sampleLtBox29();
@@ -121,29 +121,147 @@ describe('gold-thread (Extruded frame, Max) flat twin', () => {
     expect(goldThread29.gpu?.map((v) => v.geometry)).not.toEqual(beamGl29.gpu?.map((v) => v.geometry));
   });
 
-  it('gpu: eight joint-anchored rail arms and the back plane, JSON key times verbatim', () => {
+  it('gpu (D5-B): eight rail arms on one contour, the gap hairline and the back plane, JSON key times verbatim', () => {
     const volumes = goldThread29.gpu ?? [];
-    expect(volumes).toHaveLength(9);
-    const arm = volumes[0];
-    expect(arm?.sourceNode).toBe('p0');
-    const assembly = arm?.assembly ?? [];
-    expect(ltVolumeChannel29(assembly, 'scaleX', 0)).toBe(0);
-    expect(ltVolumeChannel29(assembly, 'scaleX', 460 / 700)).toBe(1);
-    expect(ltVolumeChannel29(assembly, 'scaleZ', 320 / 700)).toBe(1);
-    expect(arm?.exit.map((k) => [k.p, k.scaleZ])).toEqual([
-      [0.190476, 1],
-      [0.761905, 0],
-      [1, 0],
+    expect(volumes).toHaveLength(10);
+    const ARMS = ['tl-top', 'tr-top', 'tr-right', 'br-right', 'br-bottom', 'bl-bottom', 'bl-left', 'tl-left'];
+    expect(volumes.map((v) => [v.id, v.sourceNode, v.geometry, v.profile, v.material.colourRole])).toEqual([
+      ...ARMS.map((id) => [`gold-thread-p0-${id}`, 'p0', 'swept-profile', 'flat-ribbon', 'accent']),
+      ['gold-thread-p1', 'p1', 'swept-profile', 'rounded-rail', 'accent'],
+      ['gold-thread-p2', 'p2', 'chamfered-solid', 'flat-ribbon', 'accent'],
     ]);
-    const plane = volumes[8];
-    expect(plane?.sourceNode).toBe('p2');
-    expect(plane?.exit.map((k) => k.opacity)).toEqual([
-      1,
-      1,
-      1,
-      expect.closeTo(1 - ltEase29(160 / 260), 12),
-      0,
-    ]);
-    expect(goldThreadGpu29({ ...box, height: 416 }).length).toBe(9);
+    const [p1, p2] = [volumes[8], volumes[9]];
+    if (!p1 || !p2) return;
+    const keyed = (keys: readonly VolumeKeyframe29[], channel: keyof VolumeKeyframe29) =>
+      keys.flatMap((key) => (key[channel] === undefined ? [] : [[key.p, key[channel]]]));
+    const pairs = (expected: readonly (readonly [number, number])[]) =>
+      expected.map(([p, value]): unknown[] => [
+        expect.closeTo(p, 12) as unknown,
+        expect.closeTo(value, 12) as unknown,
+      ]);
+    // The rails' one contour, in contour px from the top-left corner: the gap is 0.71..0.91 of the band's width.
+    const open = perimeter - gap;
+    const lit = 0.08 * open;
+    const lightAt = (highlight: number) =>
+      (0.91 * box.width + lit / 2 + highlight * (open - lit)) / perimeter;
+    for (const arm of volumes.slice(0, 8)) {
+      // in: railBuildProgress draws each arm on from its joint (sweep), as the flat twin does; depthPx extrudes it.
+      expect(keyed(arm.assembly, 'sweep')).toEqual(
+        pairs([
+          [0, 0],
+          [460 / 700, 1],
+          [1, 1],
+        ]),
+      );
+      expect(keyed(arm.assembly, 'scaleZ')).toEqual(
+        pairs([
+          [0, 0],
+          [320 / 700, 1],
+          [1, 1],
+        ]),
+      );
+      expect(keyed(arm.assembly, 'lightOpacity')).toEqual(
+        pairs([
+          [0, 0],
+          [460 / 700, 0.08],
+          [1, 0.08],
+        ]),
+      );
+      // out: gapLength widens the gap from its centre (0.05 is the gap as it stands, 1 the whole contour), then
+      // depthPx flattens the rails.
+      expect(keyed(arm.exit, 'gapAt')).toEqual(pairs([[0, (0.81 * box.width) / perimeter]]));
+      expect(keyed(arm.exit, 'gapLength')).toEqual(
+        pairs([
+          [0, gap / perimeter],
+          [260 / 420, 1],
+          [1, 1],
+        ]),
+      );
+      expect(keyed(arm.exit, 'scaleZ')).toEqual(
+        pairs([
+          [80 / 420, 1],
+          [320 / 420, 0],
+          [1, 0],
+        ]),
+      );
+      // takeover: cornerContourMorph.
+      expect(keyed(arm.takeover.keyframes, 'morph')).toEqual(
+        pairs([
+          [0, 0],
+          [380 / 600, 1],
+          [1, 1],
+        ]),
+      );
+      // loop: railHighlight runs the reflected segment round the open contour and back.
+      expect(arm.liveLoop.periodMs).toBe(12000);
+      expect(keyed(arm.liveLoop.keyframes, 'lightAt')).toEqual(
+        pairs([
+          [0, lightAt(0)],
+          [0.5, lightAt(1)],
+          [1, lightAt(0)],
+        ]),
+      );
+      expect(keyed(arm.liveLoop.keyframes, 'lightOpacity')).toEqual(
+        pairs([
+          [0, 0.08],
+          [0.5, 0.18],
+          [1, 0.08],
+        ]),
+      );
+    }
+    // The hairline: gapProgress opens the gap (in) and reopens it at the new joint (takeover); out keeps it open.
+    expect(keyed(p1.assembly, 'gapLength')).toEqual(
+      pairs([
+        [0, 0],
+        [460 / 700, 1],
+        [1, 1],
+      ]),
+    );
+    expect(keyed(p1.exit, 'gapLength')).toEqual(pairs([[0, 1]]));
+    expect(keyed(p1.takeover.keyframes, 'gapLength')).toEqual(
+      pairs([
+        [0, 0],
+        [460 / 600, 1],
+        [1, 1],
+      ]),
+    );
+    expect(keyed(p1.takeover.keyframes, 'morph')).toEqual(
+      pairs([
+        [0, 0],
+        [380 / 600, 1],
+        [1, 1],
+      ]),
+    );
+    // The back plane: depthPx extrudes it with the rails; p2Opacity fades it out, keyed at its own times.
+    expect(keyed(p2.assembly, 'scaleZ')).toEqual(
+      pairs([
+        [0, 0],
+        [320 / 700, 1],
+        [1, 1],
+      ]),
+    );
+    expect(keyed(p2.exit, 'opacity')).toEqual(
+      pairs([
+        [0, 0.06],
+        [80 / 420, 0.06],
+        [160 / 420, 0.06],
+        [1, 0],
+      ]),
+    );
+    expect(keyed(p2.exit, 'scaleZ')).toEqual(
+      pairs([
+        [80 / 420, 1],
+        [160 / 420, 1 - ltEase29(80 / 240)],
+        [1, 0],
+      ]),
+    );
+    expect(keyed(p2.takeover.keyframes, 'morph')).toEqual(
+      pairs([
+        [0, 0],
+        [380 / 600, 1],
+        [1, 1],
+      ]),
+    );
+    expect(goldThreadGpu29({ ...box, height: 416 }).length).toBe(10);
   });
 });

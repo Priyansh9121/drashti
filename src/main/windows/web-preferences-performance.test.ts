@@ -41,8 +41,34 @@ describe('how Main tells each page to draw', () => {
     run.packaged = true;
     run.switches = { DRASHTI_SELFTEST: 'performance' };
     expect(performanceMode()).toBe('capable');
-    run.switches = { DRASHTI_SELFTEST: 'performance', DRASHTI_PERF_PROFILE: 'auto' };
+    run.switches = { DRASHTI_SELFTEST: 'performance', DRASHTI_PERF_MODE: 'auto' };
     expect(performanceMode()).toBe('auto');
+  });
+
+  it('the Performance check’s trace folder (DRASHTI_PERF_PROFILE) never sets how its pages draw (sc-secrev S1)', () => {
+    run.packaged = true;
+    for (const folder of ['auto', 'light', 'minimal', 'capable', 'traces']) {
+      run.switches = { DRASHTI_SELFTEST: 'performance', DRASHTI_PERF_PROFILE: folder };
+      expect(performanceMode(), folder).toBe('capable');
+      expect(secureWebPreferences().additionalArguments, folder).toEqual(['--drashti-performance=capable']);
+    }
+    // With both, the mode is DRASHTI_PERF_MODE's alone.
+    run.switches = {
+      DRASHTI_SELFTEST: 'performance',
+      DRASHTI_PERF_PROFILE: 'light',
+      DRASHTI_PERF_MODE: 'minimal',
+    };
+    expect(performanceMode()).toBe('minimal');
+  });
+
+  it('DRASHTI_PERF_MODE is honoured packaged only under the performance check (the DRASHTI_PERF_* rule); DRASHTI_TEST_PERFORMANCE never', async () => {
+    const { honouredPackaged } = await vi.importActual<{
+      honouredPackaged: (name: string, performance: boolean) => boolean;
+    }>('../switches');
+    expect(honouredPackaged('DRASHTI_PERF_MODE', true)).toBe(true);
+    expect(honouredPackaged('DRASHTI_PERF_MODE', false)).toBe(false);
+    expect(honouredPackaged('DRASHTI_TEST_PERFORMANCE', true)).toBe(false);
+    expect(honouredPackaged('DRASHTI_TEST_PERFORMANCE', false)).toBe(false);
   });
 
   it('keeps every page isolated and sandboxed', () => {

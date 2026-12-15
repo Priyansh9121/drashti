@@ -32,6 +32,7 @@ import {
   n2,
 } from './lifecycle-lnc-kit';
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const PLATE_BREATH_SHA256 = '18ac8ce5ccf545db6535cc892610d5e60b4811eae16cd44b1e832de8b63b07de';
 export const PLATE_BREATH_OUT_MS = 420;
@@ -210,7 +211,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   };
 }
 
-export const PLATE_BREATH_MOTION: LtMotion29 = {
+export const PLATE_BREATH_MOTION: LtMotion29 = ltOutFromLoop29({
   id: 'plate-breath',
   kind: 'lifecycle',
   sha256: PLATE_BREATH_SHA256,
@@ -221,6 +222,6 @@ export const PLATE_BREATH_MOTION: LtMotion29 = {
   loopMs: PLATE_BREATH_LOOP_MS,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(PLATE_BREATH_MOTION);
