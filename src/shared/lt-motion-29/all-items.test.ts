@@ -153,6 +153,7 @@ describe('lt-motion-29: the edge bands', () => {
     const sample = sampleLtBox29();
     const shape = (box: LtBox29) => box.lines.map((line) => line.words.length);
     expect(shape(edge('name only').box)).toEqual([2]);
+    expect(edge('no lines').box.lines).toEqual([]);
     expect(shape(edge('one short word').box)).toEqual([1]);
     expect(edge('one short word').box.lines[0]?.graphemes).toHaveLength(2);
     expect(shape(edge('one short word on each line').box)).toEqual([1, 1]);

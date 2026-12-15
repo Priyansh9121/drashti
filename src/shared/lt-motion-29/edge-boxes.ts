@@ -72,6 +72,11 @@ export function nameOnlyLtBox29(): LtBox29 {
   return { ...sample, height: ONE_LINE_H, lines: sample.lines.slice(0, 1) };
 }
 
+/** No lines at all: the sample band with nothing measured in it (no [data-lt-line] found). */
+export function noLinesLtBox29(): LtBox29 {
+  return { ...sampleLtBox29(), lines: [] };
+}
+
 /** One short word ('સભા', two clusters) in a band fitted to it; with role, one short role word under it too. */
 export function oneWordLtBox29(withRole = false): LtBox29 {
   const name = ltLineBox29('સભા', LEFT, NAME_Y, NAME_H, 38);
@@ -144,6 +149,7 @@ export interface LtEdgeCase29 {
 export function ltEdgeCases29(): readonly LtEdgeCase29[] {
   return [
     { name: 'name only', box: nameOnlyLtBox29() },
+    { name: 'no lines', box: noLinesLtBox29() },
     { name: 'one short word', box: oneWordLtBox29() },
     { name: 'one short word on each line', box: oneWordLtBox29(true) },
     { name: 'long ten-word Gujarati name', box: longGujaratiLtBox29() },
