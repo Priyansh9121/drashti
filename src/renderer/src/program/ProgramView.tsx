@@ -140,6 +140,8 @@ export function ProgramView({
       <LowerThirdView
         layer={state.layers.lowerThird}
         off={state.lowerThirdOff}
+        // The Take's one predecessor, as on the hall's screens (Scene.tsx).
+        takeover={state.lowerThirdTakeover ?? null}
         canvas={canvas}
         place="stream"
       />

@@ -1371,6 +1371,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     state.toId === to.id &&
     state.from.id !== to.id &&
     resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+    // A template draws its own authored scene: A goes at once and B plays its in (HANDOVER §10b), either way round.
+    !isTemplateStyle29(state.from.look.style) &&
+    !isTemplateStyle29(to.look.style) &&
     tier !== 'standard' &&
     !props.reduced &&
     showsOn(to.where, props.place) &&

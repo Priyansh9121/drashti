@@ -677,6 +677,8 @@ const SceneBody = memo(function SceneBody({
                 <LowerThirdView
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}
+                  // The Take's one predecessor (engine state, runtime only): a Pro or Max one takes over from it.
+                  takeover={state.lowerThirdTakeover ?? null}
                   canvas={canvas}
                   // The room's Movement, as the preview and every other layer here (owner ruling 15 Dec 2026).
                   movement={look.movement}
