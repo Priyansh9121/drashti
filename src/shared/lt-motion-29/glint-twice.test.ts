@@ -52,7 +52,9 @@ describe('glint-twice', () => {
       expect(node(f, 'p1')?.opacity).toBeCloseTo(ltSample29(IN_PLATE, ms), 3);
       expect(f.native?.panel?.op).toBeCloseTo(ltSample29(IN_PLATE, ms), 3);
       expect(f.native?.name?.op).toBeCloseTo(ltSample29(IN_NAME, ms), 3);
-      expect(node(f, 'p2')?.transform).toBe(`scale(${String(Math.round(ltSample29(IN_DASH, ms) * 1000) / 1000)},1)`);
+      expect(node(f, 'p2')?.transform).toBe(
+        `scale(${String(Math.round(ltSample29(IN_DASH, ms) * 1000) / 1000)},1)`,
+      );
       expect(f.native?.accent?.op).toBe(0);
       expect(f.native?.flare?.op).toBe(0);
     }
@@ -67,9 +69,7 @@ describe('glint-twice', () => {
       expect(node(f, 'p1')?.opacity).toBeCloseTo(ltSample29(OUT_PLATE, ms), 3);
       const s = ltSample29(OUT_RADIUS, ms);
       const d = node(f, 'p0')?.d;
-      expect(d).toBe(
-        s > 0 ? arcPath29({ ...e, rx: e.rx * s, ry: e.ry * s }, 180, 90, 1) : '',
-      );
+      expect(d).toBe(s > 0 ? arcPath29({ ...e, rx: e.rx * s, ry: e.ry * s }, 180, 90, 1) : '');
       const shown = 1 - ltSample29(OUT_ERASE, ms);
       expect(node(f, 'p2')?.transform).toBe(`scale(${String(Math.round(shown * 1000) / 1000)},1)`);
     }
@@ -82,7 +82,9 @@ describe('glint-twice', () => {
       expect(node(f, 'p0')?.d).toBe(arc(ltSample29(LOOP_ARC, ms)));
       expect(node(f, 'p0')?.opacity).toBeCloseTo(ltSample29(LOOP_OP, ms), 3);
     }
-    expect(JSON.stringify(motion.frame('still', 12000, ctx))).toBe(JSON.stringify(motion.frame('still', 0, ctx)));
+    expect(JSON.stringify(motion.frame('still', 12000, ctx))).toBe(
+      JSON.stringify(motion.frame('still', 0, ctx)),
+    );
   });
 
   it('takeover: the shared ellipse centre morphs from the outgoing band', () => {
@@ -100,7 +102,8 @@ describe('glint-twice', () => {
       expect(node(f, 'p0')?.d).toBe(arcPath29({ cx, cy, rx, ry }, 180, 90, 1));
     }
     // No outgoing geometry: morph from itself and draw the arc in with to.p0.arcProgress.
-    for (const ms of [0, 270, 440]) expect(node(motion.frame('takeover', ms, ctx), 'p0')?.d).toBe(arc(ltSample29(TO_ARC, ms)));
+    for (const ms of [0, 270, 440])
+      expect(node(motion.frame('takeover', ms, ctx), 'p0')?.d).toBe(arc(ltSample29(TO_ARC, ms)));
   });
 
   it('calm caps ornaments at 0.1 and runs the calm lengths; reduced is landed and cuts', () => {
