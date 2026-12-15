@@ -10,7 +10,9 @@
 }
 
 [data-arrangement-bottom='true'] > [data-bar-room='clear-all'] {
-  flex: 0 0 calc(var(--arrangement-first-column) - 12px);
+  /* Under the first column, but it gives way before the bar would scroll sideways (BASICS point 4: J's 384 px first
+     column left the bar 1038 px of content in 1024 at 1024 × 645). */
+  flex: 0 1 calc(var(--arrangement-first-column) - 12px);
   min-width: 0;
 }
 
