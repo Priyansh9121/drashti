@@ -78,6 +78,8 @@ const watch = (out: Page, ms: number): Promise<Frame[]> =>
     return frames;
   }, ms);
 
+/** No frame (a fallback where a list is empty). */
+const NONE: Frame = { t: 0, pictures: [], clips: 0 };
 const of = (frame: Frame, id: string) => frame.pictures.find((p) => p.id === id);
 const roles = (frame: Frame) => frame.pictures.map((p) => p.role).join(',');
 const alone = (frame: Frame, id: string) =>
@@ -119,7 +121,7 @@ const summary = (frames: Frame[], a: string, b: string, lightSeeks: number) => {
     phasesOfB: [...new Set(frames.map((f) => of(f, b)?.phase).filter(Boolean))].join(','),
     settledAfterMs:
       first >= 0 && settled >= 0 ? round((frames[settled]?.t ?? 0) - (frames[first]?.t ?? 0)) : null,
-    endWords: round(of(frames.at(-1) ?? { t: 0, pictures: [] }, b)?.words ?? 0),
+    endWords: round(of(frames.at(-1) ?? NONE, b)?.words ?? 0),
     maxGapMs: round(Math.max(0, ...frames.slice(1).map((f, i) => f.t - (frames[i]?.t ?? f.t)))),
     lightClips: Math.max(0, ...frames.map((f) => f.clips)),
     lightSeeks,
@@ -142,9 +144,7 @@ const expectSettled = (frames: Frame[], a: string, b: string, what: string) => {
   const landed = rest.findIndex((f) => f.pictures[0]?.phase === 'still');
   expect(landed, `${what}: B lands`).toBeGreaterThanOrEqual(0);
   for (const f of rest.slice(landed)) expect(f.pictures[0]?.phase, `${what}: B stays landed`).toBe('still');
-  expect(of(frames.at(-1) ?? { t: 0, pictures: [] }, b)?.words, `${what}: B's words whole`).toBeGreaterThan(
-    0.99,
-  );
+  expect(of(frames.at(-1) ?? NONE, b)?.words, `${what}: B's words whole`).toBeGreaterThan(0.99);
 };
 
 /** A Pro or Max handover: both on one clock, A's words going as B's come, then B alone. */
@@ -152,9 +152,7 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
   const both = frames.filter((f) => roles(f) === 'from,to');
   expect(both.length, `${what}: both drawn on one clock`).toBeGreaterThan(2);
   const first = frames.findIndex((f) => of(f, b) !== undefined);
-  expect(roles(frames[first] ?? { t: 0, pictures: [] }), `${what}: B's first frame is the handover's`).toBe(
-    'from,to',
-  );
+  expect(roles(frames[first] ?? NONE), `${what}: B's first frame is the handover's`).toBe('from,to');
   expect(
     frames.slice(first).filter((f) => f.pictures.some((p) => p.phase === 'in' || p.phase === 'out')).length,
     `${what}: neither plays an in or an out`,
@@ -166,7 +164,7 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
   }
   expect(new Set(both.map((f) => round(words(f, a)))).size, `${what}: A's words go`).toBeGreaterThan(2);
   expect(new Set(both.map((f) => round(words(f, b)))).size, `${what}: B's words come`).toBeGreaterThan(2);
-  expect(words(both[0] ?? { t: 0, pictures: [] }, a), `${what}: A whole at the start`).toBeGreaterThan(0.9);
+  expect(words(both[0] ?? NONE, a), `${what}: A whole at the start`).toBeGreaterThan(0.9);
   const span = (both.at(-1)?.t ?? 0) - (both[0]?.t ?? 0);
   expect(span, `${what}: about ${String(ms)} ms of handover`).toBeGreaterThan(ms * 0.6);
   expect(span, `${what}: about ${String(ms)} ms of handover`).toBeLessThan(ms + 250);
