@@ -1,11 +1,18 @@
 import { CORE_COMBINATIONS, CORE_DISPLAY_GROUP } from './combination-manifest';
 import { EDITOR, type Appearance } from './appearances';
 import type { DraftCombination } from './draft-combination-schema';
+import { dangerWords, nextWords } from './set-words';
 import { ZONES, type ZoneColours, type Zones } from './zones';
 
 const presented = new WeakMap<DraftCombination, Appearance>();
 
-/** Compatibility names use only the selected entry's supplied paints; curated role values are never fitted here. */
+/**
+ * Compatibility names use only the selected entry's supplied paints; curated role values are never fitted here. Two
+ * are words the set supplies only as fills (set-words.ts): danger's, LIVE's red, and NEXT's tag, NEXT's orange. Each
+ * is that colour taken toward black or white just far enough to read at 4.5:1 where it is drawn: danger's on the
+ * window's grounds (the left zone's, every dialog's and menu's), NEXT's tag on its row's wash. Danger's fill stays
+ * LIVE's red.
+ */
 export function combinationAppearance(entry: DraftCombination): Appearance {
   const cached = presented.get(entry);
   if (cached) return cached;
@@ -39,7 +46,7 @@ export function combinationAppearance(entry: DraftCombination): Appearance {
     live: zone('right', 'live-label'),
     'live-edge': zone('right', 'live-edge'),
     next: zone('right', 'next-text'),
-    'next-fg': zone('right', 'next-text'),
+    'next-fg': nextWords(entry.tokens),
     'next-wash': zone('left', 'surface'),
     warning: zone('desk', 'meter-hot'),
     'warning-bg': zone('left', 'surface'),
@@ -47,7 +54,7 @@ export function combinationAppearance(entry: DraftCombination): Appearance {
     success: zone('desk', 'meter'),
     'success-bg': zone('left', 'surface'),
     'success-fg': zone('left', 'text'),
-    danger: zone('right', 'live-label'),
+    danger: dangerWords(entry.tokens, entry.base, 'left'),
     'danger-strong': zone('right', 'live-label'),
     'danger-bg': zone('left', 'surface'),
     'danger-fg': zone('left', 'text'),
