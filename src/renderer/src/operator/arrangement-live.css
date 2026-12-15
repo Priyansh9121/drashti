@@ -126,8 +126,10 @@
   box-shadow: none;
 }
 .arrangement-live-actions > button[data-testid='show-next']:not(:disabled) {
-  background: var(--zone-right-text);
-  color: var(--zone-right-surface);
+  /* The appearance's own primary pair, as the depth look paints every zone's primary (look-depth.css, higher
+     specificity): the zone tokens' inverse here left black words on Black's #294b62 primary (2.3:1) there. */
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 .arrangement-live-actions > button kbd,
 .arrangement-live-actions [data-next-flame] {
