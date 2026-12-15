@@ -31,7 +31,8 @@ const maxItems = () =>
     .map((id) => ltMotion29(id))
     .filter((motion) => motion?.gpu !== undefined);
 
-const volumeNodes = (spec: MaxOrnamentSpec) => spec.nodes.flatMap((node) => (node.kind === 'volume' ? [node] : []));
+const volumeNodes = (spec: MaxOrnamentSpec) =>
+  spec.nodes.flatMap((node) => (node.kind === 'volume' ? [node] : []));
 
 describe('the warm-up’s one Max warm path', () => {
   it('has one Max scene, its Max template’s, and no reviewed Max item of its own', () => {
