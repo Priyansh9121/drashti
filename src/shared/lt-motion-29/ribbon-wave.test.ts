@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { ltMotion29, type LtMotionFrame29, type LtNodeFrame29 } from './contract';
+import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
+import {
+  RIBBON_WAVE_FOLDS_PER_SECTION,
+  RIBBON_WAVE_GPU_29,
+  RIBBON_WAVE_PANELS_PER_FOLD,
+  RIBBON_WAVE_SECTIONS,
+  ribbonWave29,
+  ribbonWaveOblique29,
+  ribbonWaveTracks29,
+} from './ribbon-wave';
+import { ribbonGl29 } from './ribbon-gl';
+
+const ctx = sampleLtContext29();
+const PANELS = RIBBON_WAVE_SECTIONS * RIBBON_WAVE_FOLDS_PER_SECTION * RIBBON_WAVE_PANELS_PER_FOLD;
+const node = (f: LtMotionFrame29, id: string): LtNodeFrame29 => {
+  const found = f.nodes?.find((n) => n.id === id);
+  if (!found) throw new Error(`no node ${id}`);
+  return found;
+};
+/** The upper edge's vertices, from p1's path. */
+const edge = (f: LtMotionFrame29) =>
+  (node(f, 'p1').d ?? '')
+    .split(/[ML]/u)
+    .filter(Boolean)
+    .map((s) => s.trim().split(' ').map(Number));
+const span = (f: LtMotionFrame29) => {
+  const xs = edge(f).map(([x]) => x ?? 0);
+  return Math.max(...xs) - Math.min(...xs);
+};
+const relief = (f: LtMotionFrame29) => {
+  const ys = edge(f).map(([, y]) => y ?? 0);
+  return Math.max(...ys) - Math.min(...ys);
+};
+
+describe('ribbon-wave (Corrugated sheet)', () => {
+  it('conforms to the contract, in Bold, Calm and a takeover from another band', () => {
+    expect(ltMotion29('ribbon-wave')).toBe(ribbonWave29);
+    expect(ribbonWave29.sha256).toBe('419ac38ce7c5e865daad291148d0e40e9f395c274d2e573dd3b3ceba6cc33f77');
+    expect(ltMotionProblems29(ribbonWave29)).toEqual([]);
+    expect(ltMotionProblems29(ribbonWave29, sampleLtContext29({ movement: 'calm' }))).toEqual([]);
+    const from = { ...sampleLtBox29(), width: 900, height: 160 };
+    expect(ltMotionProblems29(ribbonWave29, sampleLtContext29({ from }))).toEqual([]);
+    expect([ribbonWave29.inMs, ribbonWave29.outMs, ribbonWave29.takeoverMs, ribbonWave29.loopMs]).toEqual([
+      700, 420, 600, 12000,
+    ]);
+  });
+
+  it('is structurally distinct from ribbon-gl: a broad folded sheet, not a twisting strip', () => {
+    const kinds = (m: typeof ribbonWave29) => m.scene(ctx).map((n) => `${n.part}:${n.kind}`);
+    expect(kinds(ribbonWave29)).not.toEqual(kinds(ribbonGl29));
+    expect(ribbonWave29.scene(ctx).filter((n) => n.part === 'p0')).toHaveLength(PANELS);
+    expect(ribbonWave29.gpu?.map((v) => v.id)).toEqual(['ribbon-wave-p0', 'ribbon-wave-p1']);
+  });
+
+  it('samples every in track verbatim at start, keys and end', () => {
+    const at = (ms: number) => ribbonWaveTracks29('in', ms);
+    expect(at(0)).toMatchObject({ unfoldProgress: 0, foldDepthPx: 18, drawProgress: 0, name: 0, role: 0 });
+    expect(at(80)['drawProgress']).toBe(0);
+    expect(at(240)['name']).toBe(0);
+    expect(at(300)['role']).toBe(0);
+    expect(at(440)).toMatchObject({ unfoldProgress: 1, foldDepthPx: 0 });
+    expect(at(480)['drawProgress']).toBe(1);
+    expect(at(500)['name']).toBe(1);
+    expect(at(560)['role']).toBe(1);
+    expect(at(700)).toMatchObject({ unfoldProgress: 1, foldDepthPx: 0, drawProgress: 1, name: 1, role: 1 });
+    const mid = at(220);
+    expect(mid['foldDepthPx']).toBeGreaterThan(0);
+    expect(mid['foldDepthPx']).toBeLessThan(18);
+  });
+
+  it('in: a folded sheet flattens section by section while its upper edge draws on', () => {
+    const start = ribbonWave29.frame('in', 0, ctx);
+    // The deepest fold fills p1's authored height (0.05 of the band) and the folded sheet is narrower than flat.
+    expect(relief(start)).toBeCloseTo(0.05 * ctx.box.height, 2);
+    expect(span(start)).toBeLessThan(ctx.box.width);
+    expect(node(start, 'p1').dashOffset).toBe(1);
+    expect(ribbonWaveOblique29(ctx.box)).toBeCloseTo((0.05 * 208) / 18, 9);
+    // Mid-in: the first section is flatter than the last.
+    const mid = ribbonWave29.frame('in', 60, ctx);
+    const e = edge(mid);
+    const yRange = (from: number, to: number) => {
+      const ys = e.slice(from, to + 1).map(([, y]) => y ?? 0);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    const perSection = RIBBON_WAVE_FOLDS_PER_SECTION * RIBBON_WAVE_PANELS_PER_FOLD;
+    expect(yRange(0, perSection)).toBeLessThan(yRange(2 * perSection, 3 * perSection));
+    // Landed: flat, full width, edge drawn, role ground opaque.
+    const end = ribbonWave29.frame('in', 700, ctx);
+    expect(relief(end)).toBe(0);
+    expect(span(end)).toBeCloseTo(ctx.box.width, 2);
+    expect(node(end, 'p1')).toMatchObject({ dashArray: 'none', dashOffset: 0 });
+    expect(node(end, 'p2')).toMatchObject({ opacity: 1, x: 22, width: 1056 });
+    for (let j = 0; j < PANELS; j++) expect(node(end, `p0-${String(j)}`).opacity).toBe(1);
+    expect(end.native).toMatchObject({ name: { op: 1 }, role: { op: 1 }, lottie: 0 });
+    expect(ribbonWave29.frame('in', 600, ctx).native?.name?.op).toBe(1);
+  });
+
+  it('out: the folds fold flat into a narrow horizontal stack, which dissolves whole', () => {
+    expect(ribbonWaveTracks29('out', 0)).toMatchObject({ stackProgress: 0, opacity: 1, name: 1, role: 1 });
+    expect(ribbonWaveTracks29('out', 140)['name']).toBe(0);
+    expect(ribbonWaveTracks29('out', 160)['role']).toBe(0);
+    expect(ribbonWaveTracks29('out', 220)['opacity']).toBe(1);
+    expect(ribbonWaveTracks29('out', 260)['stackProgress']).toBe(1);
+    expect(ribbonWaveTracks29('out', 420)).toMatchObject({ stackProgress: 1, opacity: 0 });
+    expect(ribbonWave29.frame('out', 0, ctx).nodes).toEqual(ribbonWave29.frame('in', 700, ctx).nodes);
+    const stacked = ribbonWave29.frame('out', 260, ctx);
+    expect(span(stacked)).toBeCloseTo(ctx.box.width / PANELS, 2);
+    expect(relief(stacked)).toBeCloseTo(0, 2);
+    const turning = ribbonWave29.frame('out', 30, ctx);
+    expect(relief(turning)).toBeGreaterThan(0);
+    const back = (turning.nodes ?? []).filter((n) => n.id.startsWith('p0-') && (n.opacity ?? 1) < 0.5);
+    expect(back.length).toBeGreaterThan(0);
+    const end = ribbonWave29.frame('out', 420, ctx);
+    for (let j = 0; j < PANELS; j++) expect(node(end, `p0-${String(j)}`).opacity).toBe(0);
+    expect(node(end, 'p1').opacity).toBe(0);
+    expect(node(end, 'p2').opacity).toBe(0);
+  });
+
+  it('loops a very low fold phase across the sheet and returns to its first frame exactly', () => {
+    expect(ribbonWaveTracks29('still', 0)).toEqual({ foldPhase: 0, foldDepthPx: 1 });
+    expect(ribbonWaveTracks29('still', 6000)).toEqual({ foldPhase: 1, foldDepthPx: 2 });
+    expect(ribbonWaveTracks29('still', 12000)).toEqual({ foldPhase: 0, foldDepthPx: 1 });
+    const first = ribbonWave29.frame('still', 0, ctx);
+    expect(ribbonWave29.frame('still', 12000, ctx)).toEqual(first);
+    expect(relief(first)).toBeCloseTo(ribbonWaveOblique29(ctx.box) * 1, 2);
+    const mid = ribbonWave29.frame('still', 3000, ctx);
+    expect(edge(mid)).not.toEqual(edge(first));
+    expect(relief(mid)).toBeLessThanOrEqual(ribbonWaveOblique29(ctx.box) * 2 + 0.01);
+    // The role ground and words never move on air.
+    expect(node(mid, 'p2')).toEqual(node(first, 'p2'));
+    expect(mid.native).toEqual(first.native);
+  });
+
+  it('takeover: edge contours remap from the outgoing band while the incoming folds flatten', () => {
+    const t = (ms: number) => ribbonWaveTracks29('takeover', ms);
+    expect(t(0)).toEqual({ edgeContourMorph: 0, unfoldProgress: 0, fromWords: 1, toWords: 0 });
+    expect(t(80)['unfoldProgress']).toBe(0);
+    expect(t(300)).toMatchObject({ fromWords: 1, toWords: 0 });
+    expect(t(340)['edgeContourMorph']).toBe(1);
+    expect(t(420)['unfoldProgress']).toBe(1);
+    expect(t(560)['toWords']).toBe(1);
+    expect(t(600)).toEqual({ edgeContourMorph: 1, unfoldProgress: 1, fromWords: 0, toWords: 1 });
+    const from = { ...sampleLtBox29(), width: 900, height: 160 };
+    const c = sampleLtContext29({ from });
+    const start = ribbonWave29.frame('takeover', 0, c);
+    expect(edge(start)[0]).toEqual([0, 0.52 * 160]);
+    expect(span(start)).toBeCloseTo(900, 2);
+    expect(start.fromWords).toBe(1);
+    expect(node(start, 'p2').opacity).toBe(0);
+    const end = ribbonWave29.frame('takeover', 600, c);
+    expect(end.nodes).toEqual(ribbonWave29.frame('in', 700, ctx).nodes);
+    expect(end.fromWords).toBe(0);
+  });
+
+  it('Reduced: landed, no loop, a takeover cuts; Calm: ornaments capped at 0.1, the role ground is not', () => {
+    const reduced = sampleLtContext29({ reduced: true });
+    const landed = ribbonWave29.frame('in', 700, ctx);
+    expect(ribbonWave29.frame('in', 0, reduced)).toEqual(landed);
+    expect(ribbonWave29.frame('still', 4321, reduced)).toEqual(landed);
+    expect(ribbonWave29.frame('takeover', 0, reduced).fromWords).toBe(0);
+    const calm = sampleLtContext29({ movement: 'calm' });
+    for (const [phase, ms] of [
+      ['in', 0],
+      ['still', 6000],
+      ['takeover', 100],
+      ['out', 180],
+    ] as const) {
+      const f = ribbonWave29.frame(phase, ms, calm);
+      for (const n of f.nodes ?? []) if (n.id !== 'p2') expect(n.opacity ?? 1).toBeLessThanOrEqual(0.1);
+      expect(node(f, 'p2').opacity).toBe(1);
+    }
+  });
+
+  it('describes its 3D parts for the shared kernel with the authored keys', () => {
+    const sheet = RIBBON_WAVE_GPU_29[0];
+    const rail = RIBBON_WAVE_GPU_29[1];
+    if (!sheet || !rail) throw new Error('no volumes');
+    // foldDepthPx 18 -> 0 is scaleZ 1 -> 0 of a path authored at the deepest fold.
+    expect(sheet.assembly.find((k) => k.p === 0)?.scaleZ).toBe(1);
+    expect(sheet.assembly.find((k) => k.p === 0.628571)?.scaleZ).toBe(0);
+    expect(Math.max(...sheet.path.map(([, , z]) => z))).toBeCloseTo(18 / 1080, 6);
+    expect(sheet.exit.find((k) => k.p === 0.52381)?.opacity).toBe(1);
+    expect(sheet.exit.find((k) => k.p === 1)?.opacity).toBe(0);
+    expect(sheet.exit.find((k) => k.p === 0.619048)?.scaleX).toBeCloseTo(1 / PANELS, 6);
+    expect(sheet.liveLoop.keyframes.map((k) => [k.p, k.scaleZ])).toEqual([
+      [0, 0.055556],
+      [0.5, 0.111111],
+      [1, 0.055556],
+    ]);
+    expect(rail.assembly.find((k) => k.p === 0.114286)?.scaleX).toBe(0);
+    expect(rail.assembly.find((k) => k.p === 0.685714)?.scaleX).toBe(1);
+    for (const v of RIBBON_WAVE_GPU_29)
+      for (const k of [...v.assembly, ...v.exit, ...v.takeover.keyframes, ...v.liveLoop.keyframes])
+        for (const n of Object.values(k)) expect(Number.isFinite(n)).toBe(true);
+  });
+});
