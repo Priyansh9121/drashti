@@ -3,13 +3,13 @@ import { ltMotion29, type LtMotionFrame29, type LtNodeFrame29 } from './contract
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
 import {
   RIBBON_WAVE_FOLDS_PER_SECTION,
-  RIBBON_WAVE_GPU_29,
   RIBBON_WAVE_PANELS_PER_FOLD,
   RIBBON_WAVE_SECTIONS,
   ribbonWave29,
   ribbonWaveOblique29,
   ribbonWaveTracks29,
 } from './ribbon-wave';
+import { round6 } from './maxb-ribbon-kit';
 import { ribbonGl29 } from './ribbon-gl';
 
 const ctx = sampleLtContext29();
@@ -150,7 +150,10 @@ describe('ribbon-wave (Corrugated sheet)', () => {
     expect(start.fromWords).toBe(1);
     expect(node(start, 'p2').opacity).toBe(0);
     const end = ribbonWave29.frame('takeover', 600, c);
-    expect(end.nodes).toEqual(ribbonWave29.frame('in', 700, ctx).nodes);
+    // Landed, in this item's own look again: the sheet's share of the outgoing look (fromInk) back at 0.
+    expect(end.nodes).toEqual(
+      ribbonWave29.frame('in', 700, ctx).nodes?.map((n) => (n.id === 'p2' ? n : { ...n, fromInk: 0 })),
+    );
     expect(end.fromWords).toBe(0);
   });
 
@@ -173,25 +176,101 @@ describe('ribbon-wave (Corrugated sheet)', () => {
     }
   });
 
-  it('describes its 3D parts for the shared kernel with the authored keys', () => {
-    const sheet = RIBBON_WAVE_GPU_29[0];
-    const rail = RIBBON_WAVE_GPU_29[1];
-    if (!sheet || !rail) throw new Error('no volumes');
-    // foldDepthPx 18 -> 0 is scaleZ 1 -> 0 of a path authored at the deepest fold.
-    expect(sheet.assembly.find((k) => k.p === 0)?.scaleZ).toBe(1);
-    expect(sheet.assembly.find((k) => k.p === 0.628571)?.scaleZ).toBe(0);
-    expect(Math.max(...sheet.path.map(([, , z]) => z))).toBeCloseTo(18 / 1080, 6);
-    expect(sheet.exit.find((k) => k.p === 0.52381)?.opacity).toBe(1);
-    expect(sheet.exit.find((k) => k.p === 1)?.opacity).toBe(0);
-    expect(sheet.exit.find((k) => k.p === 0.619048)?.scaleX).toBeCloseTo(1 / PANELS, 6);
-    expect(sheet.liveLoop.keyframes.map((k) => [k.p, k.scaleZ])).toEqual([
-      [0, 0.055556],
-      [0.5, 0.111111],
-      [1, 0.055556],
+  it('describes its 3D parts for the shared kernel with the authored keys (D5-B, sample band)', () => {
+    // D5-A -> D5-B: the full design in the ONE unit space (1 unit = 100 authored px, band centre, y up): the sheet
+    // folds as ribbon-wave's own chain, each channel keyed only at its own authored keys. Two volumes, as before.
+    const gpu = ribbonWave29.gpu ?? [];
+    expect(gpu.map((v) => [v.id, v.sourceNode, v.geometry, v.profile])).toEqual([
+      ['ribbon-wave-p0', 'p0', 'swept-profile', 'flat-ribbon'],
+      ['ribbon-wave-p1', 'p1', 'swept-profile', 'rounded-rail'],
     ]);
-    expect(rail.assembly.find((k) => k.p === 0.114286)?.scaleX).toBe(0);
-    expect(rail.assembly.find((k) => k.p === 0.685714)?.scaleX).toBe(1);
-    for (const v of RIBBON_WAVE_GPU_29)
+    const [sheet, rail] = gpu;
+    if (!sheet || !rail) throw new Error('no volumes');
+    const fold = { panels: PANELS, panelsPerFold: 4, sections: 3 };
+    const view = { kind: 'oblique', perZ: [0, -ribbonWaveOblique29(ctx.box)] };
+    const loop = { periodMs: 12000, activeFraction: 1, activePartOnly: true, wordsAffected: false };
+    expect(view.perZ[1]).toBeCloseTo(-(0.05 * 208) / 18, 12);
+    expect(sheet).toMatchObject({
+      position: [-5.5, -0.4784, 0],
+      depth: 0.8736,
+      thickness: 0.02,
+      segmentsMax: PANELS,
+      material: { roughness: 0.45, metalness: 0.3, colourRole: 'accent' },
+      fold,
+      view,
+      liveLoop: loop,
+    });
+    expect(sheet.path).toEqual(
+      Array.from({ length: PANELS + 1 }, (_, j) => [round6((j / PANELS) * 11), 0, 0]),
+    );
+    // in: foldDepthPx 18 -> 0 is fold 0.18 -> 0 units; unfoldProgress is foldFlatten.
+    expect(sheet.assembly).toEqual([
+      { p: 0, fold: 0.18, foldFlatten: 0 },
+      { p: 440 / 700, fold: 0, foldFlatten: 1 },
+      { p: 1, fold: 0, foldFlatten: 1 },
+    ]);
+    // out: stackProgress is foldStack; the dissolve on its own two keys.
+    expect(sheet.exit).toEqual([
+      { p: 0, foldStack: 0 },
+      { p: 220 / 420, opacity: 1 },
+      { p: 260 / 420, foldStack: 1 },
+      { p: 1, foldStack: 1, opacity: 0 },
+    ]);
+    // takeover: edgeContourMorph is the morph and carries the incoming 18 px fold; to.p0 unfoldProgress flattens it.
+    expect(sheet.takeover).toMatchObject({
+      kind: 'continuous-volume-anchor-remap',
+      from: 'previous-volume-anchors',
+    });
+    expect(sheet.takeover.keyframes).toEqual([
+      { p: 0, morph: 0, fold: 0 },
+      { p: 80 / 600, foldFlatten: 0 },
+      { p: 340 / 600, morph: 1, fold: 0.18 },
+      { p: 420 / 600, foldFlatten: 1 },
+      { p: 1, morph: 1, fold: 0.18, foldFlatten: 1 },
+    ]);
+    // still: foldDepthPx 1..2 is fold 0.01..0.02; foldPhase as authored.
+    expect(sheet.liveLoop.keyframes).toEqual([
+      { p: 0, fold: 0.01, foldPhase: 0 },
+      { p: 0.5, fold: 0.02, foldPhase: 1 },
+      { p: 1, fold: 0.01, foldPhase: 0 },
+    ]);
+    // p1: the upper edge, on the sheet's top edge, folded by the same chain; it draws on in the in.
+    expect(rail).toMatchObject({
+      position: [-5.5, -0.0416, 0],
+      depth: 0.02,
+      segmentsMax: PANELS,
+      material: { colourRole: 'text' },
+      fold,
+      view,
+      liveLoop: loop,
+    });
+    expect(rail.path).toEqual(sheet.path);
+    expect(rail.assembly).toEqual([
+      { p: 0, fold: 0.18, foldFlatten: 0, opacity: 0.6 },
+      { p: 80 / 700, sweep: 0 },
+      { p: 440 / 700, fold: 0, foldFlatten: 1 },
+      { p: 480 / 700, sweep: 1 },
+      { p: 1, fold: 0, foldFlatten: 1, sweep: 1 },
+    ]);
+    expect(rail.exit).toEqual([
+      { p: 0, foldStack: 0 },
+      { p: 220 / 420, opacity: 0.6 },
+      { p: 260 / 420, foldStack: 1 },
+      { p: 1, foldStack: 1, opacity: 0 },
+    ]);
+    expect(rail.takeover.keyframes).toEqual([
+      { p: 0, morph: 0, fold: 0, opacity: 0.6 },
+      { p: 80 / 600, foldFlatten: 0 },
+      { p: 340 / 600, morph: 1, fold: 0.18 },
+      { p: 420 / 600, foldFlatten: 1 },
+      { p: 1, morph: 1, fold: 0.18, foldFlatten: 1 },
+    ]);
+    expect(rail.liveLoop.keyframes).toEqual([
+      { p: 0, fold: 0.01, foldPhase: 0, opacity: 0.6 },
+      { p: 0.5, fold: 0.02, foldPhase: 1 },
+      { p: 1, fold: 0.01, foldPhase: 0 },
+    ]);
+    for (const v of gpu)
       for (const k of [...v.assembly, ...v.exit, ...v.takeover.keyframes, ...v.liveLoop.keyframes])
         for (const n of Object.values(k)) expect(Number.isFinite(n)).toBe(true);
   });

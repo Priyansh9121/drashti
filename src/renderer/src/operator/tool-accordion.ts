@@ -225,3 +225,30 @@ export function revealOpenTool(button: HTMLElement, panel: HTMLElement): void {
   );
   if (delta !== 0) box.scrollTop += delta;
 }
+
+/** A field to type in: one whose focus Chromium brings into view only as far as its caret shows. */
+export const TYPED_IN = 'textarea, input, [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * A field to type in that the keyboard gave the focus to in alpha.29's arranged tools' box (ToolDock.tsx's
+ * tool-drawer-scroll in Pro Mode), brought whole into that box with its ring's room (app.css :focus-visible's
+ * scroll-margin-block). Chromium brings a focused button whole into view, but a field only as far as its caret shows:
+ * Chat's message box, its caret on its first line in sight, was left 15 px under the box's foot at 1410 × 900 and its
+ * ring cut there (focus-keeper.spec.ts:456, SC-HOVER2). Only that box scrolls, the least that shows the field (its top
+ * where it is taller than the box); anything else, or a field seen whole already, moves nothing.
+ */
+export function revealFocusedField(box: HTMLElement, field: Element): void {
+  if (!field.matches(TYPED_IN)) return;
+  const margin = getComputedStyle(field);
+  const b = box.getBoundingClientRect();
+  const top = b.top + box.clientTop;
+  const shown = field.getBoundingClientRect();
+  const delta = revealDelta(
+    {
+      top: shown.top - (Number.parseFloat(margin.scrollMarginTop) || 0),
+      bottom: shown.bottom + (Number.parseFloat(margin.scrollMarginBottom) || 0),
+    },
+    { top, bottom: top + box.clientHeight },
+  );
+  if (delta !== 0) box.scrollTop += delta;
+}

@@ -8,6 +8,7 @@ import {
   createToolRootRegistration,
   ToolDisclosureContext,
 } from '../ui/tool-disclosure';
+import { isKeyboardFocused } from './focus-origin';
 import { useLiveStanding } from './live-standing';
 import { TOOL_BY_ID } from './live-tools';
 import { beforeModeChange } from './mode-store';
@@ -24,6 +25,7 @@ import type { ToolDockNavigation, ToolDockNavigationProps } from './tool-dock-na
 import type { ToolDockLayout, ToolDockLayoutParts } from './tool-dock-layout';
 import {
   followOpenTool,
+  revealFocusedField,
   revealOpenTool,
   revealWholePart,
   TOOL_DRAWER_INSET,
@@ -324,6 +326,17 @@ export function ToolDock({
       // the tools' box under 21rem and move every button from two a row to one (GA28 rehearsal 2, a25-rail-drawer :330).
       // Positioned, it keeps what a panel holds for screen readers alone (.sr-only, positioned) in the box it scrolls
       // in: MIDI's and OSC's reached 31 px past LIVE's room at 1024 × 645, which scrolled and drew a bar (GA28b).
+      // A field to type in that the keyboard focused here, seen whole with its ring (tool-accordion.ts
+      // revealFocusedField): not the box itself, nor what a tool's portal holds outside it.
+      onFocus={
+        arranged
+          ? (e) => {
+              const box = e.currentTarget;
+              if (e.target !== box && box.contains(e.target) && isKeyboardFocused(e.target))
+                revealFocusedField(box, e.target);
+            }
+          : undefined
+      }
       className={
         arranged
           ? 'arrangement-tool-body relative min-h-0 flex-1 focus-visible:-outline-offset-2'

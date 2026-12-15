@@ -1,10 +1,12 @@
 /**
  * Shared pieces of the two Max ribbon reworks, ribbon-gl (a twisting strip) and ribbon-wave (a folding sheet):
- * verbatim-key helpers, the flat twins' perspective projection, and the builder of their GPU volume keyframes.
+ * verbatim-key helpers, the flat twins' perspective projection, and the builder of their GPU volume keyframes
+ * (gpuKeys29: every channel on its own authored keys, decision D5-B).
  * Pure: no DOM, clock or Math.random.
  */
 import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
-import { ltSample29, type LtInk29, type LtKey29, type LtMotionContext29 } from './contract';
+import type { LtInk29, LtKey29, LtMotionContext29 } from './contract';
+import { LT_GPU_REST_29, type LtGpuChannel29 } from './gpu';
 
 export const keys29 = (pairs: readonly (readonly [number, number])[]): readonly LtKey29[] =>
   pairs.map(([atMs, value]) => ({ atMs, value }));
@@ -55,67 +57,50 @@ export function ceiling29(ctx: LtMotionContext29, calmMax: number): number {
 /** The inks are the look's; these items name which one each node takes. */
 export type MaxbInks29 = Readonly<Record<string, LtInk29>>;
 
-/**
- * The space of these items' GPU volumes (TemplateVolume29 declares none; the template source's volumes use a
- * 1280x720 scene at 100px a unit). Here: the JSON's normalised native band, recentred. x in band widths (0 = band
- * centre, +x right), y in band heights (0 = band centre, +y up), z in authored 1080p pixels / 1080 (+z toward the
- * viewer). position is each part's anchor; path is relative to it; scale channels scale about the anchor.
- */
-export const MAXB_GPU_SPACE_29 =
-  'band-normalised-centred: x band widths, y band heights (y up), z authored-1080p-px/1080; position = anchor';
-/** Authored 1080p pixels -> GPU z units (MAXB_GPU_SPACE_29). */
-export const gpuZ29 = (px1080: number): number => round6(px1080 / 1080);
+/** GPU unit values are rounded to 6 decimals (1e-4 authored px), never -0. */
 export function round6(n: number): number {
   const v = Math.round(n * 1e6) / 1e6;
   return Object.is(v, -0) ? 0 : v;
 }
 
-export interface VolumeChannel29 {
+/** One channel of a GPU key list: an authored track (ms keys), through an AFFINE unit change when given. */
+export interface GpuTrack29 {
   readonly keys: readonly LtKey29[];
-  /** A unit mapping (e.g. foldDepthPx / 18 -> scaleZ). Identity when absent. */
+  /** Must be affine (a * v + b), so easing the mapped keys is exactly mapping the eased track. */
   readonly map?: (value: number) => number;
 }
-export type VolumeChannels29 = Partial<
-  Record<'scaleX' | 'scaleZ' | 'rotateX' | 'opacity', VolumeChannel29 | number>
->;
+/** The channels a phase keys: a track, or a constant (keyed once, at p 0, and held after it). */
+export type GpuChannels29 = Partial<Record<Exclude<LtGpuChannel29, 'points'>, GpuTrack29 | number>>;
 
 /**
- * One phase's VolumeKeyframe29 list from verbatim tracks. A keyframe stands at p = atMs / durationMs for every
- * authored key of every channel, plus 0 and 1. Each channel's value at a keyframe is ltSample29 of its OWN track:
- * exactly its authored value at its own keys, held outside them, and the shared ease-out sample at another
- * channel's key (TemplateVolume29 has one key list per phase, not one per channel). A number is a constant channel.
- * z is the volume's constant depth (none of these tracks moves a whole part in z); opacity defaults to 1. `at` adds
- * authored key times of tracks that have no channel (so the kernel keys the part on the item's own beats).
+ * One phase's keys, written the authored way for the kernel's per-channel reading (gpu.ts ltGpuChannel29): each
+ * channel only at its own authored key times, so the kernel holds it outside them, is exact at them and eases
+ * (ltEase29) between them, exactly as ltSample29 reads the track. A constant is keyed once, at p 0; a constant at
+ * its channel's rest value (LT_GPU_REST_29: z 0, opacity 1, ...) is left out, as the kernel reads it anyway. p is
+ * atMs / durationMs, unrounded.
  */
-export function volumeKeys29(
-  durationMs: number,
-  z: number,
-  channels: VolumeChannels29,
-  at: readonly LtKey29[] = [],
-): VolumeKeyframe29[] {
-  const times = new Set<number>([0, durationMs, ...at.map((key) => key.atMs)]);
-  for (const channel of Object.values(channels))
-    if (typeof channel === 'object') for (const key of channel.keys) times.add(key.atMs);
-  const value = (channel: VolumeChannel29 | number | undefined, ms: number): number | undefined => {
-    if (channel === undefined) return undefined;
-    if (typeof channel === 'number') return round6(channel);
-    const v = ltSample29(channel.keys, ms);
-    return round6(channel.map ? channel.map(v) : v);
-  };
+export function gpuKeys29(durationMs: number, channels: GpuChannels29): VolumeKeyframe29[] {
+  const entries = (Object.entries(channels) as [keyof GpuChannels29, GpuTrack29 | number][]).filter(
+    ([name, channel]) => name === 'morph' || channel !== LT_GPU_REST_29[name],
+  );
+  const times = new Set<number>();
+  for (const [, channel] of entries)
+    if (typeof channel === 'number') times.add(0);
+    else for (const key of channel.keys) times.add(key.atMs);
+  if (times.size === 0) times.add(0);
   return [...times]
     .filter((ms) => ms >= 0 && ms <= durationMs)
     .sort((a, b) => a - b)
-    .map((ms) => {
-      const scaleX = value(channels.scaleX, ms);
-      const scaleZ = value(channels.scaleZ, ms);
-      const rotateX = value(channels.rotateX, ms);
-      return {
-        p: round6(ms / durationMs),
-        z,
-        ...(rotateX === undefined ? {} : { rotateX }),
-        ...(scaleX === undefined ? {} : { scaleX }),
-        ...(scaleZ === undefined ? {} : { scaleZ }),
-        opacity: value(channels.opacity, ms) ?? 1,
-      };
+    .map((ms): VolumeKeyframe29 => {
+      const key: { p: number } & { [C in keyof GpuChannels29]?: number } = { p: ms / durationMs };
+      for (const [name, channel] of entries) {
+        if (typeof channel === 'number') {
+          if (ms === 0) key[name] = channel;
+          continue;
+        }
+        const own = channel.keys.find((k) => k.atMs === ms);
+        if (own) key[name] = channel.map ? channel.map(own.value) : own.value;
+      }
+      return key;
     });
 }

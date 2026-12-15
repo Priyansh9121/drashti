@@ -225,14 +225,17 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     if (mode === 'calm') return { native, nodes: paint(g, LANDED, CALM_ORNAMENT_OP), fromWords };
     const from = ctx.from ? rectOf(ctx.from, PART.p2) : g.p2;
     const press = at(K.toPress, t);
+    const morph = at(K.toMorph, t);
+    // The depth face starts as the outgoing one: its colour goes from the outgoing look's accent with it.
+    const fromInk = Math.min(1, Math.max(0, 1 - morph));
     return {
       native,
       fromWords,
       nodes: paint(
         g,
-        { ...LANDED, press0: press, press1: press, depthRect: morphRect29(at(K.toMorph, t), from, g.p2) },
+        { ...LANDED, press0: press, press1: press, depthRect: morphRect29(morph, from, g.p2) },
         1,
-      ),
+      ).map((node) => (node.id === 'p2' ? { ...node, fromInk } : node)),
     };
   }
 

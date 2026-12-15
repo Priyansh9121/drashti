@@ -204,6 +204,10 @@ export function Header({
           crowded && CROWDED_STATES_GAP,
         )}
         data-header-arranged={arranged ? '' : undefined}
+        // Where the arrangement's tools sit, and Phones on: the arranged words' widths (header-arrangement.css,
+        // top-bar.ts ARRANGED_TOPBAR_WORDS_FROM) depend on both.
+        data-header-tools={arranged ? toolPlacement : undefined}
+        data-header-crowded={arranged && crowded ? '' : undefined}
         data-header=""
         data-testid="app-header"
       >

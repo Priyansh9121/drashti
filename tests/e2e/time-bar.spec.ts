@@ -731,8 +731,10 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   await win.setViewportSize({ width: 1024, height: 645 });
   const dir = mkdtempSync(join(tmpdir(), 'drashti-time-bar-two-'));
   const file = await makeTestVideo(win, join(dir, 'Placeholder ending clip.webm'), { seconds: 14, hue: 120 });
-  const [mediaId = '', tone = ''] = await importAndGetIds(win, [
+  const boxFile = await makeTestVideo(win, join(dir, 'Placeholder box clip.webm'), { seconds: 10, hue: 200 });
+  const [mediaId = '', boxId = '', tone = ''] = await importAndGetIds(win, [
     file,
+    boxFile,
     makeTestTone(join(dir, 'Placeholder second tone.wav'), { seconds: 90, hz: 440 }),
   ]);
   const room = win.getByTestId('time-bar-room');
@@ -751,17 +753,28 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   await expect(bg).toHaveAttribute('data-last-seconds', 'true');
   const amber = bg.getByTestId('time-bar-left');
   await expect(amber).toHaveClass(/text-warning-fg/u);
-  // A sound as well: the second row, wholly under the room's fold.
+  // The picture-in-picture box's video as well: the second row, wholly under the room's fold. (alpha.29: the sound's
+  // row, this test's second row until alpha.28, is the Sound desk's now, never the room's: CHANGES-29.md Layout §6 and
+  // BUILD-SPEC.md §5 "What it replaces: today's audio sliders and Audio row"; PlayingBars excludeAudio, 2d2aa5976f;
+  // PlayingAudioRow in the desk, 554e0977d0, 9c3ed8796f. The box's video is the room's own, after the background's in
+  // playingNow's order, as the sound's was.)
+  await dispatch(win, { type: 'showPip', source: { kind: 'media', mediaId: boxId } });
+  const second = room.locator('[data-testid="time-bar-row"][data-playing="pip"]');
+  const secondPause = second.getByRole('button', { name: 'Pause' });
+  await expect(secondPause).toBeEnabled({ timeout: 15_000 });
+  // A sound too: its row in the Sound desk's slot, and none in the room.
   await dispatch(win, {
     type: 'playAudio',
     audio: { id: 'placeholder-second', title: 'Placeholder second', mediaId: tone, volume: 1, loop: false },
   });
-  const sound = room.locator('[data-testid="time-bar-row"][data-playing="audio"]');
-  const soundPause = sound.getByRole('button', { name: 'Pause' });
-  await expect(soundPause).toBeEnabled({ timeout: 15_000 });
+  const deskSound = win.locator(
+    '[data-arrangement-slot="desk"] [data-testid="time-bar-row"][data-playing="audio"]',
+  );
+  await expect(deskSound.getByRole('button', { name: 'Pause' })).toBeEnabled({ timeout: 15_000 });
+  await expect(room.locator('[data-testid="time-bar-row"][data-playing="audio"]')).toHaveCount(0);
   await expect(room.getByTestId('time-bar-row')).toHaveCount(2);
   expect(await inRoom(bg), 'the background’s row, at first').toBe('whole');
-  expect(await inRoom(sound), 'the sound’s row, at first').toBe('out of sight');
+  expect(await inRoom(second), 'the box video’s row, at first').toBe('out of sight');
 
   // Tab: from the first row's Play on to the second row's Pause, focused and inside the room, and its whole row with
   // it (its bar and time left too, not only the button focus scrolling brings in).
@@ -770,13 +783,13 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
     expect(await holdsFocus(target), `${key} reaches it`).toBe(true);
   };
   await bg.getByRole('button', { name: 'Play' }).focus();
-  await tabTo(soundPause, 'Tab');
-  await expect(soundPause).toBeFocused();
-  await expect.poll(() => inRoom(soundPause), { message: 'the second row’s Pause' }).toBe('whole');
-  await expect.poll(() => inRoom(sound), { message: 'the second row, whole' }).toBe('whole');
-  expect(await inRoom(sound.getByTestId('time-bar-left')), 'its time left').toBe('whole');
+  await tabTo(secondPause, 'Tab');
+  await expect(secondPause).toBeFocused();
+  await expect.poll(() => inRoom(secondPause), { message: 'the second row’s Pause' }).toBe('whole');
+  await expect.poll(() => inRoom(second), { message: 'the second row, whole' }).toBe('whole');
+  expect(await inRoom(second.getByTestId('time-bar-left')), 'its time left').toBe('whole');
   // The room is one row high: the background's amber row is out of sight now (the review's "2 playing" point).
-  expect(await inRoom(bg), 'the background’s row, the sound’s in').toBe('out of sight');
+  expect(await inRoom(bg), 'the background’s row, the box video’s in').toBe('out of sight');
 
   // Shift+Tab back into the first row: it comes back whole, its amber time in sight.
   await tabTo(bg, 'Shift+Tab');
@@ -784,12 +797,12 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   expect(await inRoom(amber), 'its amber time left').toBe('whole');
   await expect(bg).toHaveAttribute('data-last-seconds', 'true');
 
-  // The wheel over the room, the sound's row in: scrolled back to the amber row, it shows whole.
-  await tabTo(soundPause, 'Tab');
-  await expect.poll(() => inRoom(sound), { message: 'the second row, whole again' }).toBe('whole');
-  const name = sound.getByText('Sound', { exact: true });
+  // The wheel over the room, the box video's row in: scrolled back to the amber row, it shows whole.
+  await tabTo(secondPause, 'Tab');
+  await expect.poll(() => inRoom(second), { message: 'the second row, whole again' }).toBe('whole');
+  const name = second.getByText('Box video', { exact: true });
   const over = await name.boundingBox();
-  if (!over) throw new Error('the sound’s name is not drawn');
+  if (!over) throw new Error('the box video’s name is not drawn');
   await win.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
   await win.mouse.wheel(0, -200);
   await expect.poll(() => inRoom(bg), { message: 'the background’s row, wheeled to' }).toBe('whole');
@@ -803,11 +816,11 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   await room.evaluate((el) => {
     el.scrollTop = 35;
   });
-  expect(await inRoom(sound), 'the sound’s row, half shown').toMatch(/^cut by/u);
-  const press = await soundPause.boundingBox();
-  if (!press) throw new Error('the sound’s Pause is not drawn');
+  expect(await inRoom(second), 'the box video’s row, half shown').toMatch(/^cut by/u);
+  const press = await secondPause.boundingBox();
+  if (!press) throw new Error('the box video’s Pause is not drawn');
   await win.mouse.click(press.x + press.width / 2, press.y + press.height / 2);
-  await expect(sound).toHaveAttribute('data-paused', 'true');
+  await expect(second).toHaveAttribute('data-paused', 'true');
   await letTimePass(win, 200, 'a frame or more after the click');
   expect(await room.evaluate((el) => el.scrollTop), 'the room after a click').toBe(35);
   await app.close();

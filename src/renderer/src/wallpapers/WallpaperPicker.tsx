@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { WallpaperPickerBox } from './wallpaper-picker';
-import { dismissWallpaperPicker, focusWallpaperPicker, wallpaperGridIndex } from './wallpaper-picker';
+import {
+  dismissWallpaperPicker,
+  focusWallpaperPicker,
+  pickerKeeps,
+  wallpaperGridIndex,
+} from './wallpaper-picker';
 import { WallpapersPanel } from './WallpapersPanel';
 import './wallpaper-picker.css';
 
@@ -73,10 +78,8 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
   useEffect(() => {
     const outside = (event: MouseEvent) => {
       const target = event.target;
-      if (!(target instanceof Element) || ref.current?.contains(target)) return;
-      if (opener?.()?.contains(target)) return;
-      // The existing file menu and wallpaper editor/confirmation are portals: they remain usable over this picker.
-      if (target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return;
+      // The existing file menu, wallpaper editor/confirmation and its ?'s card are portals: usable over this picker.
+      if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null)) return;
       onClose();
     };
     const escape = (event: KeyboardEvent) => {

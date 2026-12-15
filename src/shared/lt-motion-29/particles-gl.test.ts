@@ -177,7 +177,10 @@ describe('particles-gl (Depth current)', () => {
         expect(node(f, id).cy).toBeCloseTo((p.cy ?? 0) + ((q.cy ?? 0) - (p.cy ?? 0)) * m, 2);
       }
     }
-    expect(motion.frame('takeover', 600, c).nodes).toEqual(z.nodes);
+    // Landed, in this item's own look again: the points' share of the outgoing look (fromInk) back at 0.
+    expect(motion.frame('takeover', 600, c).nodes).toEqual(
+      z.nodes?.map((n) => (n.id === 'p2' ? n : { ...n, fromInk: 0 })),
+    );
     const axis = k([100, 0], [360, 1], [600, 1]);
     for (const ms of [0, 100, 230, 360, 600])
       expect(node(motion.frame('takeover', ms, c), 'p2').opacity).toBe(r3(ltSample29(axis, ms)));

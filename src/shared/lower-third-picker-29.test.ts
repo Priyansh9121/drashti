@@ -100,20 +100,26 @@ describe('the 48 in the Studio: each tier said plainly', () => {
     const lively = reviewedPickNote29(id, { motion: 'lively', chip: 'yes', reduced: false });
     expect(lively).toHaveLength(1);
     expect(lively?.[0]).toMatch(tier === 'max' ? /^Max: .*graphics chip.*Pro version\.$/u : /^Pro: /u);
-    expect(reviewedPickNote29(id, { motion: 'calm', chip: 'yes', reduced: false })?.[1]).toMatch(
-      /only its calm fade: Interface motion is Calm/u,
+    // The preview's reason, in the Appearance window's words (Motion: Bold, Calm or Reduced; the lead's ruling, 16 Dec
+    // 2026), each said exactly and alone after the tier.
+    const reason = (motion: string | undefined, chip: string, reduced: boolean) => {
+      const note = reviewedPickNote29(id, { motion, chip, reduced });
+      expect(note).toHaveLength(2);
+      expect(note?.[0]).toBe(lively?.[0]);
+      return note?.[1];
+    };
+    expect(reason('calm', 'yes', false)).toBe(
+      'This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.',
     );
-    expect(reviewedPickNote29(id, { motion: undefined, chip: 'yes', reduced: false })?.[1]).toMatch(
-      /Interface motion is Calm/u,
+    expect(reason(undefined, 'yes', false)).toBe(
+      'This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.',
     );
-    expect(reviewedPickNote29(id, { motion: 'lively', chip: 'no', reduced: false })?.[1]).toMatch(
-      /only its calm fade: this computer draws without a graphics chip/u,
+    expect(reason('lively', 'no', false)).toBe(
+      'This preview shows only its calm fade: this computer draws without a graphics chip.',
     );
-    expect(reviewedPickNote29(id, { motion: 'off', chip: 'yes', reduced: false })?.[1]).toMatch(
-      /holds it still: Interface motion is Off/u,
-    );
-    expect(reviewedPickNote29(id, { motion: 'lively', chip: 'yes', reduced: true })?.[1]).toMatch(
-      /holds it still: this computer asks for reduced motion/u,
+    expect(reason('off', 'yes', false)).toBe('This preview holds it still: Motion is Reduced in Appearance.');
+    expect(reason('lively', 'yes', true)).toBe(
+      'This preview holds it still: this computer is set to reduce motion.',
     );
   });
 

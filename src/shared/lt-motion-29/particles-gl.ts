@@ -439,9 +439,14 @@ export function particlesGlFrame29(
       return { native: words(1, 1), nodes: paint(loopState(ms, box, T.loop.durationMs), box) };
     case 'takeover': {
       const incoming = ltSample29(T.takeover.toWords, ms);
+      // The seeded points start on the outgoing current: their colour goes from the outgoing look's with the
+      // remap. The axis (p2) is the incoming's own, faded in.
+      const fromInk = Math.min(1, Math.max(0, 1 - ltSample29(T.takeover.pointsContourMapMorph, ms)));
       return {
         native: native(incoming, incoming, PARTICLES_GL_PANEL_OPACITY_29),
-        nodes: paint(takeoverState(ms, box, ctx.from ?? box), box),
+        nodes: paint(takeoverState(ms, box, ctx.from ?? box), box).map((node) =>
+          node.id === 'p2' ? node : { ...node, fromInk },
+        ),
         fromWords: round(ltSample29(T.takeover.fromWords, ms)),
       };
     }

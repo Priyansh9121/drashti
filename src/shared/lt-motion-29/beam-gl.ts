@@ -383,8 +383,14 @@ function scene(ctx: LtMotionContext29): LtNode29[] {
   ];
 }
 
+/** The volume's faces and edge: the takeover remaps them from the outgoing band's cross-section. */
+const BEAM_GL_RETAINED = new Set(['p0-top', 'p0-front', 'p1', 'p2']);
+
 function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const state = beamGlState29(phase, ms, ctx);
+  const nodes = paint(state, ctx);
+  // Takeover: the volume starts as the outgoing one, so its colour goes from the outgoing look's with the remap.
+  const fromInk = 1 - clamp01(state.morph);
   return {
     native: {
       name: { op: state.name },
@@ -392,7 +398,10 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       // The volume replaces the reviewed lt-beam shader: progress 0 draws nothing.
       gl: { p: 0 },
     },
-    nodes: paint(state, ctx),
+    nodes:
+      phase === 'takeover'
+        ? nodes.map((node) => (BEAM_GL_RETAINED.has(node.id) ? { ...node, fromInk } : node))
+        : nodes,
     ...(phase === 'takeover' && state.fromWords !== undefined ? { fromWords: state.fromWords } : {}),
   };
 }

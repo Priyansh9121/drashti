@@ -157,11 +157,12 @@ function paintSteps(
   rect: (step: WordStep) => LtRect29,
   opacity: number,
   relay: { edge: number; dashOffset: number; opacity: number } | null,
+  fromInk?: number,
 ): LtNodeFrame29[] {
   return steps.flatMap((step, k) => {
     const holds = relay?.edge === k;
     return [
-      { id: `step-${step.id}`, ...rectPaint(rect(step)), opacity },
+      { id: `step-${step.id}`, ...rectPaint(rect(step)), opacity, ...(fromInk !== undefined && { fromInk }) },
       {
         id: `edge-${step.id}`,
         ...edgeOf(step.rect, box),
@@ -204,12 +205,14 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     return {
       native: lnaNative(landed, fill, words.to, words.to),
       fromWords: words.from,
+      // The steps start as the outgoing word grounds: their colour goes from the outgoing look's ground with them.
       nodes: paintSteps(
         steps,
         box,
         (s) => lerpRect(stepOrigin(s, steps, ctx.from), s.rect, connect),
         1,
         null,
+        1 - connect,
       ),
     };
   }

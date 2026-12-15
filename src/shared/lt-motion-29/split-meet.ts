@@ -88,15 +88,15 @@ const item: LcaItem = {
   },
   takeover: ({ v, fade, cut }, g, from) => {
     // pairedGroundMorph: the two grounds share the middle junction and resize independently from the
-    // outgoing widths to this item's own.
+    // outgoing widths to this item's own; their colour goes from the outgoing look's ground with them (fromInk).
     if (cut) return {};
     const nameW = lerp(from ? from.nameW : g.nameW, g.nameW, v);
     const roleW = lerp(from ? from.roleW : g.roleW, g.roleW, v);
     return {
       native: { panel: { op: 0 } },
       nodes: [
-        { id: 'nameGround', ...nameGround(g, nameW, g.split), opacity: fade },
-        { id: 'roleGround', ...roleGround(g, roleW, g.H - g.split), opacity: fade },
+        { id: 'nameGround', ...nameGround(g, nameW, g.split), opacity: fade, fromInk: clamp01(1 - v) },
+        { id: 'roleGround', ...roleGround(g, roleW, g.H - g.split), opacity: fade, fromInk: clamp01(1 - v) },
       ],
     };
   },

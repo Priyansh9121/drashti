@@ -110,12 +110,12 @@ test('the 48 reviewed lower thirds: each chosen in the Studio by its name, its t
   );
   await box.fill('');
 
-  // Held still (the computer asks for reduced motion): it says so, and the preview draws it where it lands.
+  // Held still (the computer set to reduce motion): it says so, and the preview draws it where it lands.
   await studio.emulateMedia({ reducedMotion: 'reduce' });
   for (const id of ['letter-drop', 'name-first', 'gold-thread']) {
     await designs.and(studio.locator(`[data-id="${id}"]`)).click();
     await expect(note, id).toContainText(
-      'This preview holds it still: this computer asks for reduced motion.',
+      'This preview holds it still: this computer is set to reduce motion.',
     );
     await expect(preview, id).not.toHaveAttribute('data-playing', 'true');
     const overlay = preview.locator(`svg[data-lt-motion29="${id}"]`);

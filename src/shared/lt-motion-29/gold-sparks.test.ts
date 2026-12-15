@@ -158,10 +158,11 @@ describe('gold-sparks (Trace emitter)', () => {
     expect(at(300).native?.name?.op).toBe(0);
     expect(at(560).native?.name?.op).toBe(1);
     expect(at(0).native?.panel?.op).toBe(GOLD_SPARKS_PANEL_OPACITY_29);
-    // The takeover lands on this item's own landed geometry.
-    expect(motion.frame('takeover', 600, c).nodes?.find((n) => n.id === 'p0')).toEqual(
-      motion.frame('in', 700, ctx).nodes?.find((n) => n.id === 'p0'),
-    );
+    // The takeover lands on this item's own landed geometry, in its own look again (fromInk back at 0).
+    expect(motion.frame('takeover', 600, c).nodes?.find((n) => n.id === 'p0')).toEqual({
+      ...motion.frame('in', 700, ctx).nodes?.find((n) => n.id === 'p0'),
+      fromInk: 0,
+    });
   });
 
   it('calm: crossfade in 250 / out 180, ornaments capped at 0.1, loop on 24000', () => {

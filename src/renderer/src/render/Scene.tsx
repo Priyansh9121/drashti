@@ -677,6 +677,8 @@ const SceneBody = memo(function SceneBody({
                 <LowerThirdView
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}
+                  // The Take's one predecessor (engine state, runtime only): a Pro or Max one takes over from it.
+                  takeover={state.lowerThirdTakeover ?? null}
                   canvas={canvas}
                   // Under Black-out's cover (drawn below, at once and opaque): a still one's loop waits (sc-pout).
                   covered={(state.blackout || heldCover === 'blackout') && !keyed}

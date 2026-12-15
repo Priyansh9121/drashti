@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } fro
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
 import { Scene } from '../render/Scene';
 import { type PipBand, PIP_NO_BAND } from '../render/pip';
@@ -169,6 +170,11 @@ export function LivePreview({
   useEffect(() => {
     if (warming) return;
     return preloadStudioFontsOnceDrawn();
+  }, [warming]);
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): never with the window's start.
+  useEffect(() => {
+    if (warming) return;
+    return preloadTemplateDesignsOnceDrawn29();
   }, [warming]);
   // Keep the frame at the controls' full width and always 16:9: alpha.28's UI (Direction A, ui29 R1 and P4e, the owner's
   // "Compact LIVE block") gave the owner's 1280 × 720 its whole picture back, and CI's 1024 × 645 and Windows' unsized

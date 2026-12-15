@@ -38,7 +38,13 @@ interface State {
   rot3: number;
   sy2: number;
   sy3: number;
+  /** Takeover only: the outgoing look's share of the rail's (and its segments') colour, 0..1. */
+  railFromInk?: number;
+  /** Takeover only: the outgoing look's share of the connectors' colour, 0..1. */
+  connFromInk?: number;
 }
+
+const unit = (n: number): number => Math.min(1, Math.max(0, n));
 
 const ownXs = (x: number, w: number): number[] =>
   Array.from({ length: SWAP_CROSS_CONNECTORS }, (_, i) => x + (w * i) / (SWAP_CROSS_CONNECTORS - 1));
@@ -89,25 +95,24 @@ export const swapCross29 = registerRw4<State>({
     const own = rw4PartRect(item, 'p0', box);
     const from = ctx.from ?? box;
     const fr = rw4PartRect(item, 'p0', from);
+    const railMorph = v('takeover', 'shared.rail', 'boundsMorph', ms, 1);
     const railRect = paintBoundsMorph29(
-      v('takeover', 'shared.rail', 'boundsMorph', ms, 1),
+      railMorph,
       [fr.x, fr.y, fr.width, fr.height],
       [own.x, own.y, own.width, own.height],
     );
     const p1 = rw4PartRect(item, 'p1', box);
     const p1f = rw4PartRect(item, 'p1', from);
-    const morph = paintConnectorMorph29(
-      v('takeover', 'to.p1', 'connectorMorph', ms, 1),
-      ownXs(p1f.x, p1f.width),
-      ownXs(p1.x, p1.width),
-      0,
-      1,
-    );
+    const connMorph = v('takeover', 'to.p1', 'connectorMorph', ms, 1);
+    const morph = paintConnectorMorph29(connMorph, ownXs(p1f.x, p1f.width), ownXs(p1.x, p1.width), 0, 1);
     return {
       ...base,
       segOp: loopOp,
       railRect,
       connXs: morph ? morph.xs : null,
+      // the retained rail and connectors start as the outgoing ones: their colour goes from the outgoing look's with them
+      railFromInk: unit(1 - railMorph),
+      connFromInk: unit(1 - connMorph),
       rot2: v('takeover', 'to.p2', 'rotateZdeg', ms, 0),
       rot3: v('takeover', 'to.p3', 'rotateZdeg', ms, 0),
     };
@@ -153,7 +158,14 @@ export const swapCross29 = registerRw4<State>({
         stroke: 'accent',
         strokeWidth: SWAP_CROSS_CONNECTOR_PX * box.px,
         // connectors shorten toward the rail
-        paint: { x1: x, y1: c.y, x2: x, y2: c.y + c.height * s.connScale, opacity: s.connScale > 0 ? 1 : 0 },
+        paint: {
+          x1: x,
+          y1: c.y,
+          x2: x,
+          y2: c.y + c.height * s.connScale,
+          opacity: s.connScale > 0 ? 1 : 0,
+          ...(s.connFromInk !== undefined && { fromInk: s.connFromInk }),
+        },
       }),
     );
 
@@ -163,7 +175,14 @@ export const swapCross29 = registerRw4<State>({
       kind: 'line',
       stroke: 'accent',
       strokeWidth: railW,
-      paint: { x1: r0[0], y1: yRail, x2: r0[0] + drawn, y2: yRail, opacity: s.railOp },
+      paint: {
+        x1: r0[0],
+        y1: yRail,
+        x2: r0[0] + drawn,
+        y2: yRail,
+        opacity: s.railOp,
+        ...(s.railFromInk !== undefined && { fromInk: s.railFromInk }),
+      },
     });
     // two reflected segments drift along the rail, mirrored
     for (const [i, mirrored] of [false, true].entries()) {
@@ -174,7 +193,14 @@ export const swapCross29 = registerRw4<State>({
         kind: 'line',
         stroke: SWAP_CROSS_SEGMENT_INK,
         strokeWidth: railW,
-        paint: { x1: a, y1: yRail, x2: a + sl, y2: yRail, opacity: s.segOp },
+        paint: {
+          x1: a,
+          y1: yRail,
+          x2: a + sl,
+          y2: yRail,
+          opacity: s.segOp,
+          ...(s.railFromInk !== undefined && { fromInk: s.railFromInk }),
+        },
       });
     }
     return out;

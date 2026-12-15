@@ -224,11 +224,16 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const value = calmOrReduced(ctx) ? 1 : ltSample29(LETTER_SPREAD_TAKEOVER_KEYS, ms);
   const to = letterSpreadGuides(ctx.box);
   const from = ctx.from ? letterSpreadGuides(ctx.from) : to;
+  // The guides start on the outgoing extents: their colour goes from the outgoing look's with them.
+  const fromInk = Math.min(1, Math.max(0, 1 - value));
   return {
     native: { ...NATIVE, panel: { op: 1 }, name: { op: words.to }, role: { op: words.to } },
     nodes: [
       ...to.flatMap((g, line) =>
-        guidePaint(lerpGuide(from[line] ?? g, g, value), line, 0, LETTER_SPREAD_GUIDE_OPACITY),
+        guidePaint(lerpGuide(from[line] ?? g, g, value), line, 0, LETTER_SPREAD_GUIDE_OPACITY).map((n) => ({
+          ...n,
+          fromInk,
+        })),
       ),
       { id: 'p2', opacity: 0 },
     ],
