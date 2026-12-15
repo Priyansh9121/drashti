@@ -10,3 +10,6 @@ import './sidebar-push';
 import './underline-dual';
 import './word-cascade-fade';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './hairline-type';
+import './split-stagger';
+import './tab-stack';
