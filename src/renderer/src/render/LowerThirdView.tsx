@@ -1059,6 +1059,9 @@ function LowerThirdPicture({
         justifyContent: justify,
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
         pointerEvents: 'none',
+        // Its own stacking, kept to itself: the words and logo it raises above its ornaments are never raised above
+        // what the screen draws after it (messages, the Wallpaper, black-out).
+        isolation: 'isolate',
       }}
     >
       <div
