@@ -6,7 +6,7 @@
  */
 import type { ReviewedPose, ReviewedPoseFrame } from '../lower-third-29';
 import { reviewedLowerThird } from '../lower-third-29';
-import type { LifecycleTrack } from '../lower-third-lifecycle-core-29';
+import { WORD_CROSSFADE_29, type LifecycleTrack } from '../lower-third-lifecycle-core-29';
 import {
   ltLoopMs29,
   ltSample29,
@@ -48,8 +48,11 @@ export const LCB_GROUND_PAD_EM = 0.35;
 
 /** NOT AUTHORED: the outgoing words fade over the out's first key (189 ms); the JSON only says "opacity changes". */
 export const LCB_OUT_WORD_FADE_MS = 189;
-/** NOT AUTHORED: peak opacity of the bold on-air loop highlight (calm uses the authored 0.1). */
-export const LCB_LOOP_PEAK_BOLD = 0.3;
+/**
+ * NOT AUTHORED: peak opacity of the bold on-air loop highlight. Decision D1 (lead, under the owner's delegation,
+ * 15 Dec): every lifecycle's bold loop peaks at the JSON's loopOpacityMax (0.1), the one shared core constant.
+ */
+export const LCB_LOOP_PEAK_BOLD = WORD_CROSSFADE_29.loopOpacityMax;
 /** NOT AUTHORED: width of a loop highlight stroke in authored 1080p px. */
 export const LCB_TRACE_PX = 3;
 

@@ -78,7 +78,7 @@ describe('ribbon-left lifecycle', () => {
     expect(node(ribbonLeft29.frame('still', 9000, ctx), 'edgeLight')?.opacity).toBe(0);
     const v = ltSample29(LOOP, 3000);
     const n = node(ribbonLeft29.frame('still', 3000, ctx), 'edgeLight');
-    expect(n?.opacity).toBeCloseTo(0.3 * Math.min(1, 8 * v, 8 * (1 - v)), 12);
+    expect(n?.opacity).toBeCloseTo(0.1 * Math.min(1, 8 * v, 8 * (1 - v)), 12);
     expect(n?.dashOffset).toBeCloseTo(-(0.9 * v), 12);
     const calm = node(ribbonLeft29.frame('still', 6000, { ...ctx, movement: 'calm' }), 'edgeLight');
     expect(calm?.opacity).toBeLessThanOrEqual(0.1);

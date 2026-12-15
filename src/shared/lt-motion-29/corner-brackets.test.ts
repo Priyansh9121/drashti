@@ -70,7 +70,7 @@ describe('corner-brackets lifecycle', () => {
     expect(node(cornerBrackets29.frame('still', 8000, ctx), 'traceBr')?.opacity).toBe(0);
     const v = ltSample29(LOOP, 3000);
     const f = cornerBrackets29.frame('still', 3000, ctx);
-    const o = 0.3 * Math.min(1, 8 * v, 8 * (1 - v));
+    const o = 0.1 * Math.min(1, 8 * v, 8 * (1 - v));
     expect(node(f, 'traceTl')?.opacity).toBeCloseTo(o, 12);
     expect(node(f, 'traceBr')?.opacity).toBeCloseTo(o, 12);
     expect(node(f, 'traceTl')?.dashOffset).toBeCloseTo(-0.86 * v, 12);

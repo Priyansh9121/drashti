@@ -67,7 +67,7 @@ describe('ribbon-unfold lifecycle', () => {
     expect(node(ribbonUnfold29.frame('still', 8000, ctx), 'thickness')?.opacity).toBe(0);
     const v = ltSample29(LOOP, 3000);
     const n = node(ribbonUnfold29.frame('still', 3000, ctx), 'thickness');
-    expect(n?.opacity).toBeCloseTo(0.3 * Math.min(1, 8 * v, 8 * (1 - v)), 12);
+    expect(n?.opacity).toBeCloseTo(0.1 * Math.min(1, 8 * v, 8 * (1 - v)), 12);
     expect(n?.dashOffset).toBeCloseTo(-0.88 * v, 12);
   });
 
