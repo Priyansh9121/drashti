@@ -50,6 +50,6 @@ export const BUNDLED_CATALOGUE_TEXTS: Readonly<Record<DraftArrangement, string>>
 });
 
 /** The build's digest of these texts, put in by electron.vite.config.ts once its check accepted them; else null. */
-declare const __DRASHTI_CHECKED_CATALOGUES__: string | null | undefined;
+declare const __CHECKED_COLOUR_CATALOGUES__: string | null | undefined;
 export const BUILD_CHECKED_CATALOGUES: string | null =
-  typeof __DRASHTI_CHECKED_CATALOGUES__ === 'string' ? __DRASHTI_CHECKED_CATALOGUES__ : null;
+  typeof __CHECKED_COLOUR_CATALOGUES__ === 'string' ? __CHECKED_COLOUR_CATALOGUES__ : null;

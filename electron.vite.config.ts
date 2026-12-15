@@ -86,7 +86,7 @@ function checkedCatalogues(): Plugin {
       } catch (error) {
         refusal = error instanceof Error ? error.message : String(error);
       }
-      return { define: { __DRASHTI_CHECKED_CATALOGUES__: JSON.stringify(digest) } };
+      return { define: { __CHECKED_COLOUR_CATALOGUES__: JSON.stringify(digest) } };
     },
     buildStart() {
       if (refusal !== undefined)
