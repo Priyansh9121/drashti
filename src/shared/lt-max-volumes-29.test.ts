@@ -315,7 +315,7 @@ describe('which flat-twin nodes a volume stands in for while the GPU draws', () 
   // D5-A→B update: beam-gl's and gold-thread's own volumes draw every part, p0's light in its light block too (whose
   // flat light would otherwise draw twice); a dot is a volume's only where it is a point field: gold-sparks' emitter
   // and trail and particles-gl's two layers (D5-B, sc-maxg3), each part drawn on the GPU.
-  it('each item: its volumes’ own parts, never a dot nor a light', () => {
+  it('each item: its volumes’ own parts, a dot only a point field’s, a light only a light block’s', () => {
     const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${String(i)}`);
     expect(replaced('gold-sparks').ids).toEqual(['p2', ...range('p1-', 6), 'p0']);
     expect(replaced('particles-gl').ids).toEqual([...range('p1-', 32), 'p2', ...range('p0-', 24)]);

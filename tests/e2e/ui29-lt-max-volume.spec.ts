@@ -170,9 +170,10 @@ test('a Max template draws its GPU volumes behind the reading floors, and its Pr
 /*
  * The reviewed-48 Max items (an LtMotion29 with GPU volumes: gold-sparks, particles-gl, ribbon-gl, ribbon-wave, beam-gl,
  * gold-thread) on a real screen: their volumes placed on the measured band, drawn on the shared output-effect session
- * from the screens' one frame loop behind every reading ground, the flat-twin nodes they stand in for hidden (dots and
- * lights keep drawing), and the old reviewed shader and vector ornament never built; their Pro flat twin, with the
- * same words, without a chip.
+ * from the screens' one frame loop behind every reading ground, the flat-twin nodes they stand in for hidden (a part's
+ * dots only where its volume is a point field, its lights only where its volume has a light block: those keep drawing
+ * otherwise), and the old reviewed shader and vector ornament never built; their Pro flat twin, with the same words,
+ * without a chip.
  */
 const REVIEWED_MAX = [
   'gold-sparks',
