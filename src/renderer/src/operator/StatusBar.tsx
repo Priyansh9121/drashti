@@ -342,12 +342,15 @@ function StatusCards({
 /**
  * One card's ground: the notices' own, so its words read over what is under it, 4 px above it as theirs (no gap in the
  * stack: the places that are always there to be read out, empty, would take it); nothing drawn when it is empty.
+ * A card of several items (Audience off and Stage off, each with Turn on: 330 px in one row) wraps them onto lines of
+ * their own, at the cards' right edge, rather than running past the LIVE column: alpha.29's arrangements make LIVE
+ * 250-340 px wide (BUILD-SPEC), so Console's cards had 274 px at 1024 and 314 px from 1280. One item never wraps.
  */
 function StatusCard({ children }: { children: ReactNode }) {
   return (
     <div
       data-notice-card=""
-      className="pointer-events-auto mt-1 flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line/60 bg-panel-3/90 p-0.5 text-xs text-fg empty:hidden"
+      className="pointer-events-auto mt-1 flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 rounded-md border border-line/60 bg-panel-3/90 p-0.5 text-xs text-fg empty:hidden"
     >
       {children}
     </div>
