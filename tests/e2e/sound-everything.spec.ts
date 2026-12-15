@@ -199,13 +199,18 @@ test('a sound plays on whatever goes up; the music steps aside under a video wit
   await openSection(win, 'audio');
   const aside = win.getByTestId('music-steps-aside-switch');
   await expect(aside).toHaveAttribute('aria-checked', 'true');
-  // Its row fits the live column in CI's window and at 1280 × 720, nothing cut or scrolling sideways.
+  // Its row fits the live column in CI's window and at 1280 × 720, nothing cut or scrolling sideways. alpha.29
+  // (Pro): the open tool is in its own slot of the right column, under LIVE (`[data-arrangement-slot="tool"]`, its
+  // section "Live", ArrangementLiveTools.tsx; 2d2aa5976f, eb8aa90720), no longer in the Live aside: the row fits
+  // that slot.
+  const TOOL_SLOT = '[data-arrangement-slot="tool"]';
+  await expect(win.locator(`${TOOL_SLOT} [data-testid="music-steps-aside"]`)).toHaveCount(1);
   const fits = () =>
-    win.getByTestId('music-steps-aside').evaluate((el) => {
-      const column = el.closest('aside')?.getBoundingClientRect();
+    win.getByTestId('music-steps-aside').evaluate((el, slot) => {
+      const column = el.closest(slot)?.getBoundingClientRect();
       const box = el.getBoundingClientRect();
       return el.scrollWidth <= el.clientWidth + 1 && column !== undefined && box.right <= column.right + 1;
-    });
+    }, TOOL_SLOT);
   await aside.scrollIntoViewIfNeeded();
   expect(await fits()).toBe(true);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
