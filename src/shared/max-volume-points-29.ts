@@ -55,11 +55,21 @@ const mix = (a: VolumePointState29, b: VolumePointState29, u: number): VolumePoi
   a[4] + (b[4] - a[4]) * u,
 ];
 
+/** The step from this volume's anchor to the previous one's, in x and y (units; the previous is in this frame). */
+const anchorStep = (volume: TemplateVolume29, previous: TemplateVolume29): readonly [number, number] => [
+  previous.position[0] - volume.position[0],
+  previous.position[1] - volume.position[1],
+];
+
 /**
  * Point i's state at time t of the phase: its track sought at the phase's `points` channel, else its rest. In a
- * takeover with `morph` keys it blends from the paired previous volume's point (i mod n) where that point is now: on
- * its own takeover track at the same `points` progress, or at rest without one (gold-sparks' emitter rides the old
- * underline at the same progress while the bounds morph).
+ * takeover with `morph` keys it blends, by the morph at t itself, from the outgoing place in this volume's frame:
+ * the paired previous volume's point (i mod n) where that point is now (on its own takeover track at the same
+ * `points` progress, or at rest without one; this point itself when the previous has no points), plus the step
+ * between the two anchors. So every place, a lagged trail point or a particle's birth included, is
+ * mix(previous anchor + previous point, anchor + point) at its own moment: gold-sparks' emitter rides the old
+ * underline while the bounds morph, and its trail is where the emitter was, anchor included. (The kernel adapter
+ * leaves such a field's node unmoved.)
  */
 export function volumePointAt29(
   volume: TemplateVolume29,
@@ -76,14 +86,14 @@ export function volumePointAt29(
   const own = point[track];
   let state = (u !== undefined && own && own.length > 0 ? ltGpuPointAt29(own, u) : undefined) ?? point.rest;
   const morph = phase === 'takeover' ? ltGpuChannel29(keys, 'morph', p) : undefined;
-  const others = previous?.points?.points;
-  if (morph !== undefined && others && others.length > 0) {
-    const from = others[index % others.length];
-    if (from) {
-      const theirs = from.takeover;
-      const now = u !== undefined && theirs && theirs.length > 0 ? ltGpuPointAt29(theirs, u) : undefined;
-      state = mix(now ?? from.rest, state, clamp(morph, 0, 1));
-    }
+  if (morph !== undefined && previous) {
+    const others = previous.points?.points;
+    const from = others && others.length > 0 ? others[index % others.length] : undefined;
+    const theirs = from?.takeover;
+    const now = u !== undefined && theirs && theirs.length > 0 ? ltGpuPointAt29(theirs, u) : undefined;
+    const there = now ?? from?.rest ?? state;
+    const [dx, dy] = anchorStep(volume, previous);
+    state = mix([there[0] + dx, there[1] + dy, there[2], there[3], there[4]], state, clamp(morph, 0, 1));
   }
   return state;
 }
@@ -170,9 +180,18 @@ export function volumeBeads29(volume: TemplateVolume29, at: VolumePointsAt29): V
     }
     if (field.drawPoints) out.push(head);
   });
-  const [a, b] = volume.path;
-  const low = a && b ? [0, 1, 2].map((axis) => Math.min(a[axis] ?? 0, b[axis] ?? 0)) : [];
-  const high = a && b ? [0, 1, 2].map((axis) => Math.max(a[axis] ?? 0, b[axis] ?? 0)) : [];
+  // The field's box; in a takeover from a previous volume, also the previous field's box (or this one's) at the old
+  // anchor, where the outgoing places are.
+  const corners = [...volume.path.slice(0, 2)];
+  if (previous) {
+    const [dx, dy] = anchorStep(volume, previous);
+    const theirs =
+      previous.geometry === 'point-field' && previous.path.length >= 2 ? previous.path : volume.path;
+    for (const [x, y, z] of theirs.slice(0, 2)) corners.push([x + dx, y + dy, z]);
+  }
+  const ends = corners.length >= 2;
+  const low = ends ? [0, 1, 2].map((axis) => Math.min(...corners.map((c) => c[axis] ?? 0))) : [];
+  const high = ends ? [0, 1, 2].map((axis) => Math.max(...corners.map((c) => c[axis] ?? 0))) : [];
   const kept = (axis: 0 | 1 | 2, value: number) =>
     clamp(value, low[axis] ?? -Infinity, high[axis] ?? Infinity) + 0;
   return out

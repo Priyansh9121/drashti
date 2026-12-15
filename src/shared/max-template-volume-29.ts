@@ -348,7 +348,10 @@ export function maxVolumeFrame29(
         previous[i % previous.length])
       : undefined;
     const stay = pair ? 1 - (morph === undefined ? ltEase29(p) : clamp(morph, 0, 1)) : 0;
-    const from = stay > 0 ? pair : undefined;
+    // A point field with morph keys carries the remap in each bead, at that bead's own moment (max-volume-points-29.ts):
+    // its node stays on its own anchor.
+    const beadsMove = volume.geometry === 'point-field' && morph !== undefined;
+    const from = stay > 0 && !beadsMove ? pair : undefined;
     // Continuous anchor remap: each incoming volume starts at the previous volume's anchor and travels to its own.
     const dx = from ? (from.position[0] - volume.position[0]) * unit * stay : 0;
     const dy = from ? (from.position[1] - volume.position[1]) * unit * stay : 0;
