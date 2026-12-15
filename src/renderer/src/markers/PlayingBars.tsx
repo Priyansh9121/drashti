@@ -40,6 +40,9 @@ import { useFrameMs } from './frame-length';
  * bar and moved nothing, with Play only while something was paused. The practice show has none.
  */
 
+/** The time-bar room's kept height (h-17, px): one wrapped bar's. */
+const BAR_ROOM_PX = 68;
+
 /**
  * LIVE keeps one wrapped bar's room whenever bars or the show controls under them are up (alpha.25, item 43).
  * Unlike a remembered minimum height, this also holds before the first bar arrives and when another bar or A-B
@@ -98,6 +101,9 @@ export function PlayingBars({
         <div
           className="h-17 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
           data-testid="time-bar-room"
+          // Its kept room's own height (h-17), for the arranged LIVE's split, which gives it less at a squeeze, where it
+          // scrolls in that (operator/use-live-tool-split.ts; the lead's B, 16 Dec).
+          data-live-lower={BAR_ROOM_PX}
           // Tab to any control of a row brings the whole row in, not only that control (Y02, bar-room.ts).
           onFocus={(event) => {
             showFocusedRow(event.currentTarget, event.target);

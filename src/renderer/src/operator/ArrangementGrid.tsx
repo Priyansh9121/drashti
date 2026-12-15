@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
 import { PlaylistLayoutDefault } from '../playlists/PlaylistLayout';
 import { Splitter } from '../ui/Splitter';
@@ -9,6 +9,7 @@ import {
 } from './arrangement-columns';
 import { arrangementGrid } from './arrangement-grid';
 import { popPlaceRef } from './pop-place';
+import { useLiveToolSplit } from './use-live-tool-split';
 import './arrangement-grid.css';
 import './arrangement-playlists.css';
 
@@ -222,6 +223,8 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
           </div>
           {grid.soundArea === 'desk' ? null : desk}
         </div>
+        {/* LIVE over the tool slot in this one column: the lead's split of their room (live-tool-split.ts). */}
+        {grid.side ? null : <LiveToolSplit />}
       </div>
       {grid.soundArea === 'desk' ? desk : null}
       <div
@@ -301,4 +304,14 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         ))}
     </div>
   );
+}
+
+/**
+ * The lead's split of the right column between LIVE and the tool slot (use-live-tool-split.ts), heard from a hidden mark
+ * in that column: the grid itself keeps no hooks of its own but the window's width.
+ */
+function LiveToolSplit() {
+  const mark = useRef<HTMLSpanElement>(null);
+  useLiveToolSplit(mark);
+  return <span ref={mark} hidden data-live-tool-split="" />;
 }
