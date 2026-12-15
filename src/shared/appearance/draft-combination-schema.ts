@@ -6,8 +6,29 @@ import {
   DRAFT_ARRANGEMENTS,
   SYSTEM_DEFAULT_IDS,
   combinationManifest,
+  type DraftArrangement,
 } from './combination-manifest';
-import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN, generateTokenCatalogue } from './layout-token-generator';
+import {
+  COMBINATION_ID_PATTERN,
+  OPAQUE_HEX_PATTERN,
+  checkTokenCombination,
+  type TokenRoleManifest,
+} from './layout-token-generator';
+
+/**
+ * Each arrangement's role manifest as the entry check reads it (its version and roles), made once (sc-pstart, alpha.29):
+ * combinationManifest makes the same manifest afresh at every call, and Main checks every bundled entry (over 2,000)
+ * before its first window. One that cannot be made (an unknown arrangement) throws as before, and is never kept.
+ */
+const entryManifests = new Map<DraftArrangement, TokenRoleManifest>();
+function entryManifest(arrangement: DraftArrangement): TokenRoleManifest {
+  const kept = entryManifests.get(arrangement);
+  if (kept) return kept;
+  const { version, roles } = combinationManifest(arrangement);
+  const made: TokenRoleManifest = Object.freeze({ version, roles: Object.freeze([...roles]) });
+  entryManifests.set(arrangement, made);
+  return made;
+}
 
 const idSchema = z.string().max(80).regex(new RegExp(COMBINATION_ID_PATTERN, 'u'));
 const systemIdsSchema = z.object({ dark: z.literal('black'), light: z.literal('white') }).strict();
@@ -43,9 +64,12 @@ const entrySchema = z
         message: 'A core combination needs its exact approved base.',
       });
     try {
-      generateTokenCatalogue(combinationManifest(entry.arrangement), [
-        { layout: entry.arrangement, id: entry.id, tokens: entry.tokens },
-      ]);
+      // generateTokenCatalogue's own refusals for this one entry, without making its catalogue (sc-pstart).
+      checkTokenCombination(entryManifest(entry.arrangement), {
+        layout: entry.arrangement,
+        id: entry.id,
+        tokens: entry.tokens,
+      });
     } catch (error) {
       ctx.addIssue({
         code: 'custom',
