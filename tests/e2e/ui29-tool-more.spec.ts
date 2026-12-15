@@ -15,8 +15,7 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
 
 const FOLDED = ['qr-code', 'midi', 'osc'] as const;
 
-const focused = (win: Page) =>
-  win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
+const focused = (win: Page) => win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
 
 async function start(width: number) {
   const { app } = await launchApp();
