@@ -155,12 +155,19 @@ function native(rest: ReviewedPoseFrame, geom: LcbGeom, nameOp: number, roleOp: 
   };
 }
 
-const idCache = new WeakMap<LtBox29, readonly string[]>();
+// Per item, then per band: the view keeps one band object for whatever item its lower third is drawn with (an animation
+// changed while it is up), so a cache keyed by the band alone handed one item another's node ids.
+const idCache = new WeakMap<LcbDef, WeakMap<LtBox29, readonly string[]>>();
 function nodeFrames(def: LcbDef, ctx: LtMotionContext29, shown: readonly LtNodeFrame29[]): LtNodeFrame29[] {
-  let ids = idCache.get(ctx.box);
+  let byBox = idCache.get(def);
+  if (!byBox) {
+    byBox = new WeakMap();
+    idCache.set(def, byBox);
+  }
+  let ids = byBox.get(ctx.box);
   if (!ids || ids.length === 0) {
     ids = def.scene(ctx).map((n) => n.id);
-    idCache.set(ctx.box, ids);
+    byBox.set(ctx.box, ids);
   }
   const have = new Set(shown.map((n) => n.id));
   return [...shown, ...ids.filter((id) => !have.has(id)).map((id) => ({ id, opacity: 0 }))];
