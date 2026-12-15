@@ -224,7 +224,7 @@ describe('the Max GPU contract (ONE unit space, new channels)', () => {
     expect(ltGpuProblems29([{ ...rail, thickness: 2 / 1080 }]).join('\n')).toMatch(/thinnest section/u);
     expect(ltGpuProblems29([{ ...rail, depth: 2 / 1080 }]).join('\n')).toMatch(/thinnest section/u);
     expect(ltGpuProblems29([{ ...rail, profile: 'sheared-cross-section: height 0.09' }]).join('\n')).toMatch(
-      /kernel's words/u,
+      /kernel’s words/u,
     );
     // The contract's thinnest section is exactly the kernel's own minimum, so it builds.
     const thinnest: TemplateVolume29 = {
@@ -250,7 +250,7 @@ describe('the Max GPU contract (ONE unit space, new channels)', () => {
       position: [-5.5, -0.75, 0.2],
       view: { kind: 'perspective', focal: 0.1, vanish: [0, 0] },
     };
-    expect(ltGpuProblems29([eye]).join('\n')).toMatch(/perspective's eye/u);
+    expect(ltGpuProblems29([eye]).join('\n')).toMatch(/perspective’s eye/u);
   });
 
   it('hands a point field to the kernel as its points node (bead, box, diameter, most beads)', () => {
