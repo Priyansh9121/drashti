@@ -47,6 +47,7 @@ import {
 } from './lower-third-29-paint';
 import { createReviewedOrnamentHost, type ReviewedOrnamentHost } from './lower-third-29-ornament';
 import { clockHeld, engineNow, onClockJump } from './clock';
+import { onFontArrival } from './font-arrivals';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
 import { liftGlideOffset, liftGlideTransform, useBandGlide, useLiftGlide } from './lift-glide';
@@ -63,6 +64,7 @@ import {
   LtMotionOverlay29,
   createLtTakeoverShare29,
   ltBandOrigin29,
+  ltFontArrivals29,
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
@@ -767,10 +769,13 @@ function LowerThirdPicture({
       setBox29((previous) => (sameLtBox29(previous, next) ? previous : next));
     };
     measure();
-    if (typeof ResizeObserver !== 'function') return;
+    // Measured again when a face of its words' font arrives, which may move them without resizing the band (R03).
+    const unheard = onFontArrival(ltFontArrivals29(look29?.font ?? null), measure);
+    if (typeof ResizeObserver !== 'function') return unheard;
     const observer = new ResizeObserver(measure);
     observer.observe(band);
     return () => {
+      unheard();
       observer.disconnect();
     };
   }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29]);

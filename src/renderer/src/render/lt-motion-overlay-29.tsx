@@ -11,6 +11,8 @@ import type {
   LtNodePaint29,
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
+import type { ArrivalFilter } from './font-arrivals';
+import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 
 /*
  * The view side of the alpha.29 lower-third motions (shared/lt-motion-29/contract.ts), used by LowerThirdView:
@@ -286,6 +288,17 @@ export function measureLtBox29(band: HTMLElement, px: number): LtBox29 {
       element.style.transform = kept[i] ?? '';
     });
   }
+}
+
+/**
+ * R03 (render/font-arrivals.ts) for the band's measure: the arrivals that can move its words, a face of the look's font
+ * (fontFamilyFor's list with no language's, which has every bundled font it ends in) or one that names no face. A
+ * studio face that lands after the commit moves the words, and a band across the slide or words that keep their wrap
+ * resize nothing the ResizeObserver sees: the scene would stay built on the fallback's rects.
+ */
+export function ltFontArrivals29(font: string | null): ArrivalFilter {
+  const families = familiesIn([fontFamilyFor(font, null)]);
+  return (faces) => facesChange(families, faces);
 }
 
 /** Two measurements alike (a resize that changed nothing redraws nothing). */
