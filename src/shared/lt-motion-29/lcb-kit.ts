@@ -155,8 +155,10 @@ function native(rest: ReviewedPoseFrame, geom: LcbGeom, nameOp: number, roleOp: 
   };
 }
 
-// Per item, then per band: the view keeps one band object for whatever item its lower third is drawn with (an animation
-// changed while it is up), so a cache keyed by the band alone handed one item another's node ids.
+/**
+ * Scene ids per item, then per measured band. Per item first: the four items share this kit, and the view keeps
+ * one band object while its measure is unchanged, so a band alone would hand one item another item's ids.
+ */
 const idCache = new WeakMap<LcbDef, WeakMap<LtBox29, readonly string[]>>();
 function nodeFrames(def: LcbDef, ctx: LtMotionContext29, shown: readonly LtNodeFrame29[]): LtNodeFrame29[] {
   let byBox = idCache.get(def);
