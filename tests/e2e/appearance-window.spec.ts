@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { familyOf } from '../../src/shared/appearance/appearances';
+import { familyOf, FOLLOW } from '../../src/shared/appearance/appearances';
 import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
 import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
 import { CORE_DISPLAY_GROUP } from '../../src/shared/appearance/combination-manifest';
@@ -127,16 +127,29 @@ test('favourites: the chosen one starred, shown first after the ten defaults, ke
   await again.app.close();
 });
 
-test('Moving: On / Off says what the chosen one moves, and Off stops it at once; the keyboard and axe, dark and light', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'diwali' });
+/*
+ * Moving (a lead-approved supersede, 16 Dec): no alpha.29 colour set moves, and alpha.28's Diwali is Follow the
+ * computer now (CHANGES-29.md Colour §1, §4; cf6f14bd1 "Start Main with the twenty bundled colour catalogues",
+ * bc490edcf "Prepare strict catalogue service mount": combinationAppearance has no `moving`; 59c653fd4 "Persist
+ * arrangement choices": any old choice but Black or White is read as Follow). So "Diwali moves: … glow" and Off
+ * stopping its glow are retired with the live looks (appearance-moving.spec.ts: a saved Diwali opens still). The switch
+ * stays, kept per computer (CATALOGUE-MOUNT-API.md:25, "Moving … remain supported"): On at first, its words naming the
+ * chosen one as still (AppearanceDialog.tsx MovingChoice), Off and On said on <html> at once. The keyboard and axe as
+ * before, from Follow the computer, where Diwali starts now.
+ */
+test('Moving: On / Off says the chosen one is still, and Off and On are said at once; the keyboard and axe, dark and light', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1024, height: 645 });
   await operatorReady(win);
+  // Follow the computer shows Black on a dark computer and White on a light one (CHANGES-29 Colour §3).
+  const shown = (await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors))
+    ? 'Black'
+    : 'White';
   await openWindow(win, app);
   const moving = sheet(win).getByRole('switch', { name: 'Moving' });
   await expect(moving).toHaveAttribute('aria-checked', 'true');
-  await expect(sheet(win).getByTestId('appearance-moving-words')).toContainText('Diwali moves:');
-  await expect(sheet(win).getByTestId('appearance-moving-words')).toContainText('glow');
+  await expect(sheet(win).getByTestId('appearance-moving-words')).toContainText(`${shown} is still.`);
   await moving.click();
   await expect(moving).toHaveAttribute('aria-checked', 'false');
   await expect(win.locator('html')).toHaveAttribute('data-moving', 'off');
@@ -145,11 +158,11 @@ test('Moving: On / Off says what the chosen one moves, and Off stops it at once;
   // One Tab stop for the choices: it lands on the chosen one, and the arrows move the choice.
   const chosen = sheet(win).locator('[data-testid="appearance-choice"][aria-checked="true"]');
   await chosen.focus();
-  await expect(chosen).toHaveAttribute('data-choice', 'diwali');
+  await expect(chosen).toHaveAttribute('data-choice', FOLLOW);
   await win.keyboard.press('ArrowRight');
   await expect(
     sheet(win).locator('[data-testid="appearance-choice"][aria-checked="true"]'),
-  ).not.toHaveAttribute('data-choice', 'diwali');
+  ).not.toHaveAttribute('data-choice', FOLLOW);
   await expect(sheet(win).locator('[data-testid="appearance-choice"][aria-checked="true"]')).toBeFocused();
   // axe in a dark appearance and in a light one ("both modes").
   for (const id of ['black', 'white']) {
