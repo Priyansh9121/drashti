@@ -761,7 +761,7 @@ function LowerThirdPicture({
   /** Explicit output comfort only. The operator's MotionChoice is not a producer for this flag. */
   reduced?: boolean;
   replacement?: Replacement | undefined;
-  /** Under Black-out's opaque cover on this screen (Scene): a still one's frame loop waits (sc-pout). */
+  /** Under Black-out's or the Wallpaper's opaque cover on this screen (Scene): a still one's loop waits (sc-pout). */
   covered?: boolean;
 }) {
   const candidate = layer ?? off?.layer;
@@ -991,9 +991,10 @@ function LowerThirdPicture({
       phase === 'still' &&
       (drawing === 'alpha28' ? animation.choreography?.idle !== undefined : tier !== 'standard');
     if (!moving && !idle && !replacing && (phase === 'gone' || motion === 'none')) return;
-    // Under Black-out nobody sees a still one's loop: no frame is asked for (sc-pout). Each frame is the engine's time's,
-    // and every drawing paints its moment before it is shown (below), so uncovered it is where it would have been. An
-    // in, an out or a takeover runs on (each ends on time), and so does one with light clips (videos keep their time).
+    // Under Black-out or the Wallpaper nobody sees a still one's loop: no frame is asked for (sc-pout). Each frame is
+    // the engine's time's, and every drawing paints its moment before it is shown (below), so uncovered it is where it
+    // would have been. An in, an out or a takeover runs on (each ends on time), and so does one with light clips
+    // (videos keep their time).
     if (covered && !moving && !replacing && !animation.choreography?.light) return;
     const draw: Drawing = {
       phase,
