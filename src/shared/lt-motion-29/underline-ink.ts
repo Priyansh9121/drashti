@@ -2,7 +2,8 @@
  * underline-ink (lifecycle, sha256 3c4c9122…): the retained native entry inks one open stroke under the name
  * (lower-third-vector-ornaments-29 'ink'). This item owns out / still / takeover:
  * - out, openSegmentFade: the same open stroke breaks into INK_SEGMENTS short open segments (gaps open at the
- *   centre of each period), then the segments fade together; the words fade in place.
+ *   centre of each period), then the segments fade together; the words fade in place over the out track's first
+ *   key (189 ms, D2), as in every other lifecycle.
  * - takeover, openPathContourMorph: the one open cubic stroke interpolates, point by point, from the outgoing
  *   underline contour (ctx.from) to this item's contour while the stationary words crossfade.
  * - loop, inkContourHighlight: one short low-opacity highlight slides along the open ink path by arc length.
@@ -42,6 +43,12 @@ export const UNDERLINE_INK_OUT_KEYS: readonly LtKey29[] = [
   { atMs: 0, value: 0 },
   { atMs: 189, value: 0.72 },
   { atMs: 420, value: 1 },
+];
+/** D2 (the lead's ruling for the owner, 16 Dec): the bold out words fade 1 -> 0 over the out track's first key. */
+export const UNDERLINE_INK_OUT_WORD_FADE_MS = 189;
+export const UNDERLINE_INK_OUT_WORD_KEYS: readonly LtKey29[] = [
+  { atMs: 0, value: 1 },
+  { atMs: UNDERLINE_INK_OUT_WORD_FADE_MS, value: 0 },
 ];
 /** JSON takeover.tracks[0] shared.inkPath openPathContourMorph. */
 export const UNDERLINE_INK_TAKEOVER_KEYS: readonly LtKey29[] = [
@@ -140,7 +147,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   if (phase === 'out') {
     if (ctx.reduced) return { native: lnaNative(landed, 0, 0, 0), nodes: hidden(d) };
     const v = ltSample29(UNDERLINE_INK_OUT_KEYS, lnaOutTime(ms, ctx));
-    const words = 1 - v;
+    // Bold: the words clear by 189 ms (D2). Calm keeps its whole-out word fade inside the approved 180 ms.
+    const words = ctx.movement === 'calm' ? 1 - v : ltSample29(UNDERLINE_INK_OUT_WORD_KEYS, ms);
     const broken = openSegmentFade(v);
     return {
       native: lnaNative(landed, 1, words, words, { lottie: 0 }),
