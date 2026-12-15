@@ -1108,8 +1108,9 @@ body
  * a state's own colour (hover:text-fg) still comes after them.
  */
 /*
- * The lines between the columns (operator/ArrangementGrid.tsx, `list` and `live`), in a colour set: each stands 3:1 off
- * the columns either side of it wherever one colour can (--set-divider-<column>, shared/appearance/set-words.ts; White's
+ * The lines between the columns (operator/ArrangementGrid.tsx, `list` and `live`), in a colour set: a column boundary
+ * shows at 3:1, so each line stands 3:1 off both columns wherever they are closer than that to each other, and off
+ * every column it runs beside where one colour can (--set-divider-<column>, shared/appearance/set-words.ts; White's
  * LIVE line was 2.14:1 on its black LIVE column); its zone's own edge elsewhere.
  */
 .arrangement-divider {
@@ -1120,6 +1121,16 @@ body
 }
 [data-arrangement-divider='live'] > * {
   --color-field: var(--set-divider-live, var(--divider-own-field));
+}
+/* Simple Mode's and Practice's two splitters (operator/Layout.tsx), drawn in the window's field: the same rule. */
+:is([data-testid='column-left'], [data-testid='column-middle']) + [role='separator'] {
+  --divider-own-field: var(--color-field);
+}
+[data-testid='column-left'] + [role='separator'] > * {
+  --color-field: var(--set-layout-line-list, var(--divider-own-field));
+}
+[data-testid='column-middle'] + [role='separator'] > * {
+  --color-field: var(--set-layout-line-live, var(--divider-own-field));
 }
 /*
  * ON AIR's words (stream/OnAirBadges.tsx: white on --color-onair): in a colour set, white where they read on the set's

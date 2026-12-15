@@ -7,13 +7,14 @@ import { parseDraftCatalogue, type DraftCombination } from '../shared/appearance
 import {
   DIVIDER_COLUMNS,
   DIVIDER_SIDES,
+  LAYOUT_SIDES,
   oklabMix,
   PIP_LIT_TINT,
   SET_ZONES,
   type SetZone,
 } from '../shared/appearance/set-words';
 import { appearanceVars } from '../shared/appearance/vars';
-import { contrastRatio, luminance, over } from '../shared/contrast';
+import { contrastRatio, over } from '../shared/contrast';
 
 /*
  * The rest of the contrast findings in every alpha.29 colour set (the lead's batch 4), measured in all 2,000 sets:
@@ -24,7 +25,7 @@ import { contrastRatio, luminance, over } from '../shared/contrast';
  *   edge on the bar;
  * - LIVE's fill carries white words at 4.5:1 (a LIVE badge, Simple Mode's lit covers), ON AIR's words read on its fill;
  * - outside the columns (a dialog, a menu, Simple Mode): headings, words and secondary words at 4.5:1;
- * - the lines between the columns stand 3:1 off the columns either side, wherever one colour can.
+ * - every column boundary shows at 3:1: its line 3:1 off both columns, or the two columns 3:1 apart.
  * Every colour is the set's own wherever it already reads.
  */
 
@@ -133,7 +134,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     );
     expect(css).toContain('.bg-onair.text-white { color: var(--set-onair-words, #fff); }');
     expect(css).toContain(
-      ".arrangement-divider { --divider-own-field: var(--color-field); } [data-arrangement-divider='list'] > * { --color-field: var(--set-divider-list, var(--divider-own-field)); } [data-arrangement-divider='live'] > * { --color-field: var(--set-divider-live, var(--divider-own-field)); }",
+      ".arrangement-divider { --divider-own-field: var(--color-field); } [data-arrangement-divider='list'] > * { --color-field: var(--set-divider-list, var(--divider-own-field)); } [data-arrangement-divider='live'] > * { --color-field: var(--set-divider-live, var(--divider-own-field)); } :is([data-testid='column-left'], [data-testid='column-middle']) + [role='separator'] { --divider-own-field: var(--color-field); } [data-testid='column-left'] + [role='separator'] > * { --color-field: var(--set-layout-line-list, var(--divider-own-field)); } [data-testid='column-middle'] + [role='separator'] > * { --color-field: var(--set-layout-line-live, var(--divider-own-field)); }",
     );
     // LIVE's fill carries white words again (Simple Mode's lit covers, appearance-professional.spec): no rule over them.
     expect(css).not.toContain('.bg-live.text-white');
@@ -157,14 +158,18 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     expect(vars['--set-words-window']).toBe('initial');
     expect(vars['--set-heading-window']).toBe('initial');
     expect(vars['--set-onair-words']).toBe('initial');
-    for (const column of DIVIDER_COLUMNS) expect(vars[`--set-divider-${column}`]).toBe('initial');
+    for (const column of DIVIDER_COLUMNS) {
+      expect(vars[`--set-divider-${column}`]).toBe('initial');
+      expect(vars[`--set-layout-line-${column}`]).toBe('initial');
+    }
   });
 
   it('reach 4.5:1 for words and 3:1 for marks on every ground, in every set of all twenty catalogues', () => {
     const low: string[] = [];
     const pressed: string[] = [];
     let measured = 0;
-    let beyond = 0;
+    const unseen: string[] = [];
+    const boundaries = { lines: 0, parts: 0, byLine: 0, byColumns: 0 };
     let pairs = 0;
     const at = (what: string, ratio: number, least: number, entry: DraftCombination) => {
       pairs += 1;
@@ -195,7 +200,11 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
         // Depth's ring round the live picture, on the zone's surface: its own (look-depth.css) unless the set gives one.
         const ring =
           vars[`--set-live-ring-${zone}`] === 'initial' ? undefined : vars[`--set-live-ring-${zone}`];
-        if (ring !== undefined) expect(ring, `${zone}: a ring is "#rrggbbaa"`).toMatch(/^#[0-9a-f]{8}$/u);
+        if (ring !== undefined) {
+          expect(ring, `${zone}: a ring is "#rrggbbaa"`).toMatch(/^#[0-9a-f]{8}$/u);
+          // In LIVE's own family: the zone's LIVE mark, at an alpha.
+          expect(ring.slice(0, 7), `${zone}: the ring is LIVE’s mark`).toBe(mark);
+        }
         const drawn = ring
           ? over(ring.slice(0, 7), parseInt(ring.slice(7, 9), 16) / 255, surface)
           : dark
@@ -244,28 +253,33 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
         4.5,
         entry,
       );
-      // The lines between the columns: 3:1 off every column each stands beside, wherever one colour can; else as far
-      // off the nearer as one colour stands (a dark column and a light one under 9:1 apart).
+      // The lines between the columns (the arrangement's two, and Simple Mode's and Practice's, Layout.tsx): a column
+      // boundary shows at 3:1, by its line standing 3:1 off both columns or by the two columns 3:1 apart.
       const sides = DIVIDER_SIDES[entry.arrangement];
       if (!sides) throw new Error(`${entry.arrangement}: no dividers`);
-      for (const column of DIVIDER_COLUMNS) {
-        const side = sides[column];
-        const beside = side.between.map((zone) => token(entry, `--zone-${zone}-surface`));
-        const line = given(vars, `--set-divider-${column}`) ?? token(entry, `--zone-${side.zone}-edge`);
-        const worst = Math.min(...beside.map((ground) => contrastRatio(line, ground)));
-        const lums = beside.map(luminance);
-        let best = 0;
-        for (let at = 0; at <= 1000; at++) {
-          const y = at / 1000;
-          best = Math.max(
-            best,
-            Math.min(...lums.map((g) => (Math.max(y, g) + 0.05) / (Math.min(y, g) + 0.05))),
-          );
-        }
-        if (best >= 3.05) at(`the ${column} line between its columns`, worst, 3, entry);
-        else {
-          beyond += 1;
-          at(`the ${column} line, as far off its columns as one colour stands`, worst, best - 0.08, entry);
+      const lines = DIVIDER_COLUMNS.flatMap((column) => [
+        {
+          what: `the ${column} line`,
+          line: given(vars, `--set-divider-${column}`) ?? token(entry, `--zone-${sides[column].zone}-edge`),
+          between: sides[column].between,
+        },
+        {
+          what: `Simple Mode’s ${column} line`,
+          line: given(vars, `--set-layout-line-${column}`) ?? token(entry, '--zone-left-edge'),
+          between: LAYOUT_SIDES[column].between,
+        },
+      ]);
+      for (const { what, line, between } of lines) {
+        boundaries.lines += 1;
+        for (const [x, y] of between) {
+          const [a, b] = [token(entry, `--zone-${x}-surface`), token(entry, `--zone-${y}-surface`)];
+          boundaries.parts += 1;
+          if (contrastRatio(line, a) >= 3 && contrastRatio(line, b) >= 3) boundaries.byLine += 1;
+          else if (contrastRatio(a, b) >= 3) boundaries.byColumns += 1;
+          else
+            unseen.push(
+              `${entry.arrangement}/${entry.id}: ${what} between ${x} and ${y}, ${line} ${contrastRatio(line, a).toFixed(2)}:1 and ${contrastRatio(line, b).toFixed(2)}:1, the columns ${contrastRatio(a, b).toFixed(2)}:1`,
+            );
         }
       }
       // The Pro bar's lit Black-out: its edge on the bar.
@@ -279,8 +293,11 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     expect(low.slice(0, 40)).toEqual([]);
     expect(measured).toBe(2000);
     expect(pairs).toBeGreaterThan(2000 * 180);
-    // Lines no one colour can stand 3:1 off both sides of (of 4,000): the batch 4 report lists them by arrangement.
-    expect(beyond).toBe(1297);
+    // Every column boundary shows: 4,000 arrangement lines and 4,000 of Simple Mode's, none by neither.
+    expect(unseen).toEqual([]);
+    expect(boundaries.lines).toBe(8000);
+    expect(boundaries.parts).toBe(9300);
+    expect(boundaries.byLine + boundaries.byColumns).toBe(9300);
     // Four sets' presses: the batch 3 report's three, and the side's Depth press in two light sets.
     expect(pressed.sort()).toEqual([
       'companion-desk/companion-desk-crown-and-foundation side: Depth’s press',
@@ -315,10 +332,17 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       for (const column of DIVIDER_COLUMNS) {
         const side = DIVIDER_SIDES[entry.arrangement]?.[column];
         if (!side) continue;
-        const own = token(entry, `--zone-${side.zone}-edge`);
-        const beside = side.between.map((zone) => token(entry, `--zone-${zone}-surface`));
-        if (beside.every((g) => contrastRatio(own, g) >= 3) && vars[`--set-divider-${column}`] !== 'initial')
-          count('divider');
+        for (const [name, own, between] of [
+          ['divider', token(entry, `--zone-${side.zone}-edge`), side.between],
+          ['layout-line', token(entry, '--zone-left-edge'), LAYOUT_SIDES[column].between],
+        ] as const) {
+          const beside = between.flat().map((zone) => token(entry, `--zone-${zone}-surface`));
+          if (
+            beside.every((g) => contrastRatio(own, g) >= 3) &&
+            vars[`--set-${name}-${column}`] !== 'initial'
+          )
+            count(name);
+        }
       }
       const heading = token(entry, '--zone-left-on-band');
       const left = grounds(entry, vars, 'left').map(([, ground]) => ground);
