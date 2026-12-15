@@ -109,23 +109,32 @@ function flatVersion(container: SVGGElement, spec: MaxOrnamentSpec): FlatVersion
   root.setAttribute('overflow', 'hidden');
   const nodes: FlatVersion['nodes'] = new Map();
   const centre = (node: OrnamentNode): readonly [number, number] =>
-    node.kind === 'ellipse'
-      ? [node.cx, node.cy]
-      : node.kind === 'rect'
-        ? [node.x + node.width / 2, node.y + node.height / 2]
-        : [
-            (Math.min(...node.points.map(([x]) => x)) + Math.max(...node.points.map(([x]) => x))) / 2,
-            (Math.min(...node.points.map(([, y]) => y)) + Math.max(...node.points.map(([, y]) => y))) / 2,
-          ];
+    node.kind === 'volume'
+      ? node.anchor
+      : node.kind === 'ellipse'
+        ? [node.cx, node.cy]
+        : node.kind === 'rect'
+          ? [node.x + node.width / 2, node.y + node.height / 2]
+          : [
+              (Math.min(...node.points.map(([x]) => x)) + Math.max(...node.points.map(([x]) => x))) / 2,
+              (Math.min(...node.points.map(([, y]) => y)) + Math.max(...node.points.map(([, y]) => y))) / 2,
+            ];
   for (const node of spec.nodes) {
     const face = doc.createElementNS(SVG, 'g');
-    const shape = doc.createElementNS(SVG, node.kind);
-    shape.setAttribute('fill', node.fill);
-    shape.setAttribute('stroke', node.stroke);
-    shape.setAttribute('stroke-width', String(node.strokeWidth));
+    const volume = node.kind === 'volume';
+    const shape = doc.createElementNS(SVG, volume ? 'polyline' : node.kind);
+    shape.setAttribute('fill', volume ? 'none' : node.fill);
+    shape.setAttribute('stroke', volume ? node.fill : node.stroke);
+    shape.setAttribute('stroke-width', String(volume ? node.section : node.strokeWidth));
     shape.setAttribute('stroke-linejoin', 'round');
     shape.setAttribute('stroke-linecap', 'round');
-    if (node.kind === 'polygon' || node.kind === 'polyline')
+    // A volume's flat twin: its path's outline on the page, at its section's width.
+    if (node.kind === 'volume')
+      shape.setAttribute(
+        'points',
+        node.path.map(([x, y]) => `${String(node.anchor[0] + x)},${String(node.anchor[1] + y)}`).join(' '),
+      );
+    else if (node.kind === 'polygon' || node.kind === 'polyline')
       shape.setAttribute('points', node.points.map((point) => point.join(',')).join(' '));
     else if (node.kind === 'rect') {
       for (const key of ['x', 'y', 'width', 'height'] as const) shape.setAttribute(key, String(node[key]));

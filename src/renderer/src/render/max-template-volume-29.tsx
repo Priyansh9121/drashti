@@ -1,0 +1,321 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import type { LowerThirdLiveOptions } from '../../../shared/lower-third-live';
+import type { TemplatePhase29 } from '../../../shared/lower-third-template-clock-29';
+import type { TemplateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
+import type { TemplateDesign29, TemplateVolume29 } from '../../../shared/lower-third-template-types-29';
+import type { LtMotionPhase29 } from '../../../shared/lt-motion-29/contract';
+import type { MaxOrnamentSpec, OrnamentFrame } from '../../../shared/max-ornament';
+import {
+  maxVolumeFrame29,
+  maxVolumeRoute29,
+  maxVolumeSpec29,
+  type MaxVolumeAt29,
+  type MaxVolumeFrameOf29,
+  type MaxVolumeRoute29,
+} from '../../../shared/max-template-volume-29';
+import type { Size } from '../../../shared/scaling';
+import { createMaxOrnamentBackend } from './max-ornament-backend';
+import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
+import {
+  createOutputEffectSession,
+  type OutputEffectBackend,
+  type OutputEffectOptions,
+} from './output-effect-session';
+import { TemplateVectorPlane29 } from './template-vector-29';
+import { useReviewedEnvironment } from './lower-third-29-environment';
+import { drawsWithoutChip } from './chipless';
+
+export type MaxVolumeFactory29 = (
+  canvas: HTMLCanvasElement,
+  spec: MaxOrnamentSpec,
+) => OutputEffectBackend<MaxOrnamentGPUFrame>;
+
+export interface MaxVolumeHost29 {
+  /** Draws one frame on the GPU; 'pro' once it cannot (the caller shows its Pro version from then on). */
+  paint(frame: OrnamentFrame, size: Size): 'max' | 'pro';
+  /** Frames actually drawn (an unchanged frame is not drawn again). */
+  readonly drawn: number;
+  dispose(): void;
+}
+
+/**
+ * The imperative host on the ONE shared output-effect session (its gate: no operator scope, visible, a chip, one
+ * active operator preview per document) and trans-b's kernel backend. Nothing GPU is made before the gate passes;
+ * on any failure (construction, shader, lost context) it reports 'pro' and frees everything (disposeOnClose).
+ */
+export function createMaxVolumeHost29(
+  options: Pick<OutputEffectOptions, 'canvas' | 'scope' | 'visible' | 'gpu'> & {
+    spec: MaxOrnamentSpec;
+    onPro?: () => void;
+  },
+  factory: MaxVolumeFactory29 = createMaxOrnamentBackend,
+): MaxVolumeHost29 {
+  let pro = false;
+  let drawn = 0;
+  let last = '';
+  const fail = () => {
+    if (pro) return;
+    pro = true;
+    options.onPro?.();
+  };
+  const session = createOutputEffectSession<MaxOrnamentGPUFrame>(
+    {
+      canvas: options.canvas,
+      scope: options.scope,
+      active: true,
+      visible: options.visible,
+      gpu: options.gpu,
+      onFailure: fail,
+    },
+    (canvas) => factory(canvas, options.spec),
+  );
+  if (!session) fail();
+  return {
+    paint(frame, size) {
+      if (pro || !session) return 'pro';
+      const key = JSON.stringify([frame, size.width, size.height]);
+      if (key === last) return 'max';
+      if (!session.draw('max-ornament', { progress: 0, size, current: frame })) {
+        fail();
+        return 'pro';
+      }
+      last = key;
+      drawn++;
+      return 'max';
+    },
+    get drawn() {
+      return drawn;
+    },
+    dispose() {
+      session?.dispose();
+    },
+  };
+}
+
+/** A template clock's moment for its volumes: the phase's progress, or its loop's progress while held. */
+export function templateVolumeAt29(
+  phase: TemplatePhase29,
+  frame: TemplateSceneFrame29,
+  reduced: boolean,
+): MaxVolumeAt29 {
+  const { clock } = frame;
+  return {
+    phase,
+    p: phase === 'hold' ? (clock.loopProgress ?? 1) : clock.progress,
+    alpha: clock.alpha,
+    reduced,
+  };
+}
+
+const SOURCE = 'data-lt29-max-source';
+
+/**
+ * A Max template's GPU layer (the scene's gpuLayer): its volumes on a canvas plus the automatic Pro version (the
+ * vector plane) under the same reading grounds. While the GPU draws, each volume's own flat source node is hidden;
+ * the other structural paint, the grounds and the words are untouched. Painted from the existing frame loop only:
+ * `register` hands the caller a paint for each later frame (no second scheduler).
+ */
+export function MaxTemplateVolumeLayer29({
+  design,
+  accent,
+  options,
+  phase,
+  frame,
+  canvas,
+  register,
+}: {
+  design: TemplateDesign29;
+  accent: string;
+  options: LowerThirdLiveOptions;
+  phase: TemplatePhase29;
+  frame: TemplateSceneFrame29;
+  canvas: Size;
+  register: (paint: ((frame: TemplateSceneFrame29) => void) | null) => void;
+}): ReactElement {
+  const environment = useReviewedEnvironment(true, false, options.movement);
+  const [failed, setFailed] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const gpu = design.gpu;
+  const spec = useMemo(
+    () =>
+      gpu
+        ? maxVolumeSpec29(design.id, gpu.sceneGraph, {
+            reference: { width: design.scene.width, height: design.scene.height },
+            accent,
+            seed: gpu.fixedSeed,
+            triangleBudget: gpu.triangleBudget,
+          })
+        : null,
+    [design, gpu, accent],
+  );
+  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it).
+  const chip = !drawsWithoutChip();
+  const route: MaxVolumeRoute29 = maxVolumeRoute29({
+    gpu,
+    tier: options.tier,
+    movement: options.movement,
+    reduced: options.reduced === true || environment.frozen,
+    chip,
+    scope: environment.scope,
+    visible: environment.visible,
+    failed: failed || (gpu !== null && spec === null),
+  });
+  const now = useRef({ phase, frame, reduced: options.reduced === true, canvas });
+  // Kept for the next frame loop paint; a child's layout effect runs before its parent's paint call.
+  useLayoutEffect(() => {
+    now.current = { phase, frame, reduced: options.reduced === true, canvas };
+  });
+  const show = useCallback(
+    (mode: 'max' | 'pro') => {
+      const root = wrap.current;
+      if (!root) return;
+      root.dataset['lt29MaxVolume'] = mode;
+      const sources = new Set(gpu?.sceneGraph.map((volume) => volume.sourceNode));
+      for (const part of root.querySelectorAll<SVGElement>('[data-lt29-target]')) {
+        const id = part.dataset['lt29Target'];
+        if (id === undefined || !sources.has(id)) continue;
+        if (mode === 'max') {
+          part.setAttribute('visibility', 'hidden');
+          part.setAttribute(SOURCE, '');
+        } else if (part.hasAttribute(SOURCE)) {
+          part.removeAttribute('visibility');
+          part.removeAttribute(SOURCE);
+        }
+      }
+    },
+    [gpu],
+  );
+  useLayoutEffect(() => {
+    const holder = stage.current;
+    if (route.mode !== 'max' || !spec || !gpu || !holder) {
+      show('pro');
+      return;
+    }
+    // One fresh canvas per host: a disposed WebGL context is never reused (nor by a remount).
+    const element = holder.ownerDocument.createElement('canvas');
+    element.setAttribute('data-lt29-max-canvas', '');
+    element.setAttribute('aria-hidden', 'true');
+    Object.assign(element.style, {
+      position: 'absolute',
+      inset: '0',
+      width: '100%',
+      height: '100%',
+      pointerEvents: 'none',
+    });
+    holder.appendChild(element);
+    let live = true;
+    const host = createMaxVolumeHost29({
+      canvas: element,
+      spec,
+      scope: environment.scope,
+      visible: environment.visible,
+      gpu: chip,
+      onPro() {
+        if (!live) return;
+        show('pro');
+        setFailed(true);
+      },
+    });
+    let shown: 'max' | 'pro' | null = null;
+    const paint = (next: TemplateSceneFrame29) => {
+      const at = now.current;
+      const mode = host.paint(
+        maxVolumeFrame29(spec, gpu.sceneGraph, templateVolumeAt29(at.phase, next, at.reduced)),
+        at.canvas,
+      );
+      element.dataset['lt29MaxDrawn'] = String(host.drawn);
+      if (mode !== shown) show(mode);
+      shown = mode;
+    };
+    paint(now.current.frame);
+    register(paint);
+    return () => {
+      live = false;
+      register(null);
+      host.dispose();
+      element.remove();
+    };
+  }, [route.mode, spec, gpu, environment.scope, environment.visible, chip, register, show]);
+  return (
+    <div
+      ref={wrap}
+      data-lt29-max-volume="pro"
+      data-lt29-max-reason={route.reason}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+    >
+      <TemplateVectorPlane29 scene={design.scene} />
+      {route.mode === 'max' ? (
+        <div ref={stage} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The reusable entry for the reviewed-48 Max reworks (an LtMotion29 item's `gpu` volumes): one canvas, the item's own
+ * volumes, painted by the caller's existing frame loop with (phase, ms). `reference` is the frame the volumes were
+ * authored in (100 px per unit, origin at its centre, y up), e.g. the band in authored 1080p px. Returns null when
+ * the item must show its Pro flat twin (no chip, Calm, reduced, operator, hidden, or a volume the kernel refuses).
+ */
+export function createLtMotionVolumeHost29(
+  options: Pick<OutputEffectOptions, 'canvas' | 'scope' | 'visible' | 'gpu'> & {
+    id: string;
+    volumes: readonly TemplateVolume29[];
+    reference: MaxVolumeFrameOf29;
+    accent: string;
+    movement: LowerThirdLiveOptions['movement'];
+    reduced: boolean;
+    seed?: number;
+    triangleBudget?: number;
+    /** Takeover: the outgoing item's volumes, whose anchors these remap from. */
+    previous?: readonly TemplateVolume29[];
+    onPro?: () => void;
+  },
+  factory: MaxVolumeFactory29 = createMaxOrnamentBackend,
+): {
+  paint(
+    phase: LtMotionPhase29,
+    ms: number,
+    lengths: { inMs: number; outMs: number; takeoverMs: number },
+    size: Size,
+  ): 'max' | 'pro';
+  dispose(): void;
+} | null {
+  if (
+    options.scope === 'operator' ||
+    !options.visible ||
+    !options.gpu ||
+    options.reduced ||
+    options.movement !== 'bold'
+  )
+    return null;
+  const spec = maxVolumeSpec29(options.id, options.volumes, {
+    reference: options.reference,
+    accent: options.accent,
+    seed: options.seed ?? 29,
+    triangleBudget: options.triangleBudget ?? 18000,
+  });
+  if (!spec) return null;
+  const host = createMaxVolumeHost29({ ...options, spec }, factory);
+  const progress = (ms: number, length: number) => (length > 0 ? Math.min(1, Math.max(0, ms / length)) : 1);
+  return {
+    paint(phase, ms, lengths, size) {
+      const at: MaxVolumeAt29 =
+        phase === 'still'
+          ? { phase: 'hold', p: 1, loopMs: ms }
+          : {
+              phase,
+              ...(phase === 'takeover' && options.previous ? { previous: options.previous } : {}),
+              p: progress(
+                ms,
+                phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs,
+              ),
+            };
+      return host.paint(maxVolumeFrame29(spec, options.volumes, at), size);
+    },
+    dispose() {
+      host.dispose();
+    },
+  };
+}

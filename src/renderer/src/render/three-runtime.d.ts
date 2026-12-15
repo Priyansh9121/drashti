@@ -48,10 +48,23 @@ declare module 'three' {
   }
   export class BufferAttribute {
     array: ArrayLike<number>;
+    count: number;
+    getX(index: number): number;
+    getY(index: number): number;
+    getZ(index: number): number;
+    setZ(index: number, z: number): this;
+  }
+  export class Float32BufferAttribute extends BufferAttribute {
+    constructor(array: number[], itemSize: number, normalized?: boolean);
   }
   export class BufferGeometry {
     type: string;
+    index: BufferAttribute | null;
     getAttribute(name: string): BufferAttribute;
+    setAttribute(name: string, attribute: BufferAttribute): this;
+    setIndex(index: number[]): this;
+    toNonIndexed(): BufferGeometry;
+    computeVertexNormals(): void;
     translate(x: number, y: number, z: number): this;
     dispose(): void;
   }
@@ -64,7 +77,12 @@ declare module 'three' {
   export class LineCurve3 extends Curve<Vector3> {
     constructor(start: Vector3, end: Vector3);
   }
-  export class Shape {
+  export class Path extends CurvePath<Vector2> {
+    constructor(points?: Vector2[]);
+  }
+  export class Shape extends Path {
+    constructor(points?: Vector2[]);
+    holes: Path[];
     moveTo(x: number, y: number): this;
     lineTo(x: number, y: number): this;
     quadraticCurveTo(cx: number, cy: number, x: number, y: number): this;
@@ -92,9 +110,15 @@ declare module 'three' {
         bevelSize: number;
         bevelSegments: number;
         curveSegments: number;
+        bevelOffset?: number;
       },
     );
   }
+  export const ShapeUtils: {
+    area(contour: Vector2[]): number;
+    isClockWise(points: Vector2[]): boolean;
+    triangulateShape(contour: Vector2[], holes: Vector2[][]): number[][];
+  };
   export class TubeGeometry extends BufferGeometry {
     constructor(
       path: Curve<Vector3>,
@@ -154,6 +178,11 @@ declare module 'three' {
   export class OrthographicCamera extends Camera {
     readonly isOrthographicCamera: true;
     constructor(left: number, right: number, top: number, bottom: number, near: number, far: number);
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    updateProjectionMatrix(): void;
   }
   export class WebGLRenderer {
     constructor(options: {

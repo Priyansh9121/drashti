@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { LowerThirdLayer } from '../../../shared/engine/state';
 import type { LowerThirdLiveOptions } from '../../../shared/lower-third-live';
 import type { TemplatePhase29 } from '../../../shared/lower-third-template-clock-29';
@@ -8,6 +8,7 @@ import {
 } from '../../../shared/lower-third-template-scene-frame-29';
 import type { Size } from '../../../shared/scaling';
 import { AuthoredLowerThirdScene29 } from './authored-lower-third-scene-29';
+import { MaxTemplateVolumeLayer29 } from './max-template-volume-29';
 import { loadedTemplateDesign29, loadTemplateDesigns29 } from './template-designs-29';
 
 /** The template's phase for the view's: held while still, or its takeover while it replaces another. */
@@ -54,6 +55,29 @@ export function TemplateLowerThird29({
 }) {
   const [, loaded] = useState(0);
   const design = loadedTemplateDesign29(shown.look.style);
+  // A Max template's GPU volumes are painted inside the same per-frame paint as its scene (no second scheduler).
+  const volumePaint = useRef<((frame: TemplateSceneFrame29) => void) | null>(null);
+  const registerVolume = useCallback((paint: ((frame: TemplateSceneFrame29) => void) | null) => {
+    volumePaint.current = paint;
+  }, []);
+  const onScenePainter = useCallback(
+    (paint: ((frame: TemplateSceneFrame29) => boolean) | null) => {
+      onPainter?.(
+        paint
+          ? (next) => {
+              const changed = paint(next);
+              volumePaint.current?.(next);
+              return changed;
+            }
+          : null,
+      );
+    },
+    [onPainter],
+  );
+  const frame = design ? templateSceneFrame29(design, phase, elapsedMs, options) : null;
+  useLayoutEffect(() => {
+    if (frame) volumePaint.current?.(frame);
+  });
   useEffect(() => {
     if (design) return;
     let live = true;
@@ -64,9 +88,24 @@ export function TemplateLowerThird29({
       live = false;
     };
   }, [design]);
-  if (!design) return null;
-  const frame = templateSceneFrame29(design, phase, elapsedMs, options);
-  if (!frame) return null;
+  if (!design || !frame) return null;
+  // The volumes' colour role is the accent: the layer's own, else its design's.
+  const accent =
+    [shown.look.accent, design.template.input.look.accent].find(
+      (colour): colour is string => colour !== undefined && /^#[\da-f]{6}$/iu.test(colour),
+    ) ?? '#ffffff';
+  const gpuLayer =
+    design.gpu && options.tier === 'max' ? (
+      <MaxTemplateVolumeLayer29
+        design={design}
+        accent={accent}
+        options={options}
+        phase={phase}
+        frame={frame}
+        canvas={canvas}
+        register={registerVolume}
+      />
+    ) : undefined;
   return (
     <div
       data-testid="lower-third-layer"
@@ -87,7 +126,8 @@ export function TemplateLowerThird29({
         canvas={canvas}
         frame={frame}
         userLogo={userLogo}
-        onPainter={onPainter}
+        gpuLayer={gpuLayer}
+        onPainter={onScenePainter}
       />
     </div>
   );

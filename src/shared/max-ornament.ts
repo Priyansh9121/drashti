@@ -1,5 +1,9 @@
 /** Runtime ornament geometry only. Words, reading floors and saved template data stay with the LT engine. */
 export type OrnamentPoint = readonly [number, number];
+export type OrnamentPoint3 = readonly [number, number, number];
+/** Cross-sections a template volume may sweep (TemplateVolume29.profile). */
+export const ORNAMENT_VOLUME_PROFILES = ['flat-ribbon', 'open-rectangular-channel', 'rounded-rail'] as const;
+export type OrnamentVolumeProfile = (typeof ORNAMENT_VOLUME_PROFILES)[number];
 export interface OrnamentBounds {
   x: number;
   y: number;
@@ -21,6 +25,22 @@ export type OrnamentNode = OrnamentPaint &
     | { kind: 'polyline'; points: readonly OrnamentPoint[] }
     | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number }
     | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
+    | {
+        /** An authored XYZ volume (the Max TemplateVolume contract), lit with its own finish. */
+        kind: 'volume';
+        geometry: 'swept-profile' | 'chamfered-solid';
+        profile: OrnamentVolumeProfile;
+        /** Pivot in source px (y down): the volume turns and scales about it. */
+        anchor: OrnamentPoint;
+        /** The XYZ path relative to the anchor, in source px (y down, z towards the viewer). */
+        path: readonly OrnamentPoint3[];
+        /** The profile's cross-section (swept) or the solid's thickness, in source px. */
+        section: number;
+        /** The most path segments the sweep may keep. */
+        segments: number;
+        roughness: number;
+        metalness: number;
+      }
   );
 export const MAX_ORNAMENT_MOTIONS = [
   'ribbon-wave',
@@ -38,6 +58,10 @@ export interface MaxOrnamentSpec {
   motion: MaxOrnamentMotion;
   material: 'metal' | 'paper' | 'ceramic' | 'glass';
   nodes: readonly OrnamentNode[];
+  /** Default 'orbit' (perspective). 'fixed-orthographic' frames the bounds exactly, in register with 2D layout. */
+  camera?: 'orbit' | 'fixed-orthographic';
+  /** The most triangles the built scene may hold; a larger one is refused (the caller keeps its fallback). */
+  triangleBudget?: number;
 }
 export interface OrnamentClock {
   phase: 'in' | 'hold' | 'out' | 'takeover';
@@ -56,6 +80,10 @@ export interface OrnamentPose {
   rz: number;
   scale: number;
   opacity: number;
+  /** Optional per-axis factors on scale (a volume's scaleX/Y/Z); absent = 1. */
+  sx?: number;
+  sy?: number;
+  sz?: number;
 }
 export interface OrnamentFrame {
   nodes: readonly OrnamentPose[];
@@ -70,6 +98,12 @@ const colour = (value: unknown): value is string =>
   typeof value === 'string' && /^(#[0-9a-f]{6}|none)$/i.test(value);
 const identity = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,95}$/.test(value);
+const unitRange = (value: unknown): value is number => finite(value) && value >= 0 && value <= 1;
+
+/** Kernel world units per source px: the bounds' longer side spans 1.6 units. */
+export function ornamentUnit(bounds: OrnamentBounds): number {
+  return 1.6 / Math.max(bounds.width, bounds.height);
+}
 
 /** An internal DTO, never a saved-template migration or an IPC schema. No strings become markup/assets. */
 export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
@@ -100,6 +134,17 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
     !Array.isArray(raw['nodes']) ||
     raw['nodes'].length < 1 ||
     raw['nodes'].length > 64
+  )
+    return null;
+  const camera = raw['camera'];
+  const triangleBudget = raw['triangleBudget'];
+  if (
+    (camera !== undefined && camera !== 'orbit' && camera !== 'fixed-orthographic') ||
+    (triangleBudget !== undefined &&
+      (!finite(triangleBudget) ||
+        !Number.isInteger(triangleBudget) ||
+        triangleBudget < 1 ||
+        triangleBudget > 100000))
   )
     return null;
   const bounds = { x, y, width, height };
@@ -206,10 +251,76 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
         return null;
       nodes.push({ ...paint, kind: 'ellipse', cx, cy, rx, ry });
       vertices += 32;
+    } else if (node['kind'] === 'volume') {
+      const geometry = (['swept-profile', 'chamfered-solid'] as const).find((id) => id === node['geometry']);
+      const profile = ORNAMENT_VOLUME_PROFILES.find((id) => id === node['profile']);
+      const [anchor, section, segments] = [node['anchor'], node['section'], node['segments']];
+      const [roughness, metalness] = [node['roughness'], node['metalness']];
+      if (
+        !geometry ||
+        !profile ||
+        paint.fill === 'none' ||
+        !Array.isArray(anchor) ||
+        anchor.length !== 2 ||
+        !finite(anchor[0]) ||
+        !finite(anchor[1]) ||
+        !inside(anchor[0], anchor[1]) ||
+        !finite(section) ||
+        section < 0.5 ||
+        section > 512 ||
+        !finite(segments) ||
+        !Number.isInteger(segments) ||
+        segments < 1 ||
+        segments > 64 ||
+        !unitRange(roughness) ||
+        !unitRange(metalness) ||
+        !Array.isArray(node['path']) ||
+        node['path'].length < 2 ||
+        node['path'].length > 64
+      )
+        return null;
+      const [ax, ay] = [anchor[0], anchor[1]];
+      const path: OrnamentPoint3[] = [];
+      for (const point of node['path']) {
+        if (
+          !Array.isArray(point) ||
+          point.length !== 3 ||
+          !finite(point[0]) ||
+          !finite(point[1]) ||
+          !finite(point[2]) ||
+          Math.abs(point[2]) > 8192 ||
+          !inside(ax + point[0], ay + point[1])
+        )
+          return null;
+        path.push([point[0], point[1], point[2]]);
+      }
+      if (new Set(path.map((point) => point.join(','))).size < 2) return null;
+      nodes.push({
+        ...paint,
+        kind: 'volume',
+        geometry,
+        profile,
+        anchor: [ax, ay],
+        path,
+        section,
+        segments,
+        roughness,
+        metalness,
+      });
+      vertices += path.length;
     } else return null;
     if (vertices > 4096) return null;
   }
-  return { id: raw['id'], seed, bounds, motion, material, nodes };
+  return {
+    id: raw['id'],
+    seed,
+    bounds,
+    motion,
+    material,
+    nodes,
+    ...(camera === undefined ? {} : { camera }),
+    ...(triangleBudget === undefined ? {} : { triangleBudget }),
+  };
 }
 
 const clamp = (p: number) => Math.max(0, Math.min(1, p));
@@ -251,6 +362,8 @@ export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is Orn
     seen.add(pose['id']);
     for (const key of ['x', 'y', 'z', 'rx', 'ry', 'rz', 'scale', 'opacity'] as const)
       if (!finite(pose[key])) return false;
+    for (const key of ['sx', 'sy', 'sz'] as const)
+      if (pose[key] !== undefined && (!finite(pose[key]) || pose[key] < 0 || pose[key] > 2)) return false;
     if (
       Math.abs(pose['x'] as number) > 1 ||
       Math.abs(pose['y'] as number) > 1 ||
