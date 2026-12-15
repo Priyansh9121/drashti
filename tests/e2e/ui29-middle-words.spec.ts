@@ -161,11 +161,12 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
     await chooseSet(app, win, arrangement, id);
     const middle = win.getByTestId('column-middle');
     await expect(
-      middle.locator('[data-testid="slide-thumb"][aria-current="true"]'),
+      // The chorus comes round three times, so three rows are LIVE.
+      middle.locator('[data-testid="slide-thumb"][aria-current="true"]').first(),
       `${id}: LIVE`,
     ).toBeVisible();
     await expect(
-      middle.locator('[data-testid="slide-thumb"][data-next="true"]'),
+      middle.locator('[data-testid="slide-thumb"][data-next="true"]').first(),
       `${id}: NEXT`,
     ).toBeVisible();
     await expect(middle.locator('[data-testid="slide-thumb"]').first()).toBeVisible();
