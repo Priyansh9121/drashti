@@ -140,7 +140,12 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   return {
     native: native(1, to, to),
     fromWords: rw2bNum(v('from.words', 'opacity', t)),
-    nodes: [{ id: 'p1', opacity: 1 }, arcNode(shared, progress, arcOpacity), dashNode(1, ctx)],
+    nodes: [
+      { id: 'p1', opacity: 1 },
+      // The arc starts on the outgoing ellipse: its colour goes from the outgoing look's accent with it.
+      { ...arcNode(shared, progress, arcOpacity), fromInk: rw2bNum(Math.min(1, Math.max(0, 1 - m))) },
+      dashNode(1, ctx),
+    ],
   };
 }
 
