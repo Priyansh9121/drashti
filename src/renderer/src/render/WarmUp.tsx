@@ -64,6 +64,7 @@ import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
 import { TransitionSweep } from './transition-effects';
 import { loadTemplateDesigns29, loadTemplateDesignsOnceDrawn29 } from './template-designs-29';
+import { loadLowerThirdDrawing, loadLowerThirdDrawingOnceDrawn } from './lower-third-drawing-load';
 
 /*
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
@@ -344,6 +345,16 @@ export async function warmTemplateDesigns29(): Promise<void> {
  */
 export async function warmTemplateDesignsOnceDrawn29(): Promise<void> {
   await loadTemplateDesignsOnceDrawn29();
+}
+
+/**
+ * The lower third's drawing (its own chunk, render/lower-third-drawing-load.ts) loaded before the warm-up draws, so its
+ * lower thirds draw from its first frame: at once for an output's and the stream's, once the operator window has drawn
+ * and is idle for the LIVE picture's, as the designs. A chunk that cannot load leaves them empty; the warm-up goes on.
+ */
+export async function warmLowerThirdDrawing(page: WarmPage): Promise<void> {
+  if (page === 'live') await loadLowerThirdDrawingOnceDrawn();
+  else await loadLowerThirdDrawing().catch(() => undefined);
 }
 
 /**
@@ -1515,9 +1526,9 @@ export function WarmUp({
   // The LIVE structural warm-up's picture, made here before the warm-up is marked, never read back inside it (alpha.27
   // warmread): a canvas read back there waits for every GPU job queued before it. Not decoded first: drawn as before.
   const structurePicture = useMemo(() => (page === 'live' ? makeStructurePicture() : ''), [page]);
-  // The placeholder pictures decoded first, so every frame below draws them; and the alpha.29 templates' designs loaded
-  // (warmTemplateDesigns29; on the LIVE picture once the window has drawn and is idle), so their scenes draw from the
-  // first frame.
+  // The placeholder pictures decoded first, so every frame below draws them; and the alpha.29 templates' designs and
+  // the lower third's drawing loaded (warmTemplateDesigns29, warmLowerThirdDrawing; on the LIVE picture once the
+  // window has drawn and is idle), so they draw from the first frame.
   useEffect(() => {
     let live = true;
     const images = Object.values(pictures).map((src) => {
@@ -1528,6 +1539,7 @@ export function WarmUp({
     void Promise.all([
       ...images.map((img) => img.decode().catch(() => undefined)),
       page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
+      warmLowerThirdDrawing(page),
     ]).then(() => {
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.

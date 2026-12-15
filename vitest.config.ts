@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { unitTempEnv } from './scripts/temp-root.mjs';
 
@@ -22,7 +23,26 @@ const SERIAL_TESTS = [
   'src/shared/appearance/derive.test.ts',
 ];
 
+/**
+ * The lower third's drawing is a chunk of its own in the built pages (lower-third-drawing-load.ts in
+ * src/renderer/src/render: loaded once a page has drawn). A unit test that draws one, or a Scene with one, has it at
+ * once, as before: the view's one import of that loader is given lower-third-drawing-now.ts instead. The loader's own
+ * test imports the real one.
+ */
+const DRAWING_LOAD = './lower-third-drawing-load';
+const DRAWING_NOW = resolve('src/renderer/src/render/lower-third-drawing-now.ts');
+const drawingNow = {
+  name: 'drashti-lower-third-drawing-now',
+  enforce: 'pre' as const,
+  resolveId(source: string, importer: string | undefined) {
+    return source === DRAWING_LOAD && importer?.replaceAll('\\', '/').endsWith('/render/LowerThirdView.tsx')
+      ? DRAWING_NOW
+      : null;
+  },
+};
+
 export default defineConfig({
+  plugins: [drawingNow],
   test: {
     environment: 'node',
     pool: 'forks',
