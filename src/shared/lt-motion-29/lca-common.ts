@@ -4,6 +4,7 @@
  * tracks and the node bookkeeping. Pure: no DOM, clock or Math.random.
  */
 import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
+import { WORD_CROSSFADE_29 } from '../lower-third-lifecycle-core-29';
 import {
   ltLoopMs29,
   ltSample29,
@@ -29,8 +30,11 @@ export const LCA_CALM_TAKEOVER_MS = 250;
 export const LCA_CALM_LOOP_MS = 24000;
 /** The JSON's calm.loopOpacityMax. */
 export const LCA_CALM_LOOP_OPACITY = 0.1;
-/** NOT IN THE JSON: bold loop highlights are "dim" only; the owner decides this peak opacity. */
-export const LCA_BOLD_LOOP_OPACITY = 0.35;
+/**
+ * NOT IN THE JSON: bold loop highlights are "dim" only. Decision D1 (lead, under the owner's delegation, 15 Dec):
+ * every lifecycle's bold loop peaks at the JSON's loopOpacityMax (0.1), the one shared core constant.
+ */
+export const LCA_BOLD_LOOP_OPACITY = WORD_CROSSFADE_29.loopOpacityMax;
 /** NOT IN THE JSON: out has no word track; the words fade 1 -> 0 across the authored out duration. */
 export const LCA_OUT_WORD_KEYS: readonly LtKey29[] = [
   { atMs: 0, value: 1 },

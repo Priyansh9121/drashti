@@ -86,7 +86,7 @@ describe('sidebar-rise lifecycle', () => {
     expect(node(sidebarRise29.frame('still', 9000, ctx), 'trace')?.opacity).toBe(0);
     const v = ltSample29(LOOP, 3000);
     const peak = node(sidebarRise29.frame('still', 3000, ctx), 'trace');
-    expect(peak?.opacity).toBeCloseTo(0.3 * Math.min(1, 8 * v, 8 * (1 - v)), 12);
+    expect(peak?.opacity).toBeCloseTo(0.1 * Math.min(1, 8 * v, 8 * (1 - v)), 12);
     expect(peak?.dashOffset).toBeCloseTo(-(0.06 + 0.88 * v - 0.06), 12);
     // calm: the same track over 24000 ms, at most 0.1
     const calm = node(sidebarRise29.frame('still', 6000, { ...ctx, movement: 'calm' }), 'trace');
