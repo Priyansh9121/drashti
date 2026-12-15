@@ -1,10 +1,20 @@
-import { lowerThirdFadeEase } from './lower-third-29-frame';
 import { REWORK_LT4_ITEMS_29 } from './lower-third-rework-lt4-data-29';
 import type { ReworkItem29, ReworkPhase29, ReworkTrack29 } from './lower-third-rework-lt4-types-29';
 import type { PaintPose29 } from './lower-third-template-types-29';
 
 export { REWORK_LT4_ITEMS_29 } from './lower-third-rework-lt4-data-29';
 export type { ReworkItem29, ReworkPhase29 } from './lower-third-rework-lt4-types-29';
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+/** Same curve as lowerThirdFadeEase (alpha28 --ease-out); duplicated because lower-third-29-frame imports this module's provider. A test pins equality. */
+export const reworkEase29 = (x: number) => {
+  if (x <= 0 || x >= 1) return clamp01(x);
+  const X = (t: number) => ((0.73 * t - 0.42) * t + 0.69) * t;
+  const dX = (t: number) => (2.19 * t - 0.84) * t + 0.69;
+  let t = x;
+  for (let i = 0; i < 6; i++) t -= (X(t) - x) / dX(t);
+  return 1 - (1 - clamp01(t)) ** 3;
+};
 
 const BY_ID = new Map(REWORK_LT4_ITEMS_29.map((item) => [item.id, item]));
 export function reworkItem29(id: string): ReworkItem29 | undefined {
@@ -27,7 +37,7 @@ export function sampleReworkTrack29(track: ReworkTrack29, ms: number): number {
       b = keys[i];
     if (!a || !b || ms > b[0]) continue;
     const span = b[0] - a[0];
-    return span > 0 ? a[1] + (b[1] - a[1]) * lowerThirdFadeEase((ms - a[0]) / span) : b[1];
+    return span > 0 ? a[1] + (b[1] - a[1]) * reworkEase29((ms - a[0]) / span) : b[1];
   }
   return last[1];
 }
@@ -63,7 +73,7 @@ export function reworkFrame29(
     else {
       // Calm: words crossfade over the calm length; ornament construction is skipped.
       const length = phase === 'in' ? item.calm.inMs : item.calm.outMs;
-      const fade = lowerThirdFadeEase(Math.min(1, Math.max(0, ms / length)));
+      const fade = reworkEase29(Math.min(1, Math.max(0, ms / length)));
       const opacity = phase === 'in' ? fade : 1 - fade;
       for (const target of ['name', 'role']) values.set(target, { opacity });
       return values;

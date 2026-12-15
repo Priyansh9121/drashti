@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { lowerThirdFadeEase } from './lower-third-29-frame';
 import {
+  reworkEase29,
   REWORK_LT4_ITEMS_29,
   reworkFrame29,
   reworkItem29,
@@ -22,6 +24,10 @@ const at = (
 };
 
 describe('LT rework 4 authored data', () => {
+  it('uses the same ease as the alpha28 fade', () => {
+    for (const x of [-1, 0, 0.1, 0.37, 0.5, 0.9, 1, 2])
+      expect(reworkEase29(x)).toBeCloseTo(lowerThirdFadeEase(x), 12);
+  });
   it('holds exactly the four items with their authored parts and durations', () => {
     expect(REWORK_LT4_ITEMS_29.map((i) => i.id)).toEqual([
       'swap-cross',

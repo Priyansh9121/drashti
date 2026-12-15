@@ -83,6 +83,8 @@ export interface ReviewedPose {
   kind?: ReviewedShapeKind;
   bar?: boolean;
   clipBox?: boolean;
+  /** Perspective rotateX in degrees (rework hinge); absent for every pre-rework pose. */
+  rx?: number;
 }
 export interface ReviewedPoseFrame {
   panel?: ReviewedPose;
