@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHOREOGRAPHIES } from '../../src/shared/lower-third-choreographies';
 import { LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-third-animations';
@@ -8,7 +8,16 @@ import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import {
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputPages,
+  outputReady,
+  setUpScreen,
+  testDisplays,
+} from './helpers';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -18,7 +27,9 @@ import { setMovement } from './placeholder-slides';
  * - a Standard one taken: no handover; A goes at once and B fades in (250 ms);
  * - a template, either way round: A goes at once and B plays its in (HANDOVER §10b);
  * - the screens read no Reduce motion (lower-third-29-environment.ts): a Pro takeover is the same under it;
- * - each of the 48 alpha.29 motions taken over the one before it: both drawn, then B alone, landed, words shown.
+ * - hidden part-way through a handover: A goes at once, B plays its out, then nothing;
+ * - each of the 48 alpha.29 motions taken over the one before it, Bold and Calm: both drawn, then B alone, landed;
+ * - a key and fill pair (the stream's): both draw the same handover.
  * Placeholder words only. Each picture's words are measured as drawn: the opacity of its words' faces, all the way up.
  */
 const dispatch = (win: Page, command: unknown) =>
@@ -147,6 +158,15 @@ const expectSettled = (frames: Frame[], a: string, b: string, what: string) => {
   expect(of(frames.at(-1) ?? NONE, b)?.words, `${what}: B's words whole`).toBeGreaterThan(0.99);
 };
 
+/** On every frame both are drawn: never neither's words (a flash), never both whole (double words). */
+const expectWords = (both: Frame[], a: string, b: string, what: string) => {
+  const words = (f: Frame, id: string) => of(f, id)?.words ?? 0;
+  for (const f of both) {
+    expect(words(f, a) + words(f, b), `${what}: never neither (a flash)`).toBeGreaterThan(0.9);
+    expect(words(f, a) > 0.95 && words(f, b) > 0.95, `${what}: never both whole (double words)`).toBe(false);
+  }
+};
+
 /** A Pro or Max handover: both on one clock, A's words going as B's come, then B alone. */
 const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms: number) => {
   const both = frames.filter((f) => roles(f) === 'from,to');
@@ -158,10 +178,7 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
     `${what}: neither plays an in or an out`,
   ).toBe(0);
   const words = (f: Frame, id: string) => of(f, id)?.words ?? 0;
-  for (const f of both) {
-    expect(words(f, a) + words(f, b), `${what}: never neither (a flash)`).toBeGreaterThan(0.9);
-    expect(words(f, a) > 0.95 && words(f, b) > 0.95, `${what}: never both whole (double words)`).toBe(false);
-  }
+  expectWords(both, a, b, what);
   expect(new Set(both.map((f) => round(words(f, a)))).size, `${what}: A's words go`).toBeGreaterThan(2);
   expect(new Set(both.map((f) => round(words(f, b)))).size, `${what}: B's words come`).toBeGreaterThan(2);
   expect(words(both[0] ?? NONE, a), `${what}: A whole at the start`).toBeGreaterThan(0.9);
@@ -190,9 +207,9 @@ const expectCut = (frames: Frame[], a: string, b: string, what: string, fade: bo
   expectSettled(frames, a, b, what);
 };
 
-test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, and each of the 48 alpha.29 motions takes over', async () => {
+test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a hide mid-handover leaves nothing, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
   const motions = ltMotionIds29();
-  test.setTimeout(240_000 + motions.length * 6_000);
+  test.setTimeout(240_000 + motions.length * 10_000);
   const isMotion29 = (id: string) => ltMotion29(id) !== undefined;
   const tierOf = (animation: string) =>
     resolveLowerThirdTier({ look: DEFAULT_LOWER_THIRD_LOOK, animation }).tier;
@@ -389,43 +406,184 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     }
     await out.emulateMedia({ reducedMotion: null });
 
-    // The 48 alpha.29 motions (Bold), each taken over the one before it, the first over the last. Every id is run;
-    // what any one of them got wrong is listed at the end.
-    const chain = [...motions, motions[0] ?? ''];
+    // Hidden 200 ms into a handover (Bold): the takeover ends with the Take it belonged to, so A goes at once and B
+    // plays its out; never both after that, nothing stuck, and then no lower third at all. B's words as drawn at its
+    // out's first frame are logged for the report (console: TAKEOVER-HIDE).
+    {
+      const what = `Bold, hidden 200 ms into a handover (${pro2} over ${pro1})`;
+      await first(inputOf(id(), pro1, 'Placeholder hide one'));
+      const one = await take(inputOf(id(), pro2, 'Placeholder hide two'), 200, `${what}, the handover`);
+      expect(
+        one.frames.some((f) => roles(f) === 'from,to'),
+        `${what}: the handover is running`,
+      ).toBe(true);
+      await dispatch(win, { type: 'hideLowerThird' });
+      const going = await watch(out, 2200);
+      up = null as Input | null;
+      const outAt = going.findIndex((f) => of(f, one.b)?.phase === 'out');
+      expect(outAt, `${what}: B plays its out`).toBeGreaterThanOrEqual(0);
+      for (const f of going.slice(0, outAt))
+        expect(roles(f), `${what}: until the hide is drawn, the handover`).toBe('from,to');
+      expect((going[outAt]?.t ?? 0) - (going[0]?.t ?? 0), `${what}: the hide is drawn at once`).toBeLessThan(
+        150,
+      );
+      const after = going.slice(outAt);
+      expect(after.filter((f) => of(f, one.a) !== undefined).length, `${what}: A goes at once`).toBe(0);
+      expect(after.filter((f) => roles(f) !== '').length, `${what}: no handover after the hide`).toBe(0);
+      expect(after.filter((f) => f.pictures.length > 1).length, `${what}: never both after the hide`).toBe(0);
+      expect(after.filter((f) => of(f, one.b)?.phase === 'out').length, `${what}: B's out`).toBeGreaterThan(
+        2,
+      );
+      const gone = after.findIndex((f) => f.pictures.length === 0);
+      expect(gone, `${what}: then gone`).toBeGreaterThan(0);
+      expect(after.slice(gone).filter((f) => f.pictures.length > 0).length, `${what}: nothing stuck`).toBe(0);
+      console.info(
+        `TAKEOVER-HIDE ${JSON.stringify({
+          what,
+          handoverFramesAfterHide: outAt,
+          bWordsAtHide: round(of(one.frames.at(-1) ?? NONE, one.b)?.words ?? 0),
+          bWordsAtOut: round(of(going[outAt] ?? NONE, one.b)?.words ?? 0),
+          outMs: round((after[gone]?.t ?? 0) - (after[0]?.t ?? 0)),
+        })}`,
+      );
+      await expect(out.getByTestId('lower-third-layer'), `${what}: gone`).toHaveCount(0);
+    }
+
+    // The 48 alpha.29 motions, in Bold and in Calm, each taken over the one before it, the first over the last.
+    // Every id is run; what any one of them got wrong is listed at the end.
     const problems: string[] = [];
-    await first(inputOf(id(), chain[0] ?? '', 'Placeholder motion 0'));
-    for (const [k, motionId] of chain.slice(1).entries()) {
-      const motion = ltMotion29(motionId);
-      const own = motion?.owns.includes('takeover') ? motion : null;
-      const ms = own ? own.takeoverMs : 600;
-      const what = `Bold, ${motionId} (${own ? 'its own takeover' : 'the general handover'}) over ${chain[k] ?? ''}`;
-      try {
-        const words = `Placeholder motion ${String(k + 1)}`;
-        const { frames, a, b } = await take(inputOf(id(), motionId, words), ms + 900, what);
-        const both = frames.filter((f) => roles(f) === 'from,to');
-        expect(both.length, `${what}: both drawn on one clock`).toBeGreaterThan(1);
-        const firstB = frames.findIndex((f) => of(f, b) !== undefined);
-        expect(
-          frames.slice(firstB).filter((f) => f.pictures.some((p) => p.phase === 'in' || p.phase === 'out'))
-            .length,
-          `${what}: neither plays an in or an out`,
-        ).toBe(0);
-        expectSettled(frames, a, b, what);
-      } catch (error) {
-        problems.push(error instanceof Error ? (error.message.split('\n')[0] ?? what) : what);
-        // The next one is taken over this one, landed.
-        await expect(out.locator(`[data-lt-id="${up?.id ?? ''}"]`)).toHaveAttribute(
-          'data-lt-phase',
-          'still',
-          {
-            timeout: 10_000,
-          },
-        );
+    for (const movement of ['bold', 'calm'] as const) {
+      await room(movement);
+      const chain = [...motions, motions[0] ?? ''];
+      const name = movement === 'bold' ? 'Bold' : 'Calm';
+      await first(inputOf(id(), chain[0] ?? '', `Placeholder ${movement} motion 0`));
+      for (const [k, motionId] of chain.slice(1).entries()) {
+        const motion = ltMotion29(motionId);
+        const own = motion?.owns.includes('takeover') ? motion : null;
+        // The item's own takeover length in Bold; Calm's is the 250 ms handover.
+        const ms = movement === 'calm' ? 250 : own ? own.takeoverMs : 600;
+        const what = `${name}, ${motionId} (${own ? 'its own takeover' : 'the general handover'}) over ${chain[k] ?? ''}`;
+        try {
+          const words = `Placeholder ${movement} motion ${String(k + 1)}`;
+          const { frames, a, b } = await take(inputOf(id(), motionId, words), ms + 900, what);
+          const both = frames.filter((f) => roles(f) === 'from,to');
+          expect(both.length, `${what}: both drawn on one clock`).toBeGreaterThan(1);
+          const firstB = frames.findIndex((f) => of(f, b) !== undefined);
+          expect(
+            frames.slice(firstB).filter((f) => f.pictures.some((p) => p.phase === 'in' || p.phase === 'out'))
+              .length,
+            `${what}: neither plays an in or an out`,
+          ).toBe(0);
+          expectWords(both, a, b, what);
+          const span = (both.at(-1)?.t ?? 0) - (both[0]?.t ?? 0);
+          expect(span, `${what}: about ${String(ms)} ms of handover`).toBeGreaterThan(ms * 0.6);
+          expect(span, `${what}: about ${String(ms)} ms of handover`).toBeLessThan(ms + 250);
+          expectSettled(frames, a, b, what);
+        } catch (error) {
+          problems.push(error instanceof Error ? (error.message.split('\n')[0] ?? what) : what);
+          // The next one is taken over this one, landed.
+          await expect(out.locator(`[data-lt-id="${up?.id ?? ''}"]`)).toHaveAttribute(
+            'data-lt-phase',
+            'still',
+            {
+              timeout: 10_000,
+            },
+          );
+        }
       }
     }
-    expect(problems, 'the 48 alpha.29 motions taken over').toEqual([]);
+    expect(problems, 'the 48 alpha.29 motions taken over, Bold and Calm').toEqual([]);
     await dispatch(win, { type: 'hideLowerThird' });
     await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+  } finally {
+    await app.close();
+  }
+});
+
+/** The output drawing this screen. */
+async function outputFor(app: ElectronApplication, screenId: string): Promise<Page> {
+  let found: Page | undefined;
+  await expect
+    .poll(async () => {
+      for (const p of outputPages(app))
+        if ((await p.getByTestId('output-root').getAttribute('data-screen')) === screenId) found = p;
+      return found !== undefined;
+    })
+    .toBe(true);
+  if (!found) throw new Error(`no output for ${screenId}`);
+  return found;
+}
+
+test('a key and fill pair (the stream’s) draw the same handover on one clock', async () => {
+  test.setTimeout(120_000);
+  const a = 'slide-left-steady';
+  const b = 'slide-left-quick';
+  for (const animation of [a, b])
+    expect(resolveLowerThirdTier({ look: DEFAULT_LOWER_THIRD_LOOK, animation }).tier).toBe('pro');
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // A key and fill group on the main display and the test's pretend one (as keyfill.spec.ts makes it).
+    const on = (await testDisplays(win)).map((x) => x.id);
+    const screens = await win.evaluate(async (on) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.screens.createGroup('Placeholder switcher');
+      if (!made.ok) throw new Error(made.message);
+      const group = made.snapshot.groups.find((g) => g.name === 'Placeholder switcher');
+      const role = await d.screens.setGroupRole(group?.id ?? '', 'keyfill');
+      if (!role.ok) throw new Error(role.message);
+      for (const id of on) {
+        const used = await d.screens.assignDisplay(group?.id ?? '', id, { coverOperator: true });
+        if (!used.ok) throw new Error(used.message);
+      }
+      return (await d.screens.get()).groups.find((g) => g.id === group?.id)?.screens ?? [];
+    }, on);
+    expect(screens.map((s) => s.feed)).toEqual(['fill', 'key']);
+    const fill = await outputFor(app, screens[0]?.id ?? '');
+    const key = await outputFor(app, screens[1]?.id ?? '');
+    const pair = [
+      ['fill', fill],
+      ['key', key],
+    ] as const;
+    for (const [feed, page] of pair) {
+      await expect(page.getByTestId('output-root')).toHaveAttribute('data-feed', feed);
+      await outputReady(page);
+    }
+    await setMovement(app, 'bold');
+    for (const [, page] of pair)
+      await expect(page.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+    // On the stream: a key and fill pair draws the stream's lower thirds.
+    const stream = (id: string, animation: string, words: string) => ({
+      ...inputOf(id, animation, words),
+      where: 'both' as const,
+    });
+    await dispatch(win, { type: 'showLowerThird', lowerThird: stream('keyfill-a', a, 'Placeholder first') });
+    for (const [, page] of pair)
+      await expect(page.locator('[data-lt-id="keyfill-a"]')).toHaveAttribute('data-lt-phase', 'still', {
+        timeout: 10_000,
+      });
+    await dispatch(win, { type: 'showLowerThird', lowerThird: stream('keyfill-b', b, 'Placeholder second') });
+    const [onFill, onKey] = await Promise.all([watch(fill, 1500), watch(key, 1500)]);
+    for (const [feed, frames] of [
+      ['fill', onFill],
+      ['key', onKey],
+    ] as const) {
+      const what = `Bold, ${b} over ${a} on the ${feed}`;
+      console.info(
+        `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, 'keyfill-a', 'keyfill-b', 0) })}`,
+      );
+      expectHandover(frames, 'keyfill-a', 'keyfill-b', what, 600);
+    }
+    // One clock: the handover's length is the same on both, to within two frames.
+    const span = (frames: Frame[]) => {
+      const both = frames.filter((f) => roles(f) === 'from,to');
+      return (both.at(-1)?.t ?? 0) - (both[0]?.t ?? 0);
+    };
+    expect(Math.abs(span(onFill) - span(onKey)), 'the key and the fill hand over alike').toBeLessThan(40);
+    await dispatch(win, { type: 'hideLowerThird' });
+    for (const [, page] of pair)
+      await expect(page.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
   } finally {
     await app.close();
   }
