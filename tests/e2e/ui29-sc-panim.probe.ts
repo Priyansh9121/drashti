@@ -23,7 +23,9 @@ import { sizeOperatorWindow } from './window-size';
  * Conditions: a graphics chip with Lively or Calm, and software compositing (Chromium's own switch, with the test's
  * status so the app knows), each with the operator window's main thread slowed 4x (CPU throttling).
  * Environment: PANIM_OUT (folder), PANIM_LABEL (this build's name), PANIM_CONDITIONS, PANIM_REPS, PANIM_CPU,
- * PANIM_SCENARIOS (comma list), PANIM_STARTUP=1 (the opening as Drashti starts instead of the interactions).
+ * PANIM_SCENARIOS (comma list), PANIM_STARTUP=1 (the opening as Drashti starts instead of the interactions),
+ * PANIM_CATEGORIES (more trace categories, comma list: for example invalidation tracking), PANIM_SHOW=1 (the
+ * placeholder show's playlist open before tracing, so slide rows with group colours are on screen).
  */
 
 const OUT = process.env['PANIM_OUT'] ?? join(tmpdir(), 'sc-panim');
@@ -44,6 +46,7 @@ const CATEGORIES = [
   'cc',
   'gpu',
   'viz',
+  ...(process.env['PANIM_CATEGORIES'] ?? '').split(',').filter((c) => c !== ''),
 ];
 
 interface Condition {
@@ -143,6 +146,23 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
         if (right) await win.mouse.move(right.x, right.y, { steps: 6 });
       }
       await letTimePass(win, 500, "the last row's hover plays out");
+    },
+    after: async (win) => {
+      await win.mouse.move(PARK.x, PARK.y);
+    },
+  },
+  'slide-hover': {
+    run: async (win) => {
+      // Slide rows whose group colour bar is drawn (a saved colour): each redraws its bar as it is pointed at.
+      const rows = win.locator('[data-testid="slide-thumb"]:has([data-group-colour-bar])');
+      const n = Math.min(await rows.count(), 8);
+      for (let i = 0; i < n; i++) {
+        const box = await rows.nth(i).boundingBox();
+        if (box) await win.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 6 });
+        const right = box ? { x: box.x + box.width * 0.7, y: box.y + box.height / 2 } : null;
+        if (right) await win.mouse.move(right.x, right.y, { steps: 6 });
+      }
+      await letTimePass(win, 500, "the last slide row's hover plays out");
     },
     after: async (win) => {
       await win.mouse.move(PARK.x, PARK.y);
@@ -266,6 +286,19 @@ else
           'data-chip',
           condition.name === 'soft' ? 'no' : 'yes',
         );
+        if (process.env['PANIM_SHOW'] === '1') {
+          await setUpPlaceholderShow(win);
+          await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+          await expect(slidesOf(win, KIRTAN).first()).toBeVisible();
+        }
+        // How many slide rows draw a group colour bar (the slide-hover scenario's rows), kept with the traces.
+        const bars = await win.evaluate(() => ({
+          rows: document.querySelectorAll('[data-testid="slide-thumb"]:has([data-group-colour-bar])').length,
+          drawn: [...document.querySelectorAll<HTMLElement>('[data-group-colour-bar]')].filter(
+            (bar) => bar.style.getPropertyValue('--identity-group-display') !== '',
+          ).length,
+        }));
+        writeFileSync(join(OUT, `${LABEL}--${condition.name}--bars.json`), `${JSON.stringify(bars)}\n`);
         // The rows the hover and menu scenarios point at: the Library opened once, untraced, then closed.
         await openLibrary(win);
         await win.getByTestId('library-close').click();
@@ -290,7 +323,7 @@ else
         if (process.env['PANIM_LIVE'] !== '0') {
           // A show live, then nothing touched: in Lively the LIVE aura breathes (M1-11) for as long as it is lit.
           await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-          await setUpPlaceholderShow(win);
+          if (process.env['PANIM_SHOW'] !== '1') await setUpPlaceholderShow(win);
           await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
           const slide = slidesOf(win, KIRTAN).nth(1);
           const box = await slide.boundingBox();
