@@ -328,8 +328,10 @@ export function WallpapersPanel({
   const [over, setOver] = useState(false);
   const headingId = useId();
   // What is this? (Pro Mode's: Simple Mode has no ? of its own), its room held while Help is off (alpha.24,
-  // middlehelp): Help coming or going never moves Import….
-  const help = useWhatIsThis('wallpapers', { keepRoom: !picker });
+  // middlehelp): Help coming or going never moves Import…. In the picker too (alpha.29, middle-help:152): there its ?
+  // ends the hint line, and without its room the hint wrapped as Help came, and the picker, held at its foot over the
+  // Wallpaper row, grew upwards and moved its heading 15-31 px.
+  const help = useWhatIsThis('wallpapers', { keepRoom: true });
   useEffect(() => {
     watchWallpapers();
     addWhenEndsToMenu();
