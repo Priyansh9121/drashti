@@ -82,13 +82,15 @@
   }
 }
 /*
- * With the tools in the top bar (A, D, E, G and H), the group's words and Picture in Picture's words and ↗ come back only
- * where the bar fits with them: from 2064 px, 2256 with Phones on (top-bar.ts ARRANGED_TOPBAR_WORDS_FROM). Between 1440
- * and there they keep the icons alone they have below 1440, so the centred tool row never spills over the Calendar or
- * under Stream (SC-RUN1 RC8). દૃષ્ટિ keeps 1440 (the owner's 1512 px window shows it: a28-owner-left.spec.ts).
+ * With the tools in the top bar (A, D, E, G and H), the group's words and Picture in Picture's words and ↗ show only
+ * where the bar has measured room for them: every tool in the bar and what is live whole beside them (top-bar-fold.ts
+ * sets data-header-words-fit). They are the first to give way as the bar narrows, before a long live line shortens and
+ * before any tool folds into More (the lead's ruling of 16 Dec 2026, one measured rule in place of SC-RUN1 RC8's 2064
+ * and 2256 px). Until then they keep the icons alone they have below 1440 px. દૃષ્ટિ keeps 1440 (the owner's 1512 px
+ * window shows it: a28-owner-left.spec.ts); the rail and grid arrangements keep their 1440 px words.
  */
-@media (1440px <= width < 2064px) {
-  [data-header-arranged][data-header-tools='topbar'] [data-header-words] {
+@media (width >= 1440px) {
+  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-header-words] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -99,33 +101,15 @@
     white-space: nowrap;
     border-width: 0;
   }
-  [data-header-arranged][data-header-tools='topbar'] button:has(> [data-header-words]) {
+  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit])
+    button:has(> [data-header-words]) {
     width: 32px !important;
     min-width: 32px;
     padding-inline: 0 !important;
   }
-  [data-header-arranged][data-header-tools='topbar'] [data-top-pip] [data-opens-window] {
-    display: none;
-  }
-}
-@media (2064px <= width < 2256px) {
-  [data-header-arranged][data-header-tools='topbar'][data-header-crowded] [data-header-words] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border-width: 0;
-  }
-  [data-header-arranged][data-header-tools='topbar'][data-header-crowded] button:has(> [data-header-words]) {
-    width: 32px !important;
-    min-width: 32px;
-    padding-inline: 0 !important;
-  }
-  [data-header-arranged][data-header-tools='topbar'][data-header-crowded] [data-top-pip] [data-opens-window] {
+  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit])
+    [data-top-pip]
+    [data-opens-window] {
     display: none;
   }
 }

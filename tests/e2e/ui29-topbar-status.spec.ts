@@ -1,0 +1,194 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { answerAgain, stopAnswering } from './access';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { settle, topBar, topBarFaults as faults, type TopBar } from './top-bar-fold';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * The top bar's live status is always drawn whole (the lead's ruling of 16 Dec 2026, after the 1280 px More fold left
+ * "Nothing live" cut short in 36 of the BASICS probe's 80 cells, and the access line took it away at 1024): "Nothing
+ * live", its badge and the on-air states beside it. As the bar narrows it gives way in one order (the lead's second
+ * ruling that day): the group's words become icons, then a long live line (a deck's name · slide) shortens, its full
+ * words in its title, to the room "Nothing live" takes, and only then do tools fold into More, from the last one, no
+ * more of them than that floor needs: one fewer folded would not fit (with top-bar-fold.ts's margin, so the bar never
+ * folds and unfolds a chip, or its words, again and again). One tool alone is never folded, as More would take its place
+ * and free nothing. So going live never folds a tool, and at 1440 px, where દૃષ્ટિ joins, a slide live keeps as many
+ * tools in view as at 1410.
+ */
+
+const ARRANGEMENTS = [
+  'console',
+  'night',
+  'daylight',
+  'mirror',
+  'slides-first',
+  'studio',
+  'big-live',
+  'cue-list',
+  'companion-desk',
+  'reading-desk',
+  'media-workbench',
+  'laptop-deck',
+  'lyrics-desk',
+  'video-watch',
+  'stage-cues',
+  'room-to-read',
+  'cross-desk',
+  'inner-spine',
+  'broadcast-bridge',
+  'paired-bays',
+] as const;
+const SIZES = [
+  { width: 1024, height: 645 },
+  { width: 1280, height: 720 },
+  { width: 1410, height: 900 },
+  { width: 1440, height: 900 },
+  { width: 1512, height: 982 },
+  { width: 1920, height: 1080 },
+] as const;
+/** A deck of three slides named `title`, its first slide live, once the top bar is measured for it. */
+async function goLive(win: Page, title: string) {
+  const made = await win.evaluate(
+    ([name, text]) => (globalThis as PageGlobals).drashti.library.newFromWords(name, text),
+    [title, 'One\n\nTwo\n\nThree'] as const,
+  );
+  if (!made.ok) throw new Error(made.message);
+  await win.evaluate(
+    (presentationId) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'goLive',
+        presentationId,
+        slideIndex: 0,
+      }),
+    made.id,
+  );
+  await expect(win.getByTestId('live-text')).toContainText(`${title} · slide 1 of 3`);
+  await settle(win);
+  return topBar(win);
+}
+
+/** A deck name long enough to be shortened at every width the top bar is tried at here. */
+const LONG = 'Morning sabha · Shri Harililamrut, the long verses of the evening katha, sung twice';
+
+test('the top bar’s live status is whole in every Layout from 1024 to 1920 px, the fewest tools folded into More for it', async () => {
+  test.setTimeout(5 * 60_000);
+  const { app } = await launchApp();
+  const cells: (TopBar & { arrangement: string; width: number })[] = [];
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    for (const size of SIZES) {
+      await sizeOperatorWindow(app, win, size);
+      for (const id of ARRANGEMENTS) {
+        expect(
+          await win.evaluate(
+            (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
+            `arrangement:${id}`,
+          ),
+        ).toEqual({ ok: true });
+        await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', id);
+        await settle(win);
+        cells.push({ ...(await topBar(win)), arrangement: id, width: size.width });
+      }
+    }
+  } finally {
+    const out = process.env['UI29_TOPBAR_OUT'];
+    if (out) {
+      mkdirSync(out, { recursive: true });
+      writeFileSync(join(out, 'top-bar-folds.json'), JSON.stringify(cells, null, 1));
+    }
+    await app.close();
+  }
+  expect(cells).toHaveLength(ARRANGEMENTS.length * SIZES.length);
+  const wrong = cells.flatMap((cell) =>
+    faults(cell).map((line) => `${cell.arrangement} ${String(cell.width)}: ${line}`),
+  );
+  expect(wrong, `${String(wrong.length)} top-bar fault(s)`).toEqual([]);
+});
+
+test('a long live line at 1280 × 720 shortens, its full words in its title, and folds no tool; a shorter one shortens less', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await settle(win);
+    const idle = await topBar(win);
+    expect(idle.words).toBe('Nothing live');
+    expect(idle.short).toBe(0);
+    expect(faults(idle)).toEqual([]);
+    const long = await goLive(win, LONG);
+    expect(faults(long)).toEqual([]);
+    expect(long.short, 'the long line shortened').toBeGreaterThan(0);
+    expect(long.title).toBe(`Live: ${LONG} · slide 1 of 3`);
+    expect(long.folded, 'no tool folded for a live line').toEqual(idle.folded);
+    // A shorter one ("Live: Om · slide 1 of 3", still wider than "Nothing live") is shortened less, and folds none.
+    const short = await goLive(win, 'Om');
+    expect(faults(short)).toEqual([]);
+    expect(short.short, 'a shorter line shortened less').toBeLessThan(long.short);
+    expect(short.folded).toEqual(idle.folded);
+  } finally {
+    await app.close();
+  }
+});
+
+test('at 1440 × 900 with a slide live no fewer tools are in view than at 1410; the line shortens first, the words stay icons', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1410, height: 900 });
+    await settle(win);
+    const at1410 = await goLive(win, LONG);
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    await settle(win);
+    const at1440 = await topBar(win);
+    for (const bar of [at1410, at1440]) {
+      expect(bar.placement).toBe('topbar');
+      expect(faults(bar)).toEqual([]);
+      expect(bar.short, `the long line shortened (${bar.words})`).toBeGreaterThan(0);
+      expect(bar.shownWords).toBe(false);
+    }
+    expect(at1440.chips.length, 'tools in view at 1440').toBeGreaterThanOrEqual(at1410.chips.length);
+    expect(at1440.folded).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the access line at 1024 × 645 folds tools for itself; the live status stays whole, and the tools come back as it goes', async () => {
+  test.setTimeout(150_000);
+  // As access-stop.spec.ts's QUICK: a check every 2 s, the line after 12 s with no answer; "the hour" 10 minutes.
+  const { app, access } = await launchApp({
+    DRASHTI_TEST_ACCESS_CHECK_MS: '2000',
+    DRASHTI_TEST_ACCESS_TIMEOUT_MS: '1000',
+    DRASHTI_TEST_ACCESS_BAR_MS: '12000',
+    DRASHTI_TEST_ACCESS_STOP_MS: '600000',
+  });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await settle(win);
+    const before = await topBar(win);
+    expect(faults(before)).toEqual([]);
+    stopAnswering(access);
+    const line = win.getByTestId('access-offline-notice');
+    await expect(line).toBeVisible({ timeout: 60_000 });
+    await settle(win);
+    const crowded = await topBar(win);
+    expect(faults(crowded)).toEqual([]);
+    expect(crowded.words).toBe('Nothing live');
+    expect(crowded.folded.length).toBeGreaterThan(before.folded.length);
+    answerAgain(access);
+    await expect(line).toHaveCount(0, { timeout: 30_000 });
+    await settle(win);
+    const after = await topBar(win);
+    expect(faults(after)).toEqual([]);
+    expect(after.folded.length).toBeLessThan(crowded.folded.length);
+  } finally {
+    await app.close();
+  }
+});

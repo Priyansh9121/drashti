@@ -12,21 +12,19 @@ import {
 import { helpOn } from './help';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { expectTopBarFold } from './top-bar-fold';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 
 /*
  * alpha.29: Pro opens in the Console arrangement (68105b6ba), whose tools are chips in the top bar, one horizontal
  * toolbar (ToolRail.tsx PlacedToolRail, placement 'topbar'; 2d2aa5976, eb8aa9072, 4dd45994e; BUILD-SPEC.md §2 A,
- * "tools: top bar"), each tool's panel in the open tool's place under LIVE. Where the top bar is narrow it folds QR
- * code, MIDI and OSC into More (`tool-more`, its menu `tool-more-menu`; tool-rail-layout.ts; BUILD-SPEC.md §2: "At 1024
- * px, QR, MIDI and OSC fold into More"). The shared live-tools.ts still reads alpha.28's rail (expectProToolInventory:
- * a vertical toolbar holding all ten; selectLiveTool: the trigger visible at once), so these local equals stand in for
- * it here. Whether the top bar folds between 1024 and 1440 (1280, 1410) is the owner's open question: only CI's window
- * pins the fold.
+ * "tools: top bar"), each tool's panel in the open tool's place under LIVE. Where the top bar has no room for its live
+ * status beside them it folds its last tools into More (`tool-more`, its menu `tool-more-menu`; tool-rail-layout.ts),
+ * as many as it measures (top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of BUILD-SPEC.md §2's "At 1024
+ * px, QR, MIDI and OSC fold into More" and 0f80bde1a's 1280 px; ./top-bar-fold.ts checks it). The shared live-tools.ts
+ * still reads alpha.28's rail (expectProToolInventory: a vertical toolbar holding all ten; selectLiveTool: the trigger
+ * visible at once), so these local equals stand in for it here. CI's window pins that the top bar folds there.
  */
-
-/** The three the top bar folds into More at CI's window (BUILD-SPEC.md §2). */
-const FOLDED_AT_CI = ['tool-rail-qr-code', 'tool-rail-midi', 'tool-rail-osc'];
 
 /** The place a node lies in the arranged grid. */
 const placeOf = (node: Locator) =>
@@ -83,7 +81,13 @@ test('Pro has ten real tools in the top bar with one dock body or a separate nat
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
-    await expectTopBarTools(win, FOLDED_AT_CI);
+    // The top bar folds its last tools into More at CI's window, more than one, as many as it measures.
+    const folded = await expectTopBarFold(win, 'CI’s window');
+    expect(folded.length, 'tools folded into More at CI’s window').toBeGreaterThan(1);
+    await expectTopBarTools(
+      win,
+      folded.map((id) => `tool-rail-${id}`),
+    );
     await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
     for (const tool of EXPECTED_LIVE_TOOLS) {
       await chooseTool(win, tool.id);
@@ -410,7 +414,7 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await win.keyboard.press('ArrowDown');
     await expect(win.getByTestId('tool-rail-stage')).toBeFocused();
     await expect(win.locator('[data-tool-body]')).toHaveCount(0);
-    // The toolbar's last item at CI's window is More, which holds QR code, MIDI and OSC (BUILD-SPEC.md §2; ToolRail.tsx
+    // The toolbar's last item at CI's window is More, which holds the top bar's last tools (top-bar-fold.ts; ToolRail.tsx
     // walks the chips, then More); from it the walk goes round to Audio. Down on More opens its menu, as a menu button
     // does (388b23aa8), so the walk goes on along the top bar with Right (tool-rail-layout.ts toolRailKey).
     await win.keyboard.press('End');

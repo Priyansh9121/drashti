@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { TOP_BAR_CHIP, UNFOLD_MARGIN, topBarFolds, topBarRoom, type TopBarMeasure } from './top-bar-fold';
+import { toolRailPartition } from './tool-rail-layout';
+import type { ToolId } from './tool-dock-state';
+
+/*
+ * The top bar folds its tools into More as the live status beside them needs the room (the lead's ruling of 16 Dec
+ * 2026): the fewest that leave the status whole, from the last tool, never one alone (More would take its chip's place
+ * and free nothing), and a folded tool back only with UNFOLD_MARGIN to spare.
+ */
+
+const TEN: readonly ToolId[] = [
+  'audio',
+  'stage',
+  'messages',
+  'chat',
+  'timers',
+  'lower-thirds',
+  'video-inputs',
+  'qr-code',
+  'midi',
+  'osc',
+];
+const chip = TOP_BAR_CHIP;
+
+describe('topBarFolds: how many of the top bar’s tools fold into More', () => {
+  it('folds none while the states fit', () => {
+    expect(topBarFolds(10, 0, 0)).toBe(0);
+    expect(topBarFolds(10, 0, -200)).toBe(0);
+  });
+
+  it('never folds one alone: one pixel short folds two, which frees a chip', () => {
+    expect(topBarFolds(10, 0, 1)).toBe(2);
+    expect(topBarFolds(10, 0, chip)).toBe(2);
+    expect(topBarFolds(10, 0, chip + 1)).toBe(3);
+    expect(topBarFolds(10, 0, 4 * chip)).toBe(5);
+  });
+
+  it('folds more from where it is, as the states need more', () => {
+    expect(topBarFolds(10, 3, 1)).toBe(4);
+    expect(topBarFolds(10, 3, chip + 1)).toBe(5);
+    expect(topBarFolds(10, 3, 0)).toBe(3);
+  });
+
+  it('brings tools back only with a chip and the margin to spare', () => {
+    expect(topBarFolds(10, 4, -chip)).toBe(4);
+    expect(topBarFolds(10, 4, -(chip + UNFOLD_MARGIN - 1))).toBe(4);
+    expect(topBarFolds(10, 4, -(chip + UNFOLD_MARGIN))).toBe(3);
+    expect(topBarFolds(10, 4, -(2 * chip + UNFOLD_MARGIN))).toBe(2);
+    // From two, back to none: More goes too, so a chip and the margin bring both back.
+    expect(topBarFolds(10, 2, -(chip + UNFOLD_MARGIN - 1))).toBe(2);
+    expect(topBarFolds(10, 2, -(chip + UNFOLD_MARGIN))).toBe(0);
+    expect(topBarFolds(10, 4, -1000)).toBe(0);
+  });
+
+  it('folds every tool where even that leaves the states short, More alone in the toolbar', () => {
+    expect(topBarFolds(10, 0, 9 * chip)).toBe(10);
+    expect(topBarFolds(10, 0, 20 * chip)).toBe(10);
+    expect(topBarFolds(0, 0, 100)).toBe(0);
+  });
+
+  it('measures by the chip it is given', () => {
+    expect(topBarFolds(10, 0, 50, 48)).toBe(3);
+    expect(topBarFolds(10, 0, 48, 48)).toBe(2);
+  });
+});
+
+describe('toolRailPartition with a measured fold', () => {
+  it('folds the last tools in the top bar, keeping the order', () => {
+    expect(toolRailPartition(TEN, 'topbar', false, 4)).toEqual({
+      visible: TEN.slice(0, 6),
+      overflow: ['video-inputs', 'qr-code', 'midi', 'osc'],
+    });
+    expect(toolRailPartition(TEN, 'topbar', true, 0)).toEqual({ visible: TEN, overflow: [] });
+    expect(toolRailPartition(TEN, 'topbar', false, 99)).toEqual({ visible: [], overflow: TEN });
+  });
+
+  it('keeps the fixed fold until measured, and outside the top bar', () => {
+    expect(toolRailPartition(TEN, 'topbar', true).overflow).toEqual(['qr-code', 'midi', 'osc']);
+    expect(toolRailPartition(TEN, 'grid', true, 4)).toEqual({ visible: TEN, overflow: [] });
+  });
+});
+
+describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of 16 Dec 2026)', () => {
+  /** Ten tools, none folded, the group as icons, 200 px of states; a 120 px line shortens to a 90 px floor. */
+  const bar = (over: Partial<TopBarMeasure>): TopBarMeasure => ({
+    count: 10,
+    folded: 0,
+    words: false,
+    chip: TOP_BAR_CHIP,
+    has: 200,
+    full: 200,
+    floor: 170,
+    wordsRoom: 500,
+    ...over,
+  });
+
+  it('1. the group’s words go first: shown only where every tool and the whole line fit beside them', () => {
+    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN }))).toEqual({ folds: 0, words: true });
+    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN - 1 }))).toEqual({ folds: 0, words: false });
+    // Shown, they stay to the last pixel; one short, they go, and no tool folds for them.
+    expect(topBarRoom(bar({ words: true, has: 700 }))).toEqual({ folds: 0, words: true });
+    expect(topBarRoom(bar({ words: true, has: 699 }))).toEqual({ folds: 0, words: false });
+  });
+
+  it('2. a long line shortens next, down to the floor, before any tool folds', () => {
+    expect(topBarRoom(bar({ has: 171, full: 400 }))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(bar({ has: 170, full: 400 }))).toEqual({ folds: 0, words: false });
+  });
+
+  it('3. only then do tools fold, by the floor alone, never by the line’s whole length', () => {
+    expect(topBarRoom(bar({ has: 169, full: 400 }))).toEqual({ folds: 2, words: false });
+    expect(topBarRoom(bar({ has: 169, full: 9999 }))).toEqual({ folds: 2, words: false });
+    // With tools folded the words stay icons, however wide the folded room would be.
+    expect(topBarRoom(bar({ folded: 2, has: 100 }))).toEqual({ folds: 4, words: false });
+    expect(topBarRoom(bar({ folded: 4, has: 100 + 3 * TOP_BAR_CHIP, floor: 400 })).words).toBe(false);
+  });
+
+  it('shows no words where the bar has none to show (below 1440 px, or the rail and grid)', () => {
+    expect(topBarRoom(bar({ has: 5000, wordsRoom: 0 }))).toEqual({ folds: 0, words: false });
+  });
+
+  it('the line going live or off moves no chip while the floor fits', () => {
+    for (const full of [120, 400, 2000]) expect(topBarRoom(bar({ has: 180, full })).folds).toBe(0);
+  });
+});
