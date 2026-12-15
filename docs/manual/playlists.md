@@ -110,6 +110,8 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 4. Press **Start**. LIVE says **Repeating**.
 5. Press **Stop (Esc)** to end it: the slide on the screens stays up.
 
+In a narrow list of playlists (alpha.29's, in a window 1280 px wide), a Repeat Slides row puts its buttons on a second line under its name: ▶, which starts it going round, at the line's start, and **Rename**, **Delete** and **⋯** at its end. So a click on the row's name opens it, and never starts it by mistake.
+
 ![Repeat Slides going round: LIVE says so, with Stop (Esc)](../screenshots/repeat-slides-1280x720.png)
 
 ## When a video ends
