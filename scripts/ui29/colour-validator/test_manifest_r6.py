@@ -30,7 +30,7 @@ class ManifestRevision6Tests(unittest.TestCase):
     def test_current_revision11_pin_preserves_all_eight_historical_numeric_contracts(self):
         current = self.manifest()
         self.assertEqual((current['version'], current['revision']), (3, 11))
-        self.assertEqual(subject.MANIFEST_SHA256, '71a66e896763a3e5bdfe3b072d9aa8c327c4428d53e3343a5b83e7bc9227fac4')
+        self.assertEqual(subject.MANIFEST_SHA256, '731e15474d31180c050d6c08c8fd44656abcbc26efbe6e31a41aededcb797054')
         previous = json.loads((SOURCE / 'combination-manifest.v3-r5.json').read_text())
         self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
         self.assertEqual(current['metadata']['core']['entries'], previous['metadata']['core']['entries'])

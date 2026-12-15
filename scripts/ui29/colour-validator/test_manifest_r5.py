@@ -30,7 +30,7 @@ class ManifestRevision5Tests(unittest.TestCase):
         current = subject.load_manifest()
         self.assertEqual(current['revision'], 11)
         self.assertEqual(subject.MANIFEST_SHA256,
-                         '71a66e896763a3e5bdfe3b072d9aa8c327c4428d53e3343a5b83e7bc9227fac4')
+                         '731e15474d31180c050d6c08c8fd44656abcbc26efbe6e31a41aededcb797054')
         previous = json.loads((SOURCE / 'combination-manifest.v3-r4.json').read_text())
         for arrangement, original in previous['arrangements'].items():
             config = current['arrangements'][arrangement]

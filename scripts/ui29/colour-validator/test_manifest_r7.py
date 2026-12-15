@@ -29,7 +29,7 @@ class ManifestRevision7Tests(unittest.TestCase):
     def test_current_pin_retains_exact_revision7_snapshot_and_every_prior_numeric_contract(self):
         latest = self.manifest()
         self.assertEqual((latest['version'], latest['revision']), (3, 11))
-        self.assertEqual(subject.MANIFEST_SHA256, '71a66e896763a3e5bdfe3b072d9aa8c327c4428d53e3343a5b83e7bc9227fac4')
+        self.assertEqual(subject.MANIFEST_SHA256, '731e15474d31180c050d6c08c8fd44656abcbc26efbe6e31a41aededcb797054')
         current = json.loads((SOURCE / 'combination-manifest.v3-r7.json').read_text())
         self.assertEqual((current['version'], current['revision']), (3, 7))
         self.assertEqual(hashlib.sha256((SOURCE / 'combination-manifest.v3-r7.json').read_bytes()).hexdigest(), PIN)

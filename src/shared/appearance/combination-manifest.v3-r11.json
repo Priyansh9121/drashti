@@ -51,29 +51,9 @@
     "idPattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
     "idMaxLength": 80,
     "opaqueHexPattern": "^#[0-9a-fA-F]{6}$",
-    "entryFields": [
-      "id",
-      "name",
-      "family",
-      "arrangement",
-      "base",
-      "default",
-      "tokens"
-    ],
-    "candidateFields": [
-      "version",
-      "status",
-      "arrangement",
-      "intendedDefaultIds",
-      "combinations"
-    ],
-    "promotedFields": [
-      "version",
-      "status",
-      "arrangement",
-      "defaultIds",
-      "combinations"
-    ],
+    "entryFields": ["id", "name", "family", "arrangement", "base", "default", "tokens"],
+    "candidateFields": ["version", "status", "arrangement", "intendedDefaultIds", "combinations"],
+    "promotedFields": ["version", "status", "arrangement", "defaultIds", "combinations"],
     "systemDefaultIds": {
       "dark": "black",
       "light": "white"
@@ -260,11 +240,7 @@
             "baselineSourceCommit": "1f6e708b2befffe13fb04ebbc0a20b28db29f480",
             "baselineManifestSha256": "fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc",
             "applicationOrder": "After original derived and Wallpaper overrides. Resolve every donor from the pre-binding same-core token map, never chain bindings.",
-            "scope": [
-              "lyrics-desk",
-              "stage-cues",
-              "room-to-read"
-            ]
+            "scope": ["lyrics-desk", "stage-cues", "room-to-read"]
           },
           "bindings": {
             "lyrics-desk": {
@@ -541,22 +517,11 @@
       }
     },
     "familyCountCaseInsensitive": true,
-    "familyReservedDisplayGroups": [
-      "Default"
-    ],
+    "familyReservedDisplayGroups": ["Default"],
     "promotion": {
       "numericAndSpreadAnalysisBeforePromotion": true,
       "strictParseAfterPromotion": true,
-      "fullRulesAfterPromotion": [
-        "R1",
-        "R2",
-        "R3",
-        "R4",
-        "R5",
-        "R6",
-        "R7",
-        "R8"
-      ],
+      "fullRulesAfterPromotion": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"],
       "fallbackDefault": false,
       "defaultIds": {
         "dark": "black",
@@ -1930,19 +1895,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -2012,26 +1968,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -2050,32 +1990,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -2105,15 +2028,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -2178,9 +2093,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -2200,11 +2113,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -3587,19 +3496,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -3669,26 +3569,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -3707,32 +3591,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -3762,15 +3629,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -3835,9 +3694,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -3857,11 +3714,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -5133,19 +4986,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-right-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-right-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -5215,26 +5059,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -5253,32 +5081,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -5308,15 +5119,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -5338,11 +5141,7 @@
         "--zone-desk-surface"
       ],
       "tintChroma": {
-        "roles": [
-          "--zone-left-surface",
-          "--zone-middle-surface",
-          "--zone-right-surface"
-        ],
+        "roles": ["--zone-left-surface", "--zone-middle-surface", "--zone-right-surface"],
         "min": 4
       },
       "systemDefaultIds": {
@@ -5388,9 +5187,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -5410,11 +5207,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -6693,19 +6486,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -6775,26 +6559,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -6813,32 +6581,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -6868,15 +6619,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -6941,9 +6684,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -6963,11 +6704,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -8239,19 +7976,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -8321,26 +8049,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -8359,32 +8071,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -8414,15 +8109,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -8487,9 +8174,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -8509,11 +8194,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -9894,19 +9575,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -9976,26 +9648,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -10014,33 +9670,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card",
-            "--zone-right-next-edge"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card", "--zone-right-next-edge"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -10070,15 +9708,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -10154,9 +9784,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -10176,11 +9804,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -11525,19 +11149,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -11607,26 +11222,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -11645,32 +11244,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -11700,15 +11282,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -11773,9 +11347,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -11795,11 +11367,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -13102,19 +12670,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -13184,26 +12743,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -13222,32 +12765,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -13277,15 +12803,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -13350,9 +12868,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -13372,11 +12888,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -13392,25 +12904,9 @@
         "name": "Companion desk",
         "purpose": "Two-screen operation with the existing native PiP on the second screen; this operator keeps a compact confidence program below slides and a full-height tool desk.",
         "geometry": {
-          "cols1024": [
-            236,
-            "1fr",
-            250,
-            58
-          ],
-          "cols1280": [
-            270,
-            "1fr",
-            290,
-            58
-          ],
-          "rows": [
-            54,
-            "1fr",
-            216,
-            36,
-            42
-          ],
+          "cols1024": [236, "1fr", 250, 58],
+          "cols1280": [270, "1fr", 290, 58],
+          "rows": [54, "1fr", 216, 36, 42],
           "areas": [
             "top top top top",
             "left middle side rail",
@@ -13420,10 +12916,7 @@
           ],
           "toolArea": "rail",
           "soundArea": "side",
-          "previewMaxWidth": [
-            236,
-            236
-          ]
+          "previewMaxWidth": [236, 236]
         },
         "colourContexts": {
           "coreGround": "A",
@@ -14801,19 +14294,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -14883,26 +14367,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -14921,32 +14389,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -14976,15 +14427,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -15049,9 +14492,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -15071,11 +14512,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -15091,34 +14528,13 @@
         "name": "Reading desk",
         "purpose": "PDF and Sabha-flow reading: a broad full-height list/flow column makes the existing PDF page and Now/Next easier to read; no simultaneous second flow space or forced open state.",
         "geometry": {
-          "cols1024": [
-            384,
-            "1fr",
-            288
-          ],
-          "cols1280": [
-            432,
-            "1fr",
-            340
-          ],
-          "rows": [
-            54,
-            "1fr",
-            36,
-            42
-          ],
-          "areas": [
-            "top top top",
-            "left middle right",
-            "wall middle right",
-            "bar bar bar"
-          ],
+          "cols1024": [384, "1fr", 288],
+          "cols1280": [432, "1fr", 340],
+          "rows": [54, "1fr", 36, 42],
+          "areas": ["top top top", "left middle right", "wall middle right", "bar bar bar"],
           "toolArea": "right",
           "soundArea": "right",
-          "previewMaxWidth": [
-            228,
-            260
-          ]
+          "previewMaxWidth": [228, 260]
         },
         "colourContexts": {
           "coreGround": "C",
@@ -16403,19 +15819,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-right-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-right-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -16485,26 +15892,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -16523,32 +15914,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -16578,15 +15952,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -16608,11 +15974,7 @@
         "--zone-desk-surface"
       ],
       "tintChroma": {
-        "roles": [
-          "--zone-left-surface",
-          "--zone-middle-surface",
-          "--zone-right-surface"
-        ],
+        "roles": ["--zone-left-surface", "--zone-middle-surface", "--zone-right-surface"],
         "min": 4
       },
       "systemDefaultIds": {
@@ -16658,9 +16020,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -16680,11 +16040,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -16700,36 +16056,13 @@
         "name": "Media workbench",
         "purpose": "Prepare existing media and tool settings while watching program: the open tool and Sound have their own column between slide selection and LIVE, rather than sharing LIVE height.",
         "geometry": {
-          "cols1024": [
-            236,
-            "1fr",
-            250,
-            300
-          ],
-          "cols1280": [
-            270,
-            "1fr",
-            290,
-            340
-          ],
-          "rows": [
-            54,
-            "1fr",
-            36,
-            42
-          ],
-          "areas": [
-            "top top top top",
-            "left middle side right",
-            "wall middle side right",
-            "bar bar bar bar"
-          ],
+          "cols1024": [236, "1fr", 250, 300],
+          "cols1280": [270, "1fr", 290, 340],
+          "rows": [54, "1fr", 36, 42],
+          "areas": ["top top top top", "left middle side right", "wall middle side right", "bar bar bar bar"],
           "toolArea": "top",
           "soundArea": "side",
-          "previewMaxWidth": [
-            268,
-            308
-          ]
+          "previewMaxWidth": [268, 308]
         },
         "colourContexts": {
           "coreGround": "A",
@@ -18105,19 +17438,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -18187,26 +17511,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -18225,32 +17533,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -18280,15 +17571,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -18353,9 +17636,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -18375,11 +17656,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -18395,36 +17672,13 @@
         "name": "Laptop deck",
         "purpose": "Compact laptop work: slides span the wide upper deck; confidence program and the existing tool/Sound desk sit beneath, while Library/Sabha flow keeps its whole column.",
         "geometry": {
-          "cols1024": [
-            224,
-            "1fr",
-            250
-          ],
-          "cols1280": [
-            258,
-            "1fr",
-            290
-          ],
-          "rows": [
-            54,
-            "1fr",
-            200,
-            36,
-            42
-          ],
-          "areas": [
-            "top top top",
-            "left middle middle",
-            "left right side",
-            "wall right side",
-            "bar bar bar"
-          ],
+          "cols1024": [224, "1fr", 250],
+          "cols1280": [258, "1fr", 290],
+          "rows": [54, "1fr", 200, 36, 42],
+          "areas": ["top top top", "left middle middle", "left right side", "wall right side", "bar bar bar"],
           "toolArea": "top",
           "soundArea": "side",
-          "previewMaxWidth": [
-            216,
-            216
-          ]
+          "previewMaxWidth": [216, 216]
         },
         "colourContexts": {
           "coreGround": "C",
@@ -19768,19 +19022,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -19850,26 +19095,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -19888,32 +19117,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -19943,15 +19155,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -19973,11 +19177,7 @@
         "--zone-desk-surface"
       ],
       "tintChroma": {
-        "roles": [
-          "--zone-left-surface",
-          "--zone-middle-surface",
-          "--zone-right-surface"
-        ],
+        "roles": ["--zone-left-surface", "--zone-middle-surface", "--zone-right-surface"],
         "min": 4
       },
       "systemDefaultIds": {
@@ -20023,9 +19223,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -20045,11 +19243,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -20065,36 +19259,13 @@
         "name": "Lyrics desk",
         "purpose": "Kirtan lyric selection: two broad columns of existing slide cards expose more words and group context; this does not add a lyrics editor, auto-scroll or a second player.",
         "geometry": {
-          "cols1024": [
-            236,
-            "1fr",
-            284,
-            58
-          ],
-          "cols1280": [
-            270,
-            "1fr",
-            318,
-            58
-          ],
-          "rows": [
-            54,
-            "1fr",
-            36,
-            42
-          ],
-          "areas": [
-            "top top top top",
-            "left middle right rail",
-            "wall middle right rail",
-            "bar bar bar bar"
-          ],
+          "cols1024": [236, "1fr", 284, 58],
+          "cols1280": [270, "1fr", 318, 58],
+          "rows": [54, "1fr", 36, 42],
+          "areas": ["top top top top", "left middle right rail", "wall middle right rail", "bar bar bar bar"],
           "toolArea": "rail",
           "soundArea": "right",
-          "previewMaxWidth": [
-            236,
-            268
-          ]
+          "previewMaxWidth": [236, 268]
         },
         "colourContexts": {
           "coreGround": "B",
@@ -21490,19 +20661,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -21572,26 +20734,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -21610,32 +20756,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -21665,15 +20794,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -21738,9 +20859,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -21760,11 +20879,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -21780,25 +20895,9 @@
         "name": "Video watch",
         "purpose": "Video-heavy playback: the existing slide filmstrip stays above a large central program, leaving the original video time/cue/marker/resume controls with program and the tool/Sound column separate.",
         "geometry": {
-          "cols1024": [
-            224,
-            "1fr",
-            250,
-            58
-          ],
-          "cols1280": [
-            258,
-            "1fr",
-            290,
-            58
-          ],
-          "rows": [
-            54,
-            116,
-            "1fr",
-            36,
-            42
-          ],
+          "cols1024": [224, "1fr", 250, 58],
+          "cols1280": [258, "1fr", 290, 58],
+          "rows": [54, 116, "1fr", 36, 42],
           "areas": [
             "top top top top",
             "left middle side rail",
@@ -21808,10 +20907,7 @@
           ],
           "toolArea": "rail",
           "soundArea": "side",
-          "previewMaxWidth": [
-            460,
-            600
-          ]
+          "previewMaxWidth": [460, 600]
         },
         "colourContexts": {
           "coreGround": "A",
@@ -23189,19 +22285,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -23271,26 +22358,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -23309,32 +22380,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -23364,15 +22418,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -23437,9 +22483,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -23459,11 +22503,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -23479,36 +22519,13 @@
         "name": "Stage cues",
         "purpose": "Stage-manager calling: LIVE on the left, existing Sabha flow/Now/Next in the central column, and slide cue rows on the right. No new cue acknowledgement, clock or stage output is introduced.",
         "geometry": {
-          "cols1024": [
-            300,
-            280,
-            "1fr",
-            58
-          ],
-          "cols1280": [
-            340,
-            320,
-            "1fr",
-            58
-          ],
-          "rows": [
-            54,
-            "1fr",
-            36,
-            42
-          ],
-          "areas": [
-            "top top top top",
-            "right left middle rail",
-            "wall left middle rail",
-            "bar bar bar bar"
-          ],
+          "cols1024": [300, 280, "1fr", 58],
+          "cols1280": [340, 320, "1fr", 58],
+          "rows": [54, "1fr", 36, 42],
+          "areas": ["top top top top", "right left middle rail", "wall left middle rail", "bar bar bar bar"],
           "toolArea": "rail",
           "soundArea": "right",
-          "previewMaxWidth": [
-            268,
-            308
-          ]
+          "previewMaxWidth": [268, 308]
         },
         "colourContexts": {
           "coreGround": "B",
@@ -24932,19 +23949,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -25014,26 +24022,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -25052,32 +24044,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -25107,15 +24082,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -25180,9 +24147,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -25202,11 +24167,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -25222,36 +24183,13 @@
         "name": "Room to read",
         "purpose": "A spacious alternative for users of the existing Rekha/type settings: wide lists, one column of large slide cards and a stable tool rail. No new accessibility mode or automatic setting change.",
         "geometry": {
-          "cols1024": [
-            288,
-            "1fr",
-            312,
-            58
-          ],
-          "cols1280": [
-            320,
-            "1fr",
-            360,
-            58
-          ],
-          "rows": [
-            54,
-            "1fr",
-            36,
-            42
-          ],
-          "areas": [
-            "top top top top",
-            "left middle right rail",
-            "wall middle right rail",
-            "bar bar bar bar"
-          ],
+          "cols1024": [288, "1fr", 312, 58],
+          "cols1280": [320, "1fr", 360, 58],
+          "rows": [54, "1fr", 36, 42],
+          "areas": ["top top top top", "left middle right rail", "wall middle right rail", "bar bar bar bar"],
           "toolArea": "rail",
           "soundArea": "right",
-          "previewMaxWidth": [
-            280,
-            328
-          ]
+          "previewMaxWidth": [280, 328]
         },
         "colourContexts": {
           "coreGround": "C",
@@ -26556,19 +25494,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-right-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-right-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -26638,26 +25567,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -26676,32 +25589,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -26731,15 +25627,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -26761,11 +25649,7 @@
         "--zone-desk-surface"
       ],
       "tintChroma": {
-        "roles": [
-          "--zone-left-surface",
-          "--zone-middle-surface",
-          "--zone-right-surface"
-        ],
+        "roles": ["--zone-left-surface", "--zone-middle-surface", "--zone-right-surface"],
         "min": 4
       },
       "systemDefaultIds": {
@@ -26811,9 +25695,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -26833,11 +25715,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -26853,24 +25731,9 @@
         "name": "Cross desk",
         "purpose": "Read the existing shared Library/Sabha space in a full-height central column while preparing slides above an open tool on the left and monitoring program above native Sound on the right. Both outer columns have different vertical cuts; no new space, splitter or output.",
         "geometry": {
-          "cols1024": [
-            300,
-            264,
-            "1fr"
-          ],
-          "cols1280": [
-            340,
-            300,
-            "1fr"
-          ],
-          "rows": [
-            54,
-            "1fr",
-            148,
-            80,
-            36,
-            42
-          ],
+          "cols1024": [300, 264, "1fr"],
+          "cols1280": [340, 300, "1fr"],
+          "rows": [54, "1fr", 148, 80, 36, 42],
           "areas": [
             "top top top",
             "middle left right",
@@ -26881,10 +25744,7 @@
           ],
           "toolArea": "top",
           "soundArea": "desk",
-          "previewMaxWidth": [
-            216,
-            280
-          ]
+          "previewMaxWidth": [216, 280]
         },
         "colourContexts": {
           "coreGround": "A",
@@ -28239,19 +27099,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -28321,26 +27172,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -28359,32 +27194,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -28414,15 +27232,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -28487,9 +27297,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -28509,11 +27317,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -28529,26 +27333,9 @@
         "name": "Inner spine",
         "purpose": "Separate four existing work bays with an internal tool spine: whole Library/Sabha column, the original tool rail, slides, program, then the open tool with native Sound. A new fifth column changes navigation structure; no second tool store or duplicated body.",
         "geometry": {
-          "cols1024": [
-            224,
-            58,
-            "1fr",
-            300,
-            250
-          ],
-          "cols1280": [
-            258,
-            58,
-            "1fr",
-            340,
-            290
-          ],
-          "rows": [
-            54,
-            "1fr",
-            36,
-            42
-          ],
+          "cols1024": [224, 58, "1fr", 300, 250],
+          "cols1280": [258, 58, "1fr", 340, 290],
+          "rows": [54, "1fr", 36, 42],
           "areas": [
             "top top top top top",
             "left rail middle right side",
@@ -28557,10 +27344,7 @@
           ],
           "toolArea": "rail",
           "soundArea": "side",
-          "previewMaxWidth": [
-            268,
-            308
-          ]
+          "previewMaxWidth": [268, 308]
         },
         "colourContexts": {
           "coreGround": "B",
@@ -30027,19 +28811,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -30109,26 +28884,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -30147,32 +28906,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -30202,15 +28944,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -30275,9 +29009,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -30297,11 +29029,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -30317,24 +29045,9 @@
         "name": "Broadcast bridge",
         "purpose": "Prioritise a compact complete confidence program above a slide/tool workbench, with native Sound as a shared horizontal foot under both work bays. Library/Sabha stays a whole first column. The extra cross-column Sound junction makes this a new partition rather than swapping Laptop deck zones.",
         "geometry": {
-          "cols1024": [
-            224,
-            "1fr",
-            250
-          ],
-          "cols1280": [
-            258,
-            "1fr",
-            290
-          ],
-          "rows": [
-            54,
-            264,
-            "1fr",
-            80,
-            36,
-            42
-          ],
+          "cols1024": [224, "1fr", 250],
+          "cols1280": [258, "1fr", 290],
+          "rows": [54, 264, "1fr", 80, 36, 42],
           "areas": [
             "top top top",
             "left right right",
@@ -30345,10 +29058,7 @@
           ],
           "toolArea": "top",
           "soundArea": "desk",
-          "previewMaxWidth": [
-            176,
-            176
-          ]
+          "previewMaxWidth": [176, 176]
         },
         "colourContexts": {
           "coreGround": "C",
@@ -31688,19 +30398,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -31770,26 +30471,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -31808,32 +30493,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -31863,15 +30531,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -31893,11 +30553,7 @@
         "--zone-desk-surface"
       ],
       "tintChroma": {
-        "roles": [
-          "--zone-left-surface",
-          "--zone-middle-surface",
-          "--zone-right-surface"
-        ],
+        "roles": ["--zone-left-surface", "--zone-middle-surface", "--zone-right-surface"],
         "min": 4
       },
       "systemDefaultIds": {
@@ -31943,9 +30599,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -31965,11 +30619,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }
@@ -31985,27 +30635,9 @@
         "name": "Paired bays",
         "purpose": "Follow slides at the first edge and the whole Library/Sabha column next to them; an internal rail then opens two independent program/tool bays joined by one native Sound foot. The flow column continues to the bottom while Wallpaper remains below the first physical slide column.",
         "geometry": {
-          "cols1024": [
-            224,
-            250,
-            58,
-            "1fr",
-            250
-          ],
-          "cols1280": [
-            258,
-            288,
-            58,
-            "1fr",
-            290
-          ],
-          "rows": [
-            54,
-            "1fr",
-            80,
-            36,
-            42
-          ],
+          "cols1024": [224, 250, 58, "1fr", 250],
+          "cols1280": [258, 288, 58, "1fr", 290],
+          "rows": [54, "1fr", 80, 36, 42],
           "areas": [
             "top top top top top",
             "middle left rail right side",
@@ -32015,10 +30647,7 @@
           ],
           "toolArea": "rail",
           "soundArea": "desk",
-          "previewMaxWidth": [
-            216,
-            280
-          ]
+          "previewMaxWidth": [216, 280]
         },
         "colourContexts": {
           "coreGround": "A",
@@ -33397,19 +32026,10 @@
       "tools": {
         "paletteRef": "sharedPalette.tools",
         "grounds": {
-          "chrome": [
-            "--zone-top-surface"
-          ],
-          "list": [
-            "--zone-left-surface",
-            "--zone-left-selected"
-          ],
-          "live": [
-            "--zone-side-band"
-          ],
-          "desk": [
-            "--zone-desk-surface"
-          ]
+          "chrome": ["--zone-top-surface"],
+          "list": ["--zone-left-surface", "--zone-left-selected"],
+          "live": ["--zone-side-band"],
+          "desk": ["--zone-desk-surface"]
         },
         "order": [
           "audio",
@@ -33479,26 +32099,10 @@
           }
         },
         "sharedSlate": {
-          "chrome": [
-            "--tool-qr-code-chrome",
-            "--tool-midi-chrome",
-            "--tool-osc-chrome"
-          ],
-          "list": [
-            "--tool-qr-code-list",
-            "--tool-midi-list",
-            "--tool-osc-list"
-          ],
-          "live": [
-            "--tool-qr-code-live",
-            "--tool-midi-live",
-            "--tool-osc-live"
-          ],
-          "desk": [
-            "--tool-qr-code-desk",
-            "--tool-midi-desk",
-            "--tool-osc-desk"
-          ]
+          "chrome": ["--tool-qr-code-chrome", "--tool-midi-chrome", "--tool-osc-chrome"],
+          "list": ["--tool-qr-code-list", "--tool-midi-list", "--tool-osc-list"],
+          "live": ["--tool-qr-code-live", "--tool-midi-live", "--tool-osc-live"],
+          "desk": ["--tool-qr-code-desk", "--tool-midi-desk", "--tool-osc-desk"]
         },
         "hueCentres": {
           "audio": 305,
@@ -33517,32 +32121,15 @@
             "--frame-live-on-card",
             "--wallpaper-toggle-fill"
           ],
-          "saffron": [
-            "--zone-right-next-text",
-            "--frame-next-on-card"
-          ],
-          "amber": [
-            "--zone-desk-meter-hot"
-          ]
+          "saffron": ["--zone-right-next-text", "--frame-next-on-card"],
+          "amber": ["--zone-desk-meter-hot"]
         },
         "reservedHueBands": {
-          "red": [
-            25,
-            35
-          ],
-          "saffron": [
-            55,
-            70
-          ],
-          "amber": [
-            75,
-            90
-          ]
+          "red": [25, 35],
+          "saffron": [55, 70],
+          "amber": [75, 90]
         },
-        "requiredVisibleCues": [
-          "icon",
-          "name"
-        ],
+        "requiredVisibleCues": ["icon", "name"],
         "clearIdentities": {
           "background": "video-inputs",
           "audio": "audio",
@@ -33572,15 +32159,7 @@
           "blank": "--group-blank-card"
         }
       },
-      "groupPairwiseSlugs": [
-        "verse",
-        "chorus",
-        "pre-chorus",
-        "bridge",
-        "tag",
-        "intro-ending",
-        "background"
-      ],
+      "groupPairwiseSlugs": ["verse", "chorus", "pre-chorus", "bridge", "tag", "intro-ending", "background"],
       "framePairs": [
         {
           "id": "card-live-next",
@@ -33645,9 +32224,7 @@
           "widthPx": 2,
           "liveStyle": "solid",
           "nextStyle": "dashed",
-          "previewPairArrangements": [
-            "studio"
-          ]
+          "previewPairArrangements": ["studio"]
         },
         "R7": {
           "deltaE": 12,
@@ -33667,11 +32244,7 @@
         "whitePoint": "D65",
         "cvd": "Machado 2009",
         "severity": 1,
-        "types": [
-          "protan",
-          "deutan",
-          "tritan"
-        ],
+        "types": ["protan", "deutan", "tritan"],
         "linearRgb": true,
         "compareUnrounded": true
       }

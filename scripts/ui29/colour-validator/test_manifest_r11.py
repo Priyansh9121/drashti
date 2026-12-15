@@ -10,7 +10,7 @@ SOURCE = HERE.parents[2] / 'src/shared/appearance'
 spec = importlib.util.spec_from_file_location('ui29_r11_validator', HERE / 'validator.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-PIN = '71a66e896763a3e5bdfe3b072d9aa8c327c4428d53e3343a5b83e7bc9227fac4'
+PIN = '731e15474d31180c050d6c08c8fd44656abcbc26efbe6e31a41aededcb797054'
 
 
 class ManifestRevision11Tests(unittest.TestCase):
