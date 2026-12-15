@@ -165,6 +165,17 @@
   scrollbar-gutter: stable;
   scroll-padding-block: 1px;
 }
+/* A size container up to 740 px tall, as the tools' box is outside the arrangement (ToolDock.tsx, live-stand.ts
+   OWN_ROOM_WINDOW, the owner's "Yes, up to 740"): what must be seen whole in it is no taller than it (`100cqh`), as
+   Chat's messages box and people list are (ChatSection.tsx MESSAGES_BOX). Without it `100cqh` was the window's
+   height, so the messages box kept its 30vh, 194 px, in the 156 px slot at 1024 × 645 (chat-operator.spec.ts,
+   SC-SPECS2 class (a)). Its size is the slot's either way, and the tools in it are contained as they were in
+   alpha.28's short windows. */
+@media (max-height: 740px) {
+  .arrangement-tool-body {
+    container-type: size;
+  }
+}
 
 @media (max-width: 1100px) {
   [data-arrangement='daylight'] .arrangement-program {
