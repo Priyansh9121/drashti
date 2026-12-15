@@ -98,9 +98,9 @@ export function ArrangementLiveTools({
                     platform={platform}
                     run={run}
                     presentation={presentation}
+                    accessory={liveAccessory}
                     details={
                       <>
-                        {liveAccessory}
                         <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
                         <ResumeOffers />
                         <MarkerJumps />
