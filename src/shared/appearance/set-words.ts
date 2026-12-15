@@ -1,5 +1,22 @@
-import { contrastRatio, over, WORDS_CONTRAST_MIN } from '../contrast';
-import { hexToOklch, oklchToHex } from './oklch';
+import { luminance, over, WORDS_CONTRAST_MIN } from '../contrast';
+
+/** contrast.ts's contrastRatio, with each colour's luminance worked out once (a set's fits measure thousands). */
+const luminances = new Map<string, number>();
+const lightness = (hex: string): number => {
+  const known = luminances.get(hex);
+  if (known !== undefined) return known;
+  const worked = luminance(hex);
+  if (luminances.size > 4096) luminances.clear(); // a bounded memory: the colours of a few sets at a time
+  luminances.set(hex, worked);
+  return worked;
+};
+const contrastRatio = (a: string, b: string): number => {
+  const [x, y] = [lightness(a.toLowerCase()), lightness(b.toLowerCase())];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+/** A mark's least contrast on what is around it (WCAG 1.4.11). */
+const MARK_CONTRAST_MIN = 3;
 
 /*
  * Words a colour set supplies only as fills (alpha.29, the lead's batch 3). LIVE's red and NEXT's orange are the right
@@ -18,18 +35,48 @@ export type SetZone = (typeof SET_ZONES)[number];
 /** LIVE's tint over a row (styles/look-depth.css: --state-live-tint), the same red in every set. */
 const LIVE_TINT = '#d42a31';
 
-const toLab = (hex: string): [number, number, number] => {
-  const { l, c, h } = hexToOklch(hex.toLowerCase());
-  const at = (h * Math.PI) / 180;
-  return [l, c * Math.cos(at), c * Math.sin(at)];
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const labs = new Map<string, readonly [number, number, number]>();
+const toLab = (hex: string): readonly [number, number, number] => {
+  const known = labs.get(hex);
+  if (known) return known;
+  const [r, g, b] = [1, 3, 5].map((at) => linear(parseInt(hex.slice(at, at + 2), 16) / 255)) as [
+    number,
+    number,
+    number,
+  ];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const lab = [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ] as const;
+  if (labs.size > 4096) labs.clear();
+  labs.set(hex, lab);
+  return lab;
 };
 
-/** color-mix(in oklab, a share, b), for opaque colours. */
+/** color-mix(in oklab, a share, b), for opaque colours, clipped into sRGB as a browser draws it. */
 export function oklabMix(a: string, share: number, b: string): string {
-  const [x, y] = [toLab(a), toLab(b)];
-  const [l, A, B] = x.map((v, i) => v * share + (y[i] ?? 0) * (1 - share)) as [number, number, number];
-  const c = Math.hypot(A, B);
-  return oklchToHex({ l, c, h: c < 1e-6 ? 0 : ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 });
+  const [x, y] = [toLab(a.toLowerCase()), toLab(b.toLowerCase())];
+  const [L, A, B] = x.map((v, i) => v * share + (y[i] ?? 0) * (1 - share)) as [number, number, number];
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return `#${[
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+    .map((v) =>
+      Math.round(gamma(Math.min(1, Math.max(0, v))) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /**
@@ -40,6 +87,7 @@ export function oklabMix(a: string, share: number, b: string): string {
 export function readableOn(
   colour: string,
   grounds: readonly string[] | ((paint: string) => readonly string[]),
+  least: number = WORDS_CONTRAST_MIN,
 ): string {
   const on = typeof grounds === 'function' ? grounds : () => grounds;
   const own = on(colour.toLowerCase());
@@ -47,18 +95,31 @@ export function readableOn(
   const toward = worst('#000000') > worst('#ffffff') ? '#000000' : '#ffffff';
   // A ground not even that end reaches 4.5:1 on (a fill a light base lifts toward a dark zone's white words) is left
   // out: nothing can, so the colour is worked out on the rest. Where the end only just reaches it, so must the colour.
-  const reads = (paint: string, least: number) =>
+  const reads = (paint: string, needed: number) =>
     on(paint).every((ground) => {
       const end = contrastRatio(toward, ground);
-      return end < WORDS_CONTRAST_MIN || contrastRatio(paint, ground) >= Math.min(least, end);
+      return end < least || contrastRatio(paint, ground) >= Math.min(needed, end);
     });
-  if (reads(colour.toLowerCase(), WORDS_CONTRAST_MIN)) return colour.toLowerCase();
-  // A mix is kept a little clear of the line, so a ground worked out a hair differently (a browser's own mix) still holds.
-  for (let share = 99; share > 0; share -= 1) {
-    const paint = oklabMix(colour, share / 100, toward);
-    if (reads(paint, WORDS_CONTRAST_MIN + 0.05)) return paint;
+  if (reads(colour.toLowerCase(), least)) return colour.toLowerCase();
+  // The most of the colour that reads, by halves (a mix reads the better the more of the end it takes). A mix is kept a
+  // little clear of the line, so a ground worked out a hair differently (a browser's own mix) still holds.
+  let reading = 0;
+  let short = 100;
+  while (short - reading > 1) {
+    const share = Math.floor((reading + short) / 2);
+    if (reads(oklabMix(colour, share / 100, toward), least + 0.05)) reading = share;
+    else short = share;
   }
-  return toward;
+  return reading === 0 ? toward : oklabMix(colour, reading / 100, toward);
+}
+
+/** What a set's colours give, worked out once for each set (its tokens are frozen with it). */
+const worked = new WeakMap<object, Map<string, unknown>>();
+function once<T>(tokens: Readonly<Record<string, string>>, key: string, make: () => T): T {
+  let known = worked.get(tokens);
+  if (!known) worked.set(tokens, (known = new Map<string, unknown>()));
+  if (!known.has(key)) known.set(key, make());
+  return known.get(key) as T;
 }
 
 const role = (tokens: Readonly<Record<string, string>>, name: string): string => {
@@ -67,24 +128,82 @@ const role = (tokens: Readonly<Record<string, string>>, name: string): string =>
   return value;
 };
 
+/** The share of a zone's words each press mixes into its surface (styles/look-depth.css, styles/layouts.css). */
+const DEPTH_PRESS = 14;
+const DEPTH_HOVER = 6;
+const REKHA_PRESS = 12;
+const REKHA_HOVER = 8;
+
+/**
+ * How much of a zone's words a press takes: its own share, or, where its words would fall under 4.5:1 on it (a light
+ * base lifting a dark zone toward its white words), the most that keeps them readable. Never down to its hover's
+ * share, so a press still reads as one, lifted further the same way.
+ */
+function pressShare(words: string, at: (share: number) => string, own: number, hover: number): number {
+  if (contrastRatio(words, at(own / 100)) >= WORDS_CONTRAST_MIN) return own;
+  for (let share = own - 1; share > hover + 1; share -= 1)
+    if (contrastRatio(words, at(share / 100)) >= WORDS_CONTRAST_MIN + 0.05) return share;
+  return hover + 1;
+}
+
+/**
+ * A zone's two presses in a set, each mixed from its words as drawn: Depth's in a light base (styles/look-depth.css,
+ * --state-press) and Rekha's stronger fill (styles/layouts.css, --d-hover-strong), at the share pressShare keeps.
+ */
+export function setPresses(
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+): { depth: string; depthShare: number; rekha: string; rekhaShare: number } {
+  return once(tokens, `presses ${base} ${zone}`, () => presses(tokens, base, zone));
+}
+
+function presses(
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+): { depth: string; depthShare: number; rekha: string; rekhaShare: number } {
+  const surface = role(tokens, `--zone-${zone}-surface`);
+  const words = role(tokens, `--zone-${zone}-text`);
+  const depthAt = (share: number) => (base === 'dark' ? surface : over(words, share, surface));
+  const rekhaAt = (share: number) => oklabMix(surface, 1 - share, words);
+  const depthShare = base === 'dark' ? DEPTH_PRESS : pressShare(words, depthAt, DEPTH_PRESS, DEPTH_HOVER);
+  const rekhaShare = pressShare(words, rekhaAt, REKHA_PRESS, REKHA_HOVER);
+  return { depth: depthAt(depthShare / 100), depthShare, rekha: rekhaAt(rekhaShare / 100), rekhaShare };
+}
+
 /**
  * Every ground a zone of a set draws words on: its surface, then the fills its rows and controls take as a set draws
  * them (Depth on, with its original formulas, so every panel of a zone is its surface): a resting row; Depth's hover,
  * fill and press where Depth paints its controls' states (the left, the middle and the rest under LIVE, in the right:
  * styles/look-depth.css); Saral's and Ek's hover and its stronger one, Rekha's two (styles/layouts.css; the stronger
  * is each Layout's press); the LIVE row (its tint over the surface); and in the left a chosen row (the lists'
- * --zone-left-selected, operator/arrangement-left.css).
+ * --zone-left-selected, operator/arrangement-left.css). Each press at the share setPresses keeps the words at.
  */
 export function setGrounds(
   tokens: Readonly<Record<string, string>>,
   base: 'dark' | 'light',
   zone: SetZone,
-  text: string = role(tokens, `--zone-${zone}-text`),
-): string[] {
+  text?: string,
+): readonly string[] {
+  if (text === undefined)
+    return once(tokens, `grounds ${base} ${zone}`, () =>
+      groundsOf(tokens, base, zone, role(tokens, `--zone-${zone}-text`)),
+    );
+  return groundsOf(tokens, base, zone, text);
+}
+
+function groundsOf(
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+  text: string,
+): readonly string[] {
   const surface = role(tokens, `--zone-${zone}-surface`);
   const next = role(tokens, '--zone-right-next-text');
   const dark = base === 'dark';
   const depth = zone === 'left' || zone === 'middle' || zone === 'right';
+  const press = setPresses(tokens, base, zone);
   return [
     surface,
     dark ? over(text, 0.03, surface) : oklabMix(surface, 0.94, text),
@@ -92,13 +211,13 @@ export function setGrounds(
       ? [
           over(text, dark ? 0.03 : 0.06, surface),
           dark ? surface : over(text, 0.1, surface),
-          dark ? surface : over(text, 0.14, surface),
+          dark ? surface : over(text, press.depthShare / 100, surface),
         ]
       : []),
     oklabMix(surface, 0.88, next),
     oklabMix(surface, 0.84, next),
     oklabMix(surface, 0.92, text),
-    oklabMix(surface, 0.88, text),
+    oklabMix(surface, 1 - press.rekhaShare / 100, text),
     over(LIVE_TINT, dark ? 0x1c / 255 : 0x14 / 255, surface),
     ...(zone === 'left' ? [role(tokens, '--zone-left-selected')] : []),
   ];
@@ -113,15 +232,85 @@ export const dangerWords = (
   tokens: Readonly<Record<string, string>>,
   base: 'dark' | 'light',
   zone: SetZone,
-) => readableOn(role(tokens, '--zone-right-live-label'), setGrounds(tokens, base, zone));
+) =>
+  once(tokens, `danger ${base} ${zone}`, () =>
+    readableOn(role(tokens, '--zone-right-live-label'), setGrounds(tokens, base, zone)),
+  );
 
 /** NEXT's tag: NEXT's orange, readable on its row's wash (--color-next-wash, the left zone's surface). */
 export const nextWords = (tokens: Readonly<Record<string, string>>) =>
-  readableOn(role(tokens, '--zone-right-next-text'), [role(tokens, '--zone-left-surface')]);
+  once(tokens, 'next', () =>
+    readableOn(role(tokens, '--zone-right-next-text'), [role(tokens, '--zone-left-surface')]),
+  );
+
+/** LIVE's fill (--color-live): LIVE's red, deep enough that its white words read (a badge, a lit cover). */
+export const liveFill = (tokens: Readonly<Record<string, string>>) =>
+  once(tokens, 'live', () => readableOn(role(tokens, '--zone-right-live-label'), ['#ffffff']));
 
 /**
- * Danger's words for each zone of the window (styles/app.css), or, for an appearance that is not a set and for a zone a
- * set has none of, nothing ('initial'), so the window's own are used.
+ * ON AIR's words (operator's ON AIR badge, white on --color-onair): white where they read on the set's colour for it
+ * (--tool-audio-list, kept as the set gives it), else taken toward black until they do.
+ */
+export const onairWords = (tokens: Readonly<Record<string, string>>) =>
+  once(tokens, 'onair', () => readableOn('#ffffff', [role(tokens, '--tool-audio-list')]));
+
+/** The share of LIVE's fill the header's lit Picture in Picture opener lays over its ground (operator/Header.tsx). */
+export const PIP_LIT_TINT = 0.15;
+
+/**
+ * LIVE's marks in a zone (--color-live-edge: LIVE's frame and dots, a lit control's edge and mark): LIVE's edge at 3:1
+ * on every ground of the zone, and on a lit control's tint of LIVE's fill (the header's Picture in Picture opener).
+ */
+export const liveMarks = (
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+): string =>
+  once(tokens, `marks ${base} ${zone}`, () =>
+    readableOn(
+      role(tokens, '--zone-right-live-edge'),
+      [
+        ...setGrounds(tokens, base, zone),
+        over(liveFill(tokens), PIP_LIT_TINT, role(tokens, `--zone-${zone}-surface`)),
+      ],
+      MARK_CONTRAST_MIN,
+    ),
+  );
+
+/** The accent drawn as words or a mark in a zone (.text-accent): the set's accent, readable on the zone's grounds. */
+export const accentWords = (
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+) =>
+  once(tokens, `accent ${base} ${zone}`, () =>
+    readableOn(role(tokens, '--zone-left-selected-edge'), setGrounds(tokens, base, zone)),
+  );
+
+/** A warning drawn as words or a mark in a zone (.text-warning): the set's amber, readable on the zone's grounds. */
+export const warningWords = (
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+) =>
+  once(tokens, `warning ${base} ${zone}`, () =>
+    readableOn(role(tokens, '--zone-desk-meter-hot'), setGrounds(tokens, base, zone)),
+  );
+
+/**
+ * The window's headings outside the columns (a dialog's, a menu's): the left band's words, the window's heading, where
+ * they read on the window's surface and fills, else taken toward black or white until they do.
+ */
+export const windowHeading = (tokens: Readonly<Record<string, string>>, base: 'dark' | 'light') =>
+  once(tokens, `heading ${base}`, () =>
+    readableOn(role(tokens, '--zone-left-on-band'), setGrounds(tokens, base, 'left')),
+  );
+
+/**
+ * What a set gives each zone of the window (styles/app.css): danger's words, LIVE's marks, the accent's and a warning's
+ * words, and its presses where they differ from the Layouts' own; the window's own outside the columns, its words
+ * and headings; and ON AIR's words. For an appearance that is not a set, and for a zone a set has none of, nothing ('initial'), so the
+ * window's own are drawn.
  */
 const wordVarsCache = {
   dark: new WeakMap<object, Readonly<Record<string, string>>>(),
@@ -139,7 +328,16 @@ export function setWordVars(
   for (const zone of SET_ZONES) {
     const has = set !== undefined && zones.includes(zone);
     vars[`--danger-words-${zone}`] = has ? dangerWords(set.tokens, base, zone) : 'initial';
+    vars[`--set-live-edge-${zone}`] = has ? liveMarks(set.tokens, base, zone) : 'initial';
+    vars[`--set-accent-${zone}`] = has ? accentWords(set.tokens, base, zone) : 'initial';
+    vars[`--set-warning-${zone}`] = has ? warningWords(set.tokens, base, zone) : 'initial';
+    const press = has ? setPresses(set.tokens, base, zone) : undefined;
+    vars[`--set-press-depth-${zone}`] = press && press.depthShare !== DEPTH_PRESS ? press.depth : 'initial';
+    vars[`--set-press-rekha-${zone}`] = press && press.rekhaShare !== REKHA_PRESS ? press.rekha : 'initial';
   }
+  vars['--set-words-window'] = set ? role(set.tokens, '--zone-left-text') : 'initial';
+  vars['--set-heading-window'] = set ? windowHeading(set.tokens, base) : 'initial';
+  vars['--set-onair-words'] = set ? onairWords(set.tokens) : 'initial';
   const done = Object.freeze(vars);
   // A set's tokens are frozen with it, so this is worked out once (the Appearance window draws a hundred sets).
   if (set) wordVarsCache[base].set(set.tokens, done);

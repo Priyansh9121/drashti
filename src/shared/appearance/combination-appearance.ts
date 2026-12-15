@@ -1,17 +1,19 @@
 import { CORE_COMBINATIONS, CORE_DISPLAY_GROUP } from './combination-manifest';
 import { EDITOR, type Appearance } from './appearances';
 import type { DraftCombination } from './draft-combination-schema';
-import { dangerWords, nextWords } from './set-words';
+import { dangerWords, liveFill, liveMarks, nextWords } from './set-words';
 import { ZONES, type ZoneColours, type Zones } from './zones';
 
 const presented = new WeakMap<DraftCombination, Appearance>();
 
 /**
- * Compatibility names use only the selected entry's supplied paints; curated role values are never fitted here. Two
- * are words the set supplies only as fills (set-words.ts): danger's, LIVE's red, and NEXT's tag, NEXT's orange. Each
- * is that colour taken toward black or white just far enough to read at 4.5:1 where it is drawn: danger's on the
- * window's grounds (the left zone's, every dialog's and menu's), NEXT's tag on its row's wash. Danger's fill stays
- * LIVE's red.
+ * Compatibility names use only the selected entry's supplied paints; curated role values are never fitted here, with
+ * these exceptions (set-words.ts):
+ * - Two words the set supplies only as fills: danger's (LIVE's red) and NEXT's tag (NEXT's orange). Each is taken toward
+ *   black or white just far enough to read at 4.5:1 where it is drawn: danger's on the window's grounds (the left
+ *   zone's, every dialog's and menu's), NEXT's tag on its row's wash. Danger's fill stays LIVE's red.
+ * - LIVE's fill, which carries white words (a badge, a lit cover): deepened until they read at 4.5:1.
+ * - LIVE's marks: on the window's grounds at 3:1.
  */
 export function combinationAppearance(entry: DraftCombination): Appearance {
   const cached = presented.get(entry);
@@ -43,8 +45,8 @@ export function combinationAppearance(entry: DraftCombination): Appearance {
     'primary-lo': zone('left', 'selected'),
     'on-primary': zone('left', 'text'),
     'primary-edge': zone('left', 'selected-edge'),
-    live: zone('right', 'live-label'),
-    'live-edge': zone('right', 'live-edge'),
+    live: liveFill(entry.tokens),
+    'live-edge': liveMarks(entry.tokens, entry.base, 'left'),
     next: zone('right', 'next-text'),
     'next-fg': nextWords(entry.tokens),
     'next-wash': zone('left', 'surface'),

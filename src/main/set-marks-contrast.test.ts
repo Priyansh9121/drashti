@@ -1,0 +1,261 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { BLACK } from '../shared/appearance/appearances';
+import { combinationAppearance } from '../shared/appearance/combination-appearance';
+import { parseDraftCatalogue, type DraftCombination } from '../shared/appearance/draft-combination-schema';
+import { oklabMix, PIP_LIT_TINT, SET_ZONES, type SetZone } from '../shared/appearance/set-words';
+import { appearanceVars } from '../shared/appearance/vars';
+import { contrastRatio, over } from '../shared/contrast';
+
+/*
+ * The rest of the contrast findings in every alpha.29 colour set (the lead's batch 4), measured in all 2,000 sets:
+ * - a press: a zone's words reach 4.5:1 on every press, and a press the set changes still reads as pressed;
+ * - the accent and a warning drawn as words or marks (.text-accent, .text-warning) reach 4.5:1 in every zone;
+ * - LIVE's marks (--color-live-edge) reach 3:1 on every ground of every zone, and on the header's lit Picture in Picture
+ *   opener; the Pro bar's lit Black-out edge on the bar;
+ * - LIVE's fill carries white words at 4.5:1 (a LIVE badge, Simple Mode's lit covers), ON AIR's words read on its fill;
+ * - outside the columns (a dialog, a menu, Simple Mode): headings, words and secondary words at 4.5:1.
+ * Every colour is the set's own wherever it already reads.
+ */
+
+const source = (file: string) => readFileSync(join(__dirname, '..', 'renderer', 'src', file), 'utf8');
+const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\s+/gu, ' ');
+
+const sets = () => {
+  const dir = join(__dirname, '..', 'shared', 'appearance', 'catalogues');
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .flatMap((name) => parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8'))).combinations);
+};
+const token = (entry: DraftCombination, name: string): string => {
+  const value = entry.tokens[name];
+  if (typeof value !== 'string') throw new Error(`${entry.arrangement}/${entry.id}: no ${name}`);
+  return value.toLowerCase();
+};
+const hex = (vars: Readonly<Record<string, string>>, name: string): string => {
+  const value = vars[name];
+  if (value === undefined || !/^#[0-9a-f]{6}$/u.test(value)) throw new Error(`${name} is ${String(value)}`);
+  return value;
+};
+/** A value a set gives only where it changes something ('initial' elsewhere). */
+const given = (vars: Readonly<Record<string, string>>, name: string): string | undefined =>
+  vars[name] === 'initial' ? undefined : hex(vars, name);
+const zonesOf = (entry: DraftCombination): SetZone[] =>
+  SET_ZONES.filter((zone) => entry.tokens[`--zone-${zone}-surface`] !== undefined);
+
+/** Every ground a zone draws on in a set, as the CSS mixes it (Depth on), with the presses the set gives it. */
+function grounds(
+  entry: DraftCombination,
+  vars: Readonly<Record<string, string>>,
+  zone: SetZone,
+): [string, string][] {
+  const surface = token(entry, `--zone-${zone}-surface`);
+  const words = token(entry, `--zone-${zone}-text`);
+  const next = token(entry, '--zone-right-next-text');
+  const dark = entry.base === 'dark';
+  const out: [string, string][] = [
+    ['its surface', surface],
+    ['a resting row', dark ? over(words, 0.03, surface) : oklabMix(surface, 0.94, words)],
+  ];
+  if (zone === 'left' || zone === 'middle' || zone === 'right')
+    out.push(
+      ['Depth’s hover', over(words, dark ? 0.03 : 0.06, surface)],
+      ['Depth’s fill', dark ? surface : over(words, 0.1, surface)],
+      [
+        'Depth’s press',
+        given(vars, `--set-press-depth-${zone}`) ?? (dark ? surface : over(words, 0.14, surface)),
+      ],
+    );
+  out.push(
+    ['Saral’s and Ek’s hover', oklabMix(surface, 0.88, next)],
+    ['Saral’s and Ek’s strong hover and press', oklabMix(surface, 0.84, next)],
+    ['Rekha’s hover', oklabMix(surface, 0.92, words)],
+    [
+      'Rekha’s strong hover and press',
+      given(vars, `--set-press-rekha-${zone}`) ?? oklabMix(surface, 0.88, words),
+    ],
+    ['the LIVE row', over('#d42a31', dark ? 0x1c / 255 : 0x14 / 255, surface)],
+  );
+  if (zone === 'left') out.push(['a chosen row', token(entry, '--zone-left-selected')]);
+  return out;
+}
+
+describe('the rest of the contrast findings in every alpha.29 colour set', () => {
+  it('are drawn from what each set gives (styles/app.css, operator/arrangement-bottom.css)', () => {
+    const css = flat(source('styles/app.css'));
+    for (const zone of SET_ZONES) {
+      const at = css.indexOf(`[data-zone='${zone}'] { --zone-words-now: var(--zone-${zone}-text);`);
+      expect(at, zone).toBeGreaterThanOrEqual(0);
+      const block = css.slice(at, css.indexOf('}', at));
+      for (const line of [
+        `--color-live-edge: var(--set-live-edge-${zone}, var(--window-live-edge));`,
+        `--set-accent-now: var(--set-accent-${zone});`,
+        `--set-warning-now: var(--set-warning-${zone});`,
+        `--set-press-depth-now: var(--set-press-depth-${zone});`,
+        `--set-press-rekha-now: var(--set-press-rekha-${zone});`,
+      ])
+        expect(block, zone).toContain(line);
+    }
+    expect(css).toContain('--window-live-edge: var(--color-live-edge);');
+    expect(css).toContain(
+      'body { --color-heading: var(--set-heading-window, var(--window-heading)); --set-accent-now: var(--set-accent-left); --set-warning-now: var(--set-warning-left); --set-press-depth-now: var(--set-press-depth-left); --set-press-rekha-now: var(--set-press-rekha-left); }',
+    );
+    expect(css).toContain('body [data-strip] { --color-heading: var(--window-heading); }');
+    expect(css).toContain(
+      ':not([data-zone] *) { --color-muted: var(--set-words-window, var(--window-words-muted)); --color-faint: var(--set-words-window, var(--window-words-faint)); }',
+    );
+    // The presses fall back to the Layouts' own, word for word.
+    const depthPress = 'color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2))';
+    const rekhaPress = 'color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%)';
+    expect(flat(source('styles/look-depth.css'))).toContain(`var(--depth-current-press, ${depthPress})`);
+    expect(flat(source('styles/layouts.css'))).toContain(`--d-hover-strong: ${rekhaPress};`);
+    expect(css).toContain(
+      `:root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) { --state-press: var( --set-press-depth-now, var(--depth-current-press, ${depthPress}) ); }`,
+    );
+    expect(css).toContain(
+      `:root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) { --d-hover-strong: var( --set-press-rekha-now, ${rekhaPress} ); }`,
+    );
+    expect(css).toContain(
+      '@layer utilities { .text-accent { color: var(--set-accent-now, var(--color-accent)); } .text-warning { color: var(--set-warning-now, var(--color-warning)); } }',
+    );
+    expect(css).toContain('.bg-onair.text-white { color: var(--set-onair-words, #fff); }');
+    // LIVE's fill carries white words again (Simple Mode's lit covers, appearance-professional.spec): no rule over them.
+    expect(css).not.toContain('.bg-live.text-white');
+    expect(flat(source('operator/arrangement-bottom.css'))).toContain(
+      "[data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] { border-color: var(--set-live-edge-bar, var(--zone-right-live-edge));",
+    );
+  });
+
+  it('give nothing of their own in an appearance that is not a set', () => {
+    const vars = appearanceVars(BLACK);
+    for (const zone of SET_ZONES)
+      for (const name of ['set-live-edge', 'set-accent', 'set-warning', 'set-press-depth', 'set-press-rekha'])
+        expect(vars[`--${name}-${zone}`], `--${name}-${zone}`).toBe('initial');
+    expect(vars['--set-words-window']).toBe('initial');
+    expect(vars['--set-heading-window']).toBe('initial');
+    expect(vars['--set-onair-words']).toBe('initial');
+  });
+
+  it('reach 4.5:1 for words and 3:1 for marks on every ground, in every set of all twenty catalogues', () => {
+    const low: string[] = [];
+    const pressed: string[] = [];
+    let measured = 0;
+    let pairs = 0;
+    const at = (what: string, ratio: number, least: number, entry: DraftCombination) => {
+      pairs += 1;
+      if (ratio < least)
+        low.push(`${entry.arrangement}/${entry.id} ${entry.base}: ${what} ${ratio.toFixed(2)}:1`);
+    };
+    for (const entry of sets()) {
+      measured += 1;
+      const a = combinationAppearance(entry);
+      const vars = appearanceVars(a);
+      for (const zone of zonesOf(entry)) {
+        const surface = token(entry, `--zone-${zone}-surface`);
+        const words = token(entry, `--zone-${zone}-text`);
+        const accent = hex(vars, `--set-accent-${zone}`);
+        const warning = hex(vars, `--set-warning-${zone}`);
+        const mark = hex(vars, `--set-live-edge-${zone}`);
+        for (const [fill, ground] of grounds(entry, vars, zone)) {
+          at(`${zone} words on ${fill}`, contrastRatio(words, ground), 4.5, entry);
+          at(`${zone} accent on ${fill}`, contrastRatio(accent, ground), 4.5, entry);
+          at(`${zone} warning on ${fill}`, contrastRatio(warning, ground), 4.5, entry);
+          at(`${zone} LIVE’s mark on ${fill}`, contrastRatio(mark, ground), 3, entry);
+        }
+        // A lit control's tint of LIVE's fill (the header's Picture in Picture opener): its words and its mark.
+        const lit = over(a.colours.live, PIP_LIT_TINT, surface);
+        at(`${zone} words on a lit control`, contrastRatio(words, lit), 4.5, entry);
+        at(`${zone} LIVE’s mark on a lit control`, contrastRatio(mark, lit), 3, entry);
+        // A press the set changes still reads as pressed: further from the surface than its hover, the same way.
+        const dark = entry.base === 'dark';
+        const depth = given(vars, `--set-press-depth-${zone}`);
+        if (depth) {
+          pressed.push(`${entry.arrangement}/${entry.id} ${zone}: Depth’s press`);
+          expect(dark).toBe(false);
+          expect(contrastRatio(depth, surface)).toBeGreaterThan(
+            contrastRatio(over(words, 0.06, surface), surface),
+          );
+        }
+        const rekha = given(vars, `--set-press-rekha-${zone}`);
+        if (rekha) {
+          pressed.push(`${entry.arrangement}/${entry.id} ${zone}: Rekha’s press`);
+          expect(contrastRatio(rekha, surface)).toBeGreaterThan(
+            contrastRatio(oklabMix(surface, 0.92, words), surface),
+          );
+        }
+      }
+      // Outside the columns: the window draws the left zone's colours.
+      const windowGrounds = grounds(entry, vars, 'left');
+      expect(vars['--set-words-window']?.toLowerCase()).toBe(a.colours.fg.toLowerCase());
+      for (const [fill, ground] of windowGrounds) {
+        at(
+          `the window’s heading on ${fill}`,
+          contrastRatio(hex(vars, '--set-heading-window'), ground),
+          4.5,
+          entry,
+        );
+        at(`the window’s words on ${fill}`, contrastRatio(a.colours.fg, ground), 4.5, entry);
+        at(`the window’s LIVE mark on ${fill}`, contrastRatio(a.colours['live-edge'], ground), 3, entry);
+      }
+      const windowSurface = token(entry, '--zone-left-surface');
+      at('the window’s secondary words at rest', contrastRatio(a.colours.muted, windowSurface), 4.5, entry);
+      at('the window’s faint words at rest', contrastRatio(a.colours.faint, windowSurface), 4.5, entry);
+      // White words on LIVE's fill and on ON AIR's.
+      at('white on LIVE’s fill', contrastRatio('#ffffff', a.colours.live), 4.5, entry);
+      at(
+        'ON AIR’s words on its fill',
+        contrastRatio(hex(vars, '--set-onair-words'), a.colours.onair),
+        4.5,
+        entry,
+      );
+      // The Pro bar's lit Black-out: its edge on the bar.
+      at(
+        'the lit Black-out’s edge on the bar',
+        contrastRatio(hex(vars, '--set-live-edge-bar'), token(entry, '--zone-bar-surface')),
+        3,
+        entry,
+      );
+    }
+    expect(low.slice(0, 40)).toEqual([]);
+    expect(measured).toBe(2000);
+    expect(pairs).toBeGreaterThan(2000 * 180);
+    // Four sets' presses: the batch 3 report's three, and the side's Depth press in two light sets.
+    expect(pressed.sort()).toEqual([
+      'companion-desk/companion-desk-crown-and-foundation side: Depth’s press',
+      'companion-desk/companion-desk-first-light-relay side: Rekha’s press',
+      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Depth’s press',
+      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Rekha’s press',
+      'laptop-deck/laptop-deck-two-upper-accents right: Depth’s press',
+    ]);
+  });
+
+  it('keep the set’s own colours wherever they already read', () => {
+    const changed: Record<string, number> = {};
+    const count = (what: string) => {
+      changed[what] = (changed[what] ?? 0) + 1;
+    };
+    for (const entry of sets()) {
+      const a = combinationAppearance(entry);
+      const vars = appearanceVars(a);
+      const live = token(entry, '--zone-right-live-label');
+      if (contrastRatio('#ffffff', live) >= 4.5 && a.colours.live.toLowerCase() !== live) count('live');
+      const onair = token(entry, '--tool-audio-list');
+      expect(a.colours.onair.toLowerCase()).toBe(onair);
+      if (contrastRatio('#ffffff', onair) >= 4.5 && vars['--set-onair-words'] !== '#ffffff') count('onair');
+      for (const zone of zonesOf(entry)) {
+        const on = grounds(entry, vars, zone).map(([, ground]) => ground);
+        const reads = (colour: string, least: number) => on.every((g) => contrastRatio(colour, g) >= least);
+        const accent = token(entry, '--zone-left-selected-edge');
+        if (reads(accent, 4.5) && vars[`--set-accent-${zone}`] !== accent) count('accent');
+        const warning = token(entry, '--zone-desk-meter-hot');
+        if (reads(warning, 4.5) && vars[`--set-warning-${zone}`] !== warning) count('warning');
+      }
+      const heading = token(entry, '--zone-left-on-band');
+      const left = grounds(entry, vars, 'left').map(([, ground]) => ground);
+      if (left.every((g) => contrastRatio(heading, g) >= 4.5) && vars['--set-heading-window'] !== heading)
+        count('heading');
+    }
+    expect(changed).toEqual({});
+  });
+});
