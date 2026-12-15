@@ -15,3 +15,7 @@ import './ticker-in';
 import './underline-dual';
 import './word-cascade-fade';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './corner-fill';
+import './split-cross';
+import './tab-flip';
+import './underline-sweep';
