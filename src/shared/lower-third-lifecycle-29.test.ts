@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
 import { hairlineCentreSnapshot } from './lower-third-lifecycle-hairline-centre-29';
+import { tabPopSlideSnapshot } from './lower-third-lifecycle-tab-pop-slide-29';
 import { doubleHairlineSnapshot } from './lower-third-lifecycle-double-hairline-29';
 
 // Expected numbers are the authored keyframes of LT-ANIMATION-LIFECYCLES-29.json (sha256 4814054a...).
@@ -93,5 +94,47 @@ describe('double-hairline', () => {
     expect(at(3000).metrics['upperAt']).toBeCloseTo(0.5, 10);
     expect(at(3000).metrics['lowerAt']).toBeCloseTo(0.5, 10);
     expect(at(12000).metrics['upperAt']).toBeCloseTo(0.03, 10);
+  });
+});
+
+describe('tab-pop-slide', () => {
+  it('out contractIntoTab contracts the plate into the tab, squeezes once, then dissolves it', () => {
+    const at = (t: number) => tabPopSlideSnapshot('out', t);
+    expect(at(0).op).toBe('contractIntoTab');
+    expect(at(0).parts.panel?.sx).toBe(1);
+    expect(at(0).parts.accent).toMatchObject({ sx: 1, op: 1, kind: 'tab' });
+    expect(at(189).value).toBeCloseTo(0.72, 10);
+    expect(at(189).parts.panel?.sx).toBeCloseTo(0, 10);
+    expect(at(189).parts.panel?.org).toBe('0% 50%');
+    expect(at(189).parts.accent?.op).toBeCloseTo(1, 10);
+    expect(at(94.5).metrics['squeeze']).toBeGreaterThan(0);
+    expect(at(94.5).parts.accent?.sx).toBeLessThan(1);
+    expect(at(189).metrics['squeeze']).toBeCloseTo(0, 10);
+    expect(at(304.5).parts.accent?.op).toBeCloseTo(0.5, 10);
+    expect(at(420).parts.accent?.op).toBe(0);
+  });
+  it('takeover tabConnectionMorph keeps the tab, shifts the seam and opens the new ground', () => {
+    const seams = { from: 0.2, to: 0.8 };
+    const at = (t: number) => tabPopSlideSnapshot('takeover', t, seams);
+    expect(at(0).metrics['seam']).toBe(0.2);
+    expect(at(270).metrics['seam']).toBeCloseTo(0.2 + 0.6 * 0.75, 10);
+    expect(at(600).metrics['seam']).toBeCloseTo(0.8, 10);
+    expect(at(0).parts.toPanel?.cl).toBe('inset(0 100.000% 0 0)');
+    expect(at(270).parts.toPanel?.cl).toBe('inset(0 25.000% 0 0)');
+    expect(at(600).parts.toPanel?.cl).toBe('inset(0 0.000% 0 0)');
+    expect(at(270).parts.accent).toMatchObject({ op: 1, kind: 'tab' });
+    expect(at(270).parts.accent?.x).toBeUndefined();
+    // the new ground is already 75% open when the words begin to change at 300 ms
+    expect(at(300).words.from).toBe(1);
+  });
+  it('loop tabPerimeterRelay lights the four edges in a closed cycle', () => {
+    const at = (t: number) => tabPopSlideSnapshot('loop', t);
+    expect(at(0).dashes[0]?.part).toBe('accent.top');
+    expect(at(1500).dashes[0]?.part).toBe('accent.right');
+    expect(at(3000).dashes[0]?.part).toBe('accent.bottom');
+    expect(at(4500).dashes[0]?.part).toBe('accent.left');
+    expect(at(6000).dashes[0]?.part).toBe('accent.left');
+    expect(at(12000).dashes[0]?.part).toBe('accent.top');
+    expect(at(750).dashes[0]?.opacity).toBeLessThanOrEqual(0.1);
   });
 });
