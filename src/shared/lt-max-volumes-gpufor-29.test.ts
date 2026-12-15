@@ -67,7 +67,8 @@ describe('1. an item’s own gpuFor(box) first; the per-item placing only as the
     expect(ltHasVolumes29(motionOf('ribbon-gl'))).toBe(true);
     expect(ltHasVolumes29(motionOf('plate-shutter'))).toBe(false);
     expect(ltHasVolumes29({ ...motionOf('ribbon-gl'), gpu: undefined, gpuFor: () => [] })).toBe(true);
-    expect(ltHasVolumes29({ ...motionOf('ribbon-gl'), gpu: [] })).toBe(false);
+    // Neither (ribbon-gl builds its own since sc-maxg2: both taken away).
+    expect(ltHasVolumes29({ ...motionOf('ribbon-gl'), gpu: [], gpuFor: undefined })).toBe(false);
     expect(ltHasVolumes29(null)).toBe(false);
   });
 });
@@ -142,12 +143,21 @@ describe('4. the flat lights and dots a volume draws itself are hidden while it 
     expect(lit.map((v) => v.sourceNode)).toContain('p0');
   });
 
-  it('a volume without a light block keeps its part’s flat lights drawing (ribbon-gl)', () => {
-    const lights = motionOf('ribbon-gl')
-      .scene(sampleLtContext29())
-      .filter((node) => /(?:^|-)light(?:-|$)/u.test(node.id));
+  // ribbon-gl's own volumes (sc-maxg2's D5-B) have light blocks: without them, its flat lights keep drawing.
+  it('a volume without a light block keeps its part’s flat lights drawing (ribbon-gl’s volumes without theirs)', () => {
+    const ctx = sampleLtContext29();
+    const scene = motionOf('ribbon-gl').scene(ctx);
+    const lights = scene.filter((node) => /(?:^|-)light(?:-|$)/u.test(node.id));
     expect(lights.length).toBeGreaterThan(0);
-    for (const light of lights) expect(ids('ribbon-gl')).not.toContain(light.id);
+    const volumes = ltBandVolumes29(motionOf('ribbon-gl'), ctx.box)?.volumes ?? [];
+    expect(volumes.some((volume) => volume.light !== undefined)).toBe(true);
+    const unlit = volumes.map(({ light, ...rest }) => rest);
+    const replaced = ltVolumeReplacedNodes29(scene, unlit);
+    for (const light of lights) expect(replaced).not.toContain(light.id);
+    // With them, each light whose part's volume has one is the volume's.
+    const lit = new Set(volumes.filter((volume) => volume.light).map((volume) => volume.sourceNode));
+    for (const light of lights)
+      expect(ids('ribbon-gl').includes(light.id), light.id).toBe(lit.has(light.part));
   });
 
   it('dots only where their part’s volume is a point field (its beads draw them)', () => {
