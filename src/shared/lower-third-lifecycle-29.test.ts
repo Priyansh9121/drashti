@@ -1,3 +1,4 @@
+import { tabFlipSnapshot } from './lower-third-lifecycle-tab-flip-29';
 import { ribbonUnfoldSnapshot } from './lower-third-lifecycle-ribbon-unfold-29';
 import { ribbonLeftSnapshot } from './lower-third-lifecycle-ribbon-left-29';
 import { describe, expect, it } from 'vitest';
@@ -315,5 +316,41 @@ describe('ribbon-unfold', () => {
     expect(at(12000).metrics['at']).toBeCloseTo(0.06, 10);
     expect(at(3000).dashes[0]?.part).toBe('accent.thickness');
     expect(at(3000).parts.panel).toBeUndefined();
+  });
+});
+
+describe('tab-flip', () => {
+  it('out peelThenHinge peels the plate, then hinges the empty tab upward', () => {
+    const at = (t: number) => tabFlipSnapshot('out', t);
+    expect(at(0).op).toBe('peelThenHinge');
+    expect(at(0).parts.panel?.cl).toBe('inset(0 0.000% 0 0)');
+    expect(at(0).parts.accent?.r).toBeCloseTo(0, 10);
+    expect(at(189).value).toBeCloseTo(0.7, 10);
+    expect(at(189).parts.panel?.cl).toBe('inset(0 100.000% 0 0)');
+    expect(at(189).parts.accent?.r).toBeCloseTo(0, 10);
+    expect(at(304.5).parts.accent?.r).toBeCloseTo(-45, 10);
+    expect(at(420).parts.accent?.r).toBeCloseTo(-90, 10);
+    expect(at(420).parts.accent?.op).toBe(0);
+    expect(at(304.5).parts.accent?.org).toBe('0% 0%');
+  });
+  it('takeover hingeFaceExchange turns the face once about a fixed hinge', () => {
+    const at = (t: number) => tabFlipSnapshot('takeover', t);
+    expect(at(0).parts.accent?.sx).toBeCloseTo(1, 10);
+    expect(at(0).parts.toPanel?.op).toBe(0);
+    expect(at(270).parts.toPanel?.op).toBeCloseTo(0.8, 10);
+    expect(at(300).metrics['showingNewFace']).toBe(1);
+    expect(at(600).parts.accent?.sx).toBeCloseTo(-1, 10);
+    expect(at(600).parts.toPanel?.op).toBe(1);
+    expect(at(270).parts.panel?.op).toBe(1);
+    expect(at(270).parts.accent?.org).toBe('0% 0%');
+    expect(at(270).metrics['hingeVisible']).toBe(1);
+  });
+  it('loop hingeFaceReflection tilts a narrow face by under one degree', () => {
+    const at = (t: number) => tabFlipSnapshot('loop', t);
+    expect(at(0).metrics['tilt']).toBe(0);
+    expect(at(6000).metrics['tilt']).toBeLessThan(1);
+    expect(at(6000).metrics['tilt']).toBeGreaterThan(0);
+    expect(at(12000).metrics['tilt']).toBe(0);
+    expect(at(3000).dashes[0]?.part).toBe('accent.face');
   });
 });
