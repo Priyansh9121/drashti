@@ -38,7 +38,7 @@ interface PaintPlan {
   frames?: (channel: OperatorChannel) => readonly (string | number)[];
   origin?: string;
   detached?: boolean;
-  exitBox?: { rect: DOMRect; colour: string; radius: string };
+  exitBox?: { rect: DOMRect; colour: string; edge: string; radius: string };
   existingPaint?: HTMLSpanElement;
 }
 
@@ -107,7 +107,7 @@ export function installOperatorMotion(doc: Document): () => void {
       if (!plan) throw new Error('Missing operator paint plan');
       let host = plan.host;
       if (plan.exitBox) {
-        const { rect, colour, radius } = plan.exitBox;
+        const { rect, colour, edge, radius } = plan.exitBox;
         host = doc.createElement('span');
         host.setAttribute('aria-hidden', 'true');
         host.inert = true;
@@ -121,6 +121,8 @@ export function installOperatorMotion(doc: Document): () => void {
           pointerEvents: 'none',
           zIndex: '50',
           backgroundColor: colour,
+          // No edge is drawn on the ghost itself: its face paint reads this colour for its edge (operator-paint.ts).
+          borderColor: edge,
           borderRadius: radius,
         });
         doc.body.append(host);
@@ -695,7 +697,12 @@ export function installOperatorMotion(doc: Document): () => void {
         kind: 'face',
         channels,
         detached: true,
-        exitBox: { rect, colour: style.backgroundColor, radius: style.borderRadius },
+        exitBox: {
+          rect,
+          colour: style.backgroundColor,
+          edge: style.borderTopColor,
+          radius: style.borderRadius,
+        },
       });
       runtime.play(request);
     },
