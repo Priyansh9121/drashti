@@ -70,6 +70,30 @@ describe('the Takes kept while a handover could still run (a rapid Take, a hide 
     expect((spread.lowerThirdTakeovers ?? []).map((t) => t.at)).toEqual([8500, 7000, 5500]);
   });
 
+  it('is flat: no Take listed carries a list or a predecessor of its own (no recursion, as for lowerThirdTakeover)', () => {
+    const shown = Array.from({ length: 12 }, (_, i) => layer(`take-${String(i)}`, 1000 + i * 100));
+    const states = shown.reduce<EngineState[]>(
+      (all, next) => [...all, take(all.at(-1) ?? initialEngineState(), next)],
+      [],
+    );
+    const last = states.at(-1) ?? initialEngineState();
+    const hidden = reduce(deepFreeze(last), { type: 'lowerThird/hide', at: 2200 });
+    const edited = take(last, { ...layer('take-11', 9000), lines: ['Changed words'] });
+    for (const state of [...states, hidden, edited])
+      for (const t of state.lowerThirdTakeovers ?? []) {
+        // Exactly the one Take: what went, when, into which; and what went is a layer, nothing of the engine's.
+        expect(Object.keys(t).sort()).toEqual(['at', 'from', 'toId']);
+        expect(t.from).not.toHaveProperty('lowerThirdTakeovers');
+        expect(t.from).not.toHaveProperty('lowerThirdTakeover');
+        const json = JSON.stringify(t);
+        expect(json).not.toContain('lowerThirdTakeover');
+        // No Take nested in it anywhere: its own toId is the only one.
+        expect(json.split('"toId"')).toHaveLength(2);
+      }
+    expect(last.lowerThirdTakeovers).toHaveLength(LOWER_THIRD_TAKEOVER_CHAIN_MAX);
+    expect(hidden.lowerThirdTakeovers).toHaveLength(LOWER_THIRD_TAKEOVER_CHAIN_MAX);
+  });
+
   it('keeps the Takes into one changed while up (the same one again)', () => {
     const rapid = takes(layer('first', 1000), layer('second', 1100), layer('third', 1200));
     const edited = take(rapid, { ...layer('third', 9000), lines: ['Changed words'] });
