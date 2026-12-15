@@ -147,6 +147,18 @@ const OVERLAY: CSSProperties = {
 
 const stroked = (node: LtNode29) => node.stroke !== undefined && node.stroke !== 'none';
 
+const BOX_KEYWORD = /\b(?:fill|stroke|view|border|padding|content|margin)-box\b/u;
+/**
+ * A node's clip, taken on its own fill box (sweep A216): a basic shape with no reference box of its own is otherwise
+ * taken on an SVG element's stroke box, so a stroked part's inset() would cut a stroke's width off its percentages.
+ * No clip, a clip by url() and a clip that names its own box are as they are.
+ */
+export function ltClipOnFillBox29(clip: string): string {
+  const text = clip.trim();
+  if (text === '' || text === 'none' || text.startsWith('url(') || BOX_KEYWORD.test(text)) return clip;
+  return `${text} fill-box`;
+}
+
 function restStyle(node: LtNode29): CSSProperties {
   const { rest } = node;
   return {
@@ -158,7 +170,7 @@ function restStyle(node: LtNode29): CSSProperties {
     ...(rest.transform !== undefined && { transform: rest.transform }),
     ...(rest.dashArray !== undefined && { strokeDasharray: rest.dashArray }),
     ...(rest.dashOffset !== undefined && { strokeDashoffset: rest.dashOffset }),
-    ...(rest.clipPath !== undefined && { clipPath: rest.clipPath }),
+    ...(rest.clipPath !== undefined && { clipPath: ltClipOnFillBox29(rest.clipPath) }),
   };
 }
 
@@ -412,7 +424,7 @@ export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29, writ
     if (value === undefined) continue;
     const was = written?.get(property);
     if (was === value) continue;
-    const text = String(value);
+    const text = key === 'clipPath' ? ltClipOnFillBox29(String(value)) : String(value);
     if (was !== undefined || element.style[property] !== text) element.style[property] = text;
     written?.set(property, value);
   }
