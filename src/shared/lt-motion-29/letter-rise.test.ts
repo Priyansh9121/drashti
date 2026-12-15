@@ -104,7 +104,8 @@ describe('letter-rise lifecycle (LtMotion29)', () => {
     const zero = node(at(0), 'base-0-4');
     expect(zero.x1).toBeCloseTo(198 - 30, 3);
     expect(zero.x2).toBeCloseTo(198 + 30, 3);
-    expect(zero.y1).toBeCloseTo(30 + 80 - 1.5, 3);
+    // Just below the outgoing cluster's feet (its rect and its line end at 30 + 80): clear of a below-base tail.
+    expect(zero.y1).toBeCloseTo(30 + 80 + 1.5, 3);
     expect(zero.opacity).toBe(0);
     const own = baselines.find((b) => b.id === '0-4');
     if (!own) throw new Error('fifth cluster');

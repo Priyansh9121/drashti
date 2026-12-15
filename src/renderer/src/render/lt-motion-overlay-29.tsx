@@ -1,4 +1,5 @@
 import { createElement, type CSSProperties, type ReactElement } from 'react';
+import { joinConjuncts } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
@@ -209,10 +210,15 @@ interface Segment {
 }
 function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: string): Segment[] {
   if (typeof Intl.Segmenter !== 'function') return [];
-  return Array.from(new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text));
+  const all = new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text);
+  // Conjuncts whole on an engine before Unicode 15.1 too, as the view's letter units (cutIntoUnits).
+  return granularity === 'grapheme' ? joinConjuncts(all) : Array.from(all);
 }
 
-/** One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. */
+/**
+ * One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. A space is
+ * no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
+ */
 function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect29): LtLineBox29 {
   const document = line.ownerDocument;
   const texts: { node: Text; start: number }[] = [];
@@ -245,7 +251,7 @@ function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect
   return {
     rect: local(line.getBoundingClientRect()),
     words: rects(segmentsOf(text, 'word', line.lang).filter((s) => s.isWordLike === true)),
-    graphemes: rects(segmentsOf(text, 'grapheme', line.lang)),
+    graphemes: rects(segmentsOf(text, 'grapheme', line.lang).filter((s) => s.segment.trim() !== '')),
   };
 }
 
