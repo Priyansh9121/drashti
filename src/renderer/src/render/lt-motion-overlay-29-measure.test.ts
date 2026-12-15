@@ -6,6 +6,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cutIntoUnits, joinConjuncts, LOWER_THIRD_ANIMATIONS } from '../../../shared/lower-third-animations';
+import {
+  ElectronSegmenter,
+  OldEngineSegmenter,
+  swapSegmenter,
+} from '../../../shared/old-grapheme-engine-fixture';
 import { measureLtBox29 } from './lt-motion-overlay-29';
 
 const ADVANCE = 4;
@@ -78,40 +83,12 @@ function letterUnits(text: string): string[] {
   return (cutIntoUnits([text], letter).pieces[0] ?? []).flatMap((p) => (p.unit === null ? [] : [p.text]));
 }
 
-const RealSegmenter = Intl.Segmenter;
-/** Where an engine before Unicode 15.1 (no GB9c) ends a grapheme: after a virama (and a ZWJ) before a consonant. */
-const OLD_ENGINE_BREAK = /(?<=[\u094d\u0acd]\u200d?)(?=[\u0915-\u0939\u0a95-\u0ab9])/u;
-/** Intl.Segmenter as such an engine (an older Safari or Android WebView) cuts graphemes: conjuncts split. */
-class OldEngineSegmenter {
-  private readonly real: Intl.Segmenter;
-  private readonly grapheme: boolean;
-  constructor(locales?: string | string[], options?: Intl.SegmenterOptions) {
-    this.real = new RealSegmenter(locales, options);
-    this.grapheme = (options?.granularity ?? 'grapheme') === 'grapheme';
-  }
-  segment(text: string): Intl.SegmentData[] {
-    const all = [...this.real.segment(text)];
-    if (!this.grapheme) return all;
-    return all.flatMap((s) => {
-      let index = s.index;
-      return s.segment.split(OLD_ENGINE_BREAK).map((segment) => {
-        const piece = { ...s, segment, index };
-        index += segment.length;
-        return piece;
-      });
-    });
-  }
-}
-const useEngine = (segmenter: unknown) => {
-  Object.defineProperty(Intl, 'Segmenter', { value: segmenter, writable: true, configurable: true });
-};
-
 beforeEach(() => {
   vi.stubGlobal('NodeFilter', { SHOW_TEXT: 4 });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  useEngine(RealSegmenter);
+  swapSegmenter(ElectronSegmenter);
 });
 
 describe('measureLtBox29: graphemes are letters', () => {
@@ -196,7 +173,7 @@ describe('conjuncts stay whole on an engine before Unicode 15.1 (joinConjuncts)'
   });
 
   it('the stand-in engine does split conjuncts, as such an engine does', () => {
-    useEngine(OldEngineSegmenter);
+    swapSegmenter(OldEngineSegmenter);
     const cut = [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment('શ્રી ક્ષેત્રપાલ')];
     expect(cut.map((s) => s.segment)).toEqual(['શ્', 'રી', ' ', 'ક્', 'ષે', 'ત્', 'ર', 'પા', 'લ']);
   });
@@ -204,7 +181,7 @@ describe('conjuncts stay whole on an engine before Unicode 15.1 (joinConjuncts)'
   it("keeps the view's letter units whole there (cutIntoUnits)", async () => {
     const want = LINES.map((line) => letterUnits(line.text));
     expect(want[0]).toEqual(['શ્રી', 'ક્ષે', 'ત્ર', 'પા', 'લ']);
-    useEngine(OldEngineSegmenter);
+    swapSegmenter(OldEngineSegmenter);
     vi.resetModules();
     const fresh = await import('../../../shared/lower-third-animations');
     const letter = fresh.LOWER_THIRD_ANIMATIONS.find((a) => a.unit === 'letter');
@@ -220,7 +197,7 @@ describe('conjuncts stay whole on an engine before Unicode 15.1 (joinConjuncts)'
 
   it('measures the same whole clusters there (measureLtBox29)', () => {
     const real = measureLtBox29(fakeBand(LINES), 1);
-    useEngine(OldEngineSegmenter);
+    swapSegmenter(OldEngineSegmenter);
     expect(measureLtBox29(fakeBand(LINES), 1)).toEqual(real);
   });
 });
