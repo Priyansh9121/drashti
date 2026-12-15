@@ -10,11 +10,9 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { joinConjuncts } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
-  LtLineBox29,
   LtMotion29,
   LtMotionContext29,
   LtMotionFrame29,
@@ -473,96 +471,7 @@ export function ltMotionAt29(
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-interface Segment {
-  index: number;
-  segment: string;
-  isWordLike?: boolean;
-}
-function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: string): Segment[] {
-  if (typeof Intl.Segmenter !== 'function') return [];
-  const all = new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text);
-  // Conjuncts whole on an engine before Unicode 15.1 too, as the view's letter units (cutIntoUnits).
-  return granularity === 'grapheme' ? joinConjuncts(all) : Array.from(all);
-}
-
-/**
- * One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. A space is
- * no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
- */
-function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect29): LtLineBox29 {
-  const document = line.ownerDocument;
-  const texts: { node: Text; start: number }[] = [];
-  let text = '';
-  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const own = node as Text;
-    texts.push({ node: own, start: text.length });
-    text += own.data;
-  }
-  const locate = (offset: number, start: boolean): { node: Text; offset: number } | null => {
-    for (const piece of texts) {
-      const end = piece.start + piece.node.data.length;
-      if (offset >= piece.start && (start ? offset < end : offset <= end))
-        return { node: piece.node, offset: offset - piece.start };
-    }
-    return null;
-  };
-  const range = document.createRange();
-  const rectOf = (from: number, to: number): LtRect29 | null => {
-    const a = locate(from, true);
-    const b = locate(to, false);
-    if (!a || !b) return null;
-    range.setStart(a.node, a.offset);
-    range.setEnd(b.node, b.offset);
-    return local(range.getBoundingClientRect());
-  };
-  const rects = (segments: Segment[]) =>
-    segments.flatMap((s) => rectOf(s.index, s.index + s.segment.length) ?? []);
-  return {
-    rect: local(line.getBoundingClientRect()),
-    words: rects(segmentsOf(text, 'word', line.lang).filter((s) => s.isWordLike === true)),
-    graphemes: rects(segmentsOf(text, 'grapheme', line.lang).filter((s) => s.segment.trim() !== '')),
-  };
-}
-
-/** The words' per-frame paint (moves, scales), lifted for the measurement only: words are measured where they land. */
-const MOVING = '[data-lt-reviewed-words], [data-lt-unit], [data-lt-word-face]';
-
-/**
- * The band as measured at commit (and on resize): its client size, one authored 1080p pixel, and per
- * [data-lt-line] its rect, whole words and whole graphemes, relative to the band and free of any scale on the way
- * to the screen (the ratio of its drawn to its laid-out size).
- */
-export function measureLtBox29(band: HTMLElement, px: number): LtBox29 {
-  const moved = Array.from(band.querySelectorAll<HTMLElement>(MOVING)).filter(
-    (element) => element.style.transform !== '',
-  );
-  const kept = moved.map((element) => element.style.transform);
-  for (const element of moved) element.style.transform = 'none';
-  try {
-    const frame = band.getBoundingClientRect();
-    const sx = band.offsetWidth > 0 && frame.width > 0 ? frame.width / band.offsetWidth : 1;
-    const sy = band.offsetHeight > 0 && frame.height > 0 ? frame.height / band.offsetHeight : 1;
-    const local = (rect: DOMRectReadOnly): LtRect29 => ({
-      x: round((rect.left - frame.left) / sx - band.clientLeft),
-      y: round((rect.top - frame.top) / sy - band.clientTop),
-      width: round(rect.width / sx),
-      height: round(rect.height / sy),
-    });
-    return {
-      width: band.clientWidth,
-      height: band.clientHeight,
-      px,
-      lines: Array.from(band.querySelectorAll<HTMLElement>('[data-lt-line]'), (line) =>
-        measureLine(line, local),
-      ),
-    };
-  } finally {
-    moved.forEach((element, i) => {
-      element.style.transform = kept[i] ?? '';
-    });
-  }
-}
+export { measureLtBox29, measureTextInk29 } from './lt-measure-29';
 
 /**
  * R03 (render/font-arrivals.ts) for the band's measure: the arrivals that can move its words, a face of the look's font
