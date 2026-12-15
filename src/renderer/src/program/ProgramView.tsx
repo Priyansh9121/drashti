@@ -142,6 +142,9 @@ export function ProgramView({
         off={state.lowerThirdOff}
         canvas={canvas}
         place="stream"
+        // The stream group's Movement, as the Slides layout's Scene gives its own (owner, 15 Dec 2026: the screens
+        // follow the room's Calm); left out, the view drew Bold in a Calm room.
+        movement={movement}
       />
       {picture.messages && (
         <MessageBanner
