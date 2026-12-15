@@ -215,7 +215,8 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
       id: 'from-ground',
       part: 'from.ground',
       kind: 'rect',
-      fill: 'ground',
+      // The outgoing plate, in the outgoing look's ground (M29-OWNER-LOOK D4).
+      fill: 'fromGround',
       rest: { opacity: 0, x: 0, y: 0, width: box.width, height: box.height },
     },
     ...wedges,

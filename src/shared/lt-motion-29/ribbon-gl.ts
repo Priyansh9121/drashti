@@ -444,13 +444,16 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const from = ctx.from ? ribbonGlGeometry29(ctx.from) : to;
   const torsion = t['torsionDeg'] ?? 0;
   const words = t['toWords'] ?? 0;
+  const morph = t['splineMorph'] ?? 1;
+  // The strip starts as the outgoing one: every part's colour goes from the outgoing look's with the remap.
+  const fromInk = Math.min(1, Math.max(0, 1 - morph));
   return {
     native: native(words, words, 1),
     nodes: ribbonGlStrip29(
-      mixGeometry(from, to, t['splineMorph'] ?? 1),
+      mixGeometry(from, to, morph),
       { from: 0, to: 1, twistDeg: (s) => torsion * s },
       { cap, light: FIRST_LIGHT, depth: LANDED_DEPTH },
-    ),
+    ).map((node) => ({ ...node, fromInk })),
     fromWords: round3(t['fromWords'] ?? 0),
   };
 }

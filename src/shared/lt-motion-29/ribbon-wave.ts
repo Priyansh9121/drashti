@@ -445,14 +445,18 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const to = profileChain(sheetGeometry(ctx.box), (k) => depth * folded(unfold, k), 0);
   const from = ctx.from ? profileChain(sheetGeometry(ctx.from), () => 0, 0) : to;
   const words = t['toWords'] ?? 0;
+  const morph = t['edgeContourMorph'] ?? 1;
+  // The sheet starts as the outgoing one: its panels' and edge's colour goes from the outgoing look's with the
+  // contour morph. The role ground (p2) is the incoming's own, risen with its folds.
+  const fromInk = clamp29(1 - morph);
   return {
     native: native(words, words, 1),
-    nodes: ribbonWaveSheet29(ctx.box, mixChains(from, to, t['edgeContourMorph'] ?? 1), {
+    nodes: ribbonWaveSheet29(ctx.box, mixChains(from, to, morph), {
       cap,
       sheet: SHEET,
       draw: 1,
       ground: unfold,
-    }),
+    }).map((node) => (node.id === 'p2' ? node : { ...node, fromInk })),
     fromWords: round3(t['fromWords'] ?? 0),
   };
 }

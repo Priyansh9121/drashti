@@ -120,7 +120,8 @@ describe('ribbon-gl (Twisted strip)', () => {
     expect(node(start, 'p1')).toMatchObject({ x1: 0, x2: 900, y1: ribbonGlGeometry29(from).axisY });
     expect(start.fromWords).toBe(1);
     const end = ribbonGl29.frame('takeover', 600, c);
-    expect(end.nodes).toEqual(ribbonGl29.frame('in', 700, ctx).nodes);
+    // The landed strip, in this item's own look again (the outgoing look's share, fromInk, back at 0).
+    expect(end.nodes).toEqual(ribbonGl29.frame('in', 700, ctx).nodes?.map((n) => ({ ...n, fromInk: 0 })));
     expect(end.fromWords).toBe(0);
     expect(end.native?.name?.op).toBe(1);
   });

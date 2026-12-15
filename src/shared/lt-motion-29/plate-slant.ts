@@ -56,6 +56,8 @@ interface State {
   morph: number;
   dashPos: number;
   dashOp: number;
+  /** Takeover only: the outgoing look's share of the facets' colour, which morph from the outgoing facets. */
+  fromInk?: number;
 }
 
 const ORIGIN: Pt = [0, 0];
@@ -125,11 +127,14 @@ export const plateSlant29 = registerRw4<State>({
       return { ...base, unzip, flat: v('out', 'p0', 'flattenToEdges', ms, 0), dashOp: loopOp * (1 - unzip) };
     }
     const draw = v('takeover', 'to.p3', 'drawProgress', ms, 1);
+    const morph = v('takeover', 'shared.junction', 'polygonMorph', ms, 1);
     return {
       ...base,
-      morph: v('takeover', 'shared.junction', 'polygonMorph', ms, 1),
+      morph,
       draw,
       dashOp: loopOp * draw,
+      // The facets start as the outgoing ones: their colour goes from the outgoing look's with them.
+      fromInk: Math.min(1, Math.max(0, 1 - morph)),
     };
   },
   nodes(s, ctx, item) {
@@ -153,6 +158,7 @@ export const plateSlant29 = registerRw4<State>({
         paint: {
           points: rw4Points(wipeFacet(flattenFacet(pts, edge, s.flat), r, progress)),
           opacity: progress > 0 ? 1 - s.flat : 0,
+          ...(s.fromInk !== undefined && { fromInk: s.fromInk }),
         },
       });
       outlines.push({
@@ -162,7 +168,11 @@ export const plateSlant29 = registerRw4<State>({
         stroke: 'accent',
         strokeWidth: RW4_OUTLINE_PX * box.px,
         // the outline arrives with its facet; the wipe's own cut edge is never drawn
-        paint: { points: rw4Points(flattenFacet(pts, edge, s.flat)), opacity: progress },
+        paint: {
+          points: rw4Points(flattenFacet(pts, edge, s.flat)),
+          opacity: progress,
+          ...(s.fromInk !== undefined && { fromInk: s.fromInk }),
+        },
       });
     });
     const j = mapPts(PLATE_SLANT_JOINT, rw4PartRect(item, 'p3', box));

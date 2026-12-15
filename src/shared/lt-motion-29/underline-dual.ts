@@ -128,8 +128,17 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     dots = [dot('p1', v('p1', 'opacity')), dot('p2', v('p2', 'opacity'))];
   } else if (clock.phase === 'takeover') {
     const from = ctx.from ? underlineDualCurve29(ctx.from) : curve;
-    const d = pathMorph29(from, curve, v('shared.path', 'pathMorph'));
-    stroke = { id: 'p0', d, opacity: cap(1), transform: 'scaleX(1)', ...rwDraw29(1) };
+    const morph = v('shared.path', 'pathMorph');
+    const d = pathMorph29(from, curve, morph);
+    // The meander starts as the outgoing one: its colour goes from the outgoing look's accent with it.
+    stroke = {
+      id: 'p0',
+      d,
+      opacity: cap(1),
+      transform: 'scaleX(1)',
+      ...rwDraw29(1),
+      fromInk: Math.min(1, Math.max(0, 1 - morph)),
+    };
     const paint = dashPaint29(v('to.p0', 'dashProgress'), cap(UNDERLINE_DUAL_TAKEOVER_DASH_OPACITY_29));
     dash = {
       id: 'p0-dash',

@@ -439,7 +439,7 @@ function paintBandParts(
           owned.phase,
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
-            ? (ltTakeoverContext29(replacement.share29) ?? own.ctx)
+            ? (ltTakeoverContext29(replacement.share29, now) ?? own.ctx)
             : owned.phase === 'out'
               ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
                 ltOutContext29(own.ctx, now - t - landedAt)
@@ -461,7 +461,7 @@ function paintBandParts(
   // The incoming item draws its own takeover (its words, plate and parts); the outgoing words follow its fromWords.
   const fromWords =
     replacement?.role === 'from' && replacement.share29
-      ? ltTakeoverFromWords29(replacement.share29, now - replacement.at)
+      ? ltTakeoverFromWords29(replacement.share29, now - replacement.at, now)
       : undefined;
   const faces = !generalFaces
     ? null
@@ -893,6 +893,10 @@ function LowerThirdPicture({
   // Where it was drawn when the band went: it moves back down from there, from part way up if the band went before it
   // was up (the A wave). Kept from the drawing before: where it was laid out and how it was moving (useBandGlide).
   const glide = useBandGlide({ shown: shown !== null, own, bottom, shownAt, bandSince, bandOff });
+  // A takeover's ctx.from carries both bands' lift glides (lt-motion-overlay-29.tsx).
+  useLayoutEffect(() => {
+    if (share29 && role29) share29.setGlide(role29, glide);
+  });
   useLiftGlide(rootRef, environment.frozen || reduced || replacing ? null : glide);
   const ornamentActive = !held && phase !== 'gone' && replacement?.role !== 'from';
   // A Max item draws its volumes and flat twin in place of its reviewed item's own shader and vector ornament.
@@ -1220,7 +1224,13 @@ function LowerThirdPicture({
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} words={bandWords} />
           ))}
         {/* Above the reading grounds, below the words and the logo (they stack over it, below). */}
-        {motion29 && <LtMotionOverlay29 id={motion29.id} nodes={scene29} />}
+        {motion29 && (
+          <LtMotionOverlay29
+            id={motion29.id}
+            nodes={scene29}
+            from={replacing && replacement.role === 'to' ? replacement.share29?.fromInks : undefined}
+          />
+        )}
         {light && lightClips && (
           <div
             aria-hidden="true"
@@ -1534,7 +1544,10 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   );
   const incoming29 = eligible ? layerMotion29(to, tier, toDrawing) : null;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
-    () => (incoming29?.owns.includes('takeover') && state ? createLtTakeoverShare29(incoming29) : undefined),
+    () =>
+      incoming29?.owns.includes('takeover') && state
+        ? createLtTakeoverShare29(incoming29, state.from.look)
+        : undefined,
     [incoming29, state],
   );
   const active = eligible && !environment.frozen && (props.frozenAt ?? engineNow()) - state.at < takeoverMs;
