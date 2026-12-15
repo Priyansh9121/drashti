@@ -119,9 +119,10 @@ export function checkTokenCombination(
   combinationKey(combination);
   const { tokens } = combination;
   const keys = Object.keys(tokens);
-  // Every one of the manifest's roles, and as many roles as it has, is every role and no other: checkRoles would find
-  // nothing missing and nothing extra. Otherwise it says what is.
-  if (keys.length !== roles.size || !manifest.roles.every((role) => Object.hasOwn(tokens, role)))
+  // As many listed roles as the manifest has, each one of its roles, is every role and no other: checkRoles would find
+  // nothing missing and nothing extra. Otherwise it says what is. (Asked of the listed roles, not of the manifest's:
+  // a role held but not listed must not let an extra one through in its place, sc-secrev.)
+  if (keys.length !== roles.size || !keys.every((role) => roles.has(role)))
     checkRoles(manifest, roles, combination);
   checkId(combination.layout);
   checkId(combination.id);
