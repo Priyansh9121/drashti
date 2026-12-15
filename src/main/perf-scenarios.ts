@@ -48,7 +48,9 @@ import { plural } from '../shared/text';
  *   lower-thirds-more (Session 58, C14; LT-6): the same for every row added since
  *   alpha.17 (moving backgrounds, templates), so neither run grows past its limit.
  *   lower-thirds-29 and lower-thirds-29-more (owner ruling 15 Dec 2026): the same for the 200 alpha.29 templates,
- *   half each.
+ *   half each. lower-thirds-29-pro and lower-thirds-29-max (the alpha.29 scope audit's row 13): the 48 reviewed
+ *   motions as Pro draws them and a Pro takeover; the six Max motions and the 80 Max templates with their GPU volumes
+ *   and a Max takeover. Every lower-thirds scenario plays its rows on screens moving Bold.
  *
  * The videos are FFmpeg's test pattern with a tone, made by the bundled
  * FFmpeg in the check's throwaway library. Besides the usual checks, each
@@ -71,6 +73,8 @@ export const PERF_SCENARIOS = [
   'lower-thirds-more',
   'lower-thirds-29',
   'lower-thirds-29-more',
+  'lower-thirds-29-pro',
+  'lower-thirds-29-max',
   'animations',
 ] as const;
 export type PerfScenario = (typeof PERF_SCENARIOS)[number];
@@ -387,6 +391,8 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
     case 'lower-thirds-more':
     case 'lower-thirds-29':
     case 'lower-thirds-29-more':
+    case 'lower-thirds-29-pro':
+    case 'lower-thirds-29-max':
       return lowerThirdsScenario(deps, name);
     case 'animations':
       return animationsScenario(deps);
