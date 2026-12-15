@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
 import { hairlineCentreSnapshot } from './lower-third-lifecycle-hairline-centre-29';
+import { doubleHairlineSnapshot } from './lower-third-lifecycle-double-hairline-29';
 
 // Expected numbers are the authored keyframes of LT-ANIMATION-LIFECYCLES-29.json (sha256 4814054a...).
 describe('lifecycle core', () => {
@@ -55,5 +56,42 @@ describe('hairline-centre', () => {
     expect((mid[0]!.from + mid[0]!.to) / 2).toBeCloseTo(0.25, 10);
     expect((mid[1]!.from + mid[1]!.to) / 2).toBeCloseTo(0.75, 10);
     expect(mid[0]!.opacity).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe('double-hairline', () => {
+  it('out zipToCorners zips the rails to opposite corners, then fades the caps', () => {
+    const at = (t: number) => doubleHairlineSnapshot('out', t);
+    expect(at(0).op).toBe('zipToCorners');
+    expect(at(0).parts.accent?.sx).toBe(1);
+    expect(at(189).value).toBeCloseTo(0.7, 10);
+    expect(at(189).parts.accent?.sx).toBeCloseTo(0, 10);
+    expect(at(189).metrics['capOpacity']).toBeCloseTo(1, 10);
+    expect(at(189).parts.accent?.org).toBe('0% 50%');
+    expect(at(189).parts.flare?.org).toBe('100% 50%');
+    expect(at(94.5).parts.flare?.sx).toBeCloseTo(0.5, 10);
+    expect(at(420).metrics['capOpacity']).toBe(0);
+    expect(at(304.5).metrics['capOpacity']).toBeCloseTo(0.5, 10);
+  });
+  it('takeover railBoundsMorph moves both rails to the incoming bounds', () => {
+    const bounds = { from: { upper: -46, lower: 46 }, to: { upper: -80, lower: 20 } };
+    const at = (t: number) => doubleHairlineSnapshot('takeover', t, bounds);
+    expect(at(0).parts.accent?.y).toBe(-46);
+    expect(at(270).value).toBeCloseTo(0.72, 10);
+    expect(at(270).parts.accent?.y).toBeCloseTo(-46 + -34 * 0.72, 10);
+    expect(at(270).parts.flare?.y).toBeCloseTo(46 - 26 * 0.72, 10);
+    expect(at(600).parts.accent?.y).toBe(-80);
+    expect(at(600).parts.flare?.y).toBe(20);
+    expect(at(600).parts.accent?.op).toBe(1);
+  });
+  it('loop counterphaseHighlights run the rails in opposite directions', () => {
+    const at = (t: number) => doubleHairlineSnapshot('loop', t);
+    expect(at(0).metrics['upperAt']).toBeCloseTo(0.03, 10);
+    expect(at(0).metrics['lowerAt']).toBeCloseTo(0.97, 10);
+    expect(at(6000).metrics['upperAt']).toBeCloseTo(0.97, 10);
+    expect(at(6000).metrics['lowerAt']).toBeCloseTo(0.03, 10);
+    expect(at(3000).metrics['upperAt']).toBeCloseTo(0.5, 10);
+    expect(at(3000).metrics['lowerAt']).toBeCloseTo(0.5, 10);
+    expect(at(12000).metrics['upperAt']).toBeCloseTo(0.03, 10);
   });
 });
