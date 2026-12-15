@@ -26,6 +26,7 @@ import {
   phaseMs,
   type Part29,
 } from './rw1b-geometry';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const SIDEBAR_GLINT_ID = 'sidebar-glint';
 export const SIDEBAR_GLINT_SHA256 = '2aab59251f899c1df63204ae9d3fbbd318d36fffc76befe65bee23830b42e269';
@@ -276,7 +277,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const sidebarGlint: LtMotion29 = {
+export const sidebarGlint: LtMotion29 = ltOutFromLoop29({
   id: SIDEBAR_GLINT_ID,
   kind: 'rework',
   sha256: SIDEBAR_GLINT_SHA256,
@@ -287,6 +288,6 @@ export const sidebarGlint: LtMotion29 = {
   loopMs: SIDEBAR_GLINT_LOOP_MS,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(sidebarGlint);

@@ -35,6 +35,7 @@ import {
   LNA_TAKEOVER_MS,
   num,
 } from './lifecycle-kit-lna';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const UNDERLINE_INK_ID = 'underline-ink';
 export const UNDERLINE_INK_SHA256 = '3c4c91220349019c92f72ace975837a67f1df21f026d78f7ac67b9099832130d';
@@ -209,7 +210,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const underlineInkMotion: LtMotion29 = {
+export const underlineInkMotion: LtMotion29 = ltOutFromLoop29({
   id: UNDERLINE_INK_ID,
   kind: 'lifecycle',
   sha256: UNDERLINE_INK_SHA256,
@@ -220,5 +221,5 @@ export const underlineInkMotion: LtMotion29 = {
   loopMs: LNA_LOOP_MS,
   scene,
   frame,
-};
+});
 registerLtMotion29(underlineInkMotion);

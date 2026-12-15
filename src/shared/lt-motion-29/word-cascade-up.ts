@@ -42,6 +42,7 @@ import {
   num,
   unionRect,
 } from './lifecycle-kit-lna';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const WORD_CASCADE_UP_ID = 'word-cascade-up';
 export const WORD_CASCADE_UP_SHA256 = 'c998e656c3fa007d2971c4448f4c6e8c7a2fb4ef039177098128692749938aa3';
@@ -240,7 +241,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ]);
 }
 
-export const wordCascadeUpMotion: LtMotion29 = {
+export const wordCascadeUpMotion: LtMotion29 = ltOutFromLoop29({
   id: WORD_CASCADE_UP_ID,
   kind: 'lifecycle',
   sha256: WORD_CASCADE_UP_SHA256,
@@ -251,5 +252,5 @@ export const wordCascadeUpMotion: LtMotion29 = {
   loopMs: LNA_LOOP_MS,
   scene,
   frame,
-};
+});
 registerLtMotion29(wordCascadeUpMotion);

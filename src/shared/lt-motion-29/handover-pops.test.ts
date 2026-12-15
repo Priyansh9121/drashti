@@ -5,10 +5,11 @@
  * - the overlay: the scene's rest paint, then each frame()'s fields on top (an absent field keeps its last paint);
  *   the svg is drawn only in the phases the item owns (hidden in a lifecycle's native 'in');
  * - the native faces: the reviewed item's own live pose (lowerThirdLiveFrame) under the item's native slots
- *   (mergeReviewedNative29), at the same share of the reviewed item's own in or out.
+ *   (mergeReviewedNative29), at the same share of the reviewed item's own in or out;
+ * - an out taken during the still gets the still ms it began at (ltOutContext29: ctx.loopMsAtOut).
  * It measures, per node and per native slot, the jump in opacity and in pixels (geometry, transform, dashes, clips)
  * at each handover (a: in -> still, b: the loop wrap and any jump inside the still, c: still -> out at landing and at
- * mid-loop, d: takeover end -> still 0, e: everything gone at the end of out), in Bold and Calm.
+ * mid-loop, d: takeover end -> still 0, e: everything gone at the end of either out), in Bold and Calm.
  *
  * Every jump above the thresholds must be one listed in KNOWN_POPS with its class (see there), and every listed one
  * must still happen. Set LT29_HANDOVER_DUMP=1 (with --silent=false) to print every measured jump as one JSON line;
@@ -21,7 +22,7 @@ import { mergeReviewedNative29 } from '../lower-third-29-frame';
 import type { ReviewedPose, ReviewedPoseFrame } from '../lower-third-29';
 import { lowerThirdLiveFrame, lowerThirdLiveLength, lowerThirdTakeoverLength } from '../lower-third-live';
 import type { Movement } from '../looks';
-import { ltMotion29, ltMotionIds29 } from './contract';
+import { ltMotion29, ltMotionIds29, ltOutContext29 } from './contract';
 import type {
   LtBox29,
   LtMotion29,
@@ -742,8 +743,9 @@ function stillJumps(run: Run, start: Picture, until: number): { picture: Picture
   return { picture: p, pops };
 }
 
-function outFrom(run: Run, p: Picture, handover: string): { pops: Pop29[]; end: Picture } {
-  const { motion, ctx } = run;
+function outFrom(run: Run, p: Picture, stillMs: number, handover: string): { pops: Pop29[]; end: Picture } {
+  const { motion } = run;
+  const ctx = ltOutContext29(run.ctx, stillMs);
   const first = motion.frame('out', 0, ctx);
   const at0 = clonePicture(p);
   paint(at0, first);
@@ -828,14 +830,15 @@ export function measureHandovers29(id: string, movement: Movement): Pop29[] {
       pops.push({ ...first, handover: 'b:still-rounding', size: Math.max(...list.map((pop) => pop.size)) });
     else pops.push(...list);
   }
-  // c: still -> out, at landing and mid-loop; e: nothing left at the end of the out.
-  const atLanding = outFrom(run, still0, 'c:still0-out');
+  // c: still -> out, at landing and mid-loop; e: nothing left at the end of either out.
+  const atLanding = outFrom(run, still0, 0, 'c:still0-out');
   pops.push(...atLanding.pops, ...leftOver(run, atLanding.end));
   const half = (movement === 'calm' ? 24000 : motion.loopMs) / 2;
   if (half > 0) {
     let mid = still0;
     for (const t of steps(FRAME_MS, half)) mid = still(run, mid, t);
-    pops.push(...outFrom(run, mid, `c:still${String(half)}-out`).pops);
+    const midLoop = outFrom(run, mid, half, `c:still${String(half)}-out`);
+    pops.push(...midLoop.pops, ...leftOver(run, midLoop.end));
   }
   // d: takeover end -> the incoming item's still at 0.
   if (motion.owns.includes('takeover')) pops.push(...takeover(run, true), ...takeover(run, false));
@@ -850,7 +853,7 @@ export function measureHandovers29(id: string, movement: Movement): Pop29[] {
  * - pinned: a porting choice an existing test pins (the owner's call);
  * - handoff: an overlay copy takes over from, or back to, a native part in the same place (nothing seen changes);
  * - hidden: the jump happens under an opaque part drawn over it;
- * - contract: frame() is a pure seek with no memory of the loop, so an out from mid-loop starts from landed;
+ * - contract: the contract itself (none now: an out from the loop starts from its live pose, out-from-loop.ts);
  * - look: the port's own geometry, left for the owner's look;
  * - rounding: a value rounded to a few decimals steps a slow light (none now: dashes keep 6 decimals, lt-dash-29.ts);
  * - model: this replay sizes a native part (accent, flare) as the band; read in the code, nothing seen changes.
@@ -881,26 +884,26 @@ const KNOWN_POPS: readonly KnownPop29[] = [
   k('hairline-centre', 'upper', 'd', 'json', 'takeover ground lines at 1, landed item has none (LCA report)'),
   k('hairline-centre', 'lower', 'd', 'json', 'takeover ground lines at 1, landed item has none (LCA report)'),
   k('hairline-centre', 'native.accent', 'e', 'json', 'hairline "retained" through the out (JSON)'),
-  k('gold-sparks', 'p*', 'acd', 'json', 'in/takeover end with the emitter at e = 1, op GOLD_SPARKS_EMITTER_OPACITY_29; loop starts at e = 0, op 0.08'),
-  k('glint-twice', 'p0', 'acd', 'pinned', 'GLINT_TWICE_LANDED_OPACITY 0.18 full arc; loop starts at arcProgress 0, op 0.08 (JSON); glint-twice.test.ts:62'),
-  k('ribbon-wave', 'p*', 'acd', 'json', 'in ends at fold depth 0; loop key 0 is depth 1 px'),
-  k('word-cascade-fade', 'p1', 'acd', 'json', 'loop frame 0 is not the landed pose (JSON)'),
-  k('swap-roll', 'hl-*', 'acd', 'pinned', 'loop highlight at 0.1 from loop frame 0; swap-roll.test.ts:98'),
-  k('plate-iris', 'highlight', 'acd', 'pinned', 'loop highlight at 0.1 from loop frame 0; plate-iris.test.ts:109'),
-  k('card-lift', 'reflection', 'acd', 'pinned', 'reflection at LND_LOOP_OPACITY_MAX 0.1 from loop frame 0; card-lift.test.ts:144'),
-  k('name-first', 'margin-light', 'acd', 'pinned', 'margin light at LND_LOOP_OPACITY_MAX 0.1 from loop frame 0; name-first.test.ts:131'),
-  k('sidebar-glint', 'contour', 'acd', 'pinned', 'contour at 0.1 from loop frame 0; sidebar-glint.test.ts:80'),
-  k('ticker-band', 'p1', 'acd', 'pinned', 'dotted path at LNB_LOOP_OPACITY_MAX from loop frame 0; ticker-band.test.ts:95'),
-  k('ticker-in', 'p2-h', 'acd', 'pinned', 'highlight at 0.1 from loop frame 0; ticker-in.test.ts:87'),
-  k('underline-dual', 'p0-dash', 'ac', 'pinned', 'dash at 0.1 from loop frame 0; underline-dual.test.ts:96'),
+  k('gold-sparks', 'p*', 'ad', 'json', 'in/takeover end with the emitter at e = 1, op GOLD_SPARKS_EMITTER_OPACITY_29; loop starts at e = 0, op 0.08'),
+  k('glint-twice', 'p0', 'ad', 'pinned', 'GLINT_TWICE_LANDED_OPACITY 0.18 full arc; loop starts at arcProgress 0, op 0.08 (JSON); glint-twice.test.ts:62'),
+  k('ribbon-wave', 'p*', 'ad', 'json', 'in ends at fold depth 0; loop key 0 is depth 1 px'),
+  k('word-cascade-fade', 'p1', 'ad', 'json', 'loop frame 0 is not the landed pose (JSON)'),
+  k('swap-roll', 'hl-*', 'ad', 'pinned', 'loop highlight at 0.1 from loop frame 0; swap-roll.test.ts:98'),
+  k('plate-iris', 'highlight', 'ad', 'pinned', 'loop highlight at 0.1 from loop frame 0; plate-iris.test.ts:109'),
+  k('card-lift', 'reflection', 'ad', 'pinned', 'reflection at LND_LOOP_OPACITY_MAX 0.1 from loop frame 0; card-lift.test.ts:144'),
+  k('name-first', 'margin-light', 'ad', 'pinned', 'margin light at LND_LOOP_OPACITY_MAX 0.1 from loop frame 0; name-first.test.ts:131'),
+  k('sidebar-glint', 'contour', 'ad', 'pinned', 'contour at 0.1 from loop frame 0; sidebar-glint.test.ts:80'),
+  k('ticker-band', 'p1', 'ad', 'pinned', 'dotted path at LNB_LOOP_OPACITY_MAX from loop frame 0; ticker-band.test.ts:95'),
+  k('ticker-in', 'p2-h', 'ad', 'pinned', 'highlight at 0.1 from loop frame 0; ticker-in.test.ts:87'),
+  k('underline-dual', 'p0-dash', 'a', 'pinned', 'dash at 0.1 from loop frame 0; underline-dual.test.ts:96'),
   k('underline-dual', 'p0-dash', 'd', 'json', 'takeover ends with the dash drawn to 1 at its takeover constant; loop key 0 is progress 0'),
   k('swap-slide', 'p2-glow', 'acd', 'pinned', 'glow at 0.1 from loop frame 0; swap-slide.test.ts:73'),
-  k('tab-stack', 'p1-edge', 'acd', 'pinned', 'edge highlight at 0.08 from loop frame 0; tab-stack.test.ts:70'),
-  k('split-stagger', 'p2-light', 'acd', 'pinned', 'light at 0.08 from loop frame 0; split-stagger.test.ts:78'),
-  k('corner-close', 'p2-hl', 'acd', 'pinned', 'highlight at 0.08 from loop frame 0; corner-close.test.ts:93'),
-  k('glint-edge', 'p0-*', 'acd', 'json', 'in/takeover end with all 12 points lit; the loop relay starts with one dim point'),
-  k('sidebar-push', 'p0', 'acd', 'json', 'loop p0 opacity key 0 is 0.8; landed (and out key 240) is 1'),
-  k('hairline-type', 'p2', 'acd', 'json', 'shuttle at 1 when landed; loop opacity key 0 is 0'),
+  k('tab-stack', 'p1-edge', 'ad', 'pinned', 'edge highlight at 0.08 from loop frame 0; tab-stack.test.ts:70'),
+  k('split-stagger', 'p2-light', 'ad', 'pinned', 'light at 0.08 from loop frame 0; split-stagger.test.ts:78'),
+  k('corner-close', 'p2-hl', 'ad', 'pinned', 'highlight at 0.08 from loop frame 0; corner-close.test.ts:93'),
+  k('glint-edge', 'p0-*', 'ad', 'json', 'in/takeover end with all 12 points lit; the loop relay starts with one dim point'),
+  k('sidebar-push', 'p0', 'ad', 'json', 'loop p0 opacity key 0 is 0.8; landed (and out key 240) is 1'),
+  k('hairline-type', 'p2', 'ad', 'json', 'shuttle at 1 when landed; loop opacity key 0 is 0'),
   k('beam-gl', 'p*-light', 'd', 'json', 'takeover ends with the light front at 1; loop key 0 is 0'),
   k('corner-close', 'p0', 'c', 'json', 'out planes held at the JSON first key (180 ms) 0.2 from 0, CORNER_CLOSE_OUT_PLANE_SCALE_29 = 1'),
   k('corner-close', 'p1', 'c', 'json', 'out planes held at the JSON first key (180 ms) 0.2 from 0, CORNER_CLOSE_OUT_PLANE_SCALE_29 = 1'),
@@ -935,17 +938,6 @@ const KNOWN_POPS: readonly KnownPop29[] = [
   k('plate-slant', 'p0', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
   k('plate-slant', 'p1', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
   k('plate-slant', 'p2', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
-  k('beam-gl', 'p*-light', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('gold-thread', 'p*-light', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('particles-gl', 'p*-*', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('plate-breath', 'native.accent', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('plate-drop', 'p*-point', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('plate-shutter', 'p*-light', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('plate-slant', 'p3-dash', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('ribbon-gl', 'p*-light-*', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('swap-cross', 'p*-seg-*', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('tab-flip', 'native.accent', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
-  k('type-caret', 'p2', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
 ];
 
 function glob(pattern: string): RegExp {

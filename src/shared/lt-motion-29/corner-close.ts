@@ -25,6 +25,7 @@ import {
   rwValue29,
   rwWords29,
 } from './rw2a-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 /** Not in the JSON: contour stroke width in 1080p px (the earlier builder's 3). */
 export const CORNER_CLOSE_STROKE_PX_29 = 3;
@@ -166,7 +167,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   };
 }
 
-export const CORNER_CLOSE_MOTION_29: LtMotion29 = {
+export const CORNER_CLOSE_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: design.id,
   kind: 'rework',
   sha256: design.sha256,
@@ -177,5 +178,5 @@ export const CORNER_CLOSE_MOTION_29: LtMotion29 = {
   loopMs: design.loop.durationMs,
   scene,
   frame,
-};
+});
 registerLtMotion29(CORNER_CLOSE_MOTION_29);
