@@ -66,6 +66,13 @@ const MORPHS: Readonly<Record<string, (scene: readonly LtNode29[]) => readonly s
   'beam-gl': () => ['p0-top', 'p0-front', 'p1', 'p2'],
   'gold-thread': () => ['p2', 'p0-depth', 'p0-front', 'p1'],
   'letter-spread': (scene) => ids(scene, /^p[01]-\d+-[lr]$/u),
+  // The six whose takeover pins the lead let change (D4 extended): each the JSON's shared.* part.
+  'ribbon-gl': (scene) => scene.map((n) => n.id),
+  'gold-sparks': (scene) => ['p0', ...ids(scene, /^p1-\d+$/u)],
+  'particles-gl': (scene) => ids(scene, /^p[01]-\d+$/u),
+  'plate-shutter': () => ['p1'],
+  'ribbon-wave': (scene) => [...ids(scene, /^p0-\d+$/u), 'p1'],
+  'ticker-band': () => ['p0'],
 };
 
 /** Morphs that say their share only while they are on screen: off screen they keep their last paint. */
@@ -146,5 +153,21 @@ describe('outgoing parts in the outgoing look (D4)', () => {
     };
     const cells = motion('hairline-type').frame('takeover', 0, sampleLtContext29({ from: three }));
     expect([0, 1, 2, 3, 4].map((i) => share(cells, `p1-${String(i)}`))).toEqual([1, 1, 1, 0, 0]);
+    // The JSON's to.* parts of the six: drawn, faded or opened as the incoming's own, never given a share.
+    for (const [id, node] of [
+      ['gold-sparks', 'p2'],
+      ['particles-gl', 'p2'],
+      ['plate-shutter', 'p0'],
+      ['plate-shutter', 'p2'],
+      ['plate-shutter', 'p1-light'],
+      ['ribbon-wave', 'p2'],
+    ] as const) {
+      const m = motion(id);
+      for (const k of [0, 0.25, 0.5, 1]) {
+        const paint = m.frame('takeover', m.takeoverMs * k, fromCtx).nodes?.find((n) => n.id === node);
+        expect(paint, `${id} ${node} painted`).toBeDefined();
+        expect(paint?.fromInk, `${id} ${node}`).toBeUndefined();
+      }
+    }
   });
 });
