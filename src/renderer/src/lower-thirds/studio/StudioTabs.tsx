@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { animationById } from '../../../../shared/lower-third-animations';
 import { fontChoice, LOWER_THIRD_FONT_CHOICES, nearestWeight } from '../../../../shared/lower-third-fonts';
 import { ANIMATION_QUICK_WORDS, findAnimations } from '../../../../shared/lower-third-search';
+import { findReviewedPicks29, studioAnimationName } from '../../../../shared/lower-third-picker-29';
 import {
   OFFERED_MOTIONS,
   outName,
@@ -374,6 +375,7 @@ function AnimationList({
 }
 
 const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' : 's'} ${way}`;
+const designs = (n: number) => `${String(n)} design${n === 1 ? '' : 's'}`;
 
 /**
  * How it comes in and goes out (Session 58, the owner's simpler search): one box at the top finds the ways in and the
@@ -392,21 +394,25 @@ export function AnimationTab() {
     () => withTemplateOwn(findAnimations(query, 'out'), draft.outAnimation),
     [query, draft.outAnimation],
   );
+  // The 48 reviewed alpha.29 designs (the lead, 15 Dec 2026): each its own way in, while up and out, found by the same box.
+  const own = useMemo(() => findReviewedPicks29(query), [query]);
   const box = useRef<HTMLDivElement>(null);
   const inList = useRef<HTMLUListElement>(null);
   const outList = useRef<HTMLUListElement>(null);
+  const ownList = useRef<HTMLUListElement>(null);
   // What the box found starts at the top of each list.
   useEffect(() => {
     inList.current?.scrollTo({ top: 0 });
     outList.current?.scrollTo({ top: 0 });
+    ownList.current?.scrollTo({ top: 0 });
   }, [query]);
   const toBox = () => {
     box.current?.querySelector('input')?.focus();
   };
-  // An alpha.28 choreography goes out its own way; every other animation as it came in, backwards.
-  const asCameIn = animationById(draft.animation).choreography
-    ? 'Its own way out'
-    : 'As it came in, backwards';
+  // An alpha.28 choreography and an alpha.29 design go out their own way; every other animation as it came in, backwards.
+  const chosen = animationById(draft.animation);
+  const asCameIn = chosen.choreography || chosen.reviewed ? 'Its own way out' : 'As it came in, backwards';
+  const asked = query.trim() !== '';
   return (
     <div className="space-y-3">
       <div ref={box}>
@@ -418,8 +424,8 @@ export function AnimationTab() {
           testId="lower-third-search"
           statusTestId="lower-third-search-status"
           words={ANIMATION_QUICK_WORDS}
-          found={`${ways(ins.length, 'in')}, ${ways(outs.length, 'out')}`}
-          nothing={ins.length === 0 && outs.length === 0}
+          found={`${ways(ins.length, 'in')}, ${ways(outs.length, 'out')}${asked && own.length > 0 ? `, ${designs(own.length)}` : ''}`}
+          nothing={ins.length === 0 && outs.length === 0 && own.length === 0}
           onDown={() => {
             inList.current?.querySelector<HTMLElement>('button[tabindex="0"]')?.focus();
           }}
@@ -429,7 +435,7 @@ export function AnimationTab() {
         <p className="text-xs font-medium text-muted">
           Comes in:{' '}
           <span data-testid="lower-third-animation-chosen" className="text-fg">
-            {animationById(draft.animation).name}
+            {studioAnimationName(draft.animation)}
           </span>
         </p>
         <AnimationList
@@ -467,6 +473,28 @@ export function AnimationTab() {
           onChoose={(id) => {
             if (id === '') leaveOut('outAnimation');
             else change({ outAnimation: id });
+            playAgain();
+          }}
+        />
+      </section>
+      <section aria-label="Designs with their own way in and out" className="space-y-1.5">
+        <p className="text-xs font-medium text-muted">
+          Designs with their own way in, while up and out (Pro and Max):{' '}
+          <span data-testid="lower-third-designs-count" className="text-fg">
+            {String(own.length)}
+          </span>
+        </p>
+        <AnimationList
+          items={own}
+          chosen={draft.animation}
+          label="Designs with their own way in and out"
+          testId="lower-third-designs"
+          itemTestId="lower-third-design"
+          nameOf={studioAnimationName}
+          onUp={toBox}
+          listRef={ownList}
+          onChoose={(id) => {
+            change({ animation: id });
             playAgain();
           }}
         />
