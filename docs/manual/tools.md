@@ -51,6 +51,8 @@ Since alpha.29 every lower third is **Standard**, **Pro** or **Max**. A **Standa
 5. To see how it looks on the screens, choose **Behind the preview**: **Wallpaper** shows the hall's wallpaper, **Live** shows what the screens show now (**Dark** and **Light** are plain).
 6. Press **Save**, then **Show** when it is time.
 
+**How solid the band is**, in **Style**, makes the band see-through, on the 200 templates new in alpha.29 too. On those it never goes so far that the words could not be read: below that point the band stays as solid as its words need, whatever is behind it (about two thirds solid with the templates' own colours), and the slider moves on without changing it.
+
 ![The Lower Thirds studio: the list, the live preview and its five tabs](../screenshots/lower-thirds-studio.png)
 
 ## Designs with their own way in and out
