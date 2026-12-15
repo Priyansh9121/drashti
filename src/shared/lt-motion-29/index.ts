@@ -3,4 +3,5 @@
  * The view imports this module once; tests import an item file directly.
  */
 import './card-lift';
+import './name-first';
 export { ltMotion29, ltMotionIds29 } from './contract';
