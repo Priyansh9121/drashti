@@ -223,3 +223,109 @@ describe('a template keeps its own drawing when taken over or taking over (A goe
     expect(text(html)).toContain('Placeholder incoming');
   });
 });
+
+describe('a rapid Take, and a hide part-way through a handover (state.lowerThirdTakeovers)', () => {
+  // A taken over by B at AT, then C taken over B 200 ms (Bold) or 300 ms (Calm) into that.
+  const first: LowerThirdLayer = { ...from, id: 'first', lines: ['Placeholder first'] };
+  const second: LowerThirdLayer = { ...to, id: 'second', lines: ['Placeholder second'], shownAt: AT };
+  const third = (at: number): LowerThirdLayer => ({
+    ...to,
+    id: 'third',
+    lines: ['Placeholder third'],
+    shownAt: at,
+  });
+  const rapid = (at: number): EngineState => {
+    const into: LowerThirdTakeover = { from: second, at, toId: 'third' };
+    return {
+      ...stateWith(third(at), into),
+      lowerThirdTakeovers: [into, { from: first, at: AT, toId: 'second' }],
+    };
+  };
+  const hidden = (at: number, takeovers = true): EngineState => {
+    const state = initialEngineState();
+    return {
+      ...state,
+      lowerThirdOff: { layer: second, at },
+      lowerThirdTakeover: null,
+      ...(takeovers && { lowerThirdTakeovers: [{ from: first, at: AT, toId: 'second' }] }),
+    };
+  };
+  const pictures = (html: string) => html.match(/data-testid="lower-third-layer"/gu)?.length ?? 0;
+
+  it('Bold: a Take while the handover runs carries it on, from the one going (never the one half come in)', () => {
+    holdClock(AT + 300);
+    const html = hall(rapid(AT + 200));
+    expect(html.match(/data-lt-replacement-role="from"/gu)).toHaveLength(1);
+    expect(text(html)).toContain('Placeholder first');
+    expect(text(html)).toContain('Placeholder third');
+    expect(text(html)).not.toContain('Placeholder second');
+    expect(pictures(html)).toBe(2);
+    // Over on the first Take's clock (600 ms from AT), the third alone.
+    holdClock(AT + 650);
+    const after = hall(rapid(AT + 200));
+    expect(after).not.toContain('data-lt-replacement-role="from"');
+    expect(text(after)).toContain('Placeholder third');
+    expect(pictures(after)).toBe(1);
+  });
+
+  it('Calm: the first handover (250 ms) was over at that Take, so the second hands over, whole, as before', () => {
+    holdClock(AT + 400);
+    const html = hall(rapid(AT + 300), 'calm');
+    expect(html.match(/data-lt-replacement-role="from"/gu)).toHaveLength(1);
+    expect(text(html)).toContain('Placeholder second');
+    expect(text(html)).not.toContain('Placeholder first');
+  });
+
+  it('without the list (one predecessor only): the one taken over hands over, as before', () => {
+    holdClock(AT + 300);
+    const html = hall({ ...rapid(AT + 200), lowerThirdTakeovers: null });
+    expect(text(html)).toContain('Placeholder second');
+    expect(text(html)).not.toContain('Placeholder first');
+  });
+
+  it('Bold: hidden while the handover runs, both go out together as they are (a 180 ms fade), then neither', () => {
+    holdClock(AT + 290);
+    const html = hall(hidden(AT + 200));
+    expect(html).toContain('data-lt-pair-out');
+    expect(html.match(/data-lt-replacement-role="from"/gu)).toHaveLength(1);
+    expect(html.match(/data-lt-replacement-role="to"/gu)).toHaveLength(1);
+    expect(text(html)).toContain('Placeholder first');
+    expect(text(html)).toContain('Placeholder second');
+    expect(html).not.toContain('data-lt-phase="out"');
+    expect(html).toMatch(/data-lt-pair-out="" style="[^"]*opacity:0\.5/u);
+    holdClock(AT + 200 + 181);
+    expect(pictures(hall(hidden(AT + 200)))).toBe(0);
+  });
+
+  it('hidden after the handover ended here, or with no list: its own out, as before', () => {
+    for (const [movement, state] of [
+      ['bold', hidden(AT + 700)],
+      ['calm', hidden(AT + 300)],
+      ['bold', hidden(AT + 200, false)],
+    ] as const) {
+      holdClock((state.lowerThirdOff?.at ?? 0) + 50);
+      const html = hall(state, movement);
+      expect(html, movement).not.toContain('data-lt-pair-out');
+      expect(html, movement).not.toContain('data-lt-replacement-role');
+      expect(html, movement).toContain('data-lt-phase="out"');
+      expect(text(html), movement).not.toContain('Placeholder first');
+    }
+  });
+
+  it('the stream’s picture (ProgramView, Camera layout) does the same', () => {
+    const program = (state: EngineState) =>
+      renderToStaticMarkup(
+        createElement(ProgramView, {
+          state,
+          layout: 'camera',
+          languages: null,
+          movement: 'bold',
+          canvas,
+          camera: null,
+        }),
+      );
+    holdClock(AT + 300);
+    expect(text(program(rapid(AT + 200)))).toContain('Placeholder first');
+    expect(program(hidden(AT + 250))).toContain('data-lt-pair-out');
+  });
+});
