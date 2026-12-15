@@ -1,10 +1,11 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { holdStill, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
-import { testFfmpeg } from './stream-helpers';
+import { FOLLOW } from '../../src/shared/appearance/appearances';
+import { chooseMenuItem, holdStill, launchApp, operatorPage, operatorReady, OWN_APPEARANCE } from './helpers';
+import { logText } from './log-lines';
 
 /*
  * Live appearances (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45): a live look's
@@ -13,6 +14,25 @@ import { testFfmpeg } from './stream-helpers';
  * appear), and Moving: Off, interface motion Off and Reduce motion hold it still, as does streaming or recording on
  * a slow computer (four logical cores or fewer); it comes back by itself. A still look never draws it. Placeholder
  * content only; recording into a folder of the test's own, never to the internet.
+ *
+ * alpha.29 (a lead-approved supersede, 16 Dec): the old appearances are gone, and the live (moving) ones with them
+ * (CHANGES-29.md Colour §1 "The old appearances are gone", §4 "every other old appearance -> Black or White by that
+ * setting"). Main starts with the bundled colour catalogues alone (cf6f14bd1 "Start Main with the twenty bundled colour
+ * catalogues", on bc490edcf "Prepare strict catalogue service mount"; 0fa3a7e34 sc-pstart): every set is
+ * combinationAppearance's, which has no `moving`, and no catalogue of the twenty has one, so <html>'s
+ * data-look-motion is always empty (appearance-service.ts now(): `shown.moving?.kinds ?? []`) and LookMotion and
+ * LiveSurfaces, still mounted, draw nothing. An alpha.28 choice other than Black or White is read as Follow the
+ * computer (59c653fd4 "Persist arrangement choices": migrateLegacyColourChoice; legacy-appearance-ids.v1.json).
+ * Retired with them, each test block removed:
+ *  - "a live look moves in the header and the band only, behind every word, by transform and opacity; never LIVE or
+ *    the show's controls, and never without a graphics chip" (Diwali): no look moves;
+ *  - "Moving: Off, interface motion Off and Reduce motion hold a live look still, and it comes back by itself" (Dusk
+ *    Slate): nothing moves to be held or to come back (the Moving switch itself: appearance-window.spec.ts);
+ *  - "streaming or recording holds a live look still on a slow computer (four logical cores or fewer), and not on a
+ *    faster one" (Sandhya): the same;
+ *  - "without a graphics chip a live look never moves, and a still look never draws a touch": its live look
+ *    (Uttarayan) is Follow now, so its first half had nothing to hold; its second half is kept, stricter, below.
+ * One check stands: a saved alpha.28 live appearance opens without error in its still form, with nothing moving.
  */
 
 const look = (win: Page, where: 'header' | 'band') => win.getByTestId(`look-motion-${where}`);
@@ -22,176 +42,121 @@ async function opened(win: Page): Promise<void> {
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
 }
 
-/** Whether Chromium draws without a graphics chip, once it has said (data-chip: unknown until then). */
-async function chipless(win: Page): Promise<boolean> {
-  await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
-  return (await win.locator('html').getAttribute('data-chip')) === 'no';
-}
-
-/** Every animation running on a live look's touch: whether it is in a look's layer, and the properties it moves. */
-const animations = (win: Page) =>
-  win.evaluate(() =>
-    document.getAnimations().map((a) => {
-      const effect = a.effect as KeyframeEffect | null;
-      const target = effect?.target ?? null;
-      const props = new Set<string>();
-      for (const frame of effect?.getKeyframes() ?? []) for (const p of Object.keys(frame)) props.add(p);
-      return {
-        inLook: target?.closest('[data-touch-layer]') !== null && target !== null,
-        onShow: target?.closest('[data-show-control], [data-header-states]') !== null && target !== null,
-        props: [...props],
-      };
-    }),
-  );
-const lookAnimations = async (win: Page) => (await animations(win)).filter((a) => a.inLook);
-/** No look's layer and no touch animating. */
+/**
+ * What could move for a live look: a touch animating in a look's layer (LookMotion.tsx), and a surface light's
+ * clock (LiveSurfaces.tsx, live-surfaces.css), with the root's data-live-surfaces.
+ */
+const motions = (win: Page) =>
+  win.evaluate(() => {
+    const all = document.getAnimations();
+    return {
+      touches: all.filter((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target ?? null;
+        return target !== null && target.closest('[data-touch-layer]') !== null;
+      }).length,
+      surfaces: all.filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift')
+        .length,
+      state: document.documentElement.getAttribute('data-live-surfaces'),
+    };
+  });
+/** No look's layer, no touch animating and no surface light. */
 const nothingMoves = async (win: Page) =>
   (await look(win, 'header').count()) === 0 &&
   (await look(win, 'band').count()) === 0 &&
-  (await lookAnimations(win)).length === 0;
-const KEYFRAME_FIELDS = new Set(['offset', 'computedOffset', 'easing', 'composite']);
-const MOVES = new Set(['transform', 'translate', 'scale', 'rotate', 'opacity']);
+  JSON.stringify(await motions(win)) === JSON.stringify({ touches: 0, surfaces: 0, state: null });
 
-/** A live look moving now: its layers there and its touches animating; or, without a chip, never there. */
-async function expectMoving(
-  win: Page,
-  where: readonly ('header' | 'band')[],
-  noChip: boolean,
-): Promise<void> {
-  if (noChip) {
-    await holdStill(() => nothingMoves(win), 1500, 'without a graphics chip a live look never moves');
-    return;
-  }
-  for (const w of where) await expect(look(win, w)).toHaveCount(1);
-  await expect.poll(async () => (await lookAnimations(win)).length).toBeGreaterThan(0);
-}
+/** The tests' chip switch (stream-warm.spec.ts's WITH_A_CHIP): so a missing chip never holds a live look here. */
+const WITH_A_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
-async function expectStill(win: Page): Promise<void> {
-  for (const w of ['header', 'band'] as const) await expect(look(win, w)).toHaveCount(0);
-  await expect.poll(async () => (await lookAnimations(win)).length).toBe(0);
-}
-
-test('a live look moves in the header and the band only, behind every word, by transform and opacity; never LIVE or the show’s controls, and never without a graphics chip', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'diwali' });
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  await opened(win);
-  const noChip = await chipless(win);
-  await expectMoving(win, ['header', 'band'], noChip);
-  if (!noChip) {
-    for (const where of ['header', 'band'] as const) {
-      await expect(look(win, where)).toHaveAttribute('aria-hidden', 'true');
-      expect(await look(win, where).evaluate((el) => (el as HTMLElement).inert)).toBe(true);
-      expect(await look(win, where).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
-    }
-    // Only transform and opacity move, only in a look's layers, never on LIVE's panel or a show control.
-    const all = await animations(win);
-    const touches = all.filter((a) => a.inLook);
-    expect(touches.length).toBeGreaterThan(0);
-    for (const a of touches)
-      expect(
-        a.props.filter((p) => !KEYFRAME_FIELDS.has(p) && !MOVES.has(p)),
-        a.props.join(' '),
-      ).toEqual([]);
-    expect(all.filter((a) => a.inLook && a.onShow)).toEqual([]);
-    // Behind every word: the name and the header's buttons are what a point over them finds, never a touch.
-    const header = win.getByTestId('app-header');
-    for (const part of [header.locator('h1'), header.getByRole('button', { name: /Screens/u }).first()]) {
-      const box = await part.boundingBox();
-      if (!box) throw new Error('the header’s name and buttons are drawn');
-      const under = await win.evaluate(
-        ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest('[data-touch-layer]') !== null,
-        [box.x + box.width / 2, box.y + box.height / 2],
-      );
-      expect(under).toBe(false);
-    }
-  }
-  await app.close();
-});
-
-test('Moving: Off, interface motion Off and Reduce motion hold a live look still, and it comes back by itself', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'dusk-slate' });
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  await opened(win);
-  const noChip = await chipless(win);
-  await expectMoving(win, ['header'], noChip);
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false));
-  await expect(win.locator('html')).toHaveAttribute('data-moving', 'off');
-  await expectStill(win);
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(true));
-  await expect(win.locator('html')).toHaveAttribute('data-moving', 'on');
-  await expectMoving(win, ['header'], noChip);
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
-  await expectStill(win);
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('calm'));
-  await expectMoving(win, ['header'], noChip);
-  await win.emulateMedia({ reducedMotion: 'reduce' });
-  await expectStill(win);
-  await win.emulateMedia({ reducedMotion: 'no-preference' });
-  await expectMoving(win, ['header'], noChip);
-  await app.close();
-});
-
-test('without a graphics chip a live look never moves, and a still look never draws a touch', async () => {
-  const chipOff = await launchApp({
-    DRASHTI_TEST_APPEARANCE: 'uttarayan',
-    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
-  });
-  const win = await operatorPage(chipOff.app);
-  await operatorReady(win);
-  await opened(win);
-  expect(await chipless(win)).toBe(true);
-  await expectMoving(win, ['header'], true);
-  await chipOff.app.close();
-  const still = await launchApp({ DRASHTI_TEST_APPEARANCE: 'dhaja' });
-  const page = await operatorPage(still.app);
-  await operatorReady(page);
-  await opened(page);
-  await holdStill(() => nothingMoves(page), 1500, 'a still look never draws a touch');
-  await still.app.close();
-});
-
-/** Recording begun, into a folder of the test's own (stream-pictures.spec.ts's way): never to the internet. */
-async function record(app: ElectronApplication, win: Page): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'drashti-look-record-'));
-  await app.evaluate(({ dialog }, into) => {
-    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
-  }, dir);
-  const began = await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const folder = await d.stream.pickFolder();
-    if (!folder.ok) return folder.message;
-    const r = await d.stream.startRecording();
-    return r.ok ? 'ok' : r.message;
-  });
-  expect(began, 'recording begun').toBe('ok');
-}
-
-test('streaming or recording holds a live look still on a slow computer (four logical cores or fewer), and not on a faster one', async () => {
-  // CI fetches FFmpeg first (scripts/fetch-ffmpeg.mjs): there, a missing one is a failure, not a skip.
-  test.skip(
-    !testFfmpeg() && !process.env['CI'],
-    'FFmpeg is not fetched here: run node scripts/fetch-ffmpeg.mjs',
+test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error in its still form, Black or White by the computer, and a still look never draws a touch', async () => {
+  // alpha.28's own file, as its writeAppearance wrote it (d516cc4d0 "Release 1.0.0-alpha.28": no arrangement, no
+  // colourState), Diwali chosen (a live look: its glow in the header, its light on the surfaces) and Moving On. In Ek,
+  // so the file is seen read: one set aside starts in Saral (CHANGES-29 Colour §4: "Saral, Ek and Rekha are
+  // untouched").
+  const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
+  writeFileSync(
+    join(userData, 'drashti-appearance.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        choice: 'diwali',
+        motion: 'calm',
+        layout: 'ek',
+        own: [],
+        seconds: {},
+        moving: true,
+        favourites: [],
+      },
+      null,
+      2,
+    ),
   );
-  test.setTimeout(180_000);
-  for (const cores of ['4', '8']) {
-    const { app } = await launchApp({
-      DRASHTI_TEST_APPEARANCE: 'sandhya',
-      DRASHTI_TEST_CORES: cores,
-      DRASHTI_TEST_FAKE_DEVICES: '1',
-    });
+  // Its own appearance (not the run's switch), with a graphics chip, Calm and no Reduce motion: nothing but the look
+  // itself may hold it still (shared/appearance/moving.ts movingNow).
+  const { app } = await launchApp({ ...OWN_APPEARANCE, ...WITH_A_CHIP }, userData);
+  try {
     const win = await operatorPage(app);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
     await operatorReady(win);
     await opened(win);
-    await expect(win.locator('html')).toHaveAttribute('data-slow', cores === '4' ? 'true' : 'false');
-    const noChip = await chipless(win);
-    await expectMoving(win, ['header'], noChip);
-    await record(app, win);
-    if (cores === '4') await expectStill(win);
-    else await expectMoving(win, ['header'], noChip);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording());
-    await expectMoving(win, ['header'], noChip);
+    const html = win.locator('html');
+    await expect(html).toHaveAttribute('data-chip', 'yes');
+    await expect(html).toHaveAttribute('data-window-visible', 'yes');
+    // Opened without error: the file read, never set aside or said unreadable, its settings kept.
+    expect(readdirSync(userData).filter((name) => name.startsWith('drashti-appearance.unreadable'))).toEqual(
+      [],
+    );
+    expect(logText(userData)).not.toContain('drashti-appearance.json could not be read');
+    await expect(html).toHaveAttribute('data-layout', 'ek');
+    await expect(html).toHaveAttribute('data-interface-motion', 'calm');
+    await expect(html).toHaveAttribute('data-moving', 'on');
+    // Its still form: Follow the computer (59c653fd4), so Black on a dark computer and White on a light one
+    // (CHANGES-29 Colour §4), the shown set's motions none.
+    const computer = await app.evaluate(({ nativeTheme }) => ({
+      source: nativeTheme.themeSource,
+      dark: nativeTheme.shouldUseDarkColors,
+    }));
+    expect(computer.source).toBe('system');
+    const first = computer.dark ? 'black' : 'white';
+    await expect(html).toHaveAttribute('data-appearance', first);
+    await expect(html).toHaveAttribute('data-look-motion', '');
+    await holdStill(() => nothingMoves(win), 1500, `${first}: a still look never draws a touch`);
+    // No error notice: none in the operator window's notice place (Pro's, in the tool slot: ArrangementNotices.tsx;
+    // a warning's or an error's card is an alert, Notice.tsx and StatusBar.tsx NoticeCard), none in the Appearance
+    // window, which has Follow chosen, Moving On and the shown set still, and offers no Diwali.
+    const notices = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
+    await expect(notices).toHaveCount(1);
+    await expect(notices.getByRole('alert')).toHaveCount(0);
+    await chooseMenuItem(app, 'appearance-window');
+    const sheet = win.getByTestId('appearance-dialog');
+    await expect(sheet).toBeVisible();
+    const follow = sheet.locator(`[data-testid="appearance-choice"][data-choice="${FOLLOW}"]`);
+    await expect(follow).toHaveAttribute('aria-checked', 'true');
+    await expect(follow).toContainText(`(now ${computer.dark ? 'Black' : 'White'})`);
+    await expect(sheet.locator('[data-testid="appearance-choice"][aria-checked="true"]')).toHaveCount(1);
+    await expect(sheet.getByRole('switch', { name: 'Moving' })).toHaveAttribute('aria-checked', 'true');
+    await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
+      `${computer.dark ? 'Black' : 'White'} is still.`,
+    );
+    await expect(sheet.locator('[data-choice="diwali"]')).toHaveCount(0);
+    await expect(sheet.getByTestId('appearance-problem')).toHaveCount(0);
+    await expect(sheet.getByRole('alert')).toHaveCount(0);
+    // The computer turning dark, then light (Electron's own setting stands in for it): each still form in turn.
+    for (const [source, set, name] of [
+      ['dark', 'black', 'Black'],
+      ['light', 'white', 'White'],
+    ] as const) {
+      await app.evaluate(({ nativeTheme }, s) => {
+        nativeTheme.themeSource = s;
+      }, source);
+      await expect(html).toHaveAttribute('data-appearance', set);
+      await expect(follow).toContainText(`(now ${name})`);
+      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${name} is still.`);
+      await expect(html).toHaveAttribute('data-moving', 'on');
+      await expect(html).toHaveAttribute('data-look-motion', '');
+      await holdStill(() => nothingMoves(win), 1500, `${set}: a still look never draws a touch`);
+    }
+  } finally {
     await app.close();
   }
 });

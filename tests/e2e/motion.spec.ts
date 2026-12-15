@@ -14,12 +14,11 @@ import {
   openLibrary,
   operatorPage,
   operatorReady,
-  OWN_APPEARANCE,
   type PageGlobals,
   relaunchApp,
 } from './helpers';
 import { helpOn } from './help';
-import { messagesArrived, mountLegacyLiveTools } from './live-tools';
+import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
 
 /*
  * Motion in the interface (Session 26g, "Rising"): show controls, thumbnails and the live picture
@@ -320,6 +319,11 @@ async function interfaceMotion(win: Page, motion: 'calm' | 'lively' | 'off'): Pr
  */
 const WITH_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
+/** LIVE's place in Pro Mode's Console (d10581c36), the open tool's under it, and the Sound desk's under that. */
+const LIVE_SLOT = '[data-arrangement-slot="live"]';
+const TOOL_SLOT = '[data-arrangement-slot="tool"]';
+const DESK_SLOT = '[data-arrangement-slot="desk"]';
+
 /** Every kind of thing that would arrive or leave, each checked to move not at all. */
 async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> {
   await helpOn(win);
@@ -512,98 +516,45 @@ const watchClick = (win: Page, ms: number) =>
     ms,
   );
 
-test('Lively: the tab’s underline and the chosen playlist glide, cards arrive one after another, a panel opens, a press answers, and appearance changes draw instantly (alpha.24 safety decision); without a graphics chip, none of it (alpha.24)', async () => {
+/*
+ * Lively's moves as alpha.24 to alpha.28 drew them (a playlist's cards arriving one after another, the chosen
+ * playlist's highlight and the Library tab's underline gliding, a section's insides unrolling as it opened, a button's
+ * press as a transform of its own) are no longer the operator window's: a lead-approved supersede, 16 Dec, by 847a5be00
+ * "Add approved operator paint motion with strict safety gates" (and d10581c36, which took LIVE's column of sections,
+ * and with it the legacy fixture mountLegacyLiveTools, out of Pro Mode). The operator motion owns the window:
+ * ui/motion.ts useLivelyArrival, glideFrom and glideHighlight move nothing while it does, ui/fold.ts newMotionNow() is
+ * null, and operator-motion.css takes the transform transition off every button. What replaced them is proven natively
+ * in ui29-operator-motion-items.spec.ts: M1-04 (the marker gliding between the Library's tabs), M1-05 (a tool's body
+ * opening from its chip), M1-01 (a button's press, as paint); M1-03's cascade is the Library's rows and the list's
+ * playlists, and a playlist's cards and its chosen row's highlight no longer move at all. Audio's insides, holding the
+ * music's show controls, there at once (S2), is the rule of "a show control near a fold" below (Lower Thirds' and
+ * Timers' insides, opened from their chips). What is left of this test's rule, kept as it was: a show control never
+ * answers, and an appearance change draws at once, with a graphics chip (chosen here, as the chipforce tests below
+ * choose it, so this is the case it checks on every runner).
+ */
+test('Lively: a show control never answers a press, and appearance changes draw instantly (alpha.24 safety decision)', async () => {
   test.setTimeout(120_000);
-  const { app } = await launchApp();
+  const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
   await interfaceMotion(win, 'lively');
-  // All of Lively waits for a graphics chip since alpha.24 (the release lead's review of uimotion, MUST-1, answered as
-  // recommended): without one (CI's Windows) it moves as Calm does, so each step below says both.
-  const noChip = await chipless(win);
-  await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [a, b] = await d.library.listPresentations();
-    for (const name of ['Placeholder lively one', 'Placeholder lively two']) {
-      const made = await d.playlists.create(name, null, false);
-      if (!made.ok) throw new Error(made.message);
-      await d.playlists.addItems(made.ids[0] ?? '', null, [
-        { kind: 'presentation', presentationId: a?.id ?? '' },
-        { kind: 'presentation', presentationId: b?.id ?? '' },
-      ]);
-    }
-    // An audio playlist, so Audio's insides hold the music's Play, Previous and Next (show controls, alpha.24's S4).
-    const sounds = await d.music.create('Placeholder lively sounds');
-    if (!sounds.ok) throw new Error('Could not make the audio playlist');
-  });
-  const row = (name: string) =>
-    win.getByTestId('playlist-node').filter({ hasText: new RegExp(`^${name}`, 'u') });
-  await expect(row('Placeholder lively two')).toBeVisible();
-  // Nothing starts while the show is changing: let the window's own start settle first.
-  await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
 
-  // The playlist opens: its cards arrive one after another, 30 ms apart (watched from the click's arrival).
-  let started = watchClick(win, 800);
-  await row('Placeholder lively one').click();
-  await expect(win.getByTestId('playlist-item')).toHaveCount(2);
-  const arrivals = (await started).filter((a) => a.what === 'LI');
-  expect(arrivals.map((a) => [a.ms, a.delay])).toEqual(
-    noChip
-      ? []
-      : [
-          [220, 0],
-          [220, 30],
-        ],
-  );
-
-  // The chosen playlist's highlight glides to the next one chosen.
-  started = watchClick(win, 800);
-  await row('Placeholder lively two').click();
-  expect((await started).some((a) => a.what === 'SPAN' && a.ms === 240)).toBe(!noChip);
-
-  // The tab's underline glides to the tab chosen.
-  await openLibrary(win);
-  started = watchClick(win, 800);
-  await win.getByTestId('library-tab-media').click();
-  expect((await started).some((a) => a.what === 'underline' && a.ms === 240)).toBe(!noChip);
-
-  // A folded panel's insides arrive as it opens (every section under LIVE is folded at the start, alpha.22), unrolling
-  // (alpha.24): Video inputs'. Audio's hold the music's show controls (alpha.24's review, S4), so they are there at
-  // once (S2). Without a graphics chip (CI's Windows), simply there.
-  // Watch from the click itself: an arrival that has ended is now forgotten at once (item 8), so a later snapshot
-  // cannot say whether it played. Audio's show controls never arrive, and its unused marker goes at once too.
-  // The sections are the tool rail's bodies now, so their folds are pressed on the actual legacy components
-  // (live-tools.ts), mounted here as the fold tests below mount them, and the window is given back before the rest.
-  const legacy = await mountLegacyLiveTools(win, test.info());
-  try {
-    await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
-    const inputsOpened = await pressFold(win);
-    await expect(legacy.root.getByTestId(BUTTON)).toBeVisible();
-    expect(inputsOpened.arrivals).toEqual(noChip ? [] : ['lively-open 250']);
-    expect(await arrival(win)).toBe('none none none 0s');
-    await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
-    const audioOpened = await pressFold(win, 'audio');
-    await expect(legacy.root.getByTestId('music-panel')).toBeVisible();
-    await expect(legacy.root.getByTestId('music-play')).toHaveAttribute('data-show-control', '');
-    expect(audioOpened.arrivals).toEqual([]);
-    expect(await arrival(win, 'audio')).toBe('none none none 0s');
-  } finally {
-    await legacy.dispose();
-  }
-
-  // A button answers a press; a show control never does.
+  // A show control never answers a press: Next, LIVE's (its slot in Pro Mode's Console, d10581c36).
   const transitions = (sel: string) =>
     win
       .locator(sel)
       .first()
       .evaluate((el) => getComputedStyle(el).transitionProperty);
-  if (noChip) expect(await transitions('[data-testid="open-network"]')).not.toContain('transform');
-  else expect(await transitions('[data-testid="open-network"]')).toContain('transform');
-  expect(await transitions('[data-testid="show-next"]')).toBe('none');
+  await expect(win.locator(`${LIVE_SLOT} [data-testid="show-next"]`)).toHaveAttribute(
+    'data-show-control',
+    '',
+  );
+  expect(await transitions(`${LIVE_SLOT} [data-testid="show-next"]`)).toBe('none');
 
   // Appearance changes are instant even with a graphics chip: no document-wide capture can suppress a show press.
-  started = watchAnimations(win, 800);
+  const started = watchAnimations(win, 800);
   await chooseMenuItem(app, 'appearance-white');
   await chooseMenuItem(app, 'appearance-black');
   expect((await started).filter((a) => a.what.includes('::view-transition'))).toEqual([]);
@@ -791,13 +742,32 @@ test('a button pointed at while the window opens starts nothing as it opens, in 
 
 /*
  * alpha.24 (uimotion; the owner's QA24-UI-3 "a more interactive and more animated, more transitions"): a section under
- * LIVE folds and unfolds as its heading is pressed. Calm fades its insides in and a copy of them out, every box in its
- * place in the frame the press lands (so nothing that measures the window catches a fold half-open); Lively unrolls
- * them as what is under it glides; and, as a live look's touch, none of it without a graphics chip, with Off or with
- * reduced motion, or while the show changes. No copy and no glide where a show control is near, and nothing for the
- * column scrolling back (the release lead's review, MUST-2; lead 2's hands-on pass, problem 1). Placeholder content
- * only.
+ * LIVE folded and unfolded as its heading was pressed. Calm faded its insides in and a copy of them out, every box in
+ * its place in the frame the press landed; Lively unrolled them as what was under it glided; none of it without a
+ * graphics chip, with Off or with reduced motion, or while the show changed; no copy and no glide where a show control
+ * was near.
+ *
+ * alpha.29 (a lead-approved supersede, 16 Dec): Pro Mode has no column of sections under LIVE any more (d10581c36
+ * "Mount native arrangement composition in operator App": in the Console the tools are the top bar's chips, and the
+ * open tool is alone in its own slot under LIVE, so alpha.28's LIVE column is mounted only by Simple Mode; the legacy
+ * fixture that mounted it here, mountLegacyLiveTools, is retired). And a fold moves nothing (847a5be00 "Add approved
+ * operator paint motion with strict safety gates": the operator motion owns the window, so ui/fold.ts newMotionNow() is
+ * null and pressFold returns before leave(), with no glide, no arrival and no copy; operator-motion.css sets animation
+ * none on [data-fold] and [data-lively]; only a menu's, a dialog's and a notice's exit is the owner's paint-only ghost,
+ * motion.ts leave() → leaveOperatorPaint). A tool's fold is now pressed as the operator presses it: its chip in the top
+ * bar opens it (Panel.tsx presses its heading's fold as the body comes), its heading's button in its slot folds it. The
+ * tests here whose rule is left are moved onto that; those that only measured the fold's own motion are retired where
+ * they were.
  */
+
+/** Pro Mode's Console (alpha.29's first arrangement, 68105b6ba), its columns sized for the window's `width`. */
+async function consoleAt(win: Page, width: number): Promise<void> {
+  const grid = win.getByTestId('arrangement-grid');
+  await expect(grid).toHaveAttribute('data-arrangement', 'console');
+  await expect(grid).toHaveAttribute('data-tool-placement', 'topbar');
+  // The grid sizes its columns as it hears the window's resize (ArrangementGrid.tsx): measured once it has.
+  await expect(grid).toHaveAttribute('data-window-width', String(width));
+}
 
 interface FoldMoves {
   /** Each glide's length (ms). */
@@ -806,16 +776,25 @@ interface FoldMoves {
   copies: string[];
   /** Each insides' arrival: its animation's name and length (ms). */
   arrivals: string[];
+  /**
+   * Each animation made by a script on a show control, in one or on anything holding one, anywhere in the window: none
+   * may be (alpha.29: the operator's paint plays on its own nodes, never on a show control or around one).
+   */
+  held: string[];
 }
 
-/** What a press sets moving in the column from the click's arrival, for `ms`. */
+/**
+ * What a press sets moving in the tool's slot (where the sections under LIVE were: LiveColumn's live-rest), and on any
+ * show control, from the click's arrival, for `ms`.
+ */
 const watchFold = (win: Page, ms: number) =>
   win.evaluate(
-    (wait) =>
+    ({ wait, scope }) =>
       new Promise<FoldMoves>((resolve) => {
         const glides: number[] = [];
         const copies: string[] = [];
         const arrivals: string[] = [];
+        const held: string[] = [];
         const seen = new Set<Animation>();
         const look = () => {
           for (const a of document.getAnimations()) {
@@ -823,8 +802,15 @@ const watchFold = (win: Page, ms: number) =>
             seen.add(a);
             const effect = a.effect as KeyframeEffect | null;
             const target = effect?.target;
-            if (!effect || !target?.closest('[data-testid="live-rest"]')) continue;
+            if (!effect || !target) continue;
             const ms = Number(effect.getComputedTiming().duration ?? 0);
+            if (
+              !(a instanceof CSSAnimation) &&
+              (target.closest('[data-show-control]') !== null ||
+                target.querySelector('[data-show-control]') !== null)
+            )
+              held.push(`${target.getAttribute('data-testid') ?? target.tagName} ${String(ms)}`);
+            if (!target.closest(scope)) continue;
             if (a instanceof CSSAnimation) {
               if (target.matches('[id$="-body"]')) arrivals.push(`${a.animationName} ${String(ms)}`);
             } else if (
@@ -854,35 +840,29 @@ const watchFold = (win: Page, ms: number) =>
               hosts.disconnect();
               changes.disconnect();
               cancelAnimationFrame(frame);
-              resolve({ glides, copies, arrivals });
+              resolve({ glides, copies, arrivals, held });
             }, wait);
           },
           { capture: true, once: true },
         );
       }),
-    ms,
+    { wait: ms, scope: TOOL_SLOT },
   );
 
 /*
  * Video inputs, in Pro Mode: its insides are words and a button (Add a Video Input…), the same however long it has been
- * open (Messages' list comes a moment after it opens, and would move what is under it then). Show a Window's were the
- * same until it went after alpha.25 (the owner's item 4); this section, next under Lower Thirds, took its place here.
+ * open (Messages' list comes a moment after it opens, and would move what is under it then).
  */
-const SECTION = 'video-inputs';
-/** The button in its insides. */
-const BUTTON = 'add-video-input';
+const SECTION: ExpectedLiveTool = 'video-inputs';
 
-/** The top of the section under Video inputs (its heading's button), now. */
+/** The top of what is under the open tool in LIVE's column (the Sound desk's slot), now. */
 const belowTop = (win: Page) =>
-  win
-    .getByTestId('legacy-live-tools')
-    .getByTestId('group-picture-in-picture-toggle')
-    .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  win.locator(DESK_SLOT).evaluate((el) => Math.round(el.getBoundingClientRect().top));
 
-/** The opened insides as they are now: their data-fold, data-lively, animation's name and length. */
-const arrival = (win: Page, id = SECTION) =>
+/** A tool's insides as they are now: their data-fold, data-lively, animation's name and length. */
+const arrival = (win: Page, id: ExpectedLiveTool = SECTION) =>
   win
-    .getByTestId('legacy-live-tools')
+    .locator(TOOL_SLOT)
     .getByTestId(`group-${id}-toggle`)
     .locator('xpath=ancestor::section[1]')
     .evaluate((section) => {
@@ -892,254 +872,62 @@ const arrival = (win: Page, id = SECTION) =>
       return `${body.dataset['fold'] ?? 'none'} ${body.dataset['lively'] ?? 'none'} ${st.animationName} ${st.animationDuration}`;
     });
 
-/** Press a section's heading (Video inputs' unless named), and what it set moving; then everything settled. */
-async function pressFold(win: Page, id = SECTION): Promise<FoldMoves & { topAtOnce: number }> {
+/**
+ * Press a tool's fold (Video inputs' unless named), and what it set moving; then everything settled. Folded, its chip
+ * in the top bar, then its body checked as selectLiveTool checks it; open, its heading's button in its slot, then its
+ * chip no longer open.
+ */
+async function pressFold(
+  win: Page,
+  id: ExpectedLiveTool = SECTION,
+): Promise<FoldMoves & { topAtOnce: number }> {
+  const chip = win.locator(`[data-arrangement-slot="top"] [data-testid="tool-rail-${id}"]`);
+  await expect(chip).toBeVisible();
+  const opening = (await chip.getAttribute('aria-expanded')) !== 'true';
   const watch = watchFold(win, 800);
-  await win.getByTestId('legacy-live-tools').getByTestId(`group-${id}-toggle`).click();
+  await (opening ? chip : win.locator(TOOL_SLOT).getByTestId(`group-${id}-toggle`)).click();
   const topAtOnce = await belowTop(win);
   const moved = await watch;
   await settled(win);
+  if (opening) await selectLiveTool(win, id);
+  else await expect(chip).toHaveAttribute('aria-expanded', 'false');
   return { ...moved, topAtOnce };
 }
 
-/** Whether the LIVE block stands over the sections (data-still), or scrolls with them in one part (a short window). */
-const standing = async (win: Page) =>
-  (await win
-    .getByTestId('legacy-live-tools')
-    .getByRole('complementary', { name: 'Live', exact: true })
-    .getAttribute('data-still')) === 'true';
-
-/**
- * Whether folding the section now will scroll the column back (it is scrolled further than it then can be): then no
- * copy is drawn (ui/fold.ts, scrollsBack).
+/*
+ * Retired (a lead-approved supersede, 16 Dec: 847a5be00, with d10581c36), was "a section under LIVE: Calm fades its
+ * insides in and a copy of them out, every box in place at once; Lively unrolls it as what is under it glides; Off
+ * moves nothing; a change of motion never plays an arrival again (alpha.24)": Calm's fade and copy, Lively's unrolling
+ * and glides, the chevron's turn and the arrival forgotten were the fold's own motion, which no longer exists. What is
+ * left: Off and reduced motion with a tool opened and folded, nothing in the window moving, are this file's "with
+ * interface motion Off, nothing in the window moves at all (Session 40)" and the two reduced-motion tests beside it; a
+ * tool's body arriving, its paint's channels, end and still native boxes, is ui29-operator-motion-items.spec.ts M1-05
+ * ("Panel backplate as a tool's body opens from the rail"); a change of motion never replaying is
+ * ui29-operator-motion.spec.ts "a live Off change cancels actual owned paint immediately and cannot replay on keyboard
+ * input"; every box in place at once, nothing gliding and no copy, in Calm and Lively, is "without a graphics chip a
+ * fold moves nothing" below.
  */
-const willScrollBack = (win: Page, id = SECTION) =>
-  win.evaluate((section) => {
-    const body = document
-      .querySelector('[data-testid="legacy-live-tools"]')
-      ?.querySelector(`[data-testid="group-${section}-toggle"]`)
-      ?.closest('section')
-      ?.querySelector('[id$="-body"]');
-    const scroller = [
-      ...(document
-        .querySelector('[data-testid="legacy-live-tools"]')
-        ?.querySelectorAll<HTMLElement>('[data-testid="live-rest"], [data-testid="live-scroll"]') ?? []),
-    ].find((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowY));
-    if (!body || !scroller) return false;
-    const going = body.getBoundingClientRect().height;
-    return scroller.scrollTop > Math.max(0, scroller.scrollHeight - going - scroller.clientHeight) + 0.5;
-  }, id);
 
-/** Every CSS animation running in the column now, a frame after a change of motion: none should start then. */
-const replays = (win: Page) =>
-  win.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            resolve(
-              document
-                .getAnimations()
-                .flatMap((a) =>
-                  a instanceof CSSAnimation &&
-                  (a.effect as KeyframeEffect | null)?.target?.closest('[data-testid="live-rest"]')
-                    ? [a.animationName]
-                    : [],
-                ),
-            );
-          }),
-        );
-      }),
-  );
-
-test('a section under LIVE: Calm fades its insides in and a copy of them out, every box in place at once; Lively unrolls it as what is under it glides; Off moves nothing; a change of motion never plays an arrival again (alpha.24)', async () => {
-  test.setTimeout(120_000);
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
-  try {
-    await win.setViewportSize({ width: 1280, height: 720 });
-    await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
-    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-    const noChip = await chipless(win);
-    // A copy only where no show control shares the column (with the LIVE block scrolling with the sections, none) and
-    // the column will not scroll back.
-    const copy = (kind: string) => (noChip ? [] : [kind]);
-    const toggle = win.getByTestId('legacy-live-tools').getByTestId(`group-${SECTION}-toggle`);
-    const chevron = toggle.locator('[data-fold-chevron]');
-    await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
-
-    // Calm, opening: the insides fade in where they go; the section under it is in its new place at once.
-    let pressed = await pressFold(win);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(pressed.topAtOnce, 'the section under it, in its place at once').toBe(await belowTop(win));
-    expect(pressed.glides).toEqual([]);
-    expect(pressed.arrivals).toEqual(noChip ? [] : ['fade-in 200']);
-    // Arrived, how it arrived is forgotten (lead 2's hands-on pass, problem 4).
-    expect(await arrival(win)).toBe('none none none 0s');
-    // The chevron turned down (turning, with a chip).
-    expect(await chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('90deg');
-    expect(await chevron.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe(
-      noChip ? '0s' : '0.2s',
-    );
-    // Off, then Calm again; the computer set to reduce motion, then not: the open section's insides stay as they are.
-    await interfaceMotion(win, 'off');
-    await interfaceMotion(win, 'calm');
-    expect(await replays(win), 'Off, then Calm').toEqual([]);
-    await win.emulateMedia({ reducedMotion: 'reduce' });
-    await win.emulateMedia({ reducedMotion: 'no-preference' });
-    expect(await replays(win), 'reduced motion, then not').toEqual([]);
-    // Calm, folding: a copy of the insides fades where they were (unseen: no one can reach it), the rest at once; none
-    // where the LIVE block scrolls with the sections (it holds Next and Back).
-    const stands = (await standing(win)) && !(await willScrollBack(win));
-    pressed = await pressFold(win);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(win.getByTestId('legacy-live-tools').getByTestId(BUTTON)).toHaveCount(0);
-    expect(pressed.topAtOnce).toBe(await belowTop(win));
-    expect(pressed.glides).toEqual([]);
-    expect(pressed.copies).toEqual(stands ? copy('fold') : []);
-    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
-    expect(await chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('none');
-
-    // Lively: the insides unroll as the sections under it glide down from where they were, in step; folding, the copy
-    // rolls up as they glide back.
-    await interfaceMotion(win, 'lively');
-    await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
-    pressed = await pressFold(win);
-    expect(pressed.arrivals).toEqual(noChip ? [] : ['lively-open 250']);
-    if (noChip) expect(pressed.glides).toEqual([]);
-    else {
-      expect(pressed.glides.length).toBeGreaterThan(0);
-      expect(new Set(pressed.glides)).toEqual(new Set([250]));
-    }
-    // Calm, then Lively again: the Lively-opened insides stay as they are too.
-    await interfaceMotion(win, 'calm');
-    await interfaceMotion(win, 'lively');
-    expect(await replays(win), 'Calm, then Lively').toEqual([]);
-    const standsNow = (await standing(win)) && !(await willScrollBack(win));
-    pressed = await pressFold(win);
-    expect(pressed.copies).toEqual(standsNow ? copy('fold-lively') : []);
-    if (noChip) expect(pressed.glides).toEqual([]);
-    else expect(new Set(pressed.glides)).toEqual(new Set([187.5]));
-    // Off: nothing moves, either way.
-    await interfaceMotion(win, 'off');
-    for (const expanded of ['true', 'false']) {
-      pressed = await pressFold(win);
-      await expect(toggle).toHaveAttribute('aria-expanded', expanded);
-      expect(pressed).toEqual({ glides: [], copies: [], arrivals: [], topAtOnce: await belowTop(win) });
-    }
-  } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
-  }
-});
-
-/**
- * Press a section's heading and change the interface motion at once to each of `motions` in turn, from inside the page
- * (no round trip between): how long that took from the press, and the CSS animations running in the column two frames
- * after the last.
+/*
+ * Retired (a lead-approved supersede, 16 Dec: 847a5be00, with d10581c36), was "a change of motion just after a section
+ * opens never plays its arrival again: Calm, Off and back; Lively, Calm and back (alpha.24, lead 2's item 8; the review
+ * of uimotion, NOTE-4)": a section's insides have no arrival to play once or again (operator-motion.css: [data-fold]
+ * and [data-lively] animation none; ui/fold.ts newMotionNow() null). What is left, a change of motion stopping what
+ * moves and never playing it again, is ui29-operator-motion.spec.ts "a live Off change cancels actual owned paint
+ * immediately and cannot replay on keyboard input".
  */
-const switchAtOnce = (win: Page, id: string, motions: readonly string[]) =>
-  win.evaluate(
-    async ({ section, ms }) => {
-      const d = (globalThis as PageGlobals).drashti;
-      const frame = () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => {
-            resolve();
-          });
-        });
-      const started = performance.now();
-      document
-        .querySelector('[data-testid="legacy-live-tools"]')
-        ?.querySelector<HTMLElement>(`[data-testid="group-${section}-toggle"]`)
-        ?.click();
-      for (const m of ms) {
-        await d.appearance.setMotion(m as 'calm' | 'lively' | 'off');
-        while (document.documentElement.dataset['interfaceMotion'] !== m) await frame();
-        // Apply each intermediate style before switching back: otherwise Chromium can coalesce Off and Calm into
-        // one style update, so no cancellation happened and an original arrival could still be running.
-        document
-          .querySelector('[data-testid="legacy-live-tools"]')
-          ?.querySelector(`[data-testid="group-${section}-toggle"]`)
-          ?.closest('section')
-          ?.querySelector('[id$="-body"]')
-          ?.getAnimations();
-        await frame();
-      }
-      await frame();
-      await frame();
-      return {
-        took: Math.round(performance.now() - started),
-        running: document
-          .getAnimations()
-          .flatMap((a) =>
-            a instanceof CSSAnimation &&
-            (a.effect as KeyframeEffect | null)?.target?.closest('[data-testid="live-rest"]')
-              ? [a.animationName]
-              : [],
-          ),
-      };
-    },
-    { section: id, ms: motions },
-  );
-
-test('a change of motion just after a section opens never plays its arrival again: Calm, Off and back; Lively, Calm and back (alpha.24, lead 2’s item 8; the review of uimotion, NOTE-4)', async () => {
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
-  try {
-    await win.setViewportSize({ width: 1280, height: 720 });
-    await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
-    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-    // Without a chip nothing arrives at all; with one the initial arrival plays exactly once.
-    const noChip = await chipless(win);
-    const toggle = win.getByTestId('legacy-live-tools').getByTestId(`group-${SECTION}-toggle`);
-    for (const [motion, then] of [
-      ['calm', ['off', 'calm']],
-      ['lively', ['calm', 'lively']],
-    ] as const) {
-      await interfaceMotion(win, motion);
-      await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
-      const started = watchFold(win, 800);
-      const { took, running } = await switchAtOnce(win, SECTION, then);
-      const moved = await started;
-      expect(moved.arrivals, `${motion}: the initial arrival plays once`).toEqual(
-        noChip ? [] : [motion === 'calm' ? 'fade-in 200' : 'lively-open 250'],
-      );
-      // Within the 0.45 s the section once kept its arrival for (foldArrivalMs), the case that replayed.
-      console.log(`${motion}, then ${then.join(', then ')}: ${String(took)} ms after the press`);
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(running, `${motion}, then ${then.join(', then ')}`).toEqual([]);
-      await settled(win);
-      await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await settled(win);
-    }
-  } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
-  }
-});
 
 test('a show control near a fold: insides holding one are there at once, nothing glides past one, and no copy covers one (alpha.24, the release lead’s review: MUST-2, S2, S4)', async () => {
   test.setTimeout(120_000);
-  const { app } = await launchApp();
+  // With a graphics chip, so Lively's paint is the one that could play (chosen as the chipforce tests choose it).
+  const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
   try {
     await win.setViewportSize({ width: 1280, height: 720 });
     await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
+    await consoleAt(win, 1280);
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+    await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
     // A placeholder lower third (its Show is a show control) and a placeholder timer (its Start, Pause, Reset and Show
     // for the audience are, since the review's S4).
     await win.evaluate(async (look) => {
@@ -1160,61 +948,61 @@ test('a show control near a fold: insides holding one are there at once, nothing
       });
       if (!timer.ok) throw new Error(timer.message);
     }, DEFAULT_LOWER_THIRD_LOOK);
-    const noChip = await chipless(win);
-    await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
+    const slot = win.locator(TOOL_SLOT);
+    await letTimePass(win, 900, 'the show has not changed for a moment, as the operator’s paint waits for');
     for (const motion of ['calm', 'lively'] as const) {
       await interfaceMotion(win, motion);
-      await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
+      await letTimePass(win, 900, 'the show has not changed for a moment, as the operator’s paint waits for');
       // Lower Thirds opened: its insides, Show and all, are there at once (S2); and nothing under it glides.
       let pressed = await pressFold(win, 'lower-thirds');
-      await expect(
-        win.getByTestId('legacy-live-tools').getByTestId('lower-third-show').first(),
-      ).toBeVisible();
-      await expect(
-        win.getByTestId('legacy-live-tools').getByTestId('lower-third-show').first(),
-      ).toHaveAttribute('data-show-control', '');
+      await expect(slot.getByTestId('lower-third-show').first()).toBeVisible();
+      await expect(slot.getByTestId('lower-third-show').first()).toHaveAttribute('data-show-control', '');
       expect(pressed.arrivals, motion).toEqual([]);
       expect(pressed.glides, motion).toEqual([]);
-      // Timers (above it, its timer's buttons now show controls) opened and folded: nothing glides, and no copy is drawn
-      // over the Show that comes up under it (MUST-2).
+      expect(pressed.held, motion).toEqual([]);
+      // Timers (in Lower Thirds' place: one tool is open at a time), its timer's buttons show controls, opened and
+      // folded: nothing glides, and no copy is drawn (MUST-2).
       pressed = await pressFold(win, 'timers');
-      await expect(win.getByTestId('legacy-live-tools').getByTestId('timer-show')).toHaveAttribute(
-        'data-show-control',
-        '',
-      );
+      await expect(slot.getByTestId('timer-show')).toHaveAttribute('data-show-control', '');
       expect(pressed.arrivals, motion).toEqual([]);
       expect(pressed.glides, motion).toEqual([]);
+      expect(pressed.held, motion).toEqual([]);
       pressed = await pressFold(win, 'timers');
       expect(pressed.copies, motion).toEqual([]);
       expect(pressed.glides, motion).toEqual([]);
-      // Video inputs (under Lower Thirds) opened and folded: Lower Thirds' Show, higher in the column, stays where it is,
-      // so the copy is drawn as for any fold (where the LIVE block stands and the column does not scroll back: lead 2's
-      // item 8, the copy held as the glides are), and it lies over no show control (the review's MUST-2).
+      expect(pressed.held, motion).toEqual([]);
+      // Video inputs opened and folded: the show controls higher in LIVE's column (LIVE's own, where Lower Thirds' Show
+      // was in alpha.28's column) and under it (the Sound desk's) stay where they are; no copy is drawn (a fold draws
+      // none since 847a5be00: ui/fold.ts pressFold returns before leave()), and no show control lies where its insides
+      // were (the review's MUST-2).
       await pressFold(win);
       // The whole row, heading and insides, in view before measuring or clicking again. Otherwise the unclipped body
-      // rectangle can reach the footer even though the copy is clipped to the column (Windows red 46036239333).
-      const whole = win
-        .getByTestId('legacy-live-tools')
-        .getByTestId(`group-${SECTION}-toggle`)
-        .locator('xpath=ancestor::section[1]');
+      // rectangle can reach past the slot even though what is drawn is clipped to it (Windows red 46036239333).
+      const whole = slot.getByTestId(`group-${SECTION}-toggle`).locator('xpath=ancestor::section[1]');
       await whole.scrollIntoViewIfNeeded();
-      await expect(whole, `${motion}: the heading and insides wholly in the column`).toBeInViewport({
+      await expect(whole, `${motion}: the heading and insides wholly in the tool's slot`).toBeInViewport({
         ratio: 1,
       });
-      const drawn = !noChip && (await standing(win)) && !(await willScrollBack(win));
-      const show = win.getByTestId('legacy-live-tools').getByTestId('lower-third-show').first();
-      const showAt = await show.boundingBox();
-      const insides = await win
-        .getByTestId('legacy-live-tools')
-        .getByTestId(`group-${SECTION}-toggle`)
-        .locator('xpath=ancestor::section[1]')
-        .evaluate((section) => {
-          const r = section.querySelector('[id$="-body"]')?.getBoundingClientRect();
-          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
-        });
+      const near = () =>
+        win.locator(`${LIVE_SLOT} [data-show-control], ${DESK_SLOT} [data-show-control]`).evaluateAll((all) =>
+          all.map((c) => {
+            const r = c.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+          }),
+        );
+      const nearAt = await near();
+      expect(nearAt.length, `${motion}: show controls in LIVE's column`).toBeGreaterThan(0);
+      const insides = await whole.evaluate((section) => {
+        const r = section.querySelector('[id$="-body"]')?.getBoundingClientRect();
+        return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+      });
       pressed = await pressFold(win);
-      expect(pressed.copies, motion).toEqual(drawn ? [motion === 'lively' ? 'fold-lively' : 'fold'] : []);
-      expect(await show.boundingBox(), `${motion}: Lower Thirds' Show stays where it is`).toEqual(showAt);
+      expect(pressed.copies, motion).toEqual([]);
+      expect(pressed.glides, motion).toEqual([]);
+      expect(pressed.held, motion).toEqual([]);
+      expect(await near(), `${motion}: LIVE's and the desk's show controls stay where they are`).toEqual(
+        nearAt,
+      );
       const under = await win.evaluate((box) => {
         if (!box) return ['no insides'];
         return [...document.querySelectorAll('[data-show-control]')].flatMap((c) => {
@@ -1228,306 +1016,59 @@ test('a show control near a fold: insides holding one are there at once, nothing
           return over ? [c.getAttribute('data-testid') ?? c.tagName] : [];
         });
       }, insides);
-      expect(under, `${motion}: no show control where the copy lies`).toEqual([]);
-      // Lower Thirds folded again for the next round.
-      await pressFold(win, 'lower-thirds');
+      expect(under, `${motion}: no show control where its insides were`).toEqual([]);
+      // Nothing is left open for the next round (alpha.28 folded Lower Thirds again here; Timers' opening closed it).
+      await expect(win.locator('[data-tool-body]')).toHaveCount(0);
     }
   } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
+    await app.close();
   }
 });
-
-test('a Lively fold at the column’s end: the column scrolls back at once and nothing glides over the heading above (alpha.24, lead 2’s hands-on pass, problem 1)', async () => {
-  test.setTimeout(120_000);
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
-  try {
-    await win.setViewportSize({ width: 1280, height: 720 });
-    await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
-    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-    const noChip = await chipless(win);
-    await interfaceMotion(win, 'lively');
-    // Sections that hold no show control, enough to make the column scroll; then the column at its end.
-    for (const id of ['messages', 'video-inputs', 'qr-code', 'midi', 'osc']) {
-      await win.getByTestId('legacy-live-tools').getByTestId(`group-${id}-toggle`).click();
-      await expect(win.getByTestId('legacy-live-tools').getByTestId(`group-${id}-toggle`)).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-    }
-    // Messages' insides come lazily as it opens (MessagesSection.tsx): the column's end is read once they have.
-    await messagesArrived(win.getByTestId('legacy-live-tools').getByTestId('messages'));
-    await settled(win);
-    const ends = () =>
-      win.evaluate(() => {
-        for (const id of ['live-scroll', 'live-rest']) {
-          const el = document
-            .querySelector('[data-testid="legacy-live-tools"]')
-            ?.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-          if (el) el.scrollTop = el.scrollHeight;
-        }
-      });
-    await ends();
-    await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
-    const scrolled = await win.evaluate(() =>
-      ['live-scroll', 'live-rest'].some(
-        (id) =>
-          (document.querySelector('[data-testid="legacy-live-tools"]')?.querySelector(`[data-testid="${id}"]`)
-            ?.scrollTop ?? 0) > 0,
-      ),
-    );
-    expect(scrolled, 'the column scrolls, and is at its end').toBe(true);
-    // OSC, the last, folded: the column scrolls back; at once and after, OSC's heading under MIDI's, never over it.
-    const heads = () =>
-      win.evaluate(() => {
-        const box = (id: string) =>
-          document
-            .querySelector('[data-testid="legacy-live-tools"]')
-            ?.querySelector(`[data-testid="group-${id}-toggle"]`)
-            ?.closest('header')
-            ?.getBoundingClientRect();
-        return { midi: box('midi')?.bottom ?? 0, osc: box('osc')?.top ?? 0 };
-      });
-    const watch = watchFold(win, 800);
-    await win.getByTestId('legacy-live-tools').getByTestId('group-osc-toggle').click();
-    const atOnce = await heads();
-    const moved = await watch;
-    await settled(win);
-    expect(atOnce.osc, 'OSC under MIDI as it folds').toBeGreaterThanOrEqual(atOnce.midi - 1);
-    const after = await heads();
-    expect(after.osc).toBeGreaterThanOrEqual(after.midi - 1);
-    expect(moved.glides).toEqual([]);
-    // No copy where the column scrolls back under it (with a chip, the only case one could be drawn).
-    expect(moved.copies, noChip ? 'no chip' : 'with a chip').toEqual([]);
-  } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
-  }
-});
-
-/**
- * At the press that folds Video inputs: its insides' first button's look (its fill, words, edge and corner) and the
- * section's bottom corners, and, a frame later, the same of the copy left behind (null when no copy is drawn). The copy's
- * closed shadow root is kept by wrapping attachShadow in this page from now on.
- */
-const copyLook = (win: Page) =>
-  win.evaluate(
-    () =>
-      new Promise<{ live: string; copy: string | null; row: string; corners: string | null }>((resolve) => {
-        const w = window as unknown as { shadows?: ShadowRoot[] };
-        if (!w.shadows) {
-          w.shadows = [];
-          const attach = Object.getOwnPropertyDescriptor(Element.prototype, 'attachShadow')?.value as (
-            this: Element,
-            init: ShadowRootInit,
-          ) => ShadowRoot;
-          Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) {
-            const root = attach.call(this, init);
-            w.shadows?.push(root);
-            return root;
-          };
-        }
-        const look = (el: Element | null | undefined) => {
-          if (!el) return null;
-          const st = getComputedStyle(el);
-          return `${st.backgroundColor} ${st.color} ${st.borderTopColor} ${st.borderTopLeftRadius}`;
-        };
-        const corners = (el: Element | null | undefined) => {
-          if (!el) return null;
-          const st = getComputedStyle(el);
-          return `${st.borderBottomLeftRadius} ${st.borderBottomRightRadius}`;
-        };
-        // Read now: once the press has folded it, the button is gone from the page and has no look of its own.
-        const section = document.querySelector(
-          '[data-testid="legacy-live-tools"] [data-testid="section-video-inputs"]',
-        );
-        const live = look(section?.querySelector('[id$="-body"] [data-variant]'));
-        const row = corners(section);
-        const before = w.shadows.length;
-        window.addEventListener(
-          'click',
-          () => {
-            requestAnimationFrame(() => {
-              const root = (w.shadows ?? []).slice(before).at(-1);
-              resolve({
-                live: live ?? 'none',
-                copy: look(root?.querySelector('[data-variant]')),
-                row: row ?? 'none',
-                corners: corners(root?.querySelector('[data-leaving]')),
-              });
-            });
-          },
-          { capture: true, once: true },
-        );
-      }),
-  );
 
 /*
- * Follow the computer as it starts, drawn in B · Depth (light on CI's runners), then White and the light, coloured
- * Sandalwood, chosen by name in the same Depth structure. The copy takes the window's look too (lead 2's item 3, alpha.24):
- * the filled pills its buttons are, and the rounded row's corners. In every look the copy's button has the live one's
- * fill, words, edge and corner, and the copy the bottom corners of the row it folds out of.
+ * Retired (a lead-approved supersede, 16 Dec: d10581c36, with 847a5be00), was "a Lively fold at the column's end: the
+ * column scrolls back at once and nothing glides over the heading above (alpha.24, lead 2's hands-on pass, problem 1)":
+ * it measured five sections open at once in LIVE's one scrolling column, which Pro Mode no longer has (one tool open at
+ * a time, in its own slot, scrolling inside it), and the glide a fold no longer makes. What is left, a fold gliding
+ * nothing and drawing no copy, is "a show control near a fold" above and "without a graphics chip a fold moves nothing"
+ * below.
  */
-test('a fold’s copy draws in the window’s appearance and look: Follow the computer (Depth), White and Sandalwood, Calm and Lively (alpha.24, lead 2’s hands-on pass of uilook, problem 1; lead 2’s item 3)', async () => {
-  test.setTimeout(120_000);
-  const { app } = await launchApp(OWN_APPEARANCE);
-  const win = await operatorPage(app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
-  try {
-    await win.setViewportSize({ width: 1280, height: 720 });
-    await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
-    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-    const noChip = await chipless(win);
-    for (const look of ['follow', 'white', 'sandalwood'] as const) {
-      if (look === 'follow') await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-      else {
-        await chooseMenuItem(app, `appearance-${look}`);
-        await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
-        await expect(win.locator('html')).toHaveAttribute('data-base', 'light');
-        await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-      }
-      for (const motion of ['calm', 'lively'] as const) {
-        await interfaceMotion(win, motion);
-        await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
-        await pressFold(win);
-        await expect(win.getByTestId('legacy-live-tools').getByTestId(BUTTON)).toBeVisible();
-        const drawn = (await standing(win)) && !(await willScrollBack(win)) && !noChip;
-        const seen = copyLook(win);
-        await win.getByTestId('legacy-live-tools').getByTestId(`group-${SECTION}-toggle`).click();
-        const { live, copy, row, corners } = await seen;
-        await settled(win);
-        console.log(
-          `${look}, ${motion}: the button ${live}, its copy ${copy ?? 'not drawn'}; the row's corners ${row}, the copy's ${corners ?? 'not drawn'}`,
-        );
-        // Drawn only with a chip where nothing holds it (ui/fold.ts); then in the window's own appearance and look.
-        if (drawn) {
-          expect(copy, `${look}, ${motion}`).toBe(live);
-          expect(corners, `${look}, ${motion}: the corners`).toBe(row);
-        } else {
-          expect(copy, `${look}, ${motion}`).toBeNull();
-          expect(corners, `${look}, ${motion}: the corners`).toBeNull();
-        }
-      }
-    }
-  } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
-  }
-});
 
-/**
- * At the press that folds Video inputs: a frame later, the colour of the middle of the copy's probe canvas (as `r g b a`),
- * or null when no copy is drawn. The copy's closed shadow root is kept by wrapping attachShadow, as copyLook does.
+/*
+ * Retired (a lead-approved supersede, 16 Dec: 847a5be00, with d10581c36), was "a fold's copy draws in the window's
+ * appearance and look: Follow the computer (Depth), White and Sandalwood, Calm and Lively (alpha.24, lead 2's hands-on
+ * pass of uilook, problem 1; lead 2's item 3)": a fold draws no copy (ui/fold.ts pressFold returns before leave()). The
+ * exits left (a menu's, a dialog's, a notice's) are the operator's paint-only ghost, a plain box in the panel's own
+ * background colour and corners with no copied word or control (operator-bindings.ts, the owner's leave); no test in
+ * this suite measures that ghost's colours yet.
  */
-const copiedCanvas = (win: Page) =>
-  win.evaluate(
-    () =>
-      new Promise<string | null>((resolve) => {
-        const w = window as unknown as { shadows?: ShadowRoot[] };
-        if (!w.shadows) {
-          w.shadows = [];
-          const attach = Object.getOwnPropertyDescriptor(Element.prototype, 'attachShadow')?.value as (
-            this: Element,
-            init: ShadowRootInit,
-          ) => ShadowRoot;
-          Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) {
-            const root = attach.call(this, init);
-            w.shadows?.push(root);
-            return root;
-          };
-        }
-        const before = w.shadows.length;
-        window.addEventListener(
-          'click',
-          () => {
-            requestAnimationFrame(() => {
-              const canvas = (w.shadows ?? [])
-                .slice(before)
-                .at(-1)
-                ?.querySelector<HTMLCanvasElement>('canvas[data-probe]');
-              const pixel = canvas?.getContext('2d')?.getImageData(4, 4, 1, 1).data;
-              resolve(pixel ? [...pixel].join(' ') : null);
-            });
-          },
-          { capture: true, once: true },
-        );
-      }),
-  );
 
-test('a fold’s copy shows what its canvases showed, never blank (alpha.24, lead 2’s item 12; the review of uimotion, a NIT)', async () => {
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
-  try {
-    await win.setViewportSize({ width: 1280, height: 720 });
-    await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
-    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-    const noChip = await chipless(win);
-    for (const motion of ['calm', 'lively'] as const) {
-      await interfaceMotion(win, motion);
-      await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
-      await pressFold(win);
-      await expect(win.getByTestId('legacy-live-tools').getByTestId(BUTTON)).toBeVisible();
-      // A canvas in its insides, as a level meter or a picture is: a placeholder colour drawn on it.
-      await win
-        .getByTestId('legacy-live-tools')
-        .getByTestId(BUTTON)
-        .evaluate((el) => {
-          const c = document.createElement('canvas');
-          c.width = 8;
-          c.height = 8;
-          c.dataset['probe'] = '';
-          const g = c.getContext('2d');
-          if (g) {
-            g.fillStyle = 'rgb(200, 30, 40)';
-            g.fillRect(0, 0, 8, 8);
-          }
-          el.append(c);
-        });
-      const drawn = !noChip && (await standing(win)) && !(await willScrollBack(win));
-      const seen = copiedCanvas(win);
-      await win.getByTestId('legacy-live-tools').getByTestId(`group-${SECTION}-toggle`).click();
-      const pixel = await seen;
-      await settled(win);
-      console.log(`${motion}: the copy's canvas ${pixel ?? 'not drawn'}`);
-      expect(pixel, motion).toBe(drawn ? '200 30 40 255' : null);
-    }
-  } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
-  }
-});
+/*
+ * Retired (a lead-approved supersede, 16 Dec: 847a5be00, with d10581c36), was "a fold's copy shows what its canvases
+ * showed, never blank (alpha.24, lead 2's item 12; the review of uimotion, a NIT)": a fold draws no copy, and the exits
+ * left are paint-only ghosts that copy nothing, canvases included (operator-bindings.ts: "this ghost contains only
+ * paint, never a copied word or control"). Nothing is left to measure.
+ */
 
+/*
+ * alpha.29: a fold still moves nothing without a graphics chip (it moves nothing with one either, 847a5be00), and a
+ * tool opened from its chip shows its insides at once; what the operator motion paints as it opens (M1-05's backplate,
+ * Calm's without a chip: operator-bindings.ts takes Lively as Calm without one, as
+ * src/renderer/src/motion/operator-runtime.test.ts "uses Calm for unknown GPU and permits no ambient effect in Calm"
+ * proves) is on its own node, no glide, copy or arrival.
+ */
 test('without a graphics chip a fold moves nothing, in Calm or Lively (alpha.24; the show changing: ui/fold.test.ts)', async () => {
   test.setTimeout(120_000);
   // Without a chip (as CI's Windows always is): Calm and Lively alike.
   const chipOff = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software' });
   const win = await operatorPage(chipOff.app);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
   try {
     await win.setViewportSize({ width: 1280, height: 720 });
     await operatorReady(win);
-    legacy = await mountLegacyLiveTools(win, test.info());
+    await consoleAt(win, 1280);
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
     expect(await chipless(win)).toBe(true);
-    await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
+    await letTimePass(win, 900, 'the show has not changed for a moment, as the operator’s paint waits for');
     for (const motion of ['calm', 'lively'] as const) {
       await interfaceMotion(win, motion);
       for (let i = 0; i < 2; i++) {
@@ -1536,17 +1077,14 @@ test('without a graphics chip a fold moves nothing, in Calm or Lively (alpha.24;
           glides: [],
           copies: [],
           arrivals: [],
+          held: [],
           topAtOnce: await belowTop(win),
         });
         expect(await arrival(win)).toMatch(/^(none none none 0s|no body)$/u);
       }
     }
   } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await chipOff.app.close();
-    }
+    await chipOff.app.close();
   }
 });
 

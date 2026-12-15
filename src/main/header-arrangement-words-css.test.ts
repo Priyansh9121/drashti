@@ -1,54 +1,58 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ARRANGED_TOPBAR_WORDS_FROM } from '../renderer/src/operator/top-bar';
 
 /*
- * The arranged top bar's words with the tools in it (SC-RUN1 RC8; renderer/src/operator/header-arrangement-words.test.tsx
- * works out ARRANGED_TOPBAR_WORDS_FROM): header-arrangement.css keeps the group's words and Picture in Picture's words
- * and ↗ out from 1440 px to there, with the tools in the top bar only, and દૃષ્ટિ at PARITY-PHOTOS' 1440 px. Read here,
- * as middle-words-contrast.test.ts reads the renderer's CSS: a renderer test cannot read a file.
+ * The arranged top bar's words with the tools in it (SC-RUN1 RC8, then the lead's ruling of 16 Dec 2026: one measured
+ * rule in place of RC8's 2064 and 2256 px): header-arrangement.css keeps the group's words and Picture in Picture's
+ * words and ↗ out from 1440 px wherever the tools are in the top bar, unless the bar measured room for them
+ * (top-bar-fold.ts sets data-header-words-fit; renderer/src/operator/header-arrangement-words.test.tsx checks where),
+ * and દૃષ્ટિ keeps PARITY-PHOTOS' 1440 px. Read here, as middle-words-contrast.test.ts reads the renderer's CSS: a
+ * renderer test cannot read a file.
  */
 const css = readFileSync(
   join(__dirname, '..', 'renderer', 'src', 'operator', 'header-arrangement.css'),
   'utf8',
-);
+)
+  // Its rules alone, without its notes (a note may name what a rule holds), on one line.
+  .replace(/\/\*[\s\S]*?\*\//gu, '')
+  .replace(/\s+/gu, ' ');
 
 describe('header-arrangement.css', () => {
-  const block = (from: number, below: number) => {
-    const head = `@media (${String(from)}px <= width < ${String(below)}px) {`;
-    const at = css.indexOf(head);
-    expect(at, head).toBeGreaterThan(-1);
-    const next = css.indexOf('@media', at + head.length);
-    return css.slice(at, next === -1 ? undefined : next);
+  /** Every `@media (width >= 1440px)` block, its rules whole. */
+  const wide = () => {
+    const head = '@media (width >= 1440px) {';
+    const blocks: string[] = [];
+    for (let at = css.indexOf(head); at !== -1; at = css.indexOf(head, at + head.length)) {
+      const next = css.indexOf('@media', at + head.length);
+      blocks.push(css.slice(at, next === -1 ? undefined : next));
+    }
+    return blocks;
   };
 
-  it('keeps the icons alone from 1440 px to the quiet width wherever the tools are in the top bar', () => {
-    const quiet = block(1440, ARRANGED_TOPBAR_WORDS_FROM.quiet);
+  it('keeps the icons alone from 1440 px wherever the tools are in the top bar, until the bar measured room for the words', () => {
+    const measured = wide().filter((block) => block.includes('data-header-words-fit'));
+    expect(measured).toHaveLength(1);
+    const [block = ''] = measured;
     for (const part of [
-      "[data-header-arranged][data-header-tools='topbar'] [data-header-words]",
-      "[data-header-arranged][data-header-tools='topbar'] button:has(> [data-header-words])",
-      "[data-header-arranged][data-header-tools='topbar'] [data-top-pip] [data-opens-window]",
+      "[data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-header-words]",
+      "[data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) button:has(> [data-header-words])",
+      "[data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-top-pip] [data-opens-window]",
     ])
-      expect(quiet).toContain(part);
-    expect(quiet).toContain('width: 32px !important;');
+      expect(block).toContain(part);
+    expect(block).toContain('width: 32px !important;');
+    expect(block).toContain('clip: rect(0, 0, 0, 0);');
   });
 
-  it('and with Phones on to the crowded width', () => {
-    const crowded = block(ARRANGED_TOPBAR_WORDS_FROM.quiet, ARRANGED_TOPBAR_WORDS_FROM.crowded);
-    for (const part of [
-      "[data-header-arranged][data-header-tools='topbar'][data-header-crowded] [data-header-words]",
-      "[data-header-arranged][data-header-tools='topbar'][data-header-crowded] button:has(> [data-header-words])",
-      "[data-header-arranged][data-header-tools='topbar'][data-header-crowded] [data-top-pip] [data-opens-window]",
-    ])
-      expect(crowded).toContain(part);
+  it('holds no fixed width for the top bar’s words any more, Phones off or on', () => {
+    expect(css).not.toMatch(/@media \(\d+px <= width/u);
+    expect(css).not.toContain('[data-header-crowded]');
   });
 
   it('leaves the rail and grid arrangements their 1440 px words, and દૃષ્ટિ its 1440 px everywhere', () => {
-    expect(css).toContain('@media (width >= 1440px) {');
+    expect(wide().length).toBeGreaterThanOrEqual(2);
     expect(css).not.toMatch(/data-header-tools='(rail|grid)'/u);
-    const { quiet, crowded } = ARRANGED_TOPBAR_WORDS_FROM;
-    expect(block(1440, quiet)).not.toContain('data-wordmark');
-    expect(block(quiet, crowded)).not.toContain('data-wordmark');
+    for (const block of wide().filter((b) => b.includes('data-header-words-fit')))
+      expect(block).not.toContain('data-wordmark');
   });
 });

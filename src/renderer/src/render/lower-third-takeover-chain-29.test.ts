@@ -58,6 +58,60 @@ describe('the handover a screen draws from the Takes into a lower third', () => 
     });
   });
 
+  it('never a time that is not a number or is infinite: a zero or infinite length, Takes at one ms, the clock stepped back', () => {
+    const into = (b2: LowerThirdLayer, at2: number, at1: number): LowerThirdTakeover[] => [
+      { from: b2, at: at2, toId: 'c' },
+      { from: a, at: at1, toId: 'b' },
+    ];
+    const cases: [string, ReturnType<typeof drawnTakeover29>, ReturnType<typeof drawnTakeover29>][] = [
+      // A zero-length handover is never running: the one taken over hands over from its Take.
+      [
+        'zero length, the clock stepped back',
+        drawnTakeover29(into(b, 900, 1000), c, all, ms(0)),
+        { from: b, at: 900 },
+      ],
+      ['zero length, one ms', drawnTakeover29(into(b, 1000, 1000), c, all, ms(0)), { from: b, at: 1000 }],
+      // Nor is an infinite one (no length at all).
+      ['infinite length', drawnTakeover29(takes(a, b, c), c, all, ms(Infinity)), { from: b, at: 1200 }],
+      // A running one carried into a new one of zero length: it ends at once, at that Take.
+      [
+        'into a zero length',
+        drawnTakeover29(takes(a, b, c), c, all, (to) => (to.id === 'c' ? 0 : 600)),
+        { from: a, at: 1200 },
+      ],
+      ['one ms', drawnTakeover29(into(b, 1000, 1000), c, all, ms(600)), { from: a, at: 1000 }],
+      ['the clock stepped back', drawnTakeover29(into(b, 700, 1000), c, all, ms(600)), { from: a, at: 700 }],
+    ];
+    for (const [what, drawn, expected] of cases) {
+      expect(Number.isFinite(drawn?.at), what).toBe(true);
+      expect(drawn, what).toEqual(expected);
+    }
+  });
+
+  it('a list the wall clock broke (a Take in the middle let go) is read from where it joins, as with every Take', () => {
+    // Shown at 5000, 100 (the clock stepped back), 6000 and 6100: the engine keeps those begun within 4 s of the
+    // newest, so the one at 100 goes from the middle (lower-third-takeover-chain.test.ts, in Main).
+    const [one, two, three, four, five] = [
+      layer('one'),
+      layer('two'),
+      layer('three'),
+      layer('four'),
+      layer('five'),
+    ];
+    const t5: LowerThirdTakeover = { from: four, at: 6100, toId: 'five' };
+    const t4: LowerThirdTakeover = { from: three, at: 6000, toId: 'four' };
+    const t2: LowerThirdTakeover = { from: one, at: 5000, toId: 'two' };
+    const broken = [t5, t4, t2];
+    const whole = [t5, t4, { from: two, at: 100, toId: 'three' }, t2];
+    for (const lengths of [600, 250, 0]) {
+      const drawn = drawnTakeover29(broken, five, all, ms(lengths));
+      expect(Number.isFinite(drawn?.at ?? 0), String(lengths)).toBe(true);
+      // The same as the whole list would draw: the Take at 100 had ended long before 6000.
+      expect(drawn, String(lengths)).toEqual(drawnTakeover29(whole, five, all, ms(lengths)));
+    }
+    expect(drawnTakeover29(broken, five, all, ms(600))).toEqual({ from: three, at: 6000 });
+  });
+
   it('a list that is not joined is read from where it joins', () => {
     const broken: LowerThirdTakeover[] = [
       { from: b, at: 1200, toId: 'c' },

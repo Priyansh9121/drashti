@@ -10,6 +10,7 @@ import { fixtureToolHue } from './ui29-tool-identity-fixture';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { chooseView } from './playlist-view';
+import { expectTopBarFold } from './top-bar-fold';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
 // This task forbids new pictures and captures, including failure artifacts.
@@ -28,9 +29,6 @@ const TOOLS = [
   ['midi', 'MIDI controller'],
   ['osc', 'OSC control'],
 ] as const;
-
-/** The tools the top bar folds into More below 1280 px (ArrangementLiveTools.tsx; BUILD-SPEC.md §2). */
-const FOLDS: ReadonlySet<string> = new Set(['qr-code', 'midi', 'osc']);
 
 const hex = (rgb: string): string => {
   const channels =
@@ -82,17 +80,19 @@ for (const size of [
       const appearance = process.env['DRASHTI_TEST_APPEARANCE'];
       if (appearance) await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
       await sizeOperatorWindow(app, win, size);
+      // The tools the top bar folds into More here, as it measures the room its live status needs (./top-bar-fold.ts).
+      const inMore = await expectTopBarFold(win, `${String(size.width)} × ${String(size.height)}`);
       const rail = win.getByRole('toolbar', { name: 'Tools', exact: true });
       const more = win.getByTestId('tool-more');
       const moreMenu = win.getByTestId('tool-more-menu');
       for (const [id, name] of TOOLS) {
         const button = win.getByTestId(id === 'picture-in-picture' ? 'open-pip' : `tool-rail-${id}`);
-        // Below 1280 px the top bar folds QR code, MIDI and OSC into its More menu, each its own menuitem there
-        // (ArrangementLiveTools.tsx useCompactTools, 0f80bde1a; BUILD-SPEC.md §2: "At 1024 px, QR, MIDI and OSC fold
-        // into More"; the lead's ruling of 16 Dec that the fold at 1024 is by design). Such a tool is read in the open
-        // menu, its colours supplied on itself (the open menu is drawn outside the toolbar), with every check as a chip's.
+        // The top bar folds its last tools into its More menu as it measures no room for them, each its own menuitem
+        // there (top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of 0f80bde1a's 1280 px). Such a tool is
+        // read in the open menu, its colours supplied on itself (the open menu is drawn outside the toolbar), with every
+        // check as a chip's.
         const folded = id !== 'picture-in-picture' && (await button.getAttribute('role')) === 'menuitem';
-        expect(folded, `${name} in More`).toBe(size.width < 1280 && FOLDS.has(id));
+        expect(folded, `${name} in More`).toBe(inMore.includes(id));
         if (folded) {
           await more.click();
           await expect(moreMenu).toBeVisible();

@@ -23,9 +23,11 @@ import { join } from 'node:path';
 
 /**
  * LT_TAKEOVER_TRACE=<folder>, for diagnosis only: a Chromium trace (the GPU process, the compositor and the screen's
- * page) of each hall Take with a Max one in it, saved in that folder. No check reads it.
+ * page) of each hall Take with a Max one in it, saved in that folder. LT_TAKEOVER_TRACE_MATCH=<text> traces instead
+ * the Takes whose step names it (as the problems list names them; empty, every Take). No check reads it.
  */
 const TRACE_TO = process.env['LT_TAKEOVER_TRACE'] ?? '';
+const TRACE_MATCH = process.env['LT_TAKEOVER_TRACE_MATCH'] ?? '(Max)';
 const TRACE_CATEGORIES = [
   'toplevel',
   'gpu',
@@ -398,7 +400,7 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       );
       await seeks(true);
       await longFrames();
-      const tracing = TRACE_TO !== '' && what.includes('(Max)');
+      const tracing = TRACE_TO !== '' && what.includes(TRACE_MATCH);
       if (tracing)
         await app.evaluate(
           ({ contentTracing }, categories) =>

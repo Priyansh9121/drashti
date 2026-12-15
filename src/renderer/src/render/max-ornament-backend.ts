@@ -5,6 +5,7 @@ import {
   type OrnamentFrame,
 } from '../../../shared/max-ornament';
 import type { OutputEffectBackend } from './output-effect-session';
+import { compileOrnamentPrograms } from './max-ornament-programs';
 import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
 
@@ -44,9 +45,11 @@ export function createMaxOrnamentBackend(
   let disposed = false;
   let shaderFailed = false;
   const shaderReady = () => !shaderFailed;
+  let releasePrograms = (): void => undefined;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    releasePrograms();
     if (previous) current.scene.remove(previous.root);
     previous?.dispose();
     current.dispose();
@@ -73,6 +76,10 @@ export function createMaxOrnamentBackend(
     renderer.debug.onShaderError = () => {
       shaderFailed = true;
     };
+    // The kernel's whole program family, once a page, against this scene (its lights: the same program keys), so no
+    // Max item's first entrance waits for a shader the page's first Max scene (the warm-up's) does not use
+    // (max-ornament-programs.ts). Nothing of it is drawn; it is released with this backend.
+    releasePrograms = compileOrnamentPrograms(renderer, current);
   } catch (error) {
     dispose();
     throw error;

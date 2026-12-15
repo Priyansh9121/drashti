@@ -84,8 +84,8 @@ describe('the conformance check and the outgoing look inks', () => {
       ...base,
       frame: (phase) => ({ nodes: phase === 'takeover' ? [{ id: 'shared', opacity: 1, fromInk: 0.2 }] : [] }),
     });
-    expect(problems).toContain("takeover@400 ends with shared in the outgoing look's ink");
-    expect(problems).toContain("takeover from@400 ends with shared in the outgoing look's ink");
+    expect(problems).toContain('takeover@400 ends with shared in the outgoing look’s ink');
+    expect(problems).toContain('takeover from@400 ends with shared in the outgoing look’s ink');
     // A share given earlier holds: a part still on screen must be given 0 at the end.
     expect(
       ltMotionProblems29({
@@ -97,7 +97,7 @@ describe('the conformance check and the outgoing look inks', () => {
               : [],
         }),
       }),
-    ).toContain("takeover@400 ends with own in the outgoing look's ink");
+    ).toContain('takeover@400 ends with own in the outgoing look’s ink');
     // Gone by then, or not on screen after it: no problem.
     expect(
       ltMotionProblems29({

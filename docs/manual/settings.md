@@ -27,7 +27,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 - **S Broadcast bridge**: a compact LIVE above a workbench of slides and tools, with Sound along the foot.
 - **T Paired bays**: slides and reading beside a tool rail, and LIVE and the tools in paired bays.
 
-The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail down the side in B, F, I, M, N, O, P, R and T; and in a grid above LIVE in C and J. In the top bar, a window narrower than 1440 px puts **QR code**, **MIDI controller** and **OSC control** under **More**. The open tool's button has a gold bar. Each arrangement remembers the colours you last chose in it. Arrangements are for Pro Mode: Simple Mode keeps its own plain window, in the chosen colours.
+The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail down the side in B, F, I, M, N, O, P, R and T; and in a grid above LIVE in C and J. In the top bar, as the window narrows, three things give way, in this order: the words of **Stream**, **Phones**, **Picture in Picture**, **Audience**, **Stage** and **Simple Mode** (their icons stay; rest the mouse on one to read its name); then a long line of what is live, which ends in "…" (rest the mouse on it to read it whole); and only then the last tools, which fold under **More**, from **OSC control** back, as many as need to. With nothing live that is **Video inputs**, **QR code**, **MIDI controller** and **OSC control** in a window 1024 px wide, and **MIDI controller** and **OSC control** at 1280 px. What is live (**Nothing live**, **LIVE** or **Off**, **ON AIR**) always shows whole, and going live never folds a tool. The open tool's button has a gold bar. Each arrangement remembers the colours you last chose in it. Arrangements are for Pro Mode: Simple Mode keeps its own plain window, in the chosen colours.
 
 **When you would use it.** To suit the desk: a large LIVE for a video night, room to read for a katha, the tools at hand for a busy show.
 
@@ -49,7 +49,7 @@ The appearances before alpha.29 (the colour combos, **Festivals**, **Jewels**, *
 
 **How:**
 
-1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once.
+1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once. They are listed as the Appearance window lists them: **Follow the Computer**, the ten under **Default**, each family once, then **Your own**.
 2. Or choose **Appearance…** and look under **Colours**: each is a small picture of this window, in its family. Type a word of its name or its family in **Find an appearance** to see only those.
 3. Press **Favourite** to keep the one chosen at the top, under **Favourites**. Press it again to take it off.
 4. It stays chosen in this arrangement when Drashti starts again.

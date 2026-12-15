@@ -47,11 +47,23 @@ export interface LiveMonitorProps {
   platform: string;
   run: (action: OperatorAction) => void;
   presentation?: LivePresentation;
+  /**
+   * Drawn first under the show controls, above LIVE's own rows (a timer for the audience, the picture-in-picture strip,
+   * Repeat Slides going round): what comes and goes there never moves it. The video input's button (alpha.28 kept it
+   * still as LIVE's rows came; alpha.29 drew it after them and it moved 92 px, video-cue-still :1547).
+   */
+  accessory?: ReactNode;
   details?: ReactNode;
 }
 
 /** Connected operator-only convenience host; never used by audience or stage outputs. */
-export function LiveMonitor({ platform, run, presentation = 'column', details }: LiveMonitorProps) {
+export function LiveMonitor({
+  platform,
+  run,
+  presentation = 'column',
+  accessory,
+  details,
+}: LiveMonitorProps) {
   const next = useShowState()?.next ?? null;
   const caption = useNextCaption(next);
   return (
@@ -80,6 +92,7 @@ export function LiveMonitor({ platform, run, presentation = 'column', details }:
       }
       details={
         <>
+          {accessory}
           <LiveLines part="details" />
           {details}
         </>

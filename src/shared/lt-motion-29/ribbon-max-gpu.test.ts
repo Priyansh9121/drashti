@@ -21,6 +21,7 @@ import {
   type LtGpuSpace29,
 } from './gpu';
 import { bump29, pulseCentre29, rad29 } from './maxb-ribbon-kit';
+import { maxcWithoutFromInk29 } from './maxc-gpu-test-kit';
 import {
   RIBBON_GL_29,
   RIBBON_GL_EXIT_PULSE,
@@ -102,7 +103,10 @@ function twinDigest(motion: LtMotion29, box: LtBox29): string {
   return `${digest(parts.join('\n'))}:${String(parts.length)}`;
 }
 
-/** Measured at 5356992e5 (before any change of this branch), with this same test code. */
+/**
+ * Measured at 5356992e5 (before any change of this branch), with this same test code. sc-ltv2's D4 takeover fromInk
+ * (a lead-approved change) is the twin's one change since: without it, the twin is still exactly this.
+ */
 const TWIN_AT_BASE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'ribbon-gl': { sample: '1a354edd47aec0:3318', narrow: '1df114897f89e5:3318', hidpi: '05b5c7bd6006a4:3318' },
   'ribbon-wave': {
@@ -111,11 +115,24 @@ const TWIN_AT_BASE: Readonly<Record<string, Readonly<Record<string, string>>>> =
     hidpi: '17e47d19c1d179:3318',
   },
 };
+/** The twin with sc-ltv2's D4 takeover fromInk on the shared parts, measured at 8ac265b463. */
+const TWIN_WITH_FROM_INK: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'ribbon-gl': { sample: '1e44a8c0b0d7a8:3318', narrow: '112a7ba21af731:3318', hidpi: '1df3e765aca3c3:3318' },
+  'ribbon-wave': {
+    sample: '12225b61e76283:3318',
+    narrow: '138ec921c413e2:3318',
+    hidpi: '08b8c493a86917:3318',
+  },
+};
 
 describe('the Pro flat twin and the words are unchanged (pinned at the base, every frame)', () => {
   it.each(ITEMS.map((motion) => [motion.id, motion] as const))('%s', (id, motion) => {
     const now = Object.fromEntries(BAND_LIST.map(([band, box]) => [band, twinDigest(motion, box)]));
-    expect(now).toEqual(TWIN_AT_BASE[id]);
+    expect(now).toEqual(TWIN_WITH_FROM_INK[id]);
+    const bare = Object.fromEntries(
+      BAND_LIST.map(([band, box]) => [band, twinDigest(maxcWithoutFromInk29(motion), box)]),
+    );
+    expect(bare).toEqual(TWIN_AT_BASE[id]);
     // The loop wraps where the item says (a sanity check of the sampler, not of the twin).
     expect(ltLoopMs29(motion.loopMs, motion.loopMs)).toBe(0);
   });

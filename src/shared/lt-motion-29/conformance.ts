@@ -171,7 +171,7 @@ export function ltMotionProblems29(
             // Its share of the outgoing look then: given, or held from an earlier frame, or its rest ink's.
             const share = node.fromInk ?? (mixed.has(node.id) ? Number.NaN : fromInked.has(node.id) ? 1 : 0);
             if (share !== 0 && (node.opacity ?? 1) > 0 && stays(node.id))
-              out.push(`${where} ends with ${node.id} in the outgoing look's ink`);
+              out.push(`${where} ends with ${node.id} in the outgoing look’s ink`);
           }
         }
       }

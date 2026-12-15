@@ -498,8 +498,8 @@ test('in forced colours (a contrast theme), Help pressed and not pressed look di
  * 1024 px, QR, MIDI and OSC fold into More"). The open tool's panel lies in the grid's own `tool` slot under LIVE
  * (`tool-drawer-scroll` in it; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots"),
  * not in LIVE's complementary as in alpha.28's live column, which Simple Mode keeps (CHANGES-29.md Layout §9).
- * live-tools.ts's expectProToolInventory still reads alpha.28's vertical rail beside LIVE, so these local equals read
- * the top bar.
+ * live-tools.ts's expectProToolInventory reads the same toolbar where the arrangement places it (5b1240a0c4) and the top
+ * bar's measured fold (top-bar-fold.ts); these local equals read the top bar as well.
  */
 
 /** The place a node lies in the arranged grid. */

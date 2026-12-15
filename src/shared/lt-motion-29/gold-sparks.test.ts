@@ -194,32 +194,146 @@ describe('gold-sparks (Trace emitter)', () => {
     expect(motion.frame('out', 0, reduced).nodes?.every((n) => n.opacity === 0)).toBe(true);
   });
 
-  it('gpu: the underline as one swept rail with verbatim phase keyframes', () => {
+  it('gpu (D5-B): the underline drawn on by sweep, the emitter and its depth trail as point fields', () => {
+    const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
+    const r4 = (n: number) => {
+      const r = Math.round(n * 1e4) / 1e4;
+      return Object.is(r, -0) ? 0 : r;
+    };
     expect(motion.gpu).toBe(GOLD_SPARKS_GPU_29);
-    expect(GOLD_SPARKS_GPU_29).toHaveLength(1);
+    expect(GOLD_SPARKS_GPU_29).toHaveLength(3);
     const v = GOLD_SPARKS_GPU_29[0];
+    expect(v?.id).toBe('volume-p2');
     expect(v?.sourceNode).toBe('p2');
     expect(v?.geometry).toBe('swept-profile');
     expect(v?.material.colourRole).toBe('accent');
+    // On the twin's line (0.855 of the band), end to end: the sample band is 11 units across, 2.08 units high.
+    expect(v?.position).toEqual([0, r4((0.5 - 0.855) * 2.08), 0]);
+    expect(v?.path).toEqual([
+      [-5.5, 0, 0],
+      [5.5, 0, 0],
+    ]);
+    expect(v?.depth).toBe(r4(0.01 * 2.08));
     expect(v?.assembly).toEqual([
-      { p: 0, z: 0, scaleX: 0, opacity: 1 },
-      { p: r3(460 / 700), z: 0, scaleX: 1, opacity: 1 },
-      { p: 1, z: 0, scaleX: 1, opacity: 1 },
+      { p: 0, z: 0, opacity: 1, sweep: 0 },
+      { p: r6(460 / 700), z: 0, opacity: 1, sweep: 1 },
+      { p: 1, z: 0, opacity: 1, sweep: 1 },
     ]);
     expect(v?.exit).toEqual([
       { p: 0, z: 0, opacity: 1 },
-      { p: r3(160 / 420), z: 0, opacity: 1 },
+      { p: r6(160 / 420), z: 0, opacity: 1 },
       { p: 1, z: 0, opacity: 0 },
     ]);
     expect(v?.takeover.keyframes).toEqual([
-      { p: 0, z: 0, scaleX: 0, opacity: 1 },
-      { p: r3(40 / 600), z: 0, scaleX: 0, opacity: 1 },
-      { p: r3(440 / 600), z: 0, scaleX: 1, opacity: 1 },
-      { p: 1, z: 0, scaleX: 1, opacity: 1 },
+      { p: 0, z: 0, opacity: 1, sweep: 0, morph: 0 },
+      { p: r6(40 / 600), z: 0, opacity: 1, sweep: 0 },
+      { p: r6(360 / 600), z: 0, opacity: 1, morph: 1 },
+      { p: r6(440 / 600), z: 0, opacity: 1, sweep: 1 },
+      { p: 1, z: 0, opacity: 1, sweep: 1, morph: 1 },
     ]);
     expect(v?.liveLoop.periodMs).toBe(12000);
     expect(v?.liveLoop.wordsAffected).toBe(false);
+    expect(v?.liveLoop.activePartOnly).toBe(false);
+    expect(v?.liveLoop.keyframes).toEqual([
+      { p: 0, z: 0, opacity: 1, sweep: 1 },
+      { p: 1, z: 0, opacity: 1, sweep: 1 },
+    ]);
     for (const list of [v?.assembly, v?.exit, v?.takeover.keyframes, v?.liveLoop.keyframes])
       expect(list?.length).toBeGreaterThan(1);
+
+    // The point fields: the trail (an undrawn head leading six lagged points), then the emitter on top.
+    const [, trail, emitter] = GOLD_SPARKS_GPU_29;
+    expect([trail?.id, trail?.sourceNode, trail?.geometry]).toEqual(['volume-p1', 'p1', 'point-field']);
+    expect([emitter?.id, emitter?.sourceNode, emitter?.geometry]).toEqual(['volume-p0', 'p0', 'point-field']);
+    const lineY = r4((0.5 - 0.84) * 2.08);
+    const bead = r4(0.04 * 2.08);
+    for (const field of [trail, emitter]) {
+      expect(field?.position).toEqual([0, lineY, 0]);
+      expect(field?.depth).toBe(bead);
+      expect(field?.profile).toBe('rounded-rail');
+      expect(field?.material.colourRole).toBe('accent');
+      expect(field?.points?.points).toHaveLength(1);
+      expect(field?.points?.emitter).toBeUndefined();
+      expect(field?.exit).toEqual([
+        { p: 0, z: 0, opacity: 1, points: 0 },
+        { p: r6(320 / 420), z: 0, opacity: 1, points: 1 },
+        { p: 1, z: 0, opacity: 0, points: 1 },
+      ]);
+      expect(field?.takeover.keyframes).toEqual([
+        { p: 0, z: 0, opacity: 1, points: 0, morph: 0 },
+        { p: r6(40 / 600), z: 0, opacity: 1, points: 0 },
+        { p: r6(360 / 600), z: 0, opacity: 1, morph: 1 },
+        { p: r6(440 / 600), z: 0, opacity: 1, points: 1 },
+        { p: 1, z: 0, opacity: 1, points: 1, morph: 1 },
+      ]);
+      expect(field?.liveLoop).toEqual({
+        periodMs: 12000,
+        activeFraction: 1,
+        activePartOnly: true,
+        wordsAffected: false,
+        keyframes: [
+          { p: 0, z: 0, opacity: 0.08, points: 0 },
+          { p: 0.5, z: 0, opacity: 0.18, points: 1 },
+          { p: 1, z: 0, opacity: 0.08, points: 0 },
+        ],
+      });
+    }
+    expect(trail?.assembly).toEqual([
+      { p: 0, z: 0, opacity: 1, points: 0 },
+      { p: r6(500 / 700), z: 0, opacity: 1, points: 1 },
+      { p: 1, z: 0, opacity: 1, points: 1 },
+    ]);
+    expect(emitter?.assembly).toEqual([
+      { p: 0, z: 0, opacity: 1, points: 0 },
+      { p: r6(460 / 700), z: 0, opacity: 1, points: 1 },
+      { p: 1, z: 0, opacity: 1, points: 1 },
+    ]);
+    expect(trail?.segmentsMax).toBe(GOLD_SPARKS_TRAIL_COUNT_29);
+    expect(emitter?.segmentsMax).toBe(1);
+    expect(trail?.points?.drawPoints).toBe(false);
+    expect(emitter?.points?.drawPoints).toBe(true);
+    // Tracks: across the line start to end; in, the trail head's opacity is its progress; out, 65 states along the
+    // edge drain with the particle fade falling from 1 to its share at the drain's landing.
+    const head = trail?.points?.points[0];
+    const dot = emitter?.points?.points[0];
+    expect(head?.rest).toEqual([5.5, 0, 0, 1, 1]);
+    expect(dot?.rest).toEqual([5.5, 0, 0, 1, GOLD_SPARKS_EMITTER_OPACITY_29]);
+    expect(head?.assembly).toEqual([
+      [-5.5, 0, 0, 1, 0],
+      [5.5, 0, 0, 1, 1],
+    ]);
+    for (const point of [head, dot]) {
+      expect(point?.takeover).toEqual([
+        [-5.5, 0, 0, 1, 1],
+        [5.5, 0, 0, 1, 1],
+      ]);
+      expect(point?.liveLoop).toEqual([
+        [-5.5, 0, 0, 1, 1],
+        [5.5, 0, 0, 1, 1],
+      ]);
+      const exit = point?.exit ?? [];
+      expect(exit).toHaveLength(65);
+      exit.forEach((state, j) => {
+        expect(state.slice(0, 4)).toEqual([r4((0.5 - j / 64) * 11), 0, 0, 1]);
+        if (j > 0) expect(state[4]).toBeLessThan(exit[j - 1]?.[4] ?? 0);
+      });
+      expect(exit[0]?.[4]).toBe(1);
+      expect(exit[64]?.[4]).toBe(r4(ltSample29(k([0, 1], [420, 0]), 320)));
+    }
+    expect(dot?.assembly).toEqual([
+      [-5.5, 0, 0, 1, 1],
+      [5.5, 0, 0, 1, 1],
+    ]);
+    expect(trail?.points?.trail).toEqual({
+      lagMs: GOLD_SPARKS_TRAIL_LAG_MS_29,
+      points: [
+        { offset: [0, 0.0296, -0.04], size: 0.6833, opacity: 0.8917 },
+        { offset: [0, 0.07, -0.08], size: 0.6167, opacity: 0.7833 },
+        { offset: [0, 0.0609, -0.12], size: 0.55, opacity: 0.675 },
+        { offset: [0, 0.1043, -0.16], size: 0.4833, opacity: 0.5667 },
+        { offset: [0, 0.0682, -0.2], size: 0.4167, opacity: 0.4583 },
+        { offset: [0, 0.1041, -0.24], size: 0.35, opacity: GOLD_SPARKS_TRAIL_FAR_OPACITY_29 },
+      ],
+    });
   });
 });

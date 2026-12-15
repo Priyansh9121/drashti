@@ -70,6 +70,49 @@ describe('the Takes kept while a handover could still run (a rapid Take, a hide 
     expect((spread.lowerThirdTakeovers ?? []).map((t) => t.at)).toEqual([8500, 7000, 5500]);
   });
 
+  it('is flat: no Take listed carries a list or a predecessor of its own (no recursion, as for lowerThirdTakeover)', () => {
+    const shown = Array.from({ length: 12 }, (_, i) => layer(`take-${String(i)}`, 1000 + i * 100));
+    const states = shown.reduce<EngineState[]>(
+      (all, next) => [...all, take(all.at(-1) ?? initialEngineState(), next)],
+      [],
+    );
+    const last = states.at(-1) ?? initialEngineState();
+    const hidden = reduce(deepFreeze(last), { type: 'lowerThird/hide', at: 2200 });
+    const edited = take(last, { ...layer('take-11', 9000), lines: ['Changed words'] });
+    for (const state of [...states, hidden, edited])
+      for (const t of state.lowerThirdTakeovers ?? []) {
+        // Exactly the one Take: what went, when, into which; and what went is a layer, nothing of the engine's.
+        expect(Object.keys(t).sort()).toEqual(['at', 'from', 'toId']);
+        expect(t.from).not.toHaveProperty('lowerThirdTakeovers');
+        expect(t.from).not.toHaveProperty('lowerThirdTakeover');
+        const json = JSON.stringify(t);
+        expect(json).not.toContain('lowerThirdTakeover');
+        // No Take nested in it anywhere: its own toId is the only one.
+        expect(json.split('"toId"')).toHaveLength(2);
+      }
+    expect(last.lowerThirdTakeovers).toHaveLength(LOWER_THIRD_TAKEOVER_CHAIN_MAX);
+    expect(hidden.lowerThirdTakeovers).toHaveLength(LOWER_THIRD_TAKEOVER_CHAIN_MAX);
+  });
+
+  it('after the wall clock steps back, may let a Take in the middle go (the screens read the list from where it joins)', () => {
+    // Shown at 5000, then 100 (the clock stepped back), 6000 and 6100: the one at 100 began over 4 s before the
+    // newest, so it goes, from the middle. render/lower-third-takeover-chain-29.test.ts reads exactly this list.
+    const [one, two, three, four, five] = [
+      layer('one', 1000),
+      layer('two', 5000),
+      layer('three', 100),
+      layer('four', 6000),
+      layer('five', 6100),
+    ];
+    const next = takes(one, two, three, four, five);
+    expect(next.lowerThirdTakeover).toEqual({ from: four, at: 6100, toId: 'five' });
+    expect(next.lowerThirdTakeovers).toEqual([
+      { from: four, at: 6100, toId: 'five' },
+      { from: three, at: 6000, toId: 'four' },
+      { from: one, at: 5000, toId: 'two' },
+    ]);
+  });
+
   it('keeps the Takes into one changed while up (the same one again)', () => {
     const rapid = takes(layer('first', 1000), layer('second', 1100), layer('third', 1200));
     const edited = take(rapid, { ...layer('third', 9000), lines: ['Changed words'] });

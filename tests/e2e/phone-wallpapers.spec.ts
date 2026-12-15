@@ -17,13 +17,34 @@ import { makeTestImage } from './test-media';
  * phone did moved to the operator window (its Playlists panel, as wallpapers.spec.ts walks it): one click chooses one
  * (what the screens show whenever nothing is up), a click on the chosen one chooses none, its right-click menu
  * renames it and deletes it with Undo. Placeholder pictures only (generated).
+ * Since alpha.29 the window's Wallpapers panel, alpha.28's, is in the picker the Wallpaper row's ▾ opens, the row at the
+ * left column's foot directly above the bar of clears (781956238 "Build list columns and the approved wallpaper picker",
+ * 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b; the lead's Wallpaper picker ruling): a click
+ * on a tile chooses it (or none, on the chosen one) and shuts the picker; it stays open under a tile's menu and dialogs;
+ * open, it lies over the left column's foot, so the Undo line's Undo is pressed with it shut (as wallpapers.spec.ts).
  */
 
 const view = (win: Page) => win.evaluate(() => (globalThis as PageGlobals).drashti.wallpapers.view());
 
-/** A wallpaper's tile in the operator window's Playlists panel. */
+/** The picker the Wallpaper row's ▾ opens (alpha.29), holding alpha.28's Wallpapers panel. */
+const picker = (win: Page) => win.getByTestId('wallpaper-picker');
+
+/** A wallpaper's tile in the operator window's Wallpapers panel, in the open picker. */
 const tile = (win: Page, name: string) =>
-  win.getByTestId('wallpapers').getByTestId('wallpaper-tile').filter({ hasText: name });
+  picker(win).getByTestId('wallpapers').getByTestId('wallpaper-tile').filter({ hasText: name });
+
+/** The picker opened by the ▾ of the Wallpaper row, at the left column's foot (it was shut). */
+async function openPicker(win: Page): Promise<void> {
+  await expect(picker(win)).toHaveCount(0);
+  await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+  await expect(picker(win)).toBeVisible();
+}
+
+/** The picker shut by its Close (×). */
+async function shutPicker(win: Page): Promise<void> {
+  await picker(win).getByTestId('wallpaper-picker-close').click();
+  await expect(picker(win)).toHaveCount(0);
+}
 
 test('the wallpapers from a phone are refused in words, listed, chosen, renamed, deleted or brought back; the window chooses one with a click, none with a click on the chosen one, and renames or deletes it with Undo (Safari’s engine)', async () => {
   test.setTimeout(240_000);
@@ -62,9 +83,11 @@ test('the wallpapers from a phone are refused in words, listed, chosen, renamed,
     const fromPhone = { win, page: p };
     const desk = () => view(win);
 
-    // Listed: in the window's Playlists panel; refused to the phone (it was under the phone's playlist).
+    // Listed: in the window's Wallpapers panel (in the Wallpaper row's picker since alpha.29); refused to the phone (it
+    // was under the phone's playlist).
     await expectPhoneRefuses(fromPhone, 'GET', '/api/v1/wallpapers', undefined, 'media', desk);
-    await expect(win.getByTestId('wallpapers').getByTestId('wallpaper-tile')).toHaveCount(2);
+    await openPicker(win);
+    await expect(picker(win).getByTestId('wallpapers').getByTestId('wallpaper-tile')).toHaveCount(2);
     await expect(tile(win, 'Placeholder dusk')).toHaveAttribute('aria-pressed', 'false');
     const duskId = (await view(win)).wallpapers.find((w) => w.name === 'Placeholder dusk')?.id ?? '';
     expect(duskId).not.toBe('');
@@ -82,6 +105,9 @@ test('the wallpapers from a phone are refused in words, listed, chosen, renamed,
     await expect.poll(async () => (await view(win)).chosenId).not.toBeNull();
     const now = await view(win);
     expect(now.wallpapers.find((w) => w.id === now.chosenId)?.name).toBe('Placeholder dusk');
+    // The choice shuts the picker (alpha.29); opened again, the dusk's tile is the chosen one.
+    await expect(picker(win)).toHaveCount(0);
+    await openPicker(win);
     await expect(tile(win, 'Placeholder dusk')).toHaveAttribute('aria-pressed', 'true');
     // Another chosen (through the window's bridge): the dusk's tile follows.
     await win.evaluate(async () => {
@@ -100,11 +126,14 @@ test('the wallpapers from a phone are refused in words, listed, chosen, renamed,
       'media',
       desk,
     );
-    await win
+    await picker(win)
       .getByTestId('wallpapers')
       .locator('[data-testid="wallpaper-tile"][aria-pressed="true"]')
       .click();
     await expect.poll(async () => (await view(win)).chosenId).toBeNull();
+    // Choosing none shuts the picker too (alpha.29); the rest is done in it, opened again.
+    await expect(picker(win)).toHaveCount(0);
+    await openPicker(win);
     // Nothing serious for a screen reader, where the wallpapers now are.
     await expectNoSeriousA11yIssues(
       win,
@@ -152,7 +181,10 @@ test('the wallpapers from a phone are refused in words, listed, chosen, renamed,
       'media',
       desk,
     );
+    // The Undo line is the left column's foot, under the open picker (alpha.29): the picker shut first, opened after.
+    await shutPicker(win);
     await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
+    await openPicker(win);
     await expect(tile(win, 'Placeholder evening sky')).toBeVisible();
     await expect.poll(async () => (await view(win)).wallpapers.length).toBe(2);
   } finally {

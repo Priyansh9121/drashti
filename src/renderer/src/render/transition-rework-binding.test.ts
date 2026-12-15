@@ -153,3 +153,88 @@ describe('native transition binding and visibility lifecycle (no private animati
     binding.dispose();
   });
 });
+describe('a rework shown again after the binding gave its own surface back', () => {
+  /**
+   * One surface per canvas, as the real one: its dispose gives the canvas's GPU context back for good (the rework
+   * backend forces it lost), so a surface made again on that canvas fails, as three.js does on a lost context.
+   */
+  function releasingFactory() {
+    const spent = new Set<HTMLCanvasElement>();
+    const surfaces: ReworkSurface[] = [];
+    const factory = vi.fn((options: { canvas: HTMLCanvasElement }) => {
+      if (spent.has(options.canvas)) throw new Error('This canvas lost its context');
+      const surface: ReworkSurface = {
+        paint: vi.fn(() => true),
+        dispose: vi.fn(() => {
+          spent.add(options.canvas);
+        }),
+      };
+      surfaces.push(surface);
+      return surface;
+    });
+    return { factory, surfaces };
+  }
+  it('asks once for a fresh canvas instead of failing, and draws again once bound to it', () => {
+    const onCanvasSpent = vi.fn();
+    const x = fixture({ onCanvasSpent });
+    const made = releasingFactory();
+    const binding = bindTransitionRework(x.options, made.factory);
+    expect(binding).not.toBeNull();
+    if (!binding) return;
+    expect(paintBoundTransitionRework(x.host, frame, 0.3, size)).toBe('painted');
+    x.doc.hidden = true;
+    x.listeners.get('visibilitychange')?.();
+    expect(made.surfaces[0]?.dispose).toHaveBeenCalledTimes(1);
+    expect(binding.paint(frame, 0.35, size)).toBe('inactive');
+    x.doc.hidden = false;
+    x.listeners.get('visibilitychange')?.();
+    // Never remade on the spent canvas, never marked failed: one request for a fresh canvas, the Fade not asked.
+    expect(made.factory).toHaveBeenCalledTimes(1);
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    expect(onCanvasSpent).toHaveBeenCalledTimes(1);
+    expect(binding.paint(frame, 0.4, size)).toBe('inactive');
+    x.doc.hidden = true;
+    x.listeners.get('visibilitychange')?.();
+    x.doc.hidden = false;
+    x.listeners.get('visibilitychange')?.();
+    expect(onCanvasSpent).toHaveBeenCalledTimes(1);
+    expect(made.factory).toHaveBeenCalledTimes(1);
+    // The caller mounts a fresh canvas and binds again on the same host: it draws there, at the caller's progress.
+    binding.dispose();
+    const fresh = {} as HTMLCanvasElement;
+    const again = bindTransitionRework({ ...x.options, canvas: fresh }, made.factory);
+    expect(again).not.toBeNull();
+    expect(made.factory).toHaveBeenCalledTimes(2);
+    expect(made.factory).toHaveBeenLastCalledWith(expect.objectContaining({ canvas: fresh }));
+    expect(paintBoundTransitionRework(x.host, frame, 0.45, size)).toBe('painted');
+    expect(made.surfaces[1]?.paint).toHaveBeenCalledWith(frame, 0.45, size, expect.any(Array));
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    again?.dispose();
+  });
+  it('still takes the Fade on a real loss or a failed creation, and never asks for a fresh canvas then', () => {
+    const onCanvasSpent = vi.fn();
+    const x = fixture({ onCanvasSpent });
+    const binding = bindTransitionRework(x.options, x.factory);
+    expect(binding).not.toBeNull();
+    if (!binding) return;
+    vi.mocked(x.surface.paint).mockReturnValue(false);
+    expect(binding.paint(frame, 0.3, size)).toBe('fallback');
+    x.doc.hidden = true;
+    x.listeners.get('visibilitychange')?.();
+    x.doc.hidden = false;
+    x.listeners.get('visibilitychange')?.();
+    expect(binding.paint(frame, 0.4, size)).toBe('fallback');
+    expect(x.options.onFailure).toHaveBeenCalledTimes(1);
+    expect(x.factory).toHaveBeenCalledTimes(1);
+    binding.dispose();
+    const y = fixture({ onCanvasSpent });
+    y.factory.mockImplementation(() => {
+      throw new Error('No GPU context');
+    });
+    const failed = bindTransitionRework(y.options, y.factory);
+    expect(paintBoundTransitionRework(y.host, frame, 0.3, size)).toBe('fallback');
+    expect(y.options.onFailure).toHaveBeenCalledTimes(1);
+    expect(onCanvasSpent).not.toHaveBeenCalled();
+    failed?.dispose();
+  });
+});

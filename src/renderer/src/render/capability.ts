@@ -1,9 +1,12 @@
 import {
+  isGpuKind,
   isPerformanceMode,
+  MAX_EFFECT_POWER_PREFERENCE,
   maxDrawsOn,
   readCapability,
   type CapabilityProfile,
   type CapabilityReading,
+  type GpuKind,
   type PerformanceMode,
   type WebGlReading,
 } from '../../../shared/capability-profile';
@@ -16,9 +19,12 @@ import { drawsWithoutChip } from './chipless';
  * Main's word comes on <html> (data-perf-mode, put there by the preload from the window's arguments). Where Main said
  * nothing (a page Main did not make, a unit test) or pinned a profile, nothing is read from the computer and no WebGL
  * context is made: the page draws as that profile, 'capable' when unsaid, exactly as before. Only 'auto' reads: the
- * graphics chip Chromium said it has, WebGL's renderer (one one-pixel context, once a page, released at once), and the
- * cores and memory the page is told. The profile it draws as is on <html> too (data-perf, with data-perf-why), for the
- * tests, and for any rule that should draw lighter (none yet: the operator window has no blur or backdrop material).
+ * graphics chip Chromium said it has, WebGL's renderer (one one-pixel context, once a page, released at once, asked
+ * with the Max effects' own power preference, so it is made on the GPU they draw on: on a Mac with an Intel and an AMD
+ * GPU, the one Chromium draws them with, whichever drives the screens), Main's word on that GPU from Chromium's GPU
+ * info (data-perf-gpu, where Main had it: it counts only where WebGL does not name its GPU), and the cores and memory
+ * the page is told. The profile it draws as is on <html> too (data-perf, with data-perf-why), for the tests, and for
+ * any rule that should draw lighter (none yet: the operator window has no blur or backdrop material).
  */
 
 let probed: WebGlReading | null | undefined;
@@ -30,10 +36,11 @@ interface ProbeCanvas {
 }
 
 function readContext(canvas: ProbeCanvas, strict: boolean): WebGlReading | null {
-  const gl = canvas.getContext(
-    'webgl',
-    strict ? { failIfMajorPerformanceCaveat: true, antialias: false, depth: false } : undefined,
-  ) as WebGLRenderingContext | null;
+  // The Max effects' own power preference: Chromium makes the context on the GPU it makes theirs on.
+  const gl = canvas.getContext('webgl', {
+    powerPreference: MAX_EFFECT_POWER_PREFERENCE,
+    ...(strict ? { failIfMajorPerformanceCaveat: true, antialias: false, depth: false } : {}),
+  }) as WebGLRenderingContext | null;
   if (!gl) return null;
   try {
     const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -90,15 +97,23 @@ function chipNow(): 'yes' | 'no' | 'unknown' {
   return said === 'yes' || said === 'no' ? said : 'unknown';
 }
 
+/** Main's word on the GPU Chromium draws with (its GPU info), where it had one when this page was made. */
+function gpuSaid(): GpuKind | undefined {
+  const said = rootData()?.['perfGpu'];
+  return isGpuKind(said) ? said : undefined;
+}
+
 /** This computer as an 'auto' page reads it now. */
 export function readThisComputer(): CapabilityReading {
   const facts = (typeof navigator === 'undefined' ? {} : navigator) as {
     hardwareConcurrency?: number;
     deviceMemory?: number;
   };
+  const said = gpuSaid();
   return readCapability({
     chip: chipNow(),
     webgl: webglReading(),
+    ...(said === undefined ? {} : { gpuSaid: said }),
     ...(typeof facts.hardwareConcurrency === 'number' ? { cores: facts.hardwareConcurrency } : {}),
     ...(typeof facts.deviceMemory === 'number' ? { memoryGb: facts.deviceMemory } : {}),
   });
