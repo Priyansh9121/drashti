@@ -541,6 +541,14 @@ export interface LowerThirdTakeover {
 }
 
 /**
+ * Longer than any lower third's handover could run (the longest, an item's own in Bold, is 600 ms; tested): the Takes
+ * before the current one are kept only while begun within this (EngineState.lowerThirdTakeovers).
+ */
+export const LOWER_THIRD_TAKEOVER_CHAIN_MS = 4000;
+/** At most this many Takes are kept, the current one with those before it. */
+export const LOWER_THIRD_TAKEOVER_CHAIN_MAX = 8;
+
+/**
  * What the picture-in-picture box holds (Session 50): a video input, a video or picture from Media, or the slides
  * (the slide as designed, made small, while the main picture shows the background).
  */
@@ -812,6 +820,15 @@ export interface EngineState {
   lowerThirdOff: { layer: LowerThirdLayer; at: number } | null;
   /** The immediate predecessor of the current Take, bounded to one saved layer rather than a history tree. */
   lowerThirdTakeover?: LowerThirdTakeover | null;
+  /**
+   * The Takes into the lower third up, or into the one just hidden, most recent first: kept only while one before the
+   * current Take could still be handing over (LOWER_THIRD_TAKEOVER_CHAIN_MS, at most LOWER_THIRD_TAKEOVER_CHAIN_MAX);
+   * the first is lowerThirdTakeover. Each screen reads them with its own takeover length
+   * (render/lower-third-takeover-chain-29.ts): a Take while a handover runs carries that handover on from where its
+   * outgoing one is, and a hide while one runs takes both out together. Kept through a hide (lowerThirdTakeover is
+   * not), so the leaving pair is known; null or left out otherwise. A page still running older code is sent neither.
+   */
+  lowerThirdTakeovers?: LowerThirdTakeover[] | null;
   /**
    * The picture-in-picture box just taken off (Session 50), and when by the engine's clock: its out plays from then,
    * the same on every screen. Null once a box is up again, after Clear all (which takes it off at once) and Put it
