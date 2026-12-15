@@ -106,11 +106,12 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   const gap = SWAP_ROLL_HIGHLIGHT_GAP_PX1080 * box.px;
   const front = SWAP_ROLL_FRONT_PX1080 * box.px;
   const flat = `0,${n2(seam)} ${n2(box.width)},${n2(seam)} ${n2(box.width)},${n2(seam)} 0,${n2(seam)}`;
-  const leaf = (id: NodeId): LtNode29 => ({
+  // The outgoing pair's leaves are the outgoing lower third's: drawn in its look (fromText) in a takeover.
+  const leaf = (id: NodeId, fill: 'text' | 'fromText' = 'text'): LtNode29 => ({
     id,
     part: 'blankFaces',
     kind: 'polygon',
-    fill: 'text',
+    fill,
     rest: { opacity: 0, points: flat },
   });
   const line = (id: NodeId, part: string): LtNode29 => ({
@@ -133,11 +134,12 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
       id: 'from-ground',
       part: 'from.ground',
       kind: 'rect',
-      fill: 'ground',
+      // The outgoing plate, in the outgoing look's ground (M29-OWNER-LOOK D4).
+      fill: 'fromGround',
       rest: { opacity: 0, x: 0, y: 0, width: box.width, height: box.height },
     },
-    leaf('leaf-out-up'),
-    leaf('leaf-out-down'),
+    leaf('leaf-out-up', 'fromText'),
+    leaf('leaf-out-down', 'fromText'),
     leaf('leaf-in-up'),
     leaf('leaf-in-down'),
     line('front-up', 'blankFaces.front'),
