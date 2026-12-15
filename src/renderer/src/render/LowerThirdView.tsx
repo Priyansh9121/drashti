@@ -526,28 +526,33 @@ function paintBandParts(
     nodes: ownFrame?.nodes,
   });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
+  // Only what changed is written (sc-pout, A228): most frames change none of these.
+  const wordOpacity = faces ? String(faces.words) : '';
   for (const word of targets.wordFaces) {
-    word.style.opacity = faces ? String(faces.words) : '';
-    word.style.transform = offset;
+    if (word.style.opacity !== wordOpacity) word.style.opacity = wordOpacity;
+    if (word.style.transform !== offset) word.style.transform = offset;
   }
+  const zIndex = faces ? '0' : '';
   for (const part of [targets.panel, ...targets.lines.map((line) => line.element)]) {
     if (!part) continue;
-    if (faces) part.style.transformOrigin = '0 0';
-    part.style.zIndex = faces ? '0' : '';
+    if (faces && part.style.transformOrigin !== '0 0') part.style.transformOrigin = '0 0';
+    if (part.style.zIndex !== zIndex) part.style.zIndex = zIndex;
   }
   for (const part of [targets.accent, targets.flare]) {
     if (!part || targets.panel?.contains(part)) continue;
     if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
   }
   if (targets.gpuFace) {
-    targets.gpuFace.style.opacity = faces ? String(faces.ornament) : '';
-    targets.gpuFace.style.transform = offset;
+    const opacity = faces ? String(faces.ornament) : '';
+    if (targets.gpuFace.style.opacity !== opacity) targets.gpuFace.style.opacity = opacity;
+    if (targets.gpuFace.style.transform !== offset) targets.gpuFace.style.transform = offset;
   }
-  if (targets.liveOrnament) targets.liveOrnament.style.opacity = String(live.ornament?.opacity ?? 0);
-  if (targets.liveOrnament && faces) {
-    targets.liveOrnament.style.opacity = String((live.ornament?.opacity ?? 0) * faces.ornament);
-    targets.liveOrnament.style.transform = offset;
-  } else if (targets.liveOrnament) targets.liveOrnament.style.transform = '';
+  if (targets.liveOrnament) {
+    const opacity = String((live.ornament?.opacity ?? 0) * (faces ? faces.ornament : 1));
+    const transform = faces ? offset : '';
+    if (targets.liveOrnament.style.opacity !== opacity) targets.liveOrnament.style.opacity = opacity;
+    if (targets.liveOrnament.style.transform !== transform) targets.liveOrnament.style.transform = transform;
+  }
   if (targets.liveRay)
     targets.liveRay.style.transform = `translateX(${String(-100 + 600 * (live.ornament?.progress ?? 0))}%)`;
 }

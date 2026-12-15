@@ -5,13 +5,16 @@ type PoseStyle = Pick<
   'opacity' | 'transform' | 'clipPath' | 'transformOrigin' | 'filter'
 >;
 
-/** Paint a lower third's animated CSS properties. */
-export function paintLowerThirdPose(style: PoseStyle, pose: Pose): void {
+/**
+ * Paint a lower third's animated CSS properties. `clips` false: its clip is drawn by a padded wrapper instead
+ * (paintReviewedWords), and this element has none.
+ */
+export function paintLowerThirdPose(style: PoseStyle, pose: Pose, clips = true): void {
   const opacity = pose.opacity === 1 ? '' : String(pose.opacity);
   // Keep hidden letters in layout without a blur surface. Their first visible frame gets its full pose.
   const visible = pose.opacity > 0;
   const transform = visible ? pose.transform : '';
-  const clipPath = visible ? pose.clip : '';
+  const clipPath = visible && clips ? pose.clip : '';
   const origin = visible ? pose.origin : '';
   const filter = visible ? (pose.filter ?? '') : '';
   if (style.opacity !== opacity) style.opacity = opacity;
