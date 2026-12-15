@@ -45,7 +45,7 @@ export function compileReworkPhase29(design: ReworkDesign29, phase: ReworkPhaseN
       (a, b) => a - b,
     );
     const keyframes = times.map((atMs) => {
-      const pose: { -readonly [K in Channel]?: number } = {};
+      const pose: Partial<Record<Channel, number>> = {};
       for (const track of list) {
         const channel = DIRECT[track.property];
         const value = reworkTrackValue29(track.keys, atMs);
