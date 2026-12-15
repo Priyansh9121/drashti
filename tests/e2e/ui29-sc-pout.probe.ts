@@ -343,6 +343,8 @@ async function frameAskers(page: Page, ms: number): Promise<[string, number][]> 
 
 interface StateFigures {
   state: string;
+  /** The video state's players: their decoders as Chromium's media log names them. */
+  decoders?: Record<string, unknown>[];
   /** Engine revisions the output painted over the window (each one a React render of the scene). */
   revs: number;
   /** Unthrottled, untraced. */
@@ -424,6 +426,15 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     const pid = await outputPid(app);
     expect(pid).toBeGreaterThan(0);
     cdp = await screen.context().newCDPSession(screen);
+    // The decoders the output's players use (hardware or not), as Chromium's media log says them.
+    const decoders = new Map<string, Record<string, unknown>>();
+    cdp.on('Media.playerPropertiesChanged', (e) => {
+      const p = decoders.get(e.playerId) ?? {};
+      for (const { name, value } of e.properties)
+        if (/Decoder|Hardware|Platform|kVideoTracks|kFramerate/u.test(name)) p[name] = value;
+      decoders.set(e.playerId, p);
+    });
+    await cdp.send('Media.enable');
 
     const throttle = (rate: number) => cdp?.send('Emulation.setCPUThrottlingRate', { rate });
     const painted = () =>
@@ -476,6 +487,7 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
       const askers = await frameAskers(screen, 2000);
       const row: StateFigures = {
         state,
+        ...(state.startsWith('d') ? { decoders: [...decoders.values()] } : {}),
         revs,
         cpu: cpuOver(cpu0, cpu1, wall, pid),
         cpuThrottledTraced: cpuOver(cpu2, cpu3, wall2, pid),
