@@ -214,6 +214,12 @@ function LegacyToolRail({
   );
 }
 
+/**
+ * The landmarks an open More menu is drawn in: its More button's own, the top bar's header (a11y-keyboard.spec.ts and
+ * ui/focus-keeper.ts read the same kinds).
+ */
+const MENU_HOST = 'header, nav, main, aside, footer, section[aria-label], [role="dialog"]';
+
 /** The chosen marker stays inside the trigger, including a portalled overflow trigger. */
 const placedOpenBar = (
   <span
@@ -248,6 +254,11 @@ function PlacedToolRail({
   const more = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  // Where the open menu is drawn: in More's own landmark (the top bar's header), so its folded tools are where the
+  // keyboard and a screen reader reach them from, never loose at the page's end (SC-RUN3 A11Y-LANDMARK). Fixed, it still
+  // stands over the grid under the header, as the header's own More panel does (the top slot stacks above the grid:
+  // arrangement-grid.css).
+  const [menuHost, setMenuHost] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const [place, setPlace] = useState({ top: 0, left: 0 });
   const hasMore = overflow.length > 0;
@@ -266,6 +277,7 @@ function PlacedToolRail({
   };
   /** Open the menu, the keyboard on its first or last tool when the arrows opened it (else on the one it was on). */
   const openMenu = (at: 'first' | 'last' | null) => {
+    setMenuHost(more.current?.closest<HTMLElement>(MENU_HOST) ?? document.body);
     const id = at === 'first' ? overflow[0] : at === 'last' ? overflow.at(-1) : undefined;
     if (id) onFocusTool(id);
     setOpen(true);
@@ -333,6 +345,12 @@ function PlacedToolRail({
     if (next) focusItem(next);
   };
   const menuKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Tab and Shift+Tab leave the menu as they leave the toolbar: it shuts, and the keyboard goes on from More, the
+    // toolbar's stop (WAI-ARIA's menu button), never from wherever the menu was drawn.
+    if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      close(true);
+      return;
+    }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
       return;
     if (event.key === 'Escape') {
@@ -498,7 +516,7 @@ function PlacedToolRail({
           </Button>
         )}
       </div>
-      {expanded ? createPortal(foldedMenu, document.body) : foldedMenu}
+      {expanded ? createPortal(foldedMenu, menuHost ?? document.body) : foldedMenu}
     </div>
   );
 }
