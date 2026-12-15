@@ -133,10 +133,14 @@ const corners = (win: Page) =>
     };
   });
 
-/** Next's flame and Up next's dot, as drawn, against Next's own box. */
+/**
+ * Next's flame and Up next's dot, as drawn, against Next's own box. In Pro Mode's LIVE: since alpha.29 the Console
+ * arrangement's (`arrangement-live`, ArrangementLive.tsx: NextBack, the same Next and Up next), as `corners` reads,
+ * as Pro Mode has no live column.
+ */
 const nextMarks = (win: Page) =>
   win.evaluate(() => {
-    const column = document.querySelector('[data-testid="live-column"]');
+    const column = document.querySelector('[data-testid="arrangement-live"]');
     const next = column?.querySelector('[data-testid="show-next"]');
     if (!next) return null;
     const n = next.getBoundingClientRect();
