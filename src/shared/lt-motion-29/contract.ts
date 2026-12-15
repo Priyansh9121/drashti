@@ -70,8 +70,26 @@ export interface LtMotionContext29 {
   readonly from?: LtBox29;
 }
 
-/** Colours come from the look, never from an item: accent, the reading ground, the text colour, or nothing. */
-export type LtInk29 = 'accent' | 'ground' | 'text' | 'none';
+/**
+ * Colours come from the look, never from an item: accent, the reading ground, the text colour, or nothing.
+ * fromGround, fromAccent and fromText are the OUTGOING look's ground, accent and text colour during a takeover (the
+ * view sets them from the outgoing lower third's look), for the parts of a takeover that stand for the outgoing
+ * picture (its plate, its word grounds, its accent pieces). Outside a takeover they equal ground, accent and text.
+ * A part that morphs from the outgoing picture's into this item's own (in any colour ink) says how much of it is still
+ * the outgoing one each frame (LtNodePaint29.fromInk), so its colour follows its shape and never steps.
+ */
+export type LtInk29 = 'accent' | 'ground' | 'text' | 'none' | 'fromGround' | 'fromAccent' | 'fromText';
+export const LT_INKS_29 = [
+  'accent',
+  'ground',
+  'text',
+  'none',
+  'fromGround',
+  'fromAccent',
+  'fromText',
+] as const satisfies readonly LtInk29[];
+/** The inks that stand for the outgoing lower third: only a takeover draws with them. */
+export const LT_FROM_INKS_29 = ['fromGround', 'fromAccent', 'fromText'] as const satisfies readonly LtInk29[];
 
 /** Paint for one overlay node. Only the fields a frame changes need be present. Geometry is in band pixels. */
 export interface LtNodePaint29 {
@@ -100,6 +118,14 @@ export interface LtNodePaint29 {
   readonly dashArray?: string;
   readonly dashOffset?: number;
   readonly clipPath?: string;
+  /**
+   * Takeover only: how much of the node's colour is the outgoing look's, 0..1. Each of its colour inks is drawn as
+   * that share of the outgoing look's same ink mixed with this look's (ground with fromGround, and so on), whichever
+   * of the two its scene names. A part that morphs from the outgoing picture's into this item's own eases it 1 -> 0
+   * with its shape, so a takeover never steps in colour and ends in this item's own. Absent: the colour keeps its
+   * last paint (at rest a from ink is wholly the outgoing look's, any other ink wholly this look's).
+   */
+  readonly fromInk?: number;
 }
 
 /** One node of an item's scene: an ornament part (or one instance of it), drawn as one SVG element. */

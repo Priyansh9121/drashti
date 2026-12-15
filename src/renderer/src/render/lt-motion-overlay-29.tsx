@@ -1,4 +1,15 @@
-import { createElement, type CSSProperties, type ReactElement } from 'react';
+import {
+  createElement,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import type {
   LtBox29,
   LtInk29,
@@ -11,6 +22,10 @@ import type {
   LtNodePaint29,
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
+import type { LT_FROM_INKS_29 } from '../../../shared/lt-motion-29/contract';
+import { DEFAULT_ACCENT, hexAlpha } from '../../../shared/lower-third-styles';
+import type { LowerThirdLook } from '../../../shared/lower-thirds';
+import { liftGlideOffset, type LiftGlide } from './lift-glide';
 
 /*
  * The view side of the alpha.29 lower-third motions (shared/lt-motion-29/contract.ts), used by LowerThirdView:
@@ -21,12 +36,73 @@ import type {
  *   dashes, clip), from the view's one frame loop.
  */
 
-/** The look's colours, as custom properties the view sets on the lower third (an item never names a colour). */
+/**
+ * The look's colours, as custom properties the view sets on the lower third (an item never names a colour). The
+ * outgoing look's three (fromGround, fromAccent, fromText) are set on the overlay itself: the outgoing lower third's
+ * in a takeover, the own look's otherwise.
+ */
 export const LT_MOTION_INKS_29: Readonly<Record<Exclude<LtInk29, 'none'>, string>> = {
   accent: 'var(--lt29-accent)',
   ground: 'var(--lt29-ground)',
   text: 'var(--lt29-text)',
+  fromGround: 'var(--lt29-from-ground)',
+  fromAccent: 'var(--lt29-from-accent)',
+  fromText: 'var(--lt29-from-text)',
 };
+type ColourInk29 = Exclude<LtInk29, 'none'>;
+/**
+ * Each colour ink's pair: this look's ink and the outgoing look's same ink. A frame's fromInk draws a node's colour
+ * between the two, whichever of them its scene names.
+ */
+export const LT_INK_PAIRS_29: Readonly<
+  Record<ColourInk29, readonly [own: ColourInk29, from: (typeof LT_FROM_INKS_29)[number]]>
+> = {
+  ground: ['ground', 'fromGround'],
+  fromGround: ['ground', 'fromGround'],
+  accent: ['accent', 'fromAccent'],
+  fromAccent: ['accent', 'fromAccent'],
+  text: ['text', 'fromText'],
+  fromText: ['text', 'fromText'],
+};
+const colour = (value: string | null | undefined): value is ColourInk29 =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(LT_INK_PAIRS_29, value);
+
+/** A look's reading ground, accent and text colour, as the view sets --lt29-ground, -accent and -text for it. */
+export interface LtLookInks29 {
+  readonly ground: string;
+  readonly accent: string;
+  readonly text: string;
+}
+export function ltLookInks29(
+  look: Pick<LowerThirdLook, 'band' | 'bandOpacity' | 'accent' | 'text'>,
+): LtLookInks29 {
+  return {
+    ground: hexAlpha(look.band, look.bandOpacity),
+    accent: look.accent ?? DEFAULT_ACCENT,
+    text: look.text,
+  };
+}
+
+/** The overlay's outgoing-look inks: the outgoing look's in a takeover, else the own look's (inherited). */
+export function ltFromInkStyle29(from: LtLookInks29 | null | undefined): CSSProperties {
+  return {
+    '--lt29-from-ground': from?.ground ?? 'var(--lt29-ground)',
+    '--lt29-from-accent': from?.accent ?? 'var(--lt29-accent)',
+    '--lt29-from-text': from?.text ?? 'var(--lt29-text)',
+  } as CSSProperties;
+}
+
+/**
+ * A colour ink with `share` of it the outgoing look's (LtNodePaint29.fromInk): the outgoing look's same ink at 1,
+ * this look's at 0, and a mix of the two between (to a tenth of a percent). Outside a takeover both are this look's.
+ */
+export function ltFromInkMix29(value: ColourInk29, share: number): string {
+  const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(share) ? share : 1)) * 1000) / 10;
+  const [own, from] = LT_INK_PAIRS_29[value];
+  if (p >= 100) return LT_MOTION_INKS_29[from];
+  if (p <= 0) return LT_MOTION_INKS_29[own];
+  return `color-mix(in srgb, ${LT_MOTION_INKS_29[from]} ${String(p)}%, ${LT_MOTION_INKS_29[own]})`;
+}
 const ink = (value: LtInk29 | undefined) => (!value || value === 'none' ? 'none' : LT_MOTION_INKS_29[value]);
 
 const TAG: Readonly<Record<LtNode29['kind'], string>> = {
@@ -100,26 +176,170 @@ function NodeElement({ node }: { node: LtNode29 }): ReactElement {
       strokeLinecap: 'butt',
       ...(node.strokeWidth !== undefined && { strokeWidth: node.strokeWidth }),
     }),
+    // Its colour inks: what a takeover frame's fromInk mixes with the outgoing look's (paintLtNode29).
+    ...(colour(node.fill) && { 'data-lt29-fill': node.fill }),
+    ...(colour(node.stroke) && { 'data-lt29-stroke': node.stroke }),
     style: restStyle(node),
   });
 }
 
 /**
- * An item's overlay: one <svg> over the band in band pixels (no viewBox: one user unit is one band pixel), with
- * exactly the scene's nodes once the band is measured (none before: never a default box).
+ * A reading ground (a node filled with a ground ink) stands for the native panel, which is drawn under the logo; it is
+ * never cut out of the logo's square. Every other node is an ornament, and is.
  */
-export function LtMotionOverlay29({ id, nodes }: { id: string; nodes: readonly LtNode29[] | null }) {
+export function ltReadingGround29(node: LtNode29): boolean {
+  return node.fill === 'ground' || node.fill === 'fromGround';
+}
+
+/** How far the logo cut's outer edge reaches round the band (band px): far past any ornament on any screen. */
+export const LT_LOGO_CUT_REACH_29 = 100_000;
+
+/**
+ * The logo's square cut out of everything else, as one even-odd path in band pixels (the overlay's user units): the
+ * clip that lets no ornament draw under the logo, so none shows through its transparent parts.
+ */
+export function ltLogoCutPath29(logo: LtRect29): string {
+  const far = LT_LOGO_CUT_REACH_29;
+  const { x, y, width, height } = logo;
   return (
-    <svg data-lt-motion29={id} aria-hidden="true" focusable="false" style={OVERLAY}>
-      {nodes?.map((node) => (
-        <NodeElement key={node.id} node={node} />
-      ))}
+    `M${String(-far)} ${String(-far)}H${String(far)}V${String(far)}H${String(-far)}Z` +
+    `M${String(x)} ${String(y)}h${String(width)}v${String(height)}h${String(-width)}Z`
+  );
+}
+
+/** What the logo's square needs of the page: the band, and the square laid out in it. */
+export interface LtLogoBand29 {
+  querySelector(selectors: string): unknown;
+}
+interface LtLaidOut29 {
+  readonly offsetLeft: number;
+  readonly offsetTop: number;
+  readonly offsetWidth: number;
+  readonly offsetHeight: number;
+}
+
+/**
+ * The logo's square in band pixels, where it is laid out (free of its per-frame pose, as the words are measured where
+ * they land): its offsets in the band, which is its offset parent and the overlay's containing block. null: no logo.
+ */
+export function ltLogoSquare29(band: LtLogoBand29): LtRect29 | null {
+  const square = band.querySelector('[data-lt-logo]') as LtLaidOut29 | null;
+  if (!square || !(square.offsetWidth > 0) || !(square.offsetHeight > 0)) return null;
+  return {
+    x: round(square.offsetLeft),
+    y: round(square.offsetTop),
+    width: round(square.offsetWidth),
+    height: round(square.offsetHeight),
+  };
+}
+
+const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
+  a === b ||
+  (a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+
+/**
+ * The overlay's markup: the scene's nodes in scene order, each run of ornaments in a group cut out of the logo's
+ * square (when there is one). The groups follow the scene alone, so a logo measured later never remounts a node.
+ */
+export function LtMotionOverlayView29({
+  id,
+  nodes,
+  from,
+  logo,
+  cutId,
+  svgRef,
+}: {
+  id: string;
+  nodes: readonly LtNode29[] | null;
+  from?: LtLookInks29 | null | undefined;
+  logo?: LtRect29 | null | undefined;
+  cutId: string;
+  svgRef?: Ref<SVGSVGElement> | undefined;
+}) {
+  const children: ReactNode[] = [];
+  let run: LtNode29[] = [];
+  const flush = () => {
+    const first = run[0];
+    if (!first) return;
+    children.push(
+      <g key={`cut-${first.id}`} data-lt29-logo-cut="" clipPath={logo ? `url(#${cutId})` : undefined}>
+        {run.map((node) => (
+          <NodeElement key={node.id} node={node} />
+        ))}
+      </g>,
+    );
+    run = [];
+  };
+  for (const node of nodes ?? []) {
+    if (!ltReadingGround29(node)) {
+      run.push(node);
+      continue;
+    }
+    flush();
+    children.push(<NodeElement key={node.id} node={node} />);
+  }
+  flush();
+  return (
+    <svg
+      data-lt-motion29={id}
+      aria-hidden="true"
+      focusable="false"
+      style={{ ...OVERLAY, ...ltFromInkStyle29(from) }}
+      ref={svgRef}
+    >
+      {children}
+      {logo && (
+        <defs key="logo-cut">
+          <clipPath id={cutId} clipPathUnits="userSpaceOnUse">
+            <path d={ltLogoCutPath29(logo)} clipRule="evenodd" />
+          </clipPath>
+        </defs>
+      )}
     </svg>
   );
 }
 
+/**
+ * An item's overlay: one <svg> over the band in band pixels (no viewBox: one user unit is one band pixel), with
+ * exactly the scene's nodes once the band is measured (none before: never a default box). `from`: the outgoing look's
+ * inks while this is the incoming picture of a takeover. Its ornaments never draw under the logo: the logo's square is
+ * measured at commit and when the band resizes, never per frame.
+ */
+export function LtMotionOverlay29({
+  id,
+  nodes,
+  from,
+}: {
+  id: string;
+  nodes: readonly LtNode29[] | null;
+  from?: LtLookInks29 | null | undefined;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [logo, setLogo] = useState<LtRect29 | null>(null);
+  const cutId = `lt29-logo-cut-${useId().replace(/[^\w-]/gu, '')}`;
+  const measure = useCallback(() => {
+    const band = svg.current?.parentElement;
+    const next = band ? ltLogoSquare29(band) : null;
+    setLogo((previous) => (sameRect(previous, next) ? previous : next));
+  }, []);
+  // After every drawing (the words, the look or the logo may have changed), and on a resize of the band.
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    const band = svg.current?.parentElement;
+    if (!band || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(band);
+    return () => {
+      observer.disconnect();
+    };
+  }, [measure]);
+  return <LtMotionOverlayView29 id={id} nodes={nodes} from={from} logo={logo} cutId={cutId} svgRef={svg} />;
+}
+
 /** Only what a frame writes; a real SVG element has it, and so does a test's stand-in. */
 export interface LtPaintStyle29 {
+  fill: string;
+  stroke: string;
   opacity: string;
   transform: string;
   transformOrigin: string;
@@ -156,6 +376,11 @@ const STYLE: readonly (readonly [keyof LtNodePaint29, keyof LtPaintStyle29])[] =
   ['clipPath', 'clipPath'],
 ];
 
+const INKS = [
+  ['data-lt29-fill', 'fill'],
+  ['data-lt29-stroke', 'stroke'],
+] as const satisfies readonly (readonly [string, keyof LtPaintStyle29])[];
+
 /** Write one node's paint: only the fields the frame gives; the rest keep their last paint. */
 export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29): void {
   for (const key of GEOMETRY) {
@@ -168,6 +393,14 @@ export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29): voi
     const value = paint[key];
     if (value === undefined) continue;
     const text = String(value);
+    if (element.style[property] !== text) element.style[property] = text;
+  }
+  // The outgoing look's share of its colour (a takeover's part that morphs from the outgoing picture's).
+  if (paint.fromInk === undefined) return;
+  for (const [attribute, property] of INKS) {
+    const value = element.getAttribute(attribute);
+    if (!colour(value)) continue;
+    const text = ltFromInkMix29(value, paint.fromInk);
     if (element.style[property] !== text) element.style[property] = text;
   }
 }
@@ -303,14 +536,24 @@ export interface LtOrigin29 {
 }
 export interface LtTakeoverShare29 {
   readonly motion: LtMotion29;
+  /** The outgoing look's inks (fromGround, fromAccent) for the incoming picture's overlay; null: not known. */
+  readonly fromInks: LtLookInks29 | null;
   /** The outgoing band as measured by the outgoing picture at its commit, and where it is laid out. */
   readonly setFrom: (box: LtBox29 | null, origin: LtOrigin29) => void;
   /** Where the incoming band is laid out (the incoming picture, at its commit). */
   readonly setTo: (origin: LtOrigin29) => void;
   /** The incoming item's own context (the incoming picture, at its commit). */
   readonly setCtx: (ctx: LtMotionContext29 | null) => void;
-  /** The incoming item's takeover context: its own, with ctx.from in the incoming band's pixels once measured. */
-  readonly context: () => LtMotionContext29 | null;
+  /**
+   * Each picture's lift glide (render/lift-glide.ts), at its commit: during a takeover its parts are drawn that far
+   * below where they are laid out, so the outgoing band's place in the incoming band moves by the difference.
+   */
+  readonly setGlide: (role: 'from' | 'to', glide: LiftGlide | null) => void;
+  /**
+   * The incoming item's takeover context: its own, with ctx.from in the incoming band's pixels once measured. At
+   * `now` (the engine's clock) the two bands' lift glides are in it too; left out, none is.
+   */
+  readonly context: (now?: number) => LtMotionContext29 | null;
 }
 
 const shift = (rect: LtRect29, x: number, y: number): LtRect29 => ({
@@ -335,12 +578,27 @@ export function ltBoxIn29(box: LtBox29, from: LtOrigin29, to: LtOrigin29): LtBox
   };
 }
 
-export function createLtTakeoverShare29(motion: LtMotion29): LtTakeoverShare29 {
+/** A band's place at `now`: where it is laid out, moved down by what is left of its lift glide (none without `now`). */
+export function ltGlidedOrigin29(origin: LtOrigin29, glide: LiftGlide | null, now?: number): LtOrigin29 {
+  const down = now === undefined ? 0 : liftGlideOffset(glide, now);
+  return down === 0 ? origin : { x: origin.x, y: origin.y + down };
+}
+
+/**
+ * One takeover's share. `fromLook`: the outgoing lower third's look, whose ground, accent and text the incoming item's
+ * outgoing parts are drawn in (fromGround, fromAccent, fromText).
+ */
+export function createLtTakeoverShare29(
+  motion: LtMotion29,
+  fromLook?: Pick<LowerThirdLook, 'band' | 'bandOpacity' | 'accent' | 'text'> | null,
+): LtTakeoverShare29 {
   let from: { box: LtBox29; origin: LtOrigin29 } | null = null;
   let to: LtOrigin29 | null = null;
   let ctx: LtMotionContext29 | null = null;
+  const glides: Record<'from' | 'to', LiftGlide | null> = { from: null, to: null };
   return {
     motion,
+    fromInks: fromLook ? ltLookInks29(fromLook) : null,
     setFrom: (box, origin) => {
       from = box ? { box, origin } : null;
     },
@@ -350,16 +608,21 @@ export function createLtTakeoverShare29(motion: LtMotion29): LtTakeoverShare29 {
     setCtx: (next) => {
       ctx = next;
     },
-    context: () => {
+    setGlide: (role, glide) => {
+      glides[role] = glide;
+    },
+    context: (now) => {
       if (!ctx) return null;
-      return from ? { ...ctx, from: ltBoxIn29(from.box, from.origin, to ?? from.origin) } : ctx;
+      if (!from) return ctx;
+      const at = ltGlidedOrigin29(from.origin, glides.from, now);
+      return { ...ctx, from: ltBoxIn29(from.box, at, ltGlidedOrigin29(to ?? from.origin, glides.to, now)) };
     },
   };
 }
 
-/** The incoming item's context for its takeover (see LtTakeoverShare29.context). */
-export function ltTakeoverContext29(share: LtTakeoverShare29): LtMotionContext29 | null {
-  return share.context();
+/** The incoming item's context for its takeover at `now` (see LtTakeoverShare29.context). */
+export function ltTakeoverContext29(share: LtTakeoverShare29, now?: number): LtMotionContext29 | null {
+  return share.context(now);
 }
 
 /** Where a band is laid out, free of every transform: its offsets summed up to the page. */
@@ -377,8 +640,15 @@ export function ltBandOrigin29(band: HTMLElement): LtOrigin29 {
   return { x, y };
 }
 
-/** The outgoing words' opacity at ms into the takeover, as the incoming item says (undefined: it says nothing). */
-export function ltTakeoverFromWords29(share: LtTakeoverShare29, ms: number): number | undefined {
-  const ctx = ltTakeoverContext29(share);
+/**
+ * The outgoing words' opacity at ms into the takeover, as the incoming item says (undefined: it says nothing); `now`
+ * as for ltTakeoverContext29.
+ */
+export function ltTakeoverFromWords29(
+  share: LtTakeoverShare29,
+  ms: number,
+  now?: number,
+): number | undefined {
+  const ctx = ltTakeoverContext29(share, now);
   return ctx ? share.motion.frame('takeover', Math.max(0, ms), ctx).fromWords : undefined;
 }
