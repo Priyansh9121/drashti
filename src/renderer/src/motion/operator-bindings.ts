@@ -116,10 +116,12 @@ export function installOperatorMotion(doc: Document): () => void {
         host.dataset['operatorMotionPaint'] = 'ghost';
         Object.assign(host.style, {
           position: 'fixed',
-          left: `${String(Math.round(rect.left))}px`,
-          top: `${String(Math.round(rect.top))}px`,
-          width: `${String(Math.round(rect.width))}px`,
-          height: `${String(Math.round(rect.height))}px`,
+          // The surface's own box as it was drawn: a left and a width rounded each alone could move its right edge a
+          // pixel off the surface's.
+          left: `${String(rect.left)}px`,
+          top: `${String(rect.top)}px`,
+          width: `${String(rect.width)}px`,
+          height: `${String(rect.height)}px`,
           pointerEvents: 'none',
           zIndex: '50',
           backgroundColor: colour,
@@ -160,6 +162,9 @@ export function installOperatorMotion(doc: Document): () => void {
       const paint = plan.existingPaint
         ? ownToggleKnob(plan.existingPaint)
         : createOperatorPaint(host, plan.kind);
+      // A ghost's face fills the ghost's own box, so the edge it draws lands where the surface's edge was. A face on a
+      // surface still there sits 2 px outside it (operator-paint.ts).
+      if (plan.exitBox) paint.node.style.inset = '0';
       const animations: AnimationPlaybackControlsWithThen[] = [];
       paintByKey.set(request.key, paint.node);
       plan.change?.(paint.node);
