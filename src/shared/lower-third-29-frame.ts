@@ -2,6 +2,7 @@ import type { AnimationFrame, LowerThirdAnimation, Pose } from './lower-third-an
 import type { Movement } from './looks';
 import { reworkProvider29 } from './lower-third-rework-29';
 import './lower-third-rework-lt4-provider-29';
+import { ltMotion29 } from './lt-motion-29/contract';
 import {
   reviewedLowerThird,
   type ReviewedLowerThird,
@@ -68,8 +69,10 @@ export function reviewedFrame(
   movement: Movement,
 ): AnimationFrame {
   const calm = movement === 'calm';
-  // Rework hook: a registered rework supplies its own lengths and pose; calm keeps the existing path.
-  const rework = calm ? undefined : reworkProvider29(authored.id);
+  // rw4's interim rework hook: a registered rework supplies its own lengths and pose; calm keeps the existing path.
+  // An id with an LtMotion29 (lt-motion-29/contract.ts) never takes it: the view draws that item, over this item's
+  // own reviewed pose (mergeReviewedNative29). The registry is filled only where lt-motion-29/index.ts is imported.
+  const rework = calm || ltMotion29(authored.id) ? undefined : reworkProvider29(authored.id);
   const item = rework ? { ...authored, inMs: rework.inMs, outMs: rework.outMs } : authored;
   const length = phase === 'still' ? 1 : reviewedLength(item, phase, movement);
   const elapsed = clamp(t / length);
@@ -108,6 +111,70 @@ export function reviewedFrame(
       return pose ? reviewedPose(pose(own.index, Math.max(0, own.count - 1))) : REST;
     },
     reviewed: { parts, words: wordPose },
+  };
+}
+
+const STRUCTURE = ['kind', 'bar', 'clipBox'] as const;
+
+/**
+ * An LtMotion29 frame's native slots over a reviewed frame (contract.ts). A present slot replaces the reviewed
+ * item's own pose for that face, keeping only its structure (kind, bar, clipBox) where the slot names none; an absent
+ * slot keeps the reviewed item's own. Words, logo (with the name), panel, line grounds, accent, flare and units follow.
+ */
+export function mergeReviewedNative29(
+  frame: AnimationFrame,
+  native: ReviewedPoseFrame | undefined,
+): AnimationFrame {
+  const reviewed = frame.reviewed;
+  if (!native || !reviewed) return frame;
+  const own = reviewed.parts;
+  const parts: ReviewedPoseFrame = { ...own };
+  const slot = (key: 'panel' | 'accent' | 'flare' | 'name' | 'role'): boolean => {
+    const next = native[key];
+    if (!next) return false;
+    const kept: ReviewedPose = { ...next };
+    const was = own[key];
+    if (was)
+      for (const field of STRUCTURE)
+        if (kept[field] === undefined && was[field] !== undefined)
+          Object.assign(kept, { [field]: was[field] });
+    parts[key] = kept;
+    return true;
+  };
+  const panelSet = slot('panel');
+  const accentSet = slot('accent');
+  const flareSet = slot('flare');
+  const nameSet = slot('name');
+  const roleSet = slot('role');
+  if (native.nu) parts.nu = native.nu;
+  if (native.ru) parts.ru = native.ru;
+  if (native.caret) parts.caret = native.caret;
+  const panel = panelSet ? reviewedPose(parts.panel, HIDDEN) : frame.panel;
+  const flare = parts.flare?.kind?.startsWith('glint') ? { ...parts.flare, xp: 0, yp: 0 } : parts.flare;
+  const words = (line: number): Pose =>
+    line === 0
+      ? nameSet
+        ? reviewedPose(parts.name)
+        : reviewed.words(0)
+      : roleSet
+        ? reviewedPose(parts.role)
+        : reviewed.words(line);
+  const units = native.nu ?? native.ru;
+  return {
+    ...frame,
+    panel,
+    ...(panelSet && { line: () => panel ?? HIDDEN }),
+    accent: accentSet ? reviewedPose(parts.accent, HIDDEN) : frame.accent,
+    flare: flareSet ? reviewedPose(flare, HIDDEN) : frame.flare,
+    logo: nameSet ? words(0) : frame.logo,
+    ...(units && {
+      unit: (index: number, context?: ReviewedUnitContext) => {
+        const at = context ?? { line: 0, index, count: 1 };
+        const pose = at.line === 0 ? parts.nu : parts.ru;
+        return pose ? reviewedPose(pose(at.index, Math.max(0, at.count - 1))) : frame.unit(index, context);
+      },
+    }),
+    reviewed: { parts, words },
   };
 }
 

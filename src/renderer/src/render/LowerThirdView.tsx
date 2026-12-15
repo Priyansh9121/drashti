@@ -3,7 +3,7 @@ import { isTemplateStyle29 } from '../../../shared/lower-third-template-registra
 import { TemplateLowerThird29, templateFrameAt29, templatePhase29 } from './template-lower-third-29';
 import type { TemplateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
 import { vectorOrnament29 } from '../../../shared/lower-third-vector-ornaments-29';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
@@ -16,6 +16,7 @@ import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max-light';
 import {
   type Css,
   DEFAULT_ACCENT,
+  hexAlpha,
   type LowerThirdMotion,
   motionAt,
   motionIsFill,
@@ -54,6 +55,24 @@ import { textLang } from './lang';
 import './lower-third-29.css';
 import { useReviewedEnvironment } from './lower-third-29-environment';
 import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
+import { mergeReviewedNative29 } from '../../../shared/lower-third-29-frame';
+// Registers every alpha.29 lower-third motion (the view's one import of the registry).
+import { ltMotion29 } from '../../../shared/lt-motion-29';
+import type { LtBox29, LtMotion29, LtMotionContext29 } from '../../../shared/lt-motion-29/contract';
+import {
+  LtMotionOverlay29,
+  createLtTakeoverShare29,
+  ltBandOrigin29,
+  ltMotionAt29,
+  ltTakeoverContext29,
+  ltTakeoverFromWords29,
+  measureLtBox29,
+  paintLtFrame29,
+  readLtMotionTargets29,
+  sameLtBox29,
+  type LtMotionTargets29,
+  type LtTakeoverShare29,
+} from './lt-motion-overlay-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -101,16 +120,70 @@ function runFor(
   if (layer && showsOn(layer.where, place)) {
     const a = animationById(layer.animation);
     const { units } = cut(shownLines(layer.lines), a);
-    const phase = now - layer.shownAt >= lowerThirdLiveLength(a, 'in', units, options) ? 'still' : 'in';
+    const phase = now - layer.shownAt >= liveLength29(layer, a, 'in', units, options) ? 'still' : 'in';
     return { layer, phase, start: layer.shownAt };
   }
   if (off && showsOn(off.layer.where, place)) {
     const a = outAnimationOf(off.layer);
     const { units } = cut(shownLines(off.layer.lines), a);
-    if (now - off.at < lowerThirdLiveLength(a, 'out', units, options))
+    if (now - off.at < liveLength29(off.layer, a, 'out', units, options))
       return { layer: off.layer, phase: 'out', start: off.at };
   }
   return { layer: null, phase: 'gone', start: 0 };
+}
+
+/**
+ * The reviewed item's alpha.29 motion (shared/lt-motion-29) for this layer, where the tier policy draws motion: never
+ * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing).
+ */
+function layerMotion29(
+  layer: LowerThirdLayer | null | undefined,
+  tier: LowerThirdLiveOptions['tier'],
+  drawing: LowerThirdLiveOptions['drawing'],
+): LtMotion29 | null {
+  if (!layer || drawing === 'alpha28' || tier === 'standard') return null;
+  const id = animationById(layer.animation).reviewed?.id;
+  return id ? (ltMotion29(id) ?? null) : null;
+}
+
+/** Whether the item draws this phase. A lower third saved with an out of its own keeps that out. */
+function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 'out'): boolean {
+  if (phase === 'out' && layer.outAnimation !== undefined && layer.outAnimation !== layer.animation)
+    return false;
+  return motion.owns.includes(phase);
+}
+
+/** An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. */
+function liveLength29(
+  layer: LowerThirdLayer,
+  animation: LowerThirdAnimation,
+  phase: 'in' | 'out',
+  units: number,
+  options: LowerThirdLiveOptions,
+): number {
+  const base = lowerThirdLiveLength(animation, phase, units, options);
+  if (options.reduced || options.movement === 'calm') return base;
+  const motion = layerMotion29(layer, options.tier, options.drawing);
+  if (!motion || !motionOwns29(motion, layer, phase)) return base;
+  return phase === 'in' ? motion.inMs : motion.outMs;
+}
+
+/** A takeover's length: the incoming item's own in Bold where it draws its takeover. */
+function takeoverLength29(
+  incoming: LowerThirdLayer | null,
+  options: LowerThirdLiveOptions,
+  drawing: LowerThirdLiveOptions['drawing'],
+): number {
+  const base = lowerThirdTakeoverLength(options);
+  if (base === 0 || options.movement === 'calm') return base;
+  const motion = layerMotion29(incoming, options.tier, drawing);
+  return motion?.owns.includes('takeover') ? motion.takeoverMs : base;
+}
+
+/** What the frame loop needs of the shown item's motion: the item, its measured context, a takeover's share. */
+interface Live29 {
+  motion: LtMotion29;
+  ctx: LtMotionContext29;
 }
 
 /** How a lower third is drawn: what it is doing, its animation, how many units its words have, and its length. */
@@ -128,6 +201,12 @@ interface Drawing {
   drawing: LowerThirdLiveOptions['drawing'];
   replacement?: Replacement | undefined;
   glide: ReturnType<typeof useBandGlide>;
+  /** The layer drawn (an alpha.29 motion keys on its saved animation and out). */
+  layer: LowerThirdLayer | null;
+  /** The shown item's alpha.29 motion, read each frame (its context changes with the band's measure). */
+  live29: { readonly current: Live29 | null };
+  /** The takeover's length, where this one is in one. */
+  takeoverMs: number;
 }
 
 interface Replacement {
@@ -135,6 +214,10 @@ interface Replacement {
   at: number;
   tier: LowerThirdLiveOptions['tier'];
   onEnd?: () => void;
+  /** Its length, decided once for both pictures (the incoming item's own takeover length where it draws one). */
+  ms?: number;
+  /** The incoming item draws the takeover (alpha.29): what both pictures share of it. */
+  share29?: LtTakeoverShare29 | undefined;
 }
 
 interface PaintPart {
@@ -163,6 +246,8 @@ interface PaintTargets {
   wordFaces: HTMLElement[];
   gpuFace: HTMLElement | null;
   vectorPaths: { element: SVGPathElement; index: number }[];
+  /** An alpha.29 motion's overlay and its retained nodes. */
+  motion29: LtMotionTargets29 | null;
 }
 
 function indexedParts(root: HTMLElement, attribute: string): PaintPart[] {
@@ -202,6 +287,7 @@ function readPaintTargets(
     liveOrnament: band.querySelector('[data-lt-live-ornament]'),
     wordFaces: Array.from(band.querySelectorAll('[data-lt-word-face]')),
     gpuFace: band.querySelector('[data-lt-gpu-face]'),
+    motion29: readLtMotionTargets29(band),
   };
 }
 
@@ -296,6 +382,9 @@ function paintBandParts(
     drawing,
     replacement,
     glide,
+    layer,
+    live29,
+    takeoverMs,
   }: Drawing,
   t: number,
   now: number,
@@ -304,19 +393,64 @@ function paintBandParts(
   const moving = phase === 'in' || phase === 'out';
   const at = moving ? String(Math.round(Math.min(t, length))) : '';
   if (root.dataset['ltAt'] !== at) root.dataset['ltAt'] = at;
-  if (phase === 'gone') return;
+  if (phase === 'gone' || !layer) return;
   paintMotion(
     targets,
     motion,
     reduced || (drawing !== 'alpha28' && (tier === 'standard' || movement === 'calm')) ? 0 : now - shownAt,
   );
   const options = { movement, tier, reduced, drawing };
-  const into = phase === 'still' ? now - shownAt - lowerThirdLiveLength(animation, 'in', units, options) : t;
-  const live = lowerThirdLiveFrame(animation, phase, into, units, options);
+  const into = phase === 'still' ? now - shownAt - liveLength29(layer, animation, 'in', units, options) : t;
+  // An alpha.29 motion (shared/lt-motion-29): the item's own frame for the phases it draws, this same frame loop.
+  const own = live29.current;
+  const takingAt = replacement?.role === 'to' && replacement.share29 ? replacement.at : undefined;
+  const owned =
+    own && !(phase === 'out' && !motionOwns29(own.motion, layer, 'out'))
+      ? ltMotionAt29(own.motion, {
+          phase,
+          t,
+          sinceLanding: into,
+          takeover: takingAt === undefined ? undefined : now - takingAt,
+        })
+      : null;
+  // The reviewed item's own pose under it, at the same share of its own (approved) in or out.
+  const reviewedLength =
+    phase === 'in' || phase === 'out' ? lowerThirdLiveLength(animation, phase, units, options) : 0;
+  const reviewedAt = owned && length > 0 && reviewedLength > 0 ? (into * reviewedLength) / length : into;
+  const live = lowerThirdLiveFrame(animation, phase, reviewedAt, units, options);
+  const ownFrame =
+    own && owned
+      ? own.motion.frame(
+          owned.phase,
+          owned.ms,
+          owned.phase === 'takeover' && replacement?.share29
+            ? (ltTakeoverContext29(replacement.share29) ?? own.ctx)
+            : own.ctx,
+        )
+      : null;
+  const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
   const transfer = replacement
-    ? lowerThirdTakeoverFrame(now - replacement.at, { ...options, tier: replacement.tier })
+    ? lowerThirdTakeoverFrame(
+        takeoverMs > 0 && generic > 0
+          ? ((now - replacement.at) * generic) / takeoverMs
+          : now - replacement.at,
+        { ...options, tier: replacement.tier },
+      )
     : null;
-  const faces = replacement && transfer ? transfer[replacement.role] : null;
+  const generalFaces = replacement && transfer ? transfer[replacement.role] : null;
+  // The incoming item draws its own takeover (its words, plate and parts); the outgoing words follow its fromWords.
+  const fromWords =
+    replacement?.role === 'from' && replacement.share29
+      ? ltTakeoverFromWords29(replacement.share29, now - replacement.at)
+      : undefined;
+  const faces = !generalFaces
+    ? null
+    : owned?.phase === 'takeover'
+      ? { plate: 1, ornament: 1, words: 1 }
+      : fromWords !== undefined
+        ? { ...generalFaces, words: fromWords }
+        : generalFaces;
   const shift = faces ? liftGlideOffset(glide, now) : 0;
   const offset = liftGlideTransform(shift);
   if (faces) root.dataset['ltReplacementGlide'] = String(shift);
@@ -326,27 +460,34 @@ function paintBandParts(
     transform: [pose?.transform ?? '', transform].filter(Boolean).join(' '),
   });
   const project =
-    faces && replacement?.role === 'to' && movement === 'bold'
+    faces && replacement?.role === 'to' && movement === 'bold' && owned?.phase !== 'takeover'
       ? `translate(calc(var(--lt-take-x, 0px) * ${String(1 - faces.plate)}), calc(var(--lt-take-y, 0px) * ${String(1 - faces.plate)})) scale(calc(1 + (var(--lt-take-sx, 1) - 1) * ${String(1 - faces.plate)}), calc(1 + (var(--lt-take-sy, 1) - 1) * ${String(1 - faces.plate)}))`
       : '';
   const groundAlpha = faces?.plate ?? 1;
   const frame = faces
     ? {
-        ...live.frame,
+        ...base,
         box: REST,
-        panel: fade(live.frame.panel, groundAlpha, [project, offset].filter(Boolean).join(' ')),
+        panel: fade(base.panel, groundAlpha, [project, offset].filter(Boolean).join(' ')),
         line: (i: number) =>
-          fade(
-            live.frame.line?.(i) ?? live.frame.panel,
-            groundAlpha,
-            [project, offset].filter(Boolean).join(' '),
-          ),
-        accent: fade(live.frame.accent, faces.ornament),
-        flare: fade(live.frame.flare, faces.ornament),
-        logo: fade(live.frame.logo ?? live.frame.panel, faces.words, offset),
+          fade(base.line?.(i) ?? base.panel, groundAlpha, [project, offset].filter(Boolean).join(' ')),
+        accent: fade(base.accent, faces.ornament),
+        flare: fade(base.flare, faces.ornament),
+        logo: fade(base.logo ?? base.panel, faces.words, offset),
       }
-    : live.frame;
+    : base;
   paintFrame(targets, animation, frame, faces !== null);
+  const overlay = targets.motion29;
+  if (overlay) {
+    if (ownFrame) paintLtFrame29(overlay, ownFrame);
+    // Drawn only in the phases the item owns (its scene stands for the reviewed item's own parts there); an outgoing
+    // one's overlay goes with its ground.
+    const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
+    const opacity = alpha === 1 ? '' : String(alpha);
+    if (overlay.svg.style.opacity !== opacity) overlay.svg.style.opacity = opacity;
+    if (faces && offset) overlay.svg.style.transform = offset;
+    else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
+  }
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
   for (const word of targets.wordFaces) {
     word.style.opacity = faces ? String(faces.words) : '';
@@ -533,7 +674,8 @@ function LowerThirdPicture({
   const settled =
     candidate && candidateAnimation
       ? (layer ? candidate.shownAt : (off?.at ?? candidate.shownAt)) +
-        lowerThirdLiveLength(
+        liveLength29(
+          candidate,
           candidateAnimation,
           layer ? 'in' : 'out',
           unitCount(candidate.lines, candidateAnimation),
@@ -547,10 +689,11 @@ function LowerThirdPicture({
     reduced: reduced || environment.frozen,
     drawing,
   };
+  const takeoverMs = replacementOptions.reduced
+    ? 0
+    : (replacement?.ms ?? lowerThirdTakeoverLength(replacementOptions));
   const replacing =
-    replacement !== undefined &&
-    now - replacement.at < lowerThirdTakeoverLength(replacementOptions) &&
-    !replacementOptions.reduced;
+    replacement !== undefined && now - replacement.at < takeoverMs && !replacementOptions.reduced;
   const run: Run =
     replacement && layer && showsOn(layer.where, place)
       ? replacement.role === 'from' && !replacing
@@ -587,9 +730,47 @@ function LowerThirdPicture({
   } | null>(null);
   const [canvasGeneration, renewCanvas] = useReducer((n: number) => n + 1, 0);
   const length =
-    phase === 'in' || phase === 'out'
-      ? lowerThirdLiveLength(animation, phase, units, { movement, tier, reduced, drawing })
+    shown && (phase === 'in' || phase === 'out')
+      ? liveLength29(shown, animation, phase, units, { movement, tier, reduced, drawing })
       : 0;
+  // An alpha.29 motion (shared/lt-motion-29): its overlay over the band, measured at commit and on resize only.
+  const motion29 = layerMotion29(shown, tier, drawing);
+  const share29 = replacement?.share29;
+  const measures29 = motion29 !== null || (replacement?.role === 'from' && share29 !== undefined);
+  const [box29, setBox29] = useState<LtBox29 | null>(null);
+  const reduced29 = reduced || environment.frozen;
+  // scene(ctx) is pure and small; it is drawn again whenever the measure (words, look, size) or the movement changes.
+  const ctx29: LtMotionContext29 | null =
+    motion29 && box29 ? { box: box29, movement, reduced: reduced29 } : null;
+  const scene29 = motion29 && ctx29 ? motion29.scene(ctx29) : null;
+  const live29 = useRef<Live29 | null>(null);
+  useLayoutEffect(() => {
+    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29 } : null;
+    if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
+  });
+  const px29 = canvas.height / 1080;
+  const words29 = shown ? shownLines(shown.lines).join('\n') : '';
+  const look29 = shown?.look;
+  const logo29 = shown?.logo?.media;
+  const role29 = replacement?.role;
+  const gone29 = phase === 'gone';
+  useLayoutEffect(() => {
+    const band = bandRef.current;
+    if (!measures29 || !band) return;
+    const measure = () => {
+      const next = measureLtBox29(band, px29);
+      if (role29 === 'from' && share29) share29.setFrom(next, ltBandOrigin29(band));
+      if (role29 === 'to' && share29) share29.setTo(ltBandOrigin29(band));
+      setBox29((previous) => (sameLtBox29(previous, next) ? previous : next));
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(band);
+    return () => {
+      observer.disconnect();
+    };
+  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29]);
   const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
@@ -689,16 +870,15 @@ function LowerThirdPicture({
       drawing,
       replacement: replacing ? replacement : undefined,
       glide,
+      layer: shown,
+      live29,
+      takeoverMs,
     };
     let frame = 0;
     const tick = () => {
       const at = engineNow();
       const t = at - start;
-      if (
-        replacing &&
-        at - replacement.at >=
-          lowerThirdTakeoverLength({ movement, tier: replacement.tier, reduced, drawing })
-      ) {
+      if (replacing && at - replacement.at >= takeoverMs) {
         flushSync(() => {
           redraw();
           if (replacement.role === 'to') replacement.onEnd?.();
@@ -749,6 +929,8 @@ function LowerThirdPicture({
     replacement,
     glide,
     templateStyle,
+    shown,
+    takeoverMs,
   ]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
@@ -775,6 +957,9 @@ function LowerThirdPicture({
         drawing,
         replacement: replacing ? replacement : undefined,
         glide,
+        layer: shown,
+        live29,
+        takeoverMs,
       },
       now - start,
       now,
@@ -847,6 +1032,13 @@ function LowerThirdPicture({
               '--lt29-accent': look.accent ?? DEFAULT_ACCENT,
             } as CSSProperties)
           : {}),
+        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour and the words' colour.
+        ...(motion29
+          ? ({
+              '--lt29-ground': hexAlpha(look.band, look.bandOpacity),
+              '--lt29-text': look.text,
+            } as CSSProperties)
+          : {}),
         position: 'absolute',
         left: 0,
         right: 0,
@@ -889,6 +1081,8 @@ function LowerThirdPicture({
           ) : (
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
           ))}
+        {/* Above the reading grounds, below the words and the logo (they stack over it, below). */}
+        {motion29 && <LtMotionOverlay29 id={motion29.id} nodes={scene29} />}
         {light && lightClips && (
           <div
             aria-hidden="true"
@@ -989,7 +1183,7 @@ function LowerThirdPicture({
               flex: 'none',
               width: slot,
               height: slot,
-              zIndex: replacing ? 3 : undefined,
+              zIndex: replacing ? 3 : motion29 ? 2 : undefined,
             }}
           >
             <LogoPicture media={logo.media} />
@@ -1056,7 +1250,7 @@ function LowerThirdPicture({
                       data-lt-word-face=""
                       style={{
                         position: 'relative',
-                        zIndex: replacing ? 3 : undefined,
+                        zIndex: replacing ? 3 : motion29 ? 2 : undefined,
                         overflow: 'hidden',
                         // Room past the words, taken back by the margin so nothing moves: their line box is the
                         // Latin font's, and the tops and tails of Gujarati and Hindi vowel signs, and the words
@@ -1180,11 +1374,19 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     !props.reduced &&
     showsOn(to.where, props.place) &&
     showsOn(state.from.where, props.place);
-  const active =
-    eligible &&
-    !environment.frozen &&
-    (props.frozenAt ?? engineNow()) - state.at <
-      lowerThirdTakeoverLength({ movement: environment.movement, tier, reduced: props.reduced });
+  // The incoming item draws its own takeover where it owns one (alpha.29); both pictures share its state.
+  const toDrawing = to ? resolveLowerThirdTier(to).drawing : undefined;
+  const takeoverMs = takeoverLength29(
+    to,
+    { movement: environment.movement, tier, reduced: props.reduced },
+    toDrawing,
+  );
+  const incoming29 = eligible ? layerMotion29(to, tier, toDrawing) : null;
+  const share29 = useMemo<LtTakeoverShare29 | undefined>(
+    () => (incoming29?.owns.includes('takeover') && state ? createLtTakeoverShare29(incoming29) : undefined),
+    [incoming29, state],
+  );
+  const active = eligible && !environment.frozen && (props.frozenAt ?? engineNow()) - state.at < takeoverMs;
   useLayoutEffect(() => {
     const from = pair.current?.querySelector<HTMLElement>('[data-lt-replacement-role="from"] [data-lt-band]');
     const incoming = pair.current?.querySelector<HTMLElement>(
@@ -1243,13 +1445,15 @@ export function LowerThirdView(props: LowerThirdViewProps) {
           {...props}
           layer={state.from}
           off={null}
-          replacement={{ role: 'from', at: state.at, tier }}
+          replacement={{ role: 'from', at: state.at, tier, ms: takeoverMs, share29 }}
         />
       )}
       <LowerThirdPicture
         key={to?.id ?? props.off?.layer.id}
         {...props}
-        replacement={eligible ? { role: 'to', at: state.at, tier, onEnd: redraw } : undefined}
+        replacement={
+          eligible ? { role: 'to', at: state.at, tier, onEnd: redraw, ms: takeoverMs, share29 } : undefined
+        }
       />
     </div>
   );
