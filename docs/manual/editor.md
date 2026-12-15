@@ -110,6 +110,8 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 3. Choose the slide's **Comes on with** transition.
 4. Press **Preview** to see it.
 
+**Comes on with** offers 67 transitions since alpha.29, with **Taking** for how long each takes: alpha.28's ten (**Cut**, **Fade**, **Fade through black**, **Slide**, **Slow zoom**, **Wipe**, **Push**, **Zoom**, **Line by line** and **Word by word**) and fifty-seven new ones, such as **Iris**, **Doors (Dwaar)**, **Light sweep**, **Push-in**, **Crane up**, **Whip pan**, **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**. Every screen moves calmly unless its Look says Bold, so on the hall's screens **Wipe**, **Push**, **Zoom** and the new ones fade in half a second, all but **Light first, then words**, **Cover from below**, **Corner wipe** and **Typewriter**. **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl** and **Pixels settle** need a graphics chip, and fade on a computer without one. Pictures always fade.
+
 ![The motion group in the slide editor](../screenshots/editor-motion-1280x720.png)
 
 ## Slides and notes

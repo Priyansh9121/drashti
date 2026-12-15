@@ -2,33 +2,63 @@
 
 How Drashti looks on this computer, how it opens, and what it does by itself: backups, a drop folder, events for other programs, live captions and decks. Most are under **File** and **View** in the menu bar, in Pro Mode. On Windows, **File › Run Ahead of Other Programs** keeps Drashti ahead of other programs on a busy computer.
 
+## Arrangement
+
+**What it is.** Where the parts of the operator window sit, since alpha.29: twenty arrangements, each with a letter and a name. The parts are the same in every one; only their places change.
+
+- **A Console and paper** (the first choice): tools above the playlists, slides and LIVE.
+- **B Night studio**: tools down the side, beside LIVE.
+- **C Daylight bands**: tools above LIVE in a compact grid.
+- **D Mirror**: LIVE on the left and playlists on the right.
+- **E Slides first**: more room for slides, with a compact LIVE preview.
+- **F Studio**: preview and LIVE side by side, with tools beside them.
+- **G Big LIVE**: a large LIVE preview above a strip of slides.
+- **H Cue list**: slides in a list, with their groups and words.
+- **I Companion desk**: slides above a compact LIVE preview, with tools beside them. (Its name is only a name: Companion and a Stream Deck reach Drashti over **OSC control** in any arrangement.)
+- **J Reading desk**: a broad reading column beside slides and a compact LIVE preview.
+- **K Media workbench**: tools and Sound between the slides and the far-right LIVE preview.
+- **L Laptop deck**: wide slides above a compact LIVE and tool deck.
+- **M Lyrics desk**: two columns of word-first slides beside the LIVE preview.
+- **N Video watch**: a slide strip above a large LIVE preview, with tools beside it.
+- **O Stage cues**: LIVE on the left, the reading column in the centre and slide cues on the right.
+- **P Room to read**: wide lists and one column of large slide cards beside LIVE.
+- **Q Cross desk**: a central reading column between the slide and tool bay and the LIVE and Sound bay.
+- **R Inner spine**: a tool rail inside the window, between the lists and the slides, LIVE and tools.
+- **S Broadcast bridge**: a compact LIVE above a workbench of slides and tools, with Sound along the foot.
+- **T Paired bays**: slides and reading beside a tool rail, and LIVE and the tools in paired bays.
+
+The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail down the side in B, F, I, M, N, O, P, R and T; and in a grid above LIVE in C and J. In the top bar, a window narrower than 1440 px puts **QR code**, **MIDI controller** and **OSC control** under **More**. The open tool's button has a gold bar. Each arrangement remembers the colours you last chose in it. Arrangements are for Pro Mode: Simple Mode keeps its own plain window, in the chosen colours.
+
+**When you would use it.** To suit the desk: a large LIVE for a video night, room to read for a katha, the tools at hand for a busy show.
+
+**How:**
+
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Under **Arrangement**, choose one; the arrow keys move between them. The window changes at once.
+3. It stays chosen when Drashti starts again, with the colours you last chose in it.
+
+![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
+
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are eighty-four, in families: **Plain** (**Black** and **White**), **Colour combos** (eight on White: **Sinhasan**, **Mayur**, **Galgota**, **Parijat**, **Diya**, **Gulab**, **Jambu** and **Sindoor**, and their twins on Black: **Darbar**, **Neelkanth**, **Genda**, **Raat Rani**, **Jyot**, **Gulkand**, **Jamun** and **Kumkum**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bar of show controls keep the appearance's own colours; buttons in the columns are soft filled pills that change shade under the pointer; under LIVE named tool buttons opens one tool at a time right under its button; and what is live has a red frame with a red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring. **Black** has a maroon-black ground, and **White** is a light cream (#F3EEE3) with crisp edges. A colour combo keeps White's or Black's own ground exactly and puts two or three colours that belong together only on the top bar, the line under it, Next, the chosen thing's mark and the headings, with one small detail of its own (a double rule or a dotted line under the top bar, a pill-shaped Next, rounder or square corners, a frame or a line round the chosen thing, or bolder icons); none of them moves. The hall's screens, the stream and the phones never change with it.
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.29 each arrangement has a hundred colour sets. The first ten, under **Default**, are the same in every arrangement: **Black**, **White**, **Graphite**, **Slate**, **Ash**, **Saffron**, **Teal**, **Indigo**, **Plum** and **Rich gold**. Your **Favourites** come next, then ninety more in the arrangement's own families, then **Your own**. **Follow the computer**, the first choice, is **Black** when the computer is set to dark and **White** when it is set to light, and changes when the computer does. Each tool keeps its own colour on its icon. The hall's screens, the stream and the phones never change with it.
 
-**Show tools** has four still looks for a show desk:
-
-- **Broadcast**: graphite panels with the shared red LIVE, bhagwa Next and kesar warnings.
-- **Stage desk**: a very dark ground, dim warm panels and softer cream words, for a dark hall.
-- **Daylight**: light panels, dark words and strong edges, for a bright room or a projector showing the operator window.
-- **Signal**: blue and violet panels, a magenta top bar and lime Next, for a bold desk that is easy to pick out.
-
-**Haldi** has a warmer yellow ground. Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use **Depth**'s rounded column panels in their own colours, as every appearance does. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
+The appearances before alpha.29 (the colour combos, **Festivals**, **Jewels**, **Show tools** and the rest) are gone. A computer that had **Black** or **White** keeps it; any other becomes **Follow the computer**. Appearances of your own are kept, under **Your own** in every arrangement.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
 **How:**
 
-1. Choose **View**, then **Appearance**, then one of them. It changes at once.
-2. Or choose **Appearance…** there to see each as a small picture of this window, in its family. Type a word of its name or its family in **Find an appearance** to see only those.
+1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once.
+2. Or choose **Appearance…** and look under **Colours**: each is a small picture of this window, in its family. Type a word of its name or its family in **Find an appearance** to see only those.
 3. Press **Favourite** to keep the one chosen at the top, under **Favourites**. Press it again to take it off.
-4. It stays chosen when Drashti starts again.
+4. It stays chosen in this arrangement when Drashti starts again.
 
-![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
 
 ## Your own appearance
 
-**What it is.** An appearance you make from one Drashti came with: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
+**What it is.** An appearance you make from one of the colour sets: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
 
 **When you would use it.** For the mandir's own colours.
 
@@ -43,22 +73,22 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Moving appearances
 
-**What it is.** Twenty-eight of the eighty-four appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. A slow light also drifts across the left column and the middle, behind their words. LIVE, Next, Back, the clears and the slides stay still.
+**What it is.** Some appearances before alpha.29 moved gently in the top bar and the thin band under it. Since alpha.29 every colour set is still, so the window does not move in them; the Appearance window says **… is still.** under **Moving**. LIVE, Next, Back, the clears and the slides never moved.
 
-**When you would use it.** For a festival's look, or turn **Moving** off to keep the window still.
+**When you would use it.** To check that the window will stay still.
 
 **How:**
 
 1. Choose **View**, **Appearance**, then **Appearance…**
-2. Turn **Moving** on or off. It stays as you leave it.
-3. Moving looks pause while the operator window is hidden or minimised. **Moving** off, or **Interface motion** set to **Off**, keeps them still.
+2. Read the words under **Moving**: they say whether the chosen colours move.
+3. **Moving** off, or **Motion** set to **Reduced**, keeps any of them still.
 4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
 
-![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
 
 ## Layout
 
-**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every appearance, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does. The names are Gujarati and Hindi words: Saral (સરળ, सरल) is simple, Ek (એક, एक) is one, and Rekha (રેખા, रेखा) is a line.
+**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every arrangement and every colour set, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does. The names are Gujarati and Hindi words: Saral (સરળ, सरल) is simple, Ek (એક, एक) is one, and Rekha (રેખા, रेखा) is a line.
 
 **When you would use it.** Choose the one that is easiest to work in. **Saral** suits most people.
 
@@ -70,23 +100,23 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
-## Interface motion
+## Motion
 
-**What it is.** How Drashti's own window moves: **Calm**, **Lively** or **Off**. A new install starts in **Lively**; a computer that had Drashti before keeps what it had (**Calm** unless someone chose). In **Calm** the **Library** fades in and out and a tool under LIVE fades open and closed; in **Lively** the **Library** slides in, a tool unrolls as it opens, and a button lifts a little as you point at it. Next, Back, the clears, the slides and the live picture never move, whichever you choose, and on a computer without a graphics chip Lively looks and moves as Calm does, and the tools and buttons simply change.
+**What it is.** How Drashti's own window moves, since alpha.29: **Bold**, **Calm** or **Reduced**. In **Bold**, panels, tabs, selections and moved rows glide into place. In **Calm**, dialogs, sheets, menus and notices arrive and leave gently. In **Reduced**, the window stays still. A new install starts in **Bold**; a computer that had Drashti before keeps what it had (**Lively** became **Bold**, **Off** became **Reduced**), or **Calm** if nobody chose. The show's controls, the thumbnails and the live picture stay in place whichever you choose.
 
-**When you would use it.** Choose **Off** if moving panels distract, or for someone who finds motion hard.
+**When you would use it.** Choose **Reduced** if moving panels distract, or for someone who finds motion hard.
 
 **How:**
 
 1. Choose **View**, **Appearance**, then **Appearance…**
-2. Under **Interface motion**, choose **Calm**, **Lively** or **Off**.
-3. The computer's own setting to reduce motion turns it all off too.
+2. Under **Motion**, choose **Bold**, **Calm** or **Reduced**.
+3. The computer's own setting to reduce motion means **Reduced**, whatever is chosen. The window says so under **Motion**.
 
-![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. Reduce motion or Interface motion Off keeps the photo still. Any key, click or tap ends it at once.
+**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 
