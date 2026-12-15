@@ -170,6 +170,31 @@ export function parseDraftCombination(input: unknown): DraftCombination {
 export function parseDraftCatalogue(input: unknown): DraftCatalogue {
   return catalogueSchema.parse(input);
 }
+/**
+ * parseDraftCatalogue's own result for a catalogue it has already accepted, made without checking it again (sc-pstart,
+ * alpha.29): the same fields in its order, each name and family trimmed as it trims them, and the input's own role maps
+ * kept (the caller freezes them). Only for the bundled catalogues whose texts the build checked
+ * (main/appearance/catalogue-texts.ts), which also holds that this gives parseDraftCatalogue's exact result for each of
+ * them. Anything else goes through parseDraftCatalogue.
+ */
+export function rebuildCheckedCatalogue(input: unknown): DraftCatalogue {
+  const data = input as DraftCatalogue;
+  return {
+    version: data.version,
+    status: data.status,
+    arrangement: data.arrangement,
+    combinations: data.combinations.map((entry) => ({
+      id: entry.id,
+      name: entry.name.trim(),
+      family: entry.family.trim(),
+      arrangement: entry.arrangement,
+      base: entry.base,
+      default: entry.default,
+      tokens: entry.tokens,
+    })),
+    defaultIds: { dark: data.defaultIds.dark, light: data.defaultIds.light },
+  };
+}
 /** Diagnostics still run every numeric and spread rule, even when this structure fails. */
 export function parseDraftCandidateCatalogue(input: unknown): DraftCandidateCatalogue {
   return candidateSchema.parse(input);
