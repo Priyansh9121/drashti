@@ -259,6 +259,10 @@ function PlacedToolRail({
   // stands over the grid under the header, as the header's own More panel does (the top slot stacks above the grid:
   // arrangement-grid.css).
   const [menuHost, setMenuHost] = useState<HTMLElement | null>(null);
+  // The tool the keyboard was on as its button went (the window widening or narrowing past it): its own chip, or More,
+  // has the keyboard after the change (D123 in A29-OPEN-ITEMS-SWEEP.md), never the page.
+  const lostFocus = useRef<ToolId | null>(null);
+  const keptFocus = useRef(false);
   const menuId = useId();
   const [place, setPlace] = useState({ top: 0, left: 0 });
   const hasMore = overflow.length > 0;
@@ -283,6 +287,21 @@ function PlacedToolRail({
     setOpen(true);
   };
   useLayoutEffect(() => {
+    keptFocus.current = false;
+    const id = lostFocus.current;
+    lostFocus.current = null;
+    if (id === null) return;
+    const at = document.activeElement;
+    if (at !== null && at !== document.body && at.isConnected) return;
+    // Its chip where the top bar has room for it now, else More where it is folded (the open menu shuts as the keyboard
+    // leaves it, below).
+    const to =
+      (visible.includes(id) ? buttons.current.get(id) : undefined) ?? (hasMore ? more.current : null);
+    if (!to) return;
+    keptFocus.current = true;
+    to.focus({ preventScroll: true });
+  });
+  useLayoutEffect(() => {
     if (!expanded) return;
     const rect = more.current?.getBoundingClientRect();
     if (rect) {
@@ -292,7 +311,8 @@ function PlacedToolRail({
         left: Math.max(4, Math.min(rect.left, window.innerWidth - 224)),
       });
     }
-    buttons.current.get(focusedOverflow)?.focus({ preventScroll: true });
+    // Not where the keyboard has just gone to a chip or More as the tool it was on left the menu (above).
+    if (!keptFocus.current) buttons.current.get(focusedOverflow)?.focus({ preventScroll: true });
   }, [expanded, focusedOverflow]);
   useEffect(() => {
     if (!expanded) return;
@@ -306,8 +326,22 @@ function PlacedToolRail({
         setOpen(false);
       }
     };
+    // The keyboard gone from the open menu to anything but More (a chip, as its tool leaves the menu as the window
+    // widens): the menu shuts, as a menu button's menu does.
+    const left = (event: FocusEvent) => {
+      if (
+        event.target instanceof Node &&
+        !menu.current?.contains(event.target) &&
+        !more.current?.contains(event.target)
+      )
+        setOpen(false);
+    };
     window.addEventListener('pointerdown', outside, true);
-    return () => window.removeEventListener('pointerdown', outside, true);
+    window.addEventListener('focusin', left, true);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('focusin', left, true);
+    };
   }, [expanded]);
   const focusItem = (id: ToolId | 'more') => {
     if (id === 'more') more.current?.focus({ preventScroll: true });
@@ -402,7 +436,11 @@ function PlacedToolRail({
           tabIndex={folded ? (expanded && roving === id ? 0 : -1) : !foldedFocus && roving === id ? 0 : -1}
           ref={(node) => {
             if (node) buttons.current.set(id, node);
-            else buttons.current.delete(id);
+            else {
+              // Still in the page as React lets it go: the keyboard on it is about to be lost (read after the change).
+              if (buttons.current.get(id) === document.activeElement) lostFocus.current = id;
+              buttons.current.delete(id);
+            }
             // A closed folded tool returns focus to its visible More trigger, never a hidden menu item.
             registerTrigger(id, folded && !expanded ? more.current : node);
           }}
