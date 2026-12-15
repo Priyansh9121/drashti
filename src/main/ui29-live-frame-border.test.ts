@@ -14,7 +14,12 @@ import { describe, expect, it } from 'vitest';
 const ROOT = new URL('../renderer/src/', import.meta.url);
 const FRAME = "[data-testid='live-preview']";
 
-type Rule = { file: string; media: string[]; selectors: string[]; body: string };
+interface Rule {
+  file: string;
+  media: string[];
+  selectors: string[];
+  body: string;
+}
 
 /** Every style sheet of the window, by its path under src/renderer/src. */
 const sheets = (readdirSync(ROOT, { recursive: true }) as string[])
@@ -48,7 +53,12 @@ const nest = (parent: string[], child: string): string[] =>
       );
 
 /** One open block: a style rule (its selectors), or an at-rule (none, and the style rule it is in, if any). */
-type Level = { prelude: string; selectors: string[]; owner: string[]; declarations: string[] };
+interface Level {
+  prelude: string;
+  selectors: string[];
+  owner: string[];
+  declarations: string[];
+}
 
 /** Every style rule of a sheet, its selectors resolved through nesting, with the at-rules it is in (comments out). */
 function rulesOf(file: string, css: string): Rule[] {
