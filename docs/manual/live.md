@@ -14,7 +14,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. Below 700 px tall, LIVE keeps its whole 16:9 picture and Audio and Video share one row. Up to 740 px tall, an open tool scrolls in its own room below LIVE; opening Chat brings its newest messages into view.
+A cued video’s card is one row at every width of LIVE: its name shortens first, ending in “…” (rest the mouse on it to read it whole), while **Preparing first frame…** or **Cue ready**, **Go** and **Cancel** stay whole and in place. At LIVE’s smallest width its first frame joins the row once the cue is ready. Only an error takes a row of its own, with **Go** and **Cancel** kept in place. Below 700 px tall, LIVE keeps its whole 16:9 picture and Audio and Video share one row. Up to 740 px tall, an open tool scrolls in its own room below LIVE; opening Chat brings its newest messages into view.
 
 When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
@@ -22,7 +22,7 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 ## Next and Back
 
-**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. The small picture under **Back** and **Next** shows what Next will put up. **Oops**, beside the **LIVE** heading, puts back what was up before the last change.
+**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. The small picture under **Back** and **Next** shows what Next will put up. **Oops**, beside the **LIVE** heading, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
 
 **When you would use it.** For every slide of the sabha.
 

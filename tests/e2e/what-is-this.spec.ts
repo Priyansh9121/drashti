@@ -19,13 +19,7 @@ import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
-import {
-  EXPECTED_LIVE_TOOLS,
-  SIMPLE_ONLY_LIVE_TOOLS,
-  selectLiveTool,
-  visitEachLiveTool,
-  mountLegacyLiveTools,
-} from './live-tools';
+import { EXPECTED_LIVE_TOOLS, SIMPLE_ONLY_LIVE_TOOLS, selectLiveTool, visitEachLiveTool } from './live-tools';
 
 /*
  * "What is this?" on the operator panels (Session 25): the ? on a panel's heading opens its two or
@@ -96,17 +90,35 @@ test('What is this? opens a panel’s words by its heading, never over the show 
       }
       const absent = state === 'library' ? 'sabhaflow' : 'library';
       const topics = inWindow.filter((id) => id !== absent);
-      const identities = await win
-        .locator('[data-what-is-this]')
-        .evaluateAll((asks) => asks.map((ask) => ask.getAttribute('data-testid') ?? '').sort());
-      expect(identities, `${tool.name}, ${state} open: exact Help identity set`).toEqual(
+      const identities = () =>
+        win
+          .locator('[data-what-is-this]')
+          .evaluateAll((asks) => asks.map((ask) => ask.getAttribute('data-testid') ?? '').sort());
+      // alpha.29: the Wallpapers' ? is in the picker the Wallpaper row's ▾ opens, at the end of its hint line
+      // (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5: "The picker does exactly what alpha.28's Wallpapers panel
+      // does"; design-zones/BUILD-SPEC.md §1b; the lead's Wallpaper picker ruling), so the set is read with the picker
+      // shut, without it, and again open, where it is the whole set as before (help-targets.spec.ts reads it so since
+      // 6ba1f3080).
+      expect(
+        await identities(),
+        `${tool.name}, ${state} open, the Wallpaper picker shut: exact Help identity set`,
+      ).toEqual(
+        [...topics.filter((id) => id !== 'wallpapers'), tool.help].map((id) => `what-is-this-${id}`).sort(),
+      );
+      await win.getByTestId('wallpaper-choose').click();
+      const picker = win.getByTestId('wallpaper-picker');
+      await expect(picker).toBeVisible();
+      expect(await identities(), `${tool.name}, ${state} open: exact Help identity set`).toEqual(
         [...topics, tool.help].map((id) => `what-is-this-${id}`).sort(),
       );
+      await expect(picker.getByTestId('what-is-this-wallpapers')).toHaveCount(1);
       expect(await win.getByTestId(`what-is-this-${absent}`).count(), `${state}: other space absent`).toBe(0);
       for (const id of topics) {
         await expect(win.getByTestId(`what-is-this-${id}`)).toHaveCount(1);
         coveredTopics.add(id);
       }
+      await picker.getByTestId('wallpaper-picker-close').click();
+      await expect(picker).toHaveCount(0);
       for (const root of EXPECTED_LIVE_TOOLS)
         await expect(
           win.getByTestId(`what-is-this-${root.help}`),
@@ -729,33 +741,47 @@ test('an open card has exactly one position in a whole Tab circuit, through ever
   await app.close();
 });
 
+/*
+ * alpha.29 (lead-approved, 16 Dec: the legacy fixture is retired, d10581c36 and 847a5be00): what MUST-2 guards, a
+ * keyboard opening of an adjacent card closing the older one with backward focus visible, is the Help cards' own
+ * (WhatIsThis.tsx), not a fold's, so it is checked in the built Console window, not a fixture. Its pair was MIDI's and
+ * OSC's sections, adjacent in alpha.28's column (the legacy fixture kept them so after the one-body rail, 5c9296208,
+ * its OSC header between their two ?). The Console's tool slot holds one tool at a time (ToolDock.tsx), so no two tool
+ * sections are adjacent there; the adjacent pair in that right column is LIVE's ? (LivePreview.tsx, LIVE's title line)
+ * and Back and Next's ? (NextBack.tsx, Up next's line), both in the arranged LIVE (ArrangementLive.tsx; 2d2aa5976).
+ * Nothing between them takes the keyboard (Up next's picture and words are not focusable; the live zoom's buttons come
+ * only with a zoomable picture, LiveZoom.tsx), so one Tab from the older card's Got it reaches the next ?, as from
+ * MIDI's ? it reached OSC's before the fixture (62f9b6848); backward, each stop is visible with its ring as before.
+ */
 test('keyboard opening an adjacent card closes the older card and keeps backward focus visible (helpcards MUST-2)', async () => {
   const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await win.setViewportSize(CI_WINDOW);
-  await operatorReady(win);
-  await helpOn(win);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
   try {
-    legacy = await mountLegacyLiveTools(win, test.info());
-    const fixture = legacy.root;
-    const midi = fixture.getByTestId('what-is-this-midi');
-    const osc = fixture.getByTestId('what-is-this-osc');
-    const oscToggle = fixture.getByTestId('group-osc-toggle');
-    await midi.focus();
+    const win = await operatorPage(app);
+    await win.setViewportSize(CI_WINDOW);
+    await operatorReady(win);
+    await helpOn(win);
+    const live = win.getByTestId('what-is-this-live');
+    const nextBack = win.getByTestId('what-is-this-nextback');
+    for (const ask of [live, nextBack])
+      expect(
+        await ask.evaluate(
+          (el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
+        ),
+        'the ? in the arranged LIVE’s slot',
+      ).toBe('live');
+    await live.focus();
     await win.keyboard.press('Enter');
     const card = win.getByTestId('what-is-this');
-    await expect(card).toContainText(PANEL_HELP.midi.text);
+    await expect(card).toContainText(PANEL_HELP.live.text);
+    await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
     await win.keyboard.press('Tab');
-    await expect(oscToggle).toBeFocused();
-    await win.keyboard.press('Tab');
-    await expect(osc).toBeFocused();
+    await expect(nextBack).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(card).toHaveCount(1);
-    await expect(card).toContainText(PANEL_HELP.osc.text);
-    await expect(midi).toHaveAttribute('aria-expanded', 'false');
+    await expect(card).toContainText(PANEL_HELP.nextback.text);
+    await expect(live).toHaveAttribute('aria-expanded', 'false');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-    for (const target of [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle, midi]) {
+    for (const target of [card.getByRole('button', { name: 'Open the manual' }), nextBack, live]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
       expect(
@@ -773,14 +799,20 @@ test('keyboard opening an adjacent card closes the older card and keeps backward
     }
     await expect(card).toHaveCount(1);
   } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
+    await app.close();
   }
 });
 
+/*
+ * alpha.29: the tools are the top bar's toolbar (ToolRail.tsx PlacedToolRail, placement 'topbar'; 2d2aa5976, eb8aa9072),
+ * its one Tab stop the selected tool's chip, or More where the top bar folds that tool into it (at 1024 QR code, MIDI
+ * and OSC: design-zones/BUILD-SPEC.md §2; the lead's ruling, folded or not); the open tool is in the grid's tool slot
+ * under LIVE, its own scroll box a stop before its controls (ToolDock.tsx; d10581c36). So the trigger is no longer the
+ * stop just before the open tool's controls, as alpha.28's rail beside LIVE was: the keyboard walks to the toolbar's stop
+ * and back with Tab (as focus-keeper.spec.ts reads the toolbar's stop natively since 642aabf61), and the walk from MIDI
+ * to OSC is the toolbar's own: Right along the chips or, folded, More's menu opened with Enter on the tool it was on,
+ * then Down (388b23aa8; ui29-tool-more.spec.ts); choosing from it gives the keyboard back to More.
+ */
 test('keyboard rail navigation removes an outgoing Help portal before another tool opens, and the new card keeps backward focus visible', async () => {
   const { app } = await launchApp();
   try {
@@ -806,29 +838,49 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
       card.getByRole('button', { name: 'Open the manual' }),
       midi,
       win.getByTestId('group-midi-toggle'),
-      win.getByTestId('tool-rail-midi'),
       ...(await drawerStop()),
     ]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
     }
-    // Back from the drawer's own stop to the tools.
-    for (const _stop of await drawerStop()) {
-      await win.keyboard.press('Tab');
-      await expect(win.getByTestId('tool-rail-midi')).toBeFocused();
-    }
-    await win.keyboard.press('ArrowDown');
+    const focused = () => win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
+    /** Tab (or Shift+Tab) from where the keyboard is until it is on `id`: the stops it passed, at most `most`. */
+    const walk = async (key: 'Tab' | 'Shift+Tab', id: string, most = 120) => {
+      const passed: string[] = [];
+      for (let i = 0; i < most && (await focused()) !== id; i++) {
+        passed.push(await focused());
+        await win.keyboard.press(key);
+      }
+      expect(await focused(), `${key} reaches ${id}`).toBe(id);
+      return passed;
+    };
+    // The toolbar's one stop: MIDI's chip, or More while the top bar folds MIDI into it (alpha.29, above).
+    const midiRail = win.getByTestId('tool-rail-midi');
     const oscRail = win.getByTestId('tool-rail-osc');
+    const more = win.getByTestId('tool-more');
+    const folded = (await more.count()) === 1 && !(await midiRail.isVisible());
+    await walk('Shift+Tab', folded ? 'tool-more' : 'tool-rail-midi');
+    if (folded) {
+      // More opens on the tool it was on, MIDI; Down goes on to OSC.
+      await win.keyboard.press('Enter');
+      await expect(win.getByTestId('tool-more-menu')).toBeVisible();
+      await expect(midiRail).toBeFocused();
+      await win.keyboard.press('ArrowDown');
+    } else await win.keyboard.press('ArrowRight');
     await expect(oscRail).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(oscRail).toHaveAttribute('aria-expanded', 'true');
-    await expect(win.getByTestId('tool-rail-midi')).toHaveAttribute('aria-expanded', 'false');
+    await expect(midiRail).toHaveAttribute('aria-expanded', 'false');
     await expect(card).toHaveCount(0);
     await expect(midi).toHaveCount(0);
+    // Chosen from More, the keyboard is back on More (ToolRail.tsx: a folded tool's trigger is its visible More).
+    if (folded) await expect(more).toBeFocused();
     const oscToggle = win.getByTestId('group-osc-toggle');
     const osc = win.getByTestId('what-is-this-osc');
-    await win.keyboard.press('Tab');
-    await expect(oscToggle).toBeFocused();
+    // Back down to the open OSC: the tool slot's own stop, where it is one, just before its controls.
+    const passed = await walk('Tab', 'group-osc-toggle');
+    if ((await drawerStop()).length)
+      expect(passed.at(-1), 'the drawer’s stop just before OSC').toBe('tool-drawer-scroll');
     await win.keyboard.press('Tab');
     await expect(osc).toBeFocused();
     await win.keyboard.press('Enter');
@@ -837,7 +889,7 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(osc).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
     const backward = [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle];
-    for (const target of [...backward, oscRail, ...(await drawerStop())]) {
+    for (const target of [...backward, ...(await drawerStop())]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
       // The drawer is a box round the tool, not an action: the card may stand over its middle.

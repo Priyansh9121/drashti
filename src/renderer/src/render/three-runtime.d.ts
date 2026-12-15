@@ -166,6 +166,10 @@ declare module 'three' {
   export class CircleGeometry extends BufferGeometry {
     constructor(radius?: number, segments?: number, thetaStart?: number, thetaLength?: number);
   }
+  export class Color {
+    set(value: string): this;
+    getHexString(): string;
+  }
   export class Material {
     opacity: number;
     transparent: boolean;
@@ -181,6 +185,7 @@ declare module 'three' {
   }
   export class MeshBasicMaterial extends Material {
     constructor(options: { color: string; transparent: boolean; opacity: number });
+    color: Color;
   }
   export class MeshStandardMaterial extends Material {
     constructor(options: {
@@ -191,6 +196,7 @@ declare module 'three' {
       opacity: number;
       depthWrite: boolean;
     });
+    color: Color;
   }
   export class Texture {
     needsUpdate: boolean;
@@ -258,6 +264,13 @@ declare module 'three' {
     setSize(width: number, height: number, updateStyle: boolean): void;
     setClearColor(colour: number, alpha: number): void;
     render(scene: Scene, camera: Camera): void;
+    /**
+     * Prepares the programs of `scene`'s objects as `targetScene` (its lights) would draw them; compileAsync resolves
+     * once every one is ready (r158 on; without waiting where the GPU has KHR_parallel_shader_compile). Optional: a
+     * renderer double may have neither.
+     */
+    compile?: (scene: Object3D, camera: Camera, targetScene?: Scene | null) => Set<Material>;
+    compileAsync?: (scene: Object3D, camera: Camera, targetScene?: Scene | null) => Promise<Object3D>;
     getContext(): WebGL2RenderingContext;
     dispose(): void;
     forceContextLoss(): void;

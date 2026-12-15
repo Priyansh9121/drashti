@@ -64,12 +64,22 @@ const fixedLiveRects = (win: Page) =>
     }),
   );
 
+/*
+ * alpha.29, Pro Mode (Simple Mode keeps alpha.28's Layout: ui29 CHANGES-29.md Layout §9): the console arrangement's
+ * columns (6883eeb92 grid, 96a5ae10b sizing, 68105b6ba the arrangement Pro opens in; design-zones/BUILD-SPEC.md §2:
+ * 224 · 1fr · 300 at 1024, 258 · 1fr · 340 at 1280, the 1280 values held above it). The live column's default is 300
+ * at 1024 and 340 from 1280; its most is the window less the 400 px middle and the playlists' least, 224, up to 620
+ * (arrangement-columns.ts `liveMax`; arrangement-columns.test.tsx: [224, '1fr', 400] at 1024); its least stays 300. The
+ * splitters lie over the columns with no room of their own (arrangement-grid.css `.arrangement-divider`), so the three
+ * columns fill the window and each divider's 25 px target is 24 px over the column before it and its 1 px line the next
+ * column's first pixel (as a25-motionpanels-column-reset.spec.ts reads them since 497cf2c05).
+ */
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
-    { width: 1024, height: 645, resetWidth: 380, liveMax: 380 },
-    { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
+    { width: 1024, height: 645, resetWidth: 380, liveMax: 380, pro: { resetWidth: 300, liveMax: 400 } },
+    { width: 1280, height: 720, resetWidth: 380, liveMax: 620, pro: { resetWidth: 340, liveMax: 620 } },
     // P3b: the live column's default is 420 from 1400 px wide (Layout.tsx).
-    { width: 1440, height: 820, resetWidth: 420, liveMax: 620 },
+    { width: 1440, height: 820, resetWidth: 420, liveMax: 620, pro: { resetWidth: 340, liveMax: 620 } },
   ]) {
     for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
       test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected`, async () => {
@@ -86,10 +96,14 @@ for (const mode of ['pro', 'simple'] as const) {
         // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
         const soft = expect.configure({ soft: true });
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+        const pro = mode === 'pro';
+        // This mode's live column: Simple Mode's alpha.28 numbers, Pro Mode's the console arrangement's (above).
+        const live = pro ? size.pro : size;
         // Two 1 px dividers (alpha.28 UI, Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 380.
-        await expect(splitter).toHaveAttribute('aria-valuemax', String(size.liveMax));
+        // Pro Mode's: 400 at 1024 (above).
+        await expect(splitter).toHaveAttribute('aria-valuemax', String(live.liveMax));
         for (const [key, columnWidth] of [
-          ['Enter', size.resetWidth],
+          ['Enter', live.resetWidth],
           ['Home', 300],
         ] as const) {
           // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
@@ -98,7 +112,7 @@ for (const mode of ['pro', 'simple'] as const) {
           // Fixed size fixtures also check real rectangles; ARIA alone cannot certify the available layout room.
           await expect
             .poll(() =>
-              win.evaluate(() => {
+              win.evaluate((pro) => {
                 const columns = ['column-left', 'column-middle', 'column-right'].map((id) => {
                   const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
                   if (!el) throw new Error(`Missing ${id}`);
@@ -113,14 +127,20 @@ for (const mode of ['pro', 'simple'] as const) {
                 return {
                   rightWidth: boxes[2]?.width,
                   columnMinima: [
-                    (boxes[0]?.width ?? 0) >= 241.5,
+                    // The playlists' least: Simple Mode's alpha.28 242; Pro Mode's 224 (above).
+                    (boxes[0]?.width ?? 0) >= (pro ? 223.5 : 241.5),
                     (boxes[1]?.width ?? 0) >= 399.5,
                     (boxes[2]?.width ?? 0) >= 299.5,
                   ],
                   targets: splitters.map((el) => {
                     const box = el.getBoundingClientRect();
-                    const before = el.previousElementSibling?.getBoundingClientRect();
-                    const after = el.nextElementSibling?.getBoundingClientRect();
+                    // Pro Mode: the two columns it divides (the playlists | the middle, the middle | LIVE), not its
+                    // own neighbours in the page, since it lies over them (above).
+                    const at = el.getAttribute('aria-label') === 'Resize the playlists' ? 0 : 1;
+                    const before =
+                      (pro ? boxes[at] : el.previousElementSibling?.getBoundingClientRect()) ?? null;
+                    const after =
+                      (pro ? boxes[at + 1] : el.nextElementSibling?.getBoundingClientRect()) ?? null;
                     return [
                       box.width,
                       before ? before.right - box.left : null,
@@ -129,18 +149,20 @@ for (const mode of ['pro', 'simple'] as const) {
                   }),
                   fillsViewport:
                     // Two column dividers of 1 px each (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
-                    Math.abs(boxes.reduce((sum, box) => sum + box.width, 0) + 2 - innerWidth) <= 1,
+                    // Pro Mode: none, the splitters lying over the columns (above).
+                    Math.abs(boxes.reduce((sum, box) => sum + box.width, (pro ? 0 : 2) - innerWidth)) <= 1,
                   noSidewaysScroll: columns.every((el) => el.scrollWidth <= el.clientWidth + 1),
                 };
-              }),
+              }, pro),
             )
             .toEqual({
               rightWidth: columnWidth,
               columnMinima: [true, true, true],
               // Each divider: a 25 px grab area, 24 px over the column before it, 1 px of its own (ui/splitter-targets.css).
+              // Pro Mode: the same 25 and 24, its 1 px line over the next column, which touches the one before (above).
               targets: [
-                [25, 24, 1],
-                [25, 24, 1],
+                [25, 24, pro ? 0 : 1],
+                [25, 24, pro ? 0 : 1],
               ],
               fillsViewport: true,
               noSidewaysScroll: true,
@@ -186,6 +208,9 @@ for (const mode of ['pro', 'simple'] as const) {
           await soft.poll(() => headingProblems(win)).toEqual([]);
           if (mode === 'pro') {
             const trigger = win.getByTestId(`tool-rail-${tool.id}`);
+            // alpha.29: a tool the top bar folds into More is reached through More, as the operator does (live-tools.ts
+            // selectLiveTool; the lead's ruling: folded or not, whatever the width the fold starts at).
+            if (!(await trigger.isVisible())) await win.getByTestId('tool-more').click();
             await trigger.click();
             await expect(trigger).toHaveAttribute('aria-expanded', 'false');
             await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
@@ -196,7 +221,14 @@ for (const mode of ['pro', 'simple'] as const) {
   }
 }
 
-test('Pro Mode at 1024 × 645: Audio stays inside the live column when it scrolls', async () => {
+/*
+ * alpha.29: Pro Mode has no live column (d10581c36 "Mount native arrangement composition in operator App"; the lead's
+ * LIVE monitor ruling). LIVE stands in its own grid slot and the open tool lies in the slot under it, which scrolls in
+ * its own room (`tool-drawer-scroll`; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own
+ * slots"; design-zones/BUILD-SPEC.md §2, `right`); its trigger is the top bar's chip (2d2aa5976, eb8aa9072). So Audio
+ * stays inside that slot, where alpha.28's stayed inside the live column.
+ */
+test('Pro Mode at 1024 × 645: Audio stays inside the open tool’s slot under LIVE when it scrolls', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -208,36 +240,30 @@ test('Pro Mode at 1024 × 645: Audio stays inside the live column when it scroll
     }
   });
 
-  const live = win.getByRole('complementary', { name: 'Live', exact: true });
+  // The open tool's slot, under LIVE's (alpha.29, above).
+  const live = win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]');
   // A genuinely overflowing Audio body stays selected while its own drawer scrolls.
   await openSection(win, 'audio');
   const announcement = live.getByTestId('audio-group').getByTestId('chosen-said');
   await expect(announcement).toHaveCount(1);
-  const scrolling =
-    (await live.getAttribute('data-still')) === 'true'
-      ? live.getByTestId('tool-drawer-scroll')
-      : live.getByTestId('live-scroll');
+  const scrolling = live.getByTestId('tool-drawer-scroll');
   expect(await scrolling.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
   await scrolling.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  await expect(live.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
+  await expect(win.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
   await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
 
   // A screen-reader announcement below the visible part of the column used to escape its scroll area.
   const staysInColumn = await announcement.evaluate(
-    (el) => el instanceof HTMLElement && el.closest('aside')?.contains(el.offsetParent) === true,
+    (el) =>
+      el instanceof HTMLElement &&
+      el.closest('[data-arrangement-slot="tool"]')?.contains(el.offsetParent) === true,
   );
   expect(staysInColumn).toBe(true);
-  // What scrolls has scrolled: the part under a still LIVE block, or the whole column in a window too short for one
-  // (alpha.21, LiveColumn).
-  expect(
-    await live.evaluate((el) =>
-      el instanceof HTMLElement && el.dataset['still'] === 'true'
-        ? (el.querySelector('[data-testid="tool-drawer-scroll"]')?.scrollTop ?? 0)
-        : (el.querySelector('[data-testid="live-scroll"]')?.scrollTop ?? 0),
-    ),
-  ).toBeGreaterThan(0);
+  // What scrolls has scrolled: the open tool's room under LIVE (alpha.29, above; the part under a still LIVE block in
+  // alpha.21's LiveColumn).
+  expect(await scrolling.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   expect(await win.evaluate(() => document.scrollingElement?.scrollHeight)).toBe(CI_WINDOW.height);
   // The window's last row whole in sight: the show controls' strip since alpha.28.1 (the status bar until then).
   await expect(win.getByRole('region', { name: 'Show controls' })).toBeInViewport({ ratio: 1 });
@@ -403,11 +429,15 @@ const proBar = (first: string, lit: string[], wallpaper: string, blackout: strin
   // Pro Mode's since alpha.27 (the owner's review of 8 Dec, item 12); Picture in Picture left the bar in alpha.28
   // (P7: the top bar's alone, opening its own window).
   'Lower Thirds',
+  // The bar's end cell since alpha.29 (c9ec06fb0 "Keep Help beside Black-out in the bottom end cell", its
+  // arrangement-bottom.test.tsx case { simple: false, arranged: false }, the practice show's bar, which is not the
+  // arrangement's (App.tsx `arranged={!practising}`): the Wallpaper, then ? and Help, then Black-out;
+  // design-zones/PARITY-PHOTOS.md item 6, "Bottom strip, far end, before Black-out, in one cell with it").
+  wallpaper,
   'What is this? Show controls',
   // Help's switch, just after the strip's ?, since alpha.28.1 (the status bar's until then: the owner's "also remove
   // this line from bottom"): its ? and its word.
   '?Help',
-  wallpaper,
   blackout,
 ];
 
@@ -626,9 +656,11 @@ test('Simple Mode’s bar fits from 1008 px wide, its Slide, Background and Audi
       if (lit.includes(layer)) return `Clear ${layer} (on screen) ${key}`;
       return `Clear ${layer}`;
     }),
-    // Help's switch before the Wallpaper since alpha.28.1, as in Pro Mode's (the status bar's until then).
-    '?Help',
+    // Help's switch in the bar since alpha.28.1, as in Pro Mode's (the status bar's until then); since alpha.29 in the
+    // end cell after the Wallpaper, beside Black-out (c9ec06fb0, its arrangement-bottom.test.tsx case { simple: true };
+    // design-zones/PARITY-PHOTOS.md item 6).
     wallpaper,
+    '?Help',
     blackout,
   ];
   await expectBarAtEveryWidth(

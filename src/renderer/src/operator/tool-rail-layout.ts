@@ -16,12 +16,21 @@ export function toolChipCaption(id: ToolId): string {
 }
 
 const FOLDED = new Set<ToolId>(['qr-code', 'midi', 'osc']);
-/** Pure presentation decisions: original eligible order and ownership never change. */
+/**
+ * Pure presentation decisions: original eligible order and ownership never change. In the top bar, `folded` (measured:
+ * top-bar-fold.ts) is how many tools fold into More from the last; until it is measured, `compact` folds QR code, MIDI
+ * and OSC.
+ */
 export function toolRailPartition(
   eligible: readonly ToolId[],
   placement: ToolRailPlacement,
   compact: boolean,
+  folded?: number,
 ) {
+  if (placement === 'topbar' && folded !== undefined) {
+    const at = eligible.length - Math.min(Math.max(folded, 0), eligible.length);
+    return { visible: eligible.slice(0, at), overflow: eligible.slice(at) };
+  }
   const folds = placement === 'topbar' && compact;
   return {
     visible: eligible.filter((id) => !folds || !FOLDED.has(id)),

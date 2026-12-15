@@ -297,6 +297,13 @@ interface Volume {
   /** The anchor's own z (world units): the group rests there, plus the pose's z. */
   lift: number;
   materials: Material[];
+  /** Its surface materials and light (a volume's glow), whose colours a pose may set for the frame. */
+  surfaces: MeshStandardMaterial[];
+  glow?: MeshBasicMaterial;
+  /** Its own fill and light colour, and the pair last set ('fill glow'). */
+  fill: string;
+  light?: string;
+  inked: string;
   /**
    * A live node (a point field, or a volume rebuilt or moved per vertex): its group only moves; this places its parts
    * every frame from the pose, through `place`.
@@ -425,7 +432,18 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     });
     materials.add(made);
     target.materials.push(made);
+    target.surfaces.push(made);
     return made;
+  };
+  // A pose's colours for the frame (a takeover's outgoing look fading to the node's own), set only when they change.
+  const ink = (volume: Volume, pose: OrnamentPose) => {
+    const fill = pose.fill ?? volume.fill;
+    const light = pose.glow ?? volume.light;
+    const inked = `${fill} ${light ?? ''}`;
+    if (inked === volume.inked) return;
+    volume.inked = inked;
+    for (const surface of volume.surfaces) surface.color.set(fill);
+    if (volume.glow && light) volume.glow.color.set(light);
   };
   const add = (geometry: BufferGeometry, colour: string, target: Volume, own?: VolumeNode) => {
     geometries.add(geometry);
@@ -449,7 +467,11 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
         centre: [(centre[0] - origin[0]) * unit, -(centre[1] - origin[1]) * unit],
         lift: (node.kind === 'volume' || node.kind === 'points' ? (node.lift ?? 0) : 0) * unit,
         materials: [],
+        surfaces: [],
+        fill: node.fill,
+        inked: `${node.fill} ${node.kind === 'volume' ? (node.light?.colour ?? '') : ''}`,
       };
+      if (node.kind === 'volume' && node.light) volume.light = node.light.colour;
       volume.group.name = node.id;
       volume.group.position.set(volume.centre[0], volume.centre[1], 0);
       const view = node.kind === 'volume' || node.kind === 'points' ? worldView(node.view) : undefined;
@@ -510,6 +532,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
           if (glow) {
             materials.add(glow);
             volume.materials.push(glow);
+            volume.glow = glow;
           }
           const sweep = createLiveSweep(
             {
@@ -658,6 +681,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
           volume.group.scale.set(1, 1, 1);
           volume.group.visible = pose.opacity > 0;
           for (const material of volume.materials) material.opacity = pose.opacity;
+          ink(volume, pose);
           volume.live(pose, placement(pose, at, volume.view));
           continue;
         }
@@ -670,6 +694,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
         );
         volume.group.visible = pose.opacity > 0;
         for (const material of volume.materials) material.opacity = pose.opacity;
+        ink(volume, pose);
       }
       // A fixed orthographic camera keeps the volumes in register with the 2D layout: it never moves.
       if (fixed) camera.position.set(0, 0, stand);

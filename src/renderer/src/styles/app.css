@@ -816,16 +816,46 @@ body.web {
   --window-line: var(--color-line);
   --window-line-strong: var(--color-line-strong);
   --window-field: var(--color-field);
+  --window-live-edge: var(--color-live-edge);
+  --window-live-ring: var(--state-live-ring);
+}
+/*
+ * Outside the columns (a dialog, a menu, Simple Mode), in a colour set, the window draws in the left zone's colours: its
+ * headings readable on them (the left band's words fell under 4.5:1 on the left's surface in 8 of the 2,000 sets), and
+ * the left zone's LIVE mark, accent, warning and presses (shared/appearance/set-words.ts).
+ */
+body {
+  --color-heading: var(--set-heading-window, var(--window-heading));
+  --color-live-edge: var(--set-live-edge-left, var(--window-live-edge));
+  --set-accent-now: var(--set-accent-left);
+  --set-warning-now: var(--set-warning-left);
+  --set-press-depth-now: var(--set-press-depth-left);
+  --set-press-rekha-now: var(--set-press-rekha-left);
+}
+body [data-strip] {
+  --color-heading: var(--window-heading);
 }
 [data-zone='left'] {
   --zone-words-now: var(--zone-left-text);
   --color-heading: var(--zone-left-text, var(--window-heading));
   --color-danger: var(--danger-words-left, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-left, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-left, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-left);
+  --set-warning-now: var(--set-warning-left);
+  --set-press-depth-now: var(--set-press-depth-left);
+  --set-press-rekha-now: var(--set-press-rekha-left);
 }
 [data-zone='middle'] {
   --zone-words-now: var(--zone-middle-text);
   --color-heading: var(--zone-middle-text, var(--window-heading));
   --color-danger: var(--danger-words-middle, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-middle, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-middle, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-middle);
+  --set-warning-now: var(--set-warning-middle);
+  --set-press-depth-now: var(--set-press-depth-middle);
+  --set-press-rekha-now: var(--set-press-rekha-middle);
 }
 [data-zone='right'] {
   --zone-words-now: var(--zone-right-text);
@@ -833,6 +863,12 @@ body.web {
   --zone-on-band-now: var(--zone-right-on-band);
   --zone-strip-now: linear-gradient(90deg, var(--zone-right-band), var(--zone-right-band));
   --color-danger: var(--danger-words-right, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-right, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-right, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-right);
+  --set-warning-now: var(--set-warning-right);
+  --set-press-depth-now: var(--set-press-depth-right);
+  --set-press-rekha-now: var(--set-press-rekha-right);
 }
 [data-zone='bar'] {
   --zone-words-now: var(--zone-bar-text);
@@ -840,6 +876,12 @@ body.web {
   --zone-on-band-now: var(--zone-bar-on-band);
   --zone-strip-now: linear-gradient(90deg, var(--zone-bar-band), var(--zone-bar-band));
   --color-danger: var(--danger-words-bar, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-bar, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-bar, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-bar);
+  --set-warning-now: var(--set-warning-bar);
+  --set-press-depth-now: var(--set-press-depth-bar);
+  --set-press-rekha-now: var(--set-press-rekha-bar);
 }
 [data-zone='top'] {
   --zone-words-now: var(--zone-top-text);
@@ -850,6 +892,12 @@ body.web {
   --zone-line-now: var(--zone-top-line);
   --zone-edge-now: var(--zone-top-edge);
   --color-danger: var(--danger-words-top, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-top, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-top, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-top);
+  --set-warning-now: var(--set-warning-top);
+  --set-press-depth-now: var(--set-press-depth-top);
+  --set-press-rekha-now: var(--set-press-rekha-top);
 }
 [data-zone='desk'] {
   --zone-words-now: var(--zone-desk-text);
@@ -860,6 +908,12 @@ body.web {
   --zone-line-now: var(--zone-desk-line);
   --zone-edge-now: var(--zone-desk-edge);
   --color-danger: var(--danger-words-desk, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-desk, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-desk, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-desk);
+  --set-warning-now: var(--set-warning-desk);
+  --set-press-depth-now: var(--set-press-depth-desk);
+  --set-press-rekha-now: var(--set-press-rekha-desk);
 }
 [data-zone='side'] {
   --zone-words-now: var(--zone-side-text);
@@ -870,6 +924,12 @@ body.web {
   --zone-line-now: var(--zone-side-line);
   --zone-edge-now: var(--zone-side-edge);
   --color-danger: var(--danger-words-side, var(--window-danger));
+  --color-live-edge: var(--set-live-edge-side, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-side, var(--window-live-ring));
+  --set-accent-now: var(--set-accent-side);
+  --set-warning-now: var(--set-warning-side);
+  --set-press-depth-now: var(--set-press-depth-side);
+  --set-press-rekha-now: var(--set-press-rekha-side);
 }
 :is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']) {
   --color-fg: var(--zone-words-now, var(--window-words));
@@ -913,14 +973,6 @@ body.web {
   --color-muted: var(--wallpaper-on-band);
   --color-heading: var(--wallpaper-on-band);
   color: var(--wallpaper-on-band);
-}
-/*
- * Words on LIVE's fill (the top bar's LIVE badge, a lit control): a set's own words for it, as the bar's lit Black-out
- * has (operator/arrangement-bottom.css). White fell under 4.5:1 on a set's LIVE fill in 1,330 of the 2,000 sets
- * (2.77:1 in companion-desk-resting-needle's top bar); the set's word colour reaches it in every one. White elsewhere.
- */
-.bg-live.text-white {
-  color: var(--zone-right-on-live-label, #fff);
 }
 /* A control or row in a state: on its fill, its secondary words are the zone's words. */
 [data-zone]
@@ -968,6 +1020,52 @@ body.web {
   --color-muted: var(--zone-words-now, var(--window-words-muted));
   --color-faint: var(--zone-words-now, var(--window-words-faint));
 }
+/* Outside the columns (a dialog, a menu), the same in a colour set: the window's words. */
+body
+  :is(
+    button,
+    a[href],
+    summary,
+    [role='button'],
+    [role='link'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='tab'],
+    [role='treeitem'],
+    [role='row'],
+    [role='switch'],
+    [role='radio'],
+    [role='checkbox'],
+    .list-row-selected,
+    .list-row-marked,
+    .list-row-drop
+  ):is(
+    :hover,
+    :active,
+    :focus-visible,
+    [aria-pressed='true'],
+    [aria-selected='true'],
+    [aria-checked='true'],
+    [aria-current]:not([aria-current='false']),
+    [aria-expanded='true'],
+    [data-found],
+    [data-live],
+    .list-row-selected,
+    .list-row-marked,
+    .list-row-drop
+  ):not(
+    [data-next='true'],
+    [data-last-seconds],
+    .bg-next-wash,
+    .bg-warning-bg,
+    .bg-danger-bg,
+    .bg-success-bg
+  ):not([data-zone] *) {
+  --color-muted: var(--set-words-window, var(--window-words-muted));
+  --color-faint: var(--set-words-window, var(--window-words-faint));
+}
 /* On one of the window's washes (the left zone's surface): the window's words, wherever it is drawn. */
 :is(
     [data-zone='middle'],
@@ -984,6 +1082,71 @@ body.web {
   --color-heading: var(--window-heading);
   --color-danger: var(--window-danger);
   --zone-words-now: var(--window-words);
+}
+/*
+ * A press in a colour set (the lead's batch 4): where a zone's words would fall under 4.5:1 on its press (a light base
+ * lifting a dark zone toward its white words: three sets), the press takes less of them, still more than its hover's,
+ * so it still reads as pressed (--set-press-depth-<zone>, --set-press-rekha-<zone>, shared/appearance/set-words.ts). Every
+ * other press is the Layouts' own, as these fall back to (styles/look-depth.css, styles/layouts.css); the selector is
+ * doubled to win over theirs.
+ */
+:root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) {
+  --state-press: var(
+    --set-press-depth-now,
+    var(--depth-current-press, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)))
+  );
+}
+:root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) {
+  --d-hover-strong: var(
+    --set-press-rekha-now,
+    color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%)
+  );
+}
+/*
+ * The accent and a warning drawn as words or marks (.text-accent, .text-warning) in a colour set: each zone's, readable
+ * on its grounds (--set-accent-<zone>, --set-warning-<zone>); the appearance's own elsewhere. In Tailwind's layer, so
+ * a state's own colour (hover:text-fg) still comes after them.
+ */
+/*
+ * The lines between the columns (operator/ArrangementGrid.tsx, `list` and `live`), in a colour set: a column boundary
+ * shows at 3:1, so each line stands 3:1 off both columns wherever they are closer than that to each other, and off
+ * every column it runs beside where one colour can (--set-divider-<column>, shared/appearance/set-words.ts; White's
+ * LIVE line was 2.14:1 on its black LIVE column); its zone's own edge elsewhere.
+ */
+.arrangement-divider {
+  --divider-own-field: var(--color-field);
+}
+[data-arrangement-divider='list'] > * {
+  --color-field: var(--set-divider-list, var(--divider-own-field));
+}
+[data-arrangement-divider='live'] > * {
+  --color-field: var(--set-divider-live, var(--divider-own-field));
+}
+/* Simple Mode's and Practice's two splitters (operator/Layout.tsx), drawn in the window's field: the same rule. */
+:is([data-testid='column-left'], [data-testid='column-middle']) + [role='separator'] {
+  --divider-own-field: var(--color-field);
+}
+[data-testid='column-left'] + [role='separator'] > * {
+  --color-field: var(--set-layout-line-list, var(--divider-own-field));
+}
+[data-testid='column-middle'] + [role='separator'] > * {
+  --color-field: var(--set-layout-line-live, var(--divider-own-field));
+}
+/*
+ * ON AIR's words (stream/OnAirBadges.tsx: white on --color-onair): in a colour set, white where they read on the set's
+ * colour for it, else taken toward black (--set-onair-words, shared/appearance/set-words.ts; Black's #d095f6 gave white
+ * 2.25:1 in Simple Mode). The set's colour itself is kept, as the appearance service keeps every colour it supplies.
+ */
+.bg-onair.text-white {
+  color: var(--set-onair-words, #fff);
+}
+@layer utilities {
+  .text-accent {
+    color: var(--set-accent-now, var(--color-accent));
+  }
+  .text-warning {
+    color: var(--set-warning-now, var(--color-warning));
+  }
 }
 
 /*

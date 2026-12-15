@@ -92,3 +92,67 @@ describe('the template designs, loaded once a window has drawn (sc-pstart)', () 
     expect(designs.loadedTemplateDesign29('lt29-stand-in')).toBeUndefined();
   });
 });
+
+describe("the LIVE picture's warm-up: the designs asked for once the operator window has drawn (sc-pstart)", () => {
+  it('asks two frames on, at an idle moment, and resolves only once they are loaded', async () => {
+    const designs = await page('file:');
+    let resolved = false;
+    const loaded = designs.loadTemplateDesignsOnceDrawn29().then(() => {
+      resolved = true;
+    });
+    stepFrame();
+    expect(idles.size).toBe(0);
+    stepFrame();
+    expect([...idles.values()].map((idle) => idle.timeout)).toEqual([200]);
+    await settle();
+    expect(resolved).toBe(false);
+    expect(designs.loadedTemplateDesign29('lt29-stand-in')).toBeUndefined();
+    runIdle();
+    await loaded;
+    expect(designs.loadedTemplateDesign29('lt29-stand-in')).toEqual({ id: 'stand-in' });
+  });
+
+  it('shares a load already begun, at once, without waiting for frames', async () => {
+    const designs = await page('file:');
+    const loading = designs.loadTemplateDesigns29();
+    await designs.loadTemplateDesignsOnceDrawn29();
+    expect(frames.size + idles.size).toBe(0);
+    expect(designs.loadTemplateDesigns29()).toBe(loading);
+    expect(designs.loadedTemplateDesign29('lt29-stand-in')).toEqual({ id: 'stand-in' });
+  });
+
+  it('asks a second on at most in a window that draws no frames, and leaves nothing waiting', async () => {
+    const designs = await page('file:');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const loaded = designs.loadTemplateDesignsOnceDrawn29();
+      vi.advanceTimersByTime(999);
+      expect(frames.size).toBe(1);
+      vi.advanceTimersByTime(1);
+      expect(frames.size + idles.size + vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+      await loaded;
+      expect(designs.loadedTemplateDesign29('lt29-stand-in')).toEqual({ id: 'stand-in' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears that second once the window has drawn and is idle', async () => {
+    const designs = await page('file:');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const loaded = designs.loadTemplateDesignsOnceDrawn29();
+      expect(vi.getTimerCount()).toBe(1);
+      stepFrame();
+      stepFrame();
+      runIdle();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+      await loaded;
+      expect(designs.loadedTemplateDesign29('lt29-stand-in')).toEqual({ id: 'stand-in' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -1,5 +1,7 @@
 import type { BrowserWindow } from 'electron';
 import { animationById, animationLength, cutIntoUnits } from '../../shared/lower-third-animations';
+import { lowerThirdLengthAnimation29 } from '../../shared/lower-third-template-length-29';
+import { isTemplateStyle29 } from '../../shared/lower-third-template-registration-29';
 import type { LowerThirdLook } from '../../shared/lower-thirds';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThird, shownLines } from '../../shared/lower-thirds';
 import type { ScenarioDeps, ScenarioRun } from '../perf-scenarios';
@@ -111,10 +113,12 @@ const ALPHA17_BACKGROUNDS: readonly string[] = [
   'sparkles',
 ];
 
-/** A phase's length as `animationLength` gives it, moving Bold: a row made without its live lengths. */
+/**
+ * A phase's length as `animationLength` gives it, moving Bold: a row made without its live lengths. An alpha.29
+ * template's is its own plan's, whatever it is saved with (as the screens draw it).
+ */
 function boldLength(lowerThird: LowerThird, phase: 'in' | 'out'): number {
-  const id = phase === 'out' ? (lowerThird.outAnimation ?? lowerThird.animation) : lowerThird.animation;
-  const animation = animationById(id);
+  const animation = lowerThirdLengthAnimation29(lowerThird, phase);
   return animationLength(animation, phase, cutIntoUnits(shownLines(lowerThird.lines), animation).units);
 }
 
@@ -146,18 +150,22 @@ async function everyRow(): Promise<Played[]> {
   ]);
   /**
    * A lower third's phases as a screen moving Bold draws them (LowerThirdView.tsx's liveLength29 and takeoverLength29):
-   * the tier policy's lengths, and a reviewed motion's own where it draws that phase.
+   * the tier policy's lengths, and a reviewed motion's own where it draws that phase. An alpha.29 template's in and out
+   * are its own plan's, whatever it is saved with: it never draws a reviewed motion.
    */
   const liveLengths = (lt: LowerThird): PhaseLengths => {
     const { tier, drawing } = resolveLowerThirdTier(lt);
     const options = { movement: 'bold' as const, tier, reduced: false, drawing };
     const reviewed = animationById(lt.animation).reviewed?.id;
     const own =
-      drawing === 'alpha28' || tier === 'standard' || reviewed === undefined
+      drawing === 'alpha28' ||
+      tier === 'standard' ||
+      reviewed === undefined ||
+      isTemplateStyle29(lt.look.style)
         ? undefined
         : ltMotion29(reviewed);
     const phase = (p: 'in' | 'out') => {
-      const animation = animationById(p === 'out' ? (lt.outAnimation ?? lt.animation) : lt.animation);
+      const animation = lowerThirdLengthAnimation29(lt, p);
       const base = live.lowerThirdLiveLength(
         animation,
         p,

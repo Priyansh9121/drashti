@@ -289,10 +289,10 @@ const wordsUnderButtons = (row: Locator) =>
   });
 
 // docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900; 256 since alpha.28's even start and the Sabha
-// flow's 6 px line, the owner's A2) each row kept ~90 px for its hidden Edit, Add
-// item below and Remove, so its words had ~150 px and ran to 3 or 4 lines; there they fold into the ⋯ (under 20rem),
-// which keeps its own room (nothing lies over a row: sabha-flow-now-next's fit sweep). CI's light runners and its Black
-// job give both looks.
+// flow's 6 px line, the owner's A2; 222 in alpha.29's Console list column) each row kept ~90 px for its hidden Edit,
+// Add item below and Remove, so its words had ~150 px and ran to 3 or 4 lines; there they fold into the ⋯ (under
+// 20rem), which keeps its own room (nothing lies over a row: sabha-flow-now-next's fit sweep). CI's light runners and
+// its Black job give both looks.
 test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines beside its ⋯; under the mouse or the keyboard no row moves and no word is under a button', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
@@ -300,15 +300,23 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeTo(app, win, { width: 1280, height: 900 });
+    // The arranged columns are sized from the width the resize gave (ArrangementGrid.tsx `data-window-width`).
+    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1280');
     const panel = await openPanel(win);
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     const rows = panel.getByTestId('flow-row');
     await expect(rows).toHaveCount(5, { timeout: 30_000 });
-    // The left column's list: under 20rem, so each row's ⋯ alone.
+    // The left column's list: under 20rem, so each row's ⋯ alone. alpha.29 (the Console arrangement: 6883eeb92 grid,
+    // 96a5ae10b sizing): the list column is 258 at 1280 (design-zones/BUILD-SPEC.md §2; arrangement-grid.ts `console`
+    // [[224, 258], '1fr', [300, 340]]), less its splitter's 24 px gutter (arrangement-grid.css `padding-inline-end:
+    // 24px`) and the read list's 6 px edges (FlowViews.tsx `px-1.5`): 222 px where scrollbars take no room, and never
+    // more; alpha.28's was 256 (its 316 column less 48 and 12). The least keeps alpha.28's 16 px under that for the
+    // body's steady scrollbar (256 − 240): 206. (Lead-approved, 16 Dec: SC-SPECS2B-REPORT.md's proposal for this test.)
     const width = await panel
       .getByRole('list', { name: 'Sabha flow items' })
       .evaluate((list) => list.getBoundingClientRect().width);
-    expect(width, 'the list in the left column').toBeGreaterThanOrEqual(240);
+    expect(width, 'the list in the left column').toBeGreaterThanOrEqual(206);
+    expect(width, 'the list in the left column').toBeLessThanOrEqual(222);
     expect(width, 'the list in the left column').toBeLessThan(320);
     const rest = await rowLines(rows);
     expect(rest).toHaveLength(5);
@@ -338,6 +346,78 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     await expect(panel.getByTestId('flow-row-more').nth(3)).toBeVisible();
     expect(await rowLines(rows), 'with the keyboard').toEqual(rest);
     expect(await wordsUnderButtons(rows.nth(3)), 'the chosen row’s words under its ⋯').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * alpha.29's narrower left column (the lead's ruling for sabha-flow-edit:296, 16 Dec 2026): its list is 222 px at
+ * 1280 × 900 by design (258 column − 24 gutter − 2 × 6), and there a row may take two lines, never three. A row cut
+ * short ends there and has its whole words in its title. Counted as the eye sees them: the lines inside the row's own
+ * clipping boxes, not those laid out past them.
+ */
+test('Sabha flow: in alpha.29’s narrower left column (1280 × 900) each row shows at most two lines, and a row cut short has its whole words in its title', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeTo(app, win, { width: 1280, height: 900 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    const width = await panel
+      .getByRole('list', { name: 'Sabha flow items' })
+      .evaluate((list) => list.getBoundingClientRect().width);
+    const drawn = await rows.evaluateAll((all) =>
+      all.map((row) => {
+        // The row's visible room: itself and every box inside it that clips.
+        const clips = [row, ...row.querySelectorAll<HTMLElement>('*')].filter(
+          (el) => el === row || getComputedStyle(el).overflow !== 'visible',
+        );
+        const tops: number[] = [];
+        let hidden = false;
+        let words = '';
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (n.parentElement?.closest('.sr-only')) continue;
+          words += n.textContent ?? '';
+          if (!(n.textContent ?? '').trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) {
+            if (r.width <= 0.5 || r.height <= 0.5) continue;
+            const middle = r.top + r.height / 2;
+            const shown = clips
+              .filter((c) => c.contains(n))
+              .every((c) => {
+                const b = c.getBoundingClientRect();
+                return middle >= b.top && middle <= b.bottom;
+              });
+            if (shown) tops.push(r.top);
+            else hidden = true;
+          }
+        }
+        const line = Number.parseFloat(getComputedStyle(row).lineHeight) || 20;
+        let lines = 0;
+        let last = Number.NEGATIVE_INFINITY;
+        for (const top of tops.sort((a, b) => a - b))
+          if (top - last > line / 2) {
+            lines += 1;
+            last = top;
+          }
+        const titled = row.closest('[title]')?.getAttribute('title') ?? '';
+        const plain = (s: string) => s.replace(/\s+/gu, ' ').trim();
+        return { lines, hidden, whole: plain(titled) === plain(words), words: plain(words) };
+      }),
+    );
+    for (const [i, row] of drawn.entries()) {
+      const at = `row ${String(i + 1)} (“${row.words}”) at ${String(width)} px`;
+      expect(row.lines, `${at}: lines shown`).toBeLessThanOrEqual(2);
+      if (row.hidden) expect(row.whole, `${at}: cut short, its whole words in its title`).toBe(true);
+    }
   } finally {
     await app.close();
   }

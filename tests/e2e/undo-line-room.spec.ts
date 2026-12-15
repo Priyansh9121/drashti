@@ -29,8 +29,30 @@ const NAMES = ['Placeholder one', 'Placeholder two'] as const;
  * test). At 1280 × 720 the playlists start at 300 px (Layout.tsx: 1280 less 40 leaves 460 beside the middle's 400
  * and LIVE's 380), wider than C's 244, so the empty card's words wrap no taller; and the column is 75 px taller, so
  * the card's most is about 34 px more. The cap cannot bind.
+ *
+ * alpha.29: Pro Mode's wallpapers left the column for the Wallpaper row under it, directly above the bar of clears,
+ * their tiles in its picker (781956238 "Build list columns and the approved wallpaper picker"; d10581c36 mounts the
+ * arranged list column with no wallpapers; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b; the lead's
+ * Wallpaper picker ruling). What sits right on the line now is the column's body, the playlists (Layout.tsx LeftColumn,
+ * the line its foot), and what moves as the line comes or goes is that body's foot, by exactly the line's height, at
+ * every size: the anchor these checks read, in the wallpapers' place.
  */
 const ROOMY = { width: 1280, height: 720 } as const;
+
+/**
+ * Where the foot of the left column's body is: the part of the column the Undo line sits on (alpha.29, above), its
+ * last part before the Undo bar's own (UndoBar.tsx: its screen reader's lines, `undo-said`, then the line or its room).
+ */
+const bodyFoot = (win: Page) =>
+  win.evaluate(() => {
+    const column = document.querySelector('[data-left-column]');
+    const parts = column
+      ? [...column.children].filter((el) => !(el.getAttribute('data-testid') ?? '').startsWith('undo-'))
+      : [];
+    const body = parts.at(-1);
+    if (!body) throw new Error('the left column’s body is not in view');
+    return body.getBoundingClientRect().bottom;
+  });
 
 const input = (name: string): LowerThirdInput => ({
   lines: [name, 'Placeholder title', ''],
@@ -80,20 +102,15 @@ test('when the Undo line goes with the pointer over the left column, its room st
   await expect(panel.getByTestId('lower-third-row')).toHaveCount(NAMES.length);
 
   const column = win.getByRole('region', { name: 'Playlists' });
-  const walls = column.getByTestId('wallpapers');
   const line = win.getByTestId('undo-removal');
   const room = win.getByTestId('undo-room');
-  /** Where the wallpapers are: they sit right above the line, and move first when it comes or goes. */
-  const top = async () => {
-    const box = await walls.boundingBox();
-    if (!box) throw new Error('the wallpapers are not in view');
-    return box.y;
-  };
-  /** The pointer over the wallpapers, in the left column. */
-  const overWallpapers = async () => {
-    const box = await walls.boundingBox();
-    if (!box) throw new Error('the wallpapers are not in view');
-    await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  /** Where the column's body ends: it sits right above the line, and its foot moves when the line comes or goes. */
+  const foot = () => bodyFoot(win);
+  /** The pointer over the column's body, just above its foot, in the left column. */
+  const overBody = async () => {
+    const box = await column.boundingBox();
+    if (!box) throw new Error('the left column is not in view');
+    await win.mouse.move(box.x + box.width / 2, (await foot()) - 20);
   };
   /** The pointer out of the left column: over the middle of the window, beside it. */
   const elsewhere = async () => {
@@ -108,14 +125,14 @@ test('when the Undo line goes with the pointer over the left column, its room st
     await expect(line).toContainText(`Deleted “${name}”`);
   };
 
-  // No line yet: where the wallpapers are without it. The line comes with a change, and the wallpapers move up by
-  // its height (the change's own doing, asked for).
+  // No line yet: where the body's foot is without it. The line comes with a change, and the foot moves up by its
+  // height (the change's own doing, asked for).
   await expect(line).toHaveCount(0);
-  const without = await top();
+  const without = await foot();
   await deleteOne(NAMES[0]);
   const lineBox = await line.boundingBox();
   if (!lineBox) throw new Error('the Undo line is not in view');
-  const withLine = await top();
+  const withLine = await foot();
   expect(without - withLine).toBeCloseTo(lineBox.height, 0);
 
   // 1. The line's own Undo takes back the only change there is: the line goes at once, under the pointer. Its room
@@ -124,49 +141,49 @@ test('when the Undo line goes with the pointer over the left column, its room st
   await expect(row(NAMES[0])).toHaveCount(1);
   await expect(line).toHaveCount(0);
   await drawn(win);
-  expect(await top()).toBeCloseTo(withLine, 0);
+  expect(await foot()).toBeCloseTo(withLine, 0);
   await expect(room).toHaveCount(1);
   await expect(room).toBeEmpty();
-  // The pointer elsewhere: the room closes, and the wallpapers are back where they are without the line.
+  // The pointer elsewhere: the room closes, and the body's foot is back where it is without the line.
   await elsewhere();
   await expect(room).toHaveCount(0);
-  await expect.poll(top).toBeCloseTo(without, 0);
+  await expect.poll(foot).toBeCloseTo(without, 0);
 
-  // 2. A change, then the pointer over the wallpapers when its 10 s are up: the words go on time, their room stays
-  //    (the wallpapers stay where the pointer found them).
+  // 2. A change, then the pointer over the column's body when its 10 s are up: the words go on time, their room stays
+  //    (the body's foot stays where the pointer found it).
   await deleteOne(NAMES[0]);
-  expect(await top()).toBeCloseTo(withLine, 0);
-  await overWallpapers();
+  expect(await foot()).toBeCloseTo(withLine, 0);
+  await overBody();
   await later(win, 9_000);
   await drawn(win);
   await expect(line).toContainText(`Deleted “${NAMES[0]}”`);
   await later(win, 1_000);
   await drawn(win);
   await expect(line).toHaveCount(0);
-  expect(await top()).toBeCloseTo(withLine, 0);
+  expect(await foot()).toBeCloseTo(withLine, 0);
   await expect(room).toHaveCount(1);
   await expect(room).toBeEmpty();
   // Moved about inside the column, the room stays; moved out of it, it closes.
   await win.mouse.move(lineBox.x + lineBox.width / 2, lineBox.y + lineBox.height / 2);
   await drawn(win);
   await expect(room).toHaveCount(1);
-  expect(await top()).toBeCloseTo(withLine, 0);
+  expect(await foot()).toBeCloseTo(withLine, 0);
   await elsewhere();
   await expect(room).toHaveCount(0);
-  await expect.poll(top).toBeCloseTo(without, 0);
+  await expect.poll(foot).toBeCloseTo(without, 0);
 
   // 3. A change made from the live column, the pointer still there when its 10 s are up: no room is kept; the
-  //    wallpapers go back down at once, away from the pointer, as before.
+  //    body's foot goes back down at once, away from the pointer, as before.
   await deleteOne(NAMES[1]);
   // Its words are another lower third's, so its own height (they could wrap differently).
   const otherLine = await line.boundingBox();
   if (!otherLine) throw new Error('the Undo line is not in view');
-  expect(without - (await top())).toBeCloseTo(otherLine.height, 0);
+  expect(without - (await foot())).toBeCloseTo(otherLine.height, 0);
   await later(win, 10_000);
   await drawn(win);
   await expect(line).toHaveCount(0);
   await expect(room).toHaveCount(0);
-  expect(await top()).toBeCloseTo(without, 0);
+  expect(await foot()).toBeCloseTo(without, 0);
 
   // Edit > Undo still brings the change back after the line has gone (QA23-UNDOLINE-1), and no line or room comes.
   await chooseMenuItem(app, 'undo');
@@ -180,16 +197,18 @@ test('when the Undo line goes with the pointer over the left column, its room st
  * The same line at CI's 1024 × 645, with the playlists at their least, 242 px since alpha.28 UI P3 (220 in alpha.25's
  * UI1). There the line can
  * bring the wallpapers' card to its most, so their top may move less than the line's height (above). Their bottom is
- * what is anchored: it sits on the line's top and moves up by exactly the line's height.
+ * what is anchored: it sits on the line's top and moves up by exactly the line's height. alpha.29's Pro Mode: the
+ * playlists' least is 224 (the console arrangement's list column at 1024: 6883eeb92, 96a5ae10b, arrangement-columns.ts;
+ * design-zones/BUILD-SPEC.md §2), and the column's body is what sits on the line (above).
  */
-test('at 1024 × 645, with the playlists at their least, the wallpapers’ bottom stays on the Undo line’s top and moves up by exactly its height', async () => {
+test('at 1024 × 645, with the playlists at their least, the column body’s foot stays on the Undo line’s top and moves up by exactly its height', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
     'aria-valuenow',
-    '242',
+    '224',
   );
   await make(win, input(NAMES[0]));
   await openSection(win, 'lower-thirds');
@@ -198,13 +217,8 @@ test('at 1024 × 645, with the playlists at their least, the wallpapers’ botto
     .getByTestId('lower-third-row')
     .filter({ hasText: NAMES[0] });
   await expect(row).toHaveCount(1);
-  const walls = win.getByRole('region', { name: 'Playlists' }).getByTestId('wallpapers');
   const line = win.getByTestId('undo-removal');
-  const bottom = async () => {
-    const box = await walls.boundingBox();
-    if (!box) throw new Error('the wallpapers are not in view');
-    return box.y + box.height;
-  };
+  const bottom = () => bodyFoot(win);
   await expect(line).toHaveCount(0);
   const without = await bottom();
   await row.getByTestId('lower-third-delete').click();
@@ -222,15 +236,16 @@ test('at 1024 × 645, with the playlists at their least, the wallpapers’ botto
  * The first test's step 1 at CI's 1024 × 645 too (the review's S1): the line's own Undo, under the pointer, takes back
  * the only change there is. Its room is the line's own height (UndoBar.tsx), so the wallpapers' bottom, what is
  * anchored at this size (above), stays where the line had it until the pointer is elsewhere, then goes back down.
+ * alpha.29's Pro Mode: the column body's foot, as above.
  */
-test('at 1024 × 645, when the line’s own Undo takes it away under the pointer, its room keeps the wallpapers’ bottom where it was until the pointer is elsewhere', async () => {
+test('at 1024 × 645, when the line’s own Undo takes it away under the pointer, its room keeps the column body’s foot where it was until the pointer is elsewhere', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
     'aria-valuenow',
-    '242',
+    '224',
   );
   await make(win, input(NAMES[0]));
   await openSection(win, 'lower-thirds');
@@ -240,14 +255,9 @@ test('at 1024 × 645, when the line’s own Undo takes it away under the pointer
     .filter({ hasText: NAMES[0] });
   await expect(row).toHaveCount(1);
   const column = win.getByRole('region', { name: 'Playlists' });
-  const walls = column.getByTestId('wallpapers');
   const line = win.getByTestId('undo-removal');
   const room = win.getByTestId('undo-room');
-  const bottom = async () => {
-    const box = await walls.boundingBox();
-    if (!box) throw new Error('the wallpapers are not in view');
-    return box.y + box.height;
-  };
+  const bottom = () => bodyFoot(win);
   await expect(line).toHaveCount(0);
   const without = await bottom();
   await row.getByTestId('lower-third-delete').click();

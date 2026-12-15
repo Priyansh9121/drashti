@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 import { toolChipCaption, toolRailKey, toolRailPartition } from './tool-rail-layout';
+import { useTopBarFolds } from './top-bar-fold';
 import { ChevronDown } from '../ui/icons';
 import './tool-rail-placement.css';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -235,7 +236,12 @@ function PlacedToolRail({
   placement,
   compact = false,
 }: ToolRailProps & { placement: ToolRailPlacement }) {
-  const { visible, overflow } = toolRailPartition(eligible, placement, compact);
+  // In the top bar the tools fold into More as the live status beside them needs the room, measured
+  // (top-bar-fold.ts); the first drawing, before that, folds as `compact` says.
+  const host = useRef<HTMLDivElement>(null);
+  const estimate = toolRailPartition(eligible, placement, compact).overflow.length;
+  const folds = useTopBarFolds(placement === 'topbar', host, eligible.length, estimate);
+  const { visible, overflow } = toolRailPartition(eligible, placement, compact, folds ?? undefined);
   const running = useToolStatuses(eligible, statuses);
   const byTool = new Map(running.map((status) => [status.toolId, status]));
   const buttons = useRef(new Map<ToolId, HTMLButtonElement>());
@@ -443,6 +449,7 @@ function PlacedToolRail({
   ) : null;
   return (
     <div
+      ref={host}
       className="placed-tools"
       data-tool-placement={placement}
       data-tool-compact={compact ? 'true' : undefined}

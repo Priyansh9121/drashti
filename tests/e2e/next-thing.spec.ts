@@ -11,7 +11,10 @@ import { helpOn } from './help';
  * exactly what their keys do, at once. Placeholder content only.
  *
  * alpha.28 UI P5 (Direction A): Next shows Space, the key the operators press for it (→ does the same), 1.8 times as
- * wide as Back.
+ * wide as Back. alpha.29: Back, Next and Oops sit under the program in a `1fr 1.6fr auto` grid, so Next is 1.6 times as
+ * wide as Back (design-zones/BUILD-SPEC.md §1, "Back, Next and Oops sit under the program in a `1fr 1.6fr auto` grid";
+ * arrangement-live.css `.arrangement-live-actions`, 2d2aa5976; the lead's ruling of 14 Dec 21:56 that the arranged
+ * LIVE's Back · Next · Oops matches the approved redesign).
  */
 
 const live = (win: Page) =>
@@ -48,7 +51,7 @@ test('in a show, Next under LIVE is the one primary, with its key; Back beside i
   ]);
   expect(nextBox && liveBox && nextBox.y > liveBox.y + liveBox.height - 1).toBe(true);
   expect(backBox && nextBox && backBox.x < nextBox.x).toBe(true);
-  expect(backBox && nextBox && Math.abs(nextBox.width - 1.8 * backBox.width)).toBeLessThanOrEqual(0.5);
+  expect(backBox && nextBox && Math.abs(nextBox.width - 1.6 * backBox.width)).toBeLessThanOrEqual(0.5);
   // A presentation is shown, nothing live yet: Next starts it, and is the one primary.
   await expect(back).toBeDisabled();
   expect(await primaries(win)).toEqual(['NextSpace']);

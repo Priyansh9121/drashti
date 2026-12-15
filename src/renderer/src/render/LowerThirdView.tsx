@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
+import { drawnTakeover29 } from './lower-third-takeover-chain-29';
 import type { AnimationFrame, LowerThirdAnimation } from '../../../shared/lower-third-animations';
 import { animationById, cutIntoUnits as cut, REST } from '../../../shared/lower-third-animations';
 import { flareCss } from '../../../shared/lower-third-choreographies';
@@ -57,6 +58,7 @@ import { textLang } from './lang';
 import './lower-third-29.css';
 import { useReviewedEnvironment } from './lower-third-29-environment';
 import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
+import { lowerThirdLengthAnimation29 } from '../../../shared/lower-third-template-length-29';
 import { mergeReviewedNative29 } from '../../../shared/lower-third-29-frame';
 // Registers every alpha.29 lower-third motion (the view's one import of the registry).
 import { ltMotion29 } from '../../../shared/lt-motion-29';
@@ -165,7 +167,10 @@ function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 
   return motion.owns.includes(phase);
 }
 
-/** An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. */
+/**
+ * An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. An alpha.29
+ * template's are its own plan's, whatever it is saved with: its scene runs that plan (finding 9).
+ */
 function liveLength29(
   layer: LowerThirdLayer,
   animation: LowerThirdAnimation,
@@ -173,7 +178,8 @@ function liveLength29(
   units: number,
   options: LowerThirdLiveOptions,
 ): number {
-  const base = lowerThirdLiveLength(animation, phase, units, options);
+  const timed = isTemplateStyle29(layer.look.style) ? lowerThirdLengthAnimation29(layer, phase) : animation;
+  const base = lowerThirdLiveLength(timed, phase, units, options);
   if (options.reduced || options.movement === 'calm') return base;
   const motion = layerMotion29(layer, options.tier, options.drawing);
   if (!motion || !motionOwns29(motion, layer, phase)) return base;
@@ -517,6 +523,7 @@ function paintBandParts(
     overlay,
     alpha: ownFrame ? (faces?.plate ?? 1) : 0,
     transform: faces && offset ? offset : '',
+    nodes: ownFrame?.nodes,
   });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
   for (const word of targets.wordFaces) {
@@ -856,6 +863,8 @@ function LowerThirdPicture({
     movement,
     reduced: reduced29 || frozenAt !== undefined,
     accent: shown?.look.accent ?? DEFAULT_ACCENT,
+    look: shown?.look ?? null,
+    takeover: replacement && share29 ? { role: replacement.role, share: share29 } : null,
   });
   const live29 = useRef<Live29 | null>(null);
   useLayoutEffect(() => {
@@ -1505,7 +1514,18 @@ function LowerThirdPicture({
 export type LowerThirdViewProps = Omit<Parameters<typeof LowerThirdPicture>[0], 'replacement'> & {
   /** Runtime predecessor of the existing Take action; no saved-template or operator-control field. */
   takeover?: LowerThirdTakeover | null;
+  /**
+   * The Takes into the one up, or the one just hidden (EngineState.lowerThirdTakeovers, most recent first): a rapid
+   * Take carries a running handover on, and a hide during one takes both out together.
+   */
+  takeovers?: readonly LowerThirdTakeover[] | null;
 };
+
+/**
+ * Hidden while a handover into it runs: both, as they are drawn, go out together in this long a fade (Standard's
+ * out), the handover running on under it; then neither.
+ */
+const PAIR_OUT_MS = 180;
 
 /** Two landed pictures share a single replacement clock. Only their paint grounds change geometry. */
 export function LowerThirdView(props: LowerThirdViewProps) {
@@ -1513,7 +1533,10 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const to = props.layer;
   const state = props.takeover;
-  const tier = to ? lowerThirdLiveTier(to) : 'standard';
+  // The one a handover is into: the one up, or one hidden while a handover into it ran (below).
+  const leaving = to === null ? props.off : null;
+  const into = to ?? leaving?.layer ?? null;
+  const tier = into ? lowerThirdLiveTier(into) : 'standard';
   const hasInput = to !== null || props.off !== null;
   const environment = useReviewedEnvironment(
     hasInput,
@@ -1528,36 +1551,94 @@ export function LowerThirdView(props: LowerThirdViewProps) {
         : undefined,
     [hasInput, props.frozenAt, environment.frozen, props.reduced],
   );
-  const eligible =
-    state !== null &&
-    state !== undefined &&
-    to !== null &&
-    state.toId === to.id &&
-    state.from.id !== to.id &&
-    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+  // Whether one hands over to another on this screen, and how long a handover into one is here.
+  const handsOver = (outgoing: LowerThirdLayer, incoming: LowerThirdLayer) =>
+    outgoing.id !== incoming.id &&
+    resolveLowerThirdTier(outgoing).drawing !== 'alpha28' &&
     // A template draws its own authored scene: A goes at once and B plays its in (HANDOVER §10b), either way round.
-    !isTemplateStyle29(state.from.look.style) &&
-    !isTemplateStyle29(to.look.style) &&
-    tier !== 'standard' &&
+    !isTemplateStyle29(outgoing.look.style) &&
+    !isTemplateStyle29(incoming.look.style) &&
+    lowerThirdLiveTier(incoming) !== 'standard' &&
     !props.reduced &&
-    showsOn(to.where, props.place) &&
-    showsOn(state.from.where, props.place);
+    showsOn(incoming.where, props.place) &&
+    showsOn(outgoing.where, props.place);
+  const lengthOf = (incoming: LowerThirdLayer) =>
+    takeoverLength29(
+      incoming,
+      { movement: environment.movement, tier: lowerThirdLiveTier(incoming), reduced: props.reduced },
+      resolveLowerThirdTier(incoming).drawing,
+    );
+  // The Takes into it: the engine's list where it is this Take's, else the one predecessor (a hide keeps only the list).
+  const listed = props.takeovers?.[0]?.toId === into?.id ? props.takeovers : null;
+  const chain =
+    to !== null && state?.toId === to.id
+      ? listed && listed[0]?.at === state.at
+        ? listed
+        : [state]
+      : leaving
+        ? listed
+        : null;
+  const drawn = into && chain ? drawnTakeover29(chain, into, handsOver, lengthOf) : null;
+  const eligible = to !== null && drawn !== null;
   // The incoming item draws its own takeover where it owns one (alpha.29); both pictures share its state.
-  const toDrawing = to ? resolveLowerThirdTier(to).drawing : undefined;
+  const toDrawing = into ? resolveLowerThirdTier(into).drawing : undefined;
   const takeoverMs = takeoverLength29(
-    to,
+    into,
     { movement: environment.movement, tier, reduced: props.reduced },
     toDrawing,
   );
-  const incoming29 = eligible ? layerMotion29(to, tier, toDrawing) : null;
+  const now = props.frozenAt ?? engineNow();
+  // Hidden while the handover into it ran here: both go out together, from as they are (no jump), then neither.
+  const pairOutAt =
+    leaving &&
+    drawn &&
+    !environment.frozen &&
+    props.frozenAt === undefined &&
+    leaving.at - drawn.at < takeoverMs
+      ? leaving.at
+      : null;
+  const pairOut = pairOutAt !== null && now < pairOutAt + PAIR_OUT_MS;
+  const incoming29 = eligible || pairOut ? layerMotion29(into, tier, toDrawing) : null;
+  const outgoing = drawn?.from;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
     () =>
-      incoming29?.owns.includes('takeover') && state
-        ? createLtTakeoverShare29(incoming29, state.from.look)
+      incoming29?.owns.includes('takeover') && outgoing
+        ? createLtTakeoverShare29(incoming29, outgoing.look)
         : undefined,
-    [incoming29, state],
+    [incoming29, outgoing],
   );
-  const active = eligible && !environment.frozen && (props.frozenAt ?? engineNow()) - state.at < takeoverMs;
+  const active =
+    (eligible || pairOut) && drawn !== null && !environment.frozen && now - drawn.at < takeoverMs;
+  useLayoutEffect(() => {
+    const element = pair.current;
+    if (pairOutAt === null || !element) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      const left = pairOutAt + PAIR_OUT_MS - engineNow();
+      if (left <= 0) redraw();
+      // eslint-disable-next-line no-restricted-syntax -- decides no frame: only asks for a drawing once the fade (the engine's time) is over
+      else timer = setTimeout(settle, left + 1);
+    };
+    settle();
+    if (typeof element.animate !== 'function') return () => clearTimeout(timer);
+    // eslint-disable-next-line no-restricted-syntax -- seeked to the engine's time below and at every clock jump, paused when held
+    const fade = element.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: PAIR_OUT_MS,
+      fill: 'forwards',
+    });
+    // A screen that got the hide late is that far into the fade.
+    const seek = () => {
+      fade.currentTime = Math.min(PAIR_OUT_MS, Math.max(0, engineNow() - pairOutAt));
+      if (clockHeld()) fade.pause();
+    };
+    seek();
+    const unjump = onClockJump(seek);
+    return () => {
+      clearTimeout(timer);
+      unjump();
+      fade.cancel();
+    };
+  }, [pairOutAt]);
   useLayoutEffect(() => {
     const from = pair.current?.querySelector<HTMLElement>('[data-lt-replacement-role="from"] [data-lt-band]');
     const incoming = pair.current?.querySelector<HTMLElement>(
@@ -1604,26 +1685,37 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     props.bandOff,
   ]);
   if (!hasInput) return null;
+  // Its fade over: neither is drawn (its own out is never played after it).
+  if (pairOutAt !== null && !pairOut) return null;
   return (
     <div
       ref={pair}
-      data-lt-replacement-pair={eligible ? '' : undefined}
-      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+      data-lt-replacement-pair={eligible || pairOut ? '' : undefined}
+      data-lt-pair-out={pairOut ? '' : undefined}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        ...(pairOut && { opacity: Math.min(1, Math.max(0, 1 - (now - pairOutAt) / PAIR_OUT_MS)) }),
+      }}
     >
       {active && (
         <LowerThirdPicture
-          key={state.from.id}
+          key={drawn.from.id}
           {...props}
-          layer={state.from}
+          layer={drawn.from}
           off={null}
-          replacement={{ role: 'from', at: state.at, tier, ms: takeoverMs, share29 }}
+          replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
         />
       )}
       <LowerThirdPicture
-        key={to?.id ?? props.off?.layer.id}
+        key={into?.id}
         {...props}
+        {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
         replacement={
-          eligible ? { role: 'to', at: state.at, tier, onEnd: redraw, ms: takeoverMs, share29 } : undefined
+          (eligible || pairOut) && drawn
+            ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
+            : undefined
         }
       />
     </div>

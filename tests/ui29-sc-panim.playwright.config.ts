@@ -7,7 +7,7 @@ import base from '../playwright.config';
 export default defineConfig({
   ...base,
   testDir: './e2e',
-  testMatch: '**/ui29-sc-panim.probe.ts',
+  testMatch: '**/ui29-sc-panim*.probe.ts',
   globalSetup: './global-setup.ts',
   retries: 0,
   workers: 1,

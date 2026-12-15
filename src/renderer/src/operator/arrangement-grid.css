@@ -22,9 +22,34 @@
   flex-direction: column;
 }
 
-/* Preserve the existing 25px splitter target and keep it off body controls. It stops above Wallpaper. */
+/* Preserve the existing 25px splitter target and keep it off body controls. It stops above Wallpaper. The playlists'
+   column keeps it only where the tool rail meets its line (below). */
 .arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-gutter='end'] {
   padding-inline-end: 24px;
+}
+
+/*
+ * The playlists' column even at both ends, 8 px, the approved mock's list head (`.lhead`, 6px 8px), as the Wallpaper
+ * row under it (the lead's ruling of 16 Dec, option 2; it was 8 px from the window's edge and 32 px from the divider).
+ * So the divider after it keeps no empty end in it. The list's scroller runs to that end, its scrollbar along the line,
+ * so the divider's 24 px target lies just past the line instead, its line its first pixel, and the slot after the
+ * line keeps its first control 24 px in (its own 12 px and 12 more), clear of the target. The chat card's place gives
+ * the middle's 12 px back (ArrangementGrid.tsx). Where the tool rail meets the line (R, T) its 58 px chips (the owner's
+ * approved geometry) leave no room past it: the list keeps the gutter there and its divider the usual target
+ * (ui/splitter-targets.css; ArrangementGrid.tsx's `pastLine`).
+ */
+.arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-after-list] {
+  padding-inline-start: 12px;
+}
+
+.arrangement-divider[data-arrangement-past-line] .splitter-column-target {
+  width: 24px;
+  margin-inline-start: 0;
+}
+
+/* Its line on the divider's own pixel, as before: the target's first. */
+.arrangement-divider[data-arrangement-past-line] .splitter-column-target > span {
+  left: 0.5px;
 }
 
 .arrangement-grid[data-arrangement-resizable='true']
@@ -117,6 +142,47 @@
 .arrangement-slot[data-arrangement-slot='desk'] {
   flex-basis: 116px;
   height: 116px;
+}
+
+/* FIT-SOUND-STRIP: the Sound desk whole at the column's foot, however wide LIVE is made. Where the desk is under the
+   tools in LIVE's column, that column keeps the desk's 116 px (the tools may give all theirs), and LIVE gives way:
+   when the column cannot hold LIVE and the desk (1280 × 720 with LIVE at its 620 px, 569 px of LIVE in a 624 px column,
+   the desk pushed 61 px past the column's foot, its sliders cut and its mutes under the bar), LIVE's slot is that much
+   shorter and LIVE's own rows under Back and Next (the time bars, the cued video's card) scroll in what is left. Its
+   picture, Back, Next and Oops never move, nor slide under the header. Where it fits, nothing changes. */
+.arrangement-grid:not([data-arrangement-side='true'])
+  > .arrangement-right
+  > .arrangement-slot[data-arrangement-slot='live'] {
+  flex-shrink: 1;
+}
+.arrangement-grid:not([data-arrangement-side='true'])
+  > .arrangement-right
+  > .arrangement-slot[data-arrangement-slot='live']
+  > .arrangement-live {
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+}
+.arrangement-grid:not([data-arrangement-side='true'])
+  > .arrangement-right
+  > .arrangement-slot[data-arrangement-slot='live']
+  > .arrangement-live
+  > * {
+  flex-shrink: 0;
+}
+.arrangement-grid:not([data-arrangement-side='true'])
+  > .arrangement-right
+  > .arrangement-slot[data-arrangement-slot='live']
+  > .arrangement-live
+  > [data-testid='arrangement-live-details'] {
+  min-height: 0;
+  flex-shrink: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.arrangement-side:has(> .arrangement-slot[data-arrangement-slot='desk']) {
+  min-height: 116px;
 }
 
 .arrangement-slot[data-arrangement-slot='rail'][hidden] {

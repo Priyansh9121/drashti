@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
-import { isTransitionRework } from '../../src/shared/transition-reworks-29';
+import { TRANSITION_REWORKS, isTransitionRework } from '../../src/shared/transition-reworks-29';
 import {
   importAndGetIds,
   launchApp,
@@ -749,6 +749,106 @@ test('a GL transition draws its shader again when sought back or shown again, an
     await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
     await holdClock(app, at + FADE_MS);
     await expectSettled(audience, logo, 'after a loss: the Fade');
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * The same for the reworks (not among the 22): hidden and shown again mid-run, a rework's binding gives its surface back
+ * and makes it again. On the two GPU scenes (barn-doors-v, zoom-through) that release forces the canvas's context lost,
+ * so shown again the scene must draw on a fresh canvas, not mark this screen's GPU failed. One SVG rework (soft-cut)
+ * shows the same on its own surface. A real context loss afterwards still takes the Fade.
+ */
+test('a rework draws again when shown again mid-transition, and a real context loss takes the Fade', async ({
+  browserName: _browserName,
+}, info) => {
+  test.setTimeout(240_000);
+  const data = info.outputPath('retained-rework-again-user-data');
+  const pictures = info.outputPath('generated-pictures');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(pictures, { recursive: true });
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    },
+    data,
+  );
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    const { id, logo } = await richSlides(win, pictures);
+    await setUpScreen(win);
+    const audience = await outputPage(app);
+    await outputReady(audience);
+    await setMovement(app, 'bold');
+    await audience.emulateMedia({ reducedMotion: 'no-preference' });
+    const rework = () =>
+      root(audience).evaluate((layer) => {
+        const effect = layer.querySelector('[data-transition-rework]');
+        return {
+          kind: effect?.getAttribute('data-transition-rework') ?? null,
+          canvas: effect?.querySelector('canvas')?.style.display ?? null,
+          commands: effect?.querySelectorAll('[data-rework-command]').length ?? 0,
+        };
+      });
+    const items = TRANSITION_REWORKS.filter((row) => 'scene' in row || row.kind === 'soft-cut');
+    expect(items.map((row) => row.kind)).toEqual(['soft-cut', 'barn-doors-v', 'zoom-through']);
+    for (const item of items) {
+      const scene = 'scene' in item;
+      /** Drawn by its own surface now: the GPU scene's canvas shown, or the SVG rework's shapes. */
+      const drawing = async (label: string) => {
+        await expect(root(audience), label).toHaveAttribute('data-transition', item.kind);
+        await expect.poll(async () => (await rework()).kind, { message: label }).toBe(item.kind);
+        if (scene) await expect.poll(async () => (await rework()).canvas, { message: label }).toBe('');
+        else await expect.poll(async () => (await rework()).commands, { message: label }).toBeGreaterThan(0);
+      };
+      const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
+      await holdClock(app, at + item.durationMs * 0.3);
+      await drawing(`${item.kind} at 0.3`);
+      const shown = await signature(audience);
+      await pageHidden(audience, true);
+      await expect
+        .poll(rework, { message: `${item.kind} hidden: its surface given back` })
+        .toEqual({ kind: item.kind, canvas: 'none', commands: 0 });
+      await pageHidden(audience, false);
+      await drawing(`${item.kind} shown again`);
+      await expect
+        .poll(async () => difference(await signature(audience), shown), {
+          message: `${item.kind} draws the same moment again`,
+        })
+        .toBeLessThan(2);
+      await holdClock(app, at + item.durationMs * 0.6);
+      await drawing(`${item.kind} played on to 0.6`);
+      await holdClock(app, at + item.durationMs);
+      await expect(audience.locator('[data-transition-rework]')).toHaveCount(0);
+      await expectSettled(audience, logo, `${item.kind} shown again: end`);
+      await holdClock(app, at + item.durationMs + 1500);
+      await expectSettled(audience, logo, `${item.kind} shown again: hold`);
+    }
+
+    // A real context loss on a GPU scene still marks this screen's GPU failed: the Fade, ending clear.
+    const at = await begin(app, win, id, 'barn-doors-v', 1200, [audience]);
+    await holdClock(app, at + 360);
+    await expect.poll(async () => (await rework()).canvas).toBe('');
+    expect(
+      await audience.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(
+          '[data-layer="slide"] [data-transition-rework] canvas',
+        );
+        const lose = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+        lose?.loseContext();
+        return lose !== undefined && lose !== null;
+      }),
+    ).toBe(true);
+    await expect(root(audience), 'lost: the Fade').toHaveAttribute('data-transition', 'dissolve');
+    await expect(root(audience)).toHaveAttribute('data-transition-requested', 'barn-doors-v');
+    await expect(audience.locator('[data-transition-rework]')).toHaveCount(0);
+    await holdClock(app, at + FADE_MS);
+    await expectSettled(audience, logo, 'barn-doors-v lost: end');
   } finally {
     await app.close();
   }

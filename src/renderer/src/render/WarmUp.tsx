@@ -63,7 +63,7 @@ import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
 import { TransitionSweep } from './transition-effects';
-import { loadTemplateDesigns29 } from './template-designs-29';
+import { loadTemplateDesigns29, loadTemplateDesignsOnceDrawn29 } from './template-designs-29';
 
 /*
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
@@ -335,6 +335,15 @@ export const WARM_MAX_TEMPLATE_29: TemplateStyleId29 = 'lt29-three-plane-perfora
  */
 export async function warmTemplateDesigns29(): Promise<void> {
   await loadTemplateDesigns29().catch(() => undefined);
+}
+
+/**
+ * The LIVE picture's warm-up asks for the same designs once the operator window has drawn and is idle
+ * (template-designs-29.ts), never with the window's start, and still has them before it draws (sc-pstart, the lead's
+ * ruling of 16 Dec). An output's and the stream's warm-up ask at once: their warm-up is their start.
+ */
+export async function warmTemplateDesignsOnceDrawn29(): Promise<void> {
+  await loadTemplateDesignsOnceDrawn29();
 }
 
 /**
@@ -1507,7 +1516,8 @@ export function WarmUp({
   // warmread): a canvas read back there waits for every GPU job queued before it. Not decoded first: drawn as before.
   const structurePicture = useMemo(() => (page === 'live' ? makeStructurePicture() : ''), [page]);
   // The placeholder pictures decoded first, so every frame below draws them; and the alpha.29 templates' designs loaded
-  // (warmTemplateDesigns29), so their scenes draw from the first frame.
+  // (warmTemplateDesigns29; on the LIVE picture once the window has drawn and is idle), so their scenes draw from the
+  // first frame.
   useEffect(() => {
     let live = true;
     const images = Object.values(pictures).map((src) => {
@@ -1517,7 +1527,7 @@ export function WarmUp({
     });
     void Promise.all([
       ...images.map((img) => img.decode().catch(() => undefined)),
-      warmTemplateDesigns29(),
+      page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
     ]).then(() => {
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
@@ -1527,7 +1537,7 @@ export function WarmUp({
     return () => {
       live = false;
     };
-  }, [pictures, mark]);
+  }, [pictures, mark, page]);
   // Then frame by frame: the slides before for two frames; then every change part-way, the page's clock
   // paused so the GPU draws it all once (not again at every frame), until the frames come on time; again once
   // every picture in it is decoded where the screen draws it; again a moment on (what is drawn again in part);

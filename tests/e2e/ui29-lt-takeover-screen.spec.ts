@@ -19,6 +19,31 @@ import {
   testDisplays,
 } from './helpers';
 import { setMovement } from './placeholder-slides';
+import { join } from 'node:path';
+
+/**
+ * LT_TAKEOVER_TRACE=<folder>, for diagnosis only: a Chromium trace (the GPU process, the compositor and the screen's
+ * page) of each hall Take with a Max one in it, saved in that folder. LT_TAKEOVER_TRACE_MATCH=<text> traces instead
+ * the Takes whose step names it (as the problems list names them; empty, every Take). No check reads it.
+ */
+const TRACE_TO = process.env['LT_TAKEOVER_TRACE'] ?? '';
+const TRACE_MATCH = process.env['LT_TAKEOVER_TRACE_MATCH'] ?? '(Max)';
+const TRACE_CATEGORIES = [
+  'toplevel',
+  'gpu',
+  'gpu.service',
+  'gpu.decoder',
+  'viz',
+  'cc',
+  'benchmark',
+  'blink',
+  'media',
+  'v8.execute',
+  'disabled-by-default-gpu.service',
+  'disabled-by-default-gpu.decoder',
+  'disabled-by-default-devtools.timeline',
+  'disabled-by-default-devtools.timeline.frame',
+];
 
 /*
  * The Take's one predecessor (state.lowerThirdTakeover) on a real hall screen, once Scene passes it to LowerThirdView:
@@ -27,7 +52,9 @@ import { setMovement } from './placeholder-slides';
  * - a Standard one taken: no handover; A goes at once and B fades in (250 ms);
  * - a template, either way round: A goes at once and B plays its in (HANDOVER §10b);
  * - the screens read no Reduce motion (lower-third-29-environment.ts): a Pro takeover is the same under it;
- * - hidden part-way through a handover: A goes at once, B plays its out, then nothing;
+ * - a Take part-way through a handover (a rapid Take): the handover carries on from the one going, into the new one, on
+ *   its clock; the one half come in goes at once (its words not yet drawn); never three drawn;
+ * - hidden part-way through a handover: both, as drawn, go out together (a 180 ms fade), then nothing; no jump;
  * - each of the 48 alpha.29 motions taken over the one before it, Bold and Calm: both drawn, then B alone, landed;
  * - a key and fill pair (the stream's): both draw the same handover.
  * Placeholder words only. Each picture's words are measured as drawn: the opacity of its words' faces, all the way up.
@@ -245,7 +272,7 @@ const expectCut = (frames: Frame[], a: string, b: string, what: string, fade: bo
   expectSettled(frames, a, b, what);
 };
 
-test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a hide mid-handover leaves nothing, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
+test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a rapid Take carries the handover on, a hide mid-handover takes both out together, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
   const motions = ltMotionIds29();
   test.setTimeout(240_000 + motions.length * 10_000);
   const isMotion29 = (id: string) => ltMotion29(id) !== undefined;
@@ -373,8 +400,20 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       );
       await seeks(true);
       await longFrames();
+      const tracing = TRACE_TO !== '' && what.includes(TRACE_MATCH);
+      if (tracing)
+        await app.evaluate(
+          ({ contentTracing }, categories) =>
+            contentTracing.startRecording({ included_categories: categories, excluded_categories: ['*'] }),
+          TRACE_CATEGORIES,
+        );
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
       const frames = await watch(out, ms);
+      if (tracing) {
+        const file = join(TRACE_TO, `takeover-${String(Date.now())}.json`);
+        await app.evaluate(({ contentTracing }, path) => contentTracing.stopRecording(path), file);
+        console.info(`TAKEOVER-TRACE ${JSON.stringify({ what, file })}`);
+      }
       const lightSeeks = await seeks(true);
       const long = await longFrames();
       const shownAt = await win.evaluate(
@@ -410,8 +449,9 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
         expect(Math.max(...frames.map((f) => f.clips)), `${what}: its light's clips`).toBeGreaterThan(0);
       expect(lightSeeks, `${what}: a light clip seeked over and over`).toBeLessThanOrEqual(3);
     }
-    // A Take 200 ms into a handover: the one coming becomes the one going (one predecessor only), the first goes at
-    // once, never three drawn, nothing stuck. Its words as drawn either side of that Take are logged for the report.
+    // A Take 200 ms into a handover (a rapid Take): the handover carries on from the one going (the first), into the new
+    // one, on the first Take's clock (over by its 600 ms); the one half come in goes at once, its words not yet drawn.
+    // No jump in the words drawn, never three drawn, nothing stuck. Its words either side of that Take are logged.
     {
       const what = `Bold, a Take 200 ms into a handover (${pro1} over ${pro2} over ${pro1})`;
       const one = await take(inputOf(id(), pro2, 'Placeholder rapid one'), 200, `${what}, the first`);
@@ -422,12 +462,30 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       const two = await take(inputOf(id(), pro1, 'Placeholder rapid two'), 1500, what);
       expect(two.frames.filter((f) => f.pictures.length > 2).length, `${what}: never three drawn`).toBe(0);
       expect(
-        two.frames.filter((f) => of(f, one.a) !== undefined && of(f, two.b) !== undefined).length,
-        `${what}: the first one goes at once`,
+        two.frames.filter((f) => of(f, one.b) !== undefined && of(f, two.b) !== undefined).length,
+        `${what}: the one half come in goes at once`,
       ).toBe(0);
-      expectSettled(two.frames, two.a, two.b, what);
+      const carried = two.frames.filter((f) => roles(f) === 'from,to' && of(f, two.b) !== undefined);
+      expect(carried.length, `${what}: the handover carries on`).toBeGreaterThan(2);
+      for (const f of carried)
+        expect(
+          of(f, one.a)?.role,
+          `${what}: the one going is the first (${JSON.stringify(f.pictures)})`,
+        ).toBe('from');
+      expectWords(carried, one.a, two.b, what);
       const before = one.frames.at(-1);
       const after = two.frames.find((f) => of(f, two.b) !== undefined);
+      // No jump: the first's words as drawn just before that Take go on just after it.
+      expect(
+        Math.abs((of(after ?? NONE, one.a)?.words ?? 0) - (of(before ?? NONE, one.a)?.words ?? 0)),
+        `${what}: the first's words carry on`,
+      ).toBeLessThan(0.3);
+      const end = one.shownAt + 600;
+      expect(carried.at(-1)?.now ?? 0, `${what}: over by the first Take's 600 ms`).toBeLessThanOrEqual(
+        end + 34,
+      );
+      expect(carried.at(-1)?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(end - 50);
+      expectSettled(two.frames, one.a, two.b, what);
       console.info(
         `TAKEOVER-RAPID ${JSON.stringify({
           before: before?.pictures.map((p) => ({ id: p.id, role: p.role, words: round(p.words) })),
@@ -503,9 +561,10 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     }
     await out.emulateMedia({ reducedMotion: null });
 
-    // Hidden 200 ms into a handover (Bold): the takeover ends with the Take it belonged to, so A goes at once and B
-    // plays its out; never both after that, nothing stuck, and then no lower third at all. B's words as drawn at its
-    // out's first frame are logged for the report (console: TAKEOVER-HIDE).
+    // Hidden 200 ms into a handover (Bold): both, as they are drawn, go out together (a 180 ms fade on the engine's
+    // clock, the handover running on under it), then no lower third at all. Neither plays its own out after it, neither
+    // goes at once, and the words drawn never jump (the one half come in is never drawn whole). Nothing stuck. The
+    // words either side of the hide are logged for the report (console: TAKEOVER-HIDE).
     {
       const what = `Bold, hidden 200 ms into a handover (${pro2} over ${pro1})`;
       await first(inputOf(id(), pro1, 'Placeholder hide one'));
@@ -515,32 +574,45 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
         `${what}: the handover is running`,
       ).toBe(true);
       await dispatch(win, { type: 'hideLowerThird' });
-      const going = await watch(out, 2200);
+      const going = await watch(out, 1200);
       up = null as Input | null;
-      const outAt = going.findIndex((f) => of(f, one.b)?.phase === 'out');
-      expect(outAt, `${what}: B plays its out`).toBeGreaterThanOrEqual(0);
-      for (const f of going.slice(0, outAt))
-        expect(roles(f), `${what}: until the hide is drawn, the handover`).toBe('from,to');
-      expect((going[outAt]?.t ?? 0) - (going[0]?.t ?? 0), `${what}: the hide is drawn at once`).toBeLessThan(
-        150,
+      const offAt = await win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.lowerThirdOff?.at ?? 0,
       );
-      const after = going.slice(outAt);
-      expect(after.filter((f) => of(f, one.a) !== undefined).length, `${what}: A goes at once`).toBe(0);
-      expect(after.filter((f) => roles(f) !== '').length, `${what}: no handover after the hide`).toBe(0);
-      expect(after.filter((f) => f.pictures.length > 1).length, `${what}: never both after the hide`).toBe(0);
-      expect(after.filter((f) => of(f, one.b)?.phase === 'out').length, `${what}: B's out`).toBeGreaterThan(
-        2,
-      );
-      const gone = after.findIndex((f) => f.pictures.length === 0);
+      expect(offAt, `${what}: hidden`).toBeGreaterThan(0);
+      const gone = going.findIndex((f) => f.pictures.length === 0);
       expect(gone, `${what}: then gone`).toBeGreaterThan(0);
-      expect(after.slice(gone).filter((f) => f.pictures.length > 0).length, `${what}: nothing stuck`).toBe(0);
+      const fading = going.slice(0, gone);
+      for (const f of fading)
+        expect(roles(f), `${what}: both, as the handover, until gone (${JSON.stringify(f.pictures)})`).toBe(
+          'from,to',
+        );
+      expect(
+        fading.filter((f) => f.pictures.some((p) => p.phase === 'out' || p.phase === 'in')).length,
+        `${what}: neither plays its own out`,
+      ).toBe(0);
+      expect(going.slice(gone).filter((f) => f.pictures.length > 0).length, `${what}: nothing stuck`).toBe(0);
+      // Gone with the fade, on the engine's clock: by 180 ms after the hide (within two frames).
+      expect(going[gone]?.now ?? 0, `${what}: gone with its 180 ms fade`).toBeLessThanOrEqual(
+        offAt + 180 + 34,
+      );
+      expect(fading.at(-1)?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(offAt + 180 - 50);
+      // No jump: from the last frame before the hide on, each one's words move by at most a fade's step a frame.
+      const seen = [one.frames.at(-1) ?? NONE, ...fading];
+      for (const id of [one.a, one.b])
+        for (const [i, f] of seen.slice(1).entries())
+          expect(
+            Math.abs((of(f, id)?.words ?? 0) - (of(seen[i] ?? NONE, id)?.words ?? 0)),
+            `${what}: ${id}'s words never jump (${JSON.stringify(f.pictures)})`,
+          ).toBeLessThan(0.3);
       console.info(
         `TAKEOVER-HIDE ${JSON.stringify({
           what,
-          handoverFramesAfterHide: outAt,
-          bWordsAtHide: round(of(one.frames.at(-1) ?? NONE, one.b)?.words ?? 0),
-          bWordsAtOut: round(of(going[outAt] ?? NONE, one.b)?.words ?? 0),
-          outMs: round((after[gone]?.t ?? 0) - (after[0]?.t ?? 0)),
+          fadingFrames: fading.length,
+          wordsAtHide: one.frames.at(-1)?.pictures.map((p) => ({ id: p.id, words: round(p.words) })),
+          wordsAfter: fading[0]?.pictures.map((p) => ({ id: p.id, words: round(p.words) })),
+          goneAfterHideMs: round((going[gone]?.now ?? 0) - offAt),
         })}`,
       );
       await expect(out.getByTestId('lower-third-layer'), `${what}: gone`).toHaveCount(0);

@@ -221,6 +221,9 @@ export function FlowReadList({
               <button
                 type="button"
                 data-testid="flow-row"
+                // Two lines at most (alpha.29's narrower left column, the lead's ruling for sabha-flow-edit:296): a row
+                // cut short there has its whole words here.
+                title={[line.no, ...line.parts].join(' · ')}
                 aria-current={isNow ? 'step' : undefined}
                 onClick={() => {
                   onPick(i);
@@ -254,7 +257,7 @@ export function FlowReadList({
               >
                 {/* On the first line's middle (alpha.27, ui-flows12): 3 px down its 20 px (was 2, 1 px high). */}
                 {line.video && <Film size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-muted" />}
-                <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 min-w-0 flex-1">
                   <FlowLineWords line={line} lang={partsLang} />
                 </span>
               </button>

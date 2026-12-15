@@ -1,3 +1,4 @@
+import { loadThreeBackends } from '../../src/renderer/src/render/three-effects';
 import { createTransitionReworkSurface } from '../../src/renderer/src/render/transition-rework-surface';
 import { transitionReworkFrame } from '../../src/renderer/src/render/transition-reworks';
 import type { TransitionReworkKind } from '../../src/shared/transition-reworks-29';
@@ -13,7 +14,8 @@ import type { TransitionReworkKind } from '../../src/shared/transition-reworks-2
  */
 
 export interface PbrPoint {
-  ok: boolean;
+  /** The surface's paint: 'pending' only while three.js has not loaded (three-effects.ts). */
+  ok: boolean | 'pending';
   hash: string;
   drawn: number;
   error: number;
@@ -27,7 +29,7 @@ export interface PbrRow {
   endpoint: PbrPoint;
   failures: number;
   lost: boolean;
-  fallback: boolean;
+  fallback: boolean | 'pending';
   hiddenAfterLoss: boolean;
   ownedNodesAfterDispose: number;
 }
@@ -44,6 +46,9 @@ declare global {
 }
 
 window.runPbrProbe = async () => {
+  // An output loads three.js before the show's first frame (its warm-up; three-effects.ts, sc-pstart), so its surfaces
+  // draw at once. So does the probe: without it the first paint is 'pending' and the probe draws nothing.
+  await loadThreeBackends();
   const old = window.requestAnimationFrame.bind(window);
   let raf = 0;
   window.requestAnimationFrame = () => {
