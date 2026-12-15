@@ -243,14 +243,89 @@ const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
   (a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
 
 /**
+ * Where an alpha.29 motion's ornaments pass the words (D159): each line's ink (band pixels, null for a line with
+ * none), and the share of its strength each run of ornaments (ltOrnamentRuns29's, in order) keeps over each line's ink,
+ * for the words to read over any picture (lower-third-band-floor-29.ts, stackedWordsShares29). 1: all of it.
+ */
+export interface LtWordsCap29 {
+  readonly lines: readonly (LtRect29 | null)[];
+  readonly runs: readonly (readonly number[])[];
+}
+
+/**
+ * A scene's runs of ornaments, in the order drawn (the overlay groups each run as one layer): the inks each paints
+ * in. A reading ground between them is the band's own, never capped.
+ */
+export function ltOrnamentRuns29(nodes: readonly LtNode29[] | null): LtInk29[][] {
+  const runs: LtInk29[][] = [];
+  let run: Set<LtInk29> | null = null;
+  for (const node of nodes ?? []) {
+    if (ltReadingGround29(node)) {
+      run = null;
+      continue;
+    }
+    if (!run) {
+      run = new Set();
+      runs.push([]);
+    }
+    for (const ink of [node.fill, node.stroke])
+      if (ink !== undefined && ink !== 'none' && ink !== 'ground' && ink !== 'fromGround') run.add(ink);
+    runs[runs.length - 1] = [...run];
+  }
+  return runs;
+}
+
+/** Each line's share for the `index`th run (1 for a line with no ink), or null where every one keeps all of it. */
+function runShares(cap: LtWordsCap29 | null | undefined, index: number): number[] | null {
+  const run = cap?.runs[index];
+  if (!cap || !run) return null;
+  const shares = cap.lines.map((line, i) => (line ? Math.min(1, Math.max(0, run[i] ?? 1)) : 1));
+  return shares.some((share) => share < 1) ? shares : null;
+}
+
+/** A run's mask: whole, less `1 - share` of it over each line's ink, as one layer (its pieces never add up there). */
+function WordsCapMask({
+  id,
+  lines,
+  shares,
+}: {
+  id: string;
+  lines: readonly (LtRect29 | null)[];
+  shares: number[];
+}) {
+  const far = LT_LOGO_CUT_REACH_29;
+  return (
+    <mask id={id} maskUnits="userSpaceOnUse" x={-far} y={-far} width={2 * far} height={2 * far}>
+      <rect x={-far} y={-far} width={2 * far} height={2 * far} fill="#fff" />
+      {lines.map((line, i) => {
+        const share = shares[i] ?? 1;
+        return line && share < 1 ? (
+          <rect
+            key={i}
+            x={line.x}
+            y={line.y}
+            width={line.width}
+            height={line.height}
+            fill="#000"
+            fillOpacity={Math.round((1 - share) * 10000) / 10000}
+          />
+        ) : null;
+      })}
+    </mask>
+  );
+}
+
+/**
  * The overlay's markup: the scene's nodes in scene order, each run of ornaments in a group cut out of the logo's
- * square (when there is one). The groups follow the scene alone, so a logo measured later never remounts a node.
+ * square (when there is one), and kept to its share over the words' ink (`cap`). The groups follow the scene alone,
+ * so a logo or ink measured later never remounts a node.
  */
 export function LtMotionOverlayView29({
   id,
   nodes,
   from,
   logo,
+  cap,
   cutId,
   svgRef,
 }: {
@@ -258,16 +333,30 @@ export function LtMotionOverlayView29({
   nodes: readonly LtNode29[] | null;
   from?: LtLookInks29 | null | undefined;
   logo?: LtRect29 | null | undefined;
+  cap?: LtWordsCap29 | null | undefined;
   cutId: string;
   svgRef?: Ref<SVGSVGElement> | undefined;
 }) {
   const children: ReactNode[] = [];
+  const masks = new Map<string, number[]>();
   let run: LtNode29[] = [];
+  let runIndex = 0;
   const flush = () => {
     const first = run[0];
     if (!first) return;
+    const shares = runShares(cap, runIndex++);
+    const maskId = shares
+      ? `${cutId}-words-${shares.map((share) => Math.round(share * 255)).join('-')}`
+      : null;
+    if (maskId && shares) masks.set(maskId, shares);
     children.push(
-      <g key={`cut-${first.id}`} data-lt29-logo-cut="" clipPath={logo ? `url(#${cutId})` : undefined}>
+      <g
+        key={`cut-${first.id}`}
+        data-lt29-logo-cut=""
+        clipPath={logo ? `url(#${cutId})` : undefined}
+        mask={maskId ? `url(#${maskId})` : undefined}
+        data-lt29-words-cap={shares ? shares.join(' ') : undefined}
+      >
         {run.map((node) => (
           <NodeElement key={node.id} node={node} />
         ))}
@@ -300,6 +389,13 @@ export function LtMotionOverlayView29({
           </clipPath>
         </defs>
       )}
+      {cap && masks.size > 0 && (
+        <defs key="words-cap">
+          {Array.from(masks, ([maskId, shares]) => (
+            <WordsCapMask key={maskId} id={maskId} lines={cap.lines} shares={shares} />
+          ))}
+        </defs>
+      )}
     </svg>
   );
 }
@@ -314,10 +410,12 @@ export function LtMotionOverlay29({
   id,
   nodes,
   from,
+  cap,
 }: {
   id: string;
   nodes: readonly LtNode29[] | null;
   from?: LtLookInks29 | null | undefined;
+  cap?: LtWordsCap29 | null | undefined;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [logo, setLogo] = useState<LtRect29 | null>(null);
@@ -338,7 +436,17 @@ export function LtMotionOverlay29({
       observer.disconnect();
     };
   }, [measure]);
-  return <LtMotionOverlayView29 id={id} nodes={nodes} from={from} logo={logo} cutId={cutId} svgRef={svg} />;
+  return (
+    <LtMotionOverlayView29
+      id={id}
+      nodes={nodes}
+      from={from}
+      logo={logo}
+      cap={cap}
+      cutId={cutId}
+      svgRef={svg}
+    />
+  );
 }
 
 /**
