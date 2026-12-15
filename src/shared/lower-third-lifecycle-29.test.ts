@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
 import { hairlineCentreSnapshot } from './lower-third-lifecycle-hairline-centre-29';
+import { sidebarRiseSnapshot } from './lower-third-lifecycle-sidebar-rise-29';
 import { splitMeetSnapshot } from './lower-third-lifecycle-split-meet-29';
 import { tabPopSlideSnapshot } from './lower-third-lifecycle-tab-pop-slide-29';
 import { doubleHairlineSnapshot } from './lower-third-lifecycle-double-hairline-29';
@@ -173,5 +174,41 @@ describe('split-meet', () => {
     expect(at(6000).metrics['roleAt']).toBeCloseTo(0.04, 10);
     expect(at(3000).dashes.map((d) => d.part)).toEqual(['nameGround.outerEdge', 'roleGround.outerEdge']);
     expect(at(12000).metrics['nameAt']).toBeCloseTo(0.04, 10);
+  });
+});
+
+describe('sidebar-rise', () => {
+  const h = { from: 80, to: 120 };
+  it('out drainIntoRule drains the ground into the rule; the foot clears last', () => {
+    const at = (t: number) => sidebarRiseSnapshot('out', t, h);
+    expect(at(0).op).toBe('drainIntoRule');
+    expect(at(0).parts.panel?.sx).toBe(1);
+    expect(at(0).parts.accent).toMatchObject({ sy: 1, org: '50% 100%', kind: 'bar' });
+    expect(at(189).parts.panel?.sx).toBeCloseTo(0, 10);
+    expect(at(189).parts.panel?.org).toBe('0% 50%');
+    expect(at(189).parts.accent?.sy).toBeCloseTo(0.28, 10);
+    expect(at(420).parts.accent?.sy).toBe(0);
+    expect(at(94.5).parts.panel?.sx).toBeCloseTo(0.5, 10);
+  });
+  it('takeover ruleHeightAndGroundMorph extends the rule and grows the plate from it', () => {
+    const at = (t: number) => sidebarRiseSnapshot('takeover', t, h);
+    expect(at(0).metrics['ruleHeight']).toBe(80);
+    expect(at(270).metrics['ruleHeight']).toBeCloseTo(80 + 40 * 0.8, 10);
+    expect(at(600).metrics['ruleHeight']).toBe(120);
+    expect(at(0).parts.accent?.sy).toBeCloseTo(80 / 120, 10);
+    expect(at(600).parts.accent?.sy).toBe(1);
+    expect(at(0).parts.toPanel?.cl).toBe('inset(0 100.000% 0 0)');
+    expect(at(270).parts.toPanel?.cl).toBe('inset(0 20.000% 0 0)');
+    expect(at(600).parts.toPanel?.cl).toBe('inset(0 0.000% 0 0)');
+  });
+  it('loop ruleFootTrace runs down the rule, round the foot and back', () => {
+    const at = (t: number) => sidebarRiseSnapshot('loop', t, h);
+    expect(at(0).metrics['at']).toBeCloseTo(0.06, 10);
+    expect(at(0).metrics['onFoot']).toBe(0);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.94, 10);
+    expect(at(6000).metrics['onFoot']).toBe(1);
+    expect(at(6000).metrics['footStart']).toBeCloseTo(120 / 132, 10);
+    expect(at(12000).metrics['at']).toBeCloseTo(0.06, 10);
+    expect(at(3000).dashes[0]?.opacity).toBeLessThanOrEqual(0.1);
   });
 });
