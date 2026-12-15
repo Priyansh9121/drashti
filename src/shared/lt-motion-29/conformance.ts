@@ -58,6 +58,13 @@ function nonFinite(value: unknown, path: string, out: string[]): void {
       if (typeof v !== 'function') nonFinite(v, `${path}.${k}`, out);
 }
 
+/** The finiteness rule ltMotionProblems29 holds every value to, for any value (edge-boxes.ts shares it). */
+export function ltValueProblems29(value: unknown, path: string): string[] {
+  const out: string[] = [];
+  nonFinite(value, path, out);
+  return out;
+}
+
 /** Every contract rule a test can check without a DOM. Empty = conforms. */
 export function ltMotionProblems29(
   motion: LtMotion29,
