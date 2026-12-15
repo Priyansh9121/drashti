@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 import { editorClosed, openEditor } from './tool-window';
 
 /*
@@ -11,6 +12,13 @@ import { editorClosed, openEditor } from './tool-window';
  * what the faint icons held holds of the mark: only the running tool's button has one; it is unseen by screen readers
  * and adds no button and no Tab stop; its tone's icon is drawn in its token's colour in the middle of the button's line,
  * its words (one a row) in the quiet words' colour. tool-dock-status.test.ts measures those colours in every appearance.
+ * alpha.29 (ARR-CONSOLE; lead-approved, 16 Dec, sc-more's check): the tools are the top bar's chips and the mark is a
+ * badge in its chip's top right corner by design (2d2aa5976f, tool-rail-placement.css: `position: absolute; top: 0;
+ * right: 0` on the chip's own fill, its words `display: none` at every width), as a28-ui-tools.spec.ts pins it (corner,
+ * no words). So in place of "in the middle of the button's line" and the words from 1360 px: the badge wholly inside its
+ * chip, flush with the chip's top right corner (±0.5), clipped by nothing, its words not drawn, at every width here. Its
+ * icon's colour is held exactly as before. A timer's badge draws no number (tool-dock-status.ts: only Chat's status has
+ * one, its unread count), and that is held too.
  */
 
 const WIDTHS = [1280, 1920] as const;
@@ -32,10 +40,23 @@ const marks = (win: Page) =>
     if (!bar) throw new Error('No Tools grid');
     return [...bar.querySelectorAll<HTMLButtonElement>('button')].map((button) => {
       const box = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      // The chip's own box inside its edges: the badge's containing block (2d2aa5976f).
+      const inner = {
+        left: box.left + parseFloat(style.borderLeftWidth),
+        right: box.right - parseFloat(style.borderRightWidth),
+        top: box.top + parseFloat(style.borderTopWidth),
+        bottom: box.bottom - parseFloat(style.borderBottomWidth),
+      };
       const mark = button.querySelector<HTMLElement>('[data-tool-status]');
       const icon = mark?.querySelector('svg');
-      const iconBox = icon?.getBoundingClientRect();
+      const markBox = mark?.getBoundingClientRect();
       const words = mark?.querySelector<HTMLElement>('[data-tool-status-words]');
+      const number = mark?.querySelector<HTMLElement>('[data-tool-status-badge]');
+      // Every box round the badge that clips what it holds: the badge whole inside each.
+      const clippers: Element[] = [];
+      for (let up = mark?.parentElement; up; up = up.parentElement)
+        if (getComputedStyle(up).overflow !== 'visible') clippers.push(up);
       const shown = (el: Element | null | undefined) =>
         el !== null &&
         el !== undefined &&
@@ -48,9 +69,25 @@ const marks = (win: Page) =>
               hidden: mark.getAttribute('aria-hidden') === 'true',
               focusable: [mark, ...mark.querySelectorAll<HTMLElement>('*')].some((el) => el.tabIndex >= 0),
               icon: icon ? getComputedStyle(icon).color : null,
-              middle:
-                iconBox !== undefined &&
-                Math.abs(iconBox.y + iconBox.height / 2 - (box.y + box.height / 2)) <= 0.5,
+              corner:
+                markBox !== undefined &&
+                markBox.width > 0 &&
+                markBox.left >= inner.left - 0.5 &&
+                markBox.bottom <= inner.bottom + 0.5 &&
+                Math.abs(markBox.top - inner.top) <= 0.5 &&
+                Math.abs(markBox.right - inner.right) <= 0.5,
+              clipped:
+                markBox === undefined ||
+                clippers.some((c) => {
+                  const r = c.getBoundingClientRect();
+                  return (
+                    markBox.left < r.left - 0.5 ||
+                    markBox.right > r.right + 0.5 ||
+                    markBox.top < r.top - 0.5 ||
+                    markBox.bottom > r.bottom + 0.5
+                  );
+                }),
+              number: shown(number) && number ? number.textContent : null,
               words: shown(words) && words ? getComputedStyle(words).color : null,
             }
           : null,
@@ -86,7 +123,6 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
     await row.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(win.getByTestId('tool-status-timers')).toHaveAttribute('data-tool-status', 'running');
     const lit = await colour(win, '--color-live-edge');
-    const quiet = await colour(win, '--color-muted');
 
     for (const width of WIDTHS) {
       const at = `${String(width)} px`;
@@ -101,12 +137,19 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         hidden: true,
         focusable: false,
         icon: lit,
-        middle: true,
-        // Its words one a row (from 1360 px) only.
-        words: width >= 1360 ? quiet : null,
+        // In its chip's top right corner, whole, with no number and no words drawn (2d2aa5976f; lead-approved, 16 Dec),
+        // in place of alpha.28's middle of the button's line and its words from 1360 px.
+        corner: true,
+        clipped: false,
+        number: null,
+        words: null,
       });
-      // To a screen reader and the keyboard the grid is as before: its buttons, one Tab stop, nothing more.
-      await expect(tools.getByRole('button')).toHaveCount(count);
+      // To a screen reader and the keyboard the grid is as before: its buttons, one Tab stop, nothing more. Its buttons
+      // are the chips the top bar holds at this width and More where it folds any (lead-approved, 16 Dec: the measured
+      // fold, ./top-bar-fold.ts, 9f117c0018, as a28-ui-tools.spec.ts counts its row), so the mark adds none: the ten
+      // tools less those folded, and More where any are, in place of the count at the window's first size.
+      const folded = await expectTopBarFold(win, `${at}, a timer running`);
+      await expect(tools.getByRole('button')).toHaveCount(10 - folded.length + (folded.length > 0 ? 1 : 0));
       await expect(tools.getByRole('img')).toHaveCount(0);
       expect(
         await tools.evaluate(

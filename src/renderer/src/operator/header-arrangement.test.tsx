@@ -19,7 +19,7 @@ interface Facts {
   placement?: ToolRailPlacement;
 }
 
-async function header(arranged: boolean, facts: Facts = {}, summaryOnly = false) {
+async function header(arranged: boolean, facts: Facts = {}) {
   freshWindow('pro', false);
   vi.doMock('../network/network-store', async (original) => {
     const { create } = await import('zustand');
@@ -72,10 +72,6 @@ async function header(arranged: boolean, facts: Facts = {}, summaryOnly = false)
       })),
     };
   });
-  if (summaryOnly) {
-    const { HeaderMore } = await import('./HeaderMore');
-    return renderToStaticMarkup(createElement(HeaderMore, { children: null }));
-  }
   const { Header } = await import('./Header');
   // The caller supplies the day and its one canonical tool host.
   const props = {
@@ -88,9 +84,6 @@ async function header(arranged: boolean, facts: Facts = {}, summaryOnly = false)
   };
   return renderToStaticMarkup(createElement(Header, props));
 }
-
-// The superseded popover remains an isolated compatibility component; it is no longer mounted by Header.
-const summary = (facts: Facts = {}) => header(true, facts, true);
 
 afterEach(() => {
   vi.doUnmock('../network/network-store');
@@ -191,19 +184,6 @@ describe('the arranged Header', () => {
     expect(html.match(/data-testid="open-pip"/gu)).toHaveLength(1);
   });
 
-  it('keeps a starting recording visible and names its actual pending state', async () => {
-    const html = await summary({ recordingState: 'starting' });
-    expect(html).toContain('aria-label="1 active control"');
-    expect(/<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0]).toContain('Recording starting');
-  });
-
-  it('keeps an enabled listening phone network visible even before a device connects', async () => {
-    const html = await summary({ phones: true, connected: 0 });
-    expect(html).toContain('aria-label="1 active control"');
-    const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-    expect(trigger).toContain('Network on');
-    expect(trigger).toContain('0 devices');
-  });
   it('keeps the home name, supplied day and exactly one assembly-owned tool target', async () => {
     const html = await header(true);
     expect(html).toContain('data-header-arranged=""');
@@ -233,71 +213,6 @@ describe('the arranged Header', () => {
     expect(pip).toContain('data-opens-window=""');
     expect(pip).toContain('Picture in Picture');
     expect(html.match(/data-testid="open-pip"/gu)).toHaveLength(1);
-  });
-
-  it.each(['starting', 'live', 'reconnecting', 'ending'] as const)(
-    'keeps the Stream control active badge while the stream is %s',
-    async (stream) => {
-      const html = await summary({ stream });
-      expect(html).toContain('data-testid="header-more-active"');
-      expect(html).toContain('aria-label="1 active control"');
-      const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-      expect(trigger).toContain('Stream');
-      expect(trigger).toContain(stream === 'live' ? 'On air' : stream);
-    },
-  );
-
-  it('counts recording and streaming as one active Stream control, alongside Phones/Audience/Stage', async () => {
-    const html = await summary({
-      stream: 'live',
-      recording: true,
-      phones: true,
-      known: true,
-      audience: true,
-      stage: true,
-    });
-    expect(html).toContain('aria-label="4 active controls"');
-    const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-    for (const state of ['On air', 'Rec', 'Phones', '3 devices', 'Audience on', 'Stage on']) {
-      expect(trigger).toContain(state);
-    }
-  });
-
-  it('counts recording alone but never invents known screen-switch states before their first reading', async () => {
-    const html = await summary({ recording: true, known: false });
-    expect(html).toContain('aria-label="1 active control"');
-  });
-
-  it('does not mark More active when every known auxiliary control is off', async () => {
-    const html = await summary({ known: true, audience: false, stage: false });
-    expect(html).toContain('data-testid="header-more"');
-    expect(html).not.toContain('data-testid="header-more-active"');
-    expect(html).toContain('data-testid="header-more-attention"');
-    const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-    expect(trigger).toContain('Audience off');
-    expect(trigger).toContain('Stage off');
-  });
-
-  it('keeps a failed Phones network visible and named while the popover is closed', async () => {
-    const html = await summary({ phones: true, networkFailed: true });
-    expect(html).toContain('data-testid="header-more-attention"');
-    const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-    expect(trigger).toContain('Network: not listening');
-  });
-
-  it('keeps the stream’s No sound warning visible and named while the popover is closed', async () => {
-    const html = await summary({ stream: 'live', noSound: true });
-    expect(html).toContain('data-testid="header-more-attention"');
-    const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-    expect(trigger).toContain('No sound');
-  });
-
-  it('keeps a recording warning visible and names its actual status words', async () => {
-    const warning = 'The recording disk has less than an hour left.';
-    const html = await summary({ recording: true, recordingWarning: warning });
-    expect(html).toContain('data-testid="header-more-attention"');
-    const trigger = /<button[^>]*data-testid="header-more"[^>]*>/u.exec(html)?.[0] ?? '';
-    expect(trigger).toContain(warning);
   });
 
   it('preserves the legacy Header when the additive arranged mode is off', async () => {
