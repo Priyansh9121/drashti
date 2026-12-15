@@ -57,9 +57,10 @@ describe('hairline-centre', () => {
     expect(at(18000).metrics['offset']).toBe(0.5);
     const mid = at(3000).dashes;
     expect(mid).toHaveLength(2);
-    expect((mid[0]!.from + mid[0]!.to) / 2).toBeCloseTo(0.25, 10);
-    expect((mid[1]!.from + mid[1]!.to) / 2).toBeCloseTo(0.75, 10);
-    expect(mid[0]!.opacity).toBeLessThanOrEqual(0.1);
+    const centre = mid.map((d) => (d.from + d.to) / 2);
+    expect(centre[0]).toBeCloseTo(0.25, 10);
+    expect(centre[1]).toBeCloseTo(0.75, 10);
+    expect(mid[0]?.opacity).toBeLessThanOrEqual(0.1);
   });
 });
 
