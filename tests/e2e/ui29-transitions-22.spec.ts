@@ -1,0 +1,604 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { TransitionKind } from '../../src/shared/model';
+import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
+import { isTransitionRework } from '../../src/shared/transition-reworks-29';
+import {
+  importAndGetIds,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  setUpScreen,
+  windowShowing,
+  type PageGlobals,
+} from './helpers';
+import { decodePng } from './png-decode';
+import {
+  drawPicture,
+  engineState,
+  goLive,
+  holdClock,
+  makeSlides,
+  setMovement,
+  setTransition,
+} from './placeholder-slides';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * Native proof for the 22 new slide transitions that are not reworks (SC-SCOPE row 11): the 15 CSS ones and the 7
+ * WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
+ * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
+ * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
+ * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm keeps only the Standard tier;
+ * Reduced and a computer without a graphics chip get the 500 ms Fade. Generated pictures and placeholder words only.
+ */
+
+test.use({ screenshot: 'off', trace: 'off', video: 'off' });
+
+const NEW22 = PHASE2_TRANSITIONS.filter((item) => !isTransitionRework(item.kind));
+const GL = NEW22.filter((item) => 'shader' in item);
+const FADE_MS = 500;
+const words = [
+  'Placeholder first slide\nપહેલી સ્લાઇડ',
+  'Placeholder second slide\nબીજી સ્લાઇડ',
+  'Placeholder third slide\nત્રીજી સ્લાઇડ',
+] as const;
+const root = (page: Page) => page.locator('[data-layer="slide"]').first();
+
+/** One background picture and one logo for every slide, as a song's slides share them; the words differ. */
+async function richSlides(win: Page, folder: string): Promise<{ id: string; logo: string }> {
+  const groundFile = await drawPicture(
+    win,
+    join(folder, 'placeholder-ground.png'),
+    [
+      { x: 0, y: 0, width: 1, height: 1, rgb: '24,32,52' },
+      { x: 0, y: 0.62, width: 1, height: 0.38, rgb: '46,24,37' },
+    ],
+    { width: 1280, height: 720 },
+  );
+  const logoFile = await drawPicture(
+    win,
+    join(folder, 'placeholder-logo.png'),
+    [
+      { x: 0, y: 0, width: 1, height: 1, rgb: '194,162,108' },
+      { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rgb: '30,37,48' },
+    ],
+    { width: 256, height: 256 },
+  );
+  const [ground, logo] = await importAndGetIds(win, [groundFile, logoFile]);
+  if (!ground || !logo) throw new Error('The placeholder pictures were not imported');
+  const id = await makeSlides(
+    win,
+    'Placeholder rich transition slides',
+    words.map((text, index) => ({
+      picture: ground,
+      words: text,
+      wordsColor: '#ffffff',
+      // A small rule is an ornament: it moves with the words' ornament part, behind the words.
+      shapes: [{ x: 360, y: 236, width: 1200, height: 6, fill: '#c2a26c' }],
+      elements: [
+        {
+          id: `placeholder-logo-${String(index)}`,
+          kind: 'image' as const,
+          mediaId: logo,
+          frame: { x: 1680, y: 48, width: 180, height: 180 },
+          fit: 'fit' as const,
+        },
+      ],
+    })),
+    { kind: 'cut', durationMs: 0 },
+  );
+  return { id, logo };
+}
+
+async function programPage(app: ElectronApplication, win: Page): Promise<Page> {
+  await win.getByTestId('open-stream').click();
+  await win.getByTestId('stream-layout-slides').click();
+  const page = await windowShowing(app, (page) => page.url().includes('stream.html'), 'program');
+  await expect(page.getByTestId('program-root')).toHaveAttribute('data-layout', 'slides');
+  await expect(page.getByTestId('program-root')).toHaveAttribute(
+    'data-warm-up',
+    /^(done|skipped|not-needed)$/u,
+  );
+  return page;
+}
+
+/** Cut to the first slide, then go to the second with `kind` on a clock held at its start; the start. */
+async function begin(
+  app: ElectronApplication,
+  win: Page,
+  id: string,
+  kind: TransitionKind,
+  ms: number,
+  pages: Page[],
+): Promise<number> {
+  await holdClock(app, null);
+  await setTransition(win, id, { kind: 'cut', durationMs: 0 });
+  expect((await goLive(win, id, 0)).ok).toBe(true);
+  for (const page of pages) {
+    await expect(root(page)).toHaveText(words[0]);
+    await expect(page.locator('[data-fading="true"]')).toHaveCount(0);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+  }
+  await setTransition(win, id, { kind, durationMs: ms });
+  expect(await holdClock(app, 0)).toBeGreaterThanOrEqual(pages.length);
+  expect((await goLive(win, id, 1)).ok).toBe(true);
+  const at = (await engineState(win)).layers.slide?.shownAt;
+  expect(at).toBeDefined();
+  if (at === undefined) throw new Error('No transition clock');
+  for (const page of pages) await expect(root(page)).toHaveAttribute('data-fade-start', String(at));
+  return at;
+}
+
+/** What the transition has painted on the words' side now (pictures apart: they only dissolve). */
+const sample = (page: Page) =>
+  root(page).evaluate((layer) => {
+    const part = (selector: string) => {
+      const node = layer.querySelector<HTMLElement>(selector);
+      return node
+        ? {
+            opacity: node.style.opacity,
+            transform: node.style.transform,
+            clip: node.style.clipPath,
+            mask: node.style.mask,
+            origin: node.style.transformOrigin,
+          }
+        : null;
+    };
+    const wordsIn = layer.querySelector<HTMLElement>('[data-words-in]');
+    const light = layer.querySelector<HTMLElement>('[data-transition-light]');
+    const shader = layer.querySelector<HTMLCanvasElement>('canvas[data-transition-shader]');
+    return {
+      kind: layer.getAttribute('data-transition'),
+      parts: layer.querySelector('[data-transition-parts]')?.getAttribute('data-transition-parts') ?? null,
+      pictures: {
+        in: Number(layer.querySelector<HTMLElement>('[data-slide-in]')?.style.opacity ?? Number.NaN),
+        out: Number(layer.querySelector<HTMLElement>('[data-slide-out]')?.style.opacity ?? Number.NaN),
+      },
+      motion: {
+        words: { in: part('[data-words-in]'), out: part('[data-words-out]') },
+        ornaments: { in: part('[data-ornaments-in]'), out: part('[data-ornaments-out]') },
+        units: wordsIn
+          ? [
+              ...wordsIn.querySelectorAll<HTMLElement>(
+                '[data-reveal-line], [data-reveal-word], [data-reveal-grapheme]',
+              ),
+            ]
+              .filter((unit) => unit.dataset['revealEmpty'] === undefined)
+              .map((unit) => ({ opacity: unit.style.opacity, transform: unit.style.transform }))
+          : [],
+        light: light
+          ? { opacity: light.style.opacity, transform: light.style.transform, ground: light.style.background }
+          : null,
+      },
+      shader: shader ? { name: shader.dataset['transitionShader'], display: shader.style.display } : null,
+    };
+  });
+
+/** What two screens of different sizes draw alike at one moment: transforms are in each screen's own pixels. */
+const shared = (frame: Awaited<ReturnType<typeof sample>> | undefined) => {
+  const flat = (value: { opacity: string; clip: string; mask: string } | null | undefined) =>
+    value ? [value.opacity, value.clip, value.mask] : null;
+  const motion = frame?.motion;
+  return motion
+    ? {
+        words: [flat(motion.words.in), flat(motion.words.out)],
+        ornaments: [flat(motion.ornaments.in), flat(motion.ornaments.out)],
+        units: motion.units.map((unit) => unit.opacity),
+        light: motion.light?.opacity ?? null,
+      }
+    : null;
+};
+
+/**
+ * BASICS point 12 on a live screen, as review/basics-ornaments.cjs gates a transition tile's end and hold: every
+ * incoming word (and the logo) shown, at least 95 % opaque, hit where it is drawn, and nothing that draws anything
+ * stacked above it. `incoming` reads the words' own layer while the transition still runs; `settled`, the slide.
+ */
+const clearance = (page: Page, scope: 'incoming' | 'settled', logo: string) =>
+  root(page).evaluate(
+    (layer, { scope, logo }) => {
+      const probe = document.createElement('style');
+      // Pointer events on, so a light, flash or GL layer that ignores the mouse is still found above a word.
+      probe.textContent = '[data-layer="slide"], [data-layer="slide"] * { pointer-events: auto !important; }';
+      document.head.append(probe);
+      const bad: string[] = [];
+      let points = 0;
+      try {
+        const top = layer.parentElement;
+        const seen = (el: Element) => {
+          let opacity = 1;
+          for (let node: Element | null = el; node && node !== top; node = node.parentElement) {
+            const css = getComputedStyle(node);
+            if (css.visibility === 'hidden' || css.display === 'none') return 0;
+            opacity *= Number(css.opacity);
+          }
+          return opacity;
+        };
+        const masked = (el: Element) => {
+          for (let node: Element | null = el; node && node !== top; node = node.parentElement) {
+            const css = getComputedStyle(node);
+            if (css.maskImage !== 'none' && css.maskImage !== '') return true;
+          }
+          return false;
+        };
+        const alpha = (colour: string) => {
+          const match = /rgba?\(([^)]+)\)/u.exec(colour);
+          if (!match) return colour && colour !== 'transparent' ? 1 : 0;
+          const values = (match[1] ?? '').split(/[ ,/]+/u).filter(Boolean);
+          return values.length > 3 ? Number(values[3]) : 1;
+        };
+        const boxPaints = (css: CSSStyleDeclaration) =>
+          alpha(css.backgroundColor) > 0 ||
+          (css.backgroundImage !== '' && css.backgroundImage !== 'none') ||
+          (css.boxShadow !== '' && css.boxShadow !== 'none') ||
+          (['Top', 'Right', 'Bottom', 'Left'] as const).some(
+            (side) =>
+              parseFloat(css.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 &&
+              alpha(css.getPropertyValue(`border-${side.toLowerCase()}-color`)) > 0,
+          ) ||
+          (css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0);
+        const SHAPES = new Set([
+          'path',
+          'rect',
+          'circle',
+          'ellipse',
+          'line',
+          'polyline',
+          'polygon',
+          'text',
+          'image',
+          'use',
+        ]);
+        const paints = (el: Element) => {
+          const tag = el.tagName.toLowerCase();
+          if (el instanceof SVGElement) return SHAPES.has(tag);
+          if (tag === 'canvas' || tag === 'img' || tag === 'video') return true;
+          const pseudo = (which: string) => {
+            const css = getComputedStyle(el, which);
+            return css.content !== 'none' && css.content !== 'normal' && boxPaints(css);
+          };
+          return boxPaints(getComputedStyle(el)) || pseudo('::before') || pseudo('::after');
+        };
+        const ownText = (el: Element) =>
+          [...el.childNodes].some((node) => node.nodeType === 3 && (node.textContent ?? '').trim() !== '');
+        const box = scope === 'incoming' ? layer.querySelector('[data-words-in]') : layer;
+        if (!box) return { words: 0, logos: 0, points, bad: ['no incoming words layer'] };
+        const pictures = scope === 'incoming' ? layer.querySelector('[data-slide-in]') : layer;
+        const wordsShown = [...box.querySelectorAll('*'), box].filter(ownText);
+        const logos = pictures ? [...pictures.querySelectorAll(`img[data-media-id="${logo}"]`)] : [];
+        const check = (target: Element, name: string, isWord: boolean) => {
+          // Each line box on its own: a run of two lines is drawn in two fragments, not in their union.
+          const fragments = [...target.getClientRects()].filter(
+            (rect) => rect.width >= 2 && rect.height >= 2,
+          );
+          if (fragments.length === 0) {
+            bad.push(`${name}: not shown`);
+            return;
+          }
+          const opacity = seen(target);
+          if (opacity < 0.95) bad.push(`${name}: ${String(Math.round(opacity * 100))} % opaque`);
+          if (masked(target)) bad.push(`${name}: still masked`);
+          for (const rect of fragments)
+            for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9])
+              for (const fy of [0.25, 0.5, 0.75]) {
+                const x = rect.left + rect.width * fx;
+                const y = rect.top + rect.height * fy;
+                if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+                points++;
+                const hits = document.elementsFromPoint(x, y);
+                if (!hits.some((el) => el === target || target.contains(el))) {
+                  bad.push(`${name}: not revealed at ${fx},${fy}`);
+                  continue;
+                }
+                for (const el of hits) {
+                  if (el === target || target.contains(el) || el.contains(target)) break;
+                  // The words' own neighbours (letter boxes overlap); words may sit over the logo.
+                  if (ownText(el) && (isWord ? box.contains(el) : layer.contains(el))) continue;
+                  if (!layer.contains(el) || !paints(el) || seen(el) <= 0.01) continue;
+                  bad.push(
+                    `${name}: under ${el.tagName.toLowerCase()}${[...el.attributes]
+                      .filter((attribute) => attribute.name.startsWith('data-'))
+                      .map((attribute) => `[${attribute.name}]`)
+                      .join('')} at ${String(Math.round(seen(el) * 100))} %`,
+                  );
+                  break;
+                }
+              }
+        };
+        for (const word of wordsShown) check(word, `“${word.textContent.trim().slice(0, 24)}”`, true);
+        for (const image of logos) check(image, 'logo', false);
+        return { words: wordsShown.length, logos: logos.length, points, bad: [...new Set(bad)] };
+      } finally {
+        probe.remove();
+      }
+    },
+    { scope, logo },
+  );
+
+async function expectClear(page: Page, scope: 'incoming' | 'settled', logo: string, label: string) {
+  const result = await clearance(page, scope, logo);
+  // Soft, so one run reports every transition and moment that is not clear.
+  expect.soft(result.bad, label).toEqual([]);
+  expect.soft(result.words, label).toBeGreaterThan(0);
+  expect.soft(result.logos, label).toBe(1);
+  expect.soft(result.points, label).toBeGreaterThan(0);
+  return result;
+}
+
+/** The layer's picture as a 16 × 16 grid of mean colours, from a screenshot decoded here (never saved). */
+async function signature(page: Page): Promise<number[]> {
+  const box = await root(page).boundingBox();
+  if (!box) throw new Error('The slide layer has no box');
+  const { width, height, rgba } = decodePng(await page.screenshot({ scale: 'css', clip: box }));
+  const grid = 16;
+  const sums = new Array<number>(grid * grid * 3).fill(0);
+  const counts = new Array<number>(grid * grid).fill(0);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const cell = Math.floor((y * grid) / height) * grid + Math.floor((x * grid) / width);
+      const at = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) sums[cell * 3 + c] = (sums[cell * 3 + c] ?? 0) + (rgba[at + c] ?? 0);
+      counts[cell] = (counts[cell] ?? 0) + 1;
+    }
+  return sums.map((sum, index) => sum / Math.max(1, counts[Math.floor(index / 3)] ?? 1));
+}
+const difference = (a: number[], b: number[]) =>
+  a.reduce((total, value, index) => total + Math.abs(value - (b[index] ?? 0)), 0) / Math.max(1, a.length);
+
+/** The slide is over: no fade, no parts, only the incoming slide, its words and logo clear. */
+async function expectSettled(page: Page, logo: string, label: string) {
+  await expect(page.locator('[data-fading="true"]'), label).toHaveCount(0);
+  await expect(page.locator('[data-transition-parts]'), label).toHaveCount(0);
+  await expect(page.locator('canvas[data-transition-shader]'), label).toHaveCount(0);
+  await expect(root(page).locator('[data-slide-out]'), label).toHaveCount(0);
+  await expect(root(page), label).toHaveText(words[1]);
+  return expectClear(page, 'settled', logo, label);
+}
+
+test('the 22 non-rework transitions play frame by frame on audience and program and end clear', async ({
+  browserName: _browserName,
+}, info) => {
+  test.setTimeout(420_000);
+  expect(NEW22).toHaveLength(22);
+  expect(GL).toHaveLength(7);
+  const data = info.outputPath('retained-user-data');
+  const pictures = info.outputPath('generated-pictures');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(pictures, { recursive: true });
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    },
+    data,
+  );
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    // The operator's own comfort preference never reaches a screen.
+    expect(
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off')),
+    ).toMatchObject({ ok: true });
+    const { id, logo } = await richSlides(win, pictures);
+    await setUpScreen(win);
+    const audience = await outputPage(app);
+    await outputReady(audience);
+    const program = await programPage(app, win);
+    const pages = [audience, program];
+    await setMovement(app, 'bold');
+    for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    for (const item of NEW22) {
+      const ms = item.durationMs;
+      const shader = 'shader' in item ? item.shader : null;
+      const at = await begin(app, win, id, item.kind, ms, pages);
+
+      // Frame by frame: each held moment is drawn the same on both screens, moves on, and comes back identical.
+      const moments = [0.1, 0.3, 0.5];
+      const first: Awaited<ReturnType<typeof sample>>[][] = [];
+      const pixels: number[][] = [];
+      for (const [index, p] of moments.entries()) {
+        await holdClock(app, at + ms * p);
+        const frames: Awaited<ReturnType<typeof sample>>[] = [];
+        for (const page of pages) {
+          await expect(root(page), item.kind).toHaveAttribute('data-transition', item.kind);
+          await expect(root(page), item.kind).toHaveAttribute('data-transition-requested', item.kind);
+          await expect(root(page).locator(`[data-transition-parts="${item.kind}"]`)).toHaveCount(1);
+          await expect
+            .poll(async () => (await sample(page)).pictures.in, { message: `${item.kind} at ${String(p)}` })
+            .toBeGreaterThan(0);
+          const frame = await sample(page);
+          expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
+          frames.push(frame);
+        }
+        expect(frames[0]?.pictures.in, item.kind).toBeCloseTo(frames[1]?.pictures.in ?? -1, 6);
+        if (!shader) expect(shared(frames[0]), item.kind).toEqual(shared(frames[1]));
+        first.push(frames);
+        if (shader && index < 2) {
+          // The audience's words and ornaments are drawn by the shader while it runs (until its word clock settles).
+          await expect
+            .poll(async () => (await sample(audience)).shader, { message: `${item.kind} draws on the GPU` })
+            .toEqual({ name: shader, display: '' });
+          expect((await sample(audience)).motion.words.in?.opacity, item.kind).toBe('0');
+          const before = pixels[0];
+          if (before)
+            await expect
+              .poll(async () => difference(await signature(audience), before), {
+                message: `${item.kind} moves on the GPU`,
+              })
+              .toBeGreaterThan(0.5);
+          pixels.push(await signature(audience));
+        }
+      }
+      // The operator's own LIVE scene draws no GPU effect.
+      await expect(win.locator('canvas[data-transition-shader]')).toHaveCount(0);
+      if (shader) {
+        await holdClock(app, at + ms * 0.1);
+        await expect.poll(async () => (await sample(audience)).shader).toEqual({ name: shader, display: '' });
+        const again = pixels[0] ?? [];
+        await expect
+          .poll(async () => difference(await signature(audience), again), {
+            message: `${item.kind} seeks again`,
+          })
+          .toBeLessThan(2);
+      } else {
+        for (const [index] of pages.entries()) {
+          const states = new Set(first.map((frames) => JSON.stringify(frames[index]?.motion)));
+          expect(states.size, `${item.kind} moves its words or ornaments`).toBeGreaterThan(1);
+        }
+        await holdClock(app, at + ms * 0.3);
+        for (const [index, page] of pages.entries())
+          await expect.poll(async () => (await sample(page)).motion).toEqual(first[1]?.[index]?.motion);
+      }
+
+      // Its last frame: still running, the incoming words and logo already clear.
+      await holdClock(app, at + ms - 1);
+      const points: number[] = [];
+      for (const page of pages) {
+        await expect(root(page)).toHaveAttribute('data-transition', item.kind);
+        await expect.poll(async () => (await sample(page)).shader?.display ?? 'none').toBe('none');
+        points.push((await expectClear(page, 'incoming', logo, `${item.kind} last frame`)).points);
+      }
+      const last = await signature(audience);
+      // The end, and the hold after it.
+      await holdClock(app, at + ms);
+      for (const page of pages) points.push((await expectSettled(page, logo, `${item.kind} end`)).points);
+      await holdClock(app, at + ms + 1500);
+      for (const page of pages) points.push((await expectSettled(page, logo, `${item.kind} hold`)).points);
+      // A GL tile's rule, for every one: its pixels at the end are the settled slide's (mean within 6 of 255).
+      const settle = difference(last, await signature(audience));
+      expect.soft(settle, `${item.kind} settled by its end`).toBeLessThanOrEqual(6);
+      console.log(
+        `TRPROOF ${item.kind} ${String(ms)}ms${shader ? ` gl=${shader} move=${difference(pixels[0] ?? [], pixels[1] ?? []).toFixed(2)}` : ''} clearPoints=${points.join('/')} endVsHold=${settle.toFixed(2)}`,
+      );
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('Calm keeps only the Standard tier, and each screen’s own Reduced takes the 500 ms Fade', async ({
+  browserName: _browserName,
+}, info) => {
+  test.setTimeout(420_000);
+  const data = info.outputPath('retained-policy-user-data');
+  const pictures = info.outputPath('generated-pictures');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(pictures, { recursive: true });
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_APPEARANCE: 'black',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    },
+    data,
+  );
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    const { id, logo } = await richSlides(win, pictures);
+    await setUpScreen(win);
+    const audience = await outputPage(app);
+    await outputReady(audience);
+    const program = await programPage(app, win);
+    const pages = [audience, program];
+    for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Calm: the Standard tier plays as itself at its own length; Pro and Max are the 500 ms Fade.
+    await setMovement(app, 'calm');
+    for (const item of NEW22) {
+      const standard = item.tier === 'standard';
+      const at = await begin(app, win, id, item.kind, item.durationMs, pages);
+      await holdClock(app, at + 1);
+      for (const page of pages) {
+        await expect(root(page)).toHaveAttribute('data-transition-requested', item.kind);
+        await expect(root(page), `Calm ${item.kind}`).toHaveAttribute(
+          'data-transition',
+          standard ? item.kind : 'dissolve',
+        );
+        await expect(page.locator('[data-transition-parts]')).toHaveCount(standard ? 1 : 0);
+        await expect(page.locator('canvas[data-transition-shader]')).toHaveCount(0);
+      }
+      const length = standard ? item.durationMs : FADE_MS;
+      await holdClock(app, at + length - 1);
+      for (const page of pages) await expect(root(page)).toHaveAttribute('data-fading', 'true');
+      await holdClock(app, at + length);
+      for (const page of pages) await expectSettled(page, logo, `Calm ${item.kind} end`);
+    }
+
+    // Reduced on the audience screen only: there every one is the 500 ms Fade; the stream's page still plays it.
+    await setMovement(app, 'bold');
+    await audience.emulateMedia({ reducedMotion: 'reduce' });
+    for (const item of NEW22) {
+      const at = await begin(app, win, id, item.kind, item.durationMs, pages);
+      await holdClock(app, at + 1);
+      await expect(root(audience), `Reduced ${item.kind}`).toHaveAttribute('data-transition', 'dissolve');
+      await expect(root(audience)).toHaveAttribute('data-transition-requested', item.kind);
+      await expect(audience.locator('[data-transition-parts]')).toHaveCount(0);
+      await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
+      await expect(root(program), `program ${item.kind}`).toHaveAttribute('data-transition', item.kind);
+      expect((await engineState(win)).layers.slide?.transition?.kind).toBe(item.kind);
+      await holdClock(app, at + FADE_MS - 1);
+      await expect(root(audience)).toHaveAttribute('data-fading', 'true');
+      await holdClock(app, at + FADE_MS);
+      await expectSettled(audience, logo, `Reduced ${item.kind} end`);
+      await holdClock(app, at + Math.max(FADE_MS, item.durationMs) + 1000);
+      for (const page of pages) await expectSettled(page, logo, `Reduced ${item.kind} hold`);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('without a graphics chip the 7 GL transitions take the Fade and the 15 others still play', async ({
+  browserName: _browserName,
+}, info) => {
+  test.setTimeout(300_000);
+  const data = info.outputPath('retained-no-gpu-user-data');
+  const pictures = info.outputPath('generated-pictures');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(pictures, { recursive: true });
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+    },
+    data,
+  );
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const { id, logo } = await richSlides(win, pictures);
+    await setUpScreen(win);
+    const audience = await outputPage(app);
+    await outputReady(audience);
+    await setMovement(app, 'bold');
+    await audience.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const item of NEW22) {
+      const gl = 'shader' in item;
+      const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
+      await holdClock(app, at + 250);
+      await expect(root(audience), `no GPU ${item.kind}`).toHaveAttribute(
+        'data-transition',
+        gl ? 'dissolve' : item.kind,
+      );
+      await expect(root(audience)).toHaveAttribute('data-transition-requested', item.kind);
+      await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
+      const length = gl ? FADE_MS : item.durationMs;
+      await holdClock(app, at + length);
+      await expectSettled(audience, logo, `no GPU ${item.kind} end`);
+    }
+  } finally {
+    await app.close();
+  }
+});
