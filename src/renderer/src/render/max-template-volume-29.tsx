@@ -14,7 +14,6 @@ import {
   type MaxVolumeRoute29,
 } from '../../../shared/max-template-volume-29';
 import type { Size } from '../../../shared/scaling';
-import { createMaxOrnamentBackend } from './max-ornament-backend';
 import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
 import {
   createOutputEffectSession,
@@ -24,11 +23,22 @@ import {
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
 import { drawsWithoutChip } from './chipless';
+import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
 
 export type MaxVolumeFactory29 = (
   canvas: HTMLCanvasElement,
   spec: MaxOrnamentSpec,
 ) => OutputEffectBackend<MaxOrnamentGPUFrame>;
+
+/**
+ * The three.js backend, once three-effects.ts has loaded it (sc-pstart, alpha.29): MaxTemplateVolumeLayer29 loads it
+ * before it makes a host. Asked before, it throws, and the host shows its Pro version, as on any construction failure.
+ */
+const loadedMaxVolume: MaxVolumeFactory29 = (canvas, spec) => {
+  const backends = threeBackendsNow();
+  if (!backends) throw new Error('The GPU backend has not loaded.');
+  return backends.createMaxOrnamentBackend(canvas, spec);
+};
 
 export interface MaxVolumeHost29 {
   /** Draws one frame on the GPU; 'pro' once it cannot (the caller shows its Pro version from then on). */
@@ -48,7 +58,7 @@ export function createMaxVolumeHost29(
     spec: MaxOrnamentSpec;
     onPro?: () => void;
   },
-  factory: MaxVolumeFactory29 = createMaxOrnamentBackend,
+  factory: MaxVolumeFactory29 = loadedMaxVolume,
 ): MaxVolumeHost29 {
   let pro = false;
   let drawn = 0;
@@ -134,6 +144,9 @@ export function MaxTemplateVolumeLayer29({
 }): ReactElement {
   const environment = useReviewedEnvironment(true, false, options.movement);
   const [failed, setFailed] = useState(false);
+  // three.js, loaded the first time a page needs it (three-effects.ts, sc-pstart): until then, where a host could draw,
+  // this layer shows its Pro version, as before its host is made.
+  const [three, setThree] = useState<ThreeBackends | null>(threeBackendsNow);
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const gpu = design.gpu;
@@ -192,6 +205,23 @@ export function MaxTemplateVolumeLayer29({
       show('pro');
       return;
     }
+    if (!three && environment.scope !== 'operator' && environment.visible && chip) {
+      show('pro');
+      let waiting = true;
+      loadThreeBackends().then(
+        (backends) => {
+          if (waiting) setThree(backends);
+        },
+        () => {
+          if (!waiting) return;
+          show('pro');
+          setFailed(true);
+        },
+      );
+      return () => {
+        waiting = false;
+      };
+    }
     // One fresh canvas per host: a disposed WebGL context is never reused (nor by a remount).
     const element = holder.ownerDocument.createElement('canvas');
     element.setAttribute('data-lt29-max-canvas', '');
@@ -236,7 +266,7 @@ export function MaxTemplateVolumeLayer29({
       host.dispose();
       element.remove();
     };
-  }, [route.mode, spec, gpu, environment.scope, environment.visible, chip, register, show]);
+  }, [route.mode, spec, gpu, environment.scope, environment.visible, chip, register, show, three]);
   return (
     <div
       ref={wrap}
@@ -272,7 +302,7 @@ export function createLtMotionVolumeHost29(
     previous?: readonly TemplateVolume29[];
     onPro?: () => void;
   },
-  factory: MaxVolumeFactory29 = createMaxOrnamentBackend,
+  factory: MaxVolumeFactory29 = loadedMaxVolume,
 ): {
   paint(
     phase: LtMotionPhase29,
