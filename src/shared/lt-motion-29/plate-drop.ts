@@ -151,7 +151,14 @@ export const plateDrop29 = registerRw4<State>({
         part: 'p0',
         kind: 'dot',
         fill: 'accent',
-        paint: { cx: point.x, cy: point.y, r: PLATE_DROP_POINT_RADIUS_PX * box.px, opacity: point.opacity },
+        paint: {
+          cx: point.x,
+          cy: point.y,
+          r: PLATE_DROP_POINT_RADIUS_PX * box.px,
+          opacity: point.opacity,
+          // Takeover: the anchor starts as the outgoing one; its colour goes from the outgoing look's with it.
+          ...(s.anchorMorph !== null && { fromInk: Math.min(1, Math.max(0, 1 - s.anchorMorph)) }),
+        },
       },
     ];
     return nodes;
