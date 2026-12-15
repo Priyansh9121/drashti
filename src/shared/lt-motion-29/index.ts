@@ -13,3 +13,5 @@ import './tab-stack';
 import './underline-dual';
 import './word-cascade-fade';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './swap-slide';
+import './ticker-in';
