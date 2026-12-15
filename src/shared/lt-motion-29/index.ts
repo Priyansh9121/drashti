@@ -4,4 +4,5 @@
  */
 export { ltMotion29, ltMotionIds29 } from './contract';
 import './letter-drop';
+import './type-both';
 import './word-cascade-settle';
