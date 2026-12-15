@@ -138,6 +138,30 @@ describe('the Take’s predecessor on the screens', () => {
       expect(text(after)).toContain('Placeholder incoming');
     },
   );
+
+  it.each(['camera', 'slides'] as const)(
+    'the stream’s picture (ProgramView, %s layout) in a Calm stream group: the 250 ms handover, as the hall’s in Calm',
+    (layout) => {
+      const program = (state: EngineState) =>
+        renderToStaticMarkup(
+          createElement(ProgramView, {
+            state,
+            layout,
+            languages: null,
+            movement: 'calm',
+            canvas,
+            camera: null,
+          }),
+        );
+      holdClock(AT + 125);
+      expect(program(stateWith(to, takeover)).match(/data-lt-replacement-role="from"/gu)).toHaveLength(1);
+      // Past Calm's 250 ms and short of Bold's 600: only the new one.
+      holdClock(AT + 300);
+      const after = program(stateWith(to, takeover));
+      expect(after).not.toContain('data-lt-replacement-role="from"');
+      expect(text(after)).toContain('Placeholder incoming');
+    },
+  );
 });
 
 describe('a template keeps its own drawing when taken over or taking over (A goes at once, B plays its in)', () => {
