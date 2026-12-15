@@ -38,13 +38,15 @@ const bandOf = (id: string) => {
 };
 
 describe('the six Max items’ volumes in trans-b’s kernel (CPU only)', () => {
+  // D5-A→B update: given the look's text and ground colours and anchors at their own depth, as the mount gives them
+  // (beam-gl's and gold-thread's own volumes have text-ink lights and parts).
   it.each(MAX_IDS)('%s: builds within the triangle budget and the two lights', (id) => {
     const band = bandOf(id);
     const spec = maxVolumeSpec29(id, band.volumes, {
       reference: band.reference,
       accent: '#c8a24a',
-      // D5-B: ribbon-gl's light and ribbon-wave's rail are text ink, ribbon-gl's centreline ground ink (the host's).
-      colours: { text: '#f4efe2', ground: '#14110c' },
+      colours: { text: '#ffffff', ground: '#101828' },
+      anchorDepth: true,
       seed: 29,
     });
     const graph = spec ? buildMaxOrnamentGraph({ ...spec, triangleBudget: 18000 }) : null;
