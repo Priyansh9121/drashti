@@ -10,7 +10,19 @@ import { ariaKeys } from '../operator/layer-clears';
 import { useKeymapNow } from '../operator/single-keys-store';
 import { useWallpapers, watchWallpapers } from './wallpaper-store';
 import { wallpaperRowModel } from './wallpaper-row';
+import { addWhenEndsToMenu } from './when-ends';
 import './wallpaper-row.css';
+
+/**
+ * What alpha.28's Wallpapers panel did once for the window, always mounted under the playlists: watch the wallpapers,
+ * and put When it ends in every video's menu. In the arrangements the panel is drawn only inside the open picker, so
+ * the always-mounted row does both: When it ends is in a video's menu before the picker has ever been opened
+ * (wallpapers.spec.ts's When it ends test).
+ */
+export function startWallpaperRow(): void {
+  watchWallpapers();
+  addWhenEndsToMenu();
+}
 
 export interface WallpaperRowProps {
   platform: string;
@@ -87,7 +99,7 @@ export function WallpaperRow(props: WallpaperRowProps) {
   const view = useWallpapers((wallpapers) => wallpapers.view);
   const keymap = useKeymapNow();
   useEffect(() => {
-    watchWallpapers();
+    startWallpaperRow();
   }, []);
   const keyText = shortcutText('toggleWallpaper', props.platform, keymap);
   const all = ariaKeys('toggleWallpaper', props.platform, keymap)?.split(' ') ?? [];
