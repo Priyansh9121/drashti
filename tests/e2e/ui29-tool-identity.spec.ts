@@ -29,6 +29,9 @@ const TOOLS = [
   ['osc', 'OSC control'],
 ] as const;
 
+/** The tools the top bar folds into More below 1280 px (ArrangementLiveTools.tsx; BUILD-SPEC.md §2). */
+const FOLDS: ReadonlySet<string> = new Set(['qr-code', 'midi', 'osc']);
+
 const hex = (rgb: string): string => {
   const channels =
     rgb
@@ -80,12 +83,24 @@ for (const size of [
       if (appearance) await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
       await sizeOperatorWindow(app, win, size);
       const rail = win.getByRole('toolbar', { name: 'Tools', exact: true });
+      const more = win.getByTestId('tool-more');
+      const moreMenu = win.getByTestId('tool-more-menu');
       for (const [id, name] of TOOLS) {
         const button = win.getByTestId(id === 'picture-in-picture' ? 'open-pip' : `tool-rail-${id}`);
+        // Below 1280 px the top bar folds QR code, MIDI and OSC into its More menu, each its own menuitem there
+        // (ArrangementLiveTools.tsx useCompactTools, 0f80bde1a; BUILD-SPEC.md §2: "At 1024 px, QR, MIDI and OSC fold
+        // into More"; the lead's ruling of 16 Dec that the fold at 1024 is by design). Such a tool is read in the open
+        // menu, its colours supplied on itself (the open menu is drawn outside the toolbar), with every check as a chip's.
+        const folded = id !== 'picture-in-picture' && (await button.getAttribute('role')) === 'menuitem';
+        expect(folded, `${name} in More`).toBe(size.width < 1280 && FOLDS.has(id));
+        if (folded) {
+          await more.click();
+          await expect(moreMenu).toBeVisible();
+        }
         const chip = fixtureHue(id, await groundOf(button));
         const glyph =
           contrastRatio('#ffffff', chip) >= contrastRatio('#121316', chip) ? '#ffffff' : '#121316';
-        await fixtureVars(id === 'picture-in-picture' ? button : rail, {
+        await fixtureVars(id === 'picture-in-picture' || folded ? button : rail, {
           [`--tool-${id}-chrome`]: chip,
           [`--tool-${id}-on-chrome`]: glyph,
         });
@@ -110,6 +125,10 @@ for (const size of [
         expect(contrastRatio(hex(drawn.glyph), hex(drawn.fill)), name).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(hex(drawn.fill), hex(drawn.ground)), name).toBeGreaterThanOrEqual(3);
         expect((await cutOff(button)).width, name).toBe(0);
+        if (folded) {
+          await more.click();
+          await expect(moreMenu).toBeHidden();
+        }
       }
       await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 
