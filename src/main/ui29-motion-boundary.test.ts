@@ -5,9 +5,17 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const app = join(__dirname, '..', '..');
+// One ESLint for the file, with the repository's own config, running only the rule read here, and parsing without the
+// type service: no-restricted-imports reads the syntax alone. Building TypeScript's program for the planted file was
+// nearly all of this file's time (11 to 20 s for the first lint under load, and a fresh ESLint at every call besides).
+// Every rule's options, and every message read, are the same.
+const lint = new ESLint({
+  cwd: app,
+  ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports',
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+});
 
 async function importMessages(path: string): Promise<string[]> {
-  const lint = new ESLint({ cwd: app });
   const results = await lint.lintText(`import { value } from '${path}';\nexport { value };\n`, {
     filePath: join(app, 'src/renderer/src/render/catalogue-motion.ts'),
   });
