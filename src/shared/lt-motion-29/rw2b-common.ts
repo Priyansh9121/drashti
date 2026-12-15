@@ -1,0 +1,68 @@
+/**
+ * Shared by the two rw2b reworks (glint-twice, word-cascade-fade): reads the transcribed JSON keyframes from the
+ * rw2 data files and samples them through ltSample29 (the alpha28 ease-out), never through rw2's linear sampler.
+ */
+import type { ReworkDesign29 } from '../lt-rework-tracks-29';
+import type { LtKey29, LtMotionContext29, LtMotionPhase29 } from './contract';
+import { ltLoopMs29, ltSample29 } from './contract';
+
+/** The JSON's calm lengths (calm.inMs / outMs / handoverMs), ms. */
+export const RW2B_CALM_IN_MS = 250;
+export const RW2B_CALM_OUT_MS = 180;
+export const RW2B_CALM_TAKEOVER_MS = 250;
+/** calm.loopPeriodMs over the bold loop period. */
+export const RW2B_CALM_LOOP_MS = 24000;
+/** calm.maxOrnamentOpacity. */
+export const RW2B_CALM_MAX_ORNAMENT_OPACITY = 0.1;
+
+type DesignPhase = 'in' | 'out' | 'takeover' | 'loop';
+const designPhase = (phase: LtMotionPhase29): DesignPhase => (phase === 'still' ? 'loop' : phase);
+
+export function rw2bKeys(
+  design: ReworkDesign29,
+  phase: LtMotionPhase29,
+  target: string,
+  property: string,
+): readonly LtKey29[] {
+  const track = design[designPhase(phase)].tracks.find((t) => t.target === target && t.property === property);
+  if (!track) throw new Error(`${design.id}: no ${phase} track ${target}.${property}`);
+  return track.keys;
+}
+
+/** The value of one authored track at the clock ms. */
+export function rw2bValue(
+  design: ReworkDesign29,
+  phase: LtMotionPhase29,
+  target: string,
+  property: string,
+  clockMs: number,
+): number {
+  return ltSample29(rw2bKeys(design, phase, target, property), clockMs);
+}
+
+/**
+ * ms into a phase -> ms on the authored (bold) timeline. Bold: the identity (loop wrapped on the bold period).
+ * Calm: the phase runs over its calm length (250 in / 180 out / 250 takeover; the loop over 24000), the same
+ * keyframes stretched onto it.
+ */
+export function rw2bClock(
+  design: ReworkDesign29,
+  phase: LtMotionPhase29,
+  ms: number,
+  ctx: LtMotionContext29,
+): number {
+  const plan = design[designPhase(phase)];
+  if (phase === 'still') {
+    const m = ctx.movement === 'calm' ? ms * (plan.durationMs / RW2B_CALM_LOOP_MS) : ms;
+    return ltLoopMs29(m, plan.durationMs);
+  }
+  if (ctx.movement !== 'calm') return ms;
+  const calm = phase === 'in' ? RW2B_CALM_IN_MS : phase === 'out' ? RW2B_CALM_OUT_MS : RW2B_CALM_TAKEOVER_MS;
+  return (ms * plan.durationMs) / calm;
+}
+
+/** Calm ornaments never exceed maxOrnamentOpacity. */
+export const rw2bOrnament = (opacity: number, ctx: LtMotionContext29): number =>
+  ctx.movement === 'calm' ? Math.min(opacity, RW2B_CALM_MAX_ORNAMENT_OPACITY) : opacity;
+
+export const rw2bNum = (n: number): number => Math.round(n * 1000) / 1000;
