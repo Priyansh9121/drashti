@@ -203,7 +203,7 @@ export function paintCatalogueLayers(
             )
           : [];
         units.forEach((unit, index) =>
-          paint(unit, phase2UnitFrame(kind, side, progress, index, units.length, size)),
+          paint(unit, phase2UnitFrame(kind, side, progress, index, units.length, size, durationMs)),
         );
       }
     }
