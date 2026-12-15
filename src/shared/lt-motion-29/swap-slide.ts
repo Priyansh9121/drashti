@@ -283,7 +283,10 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     }
     const st = { ...LANDED, joint: S(K.takeover.joint, ms), draw: S(K.takeover.draw, ms) };
     const to = S(K.takeover.to, ms);
-    return paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms) });
+    const painted = paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms) });
+    // The joint starts as the outgoing one: its colour goes from the outgoing look's accent with it.
+    const fromInk = Math.min(1, Math.max(0, 1 - st.joint));
+    return { ...painted, nodes: (painted.nodes ?? []).map((n) => (n.id === 'p2' ? { ...n, fromInk } : n)) };
   }
   if (ctx.reduced) return landed(ctx);
   const t = calm
