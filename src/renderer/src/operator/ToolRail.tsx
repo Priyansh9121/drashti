@@ -258,6 +258,12 @@ function PlacedToolRail({
     if (focus) more.current?.focus({ preventScroll: true });
     setOpen(false);
   };
+  /** Open the menu, the keyboard on its first or last tool when the arrows opened it (else on the one it was on). */
+  const openMenu = (at: 'first' | 'last' | null) => {
+    const id = at === 'first' ? overflow[0] : at === 'last' ? overflow.at(-1) : undefined;
+    if (id) onFocusTool(id);
+    setOpen(true);
+  };
   useLayoutEffect(() => {
     if (!expanded) return;
     const rect = more.current?.getBoundingClientRect();
@@ -295,6 +301,14 @@ function PlacedToolRail({
   const toolbarKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
       return;
+    // More is a menu button in a toolbar laid along the top bar: Down opens its menu at the first folded tool and Up at
+    // the last (WAI-ARIA's menu button; SC-SCOPE row 5); Left and Right still go along the toolbar.
+    if (hasMore && event.target === more.current && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      event.stopPropagation();
+      openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
+      return;
+    }
     const key = toolRailKey(event.key);
     if (!key) return;
     const items: (ToolId | 'more')[] = hasMore ? [...visible, 'more'] : visible;
@@ -463,7 +477,7 @@ function PlacedToolRail({
             }}
             onClick={() => {
               if (expanded) close(true);
-              else setOpen(true);
+              else openMenu(null);
             }}
           >
             <ChevronDown size={22} aria-hidden="true" />
