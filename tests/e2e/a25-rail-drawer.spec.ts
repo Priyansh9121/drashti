@@ -428,10 +428,11 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await expect(win.getByTestId('tool-rail-stage')).toBeFocused();
     await expect(win.locator('[data-tool-body]')).toHaveCount(0);
     // The toolbar's last item at CI's window is More, which holds QR code, MIDI and OSC (BUILD-SPEC.md §2; ToolRail.tsx
-    // walks the chips, then More); from it the walk goes round to Audio.
+    // walks the chips, then More); from it the walk goes round to Audio. Down on More opens its menu, as a menu button
+    // does (388b23aa8), so the walk goes on along the top bar with Right (tool-rail-layout.ts toolRailKey).
     await win.keyboard.press('End');
     await expect(win.getByTestId('tool-more')).toBeFocused();
-    await win.keyboard.press('ArrowDown');
+    await win.keyboard.press('ArrowRight');
     await expect(audio).toBeFocused();
     expect(await state()).toEqual(before);
     await win.keyboard.press('Enter');
