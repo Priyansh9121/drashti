@@ -61,7 +61,9 @@
 .arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button[aria-label] > span:not(.sr-only) {
   display: none;
 }
-.arrangement-grid[data-arrangement='video-watch']
+/* G's strip (under its big LIVE) is the same fixed strip as N's, so its cards never scroll up and down or sit under
+   its scrollbar (BASICS point 4). */
+.arrangement-grid:is([data-arrangement='video-watch'], [data-arrangement='big-live'])
   [data-arrangement-slot='middle']
   [data-playlist-layout='grid'][data-playlist-filmstrip='compact']
   :is([data-testid='slide-list'], [data-testid='slide-rows']) {
