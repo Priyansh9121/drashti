@@ -5,7 +5,7 @@
     "baselineSourceCommit": "04c224bf01c69ab39e1f793d99c9869ffc4cb2ed",
     "baselineManifestSha256": "759169aa3696f66ed8f9c2b2b21f7965de9d3adcc299e4ab2585db807e7af942",
     "applicationOrder": "After the S/T policy. All Q/R donors resolve from the pre-Q/R same-core map; no chaining.",
-    "selection": "Claude lead, assister/s59-notes/reports/ui29/colours/b/qr_select_r11.py and qr_r_white_r11.py (checker 3.0.10); bindings from colours-a BINDINGS-v2 rechecked under r10.",
+    "selection": "Claude lead, assister/s59-notes/reports/ui29/colours/b/qr_select_r11.py and qr_r_white_r11.py: every candidate completed by the app's own TypeScript completion; donors resolve from the pre-Q/R same-core map exactly as the applier does; bindings from colours-a BINDINGS-v2 rechecked.",
     "tints": "Q Black side, Q Slate left: one-ground tints; R White top/middle/side: hue tints at the same lightness (T White r10 precedent)."
   },
   "bindings": {
@@ -45,10 +45,10 @@
         "--zone-side-surface": "--zone-bar-surface"
       },
       "teal": {
-        "--zone-side-surface": "--zone-right-surface"
+        "--zone-side-surface": "--zone-middle-surface"
       },
       "rich-gold": {
-        "--zone-side-surface": "--zone-right-surface"
+        "--zone-side-surface": "--zone-bar-surface"
       }
     }
   },

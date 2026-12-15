@@ -10,7 +10,7 @@ SOURCE = HERE.parents[2] / 'src/shared/appearance'
 spec = importlib.util.spec_from_file_location('ui29_r11_validator', HERE / 'validator.py')
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)
-PIN = '454e0914ae9fc96a9de68686b2d6117e07b52046914d354f2e5ed8d8815311b6'
+PIN = '71a66e896763a3e5bdfe3b072d9aa8c327c4428d53e3343a5b83e7bc9227fac4'
 
 
 class ManifestRevision11Tests(unittest.TestCase):
@@ -34,7 +34,7 @@ class ManifestRevision11Tests(unittest.TestCase):
             self.assertEqual({k: v for k, v in config.items() if k != 'revision'},
                              {k: v for k, v in old.items() if k != 'revision'})
         self.assertEqual(hashlib.sha256((SOURCE / 'qr-core-consumer-bindings.v1.json').read_bytes()).hexdigest(),
-                         '53e26c2b7f6bef9be0b90957c4b77b449daf7823f7cc198e560b04656c7358a4')
+                         '69830df0d469513ca4a92f1346e9d275f911b34ab37d198f90f938fe31712107')
         with self.assertRaises(ValueError):
             subject.load_manifest(SOURCE / 'combination-manifest.v3-r10.json')
 

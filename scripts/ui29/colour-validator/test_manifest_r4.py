@@ -18,7 +18,7 @@ class ManifestRevision4Tests(unittest.TestCase):
         manifest = subject.load_manifest()
         self.assertEqual(manifest['revision'], 11)
         self.assertEqual(subject.MANIFEST_SHA256,
-                         '454e0914ae9fc96a9de68686b2d6117e07b52046914d354f2e5ed8d8815311b6')
+                         '71a66e896763a3e5bdfe3b072d9aa8c327c4428d53e3343a5b83e7bc9227fac4')
         self.assertEqual(manifest['metadata']['familyReservedDisplayGroups'], ['Default'])
         with self.assertRaises(ValueError):
             subject.load_manifest(HERE.parents[2] / 'src/shared/appearance/combination-manifest.v3-r3.json')
