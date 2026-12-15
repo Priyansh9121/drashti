@@ -40,15 +40,14 @@ describe('authorised S/T revision10 source adoption, independent proposed-DATA o
       // Q/R cores take their later authorised r11 corrections (fixtures/qr-authorised-r11.fixture.json).
       const qr = qrApproved.find((entry) => entry.layout === old.layout && entry.id === old.id);
       const expected =
-        qr !== undefined
-          ? qr
-          : row === undefined
-            ? old
-            : {
-                ...old,
-                tokens: { ...old.tokens, '--zone-middle-live-row': row },
-                missingRoles: old.missingRoles.filter((role) => role !== '--zone-middle-live-row'),
-              };
+        qr ??
+        (row === undefined
+          ? old
+          : {
+              ...old,
+              tokens: { ...old.tokens, '--zone-middle-live-row': row },
+              missingRoles: old.missingRoles.filter((role) => role !== '--zone-middle-live-row'),
+            });
       expect(coreSurfaceBasis(old.layout as DraftArrangement, old.id as CoreCombinationId)).toEqual(expected);
       count++;
     }
