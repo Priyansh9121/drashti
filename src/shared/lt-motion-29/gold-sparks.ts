@@ -360,9 +360,14 @@ export function goldSparksFrame29(
       return { native: words(1, 1), nodes: paint(loopState(ms, ctx.box, T.loop.durationMs)) };
     case 'takeover': {
       const incoming = ltSample29(T.takeover.toWords, ms);
+      // The emitter and its trail start on the outgoing underline: their colour goes from the outgoing look's
+      // with the bounds morph. The underline (p2) is this item's own, drawn again from nothing.
+      const fromInk = Math.min(1, Math.max(0, 1 - ltSample29(T.takeover.emitterPathBoundsMorph, ms)));
       return {
         native: native(incoming, incoming, GOLD_SPARKS_PANEL_OPACITY_29),
-        nodes: paint(takeoverState(ms, ctx.box, ctx.from ?? ctx.box)),
+        nodes: paint(takeoverState(ms, ctx.box, ctx.from ?? ctx.box)).map((node) =>
+          node.id === 'p2' ? node : { ...node, fromInk },
+        ),
         fromWords: round(ltSample29(T.takeover.fromWords, ms)),
       };
     }
