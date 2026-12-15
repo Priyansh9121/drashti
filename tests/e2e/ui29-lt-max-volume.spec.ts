@@ -268,6 +268,7 @@ const reviewedLook = (out: Page) =>
     return {
       mode: layer?.dataset['lt29MaxVolume'] ?? null,
       reason: layer?.dataset['lt29MaxReason'] ?? null,
+      volumes: Number(layer?.dataset['lt29MaxVolumes'] ?? -1),
       canvas: canvas
         ? { width: canvas.width, height: canvas.height, drawn: Number(canvas.dataset['lt29MaxDrawn'] ?? 0) }
         : null,
@@ -332,6 +333,10 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
           expect(seen.hidden, what('the flat-twin nodes its volumes stand in for are hidden')).toEqual(
             expected,
           );
+          // Its own volumes for this band: gpuFor(box) where it has one (as many as on the sample band).
+          expect(seen.volumes, what(report)).toBe(band?.volumes.length ?? 0);
+          if (motion.gpuFor)
+            expect(seen.volumes, what(report)).toBe(motion.gpuFor(sampleLtContext29().box).length);
           expect(assembly.frames, what(report)).toBeGreaterThan(5);
           expect(assembly.best, what(`a frame of the canvas has volume pixels ${report}`)).toBeGreaterThan(0);
         } else {
