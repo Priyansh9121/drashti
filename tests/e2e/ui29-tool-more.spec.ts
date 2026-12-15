@@ -3,13 +3,17 @@ import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 
 /*
- * The top bar's More menu (alpha.29; SC-SCOPE rows 4 and 5, 15 Dec 2026):
+ * The top bar's More menu (alpha.29; SC-SCOPE rows 4 and 5 and the lead's More-tools ruling, 15 Dec 2026):
+ * - QR code, MIDI controller and OSC control stay in the top bar at 1280 px and fold into More only below it
+ *   (BUILD-SPEC §2: folded at 1024; colours/e RENDER-PLAN: all eleven chips at the 1280 target).
  * - More is a menu button in a toolbar laid along the top bar (WAI-ARIA's menu button): Down opens its menu at the
  *   first folded tool and Up at the last; Left and Right still go along the toolbar.
  * - Its menu never opens by itself: open it, widen the window past the fold (More goes) and narrow it again (More
  *   comes back), and the menu stays shut.
  * Console, the arrangement a new start has, keeps its tools in the top bar.
  */
+
+const FOLDED = ['qr-code', 'midi', 'osc'] as const;
 
 const focused = (win: Page) =>
   win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
@@ -23,6 +27,16 @@ async function start(width: number) {
   await expect(toolbar.locator('..')).toHaveAttribute('data-tool-placement', 'topbar');
   return { app, win, toolbar };
 }
+
+test('QR code, MIDI and OSC stay in the top bar at 1280 px, whole, and fold into More just below it', async () => {
+  const { app, win, toolbar } = await start(1280);
+  await expect(win.getByTestId('tool-more')).toHaveCount(0);
+  for (const id of FOLDED) await expect(toolbar.getByTestId(`tool-rail-${id}`)).toBeInViewport({ ratio: 1 });
+  await win.setViewportSize({ width: 1279, height: 720 });
+  await expect(win.getByTestId('tool-more')).toBeVisible();
+  for (const id of FOLDED) await expect(toolbar.getByTestId(`tool-rail-${id}`)).toHaveCount(0);
+  await app.close();
+});
 
 test('More is a menu button: Down opens its menu at the first folded tool, Up at the last', async () => {
   const { app, win } = await start(1100);
