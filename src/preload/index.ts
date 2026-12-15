@@ -10,6 +10,8 @@ import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
 import { markOpeningStart, type OpeningStartRoot } from './opening-start';
+import { markPerformanceMode } from './performance-mode';
+import { performanceModeFrom } from '../shared/capability-profile';
 
 /** Typed ipcRenderer.invoke over the shared contract. */
 function invoke<C extends InvokeChannel>(channel: C, ...args: InvokeArgs<C>): Promise<InvokeResult<C>> {
@@ -1067,6 +1069,22 @@ const dom = globalThis as unknown as {
     disconnect(): void;
   };
 };
+// How Main tells this page to draw (alpha.29, sc-plow; performance-mode.ts): every page's <html>, the moment it is made.
+// Nothing at all where Main gave no word (a page it did not make, a test).
+const performanceArgv = typeof process === 'undefined' ? [] : process.argv;
+if (performanceModeFrom(performanceArgv) !== null) {
+  const mark = () => {
+    const root = dom.document.documentElement;
+    if (root) markPerformanceMode(root, performanceArgv);
+    return root !== null;
+  };
+  if (!mark()) {
+    const made = new dom.MutationObserver(() => {
+      if (mark()) made.disconnect();
+    });
+    made.observe(dom.document, { childList: true });
+  }
+}
 // The opening's warm first frame (alpha.28, opening-start.ts): the operator window's <html>, the moment it is made.
 if (pageOf(here) === 'index') {
   // A sandboxed preload's own `process` (its wrapper's), whose argv carries the window's additionalArguments.
