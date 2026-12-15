@@ -192,7 +192,8 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
   const isMotion29 = (id: string) => ltMotion29(id) !== undefined;
   const tierOf = (animation: string) =>
     resolveLowerThirdTier({ look: DEFAULT_LOWER_THIRD_LOOK, animation }).tier;
-  // Two native Pro animations of the whole box, and one alpha.28 choreography: tiered, never one of the 48.
+  // Two native Pro animations of the whole box, a Pro alpha.28 choreography and a Max one (its light): tiered, never one
+  // of the 48.
   const general = LOWER_THIRD_ANIMATIONS.filter(
     (a) => a.unit === 'box' && !isMotion29(a.id) && !isTemplateAnimation29(a.id) && tierOf(a.id) === 'pro',
   ).map((a) => a.id);
@@ -201,17 +202,20 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
   const choreography = Object.keys(CHOREOGRAPHIES).find(
     (id) => !isMotion29(id) && !isTemplateAnimation29(id) && tierOf(id) !== 'standard',
   );
+  const max = Object.keys(CHOREOGRAPHIES).find(
+    (id) => !isMotion29(id) && !isTemplateAnimation29(id) && tierOf(id) === 'max',
+  );
   const standard = 'fade-steady';
   const templates = TEMPLATE_DESIGNS_29.filter(
     (d) => resolveLowerThirdTier(d.template.input).tier !== 'standard',
   );
   const [t1, t2] = templates;
-  if (!pro1 || !pro2 || !choreography || !t1 || !t2)
+  if (!pro1 || !pro2 || !choreography || !max || !t1 || !t2)
     throw new Error('Expected the lower thirds to test with');
   expect(tierOf(standard)).toBe('standard');
   expect(motions.length, 'the 48 alpha.29 motions').toBe(48);
   console.info(
-    `TAKEOVER-CASES ${JSON.stringify({ pro1, pro2, choreography, standard, t1: t1.id, t2: t2.id })}`,
+    `TAKEOVER-CASES ${JSON.stringify({ pro1, pro2, choreography, max, standard, t1: t1.id, t2: t2.id })}`,
   );
 
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
@@ -253,13 +257,15 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     };
     const id = () => `takeover-${String(n++)}`;
 
-    // Bold: a Pro over a Pro, a Max/Pro choreography over a Pro, a Pro over the choreography.
+    // Bold: a Pro over a Pro, a choreography over a Pro, a Pro over it, a Max over a Pro, and a Pro over the Max.
     await room('bold');
     await first(inputOf(id(), pro1, 'Placeholder first'));
     for (const [animation, what] of [
       [pro2, `Bold, ${pro2} over ${pro1}`],
       [choreography, `Bold, ${choreography} over ${pro2}`],
       [pro1, `Bold, ${pro1} over ${choreography}`],
+      [max, `Bold, ${max} (Max) over ${pro1}`],
+      [pro2, `Bold, ${pro2} over ${max} (Max)`],
     ] as const) {
       const { frames, a, b } = await take(inputOf(id(), animation, `Placeholder ${String(n)}`), 1500, what);
       expectHandover(frames, a, b, what, 600);
