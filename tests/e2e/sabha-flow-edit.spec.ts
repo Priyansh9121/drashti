@@ -221,27 +221,41 @@ async function sizeTo(
 /**
  * Each row's lines (its words' glyph boxes, one line per top more than half a line below the last), its height, and
  * how many words end on its last line (a word: a run of characters between spaces, as the row breaks its lines).
+ * alpha.29 (dd5ed145bd: a row clamps its words to two lines, `line-clamp-2`, its whole words in its title; the lead's
+ * ruling of 16 Dec, lead-approved): the lines as the eye sees them, a glyph box counted where its middle lies inside
+ * every clipping box of the row's that holds it, not those laid out past them (as the test after this one counts).
  */
 const rowLines = (rows: Locator) =>
   rows.evaluateAll((all) =>
     all.map((row) => {
       const rects: DOMRect[] = [];
       const wordTops: number[] = [];
+      const clips = [row, ...row.querySelectorAll<HTMLElement>('*')].filter(
+        (el) => el === row || getComputedStyle(el).overflow !== 'visible',
+      );
+      const seen = (node: Node, r: DOMRect) =>
+        r.width > 0.5 &&
+        r.height > 0.5 &&
+        clips
+          .filter((clip) => clip.contains(node))
+          .every((clip) => {
+            const box = clip.getBoundingClientRect();
+            const middle = r.top + r.height / 2;
+            return middle >= box.top && middle <= box.bottom;
+          });
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const text = n.textContent ?? '';
         if (!text.trim() || n.parentElement?.closest('.sr-only')) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width > 0.5 && r.height > 0.5) rects.push(r);
+        for (const r of range.getClientRects()) if (seen(n, r)) rects.push(r);
         // Each word's last glyphs: the line it ends on.
         for (const m of text.matchAll(/\S+/gu)) {
           const word = document.createRange();
           word.setStart(n, m.index);
           word.setEnd(n, m.index + m[0].length);
-          const tops = [...word.getClientRects()]
-            .filter((r) => r.width > 0.5 && r.height > 0.5)
-            .map((r) => r.top);
+          const tops = [...word.getClientRects()].filter((r) => seen(n, r)).map((r) => r.top);
           if (tops.length > 0) wordTops.push(Math.max(...tops));
         }
       }
