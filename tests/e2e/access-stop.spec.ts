@@ -485,13 +485,13 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     await expect(slot).toHaveAttribute('role', 'status');
     await expect(win.getByTestId('app-info')).toBeHidden();
     await expect(line).toHaveCount(0);
-    // The viewport's column constraint must have committed before the unchanged Pro baseline. At CI's 1024 px the
-    // playlists are at their least, 242 px (alpha.28 UI P3: 218 px of content beside the divider's 24), the live column
-    // 380 and the middle its least, 400 (column-budget.test.ts's 1024 row).
-    await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
-      'aria-valuemax',
-      '242',
-    );
+    // The viewport's column constraint must have committed before the unchanged Pro baseline. At CI's 1024 px, in the
+    // Console arrangement (alpha.29), the playlists are at their least, 224 px, and may grow to 324: 1024 less LIVE's
+    // 300 and the middle's least, 400 (arrangement-columns.ts listMax; arrangement-grid.ts console [[224, 258], '1fr',
+    // [300, 340]] and its 400 px budget; 6883eeb92, 96a5ae10b). alpha.28: 242 at most, its least (column-budget.test.ts).
+    const playlists = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
+    await expect(playlists).toHaveAttribute('aria-valuemax', '324');
+    await expect(playlists).toHaveAttribute('aria-valuenow', '224');
     const before = await layout(win);
     expect(before.length).toBeGreaterThan(5);
     const bar = await settledTopBar(win);
