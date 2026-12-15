@@ -1,8 +1,10 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
-import { BLACK, WHITE } from '../../src/shared/appearance/appearances';
 import { brandGold } from '../../src/shared/appearance/brand';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { nextFlame } from '../../src/shared/appearance/flame';
 import {
   chooseMenuItem,
@@ -246,7 +248,22 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
   }
 }
 
-for (const a of [WHITE, BLACK]) {
+/*
+ * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone, each layout has its own colour sets, White and Black
+ * among the ten defaults; the lead's ruling APPEARANCE-CATALOGUE = alpha.29 catalogue): White and Black are the Console
+ * catalogue's, the arrangement Pro opens in (68105b6ba), as the app shows them (appearance-service.ts `shown`:
+ * combinations.resolve(...) -> combinationAppearance), so their gold and flame are the catalogue set's own, through the
+ * same brand.ts and flame.ts, and every check below is made in them (as appearance-professional.spec.ts reads its sets).
+ */
+const CONSOLE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+
+function colourSet(id: 'white' | 'black'): Appearance {
+  const a = CONSOLE.find((one) => one.id === id);
+  if (!a) throw new Error(`${id} is not in the Console catalogue`);
+  return a;
+}
+
+for (const a of [colourSet('white'), colourSet('black')]) {
   test(`${a.name}: LIVE's viewfinder corners outside its frame, Next's flame and Up next's dot at four sizes, and no status bar`, async () => {
     test.setTimeout(120_000);
     const { app } = await launchApp();
