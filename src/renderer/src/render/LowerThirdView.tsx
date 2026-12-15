@@ -372,7 +372,11 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
         shownAt -
         lowerThirdLiveLength(animation, 'in', units, { movement, tier, reduced, drawing: policyDrawing })
       : t;
-  const showing = light ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held) : false;
+  // Landed by a takeover before its in's length (alpha.29): its loop clip waits at its first frame, never seeked back
+  // to it each frame as it plays (a cold decoder stalled the screen for most of a second).
+  const showing = light
+    ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held || ms < 0)
+    : false;
   if (!light)
     for (const video of targets.light) {
       video.style.opacity = '0';
@@ -1531,6 +1535,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     state.toId === to.id &&
     state.from.id !== to.id &&
     resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+    // A template draws its own authored scene: A goes at once and B plays its in (HANDOVER §10b), either way round.
+    !isTemplateStyle29(state.from.look.style) &&
+    !isTemplateStyle29(to.look.style) &&
     tier !== 'standard' &&
     !props.reduced &&
     showsOn(to.where, props.place) &&
