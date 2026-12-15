@@ -3,7 +3,8 @@ import { nativeStepTiming, stepTiming } from '../../shared/deck-show';
 import { playingNow } from '../../shared/engine/playing';
 import type { EngineState, LowerThirdLayer, MessageItem } from '../../shared/engine/state';
 import { DEFAULT_LIVE_GROUP_LOOK, shows } from '../../shared/looks';
-import { animationById, animationLength, cutIntoUnits } from '../../shared/lower-third-animations';
+import { animationLength, cutIntoUnits } from '../../shared/lower-third-animations';
+import { lowerThirdLengthAnimation29 } from '../../shared/lower-third-template-length-29';
 import { lowerThirdGoesAt, shownLines } from '../../shared/lower-thirds';
 import { playbackAtMs, playbackLeftMs, playbackSpanMs } from '../../shared/media';
 import { messageAnimation } from '../../shared/message-look';
@@ -66,10 +67,9 @@ const timeOf = (transition: Transition | undefined) =>
     ? Math.max(transition.durationMs, transition.spanMs ?? SLOW_ZOOM_MS)
     : (transition?.durationMs ?? 0);
 
+/** A lower third's in or out: an alpha.29 template's own plan's, whatever it is saved with, as the screens time it. */
 function lowerThirdMs(layer: LowerThirdLayer, phase: 'in' | 'out'): number {
-  const animation = animationById(
-    phase === 'out' ? (layer.outAnimation ?? layer.animation) : layer.animation,
-  );
+  const animation = lowerThirdLengthAnimation29(layer, phase);
   return animationLength(animation, phase, cutIntoUnits(shownLines(layer.lines), animation).units);
 }
 

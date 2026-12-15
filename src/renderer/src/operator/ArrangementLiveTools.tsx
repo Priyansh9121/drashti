@@ -99,9 +99,9 @@ export function ArrangementLiveTools({
                     platform={platform}
                     run={run}
                     presentation={presentation}
+                    accessory={liveAccessory}
                     details={
                       <>
-                        {liveAccessory}
                         <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
                         {/* The rows after Go and Cancel, in alpha.28's order: at a squeeze they scroll in their share
                             of LIVE, under Go, as the bar's room does over it (use-live-tool-split.ts; the lead's B). */}

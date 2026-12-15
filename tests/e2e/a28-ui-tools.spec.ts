@@ -2,8 +2,9 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 import { editorClosed, openEditor } from './tool-window';
-import { liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * The tools under LIVE are labelled (alpha.28 UI, Direction A; ui29 R2): each shows its name, not an icon alone, in two
@@ -225,6 +226,16 @@ for (const size of [
  * the tools. A running timer's mark lies in the Timers button's own line, inside its padding: its tone's icon at every
  * width, its words one a row (from 1360 px) only, the whole words in the button's description and tip. Nothing moves as
  * it starts (no button, the grid or the panel under it), and the change is said once, outside the toolbar.
+ *
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE): rewritten to the Console layout, as strict): each tool's status still
+ * shows in its own chip in the top bar, as a badge of its own at the chip's top right corner, on the chip's icon row
+ * above its name (2d2aa5976 "Build live monitor and canonical arranged tool host", tool-rail-placement.css
+ * `.placed-tools [data-tool-status]`: absolute, top 0, right 0, inside the chip, position: relative, over its 2 px
+ * padding). Its tone's icon at every width; its words never drawn in a chip (`.placed-tools [data-tool-status-words]`
+ * display: none, 2d2aa5976: a chip is a 60 px column, its icon over its short name; 6d606bdb4 gave the chips their
+ * identity icons), so at 1512 as at 1280 the words are where alpha.28's two-a-row buttons kept them: the chip's
+ * description and tip, read whole below. Nothing moves as it starts: no chip, nor the top bar's row, nor the open
+ * panel in the open tool's place under LIVE (the badge is out of the chip's flow).
  */
 
 /**
@@ -247,7 +258,8 @@ async function startTimer(app: ElectronApplication, win: Page) {
   const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
   // Its Start in sight before anything is measured: Timers' panel is under the tools (P11), its row below the window's
   // foot at 1512 × 982 with the tools one a row, and a click first scrolls to what it presses. So what is measured
-  // moving is the timer's start, not the click's reach.
+  // moving is the timer's start, not the click's reach. (alpha.29: the panel is in the open tool's place under LIVE,
+  // its row brought into that place's own box, `tool-drawer-scroll`.)
   const start = row.getByRole('button', { name: 'Start', exact: true });
   await start.evaluate((button) => {
     button.scrollIntoView({ block: 'center' });
@@ -256,8 +268,8 @@ async function startTimer(app: ElectronApplication, win: Page) {
 }
 
 for (const size of [
-  { width: 1280, height: 720, oneARow: false },
-  { width: 1512, height: 982, oneARow: true },
+  { width: 1280, height: 720 },
+  { width: 1512, height: 982 },
 ]) {
   test(`a running tool's status shows in its own button, nothing moving, at ${String(size.width)} × ${String(size.height)}`, async () => {
     const { app } = await launchApp();
@@ -292,20 +304,28 @@ for (const size of [
       await expect(button).toHaveAccessibleName('Timers');
       await expect(button).toHaveAccessibleDescription('Timers: 1 running');
       await expect(mark).toHaveAttribute('aria-hidden', 'true');
-      expect(await boxes(), 'no button, nor the grid, nor the panel under it, moved').toEqual(before);
+      expect(await boxes(), 'no chip, nor the top bar’s row, nor the open panel under LIVE, moved').toEqual(
+        before,
+      );
 
-      const drawn = await button.evaluate((b) => {
+      // alpha.29 (ARR-CONSOLE, lead-approved 16 Dec): the badge inside the chip's own box, at its top right corner (the
+      // chip's padding box is the badge's containing block: top 0, right 0, 2d2aa5976), on the icon row above the chip's
+      // name (alpha.28: after the name in its line), its tone's icon whole, the name whole, its words not drawn
+      // (display: none in a chip at every width, 2d2aa5976; alpha.28 drew none two a row either).
+      const drawn = await button.evaluate((b, caption) => {
         const box = b.getBoundingClientRect();
         const s = getComputedStyle(b);
         const inner = {
-          left: box.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft),
-          right: box.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight),
+          left: box.left + parseFloat(s.borderLeftWidth),
+          right: box.right - parseFloat(s.borderRightWidth),
           top: box.top + parseFloat(s.borderTopWidth),
           bottom: box.bottom - parseFloat(s.borderBottomWidth),
         };
         const markEl = b.querySelector<HTMLElement>('[data-tool-status]');
         const icon = markEl?.querySelector('svg')?.getBoundingClientRect();
-        const name = b.querySelector<HTMLElement>('span');
+        // The chip's name: its short caption (tool-rail-layout.ts toolChipCaption), as the names test reads it.
+        const name =
+          [...b.querySelectorAll<HTMLElement>('span')].find((x) => x.textContent === caption) ?? null;
         const words = markEl?.querySelector<HTMLElement>('[data-tool-status-words]');
         const m = markEl?.getBoundingClientRect();
         return {
@@ -315,7 +335,9 @@ for (const size of [
             m.right <= inner.right + 0.5 &&
             m.top >= inner.top - 0.5 &&
             m.bottom <= inner.bottom + 0.5,
-          afterName: m !== undefined && name !== null && m.left >= name.getBoundingClientRect().right,
+          corner:
+            m !== undefined && Math.abs(m.top - inner.top) <= 0.5 && Math.abs(m.right - inner.right) <= 0.5,
+          aboveName: m !== undefined && name !== null && m.bottom <= name.getBoundingClientRect().top,
           icon: icon !== undefined && icon.width >= 12 && icon.height >= 12,
           nameWhole: name !== null && name.scrollWidth <= name.clientWidth,
           words:
@@ -323,13 +345,14 @@ for (const size of [
               ? { text: words.textContent, whole: words.scrollWidth <= words.clientWidth }
               : null,
         };
-      });
+      }, CHIP_NAMES['tool-rail-timers']);
       expect(drawn).toEqual({
         inside: true,
-        afterName: true,
+        corner: true,
+        aboveName: true,
         icon: true,
         nameWhole: true,
-        words: size.oneARow ? { text: '1 running', whole: true } : null,
+        words: null,
       });
 
       // The tip holds the whole status, then what pressing does: Timers is open on the side, where its timer was started
@@ -452,47 +475,53 @@ const placed = (win: Page) =>
     };
   }, LIVE_SLOT);
 
-/** Each tool's button box, by row (tops within a pixel), the open panel's box, and the box it scrolls in. */
-const accordion = (win: Page) =>
-  win.evaluate(() => {
+/**
+ * alpha.29 (ARR-CONSOLE): what an opened tool's follow keeps in view. The top bar's chips (each of the toolbar's
+ * buttons, More's too), the open panel's box (and whether the tools' box holds it), LIVE's foot, and the box the panel
+ * scrolls in: the open tool's place's own, ToolDock.tsx's `tool-drawer-scroll` (`.arrangement-tool-body`, overflow-y
+ * auto, arrangement-live.css), its room (inside its border) and its scrollTop.
+ */
+const opened = (win: Page) =>
+  win.evaluate((liveSlot) => {
     const bar = document.querySelector('[role="toolbar"][aria-label="Tools"]');
-    if (!bar) throw new Error('No Tools grid');
+    const live = document.querySelector(liveSlot);
+    const scroller = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+    if (!bar || !live || !scroller) throw new Error('No Tools toolbar, LIVE or tools’ box');
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
-      return { id: '', top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
     };
-    const buttons = [...bar.querySelectorAll<HTMLElement>('button[data-testid^="tool-rail-"]')].map((b) => ({
+    const chips = [...bar.querySelectorAll<HTMLElement>('button')].map((b) => ({
       ...box(b),
-      id: (b.dataset['testid'] ?? '').replace('tool-rail-', ''),
-      open: b.getAttribute('aria-expanded') === 'true',
-      controls: b.getAttribute('aria-controls'),
+      id: b.dataset['testid'] ?? '',
     }));
     const shown = [...document.querySelectorAll<HTMLElement>('[data-tool-slot]:not([hidden])')];
-    const panel = shown[0]
-      ? { ...box(shown[0]), id: shown[0].id, tool: shown[0].dataset['toolSlot'] ?? '' }
+    const first = shown[0];
+    const panel = first
+      ? { ...box(first), tool: first.dataset['toolSlot'] ?? '', inBox: scroller.contains(first) }
       : null;
-    let scroller: HTMLElement | null = shown[0]?.parentElement ?? null;
-    while (scroller) {
-      const style = getComputedStyle(scroller);
-      if (/(auto|scroll)/u.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight) break;
-      scroller = scroller.parentElement;
-    }
-    const s = scroller?.getBoundingClientRect();
-    const view =
-      s && scroller
-        ? { top: s.top + scroller.clientTop, bottom: s.top + scroller.clientTop + scroller.clientHeight }
-        : { top: 0, bottom: window.innerHeight };
-    return { buttons, panels: shown.length, panel, view };
-  });
+    const s = scroller.getBoundingClientRect();
+    const top = s.top + scroller.clientTop;
+    return {
+      chips,
+      panels: shown.length,
+      panel,
+      live: live.getBoundingClientRect().bottom,
+      view: { top, bottom: top + scroller.clientHeight },
+      scrollTop: scroller.scrollTop,
+      height: window.innerHeight,
+    };
+  }, LIVE_SLOT);
 
 for (const size of [
   // The fold at 1280 is the owner's open question: one row, its count read, not pinned.
   { width: 1280, height: 720, chips: null },
   // From 1440 nothing folds: the ten Pro tools in the row.
   { width: 1512, height: 982, chips: 10 },
-  // CI's window: seven chips and More, which holds QR code, MIDI and OSC (BUILD-SPEC.md §2, "At 1024 px, QR, MIDI and
-  // OSC fold into More").
-  { width: 1024, height: 645, chips: 8 },
+  // CI's window: the chips the top bar measures room for, and More, which holds the rest (lead-approved, 16 Dec: the
+  // measured fold, ./top-bar-fold.ts, 9f117c0018, in place of BUILD-SPEC.md §2's "At 1024 px, QR, MIDI and OSC fold
+  // into More", seven chips and More): the ten less those folded, and More where any are.
+  { width: 1024, height: 645, chips: 'measured' as const },
 ]) {
   test(`a tool's panel opens right under LIVE, one at a time, at ${String(size.width)} × ${String(size.height)}`, async () => {
     test.setTimeout(150_000);
@@ -534,7 +563,14 @@ for (const size of [
         const firstTop = got.row[0]?.top ?? Number.NaN;
         const perRow = got.row.filter((b) => Math.abs(b.top - firstTop) < 1).length;
         if (size.chips === null) expect(perRow, 'every one in the row').toBe(got.row.length);
-        else expect(perRow, `${String(size.chips)} in the row`).toBe(size.chips);
+        else if (size.chips === 'measured') {
+          const folded = await expectTopBarFold(win, `${id} open at ${String(size.width)}`);
+          const chips = 10 - folded.length + (folded.length > 0 ? 1 : 0);
+          expect(
+            perRow,
+            `${String(chips)} in the row: the measured fold's (${folded.join(', ')} in More)`,
+          ).toBe(chips);
+        } else expect(perRow, `${String(size.chips)} in the row`).toBe(size.chips);
         expect(rowTops.length).toBe(1);
         // In the open tool's place, right under LIVE (0 px: the place's top is LIVE's foot), across the place.
         expect(panel.place, `${id}: in the open tool's place`).toBe('tool');
@@ -576,7 +612,29 @@ for (const size of [
  * So the opened tool follows its panel's size into view (tool-accordion.ts followOpenTool) until the operator acts:
  * here content arriving late, after its motion, too tall for the box, puts its button at the box's top with as much of
  * the panel as the box holds; then the operator's own scroll is kept as more arrives.
+ *
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE): rewritten to the Console layout, as strict): the tool's chip is in the
+ * top bar, which never scrolls, and its panel in the open tool's place under LIVE, in that place's own box
+ * (`tool-drawer-scroll`, ToolDock.tsx: "only the tool body scrolls"). The arranged dock's reveal, as it opens, in its
+ * next frame, as its motion ends and on every size change the follow hears until the operator acts, puts that box at
+ * its top (ToolDock.tsx: `panelScroller.current.scrollTop = 0`; followOpenTool, tool-accordion.ts, unchanged). So late
+ * content too tall for the box leaves the panel's top at the box's top (scrollTop 0), right under LIVE (±1, as the
+ * accordion test), its chip where it was and whole in the window; then the operator's own scroll (the wheel, down from
+ * the box's top) is kept as more arrives. OSC is a chip at 1280 (the top bar folds only below 1280: 0f80bde1a,
+ * ArrangementLiveTools.tsx useCompactTools); pressed by its own trigger (pressTool) either way.
  */
+
+/** Late content of `px`, at the end of the open panel: what a panel holds arriving after it opens. */
+const lateContent = (win: Page, px: number) =>
+  win.evaluate((height) => {
+    const slot = document.querySelector('[data-tool-slot]:not([hidden])');
+    if (!slot) throw new Error('No open panel');
+    const late = document.createElement('div');
+    late.dataset['lateContent'] = '';
+    late.style.height = `${String(height)}px`;
+    slot.append(late);
+  }, px);
+
 test('an opened tool stays in view with its button as its panel grows after opening, until the operator scrolls the box, at 1280 × 720', async () => {
   const { app } = await launchApp();
   try {
@@ -585,9 +643,9 @@ test('an opened tool stays in view with its button as its panel grows after open
     await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const osc = win.getByTestId('tool-rail-osc');
-    await osc.click();
+    const { testid } = await pressTool(win, 'osc');
     await expect(osc).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(async () => (await accordion(win)).panel?.tool).toBe('osc');
+    await expect.poll(async () => (await opened(win)).panel?.tool).toBe('osc');
     // Read only after the page has drawn: a size change is heard as a frame is drawn, so two reads with no frame between
     // are alike whatever follows (the first run of this test read 8 ms after the content arrived, no frame drawn).
     const frames = () =>
@@ -605,48 +663,43 @@ test('an opened tool stays in view with its button as its panel grows after open
         )
         .toBe(0);
       await frames();
-      let now = JSON.stringify(await accordion(win));
+      let now = JSON.stringify(await opened(win));
       await expect
         .poll(async () => {
           await frames();
           const last = now;
-          now = JSON.stringify(await accordion(win));
+          now = JSON.stringify(await opened(win));
           return now === last;
         })
         .toBe(true);
-      return JSON.parse(now) as Awaited<ReturnType<typeof accordion>>;
+      return JSON.parse(now) as Awaited<ReturnType<typeof opened>>;
     };
-    await settled();
-    const arrive = (px: number) =>
-      win.evaluate((height) => {
-        const slot = document.querySelector('[data-tool-slot]:not([hidden])');
-        if (!slot) throw new Error('No open panel');
-        const late = document.createElement('div');
-        late.dataset['lateContent'] = '';
-        late.style.height = `${String(height)}px`;
-        slot.append(late);
-      }, px);
-    const scrolled = () =>
-      win.evaluate(() => {
-        let box = document.querySelector('[data-tool-slot]:not([hidden])')?.parentElement ?? null;
-        while (box) {
-          if (/(auto|scroll)/u.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)
-            return box.scrollTop;
-          box = box.parentElement;
-        }
-        throw new Error('The open panel scrolls in a box');
-      });
+    const first = await settled();
+    const chip = first.chips.find((b) => b.id === testid);
+    if (!chip) throw new Error('No OSC chip');
+    // The tools' box's scrollTop (alpha.28: the nearest box round the panel that scrolled, LIVE's column's).
+    const scrolled = () => win.getByTestId('tool-drawer-scroll').evaluate((box) => box.scrollTop);
 
-    // Late content, too tall for the box: the button at the box's top, the panel under it filling the rest.
-    await arrive(300);
+    // Late content, too tall for the box: the panel's top at the box's top (the box at its top, where the arranged dock
+    // puts it), right under LIVE, its chip where it was and in view, the panel filling the rest of the box.
+    await lateContent(win, 300);
     const grown = await settled();
-    const own = grown.buttons.find((b) => b.id === 'osc');
-    if (!own || !grown.panel) throw new Error('No OSC button or panel');
-    expect(grown.panel.bottom - own.top, 'taller than the box now').toBeGreaterThan(
+    const own = grown.chips.find((b) => b.id === testid);
+    if (!own || !grown.panel) throw new Error('No OSC chip or panel');
+    expect(grown.panel.inBox, 'its panel in the tools’ box').toBe(true);
+    expect(grown.panel.bottom - grown.panel.top, 'taller than the box now').toBeGreaterThan(
       grown.view.bottom - grown.view.top,
     );
-    expect(Math.abs(own.top - grown.view.top), 'its button at the box’s top').toBeLessThanOrEqual(0.5);
-    expect(grown.panel.top - own.bottom, 'its panel right under it').toBeLessThanOrEqual(5);
+    expect(
+      Math.abs(grown.panel.top - grown.view.top),
+      'its panel’s top at the box’s top',
+    ).toBeLessThanOrEqual(0.5);
+    expect(grown.scrollTop, 'the box at its top').toBe(0);
+    expect(grown.panel.top - grown.live, 'its panel right under LIVE').toBeGreaterThanOrEqual(-1);
+    expect(grown.panel.top - grown.live, 'its panel right under LIVE').toBeLessThanOrEqual(1);
+    expect(own, 'its chip where it was: the top bar never scrolls').toEqual(chip);
+    expect(own.top, 'its chip in view').toBeGreaterThanOrEqual(-0.5);
+    expect(own.bottom, 'its chip in view').toBeLessThanOrEqual(grown.height + 0.5);
 
     // The operator scrolls the box: theirs is kept as more arrives.
     await win.mouse.move(
@@ -654,9 +707,9 @@ test('an opened tool stays in view with its button as its panel grows after open
       (grown.view.top + grown.view.bottom) / 2,
     );
     const before = await scrolled();
-    expect(before, 'the box scrolled down to its button').toBeGreaterThan(0);
-    await win.mouse.wheel(0, -60);
-    await expect.poll(scrolled, 'the wheel scrolls the box up').toBeLessThan(before);
+    expect(before, 'the box at its top, where the dock put it').toBe(0);
+    await win.mouse.wheel(0, 60);
+    await expect.poll(scrolled, 'the wheel scrolls the box down').toBeGreaterThan(before);
     let theirs = await scrolled();
     await expect
       .poll(async () => {
@@ -666,7 +719,7 @@ test('an opened tool stays in view with its button as its panel grows after open
         return theirs === last;
       })
       .toBe(true);
-    await arrive(120);
+    await lateContent(win, 120);
     await settled();
     expect(await scrolled(), 'the operator’s scroll kept').toBe(theirs);
   } finally {
@@ -684,62 +737,118 @@ test('an opened tool stays in view with its button as its panel grows after open
  * A click ends the follow, as a press or a key does: after it, a size change brings nothing into view. Here the size
  * change is 1 px of late content in the open panel (on this Mac Help's words change no size: on CI's they did), and
  * each step waits for drawn frames, so the order is the same each run.
+ *
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE): rewritten to the Console layout, as strict): the tools' box is the open
+ * tool's place's own (`tool-drawer-scroll`, under LIVE), and the arranged dock's reveal, which the follow repeats on each
+ * size change until the operator acts, puts that box at its top (ToolDock.tsx: `panelScroller.current.scrollTop = 0`,
+ * "only the tool body scrolls"; followOpenTool and its acts, the click among them, unchanged in tool-accordion.ts). So
+ * the box is put away from its top by the page (`awayFromTop`), as alpha.28's test put it back at its top away from
+ * where its reveal brought the button; after Help's click alone the 1 px change must leave the box's scrollTop, the top
+ * bar's Tools, the panel and LIVE's own scroll (the live slot and `arrangement-live`) where they were. Console's tool
+ * slot is 156 px tall at 1024 × 645 (this chat's probe: 331–487), which QR code's panel may fit whole: 200 px of late
+ * content first gives the box room to scroll (the follow, still on, keeps it at its top). QR code is opened at 1024,
+ * folded into More by design (BUILD-SPEC.md §2; 0f80bde1a), More then its item (selectLiveTool): opened wider and folded
+ * by the resize its chip would be a new node, and the opening's follow, holding the old one (no longer in the page),
+ * would bring nothing whatever came (ToolDock.tsx's reveal asks `button.isConnected`); opened at 1024 its trigger is
+ * More, which stays.
  */
+
+/**
+ * alpha.29 (ARR-CONSOLE): the tools' box (ToolDock.tsx's `tool-drawer-scroll`, the open tool's place's own box under
+ * LIVE) and what would move in it: its scrollTop, the top bar's Tools toolbar's top (alpha.28's rail), the open panel's
+ * top, how far that top is above the box's top and its foot past the box's foot; and LIVE's own scroll, the live slot's
+ * and `arrangement-live`'s scrollTops (the lead's "LIVE stands" equal for Pro: the live slot unscrolled).
+ */
+const toolBox = (win: Page) =>
+  win.evaluate((liveSlot) => {
+    const box = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+    const panel = document.querySelector('[data-tool-slot]:not([hidden])');
+    const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
+    const live = document.querySelector(liveSlot);
+    const block = document.querySelector('[data-testid="arrangement-live"]');
+    if (!box || !panel || !rail || !live || !block)
+      throw new Error('No tools’ box, top bar’s Tools, LIVE or open panel');
+    const top = box.getBoundingClientRect().top + box.clientTop;
+    const shown = panel.getBoundingClientRect();
+    return {
+      scrollTop: box.scrollTop,
+      rail: rail.getBoundingClientRect().top,
+      panel: shown.top,
+      above: top - shown.top,
+      past: shown.bottom - (top + box.clientHeight),
+      live: live.scrollTop,
+      block: block.scrollTop,
+    };
+  }, LIVE_SLOT);
+
+/**
+ * The tools' box put halfway down what it scrolls, by the page: a scrollTop set, none of the operator's acts that end the
+ * follow (a wheel, a press, a key, a touch, a click: tool-accordion.ts OPERATOR_ACTS). Away from its top, where the
+ * arranged dock's reveal puts it (ToolDock.tsx). Gives the scrollTop it took.
+ */
+const awayFromTop = (win: Page) =>
+  win.getByTestId('tool-drawer-scroll').evaluate((box) => {
+    box.scrollTop = Math.floor((box.scrollHeight - box.clientHeight) / 2);
+    return box.scrollTop;
+  });
+
 test('after a click alone (a screen reader’s press on Help), a size change in the open panel scrolls nothing in the tools’ box, QR code open at 1024 × 645', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await selectLiveTool(win, 'qr-code');
     await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await selectLiveTool(win, 'qr-code');
     const frames = () =>
       win.evaluate(
         () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
       );
     await frames();
-    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+    // Room to scroll, arriving while the follow is on; then two reads alike, a frame apart, before the box is put away.
+    await lateContent(win, 200);
+    let now = JSON.stringify(await toolBox(win));
+    await expect
+      .poll(async () => {
+        await frames();
+        const last = now;
+        now = JSON.stringify(await toolBox(win));
+        return now === last;
+      })
+      .toBe(true);
+    const put = await awayFromTop(win);
     await frames();
-    const where = () =>
-      win.evaluate(() => {
-        const box = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
-        const panel = document.querySelector('[data-tool-slot]:not([hidden])');
-        const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
-        const button = document.querySelector('[data-testid="tool-rail-qr-code"]');
-        if (!box || !panel || !rail || !button) throw new Error('No tools’ box, rail, button or open panel');
-        const top = box.getBoundingClientRect().top + box.clientTop;
-        return {
-          scrollTop: box.scrollTop,
-          rail: rail.getBoundingClientRect().top,
-          panel: panel.getBoundingClientRect().top,
-          under: button.getBoundingClientRect().top - top,
-          past: panel.getBoundingClientRect().bottom - (top + box.clientHeight),
-        };
-      });
-    const before = await where();
-    // The premise: the box at its top, the button under its top and the panel past its bottom, so bringing the tool
-    // into view would move them.
-    expect(before.scrollTop, 'the box at its top').toBe(0);
-    expect(before.under, 'the button under the box’s top').toBeGreaterThan(0);
+    const before = await toolBox(win);
+    // The premise: the box where it was put, away from its top, the panel's top above the box's top and its foot past
+    // the box's foot, so the dock's reveal (the box at its top) would move them; LIVE at its top, unscrolled.
+    expect(put, 'the box put away from its top').toBeGreaterThan(0);
+    expect(before.scrollTop, 'the box where it was put').toBe(put);
+    expect(before.above, 'the panel’s top above the box’s top').toBeGreaterThan(0);
     expect(before.past, 'the panel past the box’s bottom').toBeGreaterThan(0);
+    expect({ live: before.live, block: before.block }, 'LIVE unscrolled').toEqual({ live: 0, block: 0 });
     const help = win.getByTestId('help-toggle');
     await help.dispatchEvent('click');
     await expect(help).toHaveAttribute('aria-pressed', 'true');
     await expect(win.getByTestId('what-is-this-qrcode')).toBeVisible();
     await frames();
-    await win.evaluate(() => {
-      const slot = document.querySelector('[data-tool-slot]:not([hidden])');
-      if (!slot) throw new Error('No open panel');
-      const late = document.createElement('div');
-      late.dataset['lateContent'] = '';
-      late.style.height = '1px';
-      slot.append(late);
-    });
+    await lateContent(win, 1);
     await frames();
-    const after = await where();
+    const after = await toolBox(win);
     expect(
-      { scrollTop: after.scrollTop, rail: after.rail, panel: after.panel },
-      'nothing in the tools’ box moved',
-    ).toEqual({ scrollTop: before.scrollTop, rail: before.rail, panel: before.panel });
+      {
+        scrollTop: after.scrollTop,
+        rail: after.rail,
+        panel: after.panel,
+        live: after.live,
+        block: after.block,
+      },
+      'nothing in the tools’ box, nor LIVE, moved',
+    ).toEqual({
+      scrollTop: before.scrollTop,
+      rail: before.rail,
+      panel: before.panel,
+      live: before.live,
+      block: before.block,
+    });
   } finally {
     await app.close();
   }
@@ -753,6 +862,16 @@ test('after a click alone (a screen reader’s press on Help), a size change in 
  * 4 px, Lower Thirds 68, QR code 100: the tool's button at the box's top), where that opening's frame came late. Here
  * the page's frame callbacks are held from before the opening until after Help's press, so its next frame comes after
  * it each run; its motion has ended before the box is put back.
+ *
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE): rewritten to the Console layout, as strict): the arranged dock's
+ * reveal, at once, in the opening's next frame and as its motion ends, puts the open tool's place's own box at its top
+ * (ToolDock.tsx: `panelScroller.current.scrollTop = 0` on `tool-drawer-scroll`; after the operator's first act, told by
+ * followOpenTool's `acted`, none of them comes: unchanged). So, its motion over, the box is put away from its top by the
+ * page (`awayFromTop`), as alpha.28's test put it back at its top away from where the reveal brought the button; the
+ * held frame, let go after Help's press, must leave the box's scrollTop, the top bar's Tools, the panel and LIVE's own
+ * scroll where they were. As the test above, 200 px of late content first gives the 156 px tool slot room to scroll (the
+ * follow, still on, keeps the box at its top); the page's own frames are kept aside for the test's waits alone
+ * (`zzFrame`), the app's still held.
  */
 test('the opening’s own reveals bring nothing after the operator acts: Audio opened at 1024 × 645, its next frame held until after Help’s press', async () => {
   const { app } = await launchApp();
@@ -766,13 +885,25 @@ test('the opening’s own reveals bring nothing after the operator acts: Audio o
         requestAnimationFrame: (callback: FrameRequestCallback) => number;
         cancelAnimationFrame: (id: number) => void;
         zzHeld: (FrameRequestCallback | null)[];
+        zzFrame: (callback: FrameRequestCallback) => number;
       };
+      page.zzFrame = page.requestAnimationFrame.bind(globalThis);
       page.zzHeld = [];
       page.requestAnimationFrame = (callback) => page.zzHeld.push(callback);
       page.cancelAnimationFrame = (id) => {
         page.zzHeld[id - 1] = null;
       };
     });
+    // Two of the page's drawn frames, for this test's waits alone: none of the app's held callbacks runs.
+    const frames = () =>
+      win.evaluate(
+        () =>
+          new Promise<void>((r) => {
+            const frame = (globalThis as unknown as { zzFrame: (callback: FrameRequestCallback) => number })
+              .zzFrame;
+            frame(() => frame(() => r()));
+          }),
+      );
     const trigger = win.getByTestId('tool-rail-audio');
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -784,29 +915,28 @@ test('the opening’s own reveals bring nothing after the operator acts: Audio o
         () => undefined,
       ),
     );
-    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-    const where = () =>
-      win.evaluate(() => {
-        const box = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
-        const panel = document.querySelector('[data-tool-slot]:not([hidden])');
-        const rail = document.querySelector('[data-testid="tool-rail-scroll"]');
-        const button = document.querySelector('[data-testid="tool-rail-audio"]');
-        if (!box || !panel || !rail || !button) throw new Error('No tools’ box, rail, button or open panel');
-        const top = box.getBoundingClientRect().top + box.clientTop;
-        return {
-          scrollTop: box.scrollTop,
-          rail: rail.getBoundingClientRect().top,
-          panel: panel.getBoundingClientRect().top,
-          under: button.getBoundingClientRect().top - top,
-          past: panel.getBoundingClientRect().bottom - (top + box.clientHeight),
-        };
-      });
-    const before = await where();
-    // The premise: the box at its top, Audio's button under its top and its panel past its bottom, so bringing Audio
-    // into view would move them; and its opening's next frame still to come.
-    expect(before.scrollTop, 'the box at its top').toBe(0);
-    expect(before.under, 'the button under the box’s top').toBeGreaterThan(0);
+    // Room to scroll, arriving while the follow is on; then two reads alike, a frame apart, before the box is put away.
+    await lateContent(win, 200);
+    let now = JSON.stringify(await toolBox(win));
+    await expect
+      .poll(async () => {
+        await frames();
+        const last = now;
+        now = JSON.stringify(await toolBox(win));
+        return now === last;
+      })
+      .toBe(true);
+    const put = await awayFromTop(win);
+    await frames();
+    const before = await toolBox(win);
+    // The premise: the box where it was put, away from its top, Audio's panel's top above the box's top and its foot
+    // past the box's foot, so the dock's reveal (the box at its top) would move them; LIVE at its top, unscrolled; and
+    // its opening's next frame still to come.
+    expect(put, 'the box put away from its top').toBeGreaterThan(0);
+    expect(before.scrollTop, 'the box where it was put').toBe(put);
+    expect(before.above, 'the panel’s top above the box’s top').toBeGreaterThan(0);
     expect(before.past, 'the panel past the box’s bottom').toBeGreaterThan(0);
+    expect({ live: before.live, block: before.block }, 'LIVE unscrolled').toEqual({ live: 0, block: 0 });
     expect(
       await win.evaluate(
         () => (globalThis as unknown as { zzHeld: unknown[] }).zzHeld.filter(Boolean).length,
@@ -823,11 +953,23 @@ test('the opening’s own reveals bring nothing after the operator acts: Audio o
       page.zzHeld = [];
       for (const callback of held) callback?.(performance.now());
     });
-    const after = await where();
+    const after = await toolBox(win);
     expect(
-      { scrollTop: after.scrollTop, rail: after.rail, panel: after.panel },
-      'nothing in the tools’ box moved',
-    ).toEqual({ scrollTop: before.scrollTop, rail: before.rail, panel: before.panel });
+      {
+        scrollTop: after.scrollTop,
+        rail: after.rail,
+        panel: after.panel,
+        live: after.live,
+        block: after.block,
+      },
+      'nothing in the tools’ box, nor LIVE, moved',
+    ).toEqual({
+      scrollTop: before.scrollTop,
+      rail: before.rail,
+      panel: before.panel,
+      live: before.live,
+      block: before.block,
+    });
   } finally {
     await app.close();
   }

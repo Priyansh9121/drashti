@@ -246,6 +246,45 @@ async function liveSlotToTop(win: Page): Promise<void> {
   });
 }
 
+/**
+ * Pro Mode's "LIVE stands" since alpha.29, where alpha.28's LiveColumn said `data-still` (lead-approved, 16 Dec: the
+ * strict proposals of SC-SPECS2B-REPORT.md; Pro Mode mounts no LiveColumn, d10581c36): the live slot whole, nothing in
+ * it past its room (it hides what overflows it, arrangement-grid.css), and unscrolled, and the arranged LIVE in it
+ * unscrolled (2d2aa5976).
+ */
+const liveSlotStands = (win: Page) =>
+  liveSlot(win).evaluate((slot) => {
+    const live = slot.querySelector('[data-testid="arrangement-live"]');
+    if (!live) throw new Error('no arranged LIVE in the live slot');
+    return { whole: slot.scrollHeight <= slot.clientHeight, slot: slot.scrollTop, live: live.scrollTop };
+  });
+
+/**
+ * What stands in Pro Mode since alpha.29 (the same ruling): the arranged LIVE, its picture, Back and Next, each in the
+ * live slot, and the Sound desk's slot, fixed at the foot of LIVE's column, never scrolling and never moving
+ * (BUILD-SPEC.md §5).
+ */
+const STANDING = [
+  '[data-arrangement-slot="live"] [data-testid="arrangement-live"]',
+  '[data-arrangement-slot="live"] [data-testid="live-preview"]',
+  '[data-arrangement-slot="live"] [data-testid="show-back"]',
+  '[data-arrangement-slot="live"] [data-testid="show-next"]',
+  '[data-arrangement-slot="desk"]',
+] as const;
+
+/** Where each of STANDING is now, to the hundredth of a pixel, named by its selector. */
+const standingBoxes = (win: Page) =>
+  win.evaluate(
+    (selectors) =>
+      selectors.map((selector) => {
+        const el = document.querySelector(selector);
+        if (!el) throw new Error(`no ${selector}`);
+        const r = el.getBoundingClientRect();
+        return `${selector}: ${r.x.toFixed(2)},${r.y.toFixed(2)} ${r.width.toFixed(2)}×${r.height.toFixed(2)}`;
+      }),
+    [...STANDING],
+  );
+
 /** The background's file as the engine has it. */
 const backgroundId = async (win: Page) => {
   const bg = (await snapshot(win)).layers.background;
@@ -754,8 +793,11 @@ for (const tool of EXPECTED_LIVE_TOOLS)
             w.webContents.send('app:notice', { text: 'Placeholder notice' });
       });
       await expect(win.getByTestId('operator-notice')).toBeVisible();
-      const live = liveColumn(win);
-      await liveColumnToTop(live);
+      // alpha.29 (lead-approved, 16 Dec): LIVE is the arranged LIVE in the grid's live slot (overflow hidden,
+      // arrangement-grid.css), the open tool and the notices' place in their own slot under it (2d2aa5976, d10581c36;
+      // BUILD-SPEC.md §1), so the live slot and the arranged LIVE in it are what alpha.28's live column and its
+      // live-scroll were, as in the Go-in-sight test above.
+      await liveSlotToTop(win);
       expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
       await cueReady(win);
       await expect(goButton(win)).toBeEnabled();
@@ -765,7 +807,10 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           `Pro Mode at 1024 × 645: ${tool.name} selected, a video, LIVE’s rows, a notice, a cue`,
         ),
       );
-      // One row at CI's width: no taller than its Go and Cancel with the card's own room around them.
+      // One row at CI's width: no taller than its Go and Cancel with the card's own room around them. Unchanged in
+      // alpha.29, where LIVE's column is 300 px at 1024 (arrangement-grid.ts `console`): 53cb15f95 "the cued video card
+      // stays one row at LIVE's 300 px (CUE-CARD-ROWS)" keeps the first frame, the name, the state, Go and Cancel in one
+      // row there (VideoCueStrip.tsx).
       const card = await win.getByTestId('video-cue').boundingBox();
       const go = await goButton(win).boundingBox();
       if (!card || !go) throw new Error('no card or no Go');
@@ -774,19 +819,21 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         `the card (${String(card.height)} px) is one row, about its Go (${String(go.height)} px)`,
       ).toBeLessThanOrEqual(go.height + 18.5);
       await expect(goButton(win)).toBeInViewport({ ratio: 1 });
-      const seen = await live.evaluate((column) => {
-        const scroll = column.querySelector('[data-testid="live-scroll"]');
-        const go = column.querySelector('button[aria-label="Go cued video"]');
-        if (!scroll || !go) return 'no live-scroll or no Go';
-        const s = scroll.getBoundingClientRect();
+      // Go inside the arranged LIVE and within its slot (±0.5), both unscrolled (alpha.28: inside live-scroll, it and
+      // the column unscrolled), and nothing over Go's middle.
+      const seen = await liveSlot(win).evaluate((slot) => {
+        const live = slot.querySelector('[data-testid="arrangement-live"]');
+        const go = live?.querySelector('button[aria-label="Go cued video"]');
+        if (!live || !go) return 'no arranged LIVE or no Go in the live slot';
+        const s = slot.getBoundingClientRect();
         const g = go.getBoundingClientRect();
         const out: string[] = [];
         if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
           out.push(
-            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside live-scroll ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
+            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside the live slot ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
           );
-        if (scroll.scrollTop !== 0) out.push(`live-scroll scrolled ${String(scroll.scrollTop)}`);
-        if (column.scrollTop !== 0) out.push(`the column scrolled ${String(column.scrollTop)}`);
+        if (slot.scrollTop !== 0) out.push(`the live slot scrolled ${String(slot.scrollTop)}`);
+        if (live.scrollTop !== 0) out.push(`the arranged LIVE scrolled ${String(live.scrollTop)}`);
         const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
         if (!hit || !go.contains(hit))
           out.push(
@@ -808,8 +855,14 @@ for (const tool of EXPECTED_LIVE_TOOLS)
  * picture, Next and Back and a cued video's Go scrolled away while the show changed (a28-fix-vcs696: the Messages tests
  * above, "live-scroll scrolled 234 / 368", as Messages' list arrived late on a busy, cold app). The follow keeps to the
  * tools' own box now; it never scrolls LIVE's column.
+ *
+ * alpha.29, Pro Mode (lead-approved, 16 Dec: SC-SPECS2B-REPORT.md's proposal for this test): Pro Mode mounts no
+ * LiveColumn (d10581c36), so LIVE never gives way: it is the arranged LIVE in its own grid slot, the open tool scrolls
+ * in its own slot's tool-drawer-scroll under it, and the Sound desk is fixed at the column's foot (2d2aa5976;
+ * BUILD-SPEC.md §1, §5). So "the whole column scrolls" is Messages overflowing its drawer, and as its panel grows the
+ * live slot and the arranged LIVE in it never scroll; LIVE and the desk stand.
  */
-test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s rows up (the whole column scrolls): its panel growing as a message comes from elsewhere never scrolls LIVE’s column', async () => {
+test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s rows up (Messages overflows its drawer): its panel growing as a message comes from elsewhere never scrolls LIVE', async () => {
   test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   try {
@@ -827,29 +880,37 @@ test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s r
     await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
     await selectLiveTool(win, 'messages');
     await rowsUp(win, timerId);
-    const live = liveColumn(win);
-    await expect(live, 'LIVE gives way: the whole column scrolls').toHaveAttribute('data-still', 'false');
-    await liveColumnToTop(live);
-    // liveColumnToTop's own scroll is heard a frame later (a scroll event is sent in the next frame's scroll steps): two
-    // frames with LIVE's column at its top first, so only what the message does is heard below, not that scroll.
+    // alpha.29: where alpha.28's LIVE gave way (`data-still` false), Messages overflows its drawer in the tool slot.
+    const drawer = win.locator('[data-arrangement-slot="tool"] [data-testid="tool-drawer-scroll"]');
+    await expect
+      .poll(() => drawer.evaluate((el) => el.scrollHeight - el.clientHeight), {
+        message: 'Messages overflows its drawer',
+      })
+      .toBeGreaterThan(0);
+    const live = liveSlot(win);
+    await liveSlotToTop(win);
+    // liveSlotToTop's own scroll is heard a frame later (a scroll event is sent in the next frame's scroll steps): two
+    // frames with the live slot at its top first, so only what the message does is heard below, not that scroll.
     await live.evaluate(
-      (column) =>
+      (slot) =>
         new Promise<void>((done, failed) => {
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-              const scroll = column.querySelector('[data-testid="live-scroll"]');
-              if (column.scrollTop !== 0 || (scroll?.scrollTop ?? 0) !== 0)
-                failed(new Error('the live column is not at its top'));
+              const arranged = slot.querySelector('[data-testid="arrangement-live"]');
+              if (slot.scrollTop !== 0 || (arranged?.scrollTop ?? 0) !== 0)
+                failed(new Error('the live slot is not at its top'));
               else done();
             });
           });
         }),
     );
-    // Every scroll of LIVE's column from here on, heard as it happens.
-    await live.evaluate((column) => {
+    // Added in alpha.29: where LIVE, its picture, Back and Next, and the Sound desk are before the message.
+    const standing = await standingBoxes(win);
+    // Every scroll of the live slot and the arranged LIVE in it from here on, heard as it happens.
+    await live.evaluate((slot) => {
       const seen: number[] = [];
       (globalThis as unknown as { vcs696Scrolls?: number[] }).vcs696Scrolls = seen;
-      for (const box of [column, column.querySelector('[data-testid="live-scroll"]')])
+      for (const box of [slot, slot.querySelector('[data-testid="arrangement-live"]')])
         box?.addEventListener('scroll', () => {
           seen.push(box.scrollTop);
         });
@@ -875,12 +936,15 @@ test('Pro Mode at 1024 × 645 with Messages open, a video playing and LIVE’s r
           });
         }),
     );
-    const after = await live.evaluate((column) => ({
+    const after = await live.evaluate((slot) => ({
       scrolls: (globalThis as unknown as { vcs696Scrolls?: number[] }).vcs696Scrolls ?? null,
-      column: column.scrollTop,
-      scroll: column.querySelector('[data-testid="live-scroll"]')?.scrollTop ?? null,
+      slot: slot.scrollTop,
+      live: slot.querySelector('[data-testid="arrangement-live"]')?.scrollTop ?? null,
     }));
-    expect(after, 'LIVE’s column as the message came').toEqual({ scrolls: [], column: 0, scroll: 0 });
+    expect(after, 'LIVE’s slot as the message came').toEqual({ scrolls: [], slot: 0, live: 0 });
+    // Added in alpha.29 (Pro Mode's "LIVE stands", the same ruling; BUILD-SPEC.md §5: the Sound desk never moves): LIVE,
+    // its picture, Back and Next, and the desk exactly where they were.
+    expect(await standingBoxes(win), 'LIVE and the Sound desk as the message came').toEqual(standing);
   } finally {
     await app.close();
   }
@@ -1372,20 +1436,57 @@ for (const mode of ['pro', 'simple'] as const)
       });
       await openSection(win, 'audio');
       const live = liveColumn(win);
-      await liveColumnToTop(live);
+      if (mode === 'pro') {
+        // alpha.29 (lead-approved, 16 Dec: SC-SPECS2B-REPORT.md's proposal for this test): Pro Mode's LIVE is the
+        // arranged LIVE in the grid's live slot, the open tool in its own slot under it, the Sound desk at the column's
+        // foot (2d2aa5976, d10581c36; BUILD-SPEC.md §1, §5). From their tops, as liveColumnToTop brought alpha.28's live
+        // column and the tools' drawer in it back up.
+        await liveSlotToTop(win);
+        await win
+          .locator('[data-arrangement-slot="tool"] [data-testid="tool-drawer-scroll"]')
+          .evaluate((el) => {
+            el.scrollTop = 0;
+          });
+      } else await liveColumnToTop(live);
+      // Pro Mode since alpha.29: LIVE's show controls in the live slot (the picture, and Back · Next · Oops in one row,
+      // ArrangementTransport.tsx), and the levels, their mutes and the Sound mark the Sound desk's (CHANGES-29 Layout
+      // §6; SoundDesk.tsx: SoundLevels without its output, the Sound mark at the music row's end): alpha.28's same nine.
       const selector =
-        '[data-testid="live-still"] [data-show-control], [data-testid="sound-levels"] input, [data-testid="sound-levels"] button';
+        mode === 'pro'
+          ? '[data-arrangement-slot="live"] [data-show-control], [data-arrangement-slot="desk"] [data-testid="sound-levels"] input, [data-arrangement-slot="desk"] [data-testid="sound-levels"] button, [data-arrangement-slot="desk"] [data-testid="sound-status"]'
+          : '[data-testid="live-still"] [data-show-control], [data-testid="sound-levels"] input, [data-testid="sound-levels"] button';
       const before = await settledStill(win, selector, `${mode} short-window LIVE controls`);
       // The Sound mark on the Audio row one more since alpha.28.1 (the status bar's until then): a button in both modes,
       // pressable in Pro Mode only.
       expect(before).toHaveLength(mode === 'pro' ? 9 : 8);
       rows.push(await geometry(win, `${mode} sections at 1008 × 681`));
-      const rest = win.getByTestId('live-rest');
-      expect(
-        await rest.evaluate((el) => el.clientHeight),
-        'at least 190 px for sections beneath LIVE',
-      ).toBeGreaterThanOrEqual(190);
-      await expect(live).toHaveAttribute('data-still', 'true');
+      let standing: string[] | null = null;
+      if (mode === 'pro') {
+        // LiveColumn's room under LIVE (live-rest) is the open tool's slot's in Pro Mode since alpha.29 (the same
+        // ruling): at 1008 × 681 the column under the 54 px top bar and over the 42 px bar is 585 px; LIVE's slot is 277
+        // (12 + 24 + 8 over its 157 px frame, Up next's 32, Back · Next · Oops's 44: LivePreview.tsx,
+        // arrangement-live.css; so at 1024 × 645, and the column's 300 px holds below 1024, arrangement-grid.ts) and the
+        // desk's 116 (arrangement-grid.css), so 192 px.
+        expect(
+          await win.locator('[data-arrangement-slot="tool"]').evaluate((el) => el.clientHeight),
+          'at least 190 px for the open tool beneath LIVE',
+        ).toBeGreaterThanOrEqual(190);
+        // LIVE stands (alpha.28's `data-still` true): the live slot whole and unscrolled, the arranged LIVE in it
+        // unscrolled, its picture whole in the window; where LIVE and the desk stand, kept for after the scroll.
+        await expect
+          .poll(() => liveSlotStands(win), { message: 'LIVE stands' })
+          .toEqual({ whole: true, slot: 0, live: 0 });
+        const picture = win.locator('[data-arrangement-slot="live"] [data-testid="live-preview"]');
+        await expect(picture).toBeInViewport({ ratio: 1 });
+        standing = await standingBoxes(win);
+      } else {
+        const rest = win.getByTestId('live-rest');
+        expect(
+          await rest.evaluate((el) => el.clientHeight),
+          'at least 190 px for sections beneath LIVE',
+        ).toBeGreaterThanOrEqual(190);
+        await expect(live).toHaveAttribute('data-still', 'true');
+      }
       expect(await startWatching(win, selector)).toBe(before.length);
       const drawer = win.getByTestId('tool-drawer-scroll');
       expect(
@@ -1401,6 +1502,10 @@ for (const mode of ['pro', 'simple'] as const)
       expect(watched.looks, 'more than ten observed samples').toBeGreaterThan(10);
       expect(watched.moved, 'scrolling the sections never moves a LIVE show control').toEqual([]);
       expect(await stillParts(win, selector)).toEqual(before);
+      // Pro Mode since alpha.29 (LIVE stands, the same ruling): LIVE, its picture, Back and Next, and the desk exactly
+      // where they were before the scroll.
+      if (mode === 'pro')
+        expect(await standingBoxes(win), 'LIVE and the desk as the sections scrolled').toEqual(standing);
       await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
       await expect(win.getByTestId('sound-levels')).toBeInViewport({ ratio: 1 });
     } finally {

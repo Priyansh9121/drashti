@@ -11,6 +11,7 @@ import {
 } from './operator-spring';
 import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
 import { OPERATOR_NOTICE_SELECTOR, operatorNoticeHost } from './operator-notice';
+import { bandSweepLook, sweepOncePerChange } from './operator-band-sweep';
 import {
   createOperatorRuntime,
   type OperatorItem,
@@ -38,7 +39,7 @@ interface PaintPlan {
   frames?: (channel: OperatorChannel) => readonly (string | number)[];
   origin?: string;
   detached?: boolean;
-  exitBox?: { rect: DOMRect; colour: string; radius: string };
+  exitBox?: { rect: DOMRect; colour: string; edge: string; radius: string };
   existingPaint?: HTMLSpanElement;
 }
 
@@ -59,6 +60,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const values = new WeakMap<HTMLElement, string>();
   const toggles = new WeakMap<HTMLElement, boolean>();
   const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
+  const bandSwept = sweepOncePerChange<HTMLElement>(bandSweepLook(root.dataset));
   let gesture: { kind: 'pointer' | 'keyboard'; at: number } = { kind: 'keyboard', at: -Infinity };
   let pressed: HTMLElement | null = null;
   let markerFrom: DOMRect | null = null;
@@ -107,7 +109,7 @@ export function installOperatorMotion(doc: Document): () => void {
       if (!plan) throw new Error('Missing operator paint plan');
       let host = plan.host;
       if (plan.exitBox) {
-        const { rect, colour, radius } = plan.exitBox;
+        const { rect, colour, edge, radius } = plan.exitBox;
         host = doc.createElement('span');
         host.setAttribute('aria-hidden', 'true');
         host.inert = true;
@@ -121,6 +123,8 @@ export function installOperatorMotion(doc: Document): () => void {
           pointerEvents: 'none',
           zIndex: '50',
           backgroundColor: colour,
+          // No edge is drawn on the ghost itself: its face paint reads this colour for its edge (operator-paint.ts).
+          borderColor: edge,
           borderRadius: radius,
         });
         doc.body.append(host);
@@ -448,10 +452,18 @@ export function installOperatorMotion(doc: Document): () => void {
   const sweep = () => {
     // Apply the existing 3-target/345ms budget before constructing each paint-only band face.
     const activeMode = mode();
-    if (activeMode === 'off' || cause() !== 'pointer') return;
+    if (activeMode === 'off' || cause() !== 'pointer') {
+      bandSwept.passed();
+      return;
+    }
     let index = 0;
     for (const host of doc.querySelectorAll<HTMLElement>('[data-band] > *')) {
       if (!operatorTargetVisible(host)) continue;
+      // Once a change: one change writes the attributes heard here two or three times (operator-band-sweep.ts).
+      if (!bandSwept.due(host)) {
+        index++;
+        continue;
+      }
       const key = keyFor(host, 'D-02:band-face');
       const channel: OperatorChannel = {
         target: 'band-face',
@@ -493,7 +505,7 @@ export function installOperatorMotion(doc: Document): () => void {
         channels: activeMode === 'lively' ? [channel, move] : [channel],
         surface: true,
       });
-      runtime.play(request);
+      if (runtime.play(request)) bandSwept.swept(host);
       index++;
     }
   };
@@ -597,8 +609,10 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       if (paintOwned) continue;
       if (record.type === 'attributes') {
-        if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement')
+        if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement') {
+          bandSwept.drawn(bandSweepLook(root.dataset));
           sweep();
+        }
         if (record.attributeName === 'aria-checked' && target.getAttribute('role') === 'switch') {
           const checked = target.getAttribute('aria-checked') === 'true';
           const before = toggles.get(target);
@@ -695,7 +709,12 @@ export function installOperatorMotion(doc: Document): () => void {
         kind: 'face',
         channels,
         detached: true,
-        exitBox: { rect, colour: style.backgroundColor, radius: style.borderRadius },
+        exitBox: {
+          rect,
+          colour: style.backgroundColor,
+          edge: style.borderTopColor,
+          radius: style.borderRadius,
+        },
       });
       runtime.play(request);
     },
@@ -746,7 +765,6 @@ export function installOperatorMotion(doc: Document): () => void {
     ['pointerover', pointerOver],
     ['pointerout', pointerOut],
     ['pointermove', pointerMove],
-    ['keydown', keyboard],
     ['focusin', focused],
     ['drop', drop],
     ['scroll', scroll],
@@ -754,6 +772,9 @@ export function installOperatorMotion(doc: Document): () => void {
     ['visibilitychange', sync],
   ];
   for (const [name, listener] of listeners) doc.addEventListener(name, listener, true);
+  // Keys are heard on the window, before anything the page adds there: an open menu takes its Esc on the window and
+  // stops it (Menu.tsx), and the key must still end the pointer's claim, so a close by a key leaves no ghost.
+  win.addEventListener('keydown', keyboard, true);
   reduce.addEventListener('change', sync);
   fine.addEventListener('change', sync);
   forced.addEventListener('change', sync);
@@ -765,6 +786,7 @@ export function installOperatorMotion(doc: Document): () => void {
     unshow();
     releaseOwner();
     for (const [name, listener] of listeners) doc.removeEventListener(name, listener, true);
+    win.removeEventListener('keydown', keyboard, true);
     reduce.removeEventListener('change', sync);
     fine.removeEventListener('change', sync);
     forced.removeEventListener('change', sync);

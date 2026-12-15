@@ -317,14 +317,30 @@ const readSplitters = (win: Page, pro: boolean) =>
         const before = (pair ? columns[pair[0]] : s.previousElementSibling)?.getBoundingClientRect();
         const after = (pair ? columns[pair[1]] : s.nextElementSibling)?.getBoundingClientRect();
         const line = pro ? { room: 0, over: 1 } : { room: 1, over: 0 };
+        // Pro Mode's playlists divider (lead-approved, 16 Dec, with the left column's 8/8 inset, the approved mock's
+        // .lhead 8 px; sc-run1 makes the app match): its target straddles its line, about 8 px of the list, the line,
+        // then the next column's first pixels. So it is one box, at least 24 px (above), that contains its 1 px line
+        // (its own 1 px layer, above), and every press on it lands on it and it covers no control (below), in place of
+        // the line plus exactly the preceding 24 px.
+        const straddles = pro && name === 'Resize the playlists';
+        const ownLine = s.parentElement?.getBoundingClientRect();
         if (
           !before ||
           !after ||
-          Math.abs(r.left - (before.right - 24)) > 0.5 ||
-          Math.abs(r.right - (after.left + line.over)) > 0.5 ||
+          (straddles
+            ? !ownLine ||
+              s.getClientRects().length !== 1 ||
+              r.left > ownLine.left + 0.5 ||
+              r.right < ownLine.right - 0.5
+            : Math.abs(r.left - (before.right - 24)) > 0.5 ||
+              Math.abs(r.right - (after.left + line.over)) > 0.5) ||
           Math.abs(after.left - before.right - line.room) > 0.5
         )
-          faults.add(`${name} does not take its 1 px line and the preceding 24 px protected edge`);
+          faults.add(
+            straddles
+              ? `${name} is not one target containing its 1 px line`
+              : `${name} does not take its 1 px line and the preceding 24 px protected edge`,
+          );
         for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 8)
           for (const [x, where] of [
             [r.left + 0.5, 'left edge'],

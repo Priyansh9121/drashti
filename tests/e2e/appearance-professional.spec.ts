@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
-import { builtIn, familyOf } from '../../src/shared/appearance/appearances';
+import { familyOf } from '../../src/shared/appearance/appearances';
 import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
 import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
 import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
@@ -18,13 +18,6 @@ import {
 } from './helpers';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-
-const DESKS = [
-  ['broadcast', 'Broadcast'],
-  ['stage-desk', 'Stage desk'],
-  ['daylight', 'Daylight'],
-  ['signal', 'Signal'],
-] as const;
 
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
@@ -59,81 +52,6 @@ const forced = (win: Page) =>
       header: header ? getComputedStyle(header).backgroundColor : null,
     };
   });
-
-for (const [id, name] of DESKS) {
-  test(`${name}: its own preview, selected by keyboard, flat controls in place, system colours and restart`, async () => {
-    const a = builtIn(id);
-    if (!a) throw new Error(`Missing professional appearance: ${id}`);
-    const { app, userData } = await launchApp(OWN_APPEARANCE);
-    const win = await operatorPage(app);
-    await win.setViewportSize({ width: 1024, height: 645 });
-    await win.emulateMedia({ reducedMotion: 'reduce' });
-    await operatorReady(win);
-    await setUpPlaceholderShow(win);
-    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
-    await chooseMenuItem(app, 'appearance-dhaja');
-    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    const baseline = builtIn('dhaja');
-    if (!baseline) throw new Error('Missing baseline Dhaja appearance');
-    await depthPalette(win, baseline);
-    const before = await controls(win);
-    expect(before.length).toBeGreaterThan(0);
-
-    await chooseMenuItem(app, 'appearance-window');
-    const dialog = win.getByTestId('appearance-dialog');
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('searchbox', { name: 'Find an appearance' }).fill('Show tools');
-    await expect(dialog.getByTestId('appearance-choice')).toHaveCount(4);
-    const choice = dialog.locator(`[data-choice="${id}"]`);
-    await expect(choice).toContainText(name);
-    const preview = choice.getByTestId('appearance-preview');
-    await expect(preview).toHaveCount(1);
-    await expect(preview).toHaveAttribute('aria-hidden', 'true');
-    await expect(preview).toHaveAttribute('data-look', 'depth');
-    await expect(preview.locator(':scope > div').first()).toHaveCSS(
-      'background-color',
-      rgb(a.decoration.header),
-    );
-    await expect(preview.getByText('Next', { exact: true })).toHaveCSS(
-      'background-color',
-      rgb(a.colours.primary),
-    );
-    await choice.focus();
-    await win.keyboard.press('Space');
-    await expect(choice).toHaveAttribute('aria-checked', 'true');
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
-    await expect(dialog.getByTestId('appearance-moving-words')).toContainText(`${name} is still.`);
-    await win.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await depthPalette(win, a);
-    expect(await controls(win)).toEqual(before);
-    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
-    await expect(win.locator('[data-touch-layer]')).toHaveCount(0);
-
-    // Compare each base with the existing system-colour drawing, including the hidden decoration.
-    await win.emulateMedia({ forcedColors: 'active' });
-    await chooseMenuItem(app, a.base === 'dark' ? 'appearance-black' : 'appearance-white');
-    await expect(win.locator('html')).toHaveAttribute(
-      'data-appearance',
-      a.base === 'dark' ? 'black' : 'white',
-    );
-    const system = await forced(win);
-    await chooseMenuItem(app, `appearance-${id}`);
-    await expect(win.locator('[data-band]')).toBeHidden();
-    await expect.poll(() => forced(win)).toEqual(system);
-    await win.emulateMedia({ forcedColors: 'none' });
-    await app.close();
-
-    const again = await relaunchApp(userData, OWN_APPEARANCE);
-    const next = await operatorPage(again.app);
-    await operatorReady(next);
-    await expect(next.locator('html')).toHaveAttribute('data-appearance', id);
-    await expect(next.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    await depthPalette(next, a);
-    await again.app.close();
-  });
-}
 
 /**
  * Read browser colours, including Tailwind's translucent color(srgb ...) values and the Layouts' oklab mixes (alpha.28
@@ -298,11 +216,17 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   });
   expect(native.look, `${appearance.name}: every named/Follow choice uses Depth`).toBe('depth');
   expect(native.ground, `${appearance.name}: native ground`).toBe(rgb(appearance.colours.ink));
+  // WHITE-GROUND (lead-approved, 16 Dec, under the owner's delegation): White's ground is the catalogue's White
+  // exactly, no longer alpha.28's cream rgb(243, 238, 227) ("this is tooo white"), which went with the old appearances
+  // (BUILD-SPEC §8.8 "Core defaults": White's `--zone-left-surface`; console.json as promoted in 1d450e89c "Promote
+  // fully validated Console and Daylight catalogues"). Read from console.json: the token the app paints the ground
+  // with (look-depth.css --depth-ground = --color-ink, a set's ink being its left zone's surface,
+  // combination-appearance.ts).
   if (appearance.id === 'white')
     expect(
       native.ground,
-      'White stays exactly its light cream (alpha.28, the owner: “this is tooo white”)',
-    ).toBe('rgb(243, 238, 227)');
+      'White stays exactly the catalogue White’s own ground (its --zone-left-surface, console.json)',
+    ).toBe(rgb(token(colourSet('white'), '--zone-left-surface')));
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
@@ -599,6 +523,116 @@ for (const { group, looks } of CONTRAST_GROUPS) {
       }
     } finally {
       await app.close();
+    }
+  });
+}
+
+/*
+ * Each colour set: its own preview, selected by keyboard, the show's controls flat and in place, system colours and
+ * restart.
+ *
+ * alpha.28 read the four Show tools looks (Broadcast, Stage desk, Daylight, Signal) against Dhaja. alpha.29 has
+ * neither: the old appearances are gone, each layout has its own colour sets with the same ten defaults among them,
+ * and the old ids (dhaja, …) now stand for Black or White (CHANGES-29 Colour §1, §4; legacy-appearance-ids.v1.json).
+ * Lead-approved, 16 Dec (SC-SPECS2B-REPORT "Needs owner", appearance-professional:61): one test per Console catalogue
+ * family, as the contrast tests above (CATALOGUE, familyOf), each of its sets a step with every check the old test
+ * made on its look:
+ * - its preview, found by its family's name (the search finds a word of a name or of a family, AppearanceDialog.tsx):
+ *   the family's sets and no other, so as many choices as the family has sets;
+ * - the preview's header in the set's `--zone-top-surface` (its decoration.header, combination-appearance.ts), and its
+ *   Next in the set's own Next fill: a catalogue picture draws Next in `--zone-right-text` (AppearancePreview.tsx;
+ *   bc490edcf, held by appearance-catalogue-dialog.test.tsx), where alpha.28's drew the look's primary;
+ * - Space selects it, and it is still; then Depth's palette, and the show's controls equal to Black's, the baseline in
+ *   Dhaja's place (Pro opens in Console, 68105b6ba; both read in Console);
+ * - under forced colours, the system's drawing equal to Black's or White's by its base (the Follow pair, Colour §3);
+ * - after a restart, the family's last set is kept.
+ */
+const FAMILIES = [...new Set(CATALOGUE.map(familyOf))].map((family) => ({
+  family,
+  sets: CATALOGUE.filter((a) => familyOf(a) === family),
+}));
+
+for (const { family, sets } of FAMILIES) {
+  test(`${family} (${sets.map((a) => a.name).join(', ')}): each its own preview, selected by keyboard, flat controls in place, system colours and restart`, async () => {
+    test.setTimeout(60_000 * sets.length);
+    const last = sets.at(-1);
+    if (!last) throw new Error(`${family} has no colour set`);
+    const { app, userData } = await launchApp(OWN_APPEARANCE);
+    try {
+      const win = await operatorPage(app);
+      await win.setViewportSize({ width: 1024, height: 645 });
+      await win.emulateMedia({ reducedMotion: 'reduce' });
+      await operatorReady(win);
+      await setUpPlaceholderShow(win);
+      await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+      const html = win.locator('html');
+      await chooseMenuItem(app, 'appearance-black');
+      await expect(html).toHaveAttribute('data-appearance', 'black');
+      await expect(html).toHaveAttribute('data-window-look', 'depth');
+      await depthPalette(win, colourSet('black'));
+      const before = await controls(win);
+      expect(before.length).toBeGreaterThan(0);
+
+      for (const a of sets) {
+        await test.step(a.name, async () => {
+          await chooseMenuItem(app, 'appearance-window');
+          const dialog = win.getByTestId('appearance-dialog');
+          await expect(dialog).toBeVisible();
+          await dialog.getByRole('searchbox', { name: 'Find an appearance' }).fill(family);
+          await expect(dialog.getByTestId('appearance-choice')).toHaveCount(sets.length);
+          const choice = dialog.locator(`[data-choice="${a.id}"]`);
+          await expect(choice).toContainText(a.name);
+          const preview = choice.getByTestId('appearance-preview');
+          await expect(preview).toHaveCount(1);
+          await expect(preview).toHaveAttribute('aria-hidden', 'true');
+          await expect(preview).toHaveAttribute('data-look', 'depth');
+          await expect(preview.locator(':scope > div').first()).toHaveCSS(
+            'background-color',
+            rgb(token(a, '--zone-top-surface')),
+          );
+          await expect(preview.getByText('Next', { exact: true })).toHaveCSS(
+            'background-color',
+            rgb(token(a, '--zone-right-text')),
+          );
+          await choice.focus();
+          await win.keyboard.press('Space');
+          await expect(choice).toHaveAttribute('aria-checked', 'true');
+          await expect(html).toHaveAttribute('data-appearance', a.id);
+          await expect(dialog.getByTestId('appearance-moving-words')).toContainText(`${a.name} is still.`);
+          await win.keyboard.press('Escape');
+          await expect(dialog).toHaveCount(0);
+          await depthPalette(win, a);
+          expect(await controls(win)).toEqual(before);
+          await expect(html).toHaveAttribute('data-window-look', 'depth');
+          await expect(html).toHaveAttribute('data-look-motion', '');
+          await expect(win.locator('[data-touch-layer]')).toHaveCount(0);
+
+          // Compare each base with the existing system-colour drawing, including the hidden decoration.
+          const system = a.base === 'dark' ? 'black' : 'white';
+          await win.emulateMedia({ forcedColors: 'active' });
+          await chooseMenuItem(app, `appearance-${system}`);
+          await expect(html).toHaveAttribute('data-appearance', system);
+          const drawn = await forced(win);
+          await chooseMenuItem(app, `appearance-${a.id}`);
+          await expect(html).toHaveAttribute('data-appearance', a.id);
+          await expect(win.locator('[data-band]')).toBeHidden();
+          await expect.poll(() => forced(win)).toEqual(drawn);
+          await win.emulateMedia({ forcedColors: 'none' });
+        });
+      }
+    } finally {
+      await app.close();
+    }
+
+    const again = await relaunchApp(userData, OWN_APPEARANCE);
+    try {
+      const next = await operatorPage(again.app);
+      await operatorReady(next);
+      await expect(next.locator('html')).toHaveAttribute('data-appearance', last.id);
+      await expect(next.locator('html')).toHaveAttribute('data-window-look', 'depth');
+      await depthPalette(next, last);
+    } finally {
+      await again.app.close();
     }
   });
 }

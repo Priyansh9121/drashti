@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Material } from 'three';
 import type { Camera, Object3D, Scene } from 'three';
 import type * as ThreeRuntime from 'three';
-import { ltBandVolumes29 } from '../../../shared/lt-max-volumes-29';
+import { ltBandVolumes29, ltPreviousVolumes29 } from '../../../shared/lt-max-volumes-29';
 import { ltMotion29, ltMotionIds29 } from '../../../shared/lt-motion-29';
 import type { LtBox29 } from '../../../shared/lt-motion-29/contract';
 import { sampleLtBox29 } from '../../../shared/lt-motion-29/conformance';
@@ -13,7 +13,12 @@ import {
   type OrnamentLiveParts,
   type OrnamentNode,
 } from '../../../shared/max-ornament';
-import { maxVolumeSpec29 } from '../../../shared/max-template-volume-29';
+import { isOrnamentFrame, type OrnamentFrame } from '../../../shared/max-ornament';
+import {
+  maxVolumeFrame29,
+  maxVolumeSpec29,
+  type MaxVolumeAt29,
+} from '../../../shared/max-template-volume-29';
 import { MAX_ORNAMENT_PROGRAM_FAMILY, ornamentProgramKeys } from './max-ornament-programs';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
 import { loadedTemplateDesign29, loadTemplateDesigns29 } from './template-designs-29';
@@ -232,6 +237,81 @@ describe('the Max kernel’s program family', () => {
       'MeshStandardMaterial | side 2 | transparent | blending 1 | fog | tone-mapped',
     ]);
     made.dispose();
+  });
+
+  it('is exactly the programs the six reviewed items can link: every band and phase, takeover or not, inked or not', () => {
+    // Enumerated from the items' own definitions, as the mount draws them: each item's graph on each band, posed through
+    // in, hold, out and its takeover (from no outgoing volumes and from each item's own, remapped), each pose plain and
+    // in the outgoing look's inks (sc-ltv2's fromInk: a surface colour and a light colour), the programs read after
+    // every pose. A variant a pose can make that the family lacks, or one the family compiles that no item links, fails.
+    const ids = ltMotionIds29().filter((id) => {
+      const motion = ltMotion29(id);
+      return motion !== undefined && (motion.gpuFor !== undefined || (motion.gpu?.length ?? 0) > 0);
+    });
+    expect(ids.sort()).toEqual([
+      'beam-gl',
+      'gold-sparks',
+      'gold-thread',
+      'particles-gl',
+      'ribbon-gl',
+      'ribbon-wave',
+    ]);
+    const linked = new Set<string>();
+    let inked = 0;
+    for (const id of ids) {
+      const motion = ltMotion29(id);
+      if (!motion) throw new Error(id);
+      for (const box of BANDS) {
+        const band = ltBandVolumes29(motion, box);
+        const spec = band
+          ? maxVolumeSpec29(id, band.volumes, {
+              reference: band.reference,
+              accent: '#c8a24a',
+              colours: { text: '#ffffff', ground: '#101828' },
+              anchorDepth: true,
+              seed: 29,
+              triangleBudget: 18000,
+            })
+          : null;
+        if (!band || !spec) throw new Error(`${id}: the kernel refuses its volumes`);
+        const graph = buildMaxOrnamentGraph(spec);
+        if (!graph) throw new Error(`${id}: not built`);
+        const read = () => {
+          for (const key of ornamentProgramKeys(graph.root)) linked.add(key);
+        };
+        read();
+        const pose = (at: MaxVolumeAt29) => {
+          const frame = maxVolumeFrame29(spec, band.volumes, at);
+          const ink: OrnamentFrame = {
+            ...frame,
+            nodes: frame.nodes.map((node) => ({ ...node, fill: '#2050e0', glow: '#123456' })),
+          };
+          for (const each of [frame, ink]) {
+            expect(isOrnamentFrame(spec, each), `${id} ${at.phase} ${String(at.p)}`).toBe(true);
+            graph.apply(each);
+            read();
+          }
+          inked += 1;
+        };
+        const outgoing = [
+          undefined,
+          ...ids.map((from) => {
+            const other = ltMotion29(from);
+            return other ? (ltPreviousVolumes29(other, box, box) ?? undefined) : undefined;
+          }),
+        ];
+        for (const p of [0, 0.5, 1]) {
+          pose({ phase: 'in', p, ms: p * motion.inMs });
+          pose({ phase: 'hold', p, loopMs: p * motion.loopMs });
+          pose({ phase: 'out', p, ms: p * motion.outMs });
+          for (const previous of outgoing)
+            pose({ phase: 'takeover', p, ms: p * motion.takeoverMs, ...(previous ? { previous } : {}) });
+        }
+        graph.dispose();
+      }
+    }
+    expect(inked).toBeGreaterThan(0);
+    expect([...linked].sort()).toEqual([...keysOf(MAX_ORNAMENT_PROGRAM_FAMILY)].sort());
   });
 
   it('once a page: compileAsync first, compile where there is none, nothing for a renderer that compiles nothing', async () => {

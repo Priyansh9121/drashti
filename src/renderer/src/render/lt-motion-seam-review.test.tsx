@@ -29,8 +29,9 @@ describe('a template lower third saved with a reviewed animation keeps its own d
   });
 
   // A template draws its own authored scene, never the motion's overlay, so the motion's own in and out lengths
-  // (700/420 against plate-shutter's 800/560) must not move its phase boundaries. A Pro template, so the case keeps a
-  // Pro tier: a Standard one saved with plate-shutter keeps its own Standard tier (finding 7, below).
+  // (700/420) must not move its phase boundaries: those are its own plan's (760/460), not the motion's nor the saved
+  // animation's (plate-shutter's 800/560, finding 9). A Pro template, so the case keeps a Pro tier: a Standard one
+  // saved with plate-shutter keeps its own Standard tier (finding 7, below).
   const design = TEMPLATE_DESIGNS_29.find((d) => d.template.tier === 'pro');
   if (!design) throw new Error('Expected a Pro template design');
   const input = lowerThirdInputSchema.parse(design.template.input);
@@ -46,8 +47,8 @@ describe('a template lower third saved with a reviewed animation keeps its own d
   const animation = animationById(reviewed);
   const units = cutIntoUnits(shownLines(shown.lines), animation).units;
   const options = { ...resolveLowerThirdTier(shown), movement: 'bold' as const };
-  const inMs = lowerThirdLiveLength(animation, 'in', units, options);
-  const outMs = lowerThirdLiveLength(animation, 'out', units, options);
+  const inMs = design.motion.plan.in.ms;
+  const outMs = design.motion.plan.out.ms;
   const draw = (props: Record<string, unknown>) =>
     renderToStaticMarkup(
       createElement(LowerThirdView, { layer: null, off: null, canvas, place: 'hall', ...props }),
@@ -57,17 +58,19 @@ describe('a template lower third saved with a reviewed animation keeps its own d
     expect(options.tier).not.toBe('standard');
     expect(options.drawing).toBe('tiered');
     const motion = ltMotion29(reviewed);
-    expect(motion?.inMs).toBeLessThan(inMs);
-    expect(motion?.outMs).toBeLessThan(outMs);
+    expect(motion?.inMs).toBeLessThan(inMs - 10);
+    expect(motion?.outMs).toBeLessThan(outMs - 10);
+    expect(lowerThirdLiveLength(animation, 'in', units, options)).not.toBe(inMs);
+    expect(lowerThirdLiveLength(animation, 'out', units, options)).not.toBe(outMs);
   });
 
-  it('its in runs to the animation own length, and its out', () => {
-    // Past the motion's 700 ms in and 420 ms out, inside the animation's own: still coming in, still going out.
-    const coming = draw({ layer: shown, frozenAt: inMs - 50 });
+  it('its in runs to its own plan length, and its out', () => {
+    // Past the motion's 700 ms in and 420 ms out, inside its own plan's: still coming in, still going out.
+    const coming = draw({ layer: shown, frozenAt: inMs - 10 });
     expect(phaseOf(coming)).toBe('in');
     expect(coming).toContain(`data-lt-template="${design.id}"`);
     expect(coming).not.toContain('data-lt-motion29');
-    const going = draw({ off: { layer: shown, at: 5000 }, frozenAt: 5000 + outMs - 50 });
+    const going = draw({ off: { layer: shown, at: 5000 }, frozenAt: 5000 + outMs - 10 });
     expect(phaseOf(going)).toBe('out');
     expect(going).toContain(`data-lt-template="${design.id}"`);
   });

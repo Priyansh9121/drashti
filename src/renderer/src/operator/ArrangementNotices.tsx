@@ -18,10 +18,12 @@ export function ArrangementNotices() {
   // point 10): 40% of a 231 px slot (1410 × 900) was 92.4, which stood the place's top on a fraction, and whole-pixel
   // scrolling could never bring a long notice's first words whole to it (a25-ui3-followups' stacked notices).
   return (
+    // A container (`notices`) by its width, the LIVE column's (300 to 620 px), so what it holds can give way to it: the
+    // screens' line's Set up Stage screen… (ScreensSaid.tsx SET_UP_STAGE_PARTS).
     <div
       ref={foot}
       data-testid="notice-place"
-      className="relative flex max-h-[round(down,max(44px,min(max(72px,40%),100%_-_32px)),1px)] shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto"
+      className="relative flex max-h-[round(down,max(44px,min(max(72px,40%),100%_-_32px)),1px)] shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto @container/notices"
     />
   );
 }

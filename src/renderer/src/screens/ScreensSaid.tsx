@@ -101,6 +101,29 @@ export function ScreensSaidNotice({ onChange }: { onChange: ((displayId: number)
 /** Each kind's icon: Stage's as the bar's Stage off has it. */
 const ICONS = { 'no-stage': MonitorOff, set: Monitor, mirroring: Info } as const;
 
+/**
+ * Set up Stage screen…'s words in two parts: in a narrow place for the notices (alpha.29's arranged LIVE column, 300 px
+ * at its least: ArrangementNotices.tsx's `notices` container), the middle gives way and "Set up…" stays, beside "No
+ * Stage screen". With all its words the line is 326 px and needs about 350 of the place (its cards' 12 px sides); at
+ * 1024 × 645 the place is 300 and the line ran 38 px out of it (screens-said-still.spec.ts, SC-RUN3 FIT-1024-HEADER).
+ * Its name stays the whole (aria-label), and so do its words in the page.
+ */
+export const SET_UP_STAGE_PARTS = ['Set up', ' Stage screen', '…'] as const;
+
+/**
+ * Set up Stage screen…'s words in sight: " Stage screen" gives way under 400 px of the `notices` container (the line
+ * needs about 350 in Saral, more in Ek's wider face).
+ */
+export function SetUpStageWords() {
+  return (
+    <span>
+      {SET_UP_STAGE_PARTS[0]}
+      <span className="@max-[400px]/notices:hidden">{SET_UP_STAGE_PARTS[1]}</span>
+      {SET_UP_STAGE_PARTS[2]}
+    </span>
+  );
+}
+
 function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId: number) => void) | null }) {
   const first = said.displayIds[0];
   // Audience off (its item the bar's widest): below 1280 px wide the words give way to the icon and buttons, on a set
@@ -168,13 +191,14 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
             size="sm"
             icon={Tv}
             className="h-6!"
+            aria-label={SET_UP_STAGE}
             aria-description={tips.described ?? undefined}
             data-testid="screens-said-set-up-stage"
             onClick={() => {
               changeTo(first);
             }}
           >
-            {SET_UP_STAGE}
+            <SetUpStageWords />
           </Button>
         </Tooltip>
       )}

@@ -11,6 +11,12 @@ export interface ReworkBindingOptions extends ReworkSurfaceOptions {
   host: HTMLDivElement;
   size: Size;
   words: () => readonly HTMLElement[];
+  /**
+   * Called once when the binding must draw again after it gave its own surface back (its page hidden, a preview out of
+   * view). A GPU scene's release loses that canvas's context for good (transition-rework-backend forces it lost), so
+   * the caller mounts a fresh canvas and binds again, rather than the binding failing on the spent one.
+   */
+  onCanvasSpent?: () => void;
 }
 export interface ReworkBinding {
   paint(frame: TransitionReworkPaint, progress: number, size: Size): 'painted' | 'inactive' | 'fallback';
@@ -49,7 +55,9 @@ export function bindTransitionRework(
   let disposed = false,
     failed = false,
     superseded = false,
-    dirty = true;
+    dirty = true,
+    spent = false,
+    asked = false;
   let intersecting = options.scope !== 'preview' || typeof IntersectionObserver === 'undefined';
   let surface: ReworkSurface | null = null;
   const isSuperseded = () => superseded;
@@ -63,7 +71,10 @@ export function bindTransitionRework(
   const release = () => {
     const old = surface;
     surface = null;
-    old?.dispose();
+    if (!old) return;
+    // Its canvas never draws again: a GPU scene's backend forces that context lost.
+    spent = true;
+    old.dispose();
   };
   const failure = () => {
     if (failed || disposed) return;
@@ -76,7 +87,13 @@ export function bindTransitionRework(
       release();
       return;
     }
-    if (!surface)
+    if (!surface && spent && options.onCanvasSpent) {
+      // Shown again after our own release: ask once for a fresh canvas. Only a real loss or a failed creation fails.
+      if (!asked) {
+        asked = true;
+        options.onCanvasSpent();
+      }
+    } else if (!surface)
       try {
         surface = factory({
           ...options,

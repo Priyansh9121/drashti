@@ -277,7 +277,7 @@ import { DEFAULT_DISPLAY_SIZE } from '../shared/picture-display';
 import { BlurredCopies, ffmpegBlurRun } from './media/blurred';
 import { pictureCannotSeeThrough } from './media/see-through';
 import { savedName, savePicture, savesAsJpeg } from './media/save-picture';
-import { installLockedMenu, installMenu, installNodeMenu } from './menu';
+import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu } from './menu';
 import { helpMenu } from './help-menu';
 import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
 import { runPerformanceTest, seedPerfLibrary } from './perftest';
@@ -407,7 +407,6 @@ import { openGalleryWindow } from './windows/gallery-window';
 import { createBundledAppearanceService } from './appearance/appearance-service';
 import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
-import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
@@ -11821,10 +11820,7 @@ function start(): void {
     },
     // View › Appearance (Sessions 39–40): Pro Mode only, anyone's; the choice is this computer's.
     appearance: {
-      choices: [
-        { id: FOLLOW, label: 'Follow the Computer' },
-        ...appearance.list().map((a) => ({ id: a.id, label: a.name, family: familyOf(a) })),
-      ],
+      choices: appearanceChoices(appearance.list()),
       chosen: appearance.choice,
       choose: (id) => {
         if (mode === 'pro') appearance.choose(id);

@@ -1,0 +1,19 @@
+/**
+ * How long a GPU layer keeps its context after it has left the page. Let go at once, the context was lost while the
+ * screen's compositor still held the layer's last frame, and the next frame on screen was white where the layer had
+ * been (sc-orn12's flash sweep: Bold Depth shutters and Nested frame passage over the whole slide, on the hall and the
+ * stream; two Max templates over the whole hall). By then several frames without the layer are on screen.
+ */
+export const GPU_RELEASE_AFTER_MS = 250;
+
+/**
+ * Every GPU layer's end (a transition's rework, a Max template's volumes, a lower-third motion's volumes): its element
+ * leaves the page now (`element`, or none where React removes it), and `release`, which lets its GPU context go (the
+ * backends force it lost), runs once frames without it are on screen. Anything else the layer shows or hides must be
+ * put back before this, at once.
+ */
+export function leaveThenRelease(element: { remove(): void } | null, release: () => void): void {
+  element?.remove();
+  // eslint-disable-next-line no-restricted-syntax -- decides no frame: the layer has already left; only when its GPU context is let go
+  setTimeout(release, GPU_RELEASE_AFTER_MS);
+}

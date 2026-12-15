@@ -135,6 +135,9 @@ function somethingLive(layers: Layers): boolean {
   );
 }
 
+/** The line with nothing live: always drawn whole in the top bar (the lead's ruling of 16 Dec 2026; top-bar-fold.ts). */
+export const NOTHING_LIVE = 'Nothing live';
+
 /**
  * LIVE's line in the top bar: whether something is live (its LIVE badge, or Off) and what, in words.
  * A timer up alone first (Session 50), then the presentation's slide the show is at (said cleared once it is), then a
@@ -182,7 +185,7 @@ export function liveLine({
     if (captions) return words === null ? 'Captions' : `${words}, Captions`;
     return words ?? 'Slide';
   };
-  if (place === null) return { onAir, text: up ? `Live: ${more()}` : 'Nothing live' };
+  if (place === null) return { onAir, text: up ? `Live: ${more()}` : NOTHING_LIVE };
   if (!cleared) return { onAir, text: `Live: ${place}` };
   return { onAir, text: onAir ? `Live: ${place} (cleared) · ${more()}` : `Cleared: ${place}` };
 }
@@ -252,7 +255,14 @@ export function LiveStatus() {
           {held}
         </span>
       </span>
-      <Truncate text={text} className={cx('font-medium', !onAir && 'text-muted')} data-testid="live-text" />
+      {/* In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least
+          the room "Nothing live" takes, its full words in its title (top-bar-fold.ts; the lead's ruling of 16 Dec 2026). */}
+      <Truncate
+        text={text}
+        className={cx('font-medium', !onAir && 'text-muted')}
+        data-testid="live-text"
+        data-top-shortens={text === NOTHING_LIVE ? undefined : NOTHING_LIVE}
+      />
       {blackout && <Badge tone="live">Black-out</Badge>}
       {audio !== null && (
         // The window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking
@@ -260,7 +270,7 @@ export function LiveStatus() {
         <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
           <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
             <Music size={13} aria-hidden="true" className="shrink-0" />
-            <Truncate text={audio || 'Audio'} />
+            <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
           </span>
         </Tooltip>
       )}

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endWindow, freshWindow } from '../help/fresh-window';
-import { ARRANGED_TOPBAR_WORDS_FROM } from './top-bar';
+import { topBarRoom, UNFOLD_MARGIN } from './top-bar-fold';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 
 /*
@@ -10,10 +10,13 @@ import type { ToolRailPlacement } from './tool-dock-navigation';
  * arrangement the group's words (PARITY-PHOTOS, fit-checked at 1024 and 1280 only). With the tool chips in the top bar
  * the bar then wanted more than the window had: its tool row is centred in its track, so it spilled both ways, over the
  * Calendar and under Stream's group, and the states had no room (Picture in Picture under Stream, the OSC badge under
- * the tools: a28-ui-pip-window, osc, a28-a11y's lit opener). top-bar.ts's "fits" (the name, LIVE with the longest the
- * stream says beside it, the network's badge while Phones is on, at least 48 px of what is live, and the group), with
- * the arranged bar's own parts, says where the words may come back. src/main/header-arrangement-words-css.test.ts
- * checks that header-arrangement.css holds them back to there.
+ * the tools: a28-ui-pip-window, osc, a28-a11y's lit opener). RC8 held them back to fixed widths worked out from
+ * top-bar.ts's "fits" (the name, LIVE with the longest the stream says beside it, the network's badge while Phones is
+ * on, at least 48 px of what is live, and the group). Since the lead's ruling of 16 Dec 2026 the bar measures instead
+ * (top-bar-fold.ts topBarRoom, one rule): the words show where every tool and the whole of what is live fit beside
+ * them. Here that rule meets RC8's parts: the words come back where RC8's bar fits with them, as RC8 found (2064 px,
+ * 2256 with Phones on, on its 16 px steps), and not at 1440. src/main/header-arrangement-words-css.test.ts checks that
+ * header-arrangement.css shows them only then.
  */
 
 /** The arranged bar's parts, measured in Electron with the bundled fonts (Saral, SC-RUN1's header probe at 2fc2f717c). */
@@ -60,14 +63,46 @@ function need(crowded: boolean, words: boolean): number {
 /** The first 16 px step at or above a width (top-bar.ts's widths are all on them). */
 const step = (width: number) => Math.ceil(width / 16) * 16;
 
+/** The states as RC8's bar has them, on air, Phones off or on. */
+const statesOf = (crowded: boolean) =>
+  PX.onAir + PX.live + PX.line + (crowded ? PX.network - PX.crowdedStates + PX.crowdedAllowance : 0);
+
+/** What the bar measures in a window `width` px wide, every tool in it, the group as icons now or with words. */
+function measure(width: number, crowded: boolean, words: boolean, states = statesOf(crowded)) {
+  const wordsRoom = PX.tools.pipWords - PX.tools.pipIcon + (PX.group.words - PX.group.icons);
+  const icons = need(crowded, false) - statesOf(crowded);
+  return {
+    count: 10,
+    folded: 0,
+    words,
+    chip: 60,
+    // The 1fr states take what the other columns leave, were the group icons.
+    has: width - icons,
+    full: states,
+    floor: states,
+    badgeGives: 0,
+    badgeIcon: false,
+    wordsRoom,
+  };
+}
+
+/** The narrowest window, from 1440 px, where the measured rule shows the words, shown now or not. */
+function wordsFrom(crowded: boolean, shown: boolean): number {
+  for (let width = 1440; width < 4096; width++)
+    if (topBarRoom(measure(width, crowded, shown)).words) return width;
+  return Infinity;
+}
+
 describe('the arranged top bar’s words with the tools in it', () => {
-  it('come back at the first 16 px step where the bar fits with them, Phones off and on', () => {
-    expect(ARRANGED_TOPBAR_WORDS_FROM.quiet).toBe(step(need(false, true)));
-    expect(ARRANGED_TOPBAR_WORDS_FROM.crowded).toBe(step(need(true, true)));
+  it('come back where the bar fits with them, Phones off and on: RC8’s 2064 and 2256 px steps, measured', () => {
+    expect(step(wordsFrom(false, true))).toBe(2064);
+    expect(step(wordsFrom(true, true))).toBe(2256);
     for (const crowded of [false, true]) {
-      const from = ARRANGED_TOPBAR_WORDS_FROM[crowded ? 'crowded' : 'quiet'];
-      expect(need(crowded, true), `fits from ${String(from)}`).toBeLessThanOrEqual(from);
-      expect(need(crowded, true), `not one step sooner`).toBeGreaterThan(from - 16);
+      // Shown, they stay down to exactly where the bar fits with them; hidden, they come back UNFOLD_MARGIN past it.
+      expect(wordsFrom(crowded, true), `fits from ${String(need(crowded, true))}`).toBe(need(crowded, true));
+      expect(wordsFrom(crowded, false)).toBe(need(crowded, true) + UNFOLD_MARGIN);
+      // And with no tool folded for them: the words give way first.
+      expect(topBarRoom(measure(need(crowded, true), crowded, true)).folds).toBe(0);
     }
   });
 
@@ -75,6 +110,13 @@ describe('the arranged top bar’s words with the tools in it', () => {
     expect(need(false, true) - (PX.onAir + PX.live + PX.line)).toBeGreaterThan(1440);
     // Without the words (દૃષ્ટિ still shown) the same bar keeps LIVE and 48 px of what is live at 1440, off air.
     expect(need(false, false) - PX.onAir).toBeLessThanOrEqual(1440);
+    // So at 1440 the measured rule shows no words, and off air folds no tool.
+    for (const crowded of [false, true]) expect(topBarRoom(measure(1440, crowded, true)).words).toBe(false);
+    expect(topBarRoom(measure(1440, false, false, PX.live + PX.line))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+    });
   });
 });
 

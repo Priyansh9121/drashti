@@ -13,7 +13,9 @@ export function operatorTargetSafe(target: HTMLElement, surface = false): boolea
 
 /** Intersect the actual viewport with every clipping ancestor, including horizontal/offscreen clipping. */
 export function operatorTargetVisible(target: HTMLElement): boolean {
-  if (!target.isConnected || target.hidden || target.closest('[hidden], [inert], [data-aside="true"]'))
+  // A leaving ghost (operator-bindings.ts) is inert by design, paint alone: only what holds it can hide it.
+  const holder = target.dataset['operatorMotionPaint'] === 'ghost' ? target.parentElement : target;
+  if (!target.isConnected || target.hidden || holder?.closest('[hidden], [inert], [data-aside="true"]'))
     return false;
   const win = target.ownerDocument.defaultView;
   if (!win || win.document.hidden) return false;

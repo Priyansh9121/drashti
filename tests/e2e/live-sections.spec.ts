@@ -5,6 +5,7 @@ import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 
 /*
  * The sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features with
@@ -70,17 +71,10 @@ const proSectionsOf = (win: Page) => win.getByTestId('arrangement-grid').getByTe
 
 /**
  * The operator window's own size as it opens (src/main/windows/operator-window.ts: 1440 × 900), held so the top bar
- * keeps all ten tools as chips whatever the display: it folds QR code, MIDI and OSC into More only below 1280 px
- * (ArrangementLiveTools.tsx useCompactTools, 0f80bde1a; tool-rail-layout.ts).
+ * keeps all ten tools as chips whatever the display: it folds tools into More only where it measures no room for its
+ * live status beside them, and has room at 1440 (top-bar-fold.ts; the lead's rulings of 16 Dec 2026).
  */
 const OPERATOR_OPENS = { width: 1440, height: 900 } as const;
-
-/**
- * The tools the top bar folds into its More below 1280 px, in their order there (tool-rail-layout.ts FOLDED and
- * toolRailPartition, 2d2aa5976; the boundary 0f80bde1a): by design at 1024 (design-zones/BUILD-SPEC.md:199, "At 1024 px,
- * QR, MIDI and OSC fold into More"; SC-MORE-REPORT.md; the lead's ruling of 16 Dec 2026).
- */
-const FOLDED_INTO_MORE: readonly ExpectedLiveTool[] = ['qr-code', 'midi', 'osc'];
 
 /** The top bar toolbar's own items, in order: its chips, then More where it folds some tools. */
 const toolbarItemsInOrder = (tools: Locator) =>
@@ -143,7 +137,7 @@ async function setMode(win: Page, mode: 'pro' | 'simple'): Promise<void> {
   await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
 }
 
-test('under LIVE: no More tools section, ten named tools in the top bar’s one toolbar (QR code, MIDI and OSC in its More), Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
+test('under LIVE: no More tools section, ten named tools in the top bar’s one toolbar (its last ones in its More, as it measures), Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -162,14 +156,17 @@ test('under LIVE: no More tools section, ten named tools in the top bar’s one 
   await expect(toolbar.locator('..')).toHaveAttribute('data-tool-placement', 'topbar');
   // Laid along the top bar (ToolRail.tsx PlacedToolRail: vertical only in a rail; 2d2aa5976).
   await expect(toolbar).toHaveAttribute('aria-orientation', 'horizontal');
-  // The ten in their order: the toolbar's chips, then More's menu items (the top bar folds QR code, MIDI and OSC into
-  // More at 1024 by design, FOLDED_INTO_MORE above); More is the toolbar's last item.
-  const chips = SECTIONS.filter((s) => !FOLDED_INTO_MORE.includes(s.id));
-  const folded = SECTIONS.filter((s) => FOLDED_INTO_MORE.includes(s.id));
+  // The ten in their order: the toolbar's chips, then More's menu items (the top bar folds its last tools into More
+  // as it measures the room its live status needs, more than one at CI's 1024 px; top-bar-fold.ts, the lead's rulings
+  // of 16 Dec 2026, in place of 0f80bde1a's QR code, MIDI and OSC below 1280 px); More is the toolbar's last item.
+  const measured = await expectTopBarFold(win, 'the top bar at 1024 × 645');
+  expect(measured.length, 'tools folded into More at 1024 × 645').toBeGreaterThan(1);
+  const chips = SECTIONS.filter((s) => !measured.includes(s.id));
+  const folded = SECTIONS.filter((s) => measured.includes(s.id));
   const inToolbar = await togglesInOrder(tools);
   const inMore = await moreItemsInOrder(win);
   expect([...inToolbar, ...inMore]).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
-  expect(inMore).toEqual(FOLDED_INTO_MORE.map((id) => `tool-rail-${id}`));
+  expect(inMore).toEqual(folded.map((s) => `tool-rail-${s.id}`));
   expect(await toolbarItemsInOrder(tools)).toEqual([...inToolbar, 'tool-more']);
   await expect(toolbar.locator('button[tabindex="0"]')).toHaveCount(1);
   for (const s of chips) await expect(toggleOf(tools, s.id)).toHaveAccessibleName(s.title);
@@ -251,10 +248,10 @@ test('under LIVE: no More tools section, ten named tools in the top bar’s one 
   await expect(more).toBeFocused();
   await win.keyboard.press('ArrowUp');
   await expect(menu.getByTestId('tool-rail-osc')).toBeFocused();
-  // And round: past the last tool Down comes round the menu to its first; Escape back to More, and Right comes round the
-  // toolbar to the first tool.
+  // And round: past the last tool Down comes round the menu to its first (the first the top bar folds, as measured);
+  // Escape back to More, and Right comes round the toolbar to the first tool.
   await win.keyboard.press('ArrowDown');
-  await expect(menu.getByTestId('tool-rail-qr-code')).toBeFocused();
+  await expect(menu.getByTestId(`tool-rail-${measured[0] ?? 'none'}`)).toBeFocused();
   await win.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(more).toBeFocused();

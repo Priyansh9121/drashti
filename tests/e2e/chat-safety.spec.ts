@@ -219,11 +219,28 @@ test('Report a Problem’s emailed picture of the window has the Chat section bl
   await expect(section.getByTestId('chat-person')).toHaveCount(3);
   // In CI's 1024 × 645 LIVE stands over the open panel, which scrolls in its own room (alpha.28, ui29 P4e: the column
   // never scrolls and LIVE never moves): the people, opened under the messages, and the messages are not both in its
-  // sight, so the operator's message is brought back into sight in it before the picture.
-  await expect(win.getByTestId('live-column'), 'LIVE stands over the open Chat section').toHaveAttribute(
-    'data-still',
-    'true',
-  );
+  // sight, so the operator's message is brought back into sight in it before the picture. alpha.29's Pro Mode has no
+  // live column (d10581c36 "Mount native arrangement composition in operator App"; the lead's LIVE monitor ruling): LIVE
+  // stands in its own grid slot, over the open tool's slot, and the open panel scrolls in that slot's own room
+  // (`tool-drawer-scroll`; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots";
+  // design-zones/BUILD-SPEC.md §2, `right`: "LIVE … then the open tool, then the Sound desk").
+  await expect
+    .poll(
+      () =>
+        section.evaluate((el) => {
+          const tool = el.closest('[data-arrangement-slot="tool"]');
+          const live = document.querySelector('[data-arrangement-slot="live"]');
+          const monitor = live?.querySelector('[data-testid="arrangement-live"]');
+          const scroller = el.closest('[data-testid="tool-drawer-scroll"]');
+          if (!tool || !live || !monitor || !scroller) return null;
+          return {
+            scrollsInTheToolSlot: tool.contains(scroller),
+            liveOverTheTool: live.getBoundingClientRect().bottom <= tool.getBoundingClientRect().top + 0.5,
+          };
+        }),
+      { message: 'LIVE stands over the open Chat section' },
+    )
+    .toEqual({ scrollsInTheToolSlot: true, liveOverTheTool: true });
   const mine = bubble(section, 'Placeholder words kept out four');
   await mine.scrollIntoViewIfNeeded();
   await expect(mine).toBeInViewport();
@@ -231,11 +248,8 @@ test('Report a Problem’s emailed picture of the window has the Chat section bl
   // Where the section is in sight in the window, as a share of it (the picture is the window, at its own scale).
   const share = await win.evaluate(() => {
     const el = document.querySelector('[data-testid="section-chat"][data-report-private]');
-    const live = document.querySelector('[data-testid="live-column"]');
-    const scroller =
-      live?.getAttribute('data-still') === 'true'
-        ? live.querySelector('[data-testid="tool-drawer-scroll"]')
-        : live?.querySelector('[data-testid="live-scroll"]');
+    // The room it scrolls in: the open tool's slot's (alpha.29, above).
+    const scroller = el?.closest('[data-arrangement-slot="tool"] [data-testid="tool-drawer-scroll"]');
     if (!el || !scroller) return null;
     const r = el.getBoundingClientRect();
     const s = scroller.getBoundingClientRect();
@@ -248,7 +262,7 @@ test('Report a Problem’s emailed picture of the window has the Chat section bl
       bottom: bottom / innerHeight,
     };
   });
-  if (!share) throw new Error('The Chat section is not marked private, or the Live column is not there.');
+  if (!share) throw new Error('The Chat section is not marked private, or not in the open tool slot’s room.');
   expect(share.bottom - share.top, 'the open section is in sight').toBeGreaterThan(0.1);
 
   // Reported with the diagnostics and a picture of the window, emailed to the admin through the stand-in list.

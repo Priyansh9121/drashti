@@ -13,6 +13,9 @@ import { useLiveToolSplit } from './use-live-tool-split';
 import './arrangement-grid.css';
 import './arrangement-playlists.css';
 
+/** How much more than its own start a slot after the list's divider keeps clear (arrangement-grid.css). */
+const AFTER_LIST_START = 12;
+
 export interface ArrangementSlots {
   readonly top: ReactNode;
   readonly left: ReactNode;
@@ -63,19 +66,48 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
   const rows = rowTracks
     .map((row) => (typeof row === 'number' ? `${row}px` : row === '1fr' ? 'minmax(0, 1fr)' : row))
     .join(' ');
+  /** The areas just past a divider's line where the playlists' column meets it. */
+  const afterLeft = (divider: (typeof columns.dividers)[number]) =>
+    new Set(
+      grid.areas.flatMap((row) => {
+        const cells = row.split(' ');
+        const next = cells[divider.boundaryIndex];
+        return cells[divider.boundaryIndex - 1] === 'left' && next !== undefined ? [next] : [];
+      }),
+    );
+  /**
+   * A divider after the playlists' column keeps its target past its line, so the list is even at both ends
+   * (arrangement-grid.css).
+   * Not where the tool rail meets the line (R, T): its 58 px chips, the owner's approved geometry, leave no room past
+   * the line, so the list keeps the divider's room at its end there (the lead's ruling of 16 Dec).
+   */
+  const pastLine = (divider: (typeof columns.dividers)[number]) => {
+    const after = afterLeft(divider);
+    return after.size > 0 && !after.has('rail');
+  };
   const gutter = (area: string) =>
     onColumnResize &&
-    columns.dividers.some((divider) =>
-      grid.areas.some((row) => {
-        const cells = row.split(' ');
-        return (
-          cells[divider.boundaryIndex - 1] === area &&
-          cells[divider.boundaryIndex] !== area &&
-          cells[divider.boundaryIndex] !== 'wall'
-        );
-      }),
+    columns.dividers.some(
+      (divider) =>
+        !pastLine(divider) &&
+        grid.areas.some((row) => {
+          const cells = row.split(' ');
+          return (
+            cells[divider.boundaryIndex - 1] === area &&
+            cells[divider.boundaryIndex] !== area &&
+            cells[divider.boundaryIndex] !== 'wall'
+          );
+        }),
     )
       ? 'end'
+      : undefined;
+  /**
+   * An area just after a divider that follows the playlists' column: it keeps its start clear for that divider's target,
+   * which lies past the line, since the list keeps no divider room of its own (arrangement-grid.css).
+   */
+  const afterList = (area: string) =>
+    onColumnResize && columns.dividers.some((divider) => pastLine(divider) && afterLeft(divider).has(area))
+      ? ''
       : undefined;
   const style: CSSProperties & Record<`--arrangement-${string}`, string> = {
     gridTemplateColumns: columns.columns
@@ -94,6 +126,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       className="arrangement-slot"
       data-arrangement-slot="desk"
       data-zone="desk"
+      data-arrangement-after-list={afterList('desk')}
       style={grid.soundArea === 'desk' ? { gridArea: 'desk' } : undefined}
     >
       {slots.desk}
@@ -141,6 +174,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-zone="middle"
         data-testid="column-middle"
         data-arrangement-gutter={gutter('middle')}
+        data-arrangement-after-list={afterList('middle')}
         style={{ gridArea: 'middle' }}
       >
         <PlaylistLayoutDefault
@@ -150,13 +184,21 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         >
           {slots.middle}
         </PlaylistLayoutDefault>
-        <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
+        <div
+          ref={popPlaceRef}
+          className="relative h-0 shrink-0"
+          data-testid="pop-place"
+          // The middle's clear start after the list's divider, given back (as its end is, arrangement-grid.css), so the
+          // chat card stays centred on the whole middle.
+          style={afterList('middle') === undefined ? undefined : { marginInlineStart: -AFTER_LIST_START }}
+        />
       </div>
       <div
         className="arrangement-right"
         data-testid="column-right"
         data-zone="right"
         data-arrangement-gutter={grid.side ? undefined : gutter(grid.liveArea)}
+        data-arrangement-after-list={grid.side ? undefined : afterList(grid.liveArea)}
         style={{ gridArea: 'right' }}
       >
         <div
@@ -164,6 +206,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
           data-arrangement-slot="live"
           data-zone="right"
           data-arrangement-gutter={grid.side ? gutter(grid.liveArea) : undefined}
+          data-arrangement-after-list={grid.side ? afterList(grid.liveArea) : undefined}
           style={{ gridArea: grid.liveArea }}
         >
           {slots.live}
@@ -172,6 +215,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
           className="arrangement-side"
           data-zone={toolZone}
           data-arrangement-gutter={gutter('side')}
+          data-arrangement-after-list={afterList('side')}
           style={{ gridArea: 'side' }}
         >
           <div className="arrangement-slot" data-arrangement-slot="tool" data-zone={toolZone}>
@@ -223,6 +267,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             className="arrangement-divider"
             data-arrangement-divider={divider.column}
             data-zone={divider.zone}
+            data-arrangement-past-line={pastLine(divider) ? '' : undefined}
             style={{
               // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
               position: 'absolute',
