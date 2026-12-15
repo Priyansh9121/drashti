@@ -173,7 +173,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       fromWords: ltSample29(LCC_WORDS_FROM, t),
       nodes: [
         ...stripHidden(),
-        { id: 'p1', points: lccPoints(lccHull(corners)), opacity: 1 },
+        // The hull starts as the outgoing plate: its colour goes from the outgoing look's ground with it.
+        { id: 'p1', points: lccPoints(lccHull(corners)), opacity: 1, fromInk: lccClamp01(1 - value) },
         {
           id: 'p2',
           points: lccPoints(filledTo(ctx.box, CORNER_FILL_FULL_K * value)),
