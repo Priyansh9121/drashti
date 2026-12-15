@@ -194,6 +194,13 @@ function zoneWords(entry: DraftCombination): Drawn[] {
     words: a.colours['danger-fg'],
     ground: a.colours['danger-bg'],
   });
+  // Words on LIVE's fill (the LIVE badge, a lit control): the set's own word colour for it.
+  out.push({
+    where: 'words on LIVE’s fill',
+    fill: 'LIVE’s fill',
+    words: token(entry, '--zone-right-on-live-label'),
+    ground: a.colours.live,
+  });
   // The window's danger (dialogs, menus) on the window's grounds, the left zone's.
   for (const [fill, ground] of [['its panel', wash], ...fills(entry, 'window', wash, a.colours.fg)] as [
     string,
@@ -284,6 +291,10 @@ describe('every zone’s words under every alpha.29 colour set', () => {
       expect(app).toContain(state);
     expect(app).toContain(
       ':is(.bg-next-wash, .bg-warning-bg, .bg-danger-bg, .bg-success-bg, .bg-warning-bg\\!) { --color-fg: var(--window-words); --color-muted: var(--window-words-muted); --color-faint: var(--window-words-faint); --color-heading: var(--window-heading); --color-danger: var(--window-danger); --zone-words-now: var(--window-words); }',
+    );
+    // Words on LIVE's fill are the set's own for it, white with no set.
+    expect(flat(source('styles/app.css'))).toContain(
+      '.bg-live.text-white { color: var(--zone-right-on-live-label, #fff); }',
     );
     // The NEXT row keeps its wash when pressed too, as when pointed at (playlists/layout-middle.css).
     expect(flat(source('playlists/layout-middle.css'))).toContain(

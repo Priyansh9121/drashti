@@ -910,6 +910,14 @@ body.web {
   --color-heading: var(--wallpaper-on-band);
   color: var(--wallpaper-on-band);
 }
+/*
+ * Words on LIVE's fill (the top bar's LIVE badge, a lit control): a set's own words for it, as the bar's lit Black-out
+ * has (operator/arrangement-bottom.css). White fell under 4.5:1 on a set's LIVE fill in 1,330 of the 2,000 sets
+ * (2.77:1 in companion-desk-resting-needle's top bar); the set's word colour reaches it in every one. White elsewhere.
+ */
+.bg-live.text-white {
+  color: var(--zone-right-on-live-label, #fff);
+}
 /* A control or row in a state: on its fill, its secondary words are the zone's words. */
 [data-zone]
   :is(
