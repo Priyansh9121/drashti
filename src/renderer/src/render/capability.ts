@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import {
   isPerformanceMode,
   maxDrawsOn,
@@ -7,7 +8,7 @@ import {
   type PerformanceMode,
   type WebGlReading,
 } from '../../../shared/capability-profile';
-import { drawsWithoutChip } from './chipless';
+import { drawsWithoutChip, subscribeDrawsWithoutChip } from './chipless';
 
 /*
  * This page's capability profile (alpha.29, sc-plow; shared/capability-profile.ts): the one detector every GPU
@@ -121,6 +122,14 @@ export const maxEffectsAllowed = (): boolean => maxDrawsOn(capabilityNow().profi
  * WebGL transition its Fade).
  */
 export const effectsChip = (): boolean => !drawsWithoutChip() && maxEffectsAllowed();
+
+/**
+ * effectsChip() in a component, subscribed to the screens' word (render/chipless.ts): a page told it has no chip
+ * after the component is up renders again at once, and its GPU effect takes its fallback then.
+ */
+export function useEffectsChip(): boolean {
+  return useSyncExternalStore(subscribeDrawsWithoutChip, effectsChip, effectsChip);
+}
 
 /** Put the profile this page draws as on <html> (data-perf, data-perf-why), when Main has said anything. */
 export function markCapability(): CapabilityProfile | null {

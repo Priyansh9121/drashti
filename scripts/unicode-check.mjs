@@ -55,8 +55,18 @@ const indian = (ch) => {
   );
 };
 
+/**
+ * Any of the characters above, in one compiled pass: a text with none of them has nothing to report, and is not walked
+ * a character at a time (most of the repository's files, some of them megabytes long).
+ */
+const ANY_HIDDEN = new RegExp(
+  `[${[...HIDDEN.keys()].map((code) => `\\u{${code.toString(16)}}`).join('')}]`,
+  'u',
+);
+
 /** What is hidden in one file's text (empty when nothing): "name:line:column U+XXXX NAME". */
 export function hiddenIn(text, name) {
+  if (!ANY_HIDDEN.test(text)) return [];
   const found = [];
   const lines = text.split('\n');
   lines.forEach((line, i) => {
