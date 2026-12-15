@@ -134,14 +134,16 @@ function runFor(
 
 /**
  * The reviewed item's alpha.29 motion (shared/lt-motion-29) for this layer, where the tier policy draws motion: never
- * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing).
+ * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing), nor for an alpha.29 template's
+ * style (it draws its own authored scene, never the overlay, so it keeps the animation's own lengths too).
  */
 function layerMotion29(
   layer: LowerThirdLayer | null | undefined,
   tier: LowerThirdLiveOptions['tier'],
   drawing: LowerThirdLiveOptions['drawing'],
 ): LtMotion29 | null {
-  if (!layer || drawing === 'alpha28' || tier === 'standard') return null;
+  if (!layer || drawing === 'alpha28' || tier === 'standard' || isTemplateStyle29(layer.look.style))
+    return null;
   const id = animationById(layer.animation).reviewed?.id;
   return id ? (ltMotion29(id) ?? null) : null;
 }
