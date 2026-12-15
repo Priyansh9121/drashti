@@ -4,3 +4,5 @@
  */
 export { ltMotion29, ltMotionIds29 } from './contract';
 import './hairline-centre';
+import './double-hairline';
+import './hairline-centre';
