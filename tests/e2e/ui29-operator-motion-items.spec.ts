@@ -182,22 +182,15 @@ const editorFacts = (ed: Page) =>
     forced: matchMedia('(forced-colors: active)').matches,
   }));
 /**
- * The editor window's own show clock, read only. Its knob owner's observation has no sinceShow (the operator's has),
- * so it is read from the show-changed module the editor page preloads, the one instance its owner reads, by the name
- * the build keeps.
+ * The editor window's own show clock, read only, as its knob owner reads it: its observation's sinceShow
+ * (editor-toggle-bindings.ts), never a function found in a built chunk by a name minifying could change (C099).
  */
 const editorSinceShow = (ed: Page) =>
-  ed.evaluate(async () => {
-    const href = document.querySelector<HTMLLinkElement>(
-      'link[rel="modulepreload"][href*="/show-changed-"]',
-    )?.href;
-    if (!href) return Number.NaN;
-    const loaded = (await import(href)) as Record<string, unknown>;
-    const since = Object.values(loaded).find(
-      (v): v is () => number => typeof v === 'function' && v.name === 'sinceShowChanged',
-    );
-    return since ? since() : Number.NaN;
-  });
+  ed.evaluate((key) => {
+    const observe = Reflect.get(document.documentElement, Symbol.for(key)) as
+      (() => { sinceShow?: number }) | undefined;
+    return observe?.().sinceShow ?? Number.NaN;
+  }, EDITOR_OWNER);
 /** Every gate the Inspector's knob owner reads from the switch itself (editor-toggle-bindings.ts, read). */
 const knobGates = (toggle: Locator) =>
   toggle.evaluate((button) => {
@@ -1013,14 +1006,10 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
         const checked = await toggle.getAttribute('aria-checked');
         // When the switch's state flips, on the calls' clock (the knob follows a press only within 500 ms of it), and
         // what the knob owner reads at the press and at the flip: kept for the report when nothing glides.
-        await toggle.evaluate(async (button) => {
-          const href = document.querySelector<HTMLLinkElement>(
-            'link[rel="modulepreload"][href*="/show-changed-"]',
-          )?.href;
-          const loaded = href ? ((await import(href)) as Record<string, unknown>) : {};
-          const since = Object.values(loaded).find(
-            (v): v is () => number => typeof v === 'function' && v.name === 'sinceShowChanged',
-          );
+        await toggle.evaluate((button, key) => {
+          const observe = Reflect.get(document.documentElement, Symbol.for(key)) as
+            (() => { sinceShow?: number }) | undefined;
+          const since = () => observe?.().sinceShow ?? null;
           const knobOf = () => button.querySelector('[data-toggle-track] > span');
           const at = {
             press: null as Record<string, unknown> | null,
@@ -1048,7 +1037,7 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
           window.addEventListener(
             'pointerdown',
             () => {
-              Reflect.set(at, 'sinceShowAtPress', since?.() ?? null);
+              Reflect.set(at, 'sinceShowAtPress', since());
             },
             { capture: true, once: true },
           );
@@ -1069,7 +1058,7 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
             watch.disconnect();
           });
           watch.observe(button, { attributes: true, attributeFilter: ['aria-checked'] });
-        });
+        }, EDITOR_OWNER);
         before = validOwner(
           await beginEvidence(ed, [toggle], ['pointerdown'], 'button[role="switch"]', EDITOR_OWNER),
           EDITOR_OWNER,
