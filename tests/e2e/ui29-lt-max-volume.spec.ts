@@ -196,6 +196,12 @@ const reviewedInput = (id: string, n: number) => ({
 interface Readback {
   best: number;
   frames: number;
+  /**
+   * D5-A→B update: a hidden dot never means a blank. In each frame the host drew (its drawn count went up that frame),
+   * every hidden dot its flat twin would show (over 5% opacity) is read against the canvas around it: `checked` such
+   * reads, `blank` the first ones with no pixel there, in `frames` drawn frames.
+   */
+  dots: { frames: number; checked: number; blank: string[] };
 }
 /**
  * Reads the Max canvas back every frame from before an item is shown until the returned stop is called. A readback
@@ -212,7 +218,10 @@ const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
     copy.width = 320;
     copy.height = 180;
     const ctx = copy.getContext('2d', { willReadFrequently: true });
-    const seen: Readback = { best: 0, frames: 0 };
+    const seen: Readback = { best: 0, frames: 0, dots: { frames: 0, checked: 0, blank: [] } };
+    const full = document.createElement('canvas');
+    const at = full.getContext('2d', { willReadFrequently: true });
+    let lastDrawn = 0;
     const observer = new ResizeObserver(() => {
       const canvas = document.querySelector<HTMLCanvasElement>('[data-lt29-max-canvas]');
       if (!ctx || !canvas || canvas.width === 0 || canvas.height === 0) return;
@@ -223,6 +232,44 @@ const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
       let count = 0;
       for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) count++;
       seen.best = Math.max(seen.best, count);
+      // The hidden dots, only in a frame the host drew (a readback sees only that frame's drawing).
+      const drawn = Number(canvas.dataset['lt29MaxDrawn'] ?? 0);
+      if (drawn === lastDrawn || !at) return;
+      lastDrawn = drawn;
+      const svg = document.querySelector('[data-testid="lower-third-layer"] svg[data-lt-motion29]');
+      const hidden = [...(svg?.querySelectorAll('circle[data-lt29-node][visibility="hidden"]') ?? [])];
+      if (hidden.length === 0) return;
+      seen.dots.frames++;
+      if (full.width !== canvas.width || full.height !== canvas.height) {
+        full.width = canvas.width;
+        full.height = canvas.height;
+      }
+      at.clearRect(0, 0, full.width, full.height);
+      at.drawImage(canvas, 0, 0);
+      const box = canvas.getBoundingClientRect();
+      const [kx, ky] = [canvas.width / box.width, canvas.height / box.height];
+      for (const dot of hidden) {
+        let opacity = 1;
+        for (let el: Element | null = dot; el && el !== svg?.parentElement; el = el.parentElement)
+          opacity *= Number(getComputedStyle(el).opacity);
+        const r = dot.getBoundingClientRect();
+        if (opacity <= 0.05 || r.width < 0.5) continue;
+        seen.dots.checked++;
+        const [cx, cy] = [(r.left + r.width / 2 - box.left) * kx, (r.top + r.height / 2 - box.top) * ky];
+        const reach = Math.max(3, (r.width / 2) * kx + 2);
+        const [x0, y0] = [Math.max(0, Math.floor(cx - reach)), Math.max(0, Math.floor(cy - reach))];
+        const [w, h] = [
+          Math.min(full.width, Math.ceil(cx + reach)) - x0,
+          Math.min(full.height, Math.ceil(cy + reach)) - y0,
+        ];
+        const pixels = w > 0 && h > 0 ? at.getImageData(x0, y0, w, h).data : new Uint8ClampedArray(0);
+        let any = false;
+        for (let i = 3; i < pixels.length && !any; i += 4) any = (pixels[i] ?? 0) > 0;
+        if (!any && seen.dots.blank.length < 12)
+          seen.dots.blank.push(
+            `${dot.getAttribute('data-lt29-node') ?? ''} drawn ${String(drawn)} opacity ${opacity.toFixed(2)} at ${cx.toFixed(0)},${cy.toFixed(0)}`,
+          );
+      }
     });
     observer.observe(probe);
     let on = true;
@@ -244,7 +291,7 @@ const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
       const holder = window as unknown as { lt29MaxWatch?: () => Readback };
       const stop = holder.lt29MaxWatch;
       delete holder.lt29MaxWatch;
-      return stop ? stop() : { best: 0, frames: 0 };
+      return stop ? stop() : { best: 0, frames: 0, dots: { frames: 0, checked: 0, blank: [] } };
     });
 };
 
@@ -322,7 +369,14 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
         expect(seen.vector, what('the old vector ornament is off')).toBe(0);
         if (seen.oldShader !== null)
           expect(seen.oldShader, what('the old shader is never built')).toBe('300x150 0');
-        expect(seen.dotsHidden, what('dots keep drawing')).toBe(0);
+        // D5-A→B update: with a chip a dot is hidden only where its part's volume is a point field (gold-sparks'
+        // emitter and trail, particles-gl's layers), the GPU drawing it (below); without one every dot draws.
+        const dots = expected.filter(
+          (id) => motion.scene(sampleLtContext29()).find((node) => node.id === id)?.kind === 'dot',
+        ).length;
+        expect(seen.dotsHidden, what('only the dots its point fields draw are hidden')).toBe(
+          chip === 'enabled' ? dots : 0,
+        );
         if (chip === 'enabled') {
           expect(seen.mode, what(report)).toBe('max');
           expect(seen.reason, what(report)).toBe('drawn');
@@ -334,6 +388,15 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
           );
           expect(assembly.frames, what(report)).toBeGreaterThan(5);
           expect(assembly.best, what(`a frame of the canvas has volume pixels ${report}`)).toBeGreaterThan(0);
+          // A hidden dot never means a blank: in the frames the host drew, its pixels are where the dots were.
+          if (dots > 0) {
+            expect(assembly.dots.checked, what(`hidden dots read in drawn frames ${report}`)).toBeGreaterThan(
+              0,
+            );
+            expect(assembly.dots.blank, what(`no drawn frame is blank at a hidden dot ${report}`)).toEqual(
+              [],
+            );
+          }
         } else {
           expect(seen.mode, what(report)).toBe('pro');
           expect(seen.reason, what(report)).toBe('no-gpu');
