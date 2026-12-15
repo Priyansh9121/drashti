@@ -123,10 +123,19 @@ body.operator
   animation: none !important;
   transition: none !important;
 }
-/* A protected surface's visual children must also stay still, including siblings of a show control. */
-body.operator [data-motion]:has([data-show-control]) * {
-  animation: none !important;
-  transition: none !important;
+/* A protected surface's visual children must also stay still, including siblings of a show control. The surface
+   says so itself and its children read it from there (sc-panim, alpha.29): Chromium keeps one :has() invalidation
+   for the whole page, and a `*` after a :has() made it every element under the :has() element, so each element added
+   inside an open sheet restyled the whole sheet, and pointing in or out of a playlist item restyled the whole item.
+   The same elements stay still, with the same specificity as `[data-motion]:has([data-show-control]) *`. */
+body.operator [data-motion]:has([data-show-control]) {
+  --show-control-surface: held;
+}
+@container style(--show-control-surface: held) {
+  body.operator [data-motion][data-motion] * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 /* Entrance selectors never restart in an inert exit, even if its parent is copied too. */
 [data-leaving] .motionui-visual {
@@ -137,10 +146,17 @@ body.operator [data-motion]:has([data-show-control]) * {
 [data-leaving]:is([data-show-control], [data-show-control] *, :has([data-show-control])) {
   visibility: hidden !important;
 }
-[data-leaving]:is([data-show-control], [data-show-control] *, :has([data-show-control])),
-[data-leaving]:is([data-show-control], [data-show-control] *, :has([data-show-control])) * {
+/* Its children too, read from it as a held surface's are (above). */
+[data-leaving]:is([data-show-control], [data-show-control] *, :has([data-show-control])) {
   animation: none !important;
   transition: none !important;
+  --show-control-leaving: held;
+}
+@container style(--show-control-leaving: held) {
+  [data-leaving][data-leaving] * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Hide existing copies synchronously; transient-motion.ts also removes their closed shadow hosts. */
