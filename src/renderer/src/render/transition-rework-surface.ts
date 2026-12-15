@@ -10,7 +10,7 @@ import {
   type OutputEffectBackend,
 } from './output-effect-session';
 import type { ReworkGPUFrame, ReworkReadingRect, TransitionReworkPaint } from './transition-rework-types';
-import { createTransitionReworkBackend } from './transition-rework-backend';
+import { loadThreeBackends, threeBackendsNow } from './three-effects';
 import { transitionReworkSnapshot } from './transition-reworks';
 
 export interface ReworkSurfaceOptions extends OutputEffectOptions {
@@ -25,7 +25,7 @@ export interface ReworkSurface {
     progress: number,
     size: Size,
     readingRects?: readonly ReworkReadingRect[],
-  ) => boolean;
+  ) => boolean | 'pending';
   dispose: () => void;
 }
 export type ReworkBackendFactory = (
@@ -35,10 +35,17 @@ export type ReworkBackendFactory = (
 ) => OutputEffectBackend<ReworkGPUFrame>;
 const NS = 'http://www.w3.org/2000/svg';
 const NO_READING: readonly ReworkReadingRect[] = [];
-/** Seek-only abstract paint. This surface has no clock, text renderer, image capture or network/asset dependency. */
+const unloaded: ReworkBackendFactory = () => {
+  throw new Error('The GPU backend has not loaded.');
+};
+/**
+ * Seek-only abstract paint. This surface has no clock, text renderer, image capture or network/asset dependency. With no
+ * `factory`, the three.js backend, loaded the first time a scene's surface needs it (three-effects.ts, sc-pstart): until
+ * then, where its session may draw (a chip), the surface is pending and draws no scene.
+ */
 export function createTransitionReworkSurface(
   options: ReworkSurfaceOptions,
-  factory: ReworkBackendFactory = createTransitionReworkBackend,
+  factory?: ReworkBackendFactory,
 ): ReworkSurface | null {
   if (
     options.scope === 'operator' ||
@@ -129,21 +136,38 @@ export function createTransitionReworkSurface(
     failed = true;
     options.onFailure?.();
   };
-  const session = scene
-    ? createOutputEffectSession<ReworkGPUFrame>(
-        {
-          ...options,
-          onStop(reason) {
-            hide();
-            if (reason !== 'failed') closed = true;
-            options.onStop?.(reason);
+  const open = (make: ReworkBackendFactory) =>
+    scene
+      ? createOutputEffectSession<ReworkGPUFrame>(
+          {
+            ...options,
+            onStop(reason) {
+              hide();
+              if (reason !== 'failed') closed = true;
+              options.onStop?.(reason);
+            },
+            onFailure: failure,
           },
-          onFailure: failure,
-        },
-        (target) => factory(target, scene, options.palette),
-      )
-    : null;
-  if (scene && !session) failure();
+          (target) => make(target, scene, options.palette),
+        )
+      : null;
+  const make = factory ?? threeBackendsNow()?.createTransitionReworkBackend;
+  let waiting = scene !== undefined && make === undefined && options.gpu;
+  let session = waiting ? null : open(make ?? unloaded);
+  if (scene && !waiting && !session) failure();
+  if (waiting)
+    loadThreeBackends().then(
+      (backends) => {
+        if (!waiting || closed || failed) return;
+        waiting = false;
+        session = open(backends.createTransitionReworkBackend);
+        if (!session) failure();
+      },
+      () => {
+        waiting = false;
+        failure();
+      },
+    );
   let previousReading: readonly ReworkReadingRect[] | undefined,
     readingWidth = 0,
     readingHeight = 0;
@@ -197,6 +221,7 @@ export function createTransitionReworkSurface(
       }
       readingHoles(readingRects, size);
       if (scene) {
+        if (waiting) return 'pending';
         if (!session?.draw(scene, { progress, size, commands: frame.commands })) {
           failure();
           return false;

@@ -6,7 +6,7 @@ import {
   type OutputEffectOptions,
   type OutputEffectSession,
 } from './output-effect-session';
-import { createOutputEffectBackend } from './output-effect-three';
+import { loadThreeBackends, threeBackendsNow } from './three-effects';
 import { nativePartTexture } from './native-part-texture';
 
 export interface ShaderBindingOptions extends OutputEffectOptions {
@@ -42,11 +42,15 @@ const withoutPaint = (value: string) =>
     )
     .join(';');
 
-/** A native pair becomes two textures. The existing output clock is the only source of motion time. */
+/**
+ * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
+ * the three.js backend, loaded the first time a binding needs it (three-effects.ts, sc-pstart): until then the binding
+ * is pending, as while its pictures are captured.
+ */
 export function bindTransitionShader(
   options: ShaderBindingOptions,
   capture: typeof nativePartTexture = nativePartTexture,
-  factory: (canvas: HTMLCanvasElement) => OutputEffectBackend = createOutputEffectBackend,
+  factory?: (canvas: HTMLCanvasElement) => OutputEffectBackend,
 ): TransitionShaderBinding | null {
   const doc = options.host.ownerDocument;
   if (
@@ -201,6 +205,8 @@ export function bindTransitionShader(
       )
         request(size);
       if (!images) return 'pending';
+      const make = factory ?? threeBackendsNow()?.createOutputEffectBackend;
+      if (!make) return 'pending';
       session ??= createOutputEffectSession(
         {
           ...options,
@@ -215,7 +221,7 @@ export function bindTransitionShader(
             }
           },
         },
-        factory,
+        make,
       );
       if (!session) {
         failure();
@@ -250,6 +256,14 @@ export function bindTransitionShader(
     },
   };
   bindings.set(options.host, binding);
+  // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
+  if (!factory && !threeBackendsNow())
+    loadThreeBackends().then(
+      () => {
+        if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+      },
+      () => failure(),
+    );
   return binding;
 }
 export function paintBoundTransitionShader(
