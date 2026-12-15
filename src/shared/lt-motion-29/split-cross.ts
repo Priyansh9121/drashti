@@ -200,6 +200,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
           id: 'p2',
           ...rectPaint(rectLerp(from.joint, g.joint, value)),
           opacity: SPLIT_CROSS_JOINT_REST_OPACITY,
+          // The joint starts as the outgoing one: its colour goes from the outgoing look's accent with it.
+          fromInk: lccClamp01(1 - value),
         },
         ...noPieces(),
         { id: 'p4', opacity: 0 },

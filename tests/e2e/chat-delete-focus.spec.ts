@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHAT_API } from '../../src/shared/chat';
 import { contrastRatio } from '../../src/shared/contrast';
+import { chatSection } from './chat-people';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
@@ -17,8 +18,13 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * muted with the focus in its message. chat-operator.spec keeps the Delete itself.
  */
 
-const section = (win: Page) =>
-  win.getByRole('complementary', { name: 'Live', exact: true }).getByTestId('section-chat');
+/**
+ * The Chat section under LIVE, where each mode keeps the open tool (chat-people.ts chatSection): Pro Mode's own `tool`
+ * slot in the arrangement grid (alpha.29: ArrangementLiveTools.tsx, the open tool in its own slot under the LIVE
+ * monitor, not inside LIVE's complementary; 2d2aa5976, eb8aa9072), Simple Mode's complementary "Live" (CHANGES-29
+ * Layout §9).
+ */
+const section = (win: Page) => chatSection(win);
 
 const hex = (rgb: string) => {
   const [r, g, b] = (rgb.match(/\d+(\.\d+)?/gu) ?? []).map(Number);

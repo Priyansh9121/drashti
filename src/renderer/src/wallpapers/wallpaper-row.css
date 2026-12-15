@@ -83,6 +83,31 @@
   background: black;
 }
 
+/* The chosen wallpaper's pictures missing or still to convert: alpha.28's mark (a row's small picture, FileQuestion on
+   the warning ground) in the thumbnail's corner while the others go round; over the whole thumbnail, never a silent
+   black, where none is left to show. */
+.arrangement-wallpaper-missing {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+
+.arrangement-wallpaper-thumbnail:is([data-missing='all'], [data-missing='none'])
+  .arrangement-wallpaper-missing {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+}
+
 .arrangement-wallpaper-words {
   flex: 1;
   white-space: nowrap;

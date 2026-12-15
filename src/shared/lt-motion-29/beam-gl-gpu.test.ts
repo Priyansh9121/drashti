@@ -32,6 +32,7 @@ import {
   maxcRibbonPoint29,
   maxcTriangles29,
   maxcTwinPrint29,
+  maxcWithoutFromInk29,
 } from './maxc-gpu-test-kit';
 
 const T = BEAM_GL_TRACKS_29;
@@ -265,8 +266,10 @@ describe('beam-gl (Sheared volume, Max) on the GPU: the full design', () => {
   });
 
   it('leaves the Pro flat twin and the words exactly as they were', () => {
-    // The digest of every scene and frame on three bands in Bold, Calm, Reduced and a takeover, from 5356992e5.
-    expect(maxcTwinPrint29(beamGl29)).toBe('7d7636cc8cf128e6:1134314');
+    // The digest of every scene and frame on three bands in Bold, Calm, Reduced and a takeover: with sc-ltv2's D4
+    // takeover fromInk (a lead-approved change), and without it exactly the digest from 5356992e5.
+    expect(maxcTwinPrint29(beamGl29)).toBe('2de2a1c2a01c93f2:1163378');
+    expect(maxcTwinPrint29(maxcWithoutFromInk29(beamGl29))).toBe('7d7636cc8cf128e6:1134314');
     expect(beamGl29.frame('in', 560, bold).native).toEqual({
       name: { op: 1 },
       role: { op: 1 },

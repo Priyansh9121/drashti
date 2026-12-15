@@ -2,7 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
 import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
-import { CI_WINDOW } from './window-size';
+import { CI_WINDOW, columnsLaidOutFor } from './window-size';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 
 /*
@@ -11,11 +11,21 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './li
  * - Audio's Music steps aside switch was 20 px tall. It is now a 24 px target in the 20 px line it had: it reaches
  *   2 px up into the block's padding and 2 px down into the gap under it, so nothing under it moves.
  * - The sound's two sliders (Audio, Video) were 6 px tall. Each is now 24 px tall in the 28 px row its Mute switch
- *   gives the line, so nothing moves.
+ *   gives the line, so nothing moves. alpha.29: Pro Mode's sliders are the Sound desk's (CHANGES-29.md Layout §6, "the
+ *   Audio and Video levels with their Sound on/Muted switches"; BUILD-SPEC.md §5; 6f5cf2461 "Restore native audio
+ *   controls in the Sound desk"), whose Mute switches are their icon alone, 24 × 24 px (sound-desk.css:
+ *   `[data-testid^='sound-mute-']` 24 px wide and tall, the words visually hidden), so the row each slider is 24 px
+ *   tall in is 24 px; Simple Mode keeps alpha.28's 28 px row.
  * - The column splitters are 24 px targets: alpha.28 UI P1 (Direction A, full-bleed columns) gives each 1 px of layout,
  *   its line, and keeps the 24 px before it inside the preceding column empty (pr-6), where its target reaches.
  *   Layout budgets both gaps and protects that preceding edge, so neither rows nor customized scrollbar tracks
  *   or thumbs lie beneath a splitter. The owner approved replacing only the old 8 px/zero-space geometry contract.
+ *   alpha.29: Simple Mode keeps that Layout (CHANGES-29.md Layout §9). Pro Mode's arrangement grid (6883eeb92,
+ *   96a5ae10b) lays its splitters over the columns in their own layer, with no room of their own: each in a 1 px
+ *   absolute divider at the columns' boundary, whose pixel is its line and the next column's first, its 25 px target
+ *   reaching 24 px back over the preceding column, which keeps those 24 px empty (ArrangementGrid.tsx dividers;
+ *   arrangement-grid.css `.arrangement-divider` and `[data-arrangement-gutter='end']`; ui/splitter-targets.css), as
+ *   a25-ui1-depth-targets.spec.ts reads them (81b681ec1).
  * Measured at 1024 × 645, 1280 × 720 and 1410 × 900, Pro and Simple, Depth and Black, both scrolled ends.
  */
 
@@ -65,7 +75,7 @@ async function scrollAll(win: Page, end: boolean): Promise<void> {
 async function eachWay(
   app: ElectronApplication,
   win: Page,
-  visit: (where: string) => Promise<void>,
+  visit: (where: string, mode: 'pro' | 'simple') => Promise<void>,
   tool: ExpectedLiveTool = 'audio',
   includeSimple = true,
 ): Promise<void> {
@@ -93,9 +103,13 @@ async function eachWay(
         await expect
           .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
           .toEqual([size.width, size.height]);
+        // The columns take the width from the window's resize event, a frame or more later (alpha.29's arrangement grid
+        // as alpha.28's Layout: data-window-width), before anything is measured.
+        await columnsLaidOutFor(win, size.width);
         await laidOut(win);
         await visit(
           `${mode === 'pro' ? 'Pro' : 'Simple'} Mode, ${look === 'follow' ? 'Depth' : 'Black'}, at ${String(size.width)} × ${String(size.height)}`,
+          mode,
         );
       }
     }
@@ -189,7 +203,9 @@ const readGrown = (win: Page, id: string) =>
         if (row && mute)
           room = `its row ${row.getBoundingClientRect().height.toFixed(1)} px tall, its Mute switch ${mute.getBoundingClientRect().height.toFixed(1)} px`;
       }
-      return { width: r.width, height: r.height, over, presses, room };
+      // Whose it is: Pro Mode's Sound desk (alpha.29), or alpha.28's place (Simple Mode's LIVE column, Audio's switch).
+      const desk = el.closest('[data-testid="sound-desk"]') !== null;
+      return { width: r.width, height: r.height, over, presses, room, desk };
     },
     { id, controls: CONTROLS },
   );
@@ -198,133 +214,167 @@ const readGrown = (win: Page, id: string) =>
  * The column splitters: at least 24 × 24 px; 1 px of actual layout space (their line) plus 24 px protected in the
  * preceding column (alpha.28 UI P1); columns and lines together exactly fill the window. Every pointer edge/length and the prior circle
  * isolation checks remain, plus full target nonoverlap with all controls and customized scrollbars in every look.
+ * alpha.29, Pro Mode (`pro`): the arrangement grid's splitters lie over the columns they divide (the playlists | the
+ * middle, the middle | LIVE: Console's "left middle right"), which touch, each in its own absolute 1 px layer whose pixel
+ * is its line and the next column's first; the 24 px before it protected as before; the columns alone fill the window.
  */
-const readSplitters = (win: Page) =>
-  win.evaluate((controls) => {
-    interface Box {
-      left: number;
-      top: number;
-      right: number;
-      bottom: number;
-    }
-    const meet = (a: Box, b: Box): Box | null => {
-      const m = {
-        left: Math.max(a.left, b.left),
-        top: Math.max(a.top, b.top),
-        right: Math.min(a.right, b.right),
-        bottom: Math.min(a.bottom, b.bottom),
+const readSplitters = (win: Page, pro: boolean) =>
+  win.evaluate(
+    ({ controls, pro }) => {
+      interface Box {
+        left: number;
+        top: number;
+        right: number;
+        bottom: number;
+      }
+      const meet = (a: Box, b: Box): Box | null => {
+        const m = {
+          left: Math.max(a.left, b.left),
+          top: Math.max(a.top, b.top),
+          right: Math.min(a.right, b.right),
+          bottom: Math.min(a.bottom, b.bottom),
+        };
+        return m.right - m.left > 0.5 && m.bottom - m.top > 0.5 ? m : null;
       };
-      return m.right - m.left > 0.5 && m.bottom - m.top > 0.5 ? m : null;
-    };
-    const seen = (el: Element): Box | null => {
-      if (el.getClientRects().length === 0) return null;
-      let box: Box | null = meet(el.getBoundingClientRect(), {
-        left: 0,
-        top: 0,
-        right: innerWidth,
-        bottom: innerHeight,
-      });
-      for (let at = el.parentElement; at && box; at = at.parentElement) {
-        const style = getComputedStyle(at);
-        const r = at.getBoundingClientRect();
-        if (style.overflowX !== 'visible') box = meet(box, { ...box, left: r.left, right: r.right });
-        if (box && style.overflowY !== 'visible') box = meet(box, { ...box, top: r.top, bottom: r.bottom });
-      }
-      return box;
-    };
-    const named = (el: Element) =>
-      el.getAttribute('data-testid') ??
-      el.getAttribute('aria-label') ??
-      `${el.tagName.toLowerCase()} “${el.textContent.trim().slice(0, 30)}”`;
-    /** How far a point is from a box (0 inside it). */
-    const away = (x: number, y: number, b: Box) =>
-      Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
-    const faults = new Set<string>();
-    const splitters = [
-      ...document.querySelectorAll('[role="separator"][aria-orientation="vertical"]'),
-    ].filter((s) => s.getClientRects().length > 0);
-    const columns = ['column-left', 'column-middle', 'column-right'].map((id) =>
-      document.querySelector(`[data-testid="${id}"]`),
-    );
-    const widths = columns.map((c) => c?.getBoundingClientRect().width ?? 0);
-    const gaps = splitters.reduce((sum, el) => {
-      const style = getComputedStyle(el);
-      return (
-        sum + el.getBoundingClientRect().width + parseFloat(style.marginLeft) + parseFloat(style.marginRight)
-      );
-    }, 0);
-    const sum = widths.reduce((a, b) => a + b, 0) + gaps;
-    if (Math.abs(sum - innerWidth) > 1)
-      faults.add(
-        `the columns are ${widths.map((w) => w.toFixed(1)).join(' + ')} px plus ${gaps.toFixed(1)} px splitter space, not the window's ${String(innerWidth)}`,
-      );
-    const targets = [...document.querySelectorAll(controls)].flatMap((el) => {
-      const box = seen(el);
-      return box ? [{ el, box }] : [];
-    });
-    for (const s of splitters) {
-      const name = s.getAttribute('aria-label') ?? 'a splitter';
-      const r = s.getBoundingClientRect();
-      const cx = (r.left + r.right) / 2;
-      const cy = (r.top + r.bottom) / 2;
-      if (r.width < 24 || r.height < 24)
-        faults.add(`${name} is ${r.width.toFixed(1)} × ${r.height.toFixed(1)} px, below 24 × 24`);
-      const before = s.previousElementSibling?.getBoundingClientRect();
-      const after = s.nextElementSibling?.getBoundingClientRect();
-      if (
-        !before ||
-        !after ||
-        Math.abs(r.left - (before.right - 24)) > 0.5 ||
-        Math.abs(r.right - after.left) > 0.5 ||
-        Math.abs(after.left - before.right - 1) > 0.5
-      )
-        faults.add(`${name} does not take its 1 px line and the preceding 24 px protected edge`);
-      for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 8)
-        for (const [x, where] of [
-          [r.left + 0.5, 'left edge'],
-          [cx, 'middle'],
-          [r.right - 0.5, 'right edge'],
-        ] as const) {
-          const hit = document.elementFromPoint(x, y);
-          if (!hit || !(hit === s || s.contains(hit)))
-            faults.add(`a press on ${name}'s ${where} lands on ${hit ? named(hit) : 'nothing'}`);
+      const seen = (el: Element): Box | null => {
+        if (el.getClientRects().length === 0) return null;
+        let box: Box | null = meet(el.getBoundingClientRect(), {
+          left: 0,
+          top: 0,
+          right: innerWidth,
+          bottom: innerHeight,
+        });
+        for (let at = el.parentElement; at && box; at = at.parentElement) {
+          const style = getComputedStyle(at);
+          const r = at.getBoundingClientRect();
+          if (style.overflowX !== 'visible') box = meet(box, { ...box, left: r.left, right: r.right });
+          if (box && style.overflowY !== 'visible') box = meet(box, { ...box, top: r.top, bottom: r.bottom });
         }
-      for (const { el, box } of targets) {
-        if (el === s || s.contains(el)) continue;
-        if (meet(r, box)) faults.add(`${name}'s target overlaps ${named(el)}`);
-        const d = away(cx, cy, box);
-        if (d < 12 - 0.5)
-          faults.add(`the 24 px circle on ${name} reaches ${named(el)} (${d.toFixed(1)} px from its middle)`);
-        // Another small target's own 24 px circle (on its box's middle) may not meet this one.
-        const w = box.right - box.left;
-        const h = box.bottom - box.top;
-        const whole = el.getBoundingClientRect();
-        if (whole.width < 24 || whole.height < 24) {
-          const apart = Math.hypot((box.left + box.right) / 2 - cx, (box.top + box.bottom) / 2 - cy);
-          if (apart < 24 - 0.5)
-            faults.add(
-              `the 24 px circle on ${name} meets the small ${named(el)}'s (${w.toFixed(1)} × ${h.toFixed(1)} px, ${apart.toFixed(1)} px apart)`,
-            );
-        }
-      }
-      for (const el of document.querySelectorAll('*')) {
-        if (!(el instanceof HTMLElement) || el.getClientRects().length === 0) continue;
+        return box;
+      };
+      const named = (el: Element) =>
+        el.getAttribute('data-testid') ??
+        el.getAttribute('aria-label') ??
+        `${el.tagName.toLowerCase()} “${el.textContent.trim().slice(0, 30)}”`;
+      /** How far a point is from a box (0 inside it). */
+      const away = (x: number, y: number, b: Box) =>
+        Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+      const faults = new Set<string>();
+      const splitters = [
+        ...document.querySelectorAll('[role="separator"][aria-orientation="vertical"]'),
+      ].filter((s) => s.getClientRects().length > 0);
+      const grid = document.querySelector('[data-testid="arrangement-grid"]');
+      if ((grid !== null) !== pro)
+        faults.add(
+          pro ? "Pro Mode's columns are not the arrangement grid's" : "Simple Mode's columns are a grid's",
+        );
+      const columns = ['column-left', 'column-middle', 'column-right'].map((id) =>
+        document.querySelector(`[data-testid="${id}"]`),
+      );
+      const widths = columns.map((c) => c?.getBoundingClientRect().width ?? 0);
+      const gaps = splitters.reduce((sum, el) => {
         const style = getComputedStyle(el);
-        if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
-        const bar =
-          el.offsetWidth -
-          el.clientWidth -
-          parseFloat(style.borderLeftWidth) -
-          parseFloat(style.borderRightWidth);
-        if (bar <= 0) continue;
-        const b = el.getBoundingClientRect();
-        const right = b.right - parseFloat(style.borderRightWidth);
-        if (meet({ left: right - bar, top: b.top, right, bottom: b.bottom }, r))
-          faults.add(`${named(el)}'s ${bar.toFixed(1)} px scroll bar lies under ${name}`);
+        return (
+          sum +
+          el.getBoundingClientRect().width +
+          parseFloat(style.marginLeft) +
+          parseFloat(style.marginRight)
+        );
+      }, 0);
+      // Simple Mode: the columns and the splitters' own room (their 1 px lines) fill the window. Pro Mode: the columns
+      // alone do, each splitter in its own absolute layer over them (ArrangementGrid.tsx; arrangement-grid.css).
+      for (const s of pro ? splitters : []) {
+        const layer = s.parentElement;
+        if (
+          !layer?.matches('.arrangement-divider') ||
+          getComputedStyle(layer).position !== 'absolute' ||
+          Math.abs(layer.getBoundingClientRect().width - 1) > 0.5
+        )
+          faults.add(
+            `${s.getAttribute('aria-label') ?? 'a splitter'} is not in its own 1 px layer over the columns`,
+          );
       }
-    }
-    return { faults: [...faults], measured: splitters.length };
-  }, CONTROLS);
+      const sum = widths.reduce((a, b) => a + b, 0) + (pro ? 0 : gaps);
+      if (Math.abs(sum - innerWidth) > 1)
+        faults.add(
+          `the columns are ${widths.map((w) => w.toFixed(1)).join(' + ')} px plus ${(pro ? 0 : gaps).toFixed(1)} px splitter space, not the window's ${String(innerWidth)}`,
+        );
+      const targets = [...document.querySelectorAll(controls)].flatMap((el) => {
+        const box = seen(el);
+        return box ? [{ el, box }] : [];
+      });
+      for (const s of splitters) {
+        const name = s.getAttribute('aria-label') ?? 'a splitter';
+        const r = s.getBoundingClientRect();
+        const cx = (r.left + r.right) / 2;
+        const cy = (r.top + r.bottom) / 2;
+        if (r.width < 24 || r.height < 24)
+          faults.add(`${name} is ${r.width.toFixed(1)} × ${r.height.toFixed(1)} px, below 24 × 24`);
+        // Simple Mode (alpha.28's Layout): the columns either side are its own neighbours, 1 px apart, the line's room, and
+        // its target ends where the next column starts. Pro Mode: the two columns it divides touch, and its target ends on
+        // the next column's first pixel, its line (as a25-ui1-depth-targets.spec.ts reads them, 81b681ec1).
+        const pair = !pro ? null : name === 'Resize the playlists' ? ([0, 1] as const) : ([1, 2] as const);
+        const before = (pair ? columns[pair[0]] : s.previousElementSibling)?.getBoundingClientRect();
+        const after = (pair ? columns[pair[1]] : s.nextElementSibling)?.getBoundingClientRect();
+        const line = pro ? { room: 0, over: 1 } : { room: 1, over: 0 };
+        if (
+          !before ||
+          !after ||
+          Math.abs(r.left - (before.right - 24)) > 0.5 ||
+          Math.abs(r.right - (after.left + line.over)) > 0.5 ||
+          Math.abs(after.left - before.right - line.room) > 0.5
+        )
+          faults.add(`${name} does not take its 1 px line and the preceding 24 px protected edge`);
+        for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 8)
+          for (const [x, where] of [
+            [r.left + 0.5, 'left edge'],
+            [cx, 'middle'],
+            [r.right - 0.5, 'right edge'],
+          ] as const) {
+            const hit = document.elementFromPoint(x, y);
+            if (!hit || !(hit === s || s.contains(hit)))
+              faults.add(`a press on ${name}'s ${where} lands on ${hit ? named(hit) : 'nothing'}`);
+          }
+        for (const { el, box } of targets) {
+          if (el === s || s.contains(el)) continue;
+          if (meet(r, box)) faults.add(`${name}'s target overlaps ${named(el)}`);
+          const d = away(cx, cy, box);
+          if (d < 12 - 0.5)
+            faults.add(
+              `the 24 px circle on ${name} reaches ${named(el)} (${d.toFixed(1)} px from its middle)`,
+            );
+          // Another small target's own 24 px circle (on its box's middle) may not meet this one.
+          const w = box.right - box.left;
+          const h = box.bottom - box.top;
+          const whole = el.getBoundingClientRect();
+          if (whole.width < 24 || whole.height < 24) {
+            const apart = Math.hypot((box.left + box.right) / 2 - cx, (box.top + box.bottom) / 2 - cy);
+            if (apart < 24 - 0.5)
+              faults.add(
+                `the 24 px circle on ${name} meets the small ${named(el)}'s (${w.toFixed(1)} × ${h.toFixed(1)} px, ${apart.toFixed(1)} px apart)`,
+              );
+          }
+        }
+        for (const el of document.querySelectorAll('*')) {
+          if (!(el instanceof HTMLElement) || el.getClientRects().length === 0) continue;
+          const style = getComputedStyle(el);
+          if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
+          const bar =
+            el.offsetWidth -
+            el.clientWidth -
+            parseFloat(style.borderLeftWidth) -
+            parseFloat(style.borderRightWidth);
+          if (bar <= 0) continue;
+          const b = el.getBoundingClientRect();
+          const right = b.right - parseFloat(style.borderRightWidth);
+          if (meet({ left: right - bar, top: b.top, right, bottom: b.bottom }, r))
+            faults.add(`${named(el)}'s ${bar.toFixed(1)} px scroll bar lies under ${name}`);
+        }
+      }
+      return { faults: [...faults], measured: splitters.length };
+    },
+    { controls: CONTROLS, pro },
+  );
 
 test('the Music steps aside switch and the two sound sliders are targets of at least 24 × 24 px in the room they had, over no other target, in Pro and Simple Mode, Depth and Black, at 1024 × 645 and 1410 × 900', async () => {
   test.setTimeout(240_000);
@@ -333,7 +383,7 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
   await operatorReady(win);
   // Audio's actual switch and both persistent sound sliders are measured in each mode/look/size.
   await openSection(win, 'audio');
-  await eachWay(app, win, async (where) => {
+  await eachWay(app, win, async (where, mode) => {
     for (const id of GROWN) {
       await win.getByTestId(id).scrollIntoViewIfNeeded();
       await laidOut(win);
@@ -346,10 +396,18 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
       ).toEqual({ width: true, height: true });
       expect(got.over, `${where}: ${id} over another target`).toEqual([]);
       expect(got.presses, `${where}: a press anywhere on ${id} is its`).toEqual([]);
+      // The sliders: Pro Mode's in the Sound desk, its 24 × 24 px icon Mute switches giving each row 24 px
+      // (sound-desk.css; 6f5cf2461), Simple Mode's in alpha.28's 28 px row (SoundLevels.tsx MuteSwitch h-7).
+      if (id !== 'music-steps-aside-switch') {
+        const place = mode === 'pro' ? "Pro Mode's Sound desk" : 'its LIVE column';
+        expect(got.desk, `${where}: ${id} in ${place}`).toBe(mode === 'pro');
+      }
       expect(got.room, `${where}: ${id} takes the room it had`).toBe(
         id === 'music-steps-aside-switch'
           ? "the words under it start 24.0 px below the block's padding"
-          : 'its row 28.0 px tall, its Mute switch 28.0 px',
+          : mode === 'pro'
+            ? 'its row 24.0 px tall, its Mute switch 24.0 px'
+            : 'its row 28.0 px tall, its Mute switch 28.0 px',
       );
     }
   });
@@ -365,10 +423,10 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     await eachWay(
       app,
       win,
-      async (where) => {
+      async (where, mode) => {
         for (const end of [false, true]) {
           await scrollAll(win, end);
-          const got = await readSplitters(win);
+          const got = await readSplitters(win, mode === 'pro');
           expect(got.measured, `${where}, every list at its ${end ? 'end' : 'top'}: both splitters`).toBe(2);
           expect(got.faults, `${where}, every list at its ${end ? 'end' : 'top'}`).toEqual([]);
         }

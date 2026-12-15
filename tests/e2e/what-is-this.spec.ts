@@ -389,9 +389,11 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         .evaluateAll((asks) =>
           asks.filter((a) => a.getClientRects().length > 0).map((a) => a.getAttribute('data-testid') ?? ''),
         );
+      // The Wallpapers' ? (alpha.28: in its panel under the playlists, in sight with the rest) is in the Wallpaper row's
+      // picker in alpha.29, at the end of its hint line (781956238; ui29 CHANGES-29.md Layout §5; BUILD-SPEC.md §1b): it
+      // is in the set with the picker open, and its card visited there below (help-targets.spec.ts the same, 6ba1f3080).
       const expected = [
         'playlists',
-        'wallpapers',
         'playlist',
         'controls',
         'nextback',
@@ -449,9 +451,6 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         [...expected, 'what-is-this-sabhaflow'].sort(),
       );
       await visitCard('what-is-this-sabhaflow');
-      expect([...visited].sort(), `${at}: every original global + selected-root Help card visited`).toEqual(
-        [...expected, 'what-is-this-sabhaflow'].sort(),
-      );
       await space.getByTestId('sabha-flow-close').click();
       await settledRead(win, size, () => layout(win), `${at}: the closed-flow base restored`);
       const closedIds = await win.locator('[data-what-is-this]').evaluateAll((asks) =>
@@ -461,6 +460,26 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           .sort(),
       );
       expect(closedIds, `${at}: exact closed identities restored`).toEqual(expected);
+      // The Wallpaper row's picker open: its ? with the rest, its card visited as every other, the picker shut again.
+      const picker = win.getByTestId('wallpaper-picker');
+      await win.getByTestId('wallpaper-choose').click();
+      await expect(picker).toBeVisible();
+      await settledRead(win, size, () => layout(win), `${at}: the open picker's card base at rest`);
+      const pickerIds = await win.locator('[data-what-is-this]').evaluateAll((asks) =>
+        asks
+          .filter((ask) => ask.getClientRects().length > 0)
+          .map((ask) => ask.getAttribute('data-testid') ?? '')
+          .sort(),
+      );
+      expect(pickerIds, `${at}: exact open-picker + ${tool.name} Help identity set`).toEqual(
+        [...expected, 'what-is-this-wallpapers'].sort(),
+      );
+      await visitCard('what-is-this-wallpapers');
+      await picker.getByTestId('wallpaper-picker-close').click();
+      await expect(picker).toHaveCount(0);
+      expect([...visited].sort(), `${at}: every original global + selected-root Help card visited`).toEqual(
+        [...expected, 'what-is-this-sabhaflow', 'what-is-this-wallpapers'].sort(),
+      );
     }
     // An inline tool loses its owned Help portal as its root goes; the operator's dialog still returns focus through
     // its normal modal boundary.

@@ -31,6 +31,7 @@ import {
   maxcRibbonPoint29,
   maxcTriangles29,
   maxcTwinPrint29,
+  maxcWithoutFromInk29,
 } from './maxc-gpu-test-kit';
 
 const T = GOLD_THREAD_TRACKS_29;
@@ -333,8 +334,10 @@ describe('gold-thread (Extruded frame, Max) on the GPU: the full design', () => 
   });
 
   it('leaves the Pro flat twin and the words exactly as they were', () => {
-    // The digest of every scene and frame on three bands in Bold, Calm, Reduced and a takeover, from 5356992e5.
-    expect(maxcTwinPrint29(goldThread29)).toBe('17573fb8504f8881:1675537');
+    // The digest of every scene and frame on three bands in Bold, Calm, Reduced and a takeover: with sc-ltv2's D4
+    // takeover fromInk (a lead-approved change), and without it exactly the digest from 5356992e5.
+    expect(maxcTwinPrint29(goldThread29)).toBe('2f2bee8aee6e5e5d:1705057');
+    expect(maxcTwinPrint29(maxcWithoutFromInk29(goldThread29))).toBe('17573fb8504f8881:1675537');
     expect(goldThread29.frame('in', 560, bold).native).toEqual({
       name: { op: 1 },
       role: { op: 1 },

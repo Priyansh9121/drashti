@@ -196,6 +196,14 @@ for (const size of [CI_WINDOW, OWNERS_WINDOW])
         { name: 'Wallpapers', strip: wallpapers, ask: 'what-is-this-wallpapers', askIn: picker },
         { name: 'slides', strip: slides, ask: 'what-is-this-slides' },
       ]);
+      // Nothing cut with the picker open: its heading, Import… and Close checked in the picker (fit.ts's region for it,
+      // the lead's ruling of 16 Dec 2026), as alpha.28 checked them in the left column below.
+      expect
+        .soft(
+          await fitFaults(win, NAMES),
+          `${where}, ${WELCOME} chosen, the Wallpaper picker open: nothing cut`,
+        )
+        .toEqual([]);
       await shutPicker();
       // In the owner's window and CI's, as they open, its name, the ?, Edit slides and its menu on one row with Help
       // on (at 1024 × 645 the menu had gone to a second row and every slide row down 36 px).

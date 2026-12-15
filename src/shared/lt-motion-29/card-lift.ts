@@ -285,9 +285,11 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
       { panel: { y: rise }, accent: { y: rise } },
     ),
     nodes: paint(ctx, {
+      // The line starts as the outgoing band's: its colour goes from the outgoing look's accent as it lengthens.
       elevation: {
         id: 'elevation',
         opacity: settle < 1 ? 1 : 0,
+        fromInk: 1 - grow,
         x: 0,
         y: box.height - edge,
         width: length,

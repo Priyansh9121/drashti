@@ -5,6 +5,7 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { type Plugin, transformWithEsbuild } from 'vite';
+import { groupHasAsSubject } from './src/main/css-group-has';
 import { ocrBuildFiles } from './src/main/ocr/ocr-files';
 import { checkCatalogueTexts } from './src/main/appearance/catalogue-texts';
 import { DRAFT_ARRANGEMENTS } from './src/shared/appearance/combination-manifest';
@@ -163,6 +164,23 @@ function phoneRecover(): Plugin {
   };
 }
 
+/**
+ * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the
+ * page's :has() invalidation is never "the whole subtree" (src/main/css-group-has.ts; sc-panim, alpha.29).
+ */
+function groupHasSubject(): Plugin {
+  return {
+    name: 'drashti-group-has-subject',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle))
+        if (file.type === 'asset' && file.fileName.endsWith('.css') && typeof file.source === 'string')
+          file.source = groupHasAsSubject(file.source).css;
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     plugins: [ocrData(), checkedCatalogues()],
@@ -227,7 +245,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
-    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover()],
+    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover(), groupHasSubject()],
     // Functions and classes keep their names when minified, so an error's stack still names where it happened.
     esbuild: { keepNames: true },
     build: {

@@ -6,18 +6,44 @@ export const plural = (n: number, one: string, many = `${one}s`): string =>
 const LETTERS =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
+/** A virama (Devanagari, Gujarati), with or without a ZWJ after it, at the end of a cluster... */
+const VIRAMA_END = /[\u094d\u0acd]\u200d?$/u;
+/** ...and a consonant (Devanagari, Gujarati) at the start of the next one. */
+const CONSONANT_START = /^[\u0915-\u0939\u0958-\u095f\u0978-\u097f\u0a95-\u0ab9\u0af9]/u;
+
+/**
+ * Grapheme segments with every conjunct whole. An engine before Unicode 15.1 (GB9c; ICU 74 and older: an older
+ * Safari or Android WebView on a phone or tablet showing the stage display) splits a conjunct after its virama
+ * (શ્|રી, ક્|ષે); this joins a cluster that ends in a virama (or virama + ZWJ) to the consonant cluster after it.
+ * A ZWNJ after a virama asks for the explicit virama, so that pair stays apart; a virama before a space stays on its
+ * own cluster. On an engine that keeps conjuncts (Electron 152) it changes nothing.
+ */
+export function joinConjuncts<S extends { readonly index: number; readonly segment: string }>(
+  segments: Iterable<S>,
+): S[] {
+  const out: S[] = [];
+  for (const s of segments) {
+    const last = out[out.length - 1];
+    if (last && VIRAMA_END.test(last.segment) && CONSONANT_START.test(s.segment))
+      out[out.length - 1] = { ...last, segment: last.segment + s.segment };
+    else out.push(s);
+  }
+  return out;
+}
+
 /**
  * Words cut to at most `max` UTF-16 units, what a string's length and every limit in Drashti count, never
  * inside a letter (Sessions 31–36, I18N-5): a Gujarati or Hindi conjunct (ક્ષ, क्ष), a vowel sign, an accent
- * or an emoji is kept whole or left out whole. Words that fit come back as they are; `ending` (an ellipsis)
- * is added, inside the limit, only when something was cut.
+ * or an emoji is kept whole or left out whole, on a phone's browser before Unicode 15.1 too (joinConjuncts).
+ * Words that fit come back as they are; `ending` (an ellipsis) is added, inside the limit, only when something
+ * was cut.
  */
 export function cutText(text: string, max: number, ending = ''): string {
   if (text.length <= max) return text;
   const room = Math.max(0, max - ending.length);
   if (!LETTERS) return `${cutByMarks(text, room)}${ending}`;
   let out = '';
-  for (const { segment } of LETTERS.segment(text)) {
+  for (const { segment } of joinConjuncts(LETTERS.segment(text))) {
     if (out.length + segment.length > room) break;
     out += segment;
   }

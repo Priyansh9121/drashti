@@ -11,6 +11,7 @@ import { setPictureClock } from '../render/playback';
 import { watchGpuRestarts } from '../render/media-attempts';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/WarmUp';
@@ -149,6 +150,11 @@ function Program() {
   useEffect(() => {
     if (!ready) return;
     return preloadStudioFontsOnceDrawn();
+  }, [ready]);
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): never with this page's start.
+  useEffect(() => {
+    if (!ready) return;
+    return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
   // Tests only: the clock held at one moment, as the outputs' are, so the stream's picture can be compared
   // with the hall's part-way through a transition (Session 27).
