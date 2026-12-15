@@ -75,10 +75,15 @@ test('a playlist’s items: a box that scrolls the list, Shift and Cmd clicks, C
   await expect(items).toHaveCount(30);
 
   // A box from the list's left edge (an empty place), down past its bottom edge and held: the list scrolls
-  // by itself and the box takes the rows it reaches.
+  // by itself and the box takes the rows it reaches. Its left edge past the playlists' divider's target, which reaches
+  // 16 px past its line over the list's left room (option 2, the lead's ruling of 16 Dec: arrangement-grid.css).
   const size = await list.boundingBox();
   const height = size?.height ?? 0;
-  await dragBox(win, list, { x: 5, y: 6 }, { x: 40, y: height - 4 }, 1500);
+  const divider = await win
+    .getByRole('separator', { name: 'Resize the playlists', exact: true })
+    .boundingBox();
+  const left = Math.max(0, (divider ? divider.x + divider.width : 0) - (size?.x ?? 0)) + 5;
+  await dragBox(win, list, { x: left, y: 6 }, { x: Math.max(40, left + 23), y: height - 4 }, 1500);
   const chose = await marked(items);
   expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   const shown = await list.evaluate((el) => Math.floor(el.clientHeight / 40));
