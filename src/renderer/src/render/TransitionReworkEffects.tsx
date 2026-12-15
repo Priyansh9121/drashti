@@ -4,6 +4,14 @@ import type { TransitionReworkKind } from '../../../shared/transition-reworks-29
 import type { Size } from '../../../shared/scaling';
 import { bindTransitionRework } from './transition-rework-binding';
 
+/**
+ * How long a finished layer keeps its GPU context after it has left the page. Let go at once, the context was lost while
+ * the screen's compositor still held the layer's last frame, and the next frame on screen was white over the whole
+ * slide but the words' places (sc-orn12's flash sweep: Bold Depth shutters and Nested frame passage, on the hall and the
+ * stream). By then several frames without the layer are on screen.
+ */
+const REWORK_RELEASE_AFTER_MS = 250;
+
 /** Native words/pictures remain siblings. This component owns only abstract decoration and no animation loop. */
 export function TransitionReworkEffects({
   kind,
@@ -66,7 +74,10 @@ export function TransitionReworkEffects({
       words: () =>
         [outgoing.current, incoming.current].filter((root): root is HTMLDivElement => root !== null),
     });
-    return () => binding?.dispose();
+    return () => {
+      // eslint-disable-next-line no-restricted-syntax -- decides no frame: the layer has already left; only when its GPU context is let go
+      if (binding) setTimeout(() => binding.dispose(), REWORK_RELEASE_AFTER_MS);
+    };
   }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, reducedPreview, onFailure]);
   if (scope === 'operator' || (scope === 'preview' && reducedPreview)) return null;
   return (
