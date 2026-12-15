@@ -174,6 +174,9 @@ export interface Measure {
   ninths: number[];
   low: number;
   high: number;
+  /** The frame's light at the recording's first and last frame: the screen before, and as it settled. */
+  start: number;
+  end: number;
   fails: string[];
 }
 
@@ -192,6 +195,8 @@ function measured(rec: { at: number[]; lights: Light[]; from: number; to: number
       ninths: [],
       low: 0,
       high: 0,
+      start: 0,
+      end: 0,
       fails: ['no frame was recorded'],
     };
   const t0 = at[0] ?? 0;
@@ -242,6 +247,8 @@ function measured(rec: { at: number[]; lights: Light[]; from: number; to: number
     ninths,
     low: Math.round(Math.min(...means) * 1000) / 1000,
     high: Math.round(Math.max(...means) * 1000) / 1000,
+    start: Math.round(first.mean * 1000) / 1000,
+    end: Math.round((lights.at(-1) ?? first).mean * 1000) / 1000,
     fails,
   };
 }
@@ -400,7 +407,15 @@ const LINES_B = ['Placeholder other', 'ભૂમિકા · Placeholder next', 
  * Every kind given at the slide editor's shortest (0.1 s; alpha.29's policy decides what is drawn), Calm and Bold:
  * dark to bright (with words) and saturated red to grey, on the hall and the stream's Slides layout.
  */
-export async function flashTransitions(kinds: readonly TransitionKind[], results: Results): Promise<void> {
+/**
+ * Each kind from each pair of slides, as the audience sees it at each movement. `repeats` runs each more than once (the
+ * label then ends in its run); a run's frames are recorded from before it starts until after it settles.
+ */
+export async function flashTransitions(
+  kinds: readonly TransitionKind[],
+  results: Results,
+  { movements = ['calm', 'bold'], repeats = 1 }: { movements?: readonly Movement[]; repeats?: number } = {},
+): Promise<void> {
   const { app, win, surfaces } = await screens();
   try {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-'));
@@ -436,28 +451,29 @@ export async function flashTransitions(kinds: readonly TransitionKind[], results
           timeout: 10_000,
         });
     };
-    for (const movement of ['calm', 'bold'] as const) {
+    for (const movement of movements) {
       await moveAll(app, surfaces, movement);
-      for (const kind of kinds)
-        for (const [pair, from, to] of [
-          ['dark to bright', 0, 1],
-          ['red to grey', 2, 3],
-        ] as const) {
-          await setTransition(win, id, { kind: 'cut', durationMs: 0 });
-          await goLive(win, id, from);
-          await still();
-          await letTimePass(win, 250, 'the screens rest on the slide before');
-          await setTransition(win, id, { kind, durationMs: 100 });
-          const label = `${movement} ${kind}, ${pair}`;
-          results[label] = await recordBoth(surfaces, label, async (mark) => {
-            await letTimePass(win, 150, 'recorded still before the transition');
-            mark('go');
-            await goLive(win, id, to);
-            await letTimePass(win, 200, 'the transition begins');
+      for (let run = 1; run <= repeats; run++)
+        for (const kind of kinds)
+          for (const [pair, from, to] of [
+            ['dark to bright', 0, 1],
+            ['red to grey', 2, 3],
+          ] as const) {
+            await setTransition(win, id, { kind: 'cut', durationMs: 0 });
+            await goLive(win, id, from);
             await still();
-            await letTimePass(win, 400, 'recorded past its end');
-          });
-        }
+            await letTimePass(win, 250, 'the screens rest on the slide before');
+            await setTransition(win, id, { kind, durationMs: 100 });
+            const label = `${movement} ${kind}, ${pair}${repeats > 1 ? `, run ${String(run)}` : ''}`;
+            results[label] = await recordBoth(surfaces, label, async (mark) => {
+              await letTimePass(win, 150, 'recorded still before the transition');
+              mark('go');
+              await goLive(win, id, to);
+              await letTimePass(win, 200, 'the transition begins');
+              await still();
+              await letTimePass(win, 400, 'recorded past its end');
+            });
+          }
     }
   } finally {
     for (const s of surfaces) await s.rec.close();
