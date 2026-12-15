@@ -188,8 +188,8 @@ export interface TemplateMotion29 {
  */
 export interface VolumeKeyframe29 {
   readonly p: number;
-  /** Units toward the viewer, added to the anchor's z. */
-  readonly z: number;
+  /** Units toward the viewer, added to the anchor's z. Unkeyed: 0 (at the anchor). */
+  readonly z?: number;
   /** Degrees about the anchor (the kernel clamps a turn to +/-180). */
   readonly rotateY?: number;
   readonly rotateX?: number;
@@ -198,7 +198,8 @@ export interface VolumeKeyframe29 {
   readonly scaleX?: number;
   readonly scaleY?: number;
   readonly scaleZ?: number;
-  readonly opacity: number;
+  /** 0..1. Unkeyed: 1. */
+  readonly opacity?: number;
 
   /** Swept profile: the drawn part of the path, [0, sweep] of its arc length from path[0], capped at its head. 0..1. */
   readonly sweep?: number;

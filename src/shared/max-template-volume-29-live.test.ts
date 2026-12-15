@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TEMPLATE_DESIGNS_29 } from './lower-third-template-data-29';
 import type { TemplateVolume29, VolumeKeyframe29 } from './lower-third-template-types-29';
+import { ltEase29 } from './lt-motion-29/contract';
 import { ltGpuChannel29, ltGpuProblems29 } from './lt-motion-29/gpu';
 import { ornamentUnit } from './max-ornament';
 import {
@@ -129,6 +130,34 @@ describe('a live swept volume through maxk’s adapter', () => {
 });
 
 describe('per-channel keys (the Max GPU contract) and the templates', () => {
+  it('reads a key without z or opacity at rest (0 and 1), and lets another channel’s key sit inside a ramp', () => {
+    const bare: TemplateVolume29 = {
+      ...underline,
+      assembly: [
+        { p: 0, rotateZ: 10 },
+        { p: 1, rotateZ: 20 },
+      ],
+      // ribbon-wave's shape: a foldStack key inside the opacity ramp, which gives neither z nor opacity.
+      exit: [
+        { p: 0.4, opacity: 1 },
+        { p: 0.5, foldStack: 0 },
+        { p: 1, foldStack: 1, opacity: 0 },
+      ],
+    };
+    expect(ltGpuProblems29([bare])).toEqual([]);
+    const landing = volumePose29(bare, { phase: 'in', p: 0.5 });
+    expect(landing.z).toBe(0);
+    expect(landing.opacity).toBe(1);
+    expect(landing.rotateZ).toBeCloseTo(10 + 10 * ltEase29(0.5), 12);
+    // The dissolve keeps its authored ease from 0.4 to 1: the foldStack key at 0.5 does not cut it.
+    expect(volumePose29(bare, { phase: 'out', p: 0.7 }).opacity).toBeCloseTo(1 - ltEase29(0.5), 12);
+    const spec = maxVolumeSpec29('u', [bare], options);
+    if (!spec) throw new Error('Expected a spec');
+    const node = maxVolumeFrame29(spec, [bare], { phase: 'in', p: 0.5 }).nodes[0];
+    expect(node?.z).toBe(0);
+    expect(node?.opacity).toBe(1);
+  });
+
   it('reads each channel on its own keys: a channel holds past its last key instead of falling to rest', () => {
     const turned: TemplateVolume29 = {
       ...underline,
