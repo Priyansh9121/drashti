@@ -151,11 +151,20 @@ function expected(kind: TransitionKind, p: number): { left: number[]; right: num
 
 test('each transition is the same on two screens at the same moment, and gives the colours it should', async () => {
   test.setTimeout(300_000);
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_EXTRA_DISPLAYS: '2',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-  });
+  // Every screen draws in sRGB, the colour space the expected colours are worked out in, whatever the computer's own
+  // screen is (a Display P3 Mac read the right dissolve back converted to P3); as the master's pixel comparisons do
+  // (9afa575f2 "Keep master pixel comparisons in one colour space"; editor-design-motion.spec.ts).
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_EXTRA_DISPLAYS: '2',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+    },
+    undefined,
+    {},
+    ['--force-color-profile=srgb'],
+  );
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   const win = await operatorPage(app);
   await operatorReady(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-transition-pixels-'));
