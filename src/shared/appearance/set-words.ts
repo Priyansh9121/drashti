@@ -304,6 +304,138 @@ export const liveRing = (
     return `${mark.toLowerCase()}${alpha.toString(16).padStart(2, '0')}`;
   });
 
+/**
+ * The two lines between the columns (operator/arrangement-columns.ts: `list`, the playlists' edge, and `live`, LIVE's):
+ * in each arrangement, the zone each is drawn in and the zones it stands between, along its length.
+ * arrangement-divider-sides.test.ts holds this to the grid.
+ */
+export interface DividerSide {
+  readonly zone: SetZone;
+  readonly between: readonly SetZone[];
+}
+export const DIVIDER_COLUMNS = ['list', 'live'] as const;
+type Dividers = Readonly<Record<(typeof DIVIDER_COLUMNS)[number], DividerSide>>;
+const PLAIN: Dividers = {
+  list: { zone: 'left', between: ['left', 'middle'] },
+  live: { zone: 'middle', between: ['middle', 'right'] },
+};
+const WIDE_LIVE: Dividers = {
+  list: { zone: 'left', between: ['left', 'right', 'middle'] },
+  live: { zone: 'right', between: ['right', 'side', 'middle'] },
+};
+const SIDE_AFTER: Dividers = {
+  list: { zone: 'left', between: ['left', 'middle', 'right'] },
+  live: { zone: 'middle', between: ['middle', 'side', 'right'] },
+};
+export const DIVIDER_SIDES: Readonly<Record<string, Dividers>> = {
+  console: PLAIN,
+  night: PLAIN,
+  daylight: PLAIN,
+  'slides-first': PLAIN,
+  'cue-list': PLAIN,
+  'reading-desk': PLAIN,
+  'lyrics-desk': PLAIN,
+  'room-to-read': PLAIN,
+  mirror: {
+    list: { zone: 'middle', between: ['middle', 'left'] },
+    live: { zone: 'right', between: ['right', 'middle'] },
+  },
+  studio: WIDE_LIVE,
+  'big-live': WIDE_LIVE,
+  'companion-desk': SIDE_AFTER,
+  'video-watch': SIDE_AFTER,
+  'media-workbench': {
+    list: { zone: 'left', between: ['left', 'middle'] },
+    live: { zone: 'side', between: ['side', 'right'] },
+  },
+  'laptop-deck': {
+    list: { zone: 'left', between: ['left', 'middle', 'right'] },
+    live: { zone: 'right', between: ['right', 'side'] },
+  },
+  'stage-cues': {
+    list: { zone: 'left', between: ['left', 'middle'] },
+    live: { zone: 'right', between: ['right', 'left'] },
+  },
+  'cross-desk': {
+    list: { zone: 'middle', between: ['middle', 'left', 'side'] },
+    live: { zone: 'left', between: ['left', 'right', 'desk'] },
+  },
+  'inner-spine': {
+    list: { zone: 'left', between: ['left', 'top'] },
+    live: { zone: 'middle', between: ['middle', 'right'] },
+  },
+  'broadcast-bridge': {
+    list: { zone: 'left', between: ['left', 'right', 'middle', 'desk'] },
+    live: { zone: 'middle', between: ['middle', 'side'] },
+  },
+  'paired-bays': {
+    list: { zone: 'left', between: ['left', 'top'] },
+    live: { zone: 'right', between: ['right', 'side'] },
+  },
+};
+
+const worstOn = (colour: string, grounds: readonly string[]) =>
+  Math.min(...grounds.map((ground) => contrastRatio(colour, ground)));
+
+/**
+ * A line between grounds: the colour taken toward black or white by the least that stands 3:1 off every one of them.
+ * Unlike readableOn, the line must clear a dark ground and a light one at once, so it may end between them. Where no
+ * colour can (a dark ground and a light one under 9:1 apart), the lightness that stands furthest off the nearer.
+ * Worked out on lightness, then found on the way to black or white (a mix's lightness only falls toward black).
+ */
+export function lineBetween(colour: string, grounds: readonly string[], least = MARK_CONTRAST_MIN): string {
+  if (worstOn(colour, grounds) >= least) return colour;
+  const aim = least + 0.05;
+  const lums = grounds.map((ground) => lightness(ground.toLowerCase())).sort((x, y) => x - y);
+  const worstAt = (at: number) =>
+    Math.min(...lums.map((ground) => (Math.max(at, ground) + 0.05) / (Math.min(at, ground) + 0.05)));
+  const own = lightness(colour.toLowerCase());
+  // Where the line clears every ground: an interval's ends are among each ground's two bounds.
+  const clear = [
+    0,
+    1,
+    ...lums.flatMap((ground) => [(ground + 0.05) / aim - 0.05, aim * (ground + 0.05) - 0.05]),
+  ]
+    .filter((at) => at >= 0 && at <= 1 && worstAt(at) >= aim - 1e-9)
+    .sort((x, y) => Math.abs(x - own) - Math.abs(y - own));
+  // Else between two grounds next in lightness, as far off each (their geometric mean), or past all of them.
+  const between = [
+    0,
+    1,
+    ...lums.slice(1).map((ground, at) => Math.sqrt((ground + 0.05) * ((lums[at] ?? 0) + 0.05)) - 0.05),
+  ];
+  const target =
+    clear[0] ??
+    between.reduce((best, at) => (worstAt(at) > worstAt(best) + 1e-9 ? at : best), between[0] ?? 0);
+  const end = target < own ? '#000000' : '#ffffff';
+  const past = (mixed: string) =>
+    end === '#000000' ? lightness(mixed) <= target : lightness(mixed) >= target;
+  let [short, reaching] = [0, 1];
+  for (let half = 0; half < 18; half++) {
+    const share = (short + reaching) / 2;
+    if (past(oklabMix(end, share, colour))) reaching = share;
+    else short = share;
+  }
+  return oklabMix(end, reaching, colour);
+}
+
+/** The line between the columns (`list` or `live`) in a set: lineBetween on the columns it stands between. */
+export const dividerLine = (
+  set: { readonly arrangement?: string; readonly tokens: Readonly<Record<string, string>> },
+  column: (typeof DIVIDER_COLUMNS)[number],
+): string | undefined => {
+  const side = set.arrangement === undefined ? undefined : DIVIDER_SIDES[set.arrangement]?.[column];
+  if (!side?.between.every((zone) => set.tokens[`--zone-${zone}-surface`] !== undefined)) return undefined;
+  return once(set.tokens, `divider ${column}`, () => {
+    const own = role(set.tokens, `--zone-${side.zone}-edge`);
+    const line = lineBetween(
+      own,
+      side.between.map((zone) => role(set.tokens, `--zone-${zone}-surface`)),
+    );
+    return line === own ? undefined : line;
+  });
+};
+
 /** The accent drawn as words or a mark in a zone (.text-accent): the set's accent, readable on the zone's grounds. */
 export const accentWords = (
   tokens: Readonly<Record<string, string>>,
@@ -345,7 +477,7 @@ const wordVarsCache = {
 };
 
 export function setWordVars(
-  set: { readonly tokens: Readonly<Record<string, string>> } | undefined,
+  set: { readonly arrangement?: string; readonly tokens: Readonly<Record<string, string>> } | undefined,
   base: 'dark' | 'light',
 ): Readonly<Record<string, string>> {
   const cached = set ? wordVarsCache[base].get(set.tokens) : undefined;
@@ -356,7 +488,7 @@ export function setWordVars(
     const has = set !== undefined && zones.includes(zone);
     vars[`--danger-words-${zone}`] = has ? dangerWords(set.tokens, base, zone) : 'initial';
     vars[`--set-live-edge-${zone}`] = has ? liveMarks(set.tokens, base, zone) : 'initial';
-    vars[`--set-live-ring-${zone}`] = (has && liveRing(set.tokens, base, zone)) || 'initial';
+    vars[`--set-live-ring-${zone}`] = (has ? liveRing(set.tokens, base, zone) : undefined) ?? 'initial';
     vars[`--set-accent-${zone}`] = has ? accentWords(set.tokens, base, zone) : 'initial';
     vars[`--set-warning-${zone}`] = has ? warningWords(set.tokens, base, zone) : 'initial';
     const press = has ? setPresses(set.tokens, base, zone) : undefined;
@@ -366,6 +498,8 @@ export function setWordVars(
   vars['--set-words-window'] = set ? role(set.tokens, '--zone-left-text') : 'initial';
   vars['--set-heading-window'] = set ? windowHeading(set.tokens, base) : 'initial';
   vars['--set-onair-words'] = set ? onairWords(set.tokens) : 'initial';
+  for (const column of DIVIDER_COLUMNS)
+    vars[`--set-divider-${column}`] = (set ? dividerLine(set, column) : undefined) ?? 'initial';
   const done = Object.freeze(vars);
   // A set's tokens are frozen with it, so this is worked out once (the Appearance window draws a hundred sets).
   if (set) wordVarsCache[base].set(set.tokens, done);

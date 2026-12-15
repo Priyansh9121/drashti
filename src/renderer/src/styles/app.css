@@ -1108,6 +1108,20 @@ body
  * a state's own colour (hover:text-fg) still comes after them.
  */
 /*
+ * The lines between the columns (operator/ArrangementGrid.tsx, `list` and `live`), in a colour set: each stands 3:1 off
+ * the columns either side of it wherever one colour can (--set-divider-<column>, shared/appearance/set-words.ts; White's
+ * LIVE line was 2.14:1 on its black LIVE column); its zone's own edge elsewhere.
+ */
+.arrangement-divider {
+  --divider-own-field: var(--color-field);
+}
+[data-arrangement-divider='list'] > * {
+  --color-field: var(--set-divider-list, var(--divider-own-field));
+}
+[data-arrangement-divider='live'] > * {
+  --color-field: var(--set-divider-live, var(--divider-own-field));
+}
+/*
  * ON AIR's words (stream/OnAirBadges.tsx: white on --color-onair): in a colour set, white where they read on the set's
  * colour for it, else taken toward black (--set-onair-words, shared/appearance/set-words.ts; Black's #d095f6 gave white
  * 2.25:1 in Simple Mode). The set's colour itself is kept, as the appearance service keeps every colour it supplies.
