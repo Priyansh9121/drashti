@@ -339,10 +339,13 @@ export function LtMotionOverlay29({
   return <LtMotionOverlayView29 id={id} nodes={nodes} from={from} logo={logo} cutId={cutId} svgRef={svg} />;
 }
 
-/** Only what a frame writes; a real SVG element has it, and so does a test's stand-in. */
+/**
+ * Only what a frame writes; a real SVG element has it, and so does a test's stand-in. fill and stroke are written
+ * only for a takeover's fromInk on a node with a colour ink, so a stand-in for other nodes may leave them out.
+ */
 export interface LtPaintStyle29 {
-  fill: string;
-  stroke: string;
+  fill?: string;
+  stroke?: string;
   opacity: string;
   transform: string;
   transformOrigin: string;
