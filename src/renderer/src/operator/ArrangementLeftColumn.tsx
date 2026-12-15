@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
 import { PlaylistPanel } from '../playlists/PlaylistPanel';
 import { PlaylistQueue } from '../playlists/PlaylistQueue';
+import { useDragging } from '../playlists/drag';
 import { usePlaylists } from '../playlists/playlist-store';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -26,6 +27,9 @@ export function ArrangementListColumn({
 }: ArrangementListColumnProps) {
   const byFolder = usePlaylistFolders();
   const libraryOpen = useLibraryTab((state) => state.open);
+  // The library's sheet over the playlists, unless it stands aside for a drag from it (Session 44): then a playlist
+  // in the list takes the drop, as in alpha.28's left column.
+  const libraryAside = useDragging((state) => state.aside);
   const flowOpen = useFlowPanel((state) => state.open);
   const openId = usePlaylists((state) => state.openId);
   const root = useRef<HTMLDivElement>(null);
@@ -56,7 +60,7 @@ export function ArrangementListColumn({
             <SabhaFlowPanel />
           </>
         }
-        covered={libraryOpen || flowOpen}
+        covered={(libraryOpen && !libraryAside) || flowOpen}
         foot={foot}
       />
     </div>
