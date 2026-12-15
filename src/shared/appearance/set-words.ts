@@ -277,6 +277,33 @@ export const liveMarks = (
     ),
   );
 
+/**
+ * Depth's ring round the live picture (--state-live-ring, look-depth.css): LIVE's edge at 45% in dark sets, a red at
+ * 0x4b in light ones. Where that falls under 3:1 on a zone's surface, the zone's LIVE mark at the least alpha that
+ * reaches it ("#rrggbbaa"); undefined where the ring already reads.
+ */
+const RING = { dark: 0.45, light: 0x4b / 255 } as const;
+const LIGHT_RING = '#d42a31';
+export const liveRing = (
+  tokens: Readonly<Record<string, string>>,
+  base: 'dark' | 'light',
+  zone: SetZone,
+): string | undefined =>
+  once(tokens, `ring ${base} ${zone}`, () => {
+    const surface = role(tokens, `--zone-${zone}-surface`);
+    const own = base === 'dark' ? role(tokens, '--zone-right-live-edge') : LIGHT_RING;
+    if (contrastRatio(over(own, RING[base], surface), surface) >= MARK_CONTRAST_MIN) return undefined;
+    const mark = liveMarks(tokens, base, zone);
+    let [short, reading] = [RING[base], 1];
+    for (let step = 0; step < 14; step++) {
+      const share = (short + reading) / 2;
+      if (contrastRatio(over(mark, share, surface), surface) >= MARK_CONTRAST_MIN + 0.05) reading = share;
+      else short = share;
+    }
+    const alpha = Math.min(255, Math.ceil(reading * 255));
+    return `${mark.toLowerCase()}${alpha.toString(16).padStart(2, '0')}`;
+  });
+
 /** The accent drawn as words or a mark in a zone (.text-accent): the set's accent, readable on the zone's grounds. */
 export const accentWords = (
   tokens: Readonly<Record<string, string>>,
@@ -329,6 +356,7 @@ export function setWordVars(
     const has = set !== undefined && zones.includes(zone);
     vars[`--danger-words-${zone}`] = has ? dangerWords(set.tokens, base, zone) : 'initial';
     vars[`--set-live-edge-${zone}`] = has ? liveMarks(set.tokens, base, zone) : 'initial';
+    vars[`--set-live-ring-${zone}`] = (has && liveRing(set.tokens, base, zone)) || 'initial';
     vars[`--set-accent-${zone}`] = has ? accentWords(set.tokens, base, zone) : 'initial';
     vars[`--set-warning-${zone}`] = has ? warningWords(set.tokens, base, zone) : 'initial';
     const press = has ? setPresses(set.tokens, base, zone) : undefined;

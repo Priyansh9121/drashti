@@ -13,7 +13,8 @@ import { contrastRatio, over } from '../shared/contrast';
  * - a press: a zone's words reach 4.5:1 on every press, and a press the set changes still reads as pressed;
  * - the accent and a warning drawn as words or marks (.text-accent, .text-warning) reach 4.5:1 in every zone;
  * - LIVE's marks (--color-live-edge) reach 3:1 on every ground of every zone, and on the header's lit Picture in Picture
- *   opener; the Pro bar's lit Black-out edge on the bar;
+ *   opener; Depth's ring round the live picture (--state-live-ring) on each zone's surface; the Pro bar's lit Black-out
+ *   edge on the bar;
  * - LIVE's fill carries white words at 4.5:1 (a LIVE badge, Simple Mode's lit covers), ON AIR's words read on its fill;
  * - outside the columns (a dialog, a menu, Simple Mode): headings, words and secondary words at 4.5:1.
  * Every colour is the set's own wherever it already reads.
@@ -90,6 +91,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       const block = css.slice(at, css.indexOf('}', at));
       for (const line of [
         `--color-live-edge: var(--set-live-edge-${zone}, var(--window-live-edge));`,
+        `--state-live-ring: var(--set-live-ring-${zone}, var(--window-live-ring));`,
         `--set-accent-now: var(--set-accent-${zone});`,
         `--set-warning-now: var(--set-warning-${zone});`,
         `--set-press-depth-now: var(--set-press-depth-${zone});`,
@@ -97,9 +99,11 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       ])
         expect(block, zone).toContain(line);
     }
-    expect(css).toContain('--window-live-edge: var(--color-live-edge);');
     expect(css).toContain(
-      'body { --color-heading: var(--set-heading-window, var(--window-heading)); --set-accent-now: var(--set-accent-left); --set-warning-now: var(--set-warning-left); --set-press-depth-now: var(--set-press-depth-left); --set-press-rekha-now: var(--set-press-rekha-left); }',
+      '--window-live-edge: var(--color-live-edge); --window-live-ring: var(--state-live-ring); }',
+    );
+    expect(css).toContain(
+      'body { --color-heading: var(--set-heading-window, var(--window-heading)); --color-live-edge: var(--set-live-edge-left, var(--window-live-edge)); --set-accent-now: var(--set-accent-left); --set-warning-now: var(--set-warning-left); --set-press-depth-now: var(--set-press-depth-left); --set-press-rekha-now: var(--set-press-rekha-left); }',
     );
     expect(css).toContain('body [data-strip] { --color-heading: var(--window-heading); }');
     expect(css).toContain(
@@ -130,7 +134,14 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
   it('give nothing of their own in an appearance that is not a set', () => {
     const vars = appearanceVars(BLACK);
     for (const zone of SET_ZONES)
-      for (const name of ['set-live-edge', 'set-accent', 'set-warning', 'set-press-depth', 'set-press-rekha'])
+      for (const name of [
+        'set-live-edge',
+        'set-live-ring',
+        'set-accent',
+        'set-warning',
+        'set-press-depth',
+        'set-press-rekha',
+      ])
         expect(vars[`--${name}-${zone}`], `--${name}-${zone}`).toBe('initial');
     expect(vars['--set-words-window']).toBe('initial');
     expect(vars['--set-heading-window']).toBe('initial');
@@ -151,6 +162,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       measured += 1;
       const a = combinationAppearance(entry);
       const vars = appearanceVars(a);
+      const dark = entry.base === 'dark';
       for (const zone of zonesOf(entry)) {
         const surface = token(entry, `--zone-${zone}-surface`);
         const words = token(entry, `--zone-${zone}-text`);
@@ -167,8 +179,17 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
         const lit = over(a.colours.live, PIP_LIT_TINT, surface);
         at(`${zone} words on a lit control`, contrastRatio(words, lit), 4.5, entry);
         at(`${zone} LIVE’s mark on a lit control`, contrastRatio(mark, lit), 3, entry);
+        // Depth's ring round the live picture, on the zone's surface: its own (look-depth.css) unless the set gives one.
+        const ring =
+          vars[`--set-live-ring-${zone}`] === 'initial' ? undefined : vars[`--set-live-ring-${zone}`];
+        if (ring !== undefined) expect(ring, `${zone}: a ring is "#rrggbbaa"`).toMatch(/^#[0-9a-f]{8}$/u);
+        const drawn = ring
+          ? over(ring.slice(0, 7), parseInt(ring.slice(7, 9), 16) / 255, surface)
+          : dark
+            ? over(token(entry, '--zone-right-live-edge'), 0.45, surface)
+            : over('#d42a31', 0x4b / 255, surface);
+        at(`${zone} LIVE’s ring`, contrastRatio(drawn, surface), 3, entry);
         // A press the set changes still reads as pressed: further from the surface than its hover, the same way.
-        const dark = entry.base === 'dark';
         const depth = given(vars, `--set-press-depth-${zone}`);
         if (depth) {
           pressed.push(`${entry.arrangement}/${entry.id} ${zone}: Depth’s press`);
@@ -185,7 +206,9 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
           );
         }
       }
-      // Outside the columns: the window draws the left zone's colours.
+      // Outside the columns: the window draws the left zone's colours (its LIVE mark the left's, above). The window's
+      // own LIVE edge stays the set's: LIVE's frame (appearance-professional:510).
+      expect(a.colours['live-edge'].toLowerCase()).toBe(token(entry, '--zone-right-live-edge'));
       const windowGrounds = grounds(entry, vars, 'left');
       expect(vars['--set-words-window']?.toLowerCase()).toBe(a.colours.fg.toLowerCase());
       for (const [fill, ground] of windowGrounds) {
@@ -196,7 +219,6 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
           entry,
         );
         at(`the window’s words on ${fill}`, contrastRatio(a.colours.fg, ground), 4.5, entry);
-        at(`the window’s LIVE mark on ${fill}`, contrastRatio(a.colours['live-edge'], ground), 3, entry);
       }
       const windowSurface = token(entry, '--zone-left-surface');
       at('the window’s secondary words at rest', contrastRatio(a.colours.muted, windowSurface), 4.5, entry);

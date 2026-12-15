@@ -817,14 +817,16 @@ body.web {
   --window-line-strong: var(--color-line-strong);
   --window-field: var(--color-field);
   --window-live-edge: var(--color-live-edge);
+  --window-live-ring: var(--state-live-ring);
 }
 /*
  * Outside the columns (a dialog, a menu, Simple Mode), in a colour set, the window draws in the left zone's colours: its
  * headings readable on them (the left band's words fell under 4.5:1 on the left's surface in 8 of the 2,000 sets), and
- * the left zone's accent, warning and presses (shared/appearance/set-words.ts).
+ * the left zone's LIVE mark, accent, warning and presses (shared/appearance/set-words.ts).
  */
 body {
   --color-heading: var(--set-heading-window, var(--window-heading));
+  --color-live-edge: var(--set-live-edge-left, var(--window-live-edge));
   --set-accent-now: var(--set-accent-left);
   --set-warning-now: var(--set-warning-left);
   --set-press-depth-now: var(--set-press-depth-left);
@@ -838,6 +840,7 @@ body [data-strip] {
   --color-heading: var(--zone-left-text, var(--window-heading));
   --color-danger: var(--danger-words-left, var(--window-danger));
   --color-live-edge: var(--set-live-edge-left, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-left, var(--window-live-ring));
   --set-accent-now: var(--set-accent-left);
   --set-warning-now: var(--set-warning-left);
   --set-press-depth-now: var(--set-press-depth-left);
@@ -848,6 +851,7 @@ body [data-strip] {
   --color-heading: var(--zone-middle-text, var(--window-heading));
   --color-danger: var(--danger-words-middle, var(--window-danger));
   --color-live-edge: var(--set-live-edge-middle, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-middle, var(--window-live-ring));
   --set-accent-now: var(--set-accent-middle);
   --set-warning-now: var(--set-warning-middle);
   --set-press-depth-now: var(--set-press-depth-middle);
@@ -860,6 +864,7 @@ body [data-strip] {
   --zone-strip-now: linear-gradient(90deg, var(--zone-right-band), var(--zone-right-band));
   --color-danger: var(--danger-words-right, var(--window-danger));
   --color-live-edge: var(--set-live-edge-right, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-right, var(--window-live-ring));
   --set-accent-now: var(--set-accent-right);
   --set-warning-now: var(--set-warning-right);
   --set-press-depth-now: var(--set-press-depth-right);
@@ -872,6 +877,7 @@ body [data-strip] {
   --zone-strip-now: linear-gradient(90deg, var(--zone-bar-band), var(--zone-bar-band));
   --color-danger: var(--danger-words-bar, var(--window-danger));
   --color-live-edge: var(--set-live-edge-bar, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-bar, var(--window-live-ring));
   --set-accent-now: var(--set-accent-bar);
   --set-warning-now: var(--set-warning-bar);
   --set-press-depth-now: var(--set-press-depth-bar);
@@ -887,6 +893,7 @@ body [data-strip] {
   --zone-edge-now: var(--zone-top-edge);
   --color-danger: var(--danger-words-top, var(--window-danger));
   --color-live-edge: var(--set-live-edge-top, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-top, var(--window-live-ring));
   --set-accent-now: var(--set-accent-top);
   --set-warning-now: var(--set-warning-top);
   --set-press-depth-now: var(--set-press-depth-top);
@@ -902,6 +909,7 @@ body [data-strip] {
   --zone-edge-now: var(--zone-desk-edge);
   --color-danger: var(--danger-words-desk, var(--window-danger));
   --color-live-edge: var(--set-live-edge-desk, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-desk, var(--window-live-ring));
   --set-accent-now: var(--set-accent-desk);
   --set-warning-now: var(--set-warning-desk);
   --set-press-depth-now: var(--set-press-depth-desk);
@@ -917,6 +925,7 @@ body [data-strip] {
   --zone-edge-now: var(--zone-side-edge);
   --color-danger: var(--danger-words-side, var(--window-danger));
   --color-live-edge: var(--set-live-edge-side, var(--window-live-edge));
+  --state-live-ring: var(--set-live-ring-side, var(--window-live-ring));
   --set-accent-now: var(--set-accent-side);
   --set-warning-now: var(--set-warning-side);
   --set-press-depth-now: var(--set-press-depth-side);
