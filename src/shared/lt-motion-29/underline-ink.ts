@@ -8,6 +8,7 @@
  * - loop, inkContourHighlight: one short low-opacity highlight slides along the open ink path by arc length.
  */
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -111,8 +112,8 @@ export function openSegmentFade(v: number): { dashArray: string; dashOffset: num
   const dash = period - gap;
   // Each dash is centred in its period, so the gaps open around the period boundaries.
   return {
-    dashArray: `${num(dash)} ${num(gap)}`,
-    dashOffset: Number(num(dash + gap / 2)),
+    dashArray: `${ltDashNum29(dash)} ${ltDashNum29(gap)}`,
+    dashOffset: Number(ltDashNum29(dash + gap / 2)),
     opacity: 1 - clamp01((v - INK_BROKEN_AT) / (1 - INK_BROKEN_AT)),
   };
 }
@@ -122,7 +123,7 @@ export function inkContourHighlight(v: number): { at: number; dashOffset: number
   const taper = Math.min(1, v * INK_HIGHLIGHT_TAPER, (1 - v) * INK_HIGHLIGHT_TAPER);
   return {
     at,
-    dashOffset: Number(num(INK_HIGHLIGHT_LENGTH / 2 - at)),
+    dashOffset: Number(ltDashNum29(INK_HIGHLIGHT_LENGTH / 2 - at)),
     opacity: LNA_LOOP_OPACITY_MAX * clamp01(taper),
   };
 }

@@ -6,6 +6,7 @@
  * independent ground.
  */
 import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -30,7 +31,6 @@ import {
   lerpRect,
   loopTrackMs,
   nameRect,
-  num,
   outgoing,
   rect,
   rectPath,
@@ -225,7 +225,7 @@ function out(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
         id: 'contour',
         opacity: contract,
         d: rectPath(ground),
-        dashArray: `${num(1 - release)} 1`,
+        dashArray: `${ltDashNum29(1 - release)} 1`,
       },
     }),
   };

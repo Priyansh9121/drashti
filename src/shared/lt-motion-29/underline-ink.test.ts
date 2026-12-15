@@ -61,7 +61,7 @@ describe('underline-ink lifecycle (LtMotion29)', () => {
   it('out: openSegmentFade breaks the open edge into segments, then they fade together', () => {
     const period = 1 / INK_SEGMENTS;
     const start = motion.frame('out', 0, ctx);
-    expect(dashes(node(start, 'ink'))).toEqual([Number(period.toFixed(3)), 0]);
+    expect(dashes(node(start, 'ink'))).toEqual([Number(period.toFixed(6)), 0]);
     expect(node(start, 'ink').opacity).toBe(1);
     expect(start.native?.lottie).toBe(0);
     expect(start.native?.name?.op).toBe(1);

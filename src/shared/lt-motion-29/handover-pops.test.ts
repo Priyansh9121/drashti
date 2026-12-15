@@ -852,7 +852,7 @@ export function measureHandovers29(id: string, movement: Movement): Pop29[] {
  * - hidden: the jump happens under an opaque part drawn over it;
  * - contract: frame() is a pure seek with no memory of the loop, so an out from mid-loop starts from landed;
  * - look: the port's own geometry, left for the owner's look;
- * - rounding: a shared painter rounds a normalised dash to 3 decimals, so a slow light steps a few px at a time;
+ * - rounding: a value rounded to a few decimals steps a slow light (none now: dashes keep 6 decimals, lt-dash-29.ts);
  * - model: this replay sizes a native part (accent, flare) as the band; read in the code, nothing seen changes.
  */
 type PopClass29 = 'json' | 'pinned' | 'handoff' | 'hidden' | 'contract' | 'look' | 'rounding' | 'model';
@@ -935,10 +935,6 @@ const KNOWN_POPS: readonly KnownPop29[] = [
   k('plate-slant', 'p0', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
   k('plate-slant', 'p1', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
   k('plate-slant', 'p2', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
-  k('corner-close', 'p2-hl', 'b', 'rounding', 'lccFixed rounds the normalised dash to 3 decimals'),
-  k('underline-dual', 'p0-dash', 'b', 'rounding', 'rw2bNum rounds the normalised dash to 3 decimals'),
-  k('underline-ink', 'glow', 'b', 'rounding', 'the normalised dash is rounded to 3 decimals'),
-  k('word-cascade-up', 'edge-*', 'b', 'rounding', 'the normalised dash is rounded to 3 decimals'),
   k('beam-gl', 'p*-light', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
   k('gold-thread', 'p*-light', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),
   k('particles-gl', 'p*-*', 'c', 'contract', 'out from mid-loop starts from the landed pose (frame() has no loop memory)'),

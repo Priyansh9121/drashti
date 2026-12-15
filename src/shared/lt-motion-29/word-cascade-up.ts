@@ -12,6 +12,7 @@
  *   edge holds it at a time and hands it on, dark, at the step joint.
  */
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -144,7 +145,7 @@ export function steppedEdgeRelay(
   const taper = Math.min(1, local * RELAY_TAPER, (1 - local) * RELAY_TAPER);
   return {
     edge,
-    dashOffset: Number(num(-local * (1 - RELAY_LIGHT_LENGTH))),
+    dashOffset: Number(ltDashNum29(-local * (1 - RELAY_LIGHT_LENGTH))),
     opacity: LNA_LOOP_OPACITY_MAX * clamp01(taper),
   };
 }
