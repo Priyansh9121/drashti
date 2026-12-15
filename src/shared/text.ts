@@ -34,15 +34,16 @@ export function joinConjuncts<S extends { readonly index: number; readonly segme
 /**
  * Words cut to at most `max` UTF-16 units, what a string's length and every limit in Drashti count, never
  * inside a letter (Sessions 31–36, I18N-5): a Gujarati or Hindi conjunct (ક્ષ, क्ष), a vowel sign, an accent
- * or an emoji is kept whole or left out whole. Words that fit come back as they are; `ending` (an ellipsis)
- * is added, inside the limit, only when something was cut.
+ * or an emoji is kept whole or left out whole, on a phone's browser before Unicode 15.1 too (joinConjuncts).
+ * Words that fit come back as they are; `ending` (an ellipsis) is added, inside the limit, only when something
+ * was cut.
  */
 export function cutText(text: string, max: number, ending = ''): string {
   if (text.length <= max) return text;
   const room = Math.max(0, max - ending.length);
   if (!LETTERS) return `${cutByMarks(text, room)}${ending}`;
   let out = '';
-  for (const { segment } of LETTERS.segment(text)) {
+  for (const { segment } of joinConjuncts(LETTERS.segment(text))) {
     if (out.length + segment.length > room) break;
     out += segment;
   }
