@@ -389,6 +389,9 @@ export function useLtMotionVolume29(input: {
       get drawn() {
         return made.drawn;
       },
+      get hiding() {
+        return made.hiding;
+      },
       leave() {
         made.leave();
       },

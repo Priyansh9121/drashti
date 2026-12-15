@@ -17,7 +17,14 @@ vi.mock('./max-light-allowed', () => ({ maxLightAllowed: () => false }));
 
 class Part {
   readonly attributes = new Map<string, string>();
-  readonly style = { opacity: '', transform: '' };
+  readonly style = {
+    opacity: '',
+    transform: '',
+    transformOrigin: '',
+    strokeDasharray: '',
+    strokeDashoffset: '',
+    clipPath: '',
+  };
   getAttribute(name: string) {
     return this.attributes.get(name) ?? null;
   }
