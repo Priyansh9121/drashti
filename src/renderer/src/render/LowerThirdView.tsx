@@ -75,6 +75,8 @@ import {
   type LtMotionTargets29,
   type LtTakeoverShare29,
 } from './lt-motion-overlay-29';
+import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
+import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -188,6 +190,8 @@ function takeoverLength29(
 interface Live29 {
   motion: LtMotion29;
   ctx: LtMotionContext29;
+  /** A Max item's GPU volumes (lt-motion-volume-29.tsx), painted with its overlay. */
+  volume: { readonly current: LtVolumeLayer29 | null };
 }
 
 /** How a lower third is drawn: what it is doing, its animation, how many units its words have, and its length. */
@@ -493,6 +497,13 @@ function paintBandParts(
     if (faces && offset) overlay.svg.style.transform = offset;
     else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
   }
+  // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
+  own?.volume.current?.paint({
+    owned: ownFrame ? owned : null,
+    overlay,
+    alpha: ownFrame ? (faces?.plate ?? 1) : 0,
+    transform: faces && offset ? offset : '',
+  });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
   for (const word of targets.wordFaces) {
     word.style.opacity = faces ? String(faces.words) : '';
@@ -751,9 +762,22 @@ function LowerThirdPicture({
   const ctx29: LtMotionContext29 | null =
     motion29 && box29 ? { box: box29, movement, reduced: reduced29 } : null;
   const scene29 = motion29 && ctx29 ? motion29.scene(ctx29) : null;
+  // A Max item's GPU volumes on the band (its flat twin is the Pro version), painted by the frame loop below.
+  const volume29 = useLtMotionVolume29({
+    motion: motion29,
+    tier,
+    box: box29,
+    scene: scene29,
+    scope: environment.scope,
+    visible: environment.visible,
+    chip: environment.gpu,
+    movement,
+    reduced: reduced29 || frozenAt !== undefined,
+    accent: shown?.look.accent ?? DEFAULT_ACCENT,
+  });
   const live29 = useRef<Live29 | null>(null);
   useLayoutEffect(() => {
-    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29 } : null;
+    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29, volume: volume29.layer } : null;
     if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
   });
   const px29 = canvas.height / 1080;
@@ -793,6 +817,8 @@ function LowerThirdPicture({
   const glide = useBandGlide({ shown: shown !== null, own, bottom, shownAt, bandSince, bandOff });
   useLiftGlide(rootRef, environment.frozen || reduced || replacing ? null : glide);
   const ornamentActive = !held && phase !== 'gone' && replacement?.role !== 'from';
+  // A Max item draws its volumes and flat twin in place of its reviewed item's own shader and vector ornament.
+  const replaces29 = ltReplacesReviewedOrnament29(motion29, reviewed?.id);
   useLayoutEffect(() => {
     const videos = Array.from(
       bandRef.current?.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]') ?? [],
@@ -824,6 +850,7 @@ function LowerThirdPicture({
       size.width <= 0 ||
       size.height <= 0 ||
       !reviewed?.gl ||
+      replaces29 ||
       !ornamentActive ||
       movement !== 'bold' ||
       !environment.visible ||
@@ -1087,6 +1114,8 @@ function LowerThirdPicture({
           ...(logo ? { display: 'flex', alignItems: 'center', gap: size * 0.45 } : {}),
         }}
       >
+        {/* A Max item's GPU volumes: behind every reading ground (the panel, line grounds, overlay and words). */}
+        {volume29.element}
         {style.fill !== 'lines' &&
           (designed ? (
             <div data-lt-design-panel="" style={{ position: 'absolute', inset: 0 }}>
@@ -1149,7 +1178,7 @@ function LowerThirdPicture({
             />
           </div>
         )}
-        {reviewed?.lottie && movement !== 'calm' && !reduced && !environment.frozen && (
+        {reviewed?.lottie && !replaces29 && movement !== 'calm' && !reduced && !environment.frozen && (
           <NativeVectorOrnament29 kind={reviewed.lottie} />
         )}
         {reviewed?.gl && !reduced && !environment.frozen && (

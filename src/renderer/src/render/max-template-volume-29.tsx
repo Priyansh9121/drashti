@@ -300,6 +300,8 @@ export function createLtMotionVolumeHost29(
     lengths: { inMs: number; outMs: number; takeoverMs: number },
     size: Size,
   ): 'max' | 'pro';
+  /** Frames actually drawn (an unchanged frame is not drawn again). */
+  readonly drawn: number;
   dispose(): void;
 } | null {
   if (
@@ -333,6 +335,9 @@ export function createLtMotionVolumeHost29(
               ),
             };
       return host.paint(maxVolumeFrame29(spec, options.volumes, at), size);
+    },
+    get drawn() {
+      return host.drawn;
     },
     dispose() {
       host.dispose();
