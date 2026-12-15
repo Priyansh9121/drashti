@@ -20,15 +20,16 @@ import { makeTestVideo } from './test-media';
 
 /*
  * sc-pout (alpha.29): what the AUDIENCE output costs, per state, on a slow computer's stand-in (this Mac is Apple
- * Silicon: the output's renderer is held at 4x CPU throttling by CDP, and Chromium draws without a graphics chip,
- * DRASHTI_TEST_GPU_COMPOSITING=disabled_software). Five states: (a) a still slide, (b) a lower third on air with its
- * loop running, (c) a slide transition, (d) a background video playing, (e) nothing up: the chosen wallpaper (two
- * pictures going round) between its fades. For each: CPU of the output's renderer, the
- * GPU process and the main process over the window (Electron's own counters), and from a Chromium trace of the window
- * the output renderer's main thread split by kind (script, style and layout, paint, GC), its frame callbacks, its
- * main-thread frames and the frames its compositor drew. Then, for two seconds, who asks for frames (each
- * requestAnimationFrame's caller). Figures only: it asserts nothing about them. Placeholder words, generated
- * pictures and a generated video only. DRASHTI_POUT_OUT: the folder for the figures; DRASHTI_POUT_LABEL: the build.
+ * Silicon: Chromium draws without a graphics chip, DRASHTI_TEST_GPU_COMPOSITING=disabled_software, and the output's
+ * renderer is held at 4x CPU throttling by CDP for the traced window). Five states: (a) a still slide, (b) a lower
+ * third on air with its loop running, (c) a slide transition, (d) a background video playing, (e) nothing up: the
+ * chosen wallpaper (two pictures going round) between its fades. For each, two windows: unthrottled and untraced, the
+ * CPU of the output's renderer, the GPU process and the main process (Electron's own counters; DevTools' throttling
+ * spins the throttled thread, so CPU is never read under it); then at 4x, a Chromium trace: the output renderer's main
+ * thread split by kind (script, style and layout, paint, GC), its frame callbacks, its main-thread frames and the
+ * frames its compositor drew. Then, for two seconds, who asks for frames (each requestAnimationFrame's caller).
+ * Figures only: it asserts nothing about them. Placeholder words, generated pictures and a generated video only.
+ * DRASHTI_POUT_OUT: the folder for the figures; DRASHTI_POUT_LABEL: the build.
  */
 
 const WINDOW_MS = 6000;
@@ -314,7 +315,11 @@ interface StateFigures {
   state: string;
   /** Engine revisions the output painted over the window (each one a React render of the scene). */
   revs: number;
+  /** Unthrottled, untraced. */
   cpu: ReturnType<typeof cpuOver>;
+  /** At 4x and traced (the throttled renderer's figure is mostly DevTools' own spinning: for reference only). */
+  cpuThrottledTraced: ReturnType<typeof cpuOver>;
+  /** At 4x. */
   trace: ReturnType<typeof readTrace>;
   askers: [string, number][];
   wallMs: number;
@@ -387,37 +392,52 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     const pid = await outputPid(app);
     expect(pid).toBeGreaterThan(0);
     cdp = await screen.context().newCDPSession(screen);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
-    const measure = async (state: string, during?: () => Promise<void>, wallMs = WINDOW_MS) => {
+    const throttle = (rate: number) => cdp?.send('Emulation.setCPUThrottlingRate', { rate });
+    const painted = () =>
+      screen.evaluate(() => (globalThis as { drashtiPaintLog?: unknown[] }).drashtiPaintLog?.length ?? 0);
+    /**
+     * Two windows per state. First unthrottled and untraced, for CPU: DevTools' throttling makes the throttled thread
+     * spin (rate-1)/rate of the time whatever it does, and tracing costs CPU in every process. Then at 4x and traced,
+     * for what each frame costs on a slow computer. `during(round)` starts what is measured in each (round 0, 1).
+     */
+    const measure = async (state: string, during?: (round: number) => Promise<void>, wallMs = WINDOW_MS) => {
       if (!wanted(state)) {
-        if (during) await during();
+        if (during) await during(0);
         return;
       }
-      const file = join(out, `${label}-${state}.trace.json`);
-      await startTrace(app);
-      const painted = () =>
-        screen.evaluate(() => (globalThis as { drashtiPaintLog?: unknown[] }).drashtiPaintLog?.length ?? 0);
       const revs0 = await painted();
       const cpu0 = await cpuNow(app);
       const t0 = Date.now();
-      if (during) await during();
-      await letTimePass(
-        win,
-        Math.max(0, wallMs - (Date.now() - t0)),
-        `the ${state} window is measured over its length`,
-      );
+      if (during) await during(0);
+      await letTimePass(win, Math.max(0, wallMs - (Date.now() - t0)), `the ${state} CPU window is measured`);
       const cpu1 = await cpuNow(app);
       const wall = Date.now() - t0;
       const revs = (await painted()) - revs0;
+      if (during) await letTimePass(win, SETTLE_MS, 'what the first window started ends before the second');
+      const file = join(out, `${label}-${state}.trace.json`);
+      await throttle(THROTTLE);
+      await startTrace(app);
+      const cpu2 = await cpuNow(app);
+      const t2 = Date.now();
+      if (during) await during(1);
+      await letTimePass(
+        win,
+        Math.max(0, wallMs - (Date.now() - t2)),
+        `the ${state} trace window is measured`,
+      );
+      const cpu3 = await cpuNow(app);
+      const wall2 = Date.now() - t2;
       await stopTrace(app, file);
-      const trace = readTrace(file, pid, wall);
+      await throttle(1);
+      const trace = readTrace(file, pid, wall2);
       rmSync(file, { force: true });
       const askers = await frameAskers(screen, 2000);
       const row: StateFigures = {
         state,
         revs,
         cpu: cpuOver(cpu0, cpu1, wall, pid),
+        cpuThrottledTraced: cpuOver(cpu2, cpu3, wall2, pid),
         trace,
         askers,
         wallMs: wall,
@@ -455,8 +475,9 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     // (c) A slide transition: the 4 s dissolve to the second slide, measured over its length.
     await measure(
       'c-transition',
-      async () => {
-        expect((await goLive(win, presentation, 1)).ok).toBe(true);
+      async (round) => {
+        // To the second slide, then back to the first: a 4 s dissolve in each window.
+        expect((await goLive(win, presentation, round === 0 ? 1 : 0)).ok).toBe(true);
       },
       FADE_MS,
     );
