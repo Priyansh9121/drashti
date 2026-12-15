@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
-import { ltMotion29 } from './contract';
+import { ltMotion29, type LtLineBox29 } from './contract';
+
+const ZERO = { x: 0, y: 0, width: 0, height: 0 };
 import { splitMeetMotion as motion } from './split-meet';
 
 const ctx = sampleLtContext29();
+const line0 = (b: { lines: readonly LtLineBox29[] }): LtLineBox29 =>
+  b.lines[0] ?? { rect: ZERO, words: [], graphemes: [] };
+const line1 = (b: { lines: readonly LtLineBox29[] }): LtLineBox29 => b.lines[1] ?? line0(b);
 const node = (f: ReturnType<typeof motion.frame>, id: string) => f.nodes?.find((n) => n.id === id);
 // sample band: name 48..468 -> nameW 516, role 48..408 -> roleW 456; split between 116 and 128 -> 122; H 208
 
@@ -36,8 +41,8 @@ describe('split-meet lifecycle', () => {
     const from = {
       ...b,
       lines: [
-        { ...b.lines[0]!, rect: { x: 40, y: 24, width: 200, height: 92 } },
-        { ...b.lines[1]!, rect: { x: 40, y: 128, width: 600, height: 56 } },
+        { ...line0(b), rect: { x: 40, y: 24, width: 200, height: 92 } },
+        { ...line1(b), rect: { x: 40, y: 128, width: 600, height: 56 } },
       ],
     };
     const f = (ms: number) => motion.frame('takeover', ms, sampleLtContext29({ from }));

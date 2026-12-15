@@ -74,7 +74,7 @@ const item: LcaItem = {
       cap('capLower', g.lineX1, r.low, 'flare'),
     ];
   },
-  out: (v, _t, wo, g, landed) => {
+  out: (v, _t, wo, _g, landed) => {
     // The upper rail zips to the left corner, the lower rail to the right corner (the track's 0.7 key ends the
     // zip); only afterwards do the end caps left at those corners fade.
     const zip = clamp01(v / DOUBLE_HAIRLINE_ZIP_END);

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
-import { ltMotion29 } from './contract';
+import { ltMotion29, type LtLineBox29 } from './contract';
+
+const ZERO = { x: 0, y: 0, width: 0, height: 0 };
 import { doubleHairlineMotion as motion } from './double-hairline';
 
 const ctx = sampleLtContext29();
+const line0 = (b: { lines: readonly LtLineBox29[] }): LtLineBox29 =>
+  b.lines[0] ?? { rect: ZERO, words: [], graphemes: [] };
+const line1 = (b: { lines: readonly LtLineBox29[] }): LtLineBox29 => b.lines[1] ?? line0(b);
 const node = (f: ReturnType<typeof motion.frame>, id: string) => f.nodes?.find((n) => n.id === id);
 
 describe('double-hairline lifecycle', () => {
@@ -35,7 +40,7 @@ describe('double-hairline lifecycle', () => {
     expect(own.native?.flare?.y).toBeCloseTo(46, 9);
     const b = sampleLtBox29();
     const nameRect = { x: 48, y: 60, width: 420, height: 92 };
-    const from = { ...b, lines: [{ ...b.lines[0]!, rect: nameRect }, b.lines[1]!] };
+    const from = { ...b, lines: [{ ...line0(b), rect: nameRect }, line1(b)] };
     const f = (ms: number) => motion.frame('takeover', ms, sampleLtContext29({ from }));
     // the outgoing line centre is 36 px lower: the rails start 36 px lower than the landed ones
     expect(f(0).native?.accent?.y).toBeCloseTo(-46 + 36, 9);

@@ -34,7 +34,7 @@ export const SPLIT_MEET_LOOP = keys([
   [12000, 0],
 ]);
 
-const nameGround = (g: LcaGeo, w: number, height: number) => ({ x: 0, y: 0, width: w, height });
+const nameGround = (_g: LcaGeo, w: number, height: number) => ({ x: 0, y: 0, width: w, height });
 const roleGround = (g: LcaGeo, w: number, height: number) => ({ x: 0, y: g.H - height, width: w, height });
 
 const item: LcaItem = {

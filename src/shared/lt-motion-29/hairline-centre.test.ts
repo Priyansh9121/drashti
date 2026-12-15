@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
-import { ltMotion29 } from './contract';
+import { ltMotion29, type LtLineBox29 } from './contract';
+
+const ZERO = { x: 0, y: 0, width: 0, height: 0 };
 import { hairlineCentreMotion as motion } from './hairline-centre';
 
 const ctx = sampleLtContext29();
+const line0 = (b: { lines: readonly LtLineBox29[] }): LtLineBox29 =>
+  b.lines[0] ?? { rect: ZERO, words: [], graphemes: [] };
 const g = { lineY: 116, t: 3 };
 const node = (f: ReturnType<typeof motion.frame>, id: string) => f.nodes?.find((n) => n.id === id);
 
@@ -41,7 +45,7 @@ describe('hairline-centre lifecycle', () => {
     expect(f.native?.accent?.sx).toBe(1);
     const shifted = {
       ...from,
-      lines: [{ ...from.lines[0]!, rect: { x: 100, y: 40, width: 300, height: 92 } }],
+      lines: [{ ...line0(from), rect: { x: 100, y: 40, width: 300, height: 92 } }],
     };
     const f2 = motion.frame('takeover', 0, sampleLtContext29({ from: shifted }));
     expect(f2.native?.accent?.sx).toBeCloseTo(300 / 420, 9);
