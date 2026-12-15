@@ -6,42 +6,11 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const num = (n: number) => String(Math.round(n * 1e4) / 1e4);
 
-/** rotateXdeg: perspective hinge at the part's top edge (shutter) or centre. */
-export function paintRotateX29(deg: number, hinge: 'top' | 'centre' = 'top') {
-  return {
-    transform: deg ? `perspective(1200px) rotateX(${num(deg)}deg)` : '',
-    transformOrigin: hinge === 'top' ? '50% 0%' : '50% 50%',
-  };
-}
-
-/** facetProgress: a slanted wipe reveals a polygon facet from its left edge. */
-export function paintFacet29(progress: number, slantPct = 18) {
-  const p = clamp(progress);
-  if (p >= 1) return { clipPath: '' };
-  const edge = -slantPct + p * (100 + slantPct);
-  return { clipPath: `polygon(0% 0%, ${num(edge + slantPct)}% 0%, ${num(edge)}% 100%, 0% 100%)` };
-}
-
-/** flattenToEdges: a filled facet collapses onto its edge; only the stroke edge remains at 1. */
-export function paintFlatten29(progress: number) {
-  const p = clamp(progress);
-  return { transform: `scale(1, ${num(1 - p)})`, fillOpacity: 1 - p, strokeOpacity: 1 };
-}
-
 /** unzipProgress: a pathLength=1 open path opens a gap from its middle, leaving both ends. */
 export function paintUnzip29(progress: number) {
   const p = clamp(progress),
     a = (1 - p) / 2;
   return { strokeDasharray: `${num(a)} ${num(p)} ${num(a)} 0`, strokeDashoffset: '0' };
-}
-
-/** segmentErase: a pathLength=1 line made of `segments` equal dashes, each shrinking as it is erased. */
-export function paintSegmentErase29(progress: number, segments = 6) {
-  const p = clamp(progress);
-  return {
-    strokeDasharray: `${num((1 - p) / segments)} ${num(p / segments)}`,
-    strokeDashoffset: '0',
-  };
 }
 
 /** boundsMorph: interpolate retained native bounds into incoming bounds. */
@@ -88,15 +57,4 @@ export function paintPointMorph29(t: number, from: Pt29, to: Pt29): Pt29 {
 export function paintPoint29(progress: number, opacity: number, start: Pt29, end: Pt29) {
   const [x, y] = paintPointMorph29(progress, start, end);
   return { x, y, opacity: clamp(opacity) };
-}
-
-/** branchProgress: a branch line draws on from the joint (pathLength=1). */
-export function paintBranch29(progress: number) {
-  return { strokeDasharray: '1 1', strokeDashoffset: num(1 - clamp(progress)) };
-}
-
-/** jointSplit: one joint separates into an upper and lower strand by `spread` px at 1. */
-export function paintJointSplit29(progress: number, spread: number) {
-  const d = clamp(progress) * spread;
-  return { upperY: -d, lowerY: d };
 }
