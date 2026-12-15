@@ -7,3 +7,6 @@ import './sidebar-glint';
 import './sidebar-push';
 import './word-cascade-fade';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './corner-close';
+import './glint-edge';
+import './underline-dual';
