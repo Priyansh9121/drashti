@@ -23,7 +23,12 @@ import { sizeOperatorWindow } from './window-size';
  * Conditions: a graphics chip with Lively or Calm, and software compositing (Chromium's own switch, with the test's
  * status so the app knows), each with the operator window's main thread slowed 4x (CPU throttling).
  * Environment: PANIM_OUT (folder), PANIM_LABEL (this build's name), PANIM_CONDITIONS, PANIM_REPS, PANIM_CPU,
- * PANIM_SCENARIOS (comma list), PANIM_STARTUP=1 (the opening as Drashti starts instead of the interactions).
+ * PANIM_SCENARIOS (comma list), PANIM_STARTUP=1 (the opening as Drashti starts instead of the interactions),
+ * PANIM_CATEGORIES (more trace categories, comma list: for example invalidation tracking), PANIM_SHOW=1 (the
+ * placeholder show's playlist open before tracing, so slide rows with group colours are on screen),
+ * PANIM_FINGERPRINT=1 (no tracing: each scenario once, then every open surface's computed animation and transition, and
+ * a few made-up surfaces with and without a show control, and what the group-has utilities set on their elements as a
+ * card, its trash or a row has the mouse or the keyboard's focus, written down so two builds can be compared for sameness).
  */
 
 const OUT = process.env['PANIM_OUT'] ?? join(tmpdir(), 'sc-panim');
@@ -44,6 +49,7 @@ const CATEGORIES = [
   'cc',
   'gpu',
   'viz',
+  ...(process.env['PANIM_CATEGORIES'] ?? '').split(',').filter((c) => c !== ''),
 ];
 
 interface Condition {
@@ -110,6 +116,97 @@ async function settled(win: Page, motion: Condition['motion']): Promise<void> {
   await letTimePass(win, 1500, 'the motion setting settles before anything is traced');
 }
 
+/** Every element of every open surface: its computed animation and transition (a build's look of motion, to compare). */
+const surfaces = (win: Page) =>
+  win.evaluate(() => {
+    const out: string[] = [];
+    const roots = document.querySelectorAll(
+      '[data-motion], [data-leaving], .motionui-chat-pop, .motionui-tooltip',
+    );
+    roots.forEach((root, r) => {
+      const held = root.matches(':has([data-show-control])') ? ' held' : '';
+      [root, ...root.querySelectorAll('*')].forEach((el, i) => {
+        const st = getComputedStyle(el);
+        out.push(
+          `${String(r)}${held} ${String(i)} ${el.localName}: ${st.animationName} ${st.animationDuration} / ${st.transitionProperty} ${st.transitionDuration}`,
+        );
+      });
+    });
+    return out;
+  });
+
+/** Made-up surfaces, held by a show control or not, nested, leaving, with SVG inside: what each element is left with. */
+const madeUp = (win: Page) =>
+  win.evaluate(() => {
+    const moving = 'transition: opacity 1s; animation: fade-in 1s';
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-9999px;top:0;width:40px;height:40px;overflow:hidden';
+    host.innerHTML = [
+      `<div data-motion="pop" id="held"><button data-show-control>a</button><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"><path d="M0 0h4" style="${moving}"></path></svg></span><div data-motion="pop" id="nested"><i style="${moving}"></i></div></div>`,
+      `<div data-motion="sheet" id="free"><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"></svg></span><div data-motion="pop" id="inner-free"><i style="${moving}"></i></div></div>`,
+      `<div data-motion="sheet" id="outer-held"><div data-motion="pop" id="inner-held"><b data-show-control style="${moving}"></b><i style="${moving}"></i></div><span style="${moving}"></span></div>`,
+      `<div data-leaving="pop" id="leaving-held"><button data-show-control>b</button><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"></svg></span></div>`,
+      `<div data-leaving="pop" id="leaving-free"><span style="${moving}"></span></div>`,
+      `<div data-show-control id="in-control"><div data-leaving="pop"><span style="${moving}"></span></div></div>`,
+    ].join('');
+    document.body.append(host);
+    const out = [...host.querySelectorAll('*')].map((el, i) => {
+      const st = getComputedStyle(el);
+      return `${String(i)} ${el.localName} in #${el.closest('[id]')?.id ?? ''}: ${st.animationName} ${st.animationDuration} / ${st.transitionProperty} ${st.transitionDuration}`;
+    });
+    host.remove();
+    return out;
+  });
+
+/** Every element a group-has utility styles, with what those utilities set, in one state of the window. */
+const groupHasLook = (win: Page, state: string) =>
+  win.evaluate(
+    (state) =>
+      [...document.querySelectorAll('[class*="group-has-"]')].map((el, i) => {
+        const st = getComputedStyle(el);
+        const near = el.closest('[data-testid]')?.getAttribute('data-testid') ?? '';
+        return `${state} ${String(i)} ${el.localName} in ${near}: ${st.visibility} ${st.opacity} ${st.display} mr ${st.marginRight} w ${st.width} ${st.overflowX} pr ${st.paddingRight}`;
+      }),
+    state,
+  );
+
+/**
+ * The states the group-has utilities answer (round 2, where the build writes their selectors with the class last): a
+ * deck's card and its trash under the mouse, the keyboard's focus in the chosen playlist's row and after it, and those
+ * in a contrast theme (forced colours).
+ */
+const groupHasStates = async (win: Page) => {
+  const out = await groupHasLook(win, 'rest');
+  const cards = win.getByTestId('playlist-item');
+  const n = Math.min(3, await cards.count());
+  for (let i = 0; i < n; i++) {
+    await cards.nth(i).hover();
+    out.push(...(await groupHasLook(win, `card ${String(i)}`)));
+  }
+  const trash = await win
+    .getByRole('button', { name: /^Remove “/u })
+    .first()
+    .boundingBox();
+  if (trash) {
+    await win.mouse.move(trash.x + trash.width / 2, trash.y + trash.height / 2, { steps: 4 });
+    out.push(...(await groupHasLook(win, 'trash')));
+  }
+  await win.mouse.move(PARK.x, PARK.y);
+  const row = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).first();
+  await row.focus();
+  await win.keyboard.press('Tab');
+  out.push(...(await groupHasLook(win, 'focus after row')));
+  await win.keyboard.press('Shift+Tab');
+  out.push(...(await groupHasLook(win, 'focus on row')));
+  await win.emulateMedia({ forcedColors: 'active' });
+  out.push(...(await groupHasLook(win, 'forced focus on row')));
+  await row.hover();
+  out.push(...(await groupHasLook(win, 'forced hover row')));
+  await win.emulateMedia({ forcedColors: 'none' });
+  await win.mouse.move(PARK.x, PARK.y);
+  return out;
+};
+
 type Scenario = (win: Page) => Promise<void>;
 const centre = async (win: Page, testId: string) => {
   const box = await win.getByTestId(testId).first().boundingBox();
@@ -143,6 +240,23 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
         if (right) await win.mouse.move(right.x, right.y, { steps: 6 });
       }
       await letTimePass(win, 500, "the last row's hover plays out");
+    },
+    after: async (win) => {
+      await win.mouse.move(PARK.x, PARK.y);
+    },
+  },
+  'slide-hover': {
+    run: async (win) => {
+      // Slide rows whose group colour bar is drawn (a saved colour): each redraws its bar as it is pointed at.
+      const rows = win.locator('[data-testid="slide-thumb"]:has([data-group-colour-bar])');
+      const n = Math.min(await rows.count(), 8);
+      for (let i = 0; i < n; i++) {
+        const box = await rows.nth(i).boundingBox();
+        if (box) await win.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 6 });
+        const right = box ? { x: box.x + box.width * 0.7, y: box.y + box.height / 2 } : null;
+        if (right) await win.mouse.move(right.x, right.y, { steps: 6 });
+      }
+      await letTimePass(win, 500, "the last slide row's hover plays out");
     },
     after: async (win) => {
       await win.mouse.move(PARK.x, PARK.y);
@@ -266,11 +380,41 @@ else
           'data-chip',
           condition.name === 'soft' ? 'no' : 'yes',
         );
+        if (process.env['PANIM_SHOW'] === '1') {
+          await setUpPlaceholderShow(win);
+          await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+          await expect(slidesOf(win, KIRTAN).first()).toBeVisible();
+        }
+        // How many slide rows draw a group colour bar (the slide-hover scenario's rows), kept with the traces.
+        const bars = await win.evaluate(() => ({
+          rows: document.querySelectorAll('[data-testid="slide-thumb"]:has([data-group-colour-bar])').length,
+          drawn: [...document.querySelectorAll<HTMLElement>('[data-group-colour-bar]')].filter(
+            (bar) => bar.style.getPropertyValue('--identity-group-display') !== '',
+          ).length,
+        }));
+        writeFileSync(join(OUT, `${LABEL}--${condition.name}--bars.json`), `${JSON.stringify(bars)}\n`);
         // The rows the hover and menu scenarios point at: the Library opened once, untraced, then closed.
         await openLibrary(win);
         await win.getByTestId('library-close').click();
         await win.mouse.move(PARK.x, PARK.y);
         await letTimePass(win, 800, 'the untraced Library visit settles');
+        if (process.env['PANIM_FINGERPRINT'] === '1') {
+          const seen: Record<string, string[]> = { 'made-up': await madeUp(win) };
+          for (const name of ORDER) {
+            const scenario = SCENARIOS[name];
+            if (!scenario) throw new Error(`Unknown scenario ${name}`);
+            await scenario.run(win);
+            seen[name] = await surfaces(win);
+            await scenario.after?.(win);
+            await letTimePass(win, 250, 'a quiet gap between scenarios');
+          }
+          seen['group-has'] = await groupHasStates(win);
+          writeFileSync(
+            join(OUT, `${LABEL}--${condition.name}--fingerprint.json`),
+            `${JSON.stringify(seen, null, 1)}\n`,
+          );
+          return;
+        }
         const cdp = await slow(app, win);
         for (let rep = 0; rep < REPS; rep++) {
           await startTrace(cdp);
@@ -290,7 +434,7 @@ else
         if (process.env['PANIM_LIVE'] !== '0') {
           // A show live, then nothing touched: in Lively the LIVE aura breathes (M1-11) for as long as it is lit.
           await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-          await setUpPlaceholderShow(win);
+          if (process.env['PANIM_SHOW'] !== '1') await setUpPlaceholderShow(win);
           await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
           const slide = slidesOf(win, KIRTAN).nth(1);
           const box = await slide.boundingBox();
