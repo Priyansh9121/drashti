@@ -320,6 +320,8 @@ export function createLtMotionVolumeHost29(
       ...(options.text === undefined ? {} : { text: options.text }),
       ...(options.ground === undefined ? {} : { ground: options.ground }),
     },
+    // An item's anchors rest at their own z (the templates' layer keeps its reviewed look without it).
+    anchorDepth: true,
     seed: options.seed ?? 29,
     triangleBudget: options.triangleBudget ?? 18000,
   });

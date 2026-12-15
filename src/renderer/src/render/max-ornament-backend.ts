@@ -1,5 +1,9 @@
 import { WebGLRenderer } from 'three';
-import type { MaxOrnamentSpec, OrnamentFrame } from '../../../shared/max-ornament';
+import {
+  ORNAMENT_LIVE_CHANNELS,
+  type MaxOrnamentSpec,
+  type OrnamentFrame,
+} from '../../../shared/max-ornament';
 import type { OutputEffectBackend } from './output-effect-session';
 import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
@@ -21,6 +25,8 @@ const valid = (frame: OrnamentFrame) =>
       node.sy ?? 1,
       node.sz ?? 1,
       ...(node.beads ?? []).flat(),
+      ...ORNAMENT_LIVE_CHANNELS.map((key) => node[key] ?? 0),
+      ...(node.path ?? []).flat(),
     ]),
   ].every(Number.isFinite);
 
