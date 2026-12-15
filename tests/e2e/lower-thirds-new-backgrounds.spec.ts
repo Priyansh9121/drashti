@@ -45,7 +45,10 @@ test('every moving background added since alpha.17 draws on a hall screen as it 
     await setMovement(app, 'bold');
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
     await outputReady(out);
-    const layer = out.getByTestId('lower-third-layer');
+    // The one live layer, strictly. A moving background makes a lower third Pro, so each one here takes over the one
+    // before it with a handover; with the clock held before the Take that handover has not begun, and the one going is
+    // drawn whole beside it until the clock passes it, marked as the one going (data-lt-replacement-role="from").
+    const layer = out.locator('[data-testid="lower-third-layer"]:not([data-lt-replacement-role="from"])');
     for (const motion of added) {
       const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: '#ff9900', motion };
       // Held before it goes up, so it waits at its start; then up, in place of the one before.

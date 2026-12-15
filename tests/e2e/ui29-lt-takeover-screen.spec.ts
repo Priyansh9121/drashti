@@ -83,41 +83,48 @@ interface Frame {
   clips: number;
 }
 
-/** Every frame the screen draws for this long: each lower third drawn, with its words as drawn. */
-const watch = (out: Page, ms: number): Promise<Frame[]> =>
-  out.evaluate(async (span) => {
-    const frames: Frame[] = [];
-    const alpha = (e: Element): number => {
-      let a = 1;
-      for (let n: Element | null = e; n; n = n.parentElement) a *= Number(getComputedStyle(n).opacity);
-      return a;
-    };
-    const end = performance.now() + span;
-    while (performance.now() < end) {
-      await new Promise((go) => requestAnimationFrame(go));
-      const roots = [...document.querySelectorAll<HTMLElement>('[data-testid="lower-third-layer"]')];
-      frames.push({
-        t: performance.now(),
-        now: Date.now(),
-        clips: document.querySelectorAll('video[data-lt-light-clip]').length,
-        pictures: roots.map((root) => {
-          const lines = [...root.querySelectorAll('[data-lt-line]')];
-          const leaves = lines
-            .flatMap((line) => [...line.querySelectorAll('*')])
-            .filter((e) => e.childElementCount === 0 && e.textContent.trim() !== '');
-          const faces = leaves.length > 0 ? leaves : lines;
-          return {
-            id: root.dataset['ltId'] ?? '',
-            role: root.dataset['ltReplacementRole'] ?? '',
-            phase: root.dataset['ltPhase'] ?? '',
-            template: root.dataset['ltTemplatePhase'] ?? '',
-            words: faces.length === 0 ? 0 : Math.max(...faces.map(alpha)),
-          };
-        }),
-      });
-    }
-    return frames;
-  }, ms);
+/**
+ * Every frame the screen draws for this long: each lower third drawn, with its words as drawn. `scope`: only those
+ * inside it (a thumbnail in the operator window).
+ */
+const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
+  out.evaluate(
+    async ([span, within]) => {
+      const frames: Frame[] = [];
+      const alpha = (e: Element): number => {
+        let a = 1;
+        for (let n: Element | null = e; n; n = n.parentElement) a *= Number(getComputedStyle(n).opacity);
+        return a;
+      };
+      const end = performance.now() + span;
+      while (performance.now() < end) {
+        await new Promise((go) => requestAnimationFrame(go));
+        const host = within === '' ? document : document.querySelector(within);
+        const roots = [...(host?.querySelectorAll<HTMLElement>('[data-testid="lower-third-layer"]') ?? [])];
+        frames.push({
+          t: performance.now(),
+          now: Date.now(),
+          clips: host?.querySelectorAll('video[data-lt-light-clip]').length ?? 0,
+          pictures: roots.map((root) => {
+            const lines = [...root.querySelectorAll('[data-lt-line]')];
+            const leaves = lines
+              .flatMap((line) => [...line.querySelectorAll('*')])
+              .filter((e) => e.childElementCount === 0 && e.textContent.trim() !== '');
+            const faces = leaves.length > 0 ? leaves : lines;
+            return {
+              id: root.dataset['ltId'] ?? '',
+              role: root.dataset['ltReplacementRole'] ?? '',
+              phase: root.dataset['ltPhase'] ?? '',
+              template: root.dataset['ltTemplatePhase'] ?? '',
+              words: faces.length === 0 ? 0 : Math.max(...faces.map(alpha)),
+            };
+          }),
+        });
+      }
+      return frames;
+    },
+    [ms, scope] as const,
+  );
 
 /** No frame (a fallback where a list is empty). */
 const NONE: Frame = { t: 0, now: 0, pictures: [], clips: 0 };
@@ -755,6 +762,84 @@ test('a key and fill pair (the stream’s) draw the same handover on one clock',
     await dispatch(win, { type: 'hideLowerThird' });
     for (const [, page] of pair)
       await expect(page.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+  } finally {
+    await app.close();
+  }
+});
+
+test('the operator’s audience thumbnail (ScreenCards) draws the same handover: Bold and Calm, and a hide part-way', async () => {
+  // B019 of the alpha.29 sweep: the Screens card's picture of the first audience group (ProjectorPreview, a Scene of
+  // the engine's state), never run on its own before.
+  test.setTimeout(120_000);
+  const a = 'slide-left-steady';
+  const b = 'slide-left-quick';
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win);
+    const out = await outputPage(app);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const card = win.getByTestId('projector-preview');
+    await expect(card).toBeVisible();
+    const shownAt = () =>
+      win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.lowerThird?.shownAt ?? 0,
+      );
+    const landed = async (id: string) =>
+      expect(card.locator(`[data-lt-id="${id}"]`), `${id} lands in the card`).toHaveAttribute(
+        'data-lt-phase',
+        'still',
+        { timeout: 10_000 },
+      );
+    for (const movement of ['bold', 'calm'] as const) {
+      await setMovement(app, movement);
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
+      const what = `the Screens card, ${movement === 'bold' ? 'Bold' : 'Calm'}, ${b} over ${a}`;
+      const ms = movement === 'bold' ? 600 : 250;
+      await dispatch(win, { type: 'hideLowerThird' });
+      await expect(card.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: inputOf(`card-${movement}-a`, a, 'Placeholder one'),
+      });
+      await landed(`card-${movement}-a`);
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: inputOf(`card-${movement}-b`, b, 'Placeholder two'),
+      });
+      const frames = await watch(win, ms + 900, '[data-testid="projector-preview"]');
+      const at = await shownAt();
+      console.info(
+        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at) })}`,
+      );
+      expectHandover(frames, `card-${movement}-a`, `card-${movement}-b`, what, ms, at);
+    }
+    // A hide part-way through a Bold handover: both go out together in the card, nothing left.
+    await setMovement(app, 'bold');
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+    await dispatch(win, {
+      type: 'showLowerThird',
+      lowerThird: inputOf('card-hide-b', a, 'Placeholder three'),
+    });
+    await expect(card.locator('[data-lt-id="card-hide-b"]')).toHaveCount(1, { timeout: 5_000 });
+    // eslint-disable-next-line no-restricted-syntax -- part-way into the handover on purpose
+    await new Promise((go) => setTimeout(go, 200));
+    await dispatch(win, { type: 'hideLowerThird' });
+    const going = await watch(win, 600, '[data-testid="projector-preview"]');
+    const gone = going.findIndex((f) => f.pictures.length === 0);
+    console.info(
+      `TAKEOVER-CARD-HIDE ${JSON.stringify({ frames: going.length, gone, roles: going.slice(0, 3).map(roles) })}`,
+    );
+    expect(gone, 'the Screens card: both gone after a hide part-way').toBeGreaterThan(0);
+    for (const f of going.slice(0, gone))
+      expect(
+        f.pictures.filter((p) => p.phase === 'in' || p.phase === 'out').length,
+        `the Screens card: no in or out of their own while both go (${JSON.stringify(f.pictures)})`,
+      ).toBe(0);
+    for (const f of going.slice(gone))
+      expect(f.pictures.length, 'the Screens card: nothing left after the hide').toBe(0);
   } finally {
     await app.close();
   }

@@ -605,9 +605,23 @@ export interface LtTakeoverShare29 {
   readonly setGlide: (role: 'from' | 'to', glide: LiftGlide | null) => void;
   /**
    * The incoming item's takeover context: its own, with ctx.from in the incoming band's pixels once measured. At
-   * `now` (the engine's clock) the two bands' lift glides are in it too; left out, none is.
+   * `now` (the engine's clock) the two bands' lift glides are in it too; left out, none is. The same object while
+   * nothing moves (sc-perf E086, E088): ctx.from is built again only when a band, its place, the item's context or a
+   * glide's offset changes, so an item may keep what it derives from it.
    */
   readonly context: (now?: number) => LtMotionContext29 | null;
+  /**
+   * The incoming item's takeover frame at `ms` into it (its context at `now`), or null before it has a context.
+   * Computed once a moment (sc-perf E086): the incoming picture paints it and the outgoing picture reads its fromWords
+   * from it. Both pictures draw one moment a page frame, the first one's, though the clock moved between their reads.
+   */
+  readonly frame: (ms: number, now?: number) => LtMotionFrame29 | null;
+}
+
+/** The page frame being drawn (its frame clock), or NaN where there is none (no page, as in a test). */
+function pageFrame(): number {
+  const timeline = (globalThis as { document?: { timeline?: { currentTime: unknown } } }).document?.timeline;
+  return timeline ? Number(timeline.currentTime) : Number.NaN;
 }
 
 const shift = (rect: LtRect29, x: number, y: number): LtRect29 => ({
@@ -650,6 +664,23 @@ export function createLtTakeoverShare29(
   let to: LtOrigin29 | null = null;
   let ctx: LtMotionContext29 | null = null;
   const glides: Record<'from' | 'to', LiftGlide | null> = { from: null, to: null };
+  // The last context made and the last frame computed (one each: a takeover draws one moment at a time).
+  let made: { ctx: LtMotionContext29; box: LtBox29; x: number; y: number; made: LtMotionContext29 } | null =
+    null;
+  let drawn: { ctx: LtMotionContext29; ms: number; page: number; frame: LtMotionFrame29 } | null = null;
+  const context = (now?: number): LtMotionContext29 | null => {
+    if (!ctx) return null;
+    if (!from) return ctx;
+    const at = ltGlidedOrigin29(from.origin, glides.from, now);
+    const into = ltGlidedOrigin29(to ?? from.origin, glides.to, now);
+    // ltBoxIn29 moves the box by the offset between the two places, and by nothing else.
+    const x = round(at.x - into.x);
+    const y = round(at.y - into.y);
+    if (made?.ctx === ctx && made.box === from.box && made.x === x && made.y === y) return made.made;
+    const next = { ...ctx, from: ltBoxIn29(from.box, at, into) };
+    made = { ctx, box: from.box, x, y, made: next };
+    return next;
+  };
   return {
     motion,
     fromInks: fromLook ? ltLookInks29(fromLook) : null,
@@ -665,11 +696,17 @@ export function createLtTakeoverShare29(
     setGlide: (role, glide) => {
       glides[role] = glide;
     },
-    context: (now) => {
-      if (!ctx) return null;
-      if (!from) return ctx;
-      const at = ltGlidedOrigin29(from.origin, glides.from, now);
-      return { ...ctx, from: ltBoxIn29(from.box, at, ltGlidedOrigin29(to ?? from.origin, glides.to, now)) };
+    context,
+    frame: (ms, now) => {
+      const at = context(now);
+      if (!at) return null;
+      const into = Math.max(0, ms);
+      const page = pageFrame();
+      if (drawn?.ctx === at && (drawn.ms === into || (Number.isFinite(page) && drawn.page === page)))
+        return drawn.frame;
+      const frame = motion.frame('takeover', into, at);
+      drawn = { ctx: at, ms: into, page, frame };
+      return frame;
     },
   };
 }
@@ -703,6 +740,6 @@ export function ltTakeoverFromWords29(
   ms: number,
   now?: number,
 ): number | undefined {
-  const ctx = ltTakeoverContext29(share, now);
-  return ctx ? share.motion.frame('takeover', Math.max(0, ms), ctx).fromWords : undefined;
+  const frame = share.frame(ms, now);
+  return frame ? frame.fromWords : undefined;
 }
