@@ -29,21 +29,23 @@ describe('letter-drop (LtMotion29)', () => {
     expect(node(a, 'p0-0').opacity).toBe(0);
     expect(node(a, 'p1-0').opacity).toBe(0);
     expect(node(a, 'p2').dashOffset).toBe(1);
+    // the role line sits on the role's bottom edge (128 + 56), never across the glyphs
+    expect(node(f('in', 700), 'p2').y1).toBe(184);
     expect(a.native?.name?.op).toBe(0);
     expect(f('in', 180).native?.name?.op).toBe(0);
     expect(node(f('in', 180), 'p0-0').opacity).toBe(1);
     expect(node(f('in', 500), 'p0-0').opacity).toBe(0);
     const mid = node(f('in', 330), 'p0-0').opacity ?? Number.NaN;
     expect(mid).toBeCloseTo(1 - ltEase29(150 / 320), 12);
-    // dotToCell 0 at 80 is the dot, 1 at 500 is the cell: height of the cell = 0.46 H
+    // dotToCell 0 at 80 is the dot, 1 at 500 is the cell: height of the cell = the measured grapheme height (92)
     const d = node(f('in', 80), 'p1-0');
     expect(d.opacity).toBe(0);
     const c = node(f('in', 500), 'p1-0');
     expect(c.opacity).toBe(1);
-    expect(c.height).toBeCloseTo(0.46 * H, 9);
-    expect(c.y).toBeCloseTo(0.08 * H, 9);
+    expect(c.height).toBeCloseTo(92, 9);
+    expect(c.y).toBeCloseTo(24, 9);
     const half = node(f('in', 290), 'p1-0');
-    expect(half.height).toBeCloseTo(2 * 0.01 * H + (0.46 * H - 2 * 0.01 * H) * ltEase29(0.5), 9);
+    expect(half.height).toBeCloseTo(2 * 0.01 * H + (92 - 2 * 0.01 * H) * ltEase29(0.5), 9);
     expect(node(f('in', 260), 'p2').dashOffset).toBe(1);
     expect(node(f('in', 500), 'p2').dashOffset).toBe(0);
     expect(node(f('in', 380), 'p2').dashOffset).toBeCloseTo(1 - ltEase29(0.5), 12);
@@ -55,15 +57,15 @@ describe('letter-drop (LtMotion29)', () => {
   it('out: cells round back into discs, discs fade, words fade without travel', () => {
     const a = f('out', 0);
     expect(a.native?.name?.op).toBe(1);
-    expect(node(a, 'p1-0').height).toBeCloseTo(0.46 * H, 9);
-    expect(node(f('out', 40), 'p1-0').height).toBeCloseTo(0.46 * H, 9);
+    expect(node(a, 'p1-0').height).toBeCloseTo(92, 9);
+    expect(node(f('out', 40), 'p1-0').height).toBeCloseTo(92, 9);
     expect(node(f('out', 280), 'p1-0').opacity).toBe(0);
     expect(node(f('out', 160), 'p0-0').opacity).toBe(1);
     expect(node(f('out', 420), 'p0-0').opacity).toBe(0);
     expect(f('out', 140).native?.name?.op).toBe(0);
     expect(f('out', 160).native?.role?.op).toBe(0);
     const mid = node(f('out', 160), 'p1-0').height ?? Number.NaN;
-    expect(mid).toBeLessThan(0.46 * H);
+    expect(mid).toBeLessThan(92);
     expect(mid).toBeGreaterThan(0.02 * H);
   });
 

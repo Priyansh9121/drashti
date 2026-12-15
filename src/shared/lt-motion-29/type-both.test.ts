@@ -17,10 +17,10 @@ describe('type-both (LtMotion29)', () => {
     expect(m.sha256).toBe('061edbd2647c9b6140a6996af7d02c3de0d9143e8810cb8413d5e555a438b942');
   });
 
-  it('maps the three authored rects onto the band', () => {
+  it('maps the grounds onto their measured lines (x authored) and the depth onto the band', () => {
     const rest = Object.fromEntries(m.scene(ctxOf()).map((n) => [n.id, n.rest]));
-    expect(rest['p0']).toMatchObject({ x: 0, y: 0.06 * H, width: 0.92 * W, height: 0.4 * H });
-    expect(rest['p1']).toMatchObject({ x: 0.08 * W, y: 0.62 * H, width: 0.92 * W, height: 0.25 * H });
+    expect(rest['p0']).toMatchObject({ x: 0, y: 24, width: 0.92 * W, height: 92 });
+    expect(rest['p1']).toMatchObject({ x: 0.08 * W, y: 128, width: 0.92 * W, height: 56 });
     expect(rest['p2']).toMatchObject({ x: 0.02 * W, y: 0.1 * H, width: 0.96 * W, height: 0.78 * H });
   });
 

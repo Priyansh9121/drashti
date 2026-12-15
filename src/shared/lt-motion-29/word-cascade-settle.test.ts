@@ -21,6 +21,12 @@ describe('word-cascade-settle (LtMotion29)', () => {
     expect(ids.filter((i) => /^p2-\d+$/u.test(i))).toEqual(['p2-0', 'p2-1']);
   });
 
+  it('puts each cell on its measured word and ends each connector at the cell top', () => {
+    const rest = Object.fromEntries(m.scene(ctxOf()).map((n) => [n.id, n.rest]));
+    expect(rest['p2-1']).toMatchObject({ y: 24, height: 92 });
+    expect(rest['p1-0']).toMatchObject({ y2: 24 });
+  });
+
   it('in: start / mid / end against the JSON keyframes', () => {
     const a = f('in', 0);
     expect(node(a, 'p0').transform).toBe('scaleX(0)');
