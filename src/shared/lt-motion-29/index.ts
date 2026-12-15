@@ -7,7 +7,6 @@ import './corner-fill';
 import './glint-edge';
 import './glint-twice';
 import './hairline-type';
-import './lcb-kit';
 import './letter-drop';
 import './sidebar-glint';
 import './sidebar-push';
