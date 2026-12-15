@@ -11,9 +11,17 @@ import { describe, expect, it } from 'vitest';
  */
 
 const APP = join(__dirname, '..', '..');
+// One ESLint for the file, with the repository's own config, running only the rule read here, and parsing without the
+// type service: no-restricted-imports reads the syntax alone. Building TypeScript's program for the planted file was
+// nearly all of this file's time (11 to 20 s for the first lint under load, and a fresh ESLint at every call besides).
+// Every rule's options, and every message read, are the same.
+const eslint = new ESLint({
+  cwd: APP,
+  ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports',
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+});
 
 async function refused(file: string, line: string): Promise<string[]> {
-  const eslint = new ESLint({ cwd: APP });
   const [result] = await eslint.lintText(`${line}\nexport const planted = 1;\n`, {
     filePath: join(APP, file),
   });
