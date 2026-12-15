@@ -34,6 +34,7 @@ export function sampleReworkTrack29(track: LtReworkTrack29, tMs: number): number
     const right = frames[i],
       left = frames[i - 1];
     if (!right || !left || tMs > right.atMs) continue;
+    if (tMs === right.atMs) return right.value;
     const span = right.atMs - left.atMs;
     const e = span > 0 ? lowerThirdFadeEase((tMs - left.atMs) / span) : 1;
     return left.value + (right.value - left.value) * e;

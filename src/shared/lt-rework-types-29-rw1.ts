@@ -39,6 +39,7 @@ export interface LtReworkItem29 {
     readonly outMs: number;
     readonly maxOrnamentOpacity: number;
     readonly loopPeriodMs: number;
+    readonly wordTracks: readonly never[];
   };
   readonly reduced: { readonly construct: boolean; readonly loop: boolean; readonly handover: string };
   readonly text: { readonly readableByMs: number; readonly maxTravelPx1080: number };
