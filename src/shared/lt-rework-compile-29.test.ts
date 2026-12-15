@@ -29,18 +29,27 @@ describe('rework compile onto the existing painter channels', () => {
     expect(sampleTemplatePaint29(p2, 170 / 420)?.strokeProgress).toBeCloseTo(0.5, 6);
     expect(sampleTemplatePaint29(p2, 1)?.strokeProgress).toBe(0);
   });
-  it('reports the properties no painter has yet instead of approximating them', () => {
-    const names = (design: Parameters<typeof compileReworkPhase29>[0]) =>
-      compileReworkPhase29(design, 'in').unmapped.map((t) => `${t.target}.${t.property}`);
-    expect(names(LT_REWORK_GLINT_EDGE_29)).toEqual(['p0[*12].relayProgress', 'p1[*12].scaleY']);
-    expect(names(LT_REWORK_GLINT_TWICE_29)).toEqual(['p0.arcProgress']);
-    expect(names(LT_REWORK_WORD_CASCADE_FADE_29)).toEqual([
-      'p0[*word].depositProgress',
-      'p1.wordBoundaryProgress',
-    ]);
-    expect(names(LT_REWORK_UNDERLINE_DUAL_29)).toEqual([]);
-    expect(compileReworkPhase29(LT_REWORK_UNDERLINE_DUAL_29, 'out').unmapped).toEqual([
-      expect.objectContaining({ property: 'curveFlatten' }),
-    ]);
+  it('maps the painted channels instead of leaving them unmapped, with progress-normalised keys', () => {
+    const each = [
+      LT_REWORK_CORNER_CLOSE_29,
+      LT_REWORK_UNDERLINE_DUAL_29,
+      LT_REWORK_GLINT_EDGE_29,
+      LT_REWORK_GLINT_TWICE_29,
+      LT_REWORK_WORD_CASCADE_FADE_29,
+    ];
+    for (const design of each)
+      for (const phase of ['in', 'out', 'takeover', 'loop'] as const)
+        expect(compileReworkPhase29(design, phase).unmapped, `${design.id} ${phase}`).toEqual([]);
+    const arc = compileReworkPhase29(LT_REWORK_GLINT_TWICE_29, 'in').channels.find(
+      (c) => c.property === 'arcProgress',
+    );
+    expect(arc?.painter).toBe('arcPath29');
+    expect(arc?.keys.map((k) => k.p)).toEqual([0, 460 / 700, 1]);
+    const relay = compileReworkPhase29(LT_REWORK_GLINT_EDGE_29, 'in').channels.map(
+      (c) => `${c.target}.${c.property}`,
+    );
+    expect(relay).toEqual(['p0[*12].relayProgress', 'p1[*12].scaleY']);
+    const flat = compileReworkPhase29(LT_REWORK_UNDERLINE_DUAL_29, 'out').channels.map((c) => c.property);
+    expect(flat).toContain('curveFlatten');
   });
 });
