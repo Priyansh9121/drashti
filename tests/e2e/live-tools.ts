@@ -44,15 +44,32 @@ export const SIMPLE_ONLY_LIVE_TOOLS = [
 export type ExpectedLiveTool =
   (typeof EXPECTED_LIVE_TOOLS)[number]['id'] | (typeof SIMPLE_ONLY_LIVE_TOOLS)[number]['id'];
 
+/**
+ * Pro Mode's tools: exactly the ten EXPECTED_LIVE_TOOLS, in order, one toolbar with one Tab stop. alpha.29: Pro opens in
+ * the console arrangement (68105b6ba), whose tools are chips in the top bar, one horizontal toolbar in the grid's top
+ * slot (ToolRail.tsx PlacedToolRail, placement 'topbar'; 2d2aa5976, eb8aa9072, 4dd45994e; design-zones/BUILD-SPEC.md §2
+ * A, "tools: top bar"), where alpha.28's was a vertical rail beside LIVE. Where the top bar is narrow it folds QR code,
+ * MIDI and OSC into its More (`tool-more`, its menu `tool-more-menu`; BUILD-SPEC.md §2): the ten are then the bar's
+ * chips and More's items, in order (whether and below which width it folds is not read here: the lead's ruling, folded
+ * or not). As help-switch.spec.ts and a25-rail-drawer.spec.ts read it since sc-specs2 (41fbc7965, f166dc0a1).
+ */
 export async function expectProToolInventory(page: Page): Promise<void> {
   const rail = page.getByRole('toolbar', { name: 'Tools', exact: true });
   await expect(rail).toBeVisible();
-  await expect(rail).toHaveAttribute('aria-orientation', 'vertical');
+  await expect(rail).toHaveAttribute('aria-orientation', 'horizontal');
   expect(
-    await rail
+    await rail.evaluate(
+      (el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
+    ),
+    'the tools in the top bar',
+  ).toBe('top');
+  const ids = (scope: Locator) =>
+    scope
       .locator('[data-testid^="tool-rail-"]')
-      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid'))),
-  ).toEqual(EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`));
+      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
+  expect([...(await ids(rail)), ...(await ids(page.getByTestId('tool-more-menu')))]).toEqual(
+    EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`),
+  );
   await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 }
 
