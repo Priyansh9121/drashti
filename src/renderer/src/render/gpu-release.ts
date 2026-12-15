@@ -6,8 +6,14 @@
  */
 export const GPU_RELEASE_AFTER_MS = 250;
 
-/** Lets a GPU layer's context go once frames without the layer are on screen. Call it once the layer has left. */
-export function releaseAfterLeaving(release: () => void): void {
+/**
+ * Every GPU layer's end (a transition's rework, a Max template's volumes, a lower-third motion's volumes): its element
+ * leaves the page now (`element`, or none where React removes it), and `release`, which lets its GPU context go (the
+ * backends force it lost), runs once frames without it are on screen. Anything else the layer shows or hides must be
+ * put back before this, at once.
+ */
+export function leaveThenRelease(element: { remove(): void } | null, release: () => void): void {
+  element?.remove();
   // eslint-disable-next-line no-restricted-syntax -- decides no frame: the layer has already left; only when its GPU context is let go
   setTimeout(release, GPU_RELEASE_AFTER_MS);
 }

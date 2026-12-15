@@ -14,11 +14,10 @@ import {
 } from '../../../shared/max-template-volume-29';
 import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
-import { GPU_RELEASE_AFTER_MS } from './gpu-release';
+import { GPU_RELEASE_AFTER_MS, leaveThenRelease } from './gpu-release';
 import {
   createLtMotionVolumeHost29,
   createMaxVolumeHost29,
-  endMaxVolume29,
   MaxTemplateVolumeLayer29,
   templateVolumeAt29,
 } from './max-template-volume-29';
@@ -177,7 +176,8 @@ describe('a Max volume layer lets its GPU context go only after its canvas has l
       const frame = maxVolumeFrame29(specOf(first), first.gpu.sceneGraph, { phase: 'hold', p: 1 });
       expect(host.paint(frame, { width: 1920, height: 1080 })).toBe('max');
       const element = { remove: vi.fn() };
-      endMaxVolume29(element, host);
+      // As MaxTemplateVolumeLayer29's cleanup ends it.
+      leaveThenRelease(element, () => host.dispose());
       expect(element.remove).toHaveBeenCalledTimes(1);
       expect(made.dispose).not.toHaveBeenCalled();
       vi.advanceTimersByTime(GPU_RELEASE_AFTER_MS - 1);

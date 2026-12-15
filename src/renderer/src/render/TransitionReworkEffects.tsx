@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import type { Size } from '../../../shared/scaling';
-import { releaseAfterLeaving } from './gpu-release';
+import { leaveThenRelease } from './gpu-release';
 import { bindTransitionRework } from './transition-rework-binding';
 
 /** Native words/pictures remain siblings. This component owns only abstract decoration and no animation loop. */
@@ -71,9 +71,9 @@ export function TransitionReworkEffects({
       onCanvasSpent: () => setCanvasMount((value) => value + 1),
     });
     return () => {
-      // The layer leaves now; its GPU context once frames without it are on screen (a white frame otherwise, sc-orn12).
-      // A new binding on this host (a fresh canvas after our own release) still disposes this one at once.
-      if (binding) releaseAfterLeaving(() => binding.dispose());
+      // React takes the layer away; its GPU context goes once frames without it are on screen (a white frame otherwise,
+      // sc-orn12). A new binding on this host (a fresh canvas after our own release) still disposes this one at once.
+      if (binding) leaveThenRelease(null, () => binding.dispose());
     };
   }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, reducedPreview, onFailure, canvasMount]);
   if (scope === 'operator' || (scope === 'preview' && reducedPreview)) return null;

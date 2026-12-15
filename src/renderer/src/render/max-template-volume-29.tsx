@@ -23,7 +23,7 @@ import {
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
 import { effectsChip } from './capability';
-import { releaseAfterLeaving } from './gpu-release';
+import { leaveThenRelease } from './gpu-release';
 import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
 
 export type MaxVolumeFactory29 = (
@@ -101,15 +101,6 @@ export function createMaxVolumeHost29(
       session?.dispose();
     },
   };
-}
-
-/**
- * A volume layer's end: its canvas leaves the page now, its GPU context (the host's backend forces it lost) only once
- * frames without it are on screen. Let go at once, the hall drew one white frame over the whole screen (sc-orn12).
- */
-export function endMaxVolume29(element: { remove(): void }, host: { dispose(): void }): void {
-  element.remove();
-  releaseAfterLeaving(() => host.dispose());
 }
 
 /** A template clock's moment for its volumes: the phase's progress, or its loop's progress while held. */
@@ -294,7 +285,8 @@ export function MaxTemplateVolumeLayer29({
     return () => {
       live = false;
       register(null);
-      endMaxVolume29(element, host);
+      // Its GPU context goes once frames without the canvas are on screen: at once, the hall drew one white frame.
+      leaveThenRelease(element, () => host.dispose());
     };
   }, [route.mode, spec, gpu, environment.scope, environment.visible, chip, register, show, three]);
   return (
