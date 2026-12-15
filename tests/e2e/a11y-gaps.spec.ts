@@ -89,9 +89,11 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
   await openLibrary(win);
   // P1 Direction A: full-bleed columns, one divider line (a28-ui-frame; appearance-professional 434ad1d50).
   // The former inset and ground ring are absent in normal colours too; the divider contrast is checked below.
+  // alpha.29: Pro Mode's right column is the Console arrangement's (68105b6ba, d10581c36; ArrangementGrid.tsx), its LIVE
+  // in its own slot straight inside it, with no inner viewport of Depth's between (BUILD-SPEC.md §1: "right: LIVE ...").
   const depthPaint = () =>
     win.getByTestId('column-right').evaluate((el) => {
-      const room = el.querySelector(':scope > [data-depth-column-content]');
+      const room = el.querySelector(':scope > [data-arrangement-slot="live"]');
       return [
         document.documentElement.getAttribute('data-window-look'),
         room ? getComputedStyle(room).marginTop : null,
@@ -330,8 +332,11 @@ test('in forced colours (a Windows contrast theme) the splitter’s line, the ti
   expect(distinct, `the theme's colours: ${JSON.stringify(c)}`).toBe(3);
 
   // The splitter's line: the theme's text colour at rest, its highlight when pointed at (painted twice: its
-  // background and an outline inside it).
-  const splitter = win.locator('[data-testid="column-left"] + [role="separator"]');
+  // background and an outline inside it). alpha.29: the playlists' splitter is the Console arrangement's, drawn over the
+  // grid at the list column's end (ArrangementGrid.tsx `data-arrangement-divider`, 96a5ae10b; d10581c36), no longer the
+  // left column's next sibling.
+  const splitter = win.locator('[data-arrangement-divider="list"] > [role="separator"]');
+  await expect(splitter, "the playlists' splitter").toHaveAccessibleName('Resize the playlists');
   const line = splitter.locator(':scope > span');
   await expect
     .poll(() => paintOf(line), { message: 'the splitter at rest' })

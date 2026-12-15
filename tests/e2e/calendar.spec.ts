@@ -70,6 +70,22 @@ async function outputFor(app: ElectronApplication, screenId: string): Promise<Pa
   return found;
 }
 
+/**
+ * Pro Mode's operator window gives no day (alpha.29, badcdf7ba; ui29 CHANGES-29.md Layout §3: "The date is the Calendar
+ * button"): the top bar's Calendar button is always there, so the window has exactly that one today-calendar, and it
+ * says the date alone (HeaderCalendar.tsx: "Sabha · <date>"; TodayCalendar adds the day's words only when a calendar
+ * gives it). alpha.28 drew no today-calendar at all until a calendar gave the day.
+ */
+async function expectNoDay(win: Page): Promise<void> {
+  const date = await win.evaluate(() =>
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()),
+  );
+  await expect(win.getByTestId('today-calendar')).toHaveCount(1);
+  await expect(win.getByTestId('app-header').getByTestId('today-calendar')).toHaveAccessibleName(
+    `Calendar. Sabha · ${date}`,
+  );
+}
+
 test('a calendar loads; today shows in the operator window, on the stage and in a message; a date it does not give shows nothing', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
@@ -119,11 +135,13 @@ test('a calendar loads; today shows in the operator window, on the stage and in 
   const hall = await outputFor(app, hallId);
   const stage = await outputFor(app, stageId);
   await expect(stage.getByTestId('stage-layout')).toBeVisible();
-  // No calendar yet: nothing anywhere.
-  await expect(win.getByTestId('today-calendar')).toHaveCount(0);
+  // No calendar yet: nothing anywhere (in the operator window, the top bar's Calendar button with the date alone).
+  await expectNoDay(win);
   await expect(stage.locator('[data-stage-box="samvat"]')).toHaveText('');
 
-  // Dragged onto the library. The calendar opens from today's date in the status bar.
+  // Dragged onto the library. The calendar opens from today's date: the top bar's Calendar button (alpha.29; the open
+  // library's heading has its own too, so the window now has two).
+  const calendarButton = win.getByTestId('app-header').getByTestId('today-calendar');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-calendar-'));
   const file = calendarFile(dir, [dateIn(0), dateIn(1)]);
   await openLibrary(win);
@@ -135,7 +153,7 @@ test('a calendar loads; today shows in the operator window, on the stage and in 
       message: expect.stringContaining(`Loaded: 2 days, ${dateIn(0)} to ${dateIn(1)}, with 1 festival.`),
     });
   await expect(win.getByTestId('import-report')).toHaveCount(0);
-  await win.getByTestId('today-calendar').click();
+  await calendarButton.click();
   const dialog = win.getByTestId('calendar-dialog');
   await expect(dialog.getByTestId('calendar-today')).toContainText(
     'Samvat 1001, Placeholder month First half Placeholder tithi 1 · Placeholder festival',
@@ -147,8 +165,8 @@ test('a calendar loads; today shows in the operator window, on the stage and in 
   await expectNoSeriousA11yIssues(win, 'the Calendar dialog');
   await win.getByRole('button', { name: 'Close the calendar' }).click();
 
-  // The operator window, along the bottom.
-  await expect(win.getByTestId('today-calendar')).toContainText(
+  // The operator window, in the top bar's Calendar button.
+  await expect(calendarButton).toContainText(
     'Samvat 1001, Placeholder month First half Placeholder tithi 1 · Placeholder festival',
   );
   // The stage: the Samvat box in Gujarati (digits too), the clock with the date in English.
@@ -198,7 +216,7 @@ test('a calendar loads; today shows in the operator window, on the stage and in 
     return (await d.library.getImportReport(started.run.id))?.items[0]?.outcome;
   }, file);
   expect(reloaded).toBe('replaced');
-  await expect(win.getByTestId('today-calendar')).toHaveCount(0);
+  await expectNoDay(win);
   await expect(stage.locator('[data-stage-box="samvat"]')).toHaveText('');
   await expect(stage.locator('[data-stage-box="clock"] [data-samvat]')).toHaveCount(0);
   await expect(hall.locator('[data-layer="messages"]')).toHaveText('Today: ');

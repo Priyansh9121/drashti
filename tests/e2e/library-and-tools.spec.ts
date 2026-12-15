@@ -52,6 +52,43 @@ const menus = (app: ElectronApplication) =>
     };
   });
 
+/*
+ * alpha.29, Pro Mode (the Console arrangement it opens in, 68105b6ba): the tools are the top bar's chips, one toolbar,
+ * in the same order as alpha.28's (the dock's own order; ToolRail.tsx PlacedToolRail, placement 'topbar'; 2d2aa5976,
+ * eb8aa9072, 4dd45994e; ui29 CHANGES-29.md Layout §4), and each opens its section in the open tool's place under LIVE,
+ * the grid's `tool` slot in its right column (ArrangementLive.tsx; design-zones/BUILD-SPEC.md §1, `right`), where alpha.28
+ * held both in its complementary "Live". Where the top bar is narrow it folds QR code, MIDI and OSC into its More
+ * (`tool-more`, its menu `tool-more-menu`; tool-rail-layout.ts); whether it should at a given size is the owner's open
+ * question, so it is asserted neither way here: a folded trigger is reached as the operator reaches it, More first.
+ */
+
+/** The whole right column (LIVE, the open tool's place, the Sound desk): what alpha.28's live column held. */
+const rightColumn = (win: Page) => win.getByTestId('arrangement-grid').getByTestId('column-right');
+
+/** The open tool's place under LIVE, the grid's `tool` slot. */
+const toolPlace = (win: Page) =>
+  win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]');
+
+/** A tool's trigger in sight: its chip, or More's item with More's menu open where the top bar folds it. */
+async function reachTrigger(win: Page, section: LiveSection): Promise<void> {
+  const trigger = win.getByTestId(`tool-rail-${section}`);
+  if (!(await trigger.isVisible())) await win.getByTestId('tool-more').click();
+  await expect(trigger).toBeVisible();
+}
+
+/**
+ * Axe over what alpha.28's live-rest held (the tools and the open section), now in two places: the top bar's tools and
+ * the open tool's place.
+ */
+async function expectToolsA11y(win: Page, what: string): Promise<void> {
+  await expectNoSeriousA11yIssues(
+    win,
+    `${what}: the tools in the top bar`,
+    '[data-arrangement-slot="top"] .placed-tools',
+  );
+  await expectNoSeriousA11yIssues(win, what, '[data-arrangement-slot="tool"]');
+}
+
 /** A dialog of the operator window, open, then shut with Esc. */
 async function opensAndShuts(win: Page, dialog: string): Promise<void> {
   const box = win.getByTestId(dialog);
@@ -123,17 +160,35 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
 
   // Each setup tool in its own section under LIVE (alpha.22; More tools' from alpha.20), after Lower Thirds and before
   // the MIDI controller: folded at the start, then opened, its line and its button, which opens its window.
-  const live = win.getByRole('complementary', { name: 'Live', exact: true });
+  // alpha.29: the whole right column, where alpha.28's live column was (above).
+  const live = rightColumn(win);
   await expect(win.getByTestId('more-tools')).toHaveCount(0);
-  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it).
+  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it; alpha.29's are the top
+  // bar's chips, left to right, then, where it folds some into More, its menu's items under it, top to bottom).
+  const triggers = [
+    'tool-rail-lower-thirds',
+    ...TOOLS.map((t) => `tool-rail-${t.section}`),
+    'tool-rail-midi',
+  ];
+  const more = win.getByTestId('tool-more');
+  const folded = (await Promise.all(triggers.map((id) => win.getByTestId(id).isVisible()))).includes(false);
+  if (folded) {
+    await more.click();
+    await expect(win.getByTestId('tool-more-menu')).toBeVisible();
+  }
+  for (const id of triggers) await expect(win.getByTestId(id), `${id} in sight`).toBeVisible();
   const order = await win.evaluate(
     (ids) =>
       ids.map((id) => {
         const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
         return box ? Math.round(box.top) * 10_000 + Math.round(box.left) : null;
       }),
-    ['tool-rail-lower-thirds', ...TOOLS.map((t) => `tool-rail-${t.section}`), 'tool-rail-midi'],
+    triggers,
   );
+  if (folded) {
+    await more.click();
+    await expect(win.getByTestId('tool-more-menu')).toBeHidden();
+  }
   expect(order, 'every section there').not.toContain(null);
   for (let i = 1; i < order.length; i++)
     expect(
@@ -144,7 +199,10 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     const section = live.getByTestId(`section-${tool.section}`);
     await expect(win.getByTestId(`tool-rail-${tool.section}`)).toHaveAttribute('aria-expanded', 'false');
     await expect(section.getByTestId(tool.testId)).toHaveCount(0);
+    await reachTrigger(win, tool.section);
     await openSection(win, tool.section);
+    // In the open tool's place under LIVE (alpha.29's arranged grid).
+    await expect(toolPlace(win).getByTestId(`section-${tool.section}`)).toBeVisible();
     const line = section.getByTestId(`${tool.testId}-line`);
     await expect(line).toBeVisible();
     const said = (await line.innerText()).trim();
@@ -155,9 +213,9 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await expect(section.getByTestId(tool.testId)).toHaveText(`${tool.name}${said}`);
     await section.getByTestId(tool.testId).click();
     await opensAndShuts(win, tool.dialog);
-    await expectNoSeriousA11yIssues(win, `${tool.name}'s selected section`, '[data-testid="live-rest"]');
+    await expectToolsA11y(win, `${tool.name}'s selected section`);
   }
-  await expectNoSeriousA11yIssues(win, 'the setup tools’ sections, open', '[data-testid="live-rest"]');
+  await expectToolsA11y(win, 'the setup tools’ sections, open');
   // Picture in Picture only on top: no tool, no section, no More choices….
   await expect(win.getByTestId('tool-rail-picture-in-picture')).toHaveCount(0);
   await expect(live.getByTestId('section-picture-in-picture')).toHaveCount(0);

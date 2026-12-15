@@ -53,8 +53,17 @@ const layout = (win: Page) =>
       asks: bar ? [...bar.querySelectorAll('[data-what-is-this]')].filter(seen).length : 0,
     };
     const live: string[] = [];
-    const still = document.querySelector('[data-testid="live-still"]');
-    const rest = document.querySelector('[data-testid="live-rest"]');
+    // alpha.29, Pro Mode: LIVE's block is the arranged LIVE in the grid's live slot (`arrangement-live`, where
+    // LiveColumn's `live-still` stood until d10581c36), and the sections' own place is the open tool's scroll box in the
+    // grid's `tool` slot under it (ToolDock.tsx `tool-drawer-scroll`; ArrangementLive.tsx: "the grid keeps the tool and
+    // fixed Sound desk in their own slots"; 2d2aa5976, eb8aa9072), where alpha.28's `live-rest` held them. Simple Mode
+    // keeps alpha.28's live column (SimpleApp.tsx; ui29 CHANGES-29.md Layout §9). Each exists only in its own mode.
+    const still = document.querySelector(
+      '[data-testid="live-still"], [data-arrangement-slot="live"] [data-testid="arrangement-live"]',
+    );
+    const rest = document.querySelector(
+      '[data-testid="live-rest"], [data-arrangement-slot="tool"] [data-testid="tool-drawer-scroll"]',
+    );
     if (still && seen(still)) live.push(`the LIVE block: ${px(still.getBoundingClientRect().height)} tall`);
     if (rest && seen(rest)) {
       const r0 = rest.getBoundingClientRect();
@@ -113,8 +122,13 @@ const asksInSight = (win: Page) =>
  * every box around it that hides its overflow or scrolls, and by the window, as fit.ts's inSight): a section under LIVE
  * scrolled past the column's end lies under the bar along the bottom, out of sight, and is no target there.
  */
-const asksOverOthers = (win: Page) =>
-  win.evaluate((controls) => {
+const asksOverOthers = (win: Page, within?: string) => {
+  // Only the ? and targets inside `within`, where given: an open space over the window (the Wallpaper picker), whose
+  // targets are the ones in sight there.
+  const args = { controls: CONTROLS, inside: within ?? null };
+  return win.evaluate(({ controls, inside }) => {
+    const scope = inside === null ? document : document.querySelector(inside);
+    if (!scope) return [`nothing at ${inside ?? ''}`];
     interface Box {
       left: number;
       top: number;
@@ -148,11 +162,11 @@ const asksOverOthers = (win: Page) =>
       return box;
     };
     const out: string[] = [];
-    const others = [...document.querySelectorAll(controls)].flatMap((el) => {
+    const others = [...scope.querySelectorAll(controls)].flatMap((el) => {
       const box = seen(el);
       return box ? [{ el, box }] : [];
     });
-    for (const ask of document.querySelectorAll('[data-what-is-this]')) {
+    for (const ask of scope.querySelectorAll('[data-what-is-this]')) {
       const a = seen(ask);
       if (!a) continue;
       for (const { el: other, box: b } of others) {
@@ -168,7 +182,8 @@ const asksOverOthers = (win: Page) =>
       }
     }
     return out;
-  }, CONTROLS);
+  }, args);
+};
 
 /** Whatever of the top bar runs past the window's edge, and the page or the top bar scrolling sideways. */
 const topBarPastTheEdge = (win: Page) =>
@@ -204,6 +219,10 @@ for (const { mode, phones } of [
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
+      // alpha.29's top bar may fold QR code, MIDI and OSC into its More where the window is narrow (tool-rail-layout.ts;
+      // whether it should is the owner's open question, asserted neither way): a folded one is chosen through More.
+      const trigger = win.getByTestId(`tool-rail-${tool.id}`);
+      if (!(await trigger.isVisible())) await win.getByTestId('tool-more').click();
       await selectLiveTool(win, tool.id);
       if (mode === 'pro') {
         await closeLibrary(win);
@@ -265,9 +284,10 @@ for (const { mode, phones } of [
         // No playlist is open, so the middle shows the library's first presentation (library-store.ts loadLibrary),
         // with its slides' heading and that heading's ? (Middle.tsx, alpha.24 middlehelp).
         if (mode === 'pro') await expect(win.getByTestId('slide-grid')).toBeVisible();
+        // Not the Wallpapers' ?: alpha.29 keeps it in the Wallpaper row's picker, measured open below.
         const expected =
           mode === 'pro'
-            ? ['playlists', 'wallpapers', 'slides', 'controls', 'nextback', 'live', tool.help]
+            ? ['playlists', 'slides', 'controls', 'nextback', 'live', tool.help]
                 .map((id) => `what-is-this-${id}`)
                 .sort()
             : [];
@@ -332,7 +352,7 @@ for (const { mode, phones } of [
           });
           expect(flowFaults, `${where}: the flow Help target whole and uncovered`).toEqual([]);
           for (const ask of open) covered.add(ask.id);
-          expect([...covered].sort(), `${where}: original complete Help identity union`).toEqual(
+          expect([...covered].sort(), `${where}: closed and open-flow Help identity union`).toEqual(
             [...expected, 'what-is-this-sabhaflow'].sort(),
           );
           await space.getByTestId('sabha-flow-close').click();
@@ -346,6 +366,65 @@ for (const { mode, phones } of [
             `${where}: after closing flow, no Help over another target`,
           ).toEqual([]);
           expect(await topBarPastTheEdge(win), `${where}: after closing flow, the top bar fits`).toEqual([]);
+
+          // The Wallpapers' ? (alpha.28: in its panel at the left column's foot, in sight with the rest) is in the
+          // Wallpaper row's picker in alpha.29, at the end of its hint line (781956238; ui29 CHANGES-29.md Layout §5:
+          // "The picker does exactly what alpha.28's Wallpapers panel does"), so it is measured with the picker open, as
+          // the flow's is in its open space: its identity, at least 24 × 24 px, over no other target in the picker,
+          // whole in it and uncovered; and with it the original complete union.
+          await win.getByTestId('wallpaper-choose').click();
+          const picker = win.getByTestId('wallpaper-picker');
+          await expect(picker).toBeVisible();
+          const picked = await settledRead(
+            win,
+            size,
+            () => asksInSight(win),
+            `${where}: the open Wallpaper picker's Help at rest`,
+          );
+          expect(picked.map((ask) => ask.id).sort(), `${where}: exact open-picker Help identities`).toEqual(
+            [...expected, 'what-is-this-wallpapers'].sort(),
+          );
+          expect(
+            picked.filter((ask) => ask.width < 24 || ask.height < 24).map((ask) => ask.id),
+            `${where}: every open-picker-state Help target at least 24 × 24 px`,
+          ).toEqual([]);
+          expect(
+            await asksOverOthers(win, '[data-testid="wallpaper-picker"]'),
+            `${where}: the picker's ? over no other target in it`,
+          ).toEqual([]);
+          const pickerFaults = await picker.evaluate((el) => {
+            const ask = el.querySelector<HTMLButtonElement>('[data-testid="what-is-this-wallpapers"]');
+            if (!ask) return ['the picker has no Help target'];
+            const r = ask.getBoundingClientRect();
+            const p = el.getBoundingClientRect();
+            const faults: string[] = [];
+            if (r.left < p.left || r.top < p.top || r.right > p.right || r.bottom > p.bottom)
+              faults.push('the picker Help target is outside the picker');
+            // The picker lies over the window; its target must itself receive the pointer at its centre and inset
+            // edge midpoints, as the flow's does.
+            for (const [x, y] of [
+              [r.left + 1, r.top + r.height / 2],
+              [r.right - 1, r.top + r.height / 2],
+              [r.left + r.width / 2, r.top + 1],
+              [r.left + r.width / 2, r.bottom - 1],
+              [r.left + r.width / 2, r.top + r.height / 2],
+            ]) {
+              if (x === undefined || y === undefined || !ask.contains(document.elementFromPoint(x, y)))
+                faults.push('another foreground target covers the picker Help');
+            }
+            return faults;
+          });
+          expect(pickerFaults, `${where}: the picker Help target whole and uncovered`).toEqual([]);
+          for (const ask of picked) covered.add(ask.id);
+          expect([...covered].sort(), `${where}: original complete Help identity union`).toEqual(
+            [...expected, 'what-is-this-sabhaflow', 'what-is-this-wallpapers'].sort(),
+          );
+          await picker.getByTestId('wallpaper-picker-close').click();
+          await expect(picker).toHaveCount(0);
+          expect(
+            (await asksInSight(win)).map((ask) => ask.id).sort(),
+            `${where}: exact closed identities restored after the picker`,
+          ).toEqual(expected);
         }
         await help.dispatchEvent('click');
         await expect(help).toHaveAttribute('aria-pressed', 'false');

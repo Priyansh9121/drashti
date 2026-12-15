@@ -37,6 +37,40 @@ const overThePlaylists = (space: Locator) =>
     };
   });
 
+/**
+ * The left column's head row in Pro Mode (alpha.29, BUILD-SPEC.md §1a: "Library takes its own width and Sabha flow
+ * takes the rest"; 781956238, arrangement-left.css; alpha.28: equal halves), each in px: how far Library is from its own
+ * width (its icon, words, padding and edges), how far Sabha flow starts from the row's gap after Library, and how far
+ * it ends from the row's own end (inside its padding).
+ */
+const headRow = (win: Page) =>
+  win.getByTestId('column-left').evaluate((column) => {
+    const library = column.querySelector('[data-testid="library-button"]');
+    const flow = column.querySelector('[data-testid="sabha-flow-button"]');
+    const row = library?.parentElement;
+    if (!library || !flow || !row || flow.parentElement !== row) return null;
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const contents = document.createRange();
+    contents.selectNodeContents(library);
+    const own = getComputedStyle(library);
+    const ownWidth =
+      contents.getBoundingClientRect().width +
+      px(own.paddingLeft) +
+      px(own.paddingRight) +
+      px(own.borderLeftWidth) +
+      px(own.borderRightWidth);
+    const rowStyle = getComputedStyle(row);
+    const rowBox = row.getBoundingClientRect();
+    const rowEnd = rowBox.right - px(rowStyle.borderRightWidth) - px(rowStyle.paddingRight);
+    const libraryBox = library.getBoundingClientRect();
+    const flowBox = flow.getBoundingClientRect();
+    return {
+      libraryOwn: Math.abs(libraryBox.width - ownWidth),
+      flowStart: Math.abs(flowBox.left - libraryBox.right - px(rowStyle.columnGap)),
+      flowEnd: Math.abs(flowBox.right - rowEnd),
+    };
+  });
+
 /** The Sabha flow's space, its button and Library's, in the operator window's left column. */
 function parts(win: Page) {
   const left = win.getByTestId('column-left');
@@ -56,7 +90,8 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { space, button, library } = parts(win);
 
-  // Shut to begin with: where both names fit, the two buttons stay side by side in equal halves.
+  // Shut to begin with: where both names fit, the two buttons stay side by side, Library at its own width and Sabha
+  // flow the rest of the row (alpha.29, BUILD-SPEC.md §1a; alpha.28: equal halves).
   await expect(space).toHaveCount(0);
   await expect(library).toBeVisible();
   await expect(button).toHaveText('Sabha flow');
@@ -64,7 +99,11 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   const buttonBox = await button.boundingBox();
   expect(Math.round(buttonBox?.y ?? 0)).toBe(Math.round(libraryBox?.y ?? -1));
   expect(buttonBox?.x ?? 0).toBeGreaterThan(libraryBox?.x ?? Infinity);
-  expect(Math.abs((buttonBox?.width ?? 0) - (libraryBox?.width ?? Infinity))).toBeLessThan(1);
+  const row = await headRow(win);
+  expect(row, 'Library and Sabha flow in one head row').not.toBeNull();
+  expect(row?.libraryOwn ?? Infinity, 'Library at its own width').toBeLessThan(1);
+  expect(row?.flowStart ?? Infinity, 'Sabha flow from the gap after Library').toBeLessThan(1);
+  expect(row?.flowEnd ?? Infinity, 'Sabha flow to the row’s end').toBeLessThan(1);
   await sizeOperatorWindow(app, win, CI_WINDOW);
 
   // Open: its space over the playlists under its heading, at the column's top, both buttons gone, what it covers inert;
@@ -253,8 +292,9 @@ test('the Library and Sabha flow controls keep their complete names and targets 
       const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
       await splitter.focus();
       await splitter.press('Home');
-      // The playlists' least: 242 px since alpha.28 UI P3 (column-budget.test.ts), 220 before.
-      await expect(splitter).toHaveAttribute('aria-valuenow', '242');
+      // The playlists' least in Pro Mode: 224 px at every width (alpha.29: the Console arrangement's 1024 width,
+      // arrangement-columns.ts; 6883eeb92, 96a5ae10b); 242 px in alpha.28 (UI P3, column-budget.test.ts), 220 before.
+      await expect(splitter).toHaveAttribute('aria-valuenow', '224');
       await win.evaluate(async () => {
         await document.fonts.ready;
       });
@@ -288,21 +328,21 @@ test('the Library and Sabha flow controls keep their complete names and targets 
           out.push('the two controls overlap');
         return out;
       });
-      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 242 px`).toEqual([]);
+      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 224 px`).toEqual([]);
       const { button, library, space } = parts(win);
       const libraryBox = await library.boundingBox();
       const flowBox = await button.boundingBox();
-      expect(flowBox?.y ?? 0, 'the intact names need separate rows here').toBeGreaterThanOrEqual(
-        (libraryBox?.y ?? Infinity) + (libraryBox?.height ?? Infinity),
+      // alpha.29 keeps them side by side in the head row here too (BUILD-SPEC.md §1a: Library its own width, Sabha flow
+      // the rest; in a list column under 220 px their icons drop, never the words), where alpha.28 gave each its own row.
+      expect(Math.round(flowBox?.y ?? 0), 'the intact names side by side in one row here').toBe(
+        Math.round(libraryBox?.y ?? -1),
       );
-      expect(
-        Math.abs((flowBox?.x ?? 0) - (libraryBox?.x ?? Infinity)),
-        'each row starts at the same edge',
-      ).toBeLessThan(1);
-      expect(
-        Math.abs((flowBox?.width ?? 0) - (libraryBox?.width ?? Infinity)),
-        'both rows fill the same room',
-      ).toBeLessThan(1);
+      expect(flowBox?.x ?? 0, 'Sabha flow after Library').toBeGreaterThan(libraryBox?.x ?? Infinity);
+      const row = await headRow(win);
+      expect(row, 'Library and Sabha flow in one head row').not.toBeNull();
+      expect(row?.libraryOwn ?? Infinity, 'Library at its own width').toBeLessThan(1);
+      expect(row?.flowStart ?? Infinity, 'Sabha flow from the gap after Library').toBeLessThan(1);
+      expect(row?.flowEnd ?? Infinity, 'Sabha flow fills the rest of the row').toBeLessThan(1);
       await library.click();
       await expect(win.getByTestId('library-sheet')).toBeVisible();
       await expect(button).toHaveCount(0);

@@ -19,6 +19,21 @@ import { sizeOperatorWindow } from './window-size';
  *
  * At the owner's MacBook size, at 1400 px wide (LIVE 420 from there, P3b), at 1008 × 681 and at CI's 1024 × 645, both
  * under 700 px tall. Placeholder content only.
+ *
+ * alpha.29, Pro Mode: the Console arrangement's LIVE (68105b6ba, d10581c36: no live column in Pro Mode since; its LIVE
+ * is ArrangementLive's `arrangement-live`, 2d2aa5976). BUILD-SPEC.md §1: "LIVE: program, Up next, LIVE's warning
+ * lines, Back · Next · Oops", "Back, Next and Oops sit under the program in a `1fr 1.6fr auto` grid", the warning
+ * lines "between Up next and Back · Next · Oops". So, pinned part by part as the arrangement draws them
+ * (arrangement-live.css, 2d2aa5976):
+ *
+ * - the LIVE word's line, 24 px, as before (LivePreview's h-6), Oops no longer on it;
+ * - Up next's line under the picture: its 6 px over and the 26 px next picture, 32 px (`height: auto`, its least 30);
+ * - straight under it (no warning lines up), Back · Next · Oops's row, 44 px: its 6 px over, the 30 px buttons (the
+ *   approved mock's `.tb`, design-zones/mock.src.html:125) and its 8 px under; Next 1.6 times as wide as Back, Oops
+ *   last in the row;
+ * - the next picture first on Up next's line, from Back's left edge (both 12 px in), as before.
+ *
+ * The same at every size and whatever is next.
  */
 
 const SIZES = [
@@ -30,10 +45,18 @@ const SIZES = [
 
 const NOTHING_NEXT = 'Nothing next · Choose a row';
 
-/** The LIVE block's lines and parts, in the live column, to the tenth of a pixel. */
-const block = (win: Page) =>
-  win.evaluate(() => {
-    const column = document.querySelector('[data-testid="live-column"]');
+/** Where each Mode's LIVE block is: Simple Mode's live column, Pro Mode's Console arrangement's LIVE (alpha.29). */
+const LIVE_BLOCK = { pro: 'arrangement-live', simple: 'live-column' } as const;
+
+/**
+ * The LIVE block's lines and parts, to the tenth of a pixel. Simple Mode's in its live column: its words line under
+ * Back and Next, Next 1.8 times Back. Pro Mode's in the arrangement's LIVE: Up next's line over Back · Next · Oops's
+ * row (`under` from Up next's foot to the row's top), Next 1.6 times Back, Oops in the row after Next (BUILD-SPEC §1).
+ */
+const block = (win: Page, pro = false) => {
+  const at = { id: pro ? LIVE_BLOCK.pro : LIVE_BLOCK.simple, pro };
+  return win.evaluate(({ id, pro }) => {
+    const column = document.querySelector(`[data-testid="${id}"]`);
     const box = (selector: string) => column?.querySelector(selector)?.getBoundingClientRect() ?? null;
     const tenth = (n: number) => Math.round(n * 10) / 10;
     const head = column?.querySelector('#live-preview-title')?.parentElement?.getBoundingClientRect() ?? null;
@@ -48,21 +71,26 @@ const block = (win: Page) =>
       head: tenth(head.height),
       row: tenth(row.height),
       line: tenth(line.height),
-      under: tenth(line.top - row.bottom),
+      under: tenth(pro ? row.top - line.bottom : line.top - row.bottom),
       picture: tenth(picture.height),
-      // Next's width against 1.8 times Back's, to half a pixel.
-      ratio: Math.abs(next.width - 1.8 * back.width) <= 0.5,
+      // Next's width against 1.6 (Pro Mode) or 1.8 (Simple Mode) times Back's, to half a pixel.
+      ratio: Math.abs(next.width - (pro ? 1.6 : 1.8) * back.width) <= 0.5,
       // The next picture first on the line, from Back's left edge.
       pictureAtBack: Math.abs(picture.left - back.left) <= 0.5,
-      // Oops on the LIVE word's line, inside it (Pro Mode's; Simple Mode has none).
+      // Oops on the LIVE word's line, inside it (alpha.28's Pro Mode; Simple Mode has none).
       oopsInHead: oops ? oops.top >= head.top - 0.5 && oops.bottom <= head.bottom + 0.5 : null,
+      // Oops in Back · Next · Oops's row, inside it, after Next (alpha.29's Pro Mode).
+      oopsInRow: oops
+        ? oops.top >= row.top - 0.5 && oops.bottom <= row.bottom + 0.5 && oops.left >= next.right - 0.5
+        : null,
     };
-  });
+  }, at);
+};
 
-/** What the line under Back and Next says, in its seen words. */
+/** What the line by Back and Next says, in its seen words. */
 const says = (win: Page, pro: boolean) =>
   win
-    .getByTestId('live-column')
+    .getByTestId(pro ? LIVE_BLOCK.pro : LIVE_BLOCK.simple)
     .getByTestId(pro ? 'up-next-words' : 'next-caption')
     .evaluate((el) => el.textContent.replace(/\s+/gu, ' ').trim());
 
@@ -74,8 +102,15 @@ const goLive = (win: Page, last: boolean) =>
     await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex });
   }, last);
 
+/** Each Mode's claim (Pro Mode's in the Console arrangement since alpha.29: BUILD-SPEC.md §1). */
+const TITLES = {
+  pro: "Pro Mode: Up next under LIVE, Back | Next | Oops under it, the LIVE block's lines at the arrangement's heights at every size",
+  simple:
+    "Simple Mode: Back | Next, the next picture under them, Oops beside LIVE, the LIVE block's lines as high as before at every size",
+} as const;
+
 for (const mode of ['pro', 'simple'] as const) {
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode: Back | Next, the next picture under them, Oops beside LIVE, the LIVE block's lines as high as before at every size`, async () => {
+  test(TITLES[mode], async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -87,13 +122,14 @@ for (const mode of ['pro', 'simple'] as const) {
       }
       const expected = {
         head: 24,
-        row: 48,
-        line: pro ? 34 : 26,
+        row: pro ? 44 : 48,
+        line: pro ? 32 : 26,
         under: 0,
         picture: 26,
         ratio: true,
         pictureAtBack: true,
-        oopsInHead: pro ? true : null,
+        oopsInHead: pro ? false : null,
+        oopsInRow: pro ? true : null,
       };
       for (const size of SIZES) {
         const where = `${String(size.width)} × ${String(size.height)}`;
@@ -103,13 +139,15 @@ for (const mode of ['pro', 'simple'] as const) {
         await expect
           .poll(() => says(win, pro), { message: `${where}: what is next, named` })
           .toMatch(pro ? /^Up next \S.*slide 2/u : /slide 2/u);
-        await expect.poll(() => block(win), { message: `${where}: with a slide next` }).toEqual(expected);
+        await expect
+          .poll(() => block(win, pro), { message: `${where}: with a slide next` })
+          .toEqual(expected);
         // The last slide up, nothing after it: it says what to do, and nothing moves.
         await goLive(win, true);
         await expect
           .poll(() => says(win, pro), { message: `${where}: nothing next` })
           .toBe(pro ? `Up next ${NOTHING_NEXT}` : NOTHING_NEXT);
-        await expect.poll(() => block(win), { message: `${where}: nothing next` }).toEqual(expected);
+        await expect.poll(() => block(win, pro), { message: `${where}: nothing next` }).toEqual(expected);
       }
     } finally {
       await app.close();
