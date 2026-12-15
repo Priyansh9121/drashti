@@ -145,10 +145,16 @@ export function lowerThirdLiveFrame(
   return { frame, ornament: liveOrnament(t, false), needsFrame: true };
 }
 
+/** The Pro and Max live ornament at its strongest (Bold; Calm is half): the most its ray is ever shown. */
+export const LIVE_ORNAMENT_PEAK = 0.2;
+
 function liveOrnament(t: number, calm: boolean): NonNullable<LowerThirdLiveFrame['ornament']> {
   const period = calm ? 16000 : 8000;
   const progress = (Math.max(0, t) % period) / period;
-  return { progress, opacity: (calm ? 0.1 : 0.2) * Math.sin(Math.PI * progress) ** 2 };
+  return {
+    progress,
+    opacity: (calm ? LIVE_ORNAMENT_PEAK / 2 : LIVE_ORNAMENT_PEAK) * Math.sin(Math.PI * progress) ** 2,
+  };
 }
 
 export interface LowerThirdTakeoverFaces {
