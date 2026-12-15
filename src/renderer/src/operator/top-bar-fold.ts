@@ -75,7 +75,15 @@ export function useTopBarFolds(
       const chip = host
         .querySelector('[role="toolbar"] .placed-tool-trigger, [role="toolbar"] .placed-tool-more')
         ?.getBoundingClientRect().width;
-      setFolds(topBarFolds(count, folded.current, topBarStatesShort(states), chip || TOP_BAR_CHIP));
+      // A chip not drawn yet (no width) counts as the stylesheet's.
+      setFolds(
+        topBarFolds(
+          count,
+          folded.current,
+          topBarStatesShort(states),
+          chip !== undefined && chip > 0 ? chip : TOP_BAR_CHIP,
+        ),
+      );
     };
     measure();
     const sizes = new ResizeObserver(measure);
