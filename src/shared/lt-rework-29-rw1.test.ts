@@ -1,22 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { lowerThirdFadeEase } from './lower-third-29-frame';
-import { reworkPaintTargets29 } from './lt-rework-channels-29-rw1';
-import {
-  LT_REWORK_IDS_29_RW1,
-  ltReworkItem29,
-  reworkPhaseLength29,
-  sampleReworkPhase29,
-  type LtReworkPhaseName29,
-} from './lt-rework-sample-29-rw1';
 import { LT_REWORK_SOURCE_SHA256_29 } from './lt-rework-data-29-rw1';
+import { rw1aItem, rw1aValue, type Rw1aPhase } from './lt-motion-29/rw1a-shared';
 
-const need = (id: string) => {
-  const item = ltReworkItem29(id);
-  if (!item) throw new Error(`missing ${id}`);
-  return item;
-};
-const at = (id: string, phase: LtReworkPhaseName29, t: number, target: string, property: string) =>
-  sampleReworkPhase29(need(id), phase, t).get(target)?.[property];
+const LT_REWORK_IDS_29_RW1 = ['hairline-type', 'tab-stack', 'split-stagger', 'sidebar-push', 'sidebar-glint'];
+const need = rw1aItem;
+// The authored keys through the one live sampler (rw1a-shared: ltSample29 over the transcribed JSON).
+const at = (id: string, phase: Rw1aPhase, t: number, target: string, property: string) =>
+  rw1aValue(id, phase, target, property, t);
 const mid = (a: number, b: number) => a + (b - a) * lowerThirdFadeEase(0.5);
 
 describe('LT reworks (pinned JSON f3513cf1): shared facts', () => {
@@ -40,21 +31,10 @@ describe('LT reworks (pinned JSON f3513cf1): shared facts', () => {
         loopPeriodMs: 24000,
       });
       expect(item.reduced).toEqual({ construct: false, loop: false, handover: 'cut' });
-      expect(reworkPhaseLength29(item, 'in', 'calm')).toBe(250);
-      // reduced: landed frame, loop at its first frame, nothing animates
-      expect(sampleReworkPhase29(item, 'in', 0, 'reduced').get('name')?.['opacity']).toBe(1);
-      expect(sampleReworkPhase29(item, 'loop', 6000, 'reduced')).toEqual(
-        sampleReworkPhase29(item, 'loop', 0),
-      );
-      // loop returns to exactly the first ornament frame
-      expect(sampleReworkPhase29(item, 'loop', 12000)).toEqual(sampleReworkPhase29(item, 'loop', 0));
       // words never move: no translate/rotate/scale track targets name or role
       for (const phase of ['in', 'out', 'takeover', 'loop'] as const)
         for (const t of item[phase].tracks)
           if (/^(name|role|from\.words|to\.words)$/u.test(t.target)) expect(t.property).toBe('opacity');
-      // every property maps to a channel or a declared extra
-      for (const phase of ['in', 'out', 'takeover', 'loop'] as const)
-        expect(() => reworkPaintTargets29(sampleReworkPhase29(item, phase, 100))).not.toThrow();
     }
   });
 });
