@@ -57,6 +57,7 @@ import { textLang } from './lang';
 import './lower-third-29.css';
 import { useReviewedEnvironment } from './lower-third-29-environment';
 import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
+import { lowerThirdLengthAnimation29 } from '../../../shared/lower-third-template-length-29';
 import { mergeReviewedNative29 } from '../../../shared/lower-third-29-frame';
 // Registers every alpha.29 lower-third motion (the view's one import of the registry).
 import { ltMotion29 } from '../../../shared/lt-motion-29';
@@ -165,7 +166,10 @@ function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 
   return motion.owns.includes(phase);
 }
 
-/** An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. */
+/**
+ * An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. An alpha.29
+ * template's are its own plan's, whatever it is saved with: its scene runs that plan (finding 9).
+ */
 function liveLength29(
   layer: LowerThirdLayer,
   animation: LowerThirdAnimation,
@@ -173,7 +177,8 @@ function liveLength29(
   units: number,
   options: LowerThirdLiveOptions,
 ): number {
-  const base = lowerThirdLiveLength(animation, phase, units, options);
+  const timed = isTemplateStyle29(layer.look.style) ? lowerThirdLengthAnimation29(layer, phase) : animation;
+  const base = lowerThirdLiveLength(timed, phase, units, options);
   if (options.reduced || options.movement === 'calm') return base;
   const motion = layerMotion29(layer, options.tier, options.drawing);
   if (!motion || !motionOwns29(motion, layer, phase)) return base;
