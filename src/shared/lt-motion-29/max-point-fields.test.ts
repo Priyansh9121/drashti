@@ -511,10 +511,11 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
     }
   });
 
-  // Pinned at the stack the D5-B work sits on (3f96feedb0): ltv2's outgoing look (35173195a, 3bffd1b38) and the out from
-  // the live loop (e71c87736) changed the twin itself after the first base (5356992e5). These digests are the stack's
-  // own source's, computed apart from this branch under the test's runtime (Electron's node), and this branch's equal
-  // them: D5-B leaves the twin and the words exactly as the stack draws them.
+  // Pinned at the stack the D5-B work sits on (3f96feedb0), lead-approved (D4 takeover fromInk): ltv2's outgoing look
+  // (35173195a, 3bffd1b38) gave the twin's takeover nodes a fromInk after the first base (5356992e5). These digests are
+  // the stack's own source's, computed apart from this branch under the test's runtime (Electron's node), and this
+  // branch's equal them: D5-B leaves the twin and the words exactly as the stack draws them. With fromInk stripped, the
+  // twin is still exactly the first base's: nothing else of it moved.
   it('leaves the Pro twin and the words exactly as they were (scene and every frame, the stack at 3f96feedb0)', () => {
     /** Two FNV-1a passes and the length: a fingerprint of the twin's every value. */
     const digest = (text: string) => {
@@ -527,7 +528,7 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
       }
       return `${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}:${String(text.length)}`;
     };
-    const twin = (motion: LtMotion29) => {
+    const twin = (motion: LtMotion29, stripFromInk = false) => {
       const box = sampleLtBox29();
       const from = { ...box, x: 40, y: -12, width: 900, height: 180, px: 0.9 };
       const out: unknown[] = [];
@@ -543,9 +544,14 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
           ] as const)
             for (let ms = 0; ms <= length; ms += step) out.push(motion.frame(phase, ms, ctx));
         }
-      return digest(JSON.stringify(out));
+      return digest(
+        JSON.stringify(out, (key, value: unknown) => (stripFromInk && key === 'fromInk' ? undefined : value)),
+      );
     };
     expect(twin(GOLD_SPARKS_MOTION_29)).toBe('708dd07318f3aff6:710483');
     expect(twin(PARTICLES_GL_MOTION_29)).toBe('5a6dcb0d9d581e64:4156126');
+    // fromInk stripped: the first base's (5356992e5) digests.
+    expect(twin(GOLD_SPARKS_MOTION_29, true)).toBe('899f10f578731202:700795');
+    expect(twin(PARTICLES_GL_MOTION_29, true)).toBe('b9c321bfa28c7b78:4074254');
   });
 });
