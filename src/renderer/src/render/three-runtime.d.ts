@@ -17,12 +17,30 @@ declare module 'three' {
     toArray(): number[];
   }
   export class Euler {
+    constructor(x?: number, y?: number, z?: number);
+    x: number;
+    y: number;
+    z: number;
     set(x: number, y: number, z: number): this;
     toArray(): (number | string)[];
+  }
+  export class Quaternion {
+    constructor(x?: number, y?: number, z?: number, w?: number);
+    setFromEuler(euler: Euler): this;
+    angleTo(q: Quaternion): number;
+  }
+  export class Matrix4 {
+    elements: number[];
+    compose(position: Vector3, quaternion: Quaternion, scale: Vector3): this;
+    decompose(position: Vector3, quaternion: Quaternion, scale: Vector3): this;
+    makeScale(x: number, y: number, z: number): this;
+    setPosition(x: number, y: number, z: number): this;
   }
   export class Object3D {
     name: string;
     visible: boolean;
+    frustumCulled: boolean;
+    renderOrder: number;
     position: Vector3;
     rotation: Euler;
     scale: Vector3;
@@ -31,6 +49,7 @@ declare module 'three' {
     remove(...objects: Object3D[]): this;
     traverse(callback: (object: Object3D) => void): void;
     lookAt(x: number, y: number, z: number): void;
+    addEventListener(type: string, listener: (event: { type: string }) => void): void;
   }
   export class Group extends Object3D {}
   export class Camera extends Object3D {}
@@ -47,12 +66,21 @@ declare module 'three' {
     intensity: number;
   }
   export class BufferAttribute {
+    constructor(array: Float32Array | Uint32Array | Uint16Array, itemSize: number, normalized?: boolean);
     array: ArrayLike<number>;
     count: number;
+    /** Write-only in three (a setter): marks the attribute for upload. */
+    needsUpdate: boolean;
+    setUsage(usage: number): this;
     getX(index: number): number;
     getY(index: number): number;
     getZ(index: number): number;
+    getW(index: number): number;
+    setX(index: number, x: number): this;
     setZ(index: number, z: number): this;
+  }
+  export class InstancedBufferAttribute extends BufferAttribute {
+    constructor(array: Float32Array, itemSize: number, normalized?: boolean, meshPerAttribute?: number);
   }
   export class Float32BufferAttribute extends BufferAttribute {
     constructor(array: number[], itemSize: number, normalized?: boolean);
@@ -60,9 +88,13 @@ declare module 'three' {
   export class BufferGeometry {
     type: string;
     index: BufferAttribute | null;
+    drawRange: { start: number; count: number };
     getAttribute(name: string): BufferAttribute;
     setAttribute(name: string, attribute: BufferAttribute): this;
-    setIndex(index: number[]): this;
+    getIndex(): BufferAttribute | null;
+    setIndex(index: number[] | BufferAttribute | null): this;
+    setDrawRange(start: number, count: number): void;
+    addEventListener(type: string, listener: (event: { type: string }) => void): void;
     toNonIndexed(): BufferGeometry;
     computeVertexNormals(): void;
     translate(x: number, y: number, z: number): this;
@@ -128,9 +160,27 @@ declare module 'three' {
       closed: boolean,
     );
   }
+  export class IcosahedronGeometry extends BufferGeometry {
+    constructor(radius?: number, detail?: number);
+  }
+  export class CircleGeometry extends BufferGeometry {
+    constructor(radius?: number, segments?: number, thetaStart?: number, thetaLength?: number);
+  }
   export class Material {
     opacity: number;
+    transparent: boolean;
+    depthWrite: boolean;
+    side: number;
+    vertexColors: boolean;
+    polygonOffset: boolean;
+    polygonOffsetFactor: number;
+    polygonOffsetUnits: number;
+    onBeforeCompile: (shader: { vertexShader: string; fragmentShader: string }) => void;
+    customProgramCacheKey: () => string;
     dispose(): void;
+  }
+  export class MeshBasicMaterial extends Material {
+    constructor(options: { color: string; transparent: boolean; opacity: number });
   }
   export class MeshStandardMaterial extends Material {
     constructor(options: {
@@ -174,10 +224,21 @@ declare module 'three' {
     geometry: BufferGeometry;
     material: Material | Material[];
   }
+  export class InstancedMesh extends Mesh {
+    constructor(geometry: BufferGeometry, material: Material | Material[], count: number);
+    count: number;
+    instanceMatrix: InstancedBufferAttribute;
+    getMatrixAt(index: number, matrix: Matrix4): void;
+    setMatrixAt(index: number, matrix: Matrix4): void;
+    dispose(): this;
+  }
+  export const ShaderLib: { standard: { vertexShader: string; fragmentShader: string } };
   export class Scene extends Object3D {}
   export class OrthographicCamera extends Camera {
     readonly isOrthographicCamera: true;
     constructor(left: number, right: number, top: number, bottom: number, near: number, far: number);
+    near: number;
+    far: number;
     left: number;
     right: number;
     top: number;
@@ -202,6 +263,8 @@ declare module 'three' {
     forceContextLoss(): void;
   }
   export const SRGBColorSpace: string;
+  export const DynamicDrawUsage: number;
+  export const DoubleSide: number;
   export const NoColorSpace: string;
   export const LinearFilter: number;
 }

@@ -2,12 +2,14 @@
  * underline-ink (lifecycle, sha256 3c4c9122…): the retained native entry inks one open stroke under the name
  * (lower-third-vector-ornaments-29 'ink'). This item owns out / still / takeover:
  * - out, openSegmentFade: the same open stroke breaks into INK_SEGMENTS short open segments (gaps open at the
- *   centre of each period), then the segments fade together; the words fade in place.
+ *   centre of each period), then the segments fade together; the words fade in place over the out track's first
+ *   key (189 ms, D2), as in every other lifecycle.
  * - takeover, openPathContourMorph: the one open cubic stroke interpolates, point by point, from the outgoing
  *   underline contour (ctx.from) to this item's contour while the stationary words crossfade.
  * - loop, inkContourHighlight: one short low-opacity highlight slides along the open ink path by arc length.
  */
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -34,6 +36,7 @@ import {
   LNA_TAKEOVER_MS,
   num,
 } from './lifecycle-kit-lna';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const UNDERLINE_INK_ID = 'underline-ink';
 export const UNDERLINE_INK_SHA256 = '3c4c91220349019c92f72ace975837a67f1df21f026d78f7ac67b9099832130d';
@@ -42,6 +45,12 @@ export const UNDERLINE_INK_OUT_KEYS: readonly LtKey29[] = [
   { atMs: 0, value: 0 },
   { atMs: 189, value: 0.72 },
   { atMs: 420, value: 1 },
+];
+/** D2 (the lead's ruling for the owner, 16 Dec): the bold out words fade 1 -> 0 over the out track's first key. */
+export const UNDERLINE_INK_OUT_WORD_FADE_MS = 189;
+export const UNDERLINE_INK_OUT_WORD_KEYS: readonly LtKey29[] = [
+  { atMs: 0, value: 1 },
+  { atMs: UNDERLINE_INK_OUT_WORD_FADE_MS, value: 0 },
 ];
 /** JSON takeover.tracks[0] shared.inkPath openPathContourMorph. */
 export const UNDERLINE_INK_TAKEOVER_KEYS: readonly LtKey29[] = [
@@ -111,8 +120,8 @@ export function openSegmentFade(v: number): { dashArray: string; dashOffset: num
   const dash = period - gap;
   // Each dash is centred in its period, so the gaps open around the period boundaries.
   return {
-    dashArray: `${num(dash)} ${num(gap)}`,
-    dashOffset: Number(num(dash + gap / 2)),
+    dashArray: `${ltDashNum29(dash)} ${ltDashNum29(gap)}`,
+    dashOffset: Number(ltDashNum29(dash + gap / 2)),
     opacity: 1 - clamp01((v - INK_BROKEN_AT) / (1 - INK_BROKEN_AT)),
   };
 }
@@ -122,7 +131,7 @@ export function inkContourHighlight(v: number): { at: number; dashOffset: number
   const taper = Math.min(1, v * INK_HIGHLIGHT_TAPER, (1 - v) * INK_HIGHLIGHT_TAPER);
   return {
     at,
-    dashOffset: Number(num(INK_HIGHLIGHT_LENGTH / 2 - at)),
+    dashOffset: Number(ltDashNum29(INK_HIGHLIGHT_LENGTH / 2 - at)),
     opacity: LNA_LOOP_OPACITY_MAX * clamp01(taper),
   };
 }
@@ -140,7 +149,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   if (phase === 'out') {
     if (ctx.reduced) return { native: lnaNative(landed, 0, 0, 0), nodes: hidden(d) };
     const v = ltSample29(UNDERLINE_INK_OUT_KEYS, lnaOutTime(ms, ctx));
-    const words = 1 - v;
+    // Bold: the words clear by 189 ms (D2). Calm keeps its whole-out word fade inside the approved 180 ms.
+    const words = ctx.movement === 'calm' ? 1 - v : ltSample29(UNDERLINE_INK_OUT_WORD_KEYS, ms);
     const broken = openSegmentFade(v);
     return {
       native: lnaNative(landed, 1, words, words, { lottie: 0 }),
@@ -216,7 +226,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const underlineInkMotion: LtMotion29 = {
+export const underlineInkMotion: LtMotion29 = ltOutFromLoop29({
   id: UNDERLINE_INK_ID,
   kind: 'lifecycle',
   sha256: UNDERLINE_INK_SHA256,
@@ -227,5 +237,5 @@ export const underlineInkMotion: LtMotion29 = {
   loopMs: LNA_LOOP_MS,
   scene,
   frame,
-};
+});
 registerLtMotion29(underlineInkMotion);

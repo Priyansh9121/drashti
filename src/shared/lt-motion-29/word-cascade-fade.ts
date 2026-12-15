@@ -24,6 +24,7 @@ import {
   type LtNodeFrame29,
 } from './contract';
 import { rw2bClock, rw2bNum, rw2bOrnament, rw2bValue } from './rw2b-common';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 /** Not in the JSON: the relay dot's opacity while it rides during in / takeover (the loop's own ceiling, 0.2). */
 export const WORD_CASCADE_FADE_RELAY_OPACITY = 0.2;
@@ -270,7 +271,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const wordCascadeFade29: LtMotion29 = {
+export const wordCascadeFade29: LtMotion29 = ltOutFromLoop29({
   id: 'word-cascade-fade',
   kind: 'rework',
   sha256: design.sha256,
@@ -281,5 +282,5 @@ export const wordCascadeFade29: LtMotion29 = {
   loopMs: design.loop.durationMs,
   scene,
   frame,
-};
+});
 registerLtMotion29(wordCascadeFade29);

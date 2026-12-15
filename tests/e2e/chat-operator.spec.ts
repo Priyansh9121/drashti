@@ -22,7 +22,17 @@ import { logLines } from './log-lines';
  * and tokens are made at run time and never printed.
  */
 
-const live = (win: Page) => win.getByRole('complementary', { name: 'Live', exact: true });
+/**
+ * Under LIVE, where each mode keeps the open tool. Pro Mode (alpha.29): the arrangement grid's own `tool` slot, under the
+ * LIVE monitor, not inside LIVE's complementary (ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in
+ * their own slots"; 2d2aa5976, eb8aa9072). Simple Mode keeps alpha.28's live column (SimpleApp.tsx; ui29 CHANGES-29.md
+ * Layout §9), the section inside its complementary "Live". Each place exists only in its own mode.
+ */
+const live = (win: Page) =>
+  win
+    .getByTestId('arrangement-grid')
+    .locator('[data-arrangement-slot="tool"]')
+    .or(win.getByTestId('simple-mode').getByRole('complementary', { name: 'Live', exact: true }));
 const section = (win: Page) => live(win).getByTestId('section-chat');
 const toggle = (win: Page) => win.getByTestId('tool-rail-chat');
 
@@ -348,10 +358,14 @@ test('Report a Problem’s picture of the window has the open Chat section blank
     if (!line.includes('half typed')) await box.press('Enter');
   }
   await expect(chat.getByTestId('chat-message')).toHaveCount(2);
-  // Where the private box is, as a share of the window (the picture's small copy is the window at 320 wide).
+  // Where the private box is, as a share of the window (the picture's small copy is the window at 320 wide), as much of
+  // it as the room under LIVE shows: alpha.29's arranged tool slot's scroll box (2d2aa5976; ToolDock.tsx
+  // tool-drawer-scroll, between LIVE and the notices' place, as alpha.28's live-rest was).
   const share = await win.evaluate(() => {
     const el = document.querySelector('[data-testid="section-chat"][data-report-private]');
-    const scroller = document.querySelector('[data-testid="live-rest"]');
+    const scroller = document.querySelector(
+      '[data-arrangement-slot="tool"] [data-testid="tool-drawer-scroll"]',
+    );
     if (!el || !scroller) return null;
     const r = el.getBoundingClientRect();
     const s = scroller.getBoundingClientRect();

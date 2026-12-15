@@ -21,6 +21,7 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const k = (...pairs: readonly (readonly [number, number])[]): readonly LtKey29[] =>
   pairs.map(([atMs, value]) => ({ atMs, value }));
@@ -295,7 +296,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   return paint(ctx, { ...LANDED, branch: S(K.loop.branch, t), glow: S(K.loop.opacity, t) }, 1, 1, {});
 }
 
-export const swapSlide29: LtMotion29 = {
+export const swapSlide29: LtMotion29 = ltOutFromLoop29({
   id: 'swap-slide',
   kind: 'rework',
   sha256: 'b25325dcaaf0e0dd891735397c4087224641ce751413cce4a9c6a0d7464495cd',
@@ -306,6 +307,6 @@ export const swapSlide29: LtMotion29 = {
   loopMs: SWAP_SLIDE_MS.loop,
   scene: swapSlideScene,
   frame,
-};
+});
 
 registerLtMotion29(swapSlide29);

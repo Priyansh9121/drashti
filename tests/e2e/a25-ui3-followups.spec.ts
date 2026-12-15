@@ -331,7 +331,11 @@ for (const { name, contentWidth } of [
         await win.mouse.down();
         await win.mouse.move(x + delta, y);
         await win.mouse.up();
-        await expect(splitter).toHaveAttribute('aria-valuenow', String(before - delta));
+        // A drag lands on whole pixels (ui/Splitter.tsx: its clamp rounds, as it always has). alpha.28's live column
+        // was a whole 380 px here; the Console arrangement's (68105b6ba, d10581c36) defaults to the 1024-to-1280
+        // interpolation, 302.5 px at 1040 (arrangement-grid.ts DEFINITIONS.console [300, 340], 6883eeb92; BUILD-SPEC.md
+        // §2: "between those, interpolate linearly"), so the drag's whole pixels are that sum rounded as it rounds it.
+        await expect(splitter).toHaveAttribute('aria-valuenow', String(Math.round(before - delta)));
         await expect.poll(async () => (await read()).group.contentWidth).toBe(contentWidth);
         await settleControls();
       }

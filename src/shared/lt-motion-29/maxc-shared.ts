@@ -1,17 +1,12 @@
 /**
  * Shared pure helpers for the two maxc Max items (beam-gl, gold-thread): flat-twin projection, SVG attribute
- * formatting, the Calm crossfade, and the GPU volume units. No DOM, clock or randomness.
+ * formatting, the Calm crossfade, and their GPU volumes' keys (built per band in gpu.ts's ONE unit space by each
+ * item's gpuFor). No DOM, clock or randomness.
  */
 import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
-import { ltSample29, type LtBox29, type LtKey29 } from './contract';
+import { ltSample29, type LtKey29 } from './contract';
+import { LT_GPU_REST_29, type LtGpuChannel29 } from './gpu';
 
-/**
- * The GPU volumes are band-relative, but `LtMotion29.gpu` is static. It is computed for this nominal 1080p band
- * (authored px); each item also exports a `(box) => TemplateVolume29[]` builder for the measured band.
- */
-export const LT_MAXC_NOMINAL_BOX_29: LtBox29 = { width: 1100, height: 208, px: 1, lines: [] };
-/** Template-source convention: one scene unit is 100 authored px, origin at the band centre, y up. */
-export const LT_MAXC_UNITS_PER_PX_29 = 0.01;
 /** Same material numbers as the template-source Max volumes. */
 export const LT_MAXC_MATERIAL_29 = { roughness: 0.42, metalness: 0.35, colourRole: 'accent' } as const;
 export const LT_MAXC_SEGMENTS_MAX_29 = 24;
@@ -59,32 +54,53 @@ export function ltCalmFade29(ms: number, lengthMs: number): number {
   return ltSample29(ltKeys29([0, 0], [lengthMs, 1]), ms);
 }
 
-/** A phase position for a VolumeKeyframe29 (`p` is a fraction of the phase), rounded so it reads in data. */
-export function ltPhaseP29(atMs: number, lengthMs: number): number {
-  return Math.round((atMs / lengthMs) * 1e6) / 1e6;
+/** One channel of a phase for ltGpuKeys29: JSON keys ([atMs, value], ltKeys29), or one value held through the phase. */
+export type LtGpuTrack29 = readonly LtKey29[] | number;
+
+/** A track with every value mapped (a linear map keeps its eased curve exactly). */
+export function ltMapKeys29(keys: readonly LtKey29[], map: (value: number) => number): LtKey29[] {
+  return keys.map(({ atMs, value }) => ({ atMs, value: map(value) }));
 }
 
-type Channel = Exclude<keyof VolumeKeyframe29, 'p'>;
+/** A track read at other times (ltSample29): its values there, eased between them anew. */
+export function ltKeysAt29(keys: readonly LtKey29[], times: readonly number[]): LtKey29[] {
+  return times.map((atMs) => ({ atMs, value: ltSample29(keys, atMs) }));
+}
+
 /**
- * Per-channel reading of a volume track. A channel absent at a key is not keyed there (each JSON track keeps its own
- * key times, verbatim); it holds before its first key and after its last, and eases with ltEase29 between its keys.
+ * A phase's VolumeKeyframe29 list from per-channel tracks (gpu.ts reads keys per channel). Each optional channel is
+ * keyed at its own JSON times only, so ltGpuChannel29 reads it exactly as ltSample29 reads its track; a held value
+ * is keyed once, at p 0. z and opacity, which every key must give, are sampled at every key time: exact as long as no
+ * other channel's key falls inside one of their eased segments (a key there would bend their curve; the items' tests
+ * hold them to the flat twin). p = atMs / lengthMs.
  */
-export function ltVolumeChannel29(
-  keys: readonly VolumeKeyframe29[],
-  channel: Channel,
-  p: number,
-  fallback = channel === 'opacity' || channel.startsWith('scale') ? 1 : 0,
-): number {
-  const own: LtKey29[] = [];
-  for (const key of keys) {
-    const value = key[channel];
-    if (typeof value === 'number') own.push({ atMs: key.p, value });
-  }
-  return own.length > 0 ? ltSample29(own, p) : fallback;
-}
-
-/** Band px -> GPU scene units (origin at the band centre, y up). */
-export function ltUnits29(box: LtBox29, x: number, y: number): readonly [number, number] {
-  const k = LT_MAXC_UNITS_PER_PX_29 / box.px;
-  return [(x - box.width / 2) * k, (box.height / 2 - y) * k];
+export function ltGpuKeys29(
+  lengthMs: number,
+  tracks: Readonly<Partial<Record<LtGpuChannel29, LtGpuTrack29>>>,
+): VolumeKeyframe29[] {
+  const own = new Map<LtGpuChannel29, readonly LtKey29[]>();
+  for (const [channel, track] of Object.entries(tracks) as [LtGpuChannel29, LtGpuTrack29 | undefined][])
+    if (track !== undefined)
+      own.set(channel, typeof track === 'number' ? [{ atMs: 0, value: track }] : track);
+  const times = new Set<number>([0, lengthMs]);
+  for (const keys of own.values()) for (const key of keys) times.add(key.atMs);
+  const required = (channel: 'z' | 'opacity', at: number) => {
+    const keys = own.get(channel);
+    return keys ? ltSample29(keys, at) : LT_GPU_REST_29[channel];
+  };
+  return [...times]
+    .sort((a, b) => a - b)
+    .map((at) => {
+      const key: { -readonly [K in keyof VolumeKeyframe29]: VolumeKeyframe29[K] } = {
+        p: at / lengthMs,
+        z: required('z', at),
+        opacity: required('opacity', at),
+      };
+      for (const [channel, keys] of own) {
+        if (channel === 'z' || channel === 'opacity') continue;
+        const hit = keys.find((k) => k.atMs === at);
+        if (hit) key[channel] = hit.value;
+      }
+      return key;
+    });
 }

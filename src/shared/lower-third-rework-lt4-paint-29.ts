@@ -1,4 +1,6 @@
 /** Pure paint functions for rework channels the existing paint core lacks. Value + native geometry in, style/attribute values out. */
+import { ltDashNum29 } from './lt-dash-29';
+
 export type Rect29 = readonly [x: number, y: number, width: number, height: number];
 export type Pt29 = readonly [number, number];
 
@@ -10,7 +12,10 @@ const num = (n: number) => String(Math.round(n * 1e4) / 1e4);
 export function paintUnzip29(progress: number) {
   const p = clamp(progress),
     a = (1 - p) / 2;
-  return { strokeDasharray: `${num(a)} ${num(p)} ${num(a)} 0`, strokeDashoffset: '0' };
+  return {
+    strokeDasharray: `${ltDashNum29(a)} ${ltDashNum29(p)} ${ltDashNum29(a)} 0`,
+    strokeDashoffset: '0',
+  };
 }
 
 /** boundsMorph: interpolate retained native bounds into incoming bounds. */

@@ -37,6 +37,7 @@ import {
   stage,
   takeoverWords,
 } from './lnb-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const TYPE_CARET_ID = 'type-caret';
 export const TYPE_CARET_SHA256 = '830a5f7fc58bcd15b9e90814883a1793dc5ee747e7a78305cadc083ede2df5b5';
@@ -249,7 +250,7 @@ function still(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   };
 }
 
-export const TYPE_CARET_MOTION: LtMotion29 = {
+export const TYPE_CARET_MOTION: LtMotion29 = ltOutFromLoop29({
   id: TYPE_CARET_ID,
   kind: 'lifecycle',
   sha256: TYPE_CARET_SHA256,
@@ -265,5 +266,5 @@ export const TYPE_CARET_MOTION: LtMotion29 = {
     if (phase === 'still') return still(ms, ctx);
     return {};
   },
-};
+});
 registerLtMotion29(TYPE_CARET_MOTION);

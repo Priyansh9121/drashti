@@ -384,35 +384,67 @@ const INKS = [
   ['data-lt29-stroke', 'stroke'],
 ] as const satisfies readonly (readonly [string, keyof LtPaintStyle29])[];
 
+/**
+ * What a node was last painted with, field by field (sc-pout): a frame compares with it instead of reading the page's
+ * attributes and styles back (a read of each field, every frame: particles-gl writes 229 a frame). Only a field never
+ * written yet is read back once. Kept per set of targets: every drawing of the view reads new ones, and so starts anew
+ * after anything React itself drew on the nodes.
+ */
+type LtWritten29 = Map<string, string | number>;
+const writtenBy = new WeakMap<LtMotionTargets29, Map<LtPaintable29, LtWritten29>>();
+
 /** Write one node's paint: only the fields the frame gives; the rest keep their last paint. */
-export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29): void {
+export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29, written?: LtWritten29): void {
   for (const key of GEOMETRY) {
     const value = paint[key];
     if (value === undefined) continue;
+    const was = written?.get(key);
+    if (was === value) continue;
     const text = String(value);
-    if (element.getAttribute(key) !== text) element.setAttribute(key, text);
+    if (was !== undefined || element.getAttribute(key) !== text) element.setAttribute(key, text);
+    written?.set(key, value);
   }
   for (const [key, property] of STYLE) {
     const value = paint[key];
     if (value === undefined) continue;
+    const was = written?.get(property);
+    if (was === value) continue;
     const text = String(value);
-    if (element.style[property] !== text) element.style[property] = text;
+    if (was !== undefined || element.style[property] !== text) element.style[property] = text;
+    written?.set(property, value);
   }
   // The outgoing look's share of its colour (a takeover's part that morphs from the outgoing picture's).
   if (paint.fromInk === undefined) return;
   for (const [attribute, property] of INKS) {
-    const value = element.getAttribute(attribute);
+    // The ink pair React drew on the node, read once per set of targets like any field (sc-pout).
+    const known = written?.get(attribute);
+    const value = typeof known === 'string' ? known : element.getAttribute(attribute);
+    written?.set(attribute, value ?? '');
     if (!colour(value)) continue;
     const text = ltFromInkMix29(value, paint.fromInk);
-    if (element.style[property] !== text) element.style[property] = text;
+    const was = written?.get(property);
+    if (was === text) continue;
+    if (was !== undefined || element.style[property] !== text) element.style[property] = text;
+    written?.set(property, text);
   }
 }
 
 /** Write one frame() to the retained nodes. An absent node keeps its last paint. */
 export function paintLtFrame29(targets: LtMotionTargets29, frame: LtMotionFrame29): void {
+  let written = writtenBy.get(targets);
+  if (!written) {
+    written = new Map();
+    writtenBy.set(targets, written);
+  }
   for (const node of frame.nodes ?? []) {
     const element = targets.nodes.get(node.id);
-    if (element) paintLtNode29(element, node);
+    if (!element) continue;
+    let mine = written.get(element);
+    if (!mine) {
+      mine = new Map();
+      written.set(element, mine);
+    }
+    paintLtNode29(element, node, mine);
   }
 }
 

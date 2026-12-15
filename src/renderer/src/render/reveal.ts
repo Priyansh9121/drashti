@@ -1,4 +1,5 @@
 import type { Movement } from '../../../shared/looks';
+import { joinConjuncts } from '../../../shared/lower-third-animations';
 import type { TextRun } from '../../../shared/model';
 import { EASE, seg } from './easing';
 
@@ -58,9 +59,12 @@ export function wordUnits(text: string, locale: string | undefined): string[] {
   return units;
 }
 
-/** A letter effect's smallest unit is a whole shaped grapheme, including every Indic mark and joiner. */
+/**
+ * A letter effect's smallest unit is a whole shaped grapheme, including every Indic mark and joiner. A conjunct stays
+ * one on a phone's or tablet's browser before Unicode 15.1 too (joinConjuncts), as Electron's own engine keeps it.
+ */
 export function graphemeUnits(text: string, locale: string | undefined): string[] {
-  return [...new Intl.Segmenter(locale, { granularity: 'grapheme' }).segment(text)].map(
+  return joinConjuncts(new Intl.Segmenter(locale, { granularity: 'grapheme' }).segment(text)).map(
     (unit) => unit.segment,
   );
 }

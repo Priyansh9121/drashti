@@ -24,6 +24,7 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const GOLD_SPARKS_ID_29 = 'gold-sparks';
 export const GOLD_SPARKS_SHA256_29 = '27f0128ba7eedef1210e10611d124a8271f2c99a680461cfea6036914ec1d4f9';
@@ -463,7 +464,7 @@ export const GOLD_SPARKS_GPU_29: readonly TemplateVolume29[] = [
   },
 ];
 
-export const GOLD_SPARKS_MOTION_29: LtMotion29 = {
+export const GOLD_SPARKS_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: GOLD_SPARKS_ID_29,
   kind: 'rework',
   sha256: GOLD_SPARKS_SHA256_29,
@@ -475,6 +476,6 @@ export const GOLD_SPARKS_MOTION_29: LtMotion29 = {
   gpu: GOLD_SPARKS_GPU_29,
   scene: goldSparksScene29,
   frame: goldSparksFrame29,
-};
+});
 
 registerLtMotion29(GOLD_SPARKS_MOTION_29);

@@ -367,7 +367,7 @@ test('Simple Mode, the playlists at their least in 1024 × 645, with a scrollbar
   }
 });
 
-test('a wide column (1410 × 900, the playlists as they open): every kind of row is one 32 px line as before, its name and its end buttons centred on it', async () => {
+test('a wide column (1410 × 900, the playlists as they open): every kind of row is one 32 px line as before, or a Repeat Slides row two lines, its name and its end buttons centred on it', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   try {
@@ -388,7 +388,11 @@ test('a wide column (1410 × 900, the playlists as they open): every kind of row
       // put its end buttons on a second line under its name, as a25's narrow rule does (its name keeps its 3rem, whole,
       // and nothing lies over it: check above): the owner's ruling for the left column (12 Dec 2026, ~10:2x: "Yes, A2";
       // the playlists' even 32 px edges kept). Where the scrollbar takes none, as on his Mac, one 32 px line as before.
-      if (kind.key === 'repeatIn' && s.scrollbar > 0 && s.row.height > 2 * s.rem + 0.5) {
+      // alpha.29 (the lead's ruling under the owner's delegation, 15 Dec 2026: two-line rows in the narrower alpha.29
+      // column are accepted): Pro Mode's list column opens here at 258 px, not alpha.28's 316, so a Repeat Slides row,
+      // in a folder or not, may take that same second line with or without a scrollbar (a25's narrow rule: only Repeat
+      // Slides rows wrap, REPEAT_ROW_END). Every other kind of row keeps one 32 px line, as before.
+      if (kind.start && s.row.height > 2 * s.rem + 0.5) {
         const at = `${where}, scrollbars taking ${String(s.scrollbar)} px`;
         expect(
           s.row.height,

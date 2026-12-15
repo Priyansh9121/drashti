@@ -219,13 +219,13 @@ export function ltGpuProblems29(volumes: readonly TemplateVolume29[]): string[] 
     if (!['swept-profile', 'chamfered-solid', 'point-field'].includes(volume.geometry))
       out.push(`${at}: unknown geometry`);
     if (!ORNAMENT_VOLUME_PROFILES.some((name) => name === volume.profile))
-      out.push(`${at}: profile not in the kernel's words`);
+      out.push(`${at}: profile not in the kernel’s words`);
     if (field && volume.profile === 'open-rectangular-channel') out.push(`${at}: a bead cannot be a channel`);
     if (!point3(volume.position)) out.push(`${at}: bad position`);
     if (volume.path.length < 2 || volume.path.length > 64 || !volume.path.every(point3))
       out.push(`${at}: path needs 2..64 finite points`);
     if (!finite(volume.depth) || volume.depth < LT_GPU_SECTION_MIN_29)
-      out.push(`${at}: depth under the kernel's thinnest section`);
+      out.push(`${at}: depth under the kernel’s thinnest section`);
     if (
       !Number.isInteger(volume.segmentsMax) ||
       volume.segmentsMax < 1 ||
@@ -240,7 +240,7 @@ export function ltGpuProblems29(volumes: readonly TemplateVolume29[]): string[] 
       volume.thickness !== undefined &&
       (!swept || !finite(volume.thickness) || volume.thickness < LT_GPU_SECTION_MIN_29)
     )
-      out.push(`${at}: thickness is a swept profile's, at least the kernel's thinnest section`);
+      out.push(`${at}: thickness is a swept profile’s, at least the kernel’s thinnest section`);
     if (volume.contour) {
       const [a, b] = volume.contour.span;
       if (!swept || !finite(a, b) || a === b) out.push(`${at}: contour needs a swept profile and a span`);
@@ -280,7 +280,7 @@ export function ltGpuProblems29(volumes: readonly TemplateVolume29[]): string[] 
     if (!(reach <= LT_GPU_DEPTH_MAX_29))
       out.push(`${at}: reaches ${String(reach)} units in z, past the camera`);
     if (volume.view?.kind === 'perspective' && !(reach < volume.view.focal))
-      out.push(`${at}: reaches the perspective's eye (z ${String(reach)} >= focal)`);
+      out.push(`${at}: reaches the perspective’s eye (z ${String(reach)} >= focal)`);
     for (const [name, keys] of lists) {
       if (keys.length === 0) out.push(`${at}.${name}: no keyframes`);
       let last = -Infinity;
@@ -313,7 +313,7 @@ function depthReach(
   lists: readonly (readonly [string, readonly VolumeKeyframe29[]])[],
 ): number {
   const most = (values: readonly number[]) => values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  const keys = most(lists.flatMap(([, list]) => list.map((key) => key.z)));
+  const keys = most(lists.flatMap(([, list]) => list.map((key) => key.z ?? 0)));
   const fold = most(lists.flatMap(([, list]) => list.map((key) => key.fold ?? 0)));
   const field = volume.points;
   const local = field

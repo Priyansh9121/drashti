@@ -26,6 +26,7 @@ import {
   type LtNodeFrame29,
   type LtNodePaint29,
 } from './contract';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const keys = (pairs: readonly (readonly [number, number])[]): readonly LtKey29[] =>
   pairs.map(([atMs, value]) => ({ atMs, value }));
@@ -384,7 +385,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   };
 }
 
-export const plateShutter29: LtMotion29 = {
+export const plateShutter29: LtMotion29 = ltOutFromLoop29({
   id: A.id,
   kind: 'rework',
   sha256: A.sha256,
@@ -395,6 +396,6 @@ export const plateShutter29: LtMotion29 = {
   loopMs: A.loop.durationMs,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(plateShutter29);

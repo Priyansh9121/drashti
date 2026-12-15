@@ -18,6 +18,19 @@ import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
  * 700 with nothing open (his "Yes, fix it", the same day: 2 px short of the 140 px its room needs until then).
  */
 
+/*
+ * alpha.29: Pro Mode opens in the Console arrangement (68105b6ba), its LIVE in the grid's own LIVE slot
+ * (`[data-arrangement-slot="live"]`, d10581c36 + 2d2aa5976), the right column 300 px at 1024 and 340 at 1280, linear
+ * between, 300 below 1024 (BUILD-SPEC.md §2 A "224 · 1fr · 300 | 258 · 1fr · 340"; arrangement-grid.ts
+ * DEFINITIONS.console [300, 340], 6883eeb92; its least, arrangement-columns.ts minLive, the 1024 width). LIVE's picture
+ * is LivePreview's as before: its section 12 px in from each side (px-3), the frame's 2 px border round the picture. So
+ * the least picture is 300 − 24 − 4 = 272 px wide (alpha.28's 300 was the picture in a live column of 364–420 px), and
+ * at every size the frame spans the slot less those 12 px each side: the picture at the column's width.
+ */
+const LIVE_SLOT_LEAST = 300;
+const LIVE_SECTION_INSET = 12;
+const LIVE_PICTURE_LEAST = LIVE_SLOT_LEAST - 2 * LIVE_SECTION_INSET - 2 * 2;
+
 for (const size of [
   { width: 1024, height: 645 },
   { width: 1008, height: 681 },
@@ -32,14 +45,21 @@ for (const size of [
       await operatorReady(win);
       await sizeOperatorWindow(app, win, size);
       const live = win.getByTestId('live-preview');
+      const slot = win.locator('[data-arrangement-slot="live"]');
       await expect(live).toBeVisible();
+      await expect(slot.getByTestId('live-preview'), "LIVE's picture in its slot").toHaveCount(1);
       await expect
         .poll(async () => {
           const box = await live.boundingBox();
-          if (!box) return null;
+          const room = await slot.boundingBox();
+          if (!box || !room) return null;
           // The frame's 2 px border round a 16:9 picture.
           const inner = { width: box.width - 4, height: box.height - 4 };
-          return Math.abs(inner.height - (inner.width * 9) / 16) <= 1.5 && inner.width >= 300;
+          return (
+            Math.abs(inner.height - (inner.width * 9) / 16) <= 1.5 &&
+            inner.width >= LIVE_PICTURE_LEAST &&
+            Math.abs(box.width - (room.width - 2 * LIVE_SECTION_INSET)) <= 0.5
+          );
         })
         .toBe(true);
     } finally {

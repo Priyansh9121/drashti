@@ -36,6 +36,7 @@ import {
   stage,
   takeoverWords,
 } from './lnb-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const TICKER_BAND_ID = 'ticker-band';
 export const TICKER_BAND_SHA256 = 'ca8c44122aa6407393008fc45eb79fa60880920dbdce67677fbbdd93024995fa';
@@ -55,8 +56,12 @@ export const TICKER_BAND_SEAM_COMPLETE = 0.8;
 export const TICKER_BAND_PAD_X_EM = 0.25;
 export const TICKER_BAND_PAD_Y_EM = 0.08;
 export const TICKER_BAND_RADIUS_EM = 0.07;
-/** NOT IN THE JSON (owner's look): the out value by which the role words have cleared off the band. */
-export const TICKER_BAND_ROLE_CLEAR = 0.5;
+/**
+ * NOT IN THE JSON: the out value by which the role words have cleared off the band. The lead's ruling for the
+ * owner (16 Dec): 0.7, so on the eased out track the role clears at about 63 ms (0.5 cleared it in about 33 ms).
+ * The JSON's order still holds: the band narrows only after the role has gone, into its seam by the 0.8 key.
+ */
+export const TICKER_BAND_ROLE_CLEAR = 0.7;
 /** NOT IN THE JSON: the seam's height, 1080p px. */
 export const TICKER_BAND_SEAM_PX = 3;
 /** NOT IN THE JSON: the dotted path's dot size (stroke width and dash), 1080p px. */
@@ -204,7 +209,7 @@ function still(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   };
 }
 
-export const TICKER_BAND_MOTION: LtMotion29 = {
+export const TICKER_BAND_MOTION: LtMotion29 = ltOutFromLoop29({
   id: TICKER_BAND_ID,
   kind: 'lifecycle',
   sha256: TICKER_BAND_SHA256,
@@ -220,5 +225,5 @@ export const TICKER_BAND_MOTION: LtMotion29 = {
     if (phase === 'still') return still(ms, ctx);
     return {};
   },
-};
+});
 registerLtMotion29(TICKER_BAND_MOTION);

@@ -29,6 +29,7 @@ import {
   pointsAttr,
   type Part29,
 } from './rw1b-geometry';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const SIDEBAR_PUSH_ID = 'sidebar-push';
 export const SIDEBAR_PUSH_SHA256 = '68b04dce4687b90966be0b7a07a2170dac2c8397abd036f46750d77cd7cb072d';
@@ -243,7 +244,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const sidebarPush: LtMotion29 = {
+export const sidebarPush: LtMotion29 = ltOutFromLoop29({
   id: SIDEBAR_PUSH_ID,
   kind: 'rework',
   sha256: SIDEBAR_PUSH_SHA256,
@@ -254,6 +255,6 @@ export const sidebarPush: LtMotion29 = {
   loopMs: SIDEBAR_PUSH_LOOP_MS,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(sidebarPush);

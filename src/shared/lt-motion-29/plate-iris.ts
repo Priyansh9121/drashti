@@ -33,6 +33,7 @@ import {
   n2,
 } from './lifecycle-lnc-kit';
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const PLATE_IRIS_SHA256 = 'b944063f6b85788a860d30f15ad1e2c5ce55c27eb049509678a204fe1e9e4400';
 export const PLATE_IRIS_OUT_MS = 420;
@@ -291,7 +292,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   return { native: { panel: { op: 1 }, name: { op: 1 }, role: { op: 1 } }, nodes: nodes.list() };
 }
 
-export const PLATE_IRIS_MOTION: LtMotion29 = {
+export const PLATE_IRIS_MOTION: LtMotion29 = ltOutFromLoop29({
   id: 'plate-iris',
   kind: 'lifecycle',
   sha256: PLATE_IRIS_SHA256,
@@ -302,6 +303,6 @@ export const PLATE_IRIS_MOTION: LtMotion29 = {
   loopMs: PLATE_IRIS_LOOP_MS,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(PLATE_IRIS_MOTION);

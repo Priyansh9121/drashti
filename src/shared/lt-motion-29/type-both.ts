@@ -37,6 +37,7 @@ import {
   shaOf,
   translateOf,
 } from './rw3a-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'type-both';
 const K = {
@@ -245,7 +246,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   return { ...base, nodes: paint(g, { ...LANDED, hl: at(K.loopHl, t), hlOp: at(K.loopOp, t) }, 1) };
 }
 
-export const typeBoth29: LtMotion29 = {
+export const typeBoth29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'rework',
   sha256: shaOf(ID),
@@ -256,5 +257,5 @@ export const typeBoth29: LtMotion29 = {
   loopMs: LOOP_MS,
   scene: sceneNodes,
   frame,
-};
+});
 registerLtMotion29(typeBoth29);

@@ -35,6 +35,7 @@ import {
   padRuns,
   translateOf,
 } from './rw3a-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'word-cascade-settle';
 const K = {
@@ -280,7 +281,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   };
 }
 
-export const wordCascadeSettle29: LtMotion29 = {
+export const wordCascadeSettle29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'rework',
   sha256: shaOf(ID),
@@ -291,5 +292,5 @@ export const wordCascadeSettle29: LtMotion29 = {
   loopMs: LOOP_MS,
   scene: sceneNodes,
   frame,
-};
+});
 registerLtMotion29(wordCascadeSettle29);

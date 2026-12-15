@@ -1,0 +1,171 @@
+import {
+  isPerformanceMode,
+  maxDrawsOn,
+  readCapability,
+  type CapabilityProfile,
+  type CapabilityReading,
+  type PerformanceMode,
+  type WebGlReading,
+} from '../../../shared/capability-profile';
+import { drawsWithoutChip } from './chipless';
+
+/*
+ * This page's capability profile (alpha.29, sc-plow; shared/capability-profile.ts): the one detector every GPU
+ * effect asks, beside the screens' own word on a graphics chip (render/chipless.ts), which it reads and never replaces.
+ *
+ * Main's word comes on <html> (data-perf-mode, put there by the preload from the window's arguments). Where Main said
+ * nothing (a page Main did not make, a unit test) or pinned a profile, nothing is read from the computer and no WebGL
+ * context is made: the page draws as that profile, 'capable' when unsaid, exactly as before. Only 'auto' reads: the
+ * graphics chip Chromium said it has, WebGL's renderer (one one-pixel context, once a page, released at once), and the
+ * cores and memory the page is told. The profile it draws as is on <html> too (data-perf, with data-perf-why), for the
+ * tests, and for any rule that should draw lighter (none yet: the operator window has no blur or backdrop material).
+ */
+
+let probed: WebGlReading | null | undefined;
+
+interface ProbeCanvas {
+  width: number;
+  height: number;
+  getContext(kind: 'webgl', options?: WebGLContextAttributes): unknown;
+}
+
+function readContext(canvas: ProbeCanvas, strict: boolean): WebGlReading | null {
+  const gl = canvas.getContext(
+    'webgl',
+    strict ? { failIfMajorPerformanceCaveat: true, antialias: false, depth: false } : undefined,
+  ) as WebGLRenderingContext | null;
+  if (!gl) return null;
+  try {
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const text = (name: number | undefined) =>
+      name === undefined ? '' : String(gl.getParameter(name) ?? '');
+    return {
+      renderer: text(info?.UNMASKED_RENDERER_WEBGL),
+      vendor: text(info?.UNMASKED_VENDOR_WEBGL),
+      caveat: !strict,
+    };
+  } finally {
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
+
+/**
+ * What WebGL says it draws with, read once a page: first a context that Chromium refuses where WebGL would be drawn in
+ * software; only where it does, the plain one, to name it. Null where no context could be made at all.
+ */
+export function webglReading(): WebGlReading | null {
+  if (probed !== undefined) return probed;
+  probed = null;
+  if (typeof document === 'undefined') return probed;
+  try {
+    const make = (): ProbeCanvas => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      return canvas;
+    };
+    probed = readContext(make(), true) ?? readContext(make(), false);
+  } catch {
+    probed = null;
+  }
+  return probed;
+}
+
+/** <html>'s data attributes, where there is a page (a test's stand-in document may have none). */
+const rootData = (): Record<string, string | undefined> | undefined =>
+  typeof document === 'undefined'
+    ? undefined
+    : (document as Partial<Document> | null)?.documentElement?.dataset;
+
+/** Main's word to this page, or null where it said nothing. */
+export function performanceMode(): PerformanceMode | null {
+  const mode = rootData()?.['perfMode'];
+  return isPerformanceMode(mode) ? mode : null;
+}
+
+/** Chromium's own word on its graphics chip, as this page was told it (an output's context, or data-chip). */
+function chipNow(): 'yes' | 'no' | 'unknown' {
+  if (drawsWithoutChip()) return 'no';
+  const said = rootData()?.['chip'];
+  return said === 'yes' || said === 'no' ? said : 'unknown';
+}
+
+/** This computer as an 'auto' page reads it now. */
+export function readThisComputer(): CapabilityReading {
+  const facts = (typeof navigator === 'undefined' ? {} : navigator) as {
+    hardwareConcurrency?: number;
+    deviceMemory?: number;
+  };
+  return readCapability({
+    chip: chipNow(),
+    webgl: webglReading(),
+    ...(typeof facts.hardwareConcurrency === 'number' ? { cores: facts.hardwareConcurrency } : {}),
+    ...(typeof facts.deviceMemory === 'number' ? { memoryGb: facts.deviceMemory } : {}),
+  });
+}
+
+/** The profile this page draws as now, and why. */
+export function capabilityNow(): { profile: CapabilityProfile; why: string } {
+  const mode = performanceMode();
+  if (mode !== 'auto') return { profile: mode ?? 'capable', why: mode === null ? 'unsaid' : 'pinned' };
+  const reading = readThisComputer();
+  return { profile: reading.profile, why: reading.reasons.join(' ') || reading.gpu };
+}
+
+/** Whether a Max effect may draw with the GPU on this page: only on a capable computer (else its Pro version). */
+export const maxEffectsAllowed = (): boolean => maxDrawsOn(capabilityNow().profile);
+
+/**
+ * Whether this page draws its GPU effects: a graphics chip (the screens' own word, render/chipless.ts) and a capable
+ * computer. Where either is missing, each effect takes its approved fallback (a Max lower third its Pro version, a
+ * WebGL transition its Fade).
+ */
+export const effectsChip = (): boolean => !drawsWithoutChip() && maxEffectsAllowed();
+
+/** Put the profile this page draws as on <html> (data-perf, data-perf-why), when Main has said anything. */
+export function markCapability(): CapabilityProfile | null {
+  const root = rootData();
+  if (!root || performanceMode() === null) return null;
+  const { profile, why } = capabilityNow();
+  if (root['perf'] !== profile) root['perf'] = profile;
+  if (root['perfWhy'] !== why) root['perfWhy'] = why;
+  return profile;
+}
+
+/**
+ * Chromium's word on this page's chip changed (an output's context): mark it again, only once the page has read its
+ * profile (followCapability, once idle), so a screen's first frames never wait for WebGL.
+ */
+export function capabilityChipChanged(): void {
+  if (rootData()?.['perf'] !== undefined) markCapability();
+}
+
+/**
+ * Mark this page's profile once its start is drawn (an idle moment, at most 2 s on), and again whenever Chromium's
+ * word on its chip changes (data-chip, or an output's context: its page calls capabilityChipChanged). An 'auto' page
+ * reads WebGL there, before the show, so the first Max effect on air never pays for it, and its first frame never
+ * waits for it. Returns how to stop following.
+ */
+export function followCapability(): () => void {
+  if (typeof document === 'undefined' || performanceMode() === null) return () => undefined;
+  let stopped = false;
+  const mark = () => {
+    if (!stopped) markCapability();
+  };
+  const idle = (globalThis as { requestIdleCallback?: (go: () => void, o: { timeout: number }) => number })
+    .requestIdleCallback;
+  if (idle) idle(mark, { timeout: 2000 });
+  // eslint-disable-next-line no-restricted-syntax -- reads how much this computer can draw, once: never decides a frame
+  else setTimeout(mark, 0);
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(mark);
+  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chip'] });
+  return () => {
+    stopped = true;
+    observer?.disconnect();
+  };
+}
+
+/** Tests only: forget what WebGL said. */
+export function forgetWebglReading(): void {
+  probed = undefined;
+}

@@ -68,6 +68,13 @@ export interface LtMotionContext29 {
   readonly reduced: boolean;
   /** Takeover only: the outgoing lower third's measured band. Absent: morph from this item's own geometry. */
   readonly from?: LtBox29;
+  /**
+   * Out only: the 'still' ms the out began at (ltOutContext29), when it began during the on-air loop. An item whose
+   * loop moves its ornaments starts its out from frame('still', loopMsAtOut) there, not from its landed pose, so an
+   * out taken mid-loop does not snap the loop's lights back. Absent (an out from the in, a test, reduced motion):
+   * the out starts from the landed pose, as before.
+   */
+  readonly loopMsAtOut?: number;
 }
 
 /**
@@ -227,6 +234,14 @@ export function ltSample29(
     }
   }
   return keys[keys.length - 1]?.value ?? first.value;
+}
+
+/**
+ * The context for an out that began `stillMs` after landing (the 'still' ms its last still frame drew): ctx with
+ * loopMsAtOut, or ctx itself when the out began before landing (during the in) or the time is unknown.
+ */
+export function ltOutContext29(ctx: LtMotionContext29, stillMs: number): LtMotionContext29 {
+  return Number.isFinite(stillMs) && stillMs >= 0 ? { ...ctx, loopMsAtOut: stillMs } : ctx;
 }
 
 /** ms since landing -> ms into the loop. */

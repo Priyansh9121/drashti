@@ -27,6 +27,7 @@ import { deckSlideAt, nativeStepTiming, stepTiming } from '../../../shared/deck-
 import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
+import { effectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
@@ -942,7 +943,7 @@ export function SlideLayerView({
           prefersReducedMotion: reduced,
           kirtan: on?.slide.kirtan,
           sharedRefrain: commonRefrain.length > 0,
-          gpuAvailable: surfaceScope !== 'operator' && !drawsWithoutChip() && !effectFailures.gpu,
+          gpuAvailable: surfaceScope !== 'operator' && effectsChip() && !effectFailures.gpu,
           failedKinds: effectFailures.kinds,
         })
       : requestedKind;
@@ -1419,7 +1420,7 @@ export function SlideLayerView({
               outgoing={wordsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={!drawsWithoutChip() && !effectFailures.gpu}
+              gpu={effectsChip() && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={effectFailure}
             />
@@ -1436,7 +1437,7 @@ export function SlideLayerView({
               outgoingOrnaments={ornamentsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={!drawsWithoutChip() && !effectFailures.gpu}
+              gpu={effectsChip() && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={shaderFailure}
             />

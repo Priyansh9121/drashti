@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ltEase29, ltMotion29 } from './contract';
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
 import {
+  BEAM_GL_END_PLATE_29,
   BEAM_GL_TAKEOVER_LIGHT_OPACITY_29,
   beamGl29,
   beamGlGeometry29,
   beamGlGpu29,
   beamGlState29,
 } from './beam-gl';
-import { ltPhaseP29, ltVolumeChannel29 } from './maxc-shared';
+import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
 
 const bold = sampleLtContext29();
 const box = sampleLtBox29();
@@ -111,26 +112,90 @@ describe('beam-gl (Sheared volume, Max) flat twin', () => {
     for (const n of beamGl29.scene(bold)) expect(['p0', 'p1', 'p2']).toContain(n.part);
   });
 
-  it('gpu: one swept p0 volume carrying the JSON key times verbatim', () => {
-    const [volume] = beamGl29.gpu ?? [];
-    expect(beamGl29.gpu).toHaveLength(1);
-    expect(volume?.sourceNode).toBe('p0');
-    expect(volume?.assembly.map((k) => [k.p, k.scaleX])).toEqual([
+  it('gpu (D5-B): the volume, its front edge and its end face, carrying the JSON key times verbatim', () => {
+    const volumes = beamGl29.gpu ?? [];
+    expect(volumes).toHaveLength(3);
+    expect(volumes.map((v) => [v.id, v.sourceNode, v.geometry, v.profile, v.material.colourRole])).toEqual([
+      ['beam-gl-p0', 'p0', 'swept-profile', 'flat-ribbon', 'accent'],
+      ['beam-gl-p1', 'p1', 'swept-profile', 'flat-ribbon', 'text'],
+      ['beam-gl-p2', 'p2', 'swept-profile', 'flat-ribbon', 'accent'],
+    ]);
+    const [p0, p1, p2] = volumes;
+    if (!p0 || !p1 || !p2) return;
+    const keyed = (keys: readonly VolumeKeyframe29[], channel: keyof VolumeKeyframe29) =>
+      keys.flatMap((key) => (key[channel] === undefined ? [] : [[key.p, key[channel]]]));
+    const aspect = box.width / box.height;
+    const span = p0.path[1]?.[0] ?? 0;
+    const length2 = p2.path[1]?.[0] ?? 0;
+    // in: extrusionProgress draws p0 and p1 on from the left end (sweep); shear leans all three.
+    for (const v of [p0, p1])
+      expect(keyed(v.assembly, 'sweep')).toEqual([
+        [0, 0],
+        [420 / 700, 1],
+        [1, 1],
+      ]);
+    for (const v of [p0, p1, p2])
+      expect(keyed(v.assembly, 'skewX')).toEqual([
+        [0, 0.12 * aspect],
+        [460 / 700, 0.02 * aspect],
+        [1, 0.02 * aspect],
+      ]);
+    expect(keyed(p0.assembly, 'lightOpacity')).toEqual([
       [0, 0],
-      [0.6, 1],
+      [420 / 700, 0.08],
+      [1, 0.08],
+    ]);
+    // advanceProgress: the end face rides the head (drawn to it plus the plate, cut up to it).
+    expect(keyed(p2.assembly, 'sweep')).toEqual([
+      [0, BEAM_GL_END_PLATE_29 / length2],
+      [420 / 700, 1],
       [1, 1],
     ]);
-    const exit = volume?.exit ?? [];
-    expect(ltVolumeChannel29(exit, 'scaleZ', 0)).toBe(1);
-    expect(ltVolumeChannel29(exit, 'scaleZ', 240 / 420)).toBe(0);
-    expect(ltVolumeChannel29(exit, 'scaleX', ltPhaseP29(180, 420))).toBe(1);
-    expect(ltVolumeChannel29(exit, 'scaleX', 0.1)).toBe(1);
-    expect(ltVolumeChannel29(exit, 'scaleX', 1)).toBe(0);
-    expect(volume?.takeover.keyframes.map((k) => k.p)).toEqual([0, 0.6, 1]);
-    expect(volume?.liveLoop.periodMs).toBe(12000);
-    expect(beamGlGpu29({ ...box, width: 2200 })[0]?.path[1]?.[0]).toBeCloseTo(
-      2 * (volume?.path[1]?.[0] ?? 0),
-      6,
-    );
+    expect(keyed(p2.assembly, 'gapAt')).toEqual([
+      [0, -0.5],
+      [420 / 700, span / length2 - 0.5],
+      [1, span / length2 - 0.5],
+    ]);
+    // out: depthScale collapses the depth, then lengthScale draws the volume back to its left end.
+    for (const v of [p0, p2])
+      expect(keyed(v.exit, 'scaleZ')).toEqual([
+        [0, 1],
+        [240 / 420, 0],
+        [1, 0],
+      ]);
+    for (const v of [p0, p1])
+      expect(keyed(v.exit, 'sweep')).toEqual([
+        [180 / 420, 1],
+        [1, 0],
+      ]);
+    // takeover: crossSectionMorph on every volume; the light front crosses at the loop's peak opacity.
+    for (const v of [p0, p1, p2])
+      expect(keyed(v.takeover.keyframes, 'morph')).toEqual([
+        [0, 0],
+        [360 / 600, 1],
+        [1, 1],
+      ]);
+    expect(keyed(p0.takeover.keyframes, 'lightAt')).toEqual([
+      [100 / 600, 0],
+      [420 / 600, 1],
+      [1, 1],
+    ]);
+    expect(keyed(p0.takeover.keyframes, 'lightOpacity')).toEqual([[0, BEAM_GL_TAKEOVER_LIGHT_OPACITY_29]]);
+    // loop: one light front crosses and returns; the bounds stay.
+    expect(p0.liveLoop.periodMs).toBe(12000);
+    expect(keyed(p0.liveLoop.keyframes, 'lightAt')).toEqual([
+      [0, 0],
+      [0.5, 1],
+      [1, 0],
+    ]);
+    expect(keyed(p0.liveLoop.keyframes, 'lightOpacity')).toEqual([
+      [0, 0.08],
+      [0.5, 0.2],
+      [1, 0.08],
+    ]);
+    // Landed: p0 and p1 whole (sweep at rest), the end plate drawn just past the head.
+    expect([p0, p1, p2].map((v) => keyed(v.liveLoop.keyframes, 'sweep'))).toEqual([[], [], [[0, 1]]]);
+    expect(keyed(p2.liveLoop.keyframes, 'gapAt')).toEqual([[0, span / length2 - 0.5]]);
+    expect(beamGlGpu29({ ...box, width: 2200 })[0]?.path[1]?.[0]).toBeCloseTo(2 * span, 6);
   });
 });

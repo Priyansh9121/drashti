@@ -112,7 +112,9 @@ test('the Calendar: each column’s heading stands on its words (Days over its n
     await openLibrary(win);
     await dropFiles(win, win.getByTestId('library-drop'), [file]);
     await expect.poll(() => importItem(win, file)).toMatchObject({ outcome: 'imported' });
-    await win.getByTestId('today-calendar').click();
+    // The Calendar opens from the date: alpha.29's top bar Calendar button (badcdf7ba; ui29 CHANGES-29.md Layout §3,
+    // "The date is the Calendar button"). The open library's heading has its own too, so the window has two.
+    await win.getByTestId('app-header').getByTestId('today-calendar').click();
     const dialog = win.getByTestId('calendar-dialog');
     await expect(dialog.getByTestId('calendar-row')).toHaveCount(1);
     for (const s of SIZES) {
@@ -400,11 +402,17 @@ test('the wallpapers: the first row’s tile, reached by the keyboard, shows its
         if (!added.ok) throw new Error(added.message);
       }
     }, ids);
-    const wallpapers = win.getByTestId('wallpapers');
+    // alpha.29 (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b): the wallpapers are
+    // chosen in the picker the Wallpaper row's ▾ opens, alpha.28's panel (its Import… and its tiles) inside it.
+    await win.getByTestId('wallpaper-choose').click();
+    const picker = win.getByTestId('wallpaper-picker');
+    await expect(picker).toBeVisible();
+    const wallpapers = picker.getByTestId('wallpapers');
     const tile = wallpapers.getByTestId('wallpaper-tile').first();
     await expect(wallpapers.getByTestId('wallpaper-tile')).toHaveCount(2);
     for (const s of SIZES) {
       await sizeTo(app, win, s);
+      await expect(picker).toBeVisible();
       // From Import…, by the keyboard.
       await wallpapers.getByTestId('wallpapers-import').focus();
       await tabTo(win, tile);

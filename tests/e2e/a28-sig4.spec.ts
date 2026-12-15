@@ -56,10 +56,14 @@ const goLive = (win: Page, slideIndex: number | 'last') =>
     await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex });
   }, slideIndex);
 
-/** LIVE's frame and its corners, as drawn: each corner's two strokes outside the frame's box and seen there. */
+/**
+ * LIVE's frame and its corners, as drawn: each corner's two strokes outside the frame's box and seen there. In Pro
+ * Mode's LIVE: since alpha.29 the Console arrangement's (`arrangement-live`, ArrangementLive.tsx: LivePreview, the same
+ * frame and corners), as Pro Mode has no live column (d10581c36, 2d2aa5976; BUILD-SPEC.md §1, "LIVE: program").
+ */
 const corners = (win: Page) =>
   win.evaluate(() => {
-    const column = document.querySelector('[data-testid="live-column"]');
+    const column = document.querySelector('[data-testid="arrangement-live"]');
     const frame = column?.querySelector('[data-testid="live-preview"]');
     const box = column?.querySelector('[data-testid="live-corners"]');
     if (!frame || !box) return null;

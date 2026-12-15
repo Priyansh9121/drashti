@@ -12,6 +12,7 @@
  *   edge holds it at a time and hands it on, dark, at the step joint.
  */
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -41,6 +42,7 @@ import {
   num,
   unionRect,
 } from './lifecycle-kit-lna';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const WORD_CASCADE_UP_ID = 'word-cascade-up';
 export const WORD_CASCADE_UP_SHA256 = 'c998e656c3fa007d2971c4448f4c6e8c7a2fb4ef039177098128692749938aa3';
@@ -144,7 +146,7 @@ export function steppedEdgeRelay(
   const taper = Math.min(1, local * RELAY_TAPER, (1 - local) * RELAY_TAPER);
   return {
     edge,
-    dashOffset: Number(num(-local * (1 - RELAY_LIGHT_LENGTH))),
+    dashOffset: Number(ltDashNum29(-local * (1 - RELAY_LIGHT_LENGTH))),
     opacity: LNA_LOOP_OPACITY_MAX * clamp01(taper),
   };
 }
@@ -242,7 +244,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ]);
 }
 
-export const wordCascadeUpMotion: LtMotion29 = {
+export const wordCascadeUpMotion: LtMotion29 = ltOutFromLoop29({
   id: WORD_CASCADE_UP_ID,
   kind: 'lifecycle',
   sha256: WORD_CASCADE_UP_SHA256,
@@ -253,5 +255,5 @@ export const wordCascadeUpMotion: LtMotion29 = {
   loopMs: LNA_LOOP_MS,
   scene,
   frame,
-};
+});
 registerLtMotion29(wordCascadeUpMotion);

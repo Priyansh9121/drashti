@@ -79,6 +79,20 @@ function landed(ctx: LtMotionContext29) {
   };
 }
 
+/**
+ * An out taken mid-loop (the contract's loopMsAtOut) shrinks the arc the loop had drawn, not the landed full arc: the
+ * loop's arc progress and opacity there. An arc's end cannot carry as numbers (it would cut across the ellipse), so the
+ * item carries its progress itself, not ltOutFromLoop29. At the loop's wrap the arc is empty: the out draws none.
+ */
+function loopArc(ctx: LtMotionContext29): { progress: number; opacity: number } | undefined {
+  if (ctx.loopMsAtOut === undefined || ctx.reduced) return undefined;
+  const at = rw2bClock(design, 'still', ctx.loopMsAtOut, ctx);
+  return {
+    progress: rw2bValue(design, 'still', 'p0', 'arcProgress', at),
+    opacity: rw2bOrnament(rw2bValue(design, 'still', 'p0', 'opacity', at), ctx),
+  };
+}
+
 function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const e = ellipseOf(ctx.box);
   const v = (target: string, property: string, at: number) => rw2bValue(design, phase, target, property, at);
@@ -101,14 +115,18 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const plate = v('p1', 'opacity', t);
     const r = radiusScale29(e.rx, e.ry, v('p0', 'radiusScale', t));
     const scaled = r.rx > 0 && r.ry > 0;
+    const loop = loopArc(ctx);
+    // From mid-loop, the arc fades from the loop's opacity to its own as it shrinks (1 - t/out, as ltOutFromLoop29).
+    const w = loop ? 1 - Math.min(1, Math.max(0, t / design.out.durationMs)) : 0;
+    const opacity = loop ? arcOpacity + (loop.opacity - arcOpacity) * w : arcOpacity;
     return {
       native: native(plate, v('name', 'opacity', t), v('role', 'opacity', t)),
       nodes: [
         { id: 'p1', opacity: rw2bNum(plate) },
         {
           id: 'p0',
-          d: scaled ? arcD({ cx: e.cx, cy: e.cy, rx: r.rx, ry: r.ry }, 1) : '',
-          opacity: rw2bNum(arcOpacity),
+          d: scaled ? arcD({ cx: e.cx, cy: e.cy, rx: r.rx, ry: r.ry }, loop?.progress ?? 1) : '',
+          opacity: rw2bNum(opacity),
         },
         dashNode(1 - v('p2', 'eraseProgress', t), ctx),
       ],
