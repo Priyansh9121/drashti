@@ -350,3 +350,75 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     await app.close();
   }
 });
+
+/*
+ * alpha.29's narrower left column (the lead's ruling for sabha-flow-edit:296, 16 Dec 2026): its list is 222 px at
+ * 1280 × 900 by design (258 column − 24 gutter − 2 × 6), and there a row may take two lines, never three. A row cut
+ * short ends there and has its whole words in its title. Counted as the eye sees them: the lines inside the row's own
+ * clipping boxes, not those laid out past them.
+ */
+test('Sabha flow: in alpha.29’s narrower left column (1280 × 900) each row shows at most two lines, and a row cut short has its whole words in its title', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeTo(app, win, { width: 1280, height: 900 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    const width = await panel
+      .getByRole('list', { name: 'Sabha flow items' })
+      .evaluate((list) => list.getBoundingClientRect().width);
+    const drawn = await rows.evaluateAll((all) =>
+      all.map((row) => {
+        // The row's visible room: itself and every box inside it that clips.
+        const clips = [row, ...row.querySelectorAll<HTMLElement>('*')].filter(
+          (el) => el === row || getComputedStyle(el).overflow !== 'visible',
+        );
+        const tops: number[] = [];
+        let hidden = false;
+        let words = '';
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (n.parentElement?.closest('.sr-only')) continue;
+          words += n.textContent ?? '';
+          if (!(n.textContent ?? '').trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) {
+            if (r.width <= 0.5 || r.height <= 0.5) continue;
+            const middle = r.top + r.height / 2;
+            const shown = clips
+              .filter((c) => c.contains(n))
+              .every((c) => {
+                const b = c.getBoundingClientRect();
+                return middle >= b.top && middle <= b.bottom;
+              });
+            if (shown) tops.push(r.top);
+            else hidden = true;
+          }
+        }
+        const line = Number.parseFloat(getComputedStyle(row).lineHeight) || 20;
+        let lines = 0;
+        let last = Number.NEGATIVE_INFINITY;
+        for (const top of tops.sort((a, b) => a - b))
+          if (top - last > line / 2) {
+            lines += 1;
+            last = top;
+          }
+        const titled = row.closest('[title]')?.getAttribute('title') ?? '';
+        const plain = (s: string) => s.replace(/\s+/gu, ' ').trim();
+        return { lines, hidden, whole: plain(titled) === plain(words), words: plain(words) };
+      }),
+    );
+    for (const [i, row] of drawn.entries()) {
+      const at = `row ${String(i + 1)} (“${row.words}”) at ${String(width)} px`;
+      expect(row.lines, `${at}: lines shown`).toBeLessThanOrEqual(2);
+      if (row.hidden) expect(row.whole, `${at}: cut short, its whole words in its title`).toBe(true);
+    }
+  } finally {
+    await app.close();
+  }
+});
