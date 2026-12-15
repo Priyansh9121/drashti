@@ -1,0 +1,1030 @@
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
+import {
+  chooseMenuItem,
+  dropFiles,
+  importAndGetIds,
+  letTimePass,
+  openLibrary,
+  setUpScreen,
+  slideEditorWindow,
+  sizeSlideEditor,
+  type PageGlobals,
+} from './helpers';
+import { dispatch, row as liveRow } from './time-bar-helpers';
+import { makeTestVideo } from './test-media';
+import {
+  EDITOR_OWNER,
+  MOTION_RUNS,
+  OPERATOR_OWNER,
+  applyRun,
+  approvedChannels,
+  beginEvidence,
+  endEvidence,
+  guardFaults,
+  isReduced,
+  launchMotionApp,
+  owner,
+  ownerIdle,
+  ownerMode,
+  type MotionRun,
+  type NativeEvidence,
+  type OwnerObservation,
+} from './ui29-operator-motion-native';
+
+/*
+ * sc-opmo (alpha.29 scope rows 9 and 10): every operator motion, M1-01…M1-12 with D-01 (the operator's settings knob
+ * and the slide editor's Inspector) and D-02, on its own native route in the built app, in Bold, Calm, the saved
+ * Reduced and the computer's reduce-motion. Each run checks that the motion starts on its real trigger, plays only the
+ * approved channels of its mode on paint (never a native word, hit box or show control), ends (every animation
+ * finished, every paint node, timer and frame loop released, the host's own style as it was) and that Reduced starts
+ * nothing at all. The real counters then feed the QA guards unchanged.
+ */
+
+type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
+interface Declared {
+  property: string;
+  durationMs: number;
+  token: string;
+  spring: boolean;
+}
+interface Ctx {
+  app: ElectronApplication;
+  win: Page;
+  /** The page whose owner plays the motion (the editor for the Inspector). */
+  page: Page;
+  key: string;
+  state: Record<string, string>;
+}
+interface ItemCase {
+  item: OperatorItem;
+  title: string;
+  /** The hosts whose paint is this motion's. */
+  own: string;
+  /** Only these paint kinds on those hosts (another item may paint the same host). */
+  kinds?: readonly string[];
+  /** The event that presses the motion's trigger; 'state' where a state change starts it (its first factory). */
+  pressType: string;
+  env?: Record<string, string>;
+  timeout?: number;
+  setup?: (ctx: Ctx) => Promise<void>;
+  /** The native state before the trigger, and the native targets that must keep still. */
+  arm: (ctx: Ctx, run: MotionRun) => Promise<Locator[]>;
+  trigger: (ctx: Ctx, run: MotionRun) => Promise<void>;
+  /** The native end state the trigger reached (in every mode). */
+  settled: (ctx: Ctx, run: MotionRun) => Promise<void>;
+  reset?: (ctx: Ctx, run: MotionRun) => Promise<void>;
+  /** The channels the approved item plays in this mode. */
+  declared: (ctx: Ctx, mode: 'lively' | 'calm') => Promise<Declared[]>;
+  /** 'subset' where the shared 3-target budget may refuse some members (a cascade). */
+  match?: 'exact' | 'subset';
+  /** The approved set length for the frame verdict. */
+  setMs: (declared: Declared[]) => number;
+  stagger?: boolean;
+  /** An ambient loop, ended by the operator's next key. */
+  ambient?: boolean;
+  /** Modes in which the approved item has no channel at all (M1-11 in Calm). */
+  silentIn?: readonly ('lively' | 'calm')[];
+  /** The trigger itself is the app changing the watched words (a clock's next second, a playlist's count). */
+  nativeWords?: boolean;
+}
+
+/**
+ * The frame verdict's timing faults (late, uneven) judge the machine as much as the motion: on a computer shared by
+ * other runs they belong to the allocated frame run (DRASHTI_OPMO_FRAMES=1), where every fault counts. Elsewhere the
+ * record, the windows, the required motion and Reduced's single change still count; late and uneven are kept in the
+ * evidence file.
+ */
+const FRAME_RUN = process.env['DRASHTI_OPMO_FRAMES'] === '1';
+const TIMING = ['late by existing motion-measure rule', 'uneven by existing motion-measure rule'];
+const frameVerdict = (faults: string[]) => (FRAME_RUN ? faults : faults.filter((f) => !TIMING.includes(f)));
+/** Each run's whole evidence, in the test's own output folder and attached to its report. */
+async function keep(name: string, value: unknown) {
+  const file = test.info().outputPath(`${name.replace(/[^\w.-]+/gu, '-')}.json`);
+  writeFileSync(file, JSON.stringify(value, null, 2));
+  await test.info().attach(`${name}.json`, { path: file, contentType: 'application/json' });
+}
+const longest = (declared: Declared[]) => Math.max(0, ...declared.map((d) => d.durationMs));
+const table =
+  (item: M1Item, triggers: readonly string[]) =>
+  async (ctx: Ctx, mode: 'lively' | 'calm'): Promise<Declared[]> =>
+    approvedChannels(ctx.page, item, mode, triggers);
+const tokenMs = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const value = Number.parseFloat(raw);
+    return Number.isFinite(value) ? value * (raw.endsWith('ms') ? 1 : 1000) : NaN;
+  }, token);
+const neutral = async (win: Page) => {
+  const title = win.locator('#live-preview-title');
+  const box = await title.boundingBox();
+  if (!box) throw new Error('LIVE’s title is not on screen');
+  await win.mouse.move(box.x + 2, box.y + box.height / 2);
+};
+/** A Library row nobody has chosen (the chosen one is the operator's, and M1-02 leaves it alone by design). */
+const unchosen = (win: Page) =>
+  win
+    .getByTestId('library-sheet')
+    .locator('[data-testid="presentation-row"]:not([aria-current="true"])')
+    .first();
+const chosenRows = (win: Page) =>
+  win.getByTestId('library-sheet').locator('[data-testid="presentation-row"][aria-current="true"]');
+const dropNode = (win: Page) =>
+  win.getByTestId('playlists').getByTestId('playlist-node').filter({ hasText: 'Placeholder opmo drop' });
+const band = (win: Page) => win.locator('[data-band][data-testid="band"]').first();
+const bandHeight = (win: Page) => band(win).evaluate((el) => el.getBoundingClientRect().height);
+const appearanceDialog = (win: Page) => win.getByTestId('appearance-dialog');
+/**
+ * Gives the current Layout an appearance with a band. alpha.29's colour sets (every Layout's own catalogue) have
+ * none; an appearance of one's own (Make your own…) does, and it is listed in every Layout.
+ */
+async function bandAppearance(win: Page) {
+  if ((await bandHeight(win)) > 0) return;
+  const made = await win.evaluate(() =>
+    (globalThis as PageGlobals).drashti.appearance.make({
+      name: 'Placeholder opmo band',
+      base: 'dark',
+      accent: '#0b5c7a',
+    }),
+  );
+  expect(made).toMatchObject({ ok: true });
+  await expect.poll(() => bandHeight(win)).toBeGreaterThan(0);
+}
+/** What the editor's knob owner reads before it moves anything: shown, opened, a fine pointer. */
+const editorFacts = (ed: Page) =>
+  ed.evaluate(() => ({
+    hidden: document.hidden,
+    windowVisible: document.documentElement.dataset['windowVisible'] ?? null,
+    opened: document.documentElement.hasAttribute('data-opened'),
+    fine: matchMedia('(hover: hover) and (pointer: fine)').matches,
+    forced: matchMedia('(forced-colors: active)').matches,
+  }));
+/** Every gate the Inspector's knob owner reads from the switch itself (editor-toggle-bindings.ts, read). */
+const knobGates = (toggle: Locator) =>
+  toggle.evaluate((button) => {
+    const knob = button.querySelector('[data-toggle-track] > span');
+    const unseen: string[] = [];
+    for (let p: Element | null = button; p; p = p.parentElement) {
+      const style = getComputedStyle(p);
+      if (style.opacity === '0' || style.visibility === 'hidden' || style.display === 'none')
+        unseen.push(`${p.tagName}:${p.getAttribute('data-testid') ?? ''}`);
+    }
+    const box = button.getBoundingClientRect();
+    return {
+      inInspector: button.closest('[data-testid="inspector"]') !== null,
+      covered: button.closest('[hidden], [inert], [data-aside="true"]')?.tagName ?? null,
+      refused: button.matches(
+        ':disabled, [aria-disabled="true"], [aria-current="true"], [data-live="true"], [data-dragging]',
+      ),
+      unseen,
+      knob: knob !== null,
+      box: [box.x, box.y, box.width, box.height].map(Math.round),
+      viewport: [innerWidth, innerHeight],
+      motion: document.documentElement.dataset['interfaceMotion'] ?? null,
+      chip: document.documentElement.dataset['chip'] ?? null,
+      owner: document.documentElement.dataset['editorToggleMotion'] !== undefined,
+    };
+  });
+const CASES: ItemCase[] = [
+  {
+    item: 'M1-01',
+    title: 'Button face spring on the Wallpaper row’s arrow',
+    // M1-01 hosts the app's Button ([data-variant]) that stays where it is: the Library button gives way to its sheet.
+    own: '[data-testid="wallpaper-choose"]',
+    kinds: ['face'],
+    pressType: 'pointerdown',
+    arm: async ({ win }) => {
+      const choose = win.getByTestId('wallpaper-choose');
+      await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
+      await expect(choose).toHaveAttribute('data-variant', /./u);
+      await choose.scrollIntoViewIfNeeded();
+      await neutral(win);
+      return [choose];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('wallpaper-choose').click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('wallpaper-choose')).toHaveAttribute('aria-expanded', 'true');
+      await expect(win.getByTestId('wallpaper-picker')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('wallpaper-picker-close').click();
+      await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
+    },
+    declared: table('M1-01', ['pointer-press', 'pointer-release']),
+    // Press then release retarget one face; Calm has the press only.
+    match: 'subset',
+    setMs: longest,
+  },
+  {
+    item: 'M1-02',
+    title: 'Library card lift and light on a real unchosen row',
+    own: '[data-testid="presentation-row"]',
+    pressType: 'pointerover',
+    arm: async ({ win, state }) => {
+      await openLibrary(win);
+      const row = unchosen(win);
+      await expect(row).toBeVisible();
+      state['chosen'] = String(await chosenRows(win).count());
+      await row.scrollIntoViewIfNeeded();
+      await neutral(win);
+      return [row];
+    },
+    trigger: async ({ win }) => {
+      const box = await unchosen(win).boundingBox();
+      if (!box) throw new Error('The unchosen row is not on screen');
+      await win.mouse.move(box.x + 8, box.y + box.height / 2);
+    },
+    settled: async ({ win, state }) => {
+      // Pointing chooses nothing: the chosen rows are the ones there were.
+      await expect(unchosen(win)).toBeVisible();
+      await expect(chosenRows(win)).toHaveCount(Number(state['chosen']));
+    },
+    reset: async ({ win }) => {
+      await neutral(win);
+    },
+    declared: table('M1-02', ['pointer-enter']),
+    setMs: longest,
+  },
+  {
+    item: 'M1-03',
+    title: 'Visible list cascade as the Presentations tab brings its rows',
+    own: '[data-testid="presentation-row"]',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      await openLibrary(win);
+      await win.getByTestId('library-tab-media').click();
+      await expect(win.getByTestId('library-tab-media')).toHaveAttribute('aria-selected', 'true');
+      await expect(win.getByTestId('library-sheet').getByTestId('presentation-row')).toHaveCount(0);
+      await neutral(win);
+      return [win.getByTestId('library-tab-presentations')];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('library-tab-presentations').click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('library-sheet').getByTestId('presentation-row')).not.toHaveCount(0);
+    },
+    declared: table('M1-03', ['play']),
+    match: 'subset',
+    stagger: true,
+    setMs: longest,
+  },
+  {
+    item: 'M1-04',
+    title: 'Tab marker glide between the Library’s tabs',
+    own: '[role="tab"]',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      await openLibrary(win);
+      const tab = win.getByTestId('library-tab-presentations');
+      if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await neutral(win);
+      return [tab, win.getByTestId('library-tab-media')];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('library-tab-media').click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('library-tab-media')).toHaveAttribute('aria-selected', 'true');
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('library-tab-presentations').click();
+      await expect(win.getByTestId('library-tab-presentations')).toHaveAttribute('aria-selected', 'true');
+    },
+    declared: table('M1-04', ['play']),
+    setMs: longest,
+  },
+  {
+    item: 'M1-05',
+    title: 'Panel backplate as a tool’s body opens from the rail',
+    own: '[data-tool-body], [id$="-body"], [data-testid="tool-drawer"]',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      const tool = win.getByTestId('tool-rail-timers');
+      await expect(tool).toBeVisible();
+      if ((await tool.getAttribute('aria-expanded')) === 'true') await tool.click();
+      await expect(tool).toHaveAttribute('aria-expanded', 'false');
+      await tool.scrollIntoViewIfNeeded();
+      await neutral(win);
+      return [tool];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('tool-rail-timers').click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'true');
+      await expect(win.getByTestId('open-calendar')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('tool-rail-timers').click();
+      await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'false');
+    },
+    declared: table('M1-05', ['play']),
+    setMs: longest,
+  },
+  {
+    item: 'M1-06',
+    title: 'Library surface continuity as the sheet opens',
+    own: '[data-testid="library-sheet"]',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      if ((await win.getByTestId('library-sheet').count()) > 0)
+        await win.getByTestId('library-close').click();
+      await expect(win.getByTestId('library-sheet')).toHaveCount(0);
+      await neutral(win);
+      // The Library button goes as its sheet comes (one space at a time): the column it opens in stays.
+      return [win.getByTestId('column-left')];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('library-button').click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('library-sheet')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('library-close').click();
+      await expect(win.getByTestId('library-sheet')).toHaveCount(0);
+    },
+    declared: table('M1-06', ['play']),
+    setMs: longest,
+    // The column takes the sheet's own words as it opens.
+    nativeWords: true,
+  },
+  {
+    item: 'M1-07',
+    title: 'Chooser origin as the Wallpaper picker opens from its arrow',
+    own: '#wallpaper-picker',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
+      const choose = win.getByTestId('wallpaper-choose');
+      await choose.scrollIntoViewIfNeeded();
+      await neutral(win);
+      return [choose];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('wallpaper-choose').click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('wallpaper-picker')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('wallpaper-picker-close').click();
+      await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
+    },
+    declared: table('M1-07', ['open']),
+    setMs: longest,
+  },
+  {
+    item: 'M1-08',
+    title: 'Dialog surface settle as New… opens the words editor',
+    own: '[role="dialog"], [role="alertdialog"], :has(> [role="dialog"][aria-modal="true"])',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      await openLibrary(win);
+      await expect(win.getByTestId('words-editor')).toHaveCount(0);
+      await neutral(win);
+      return [win.getByTestId('library-tools').getByRole('button', { name: 'New…' })];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('words-editor')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('words-editor').getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(win.getByTestId('words-editor')).toHaveCount(0);
+    },
+    declared: table('M1-08', ['open']),
+    setMs: (declared) => longest(declared) + 40,
+  },
+  {
+    item: 'M1-09',
+    title: 'Notice arrival for the words editor’s own refusal',
+    own: '[data-notice], [data-testid="undo-removal"]',
+    pressType: 'click',
+    arm: async ({ win }) => {
+      await openLibrary(win);
+      if ((await win.getByTestId('words-editor').count()) > 0)
+        await win.getByTestId('words-editor').getByRole('button', { name: 'Cancel', exact: true }).click();
+      await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
+      const editor = win.getByTestId('words-editor');
+      await expect(editor).toBeVisible();
+      await expect(editor.locator('[data-notice]')).toHaveCount(0);
+      await neutral(win);
+      return [editor.getByRole('button', { name: 'Make slides' })];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('words-editor').getByRole('button', { name: 'Make slides' }).click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('words-editor').locator('[data-notice]')).toHaveText(
+        'Give the presentation a name.',
+      );
+    },
+    reset: async ({ win }) => {
+      await win.getByTestId('words-editor').getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(win.getByTestId('words-editor')).toHaveCount(0);
+    },
+    declared: table('M1-09', ['play']),
+    setMs: longest,
+  },
+  {
+    item: 'M1-10',
+    title: 'Exact-value number ticker on the background video’s time bar',
+    own: '[data-testid$="-elapsed"]',
+    pressType: 'state',
+    env: { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' },
+    timeout: 240_000,
+    setup: async ({ win, state }) => {
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-opmo-ticker-'));
+      const file = await makeTestVideo(win, join(dir, 'Placeholder ticker clip.webm'), {
+        seconds: 40,
+        hue: 200,
+        tone: 440,
+      });
+      const [mediaId = ''] = await importAndGetIds(win, [file]);
+      state['mediaId'] = mediaId;
+      await setUpScreen(win, 'Main Hall', 0);
+      await dispatch(win, {
+        type: 'setBackground',
+        background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+      });
+      await expect(liveRow(win, 'background').getByTestId('time-bar-elapsed')).toHaveText(/^\d+:\d\d$/, {
+        timeout: 20_000,
+      });
+    },
+    arm: async ({ win }) => {
+      const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
+      await elapsed.scrollIntoViewIfNeeded();
+      await neutral(win);
+      return [elapsed];
+    },
+    trigger: async ({ win }, run) => {
+      // The clip plays on by itself: its elapsed time changes at its next whole second.
+      const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
+      for (let tick = 0; tick < 4; tick++) {
+        const now = await elapsed.textContent();
+        const starts = (await owner(win)).factoryStarts;
+        await expect(elapsed).not.toHaveText(now ?? '', { timeout: 5_000 });
+        if (isReduced(run)) return;
+        // By design nothing starts within 800 ms of a show change (any engine patch): when one landed with this
+        // second, the ticker stood down, and the next second is the one to watch. Any other refusal fails below.
+        const seen = await owner(win);
+        if (seen.factoryStarts > starts || (seen.sinceShow ?? 0) > 800) return;
+      }
+    },
+    settled: async ({ win }) => {
+      await expect(liveRow(win, 'background').getByTestId('time-bar-elapsed')).toHaveText(/^\d+:\d\d$/);
+    },
+    declared: table('M1-10', ['play']),
+    setMs: longest,
+    nativeWords: true,
+  },
+  {
+    item: 'M1-11',
+    title: 'Breathing LIVE aura after the show’s quiet period',
+    own: '[data-testid="live-dot"]',
+    pressType: 'pointerdown',
+    ambient: true,
+    silentIn: ['calm'],
+    setup: async ({ win }) => {
+      const problem = await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        const id = (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id;
+        if (!id) return 'no placeholder presentation';
+        await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
+        return '';
+      });
+      expect(problem).toBe('');
+      await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
+    },
+    arm: async ({ win }) => [win.getByTestId('live-dot'), win.locator('#live-preview-title')],
+    trigger: async ({ win }) => {
+      const box = await win.locator('#live-preview-title').boundingBox();
+      if (!box) throw new Error('LIVE’s title is not on screen');
+      await win.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+    },
+    settled: async ({ win }) => {
+      await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
+    },
+    declared: table('M1-11', ['play']),
+    setMs: longest,
+  },
+  {
+    item: 'M1-12',
+    title: 'List settle as a file from the Finder drops onto a playlist’s row',
+    own: '[data-testid="playlist-node"]',
+    pressType: 'drop',
+    setup: async ({ win, state }) => {
+      const made = await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.playlists.create('Placeholder opmo drop', null, false),
+      );
+      expect(made).toMatchObject({ ok: true });
+      // One file for each run, so each drop adds one item.
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-opmo-drop-'));
+      for (const n of [1, 2, 3, 4])
+        writeFileSync(
+          join(dir, `Placeholder opmo drop ${String(n)}.txt`),
+          `[Verse]\nPlaceholder opmo drop ${String(n)}\n`,
+        );
+      state['dir'] = dir;
+    },
+    arm: async ({ win }) => {
+      // The Library shut, so the list is in view and stays so: a drag from the Library's sheet lands too (the sheet
+      // stands aside), but the sheet comes back over the list at once and, by design, cuts the settle (the report).
+      if ((await win.getByTestId('library-sheet').count()) > 0)
+        await win.getByTestId('library-close').click();
+      await expect(win.getByTestId('library-sheet')).toHaveCount(0);
+      await expect(dropNode(win)).toBeVisible();
+      await neutral(win);
+      return [dropNode(win)];
+    },
+    trigger: async ({ win, state }) => {
+      const n = Number(state['drops'] ?? '0') + 1;
+      // The repo's drop from the Finder (helpers.ts dropFiles): real files on the row, through the app's own handlers.
+      await dropFiles(
+        win,
+        dropNode(win),
+        [join(state['dir'] ?? '', `Placeholder opmo drop ${String(n)}.txt`)],
+        {
+          overlay: false,
+        },
+      );
+      state['drops'] = String(n);
+    },
+    settled: async ({ win, state }) => {
+      await expect
+        .poll(async () =>
+          win.evaluate(async () => {
+            const d = (globalThis as PageGlobals).drashti;
+            const node = (await d.playlists.tree()).find((n) => n.name === 'Placeholder opmo drop');
+            return node ? (await d.playlists.items(node.id)).length : -1;
+          }),
+        )
+        .toBe(Number(state['drops']));
+    },
+    declared: table('M1-12', ['pointer-drop']),
+    setMs: longest,
+    nativeWords: true,
+  },
+  {
+    item: 'D-01',
+    title: 'Settings knob glide on the Appearance window’s Moving switch',
+    own: 'button[role="switch"]',
+    pressType: 'pointerdown',
+    setup: async ({ app, win }) => {
+      await chooseMenuItem(app, 'appearance-window');
+      await expect(win.getByTestId('appearance-dialog')).toBeVisible();
+    },
+    arm: async ({ win }) => {
+      const toggle = win.getByTestId('appearance-moving');
+      await toggle.scrollIntoViewIfNeeded();
+      await neutral(win).catch(() => undefined);
+      return [toggle];
+    },
+    trigger: async ({ win, state }) => {
+      const toggle = win.getByTestId('appearance-moving');
+      state['checked'] = (await toggle.getAttribute('aria-checked')) ?? '';
+      await toggle.click();
+    },
+    settled: async ({ win, state }) => {
+      await expect(win.getByTestId('appearance-moving')).toHaveAttribute(
+        'aria-checked',
+        state['checked'] === 'true' ? 'false' : 'true',
+      );
+      await expect(
+        win.getByTestId('appearance-moving').locator('[data-toggle-track] > span'),
+      ).not.toHaveAttribute('data-operator-motion-paint', /./u);
+    },
+    declared: async ({ page }, mode) => [
+      {
+        property: 'transform',
+        durationMs: await tokenMs(page, mode === 'lively' ? '--dur-move' : '--dur-hover'),
+        token: mode === 'lively' ? '--dur-move' : '--dur-hover',
+        spring: mode === 'lively',
+      },
+    ],
+    setMs: longest,
+  },
+  {
+    item: 'D-02',
+    title: 'Band sweep as the Layout changes from the Appearance window',
+    own: '[data-band] > *',
+    pressType: 'state',
+    setup: async ({ app, win, state }) => {
+      await chooseMenuItem(app, 'appearance-window');
+      await expect(appearanceDialog(win)).toBeVisible();
+      const ids = await appearanceDialog(win)
+        .locator('[data-arrangement-choice]')
+        .evaluateAll((nodes) =>
+          nodes.map((n) => [
+            n.getAttribute('data-arrangement-choice') ?? '',
+            n.getAttribute('aria-checked') ?? '',
+          ]),
+        );
+      const first = ids.find(([, checked]) => checked === 'true')?.[0] ?? '';
+      const second = ids.find(([, checked]) => checked !== 'true')?.[0] ?? '';
+      expect(first).not.toBe('');
+      expect(second).not.toBe('');
+      state['pair'] = `${first} ${second}`;
+      // The starting Layout gets an appearance with a band (bandAppearance); the other keeps its colour set, with
+      // none. The sweep plays as the operator comes back to the Layout with the band.
+      await bandAppearance(win);
+      await appearanceDialog(win).locator(`[data-arrangement-choice="${second}"]`).click();
+      await expect(win.locator('html')).toHaveAttribute('data-arrangement', second);
+    },
+    arm: async ({ win, state }) => {
+      const [first = '', second = ''] = (state['pair'] ?? '').split(' ');
+      if ((await win.locator('html').getAttribute('data-arrangement')) !== second) {
+        await appearanceDialog(win).locator(`[data-arrangement-choice="${second}"]`).click();
+        await expect(win.locator('html')).toHaveAttribute('data-arrangement', second);
+      }
+      state['next'] = first;
+      const choice = appearanceDialog(win).locator(`[data-arrangement-choice="${first}"]`);
+      await choice.scrollIntoViewIfNeeded();
+      return [choice];
+    },
+    trigger: async ({ win, state }) => {
+      await appearanceDialog(win)
+        .locator(`[data-arrangement-choice="${state['next'] ?? ''}"]`)
+        .click();
+    },
+    settled: async ({ win, state }) => {
+      await expect(win.locator('html')).toHaveAttribute('data-arrangement', state['next'] ?? '');
+      await expect.poll(() => bandHeight(win)).toBeGreaterThan(0);
+    },
+    // The Layout's card takes its own chosen mark.
+    nativeWords: true,
+    declared: async ({ page }, mode) =>
+      mode === 'lively'
+        ? ['opacity', 'transform'].map((property) => ({
+            property,
+            durationMs: 320,
+            token: '--dur-sweep',
+            spring: false,
+          }))
+        : [
+            {
+              property: 'opacity',
+              durationMs: await tokenMs(page, '--dur-crossfade'),
+              token: '--dur-crossfade',
+              spring: false,
+            },
+          ],
+    match: 'subset',
+    stagger: true,
+    setMs: (declared) => longest(declared) + 4 * 40,
+  },
+];
+
+async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
+  const { page, key, win } = ctx;
+  const mode = ownerMode(run);
+  const watch = await c.arm(ctx, run);
+  if (key === OPERATOR_OWNER)
+    await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+  await ownerIdle(page, key);
+  const before = await owner(page, key);
+  if (key === OPERATOR_OWNER) expect(before).toMatchObject({ mode, systemReduced: run.systemReduced });
+  else expect(before).toMatchObject({ systemReduced: run.systemReduced });
+  const pressTypes = c.pressType === 'state' ? [] : [c.pressType];
+  await beginEvidence(page, watch, pressTypes, c.own, key);
+  let evidence: NativeEvidence;
+  let during: OwnerObservation | null = null;
+  try {
+    await c.trigger(ctx, run);
+    if (c.ambient && mode === 'lively') {
+      await expect.poll(async () => (await owner(page, key)).activeAmbient).toBe(1);
+      during = await owner(page, key);
+      // The operator's next key ends the loop at once, and it never starts again from the keyboard.
+      await page.keyboard.press('Shift');
+      await ownerIdle(page, key);
+      await letTimePass(page, 1200, 'a keyboard-only gap must not restart the ambient loop');
+    } else if (isReduced(run) || c.silentIn?.includes(mode as 'lively' | 'calm')) {
+      await letTimePass(page, 400, 'nothing may start in Reduced or where the mode has no channel');
+    }
+    await ownerIdle(page, key);
+  } finally {
+    evidence = await endEvidence(page);
+  }
+  const after = await owner(page, key);
+  return { before, after, during, evidence };
+}
+
+for (const c of CASES)
+  test(`${c.item}: ${c.title} (Bold, Calm, saved Reduced, system Reduced)`, async () => {
+    test.setTimeout(c.timeout ?? 150_000);
+    const { app, win } = await launchMotionApp(c.env);
+    const report: Record<string, unknown>[] = [];
+    try {
+      const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
+      await c.setup?.(ctx);
+      for (const run of MOTION_RUNS) {
+        await applyRun(win, run);
+        const mode = ownerMode(run);
+        const { before, after, during, evidence } = await playOnce(c, ctx, run);
+        const own = evidence.calls.filter(
+          (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
+        );
+        const silent = mode === 'off' || c.silentIn?.includes(mode);
+        const declared = mode === 'off' ? [] : await c.declared(ctx, mode);
+        const feed = {
+          name: `${c.item} ${run.label}`,
+          run,
+          before,
+          after,
+          evidence,
+          declared: silent ? [] : declared,
+          pressType: c.pressType,
+          setMs: c.setMs(declared),
+          stagger: c.stagger
+            ? {
+                members: new Set(own.map((call) => call.hostKey)).size,
+                groupMs: Math.max(0, ...own.map((call) => call.delayMs + (call.durationMs ?? 0))),
+              }
+            : undefined,
+        };
+        // A state-started motion is pressed by its state change: its first factory, else the first frame watched.
+        if (c.pressType === 'state')
+          evidence.presses.unshift({
+            type: 'state',
+            at: own[0]?.startedAt ?? evidence.frames[0] ?? Number.NaN,
+          });
+        const faults = guardFaults(feed);
+        report.push({ run: run.label, before, after, during, evidence, faults });
+        await keep(`${c.item}-${run.label}`, { before, after, during, evidence, faults });
+        console.log(
+          'OPMO',
+          JSON.stringify({
+            item: c.item,
+            run: run.label,
+            calls: evidence.calls.map((call) => [
+              call.own,
+              call.paintKind,
+              call.properties.join('+'),
+              call.status,
+            ]),
+            frames: evidence.frames.length,
+            changes: evidence.changes.length,
+            faults,
+          }),
+        );
+        // The native end state the trigger reached, checked once its evidence is kept.
+        await c.settled(ctx, run);
+        // Every call this run made, of any item, is paint alone on transform/opacity, never a show control.
+        for (const call of evidence.calls) {
+          expect(call.paintKind, 'an operator animation on its own paint').not.toBeNull();
+          expect(call.protected).toBe(false);
+          expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
+        }
+        expect(evidence.movedWatched, 'the native targets keep their boxes').toBe(0);
+        // Where the app itself changes the words (the clock's next second), the paint copies never stand in for them.
+        if (!c.nativeWords) expect(evidence.changedWords, 'the native targets keep their words').toBe(0);
+        expect(evidence.hostStylesRestored, 'the native targets keep their own style').toBe(true);
+        expect(after).toMatchObject({
+          activeTransient: 0,
+          activeAmbient: 0,
+          activeTimers: 0,
+          activeFrames: 0,
+          paintNodes: 0,
+        });
+        if (silent) {
+          expect(evidence.calls.filter((call) => call.own)).toEqual([]);
+          if (mode === 'off') {
+            expect(evidence.calls).toEqual([]);
+            for (const k of ['factoryStarts', 'timerStarts', 'frameStarts', 'knobAnimationStarts'] as const)
+              expect(after[k], `Reduced: ${k}`).toBe(before[k]);
+          }
+        } else {
+          expect(own.length, `${c.item} plays on its native trigger`).toBeGreaterThan(0);
+          expect(after.factoryStarts).toBeGreaterThan(before.factoryStarts);
+          const want = declared.map((d) => d.property).sort();
+          const got = own
+            .map((call) => call.properties)
+            .flat()
+            .sort();
+          if (c.match === 'subset')
+            for (const p of got) expect(want, `${c.item} ${mode} property`).toContain(p);
+          else expect(got, `${c.item} ${mode} plays exactly its approved channels`).toEqual(want);
+          if (c.ambient) {
+            expect(during).toMatchObject({ activeAmbient: 1 });
+            expect(
+              own.every((call) => call.status === 'cancelled'),
+              'the key ended the loop',
+            ).toBe(true);
+          } else {
+            // Each host's last call runs to its end; an earlier one may only have been retargeted by a later
+            // call on the same host and channel (M1-01's release replacing its press, a second roll).
+            const ends = own.map((call, i) => {
+              const later = own
+                .slice(i + 1)
+                .some((next) => next.hostKey === call.hostKey && next.paintKind === call.paintKind);
+              return call.status === 'finished' || (later && call.status === 'cancelled')
+                ? 'ended'
+                : call.status;
+            });
+            expect(ends, `${c.item} reaches its end state`).toEqual(own.map(() => 'ended'));
+          }
+        }
+        expect(faults.motion, 'operatorMotionFaults').toEqual([]);
+        expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
+        // A mode with no channel of this item has no motion for the frame verdict to time.
+        if (!(silent && mode !== 'off'))
+          expect(frameVerdict(faults.frames), 'operatorFrameFaults').toEqual([]);
+        await c.reset?.(ctx, run);
+      }
+    } finally {
+      console.log('OPMO_REPORT', c.item, JSON.stringify(report.map((r) => [r['run'], r['faults']])));
+      await app.close();
+    }
+  });
+
+test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm and Reduced', async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-opmo-inspector-')), 'Placeholder Opmo Kirtan.txt');
+    writeFileSync(file, '[Verse]\nPlaceholder opmo line one\nPlaceholder opmo line two\n');
+    await importAndGetIds(win, [file]);
+    await openLibrary(win);
+    await win
+      .getByTestId('presentation-list')
+      .getByRole('button', { name: /^Placeholder Opmo Kirtan/u })
+      .click();
+    await win.getByTestId('edit-slides').click();
+    const { ed, editor } = await slideEditorWindow(app);
+    await sizeSlideEditor(app, ed, { width: 1280, height: 800 });
+    await editor.getByTestId('editor-slide').locator('[data-element]').first().click();
+    await expect(editor.getByTestId('editor-status')).toContainText('Text box');
+    const toggle = editor.getByTestId('field-shrink');
+    const opener = editor.getByRole('button', { name: 'Inspector', exact: true });
+    await expect(toggle.or(opener).first()).toBeVisible();
+    if (await opener.isVisible()) {
+      await opener.click();
+      await editor.getByRole('button', { name: 'Keep it open' }).click();
+    }
+    await toggle.scrollIntoViewIfNeeded();
+    await expect(toggle).toBeVisible();
+    // When the editor's own window applies an engine message (its show clock), on the calls' clock.
+    await ed.evaluate(() => {
+      const shows: number[] = [];
+      Reflect.set(globalThis, 'opmoEngine', shows);
+      (globalThis as PageGlobals).drashti.engine.onMessage(() => {
+        shows.push(performance.timeOrigin + performance.now());
+      });
+    });
+    for (const run of MOTION_RUNS) {
+      await applyRun(win, run);
+      await ed.emulateMedia({ reducedMotion: run.systemReduced ? 'reduce' : 'no-preference' });
+      await expect(ed.locator('html')).toHaveAttribute('data-interface-motion', run.saved);
+      const mode = ownerMode(run);
+      await ownerIdle(ed, EDITOR_OWNER);
+      let before = await owner(ed, EDITOR_OWNER);
+      let shows: number[] = [];
+      const refused: number[] = [];
+      const facts: Record<string, unknown>[] = [];
+      const flips: number[] = [];
+      expect(before).toMatchObject({ systemReduced: run.systemReduced });
+      let evidence: NativeEvidence | null = null;
+      // By design no knob starts within 800 ms of a show change in its own window (any engine message it applies),
+      // nor for a flip more than 500 ms after the press. A refusal with one of those seen is recorded and the toggle
+      // tried again, at most twice; any other refusal fails below, with every gate the owner reads kept.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        // The operator is at the editor: its window in front and shown (a covered window is hidden to Chromium).
+        await ed.bringToFront();
+        await expect.poll(() => editorFacts(ed)).toMatchObject({ hidden: false, opened: true, fine: true });
+        // The switch well inside the Inspector, its scroll settled: a click's own scroll into view lands after the
+        // press, and by design any scroll ends the knob's pending press.
+        await toggle.evaluate((el) => {
+          el.scrollIntoView({ block: 'center' });
+        });
+        await ed.evaluate(
+          () =>
+            new Promise<void>((done) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => done()));
+            }),
+        );
+        await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+        await ownerIdle(ed, EDITOR_OWNER);
+        before = await owner(ed, EDITOR_OWNER);
+        facts.push({ ...(await editorFacts(ed)), ...(await knobGates(toggle)) });
+        const checked = await toggle.getAttribute('aria-checked');
+        // When the switch's state flips, on the calls' clock: the knob follows a press only within 500 ms of it.
+        await toggle.evaluate((button) => {
+          Reflect.set(globalThis, 'opmoFlip', null);
+          const watch = new MutationObserver(() => {
+            Reflect.set(globalThis, 'opmoFlip', performance.timeOrigin + performance.now());
+            watch.disconnect();
+          });
+          watch.observe(button, { attributes: true, attributeFilter: ['aria-checked'] });
+        });
+        await beginEvidence(ed, [toggle], ['pointerdown'], 'button[role="switch"]', EDITOR_OWNER);
+        try {
+          await toggle.click();
+          await expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+          if (mode === 'off') await letTimePass(ed, 400, 'nothing may start in Reduced');
+          await ownerIdle(ed, EDITOR_OWNER);
+        } finally {
+          evidence = await endEvidence(ed);
+        }
+        shows = await ed.evaluate(() => [...(Reflect.get(globalThis, 'opmoEngine') as number[])]);
+        const flipAt = await ed.evaluate(() => Reflect.get(globalThis, 'opmoFlip') as number | null);
+        const pressAt = evidence.presses.find((p) => p.type === 'pointerdown')?.at ?? Number.NaN;
+        const flipMs = flipAt === null ? Number.NaN : flipAt - pressAt;
+        flips.push(Math.round(flipMs));
+        const quiet = shows.some((t) => t > pressAt - 800 && t <= (flipAt ?? pressAt));
+        // A flip later than 500 ms after the press is, by design, not the pointer's (a loaded machine can make it so).
+        const late = flipMs >= 500;
+        if (mode === 'off' || evidence.calls.length > 0 || (!quiet && !late)) break;
+        refused.push(attempt);
+      }
+      if (!evidence) throw new Error('No Inspector evidence');
+      const after = await owner(ed, EDITOR_OWNER);
+      const declared =
+        mode === 'off'
+          ? []
+          : [
+              {
+                property: 'transform',
+                durationMs: await tokenMs(ed, mode === 'lively' ? '--dur-move' : '--dur-hover'),
+                token: mode === 'lively' ? '--dur-move' : '--dur-hover',
+                spring: mode === 'lively',
+              },
+            ];
+      const faults = guardFaults({
+        name: `D-01 Inspector ${run.label}`,
+        run,
+        before,
+        after,
+        evidence,
+        declared,
+        pressType: 'pointerdown',
+        setMs: Math.max(0, ...declared.map((d) => d.durationMs)),
+        // The show clock was past its quiet window at the press: a start sits in it only within 800 ms after a
+        // show change seen during the run.
+        // A start sits in the editor's quiet window when it comes within 800 ms of an engine message there.
+        quietStarts: evidence.calls.filter((call) =>
+          shows.some((t) => t <= call.startedAt && call.startedAt - t <= 800),
+        ).length,
+      });
+      console.log(
+        'OPMO',
+        JSON.stringify({
+          item: 'D-01 Inspector',
+          run: run.label,
+          calls: evidence.calls.map((call) => [
+            call.own,
+            call.paintKind,
+            call.properties.join('+'),
+            call.status,
+          ]),
+          refusedAndRetried: refused.length,
+          flipMs: flips,
+          faults,
+        }),
+      );
+      await keep(`D-01-inspector-${run.label}`, {
+        before,
+        after,
+        evidence,
+        faults,
+        refusedAndRetried: refused,
+        editorFacts: facts,
+        flipMs: flips,
+      });
+      for (const call of evidence.calls) {
+        expect(call.paintKind).toBe('knob');
+        expect(call.properties).toEqual(['transform']);
+      }
+      expect(evidence.movedWatched).toBe(0);
+      expect(evidence.changedWords).toBe(0);
+      expect(after).toMatchObject({ activeTransient: 0, activeTimers: 0, activeFrames: 0, paintNodes: 0 });
+      await expect(toggle.locator('[data-toggle-track] > span')).not.toHaveAttribute(
+        'data-operator-motion-paint',
+        /./u,
+      );
+      if (mode === 'off') {
+        expect(evidence.calls).toEqual([]);
+        for (const k of ['factoryStarts', 'timerStarts', 'frameStarts', 'knobAnimationStarts'] as const)
+          expect(after[k], `Reduced: ${k}`).toBe(before[k]);
+      } else {
+        expect(evidence.calls.length, 'the knob glides on a pointer toggle').toBe(1);
+        expect(evidence.calls[0]?.status, 'the glide reaches its end').toBe('finished');
+        expect(after.knobAnimationStarts).toBe(before.knobAnimationStarts + 1);
+      }
+      expect(faults.motion, 'operatorMotionFaults').toEqual([]);
+      expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
+      expect(frameVerdict(faults.frames), 'operatorFrameFaults').toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
+});
