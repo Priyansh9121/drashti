@@ -3,5 +3,6 @@
  * The view imports this module once; tests import an item file directly.
  */
 import './letter-spread';
+import './ticker-band';
 
 export { ltMotion29, ltMotionIds29 } from './contract';
