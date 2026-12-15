@@ -20,6 +20,7 @@ import {
   motionAt,
   motionIsFill,
   motionPieces,
+  motionWordsShare,
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
@@ -540,32 +541,100 @@ function paintBandParts(
     targets.liveRay.style.transform = `translateX(${String(-100 + 600 * (live.ornament?.progress ?? 0))}%)`;
 }
 
-/** A shape of colour (the band's, or a line's), with the moving background's pieces inside it (and a flare). */
+/** A box's edges in pixels: top, right, bottom, left. */
+type Edges = readonly [number, number, number, number];
+
+/** How much of their strength the pieces keep over the words' box (under 1), and where the box is in the shape. */
+interface WordsCap {
+  readonly share: number;
+  readonly inset: Edges;
+}
+
+/** The edges a CSS padding gives (px lengths, or 0), as `padding` spreads one to four of them round a box. */
+function pxEdges(padding: unknown): Edges {
+  const given =
+    typeof padding === 'number'
+      ? [padding]
+      : typeof padding === 'string'
+        ? padding
+            .trim()
+            .split(/\s+/u)
+            .map((v) => parseFloat(v))
+        : [];
+  const [top = 0, right = top, bottom = top, left = right] = given.map((v) => (Number.isFinite(v) ? v : 0));
+  return [top, right, bottom, left];
+}
+
+/**
+ * The words' box in a shape that covers what they are set in (the band, or a line), inside that one's `padding`: the
+ * pieces lie inside the shape's own border, so the box is that much nearer their edges. Null where the pieces keep all
+ * their strength (`share` 1): then nothing is added, and the shape draws exactly as before.
+ */
+function wordsCap(share: number, padding: Edges, border: unknown): WordsCap | null {
+  if (!(share < 1)) return null;
+  const edge = typeof border === 'string' ? parseFloat(border) || 0 : 0;
+  const [top, right, bottom, left] = padding.map((p) => Math.max(0, p - edge));
+  return { share, inset: [top ?? 0, right ?? 0, bottom ?? 0, left ?? 0] };
+}
+
+const px = (n: number): string => `${String(Math.round(n * 100) / 100)}px`;
+
+/**
+ * The pieces' own layer, every piece at its full strength outside the words' box and `share` of it over the box: a whole
+ * mask, less `1 - share` of it over the box. The layer is masked as one, so pieces meeting there never add up past it.
+ */
+function wordsCapCss({ share, inset: [top, right, bottom, left] }: WordsCap): CSSProperties {
+  const veil = `rgba(0, 0, 0, ${String(Math.round((1 - share) * 10000) / 10000)})`;
+  return {
+    position: 'absolute',
+    inset: 0,
+    pointerEvents: 'none',
+    maskImage: `linear-gradient(#000, #000), linear-gradient(${veil}, ${veil})`,
+    maskSize: `100% 100%, max(0px, calc(100% - ${px(left + right)})) max(0px, calc(100% - ${px(top + bottom)}))`,
+    maskPosition: `0 0, ${px(left)} ${px(top)}`,
+    maskRepeat: 'no-repeat',
+    maskComposite: 'subtract, add',
+  };
+}
+
+/**
+ * A shape of colour (the band's, or a line's), with the moving background's pieces inside it (and a flare). Light or
+ * the second colour passing behind the words keeps only `words.share` of its strength over their box (alpha.29).
+ */
 function Shape({
   css,
   pieces,
   index,
+  words,
   children,
 }: {
   css: Css;
   pieces: Css[];
   index: number;
+  words?: WordsCap | null;
   children?: ReactNode;
 }) {
+  const drawn = pieces.map((piece, i) => (
+    <div
+      key={i}
+      data-lt-piece={i}
+      data-lt-panel={index}
+      style={{ ...(piece as CSSProperties), pointerEvents: 'none' }}
+    />
+  ));
   return (
     <div
       aria-hidden="true"
       data-lt-shape=""
       style={{ position: 'absolute', inset: 0, overflow: 'hidden', ...(css as CSSProperties) }}
     >
-      {pieces.map((piece, i) => (
-        <div
-          key={i}
-          data-lt-piece={i}
-          data-lt-panel={index}
-          style={{ ...(piece as CSSProperties), pointerEvents: 'none' }}
-        />
-      ))}
+      {words && drawn.length > 0 ? (
+        <div data-lt-words-cap={String(words.share)} style={wordsCapCss(words)}>
+          {drawn}
+        </div>
+      ) : (
+        drawn
+      )}
       {children}
     </div>
   );
@@ -1062,6 +1131,16 @@ function LowerThirdPicture({
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
+  // Light or the second colour passing behind the words keeps only as much over their box as leaves them reading
+  // (motionWordsShare): the band's words are set inside its padding (an edge-to-edge band's, below), each line's
+  // inside its own.
+  const bandWords = wordsCap(
+    motionWordsShare(motion, look),
+    style.fullWidth
+      ? [size * 0.3, side + size * 0.6, size * 0.3, side + size * 0.6]
+      : pxEdges(style.band['padding']),
+    style.shape['border'],
+  );
   // The logo's square: as tall as the words (the name, then each line 70% of it, 1.25 lines high), at the band's start.
   const logo = shown.logo;
   const slot = size * 1.25 * (1 + 0.7 * Math.max(0, pieces.length - 1));
@@ -1128,14 +1207,14 @@ function LowerThirdPicture({
         {style.fill !== 'lines' &&
           (designed ? (
             <div data-lt-design-panel="" style={{ position: 'absolute', inset: 0 }}>
-              <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0}>
+              <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} words={bandWords}>
                 {flareKind && !reviewed && (
                   <div aria-hidden="true" data-lt-flare="" style={flareCss(flareKind, look)} />
                 )}
               </Shape>
             </div>
           ) : (
-            <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
+            <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} words={bandWords} />
           ))}
         {/* Above the reading grounds, below the words and the logo (they stack over it, below). */}
         {motion29 && <LtMotionOverlay29 id={motion29.id} nodes={scene29} />}
@@ -1250,6 +1329,11 @@ function LowerThirdPicture({
             const text = line.map((p) => p.text).join('');
             const lang = detectLang(text);
             const own = style.line(i);
+            // A line on its own block of colour: its words are set inside the block's padding.
+            const lineWords =
+              style.fill === 'lines'
+                ? wordsCap(motionWordsShare(motion, look, i), pxEdges(own['padding']), 0)
+                : null;
             const words = line.map((p, j): ReactNode =>
               p.unit === null ? (
                 <span key={j}>{p.text}</span>
@@ -1298,6 +1382,7 @@ function LowerThirdPicture({
                           })}
                           pieces={motionPiecesCss}
                           index={i}
+                          words={lineWords}
                         />
                       </div>
                     )}
@@ -1381,6 +1466,7 @@ function LowerThirdPicture({
                       css={{ borderRadius: own['borderRadius'] ?? 0 }}
                       pieces={motionPiecesCss}
                       index={i}
+                      words={lineWords}
                     />
                     <div style={{ position: 'relative' }}>{words}</div>
                   </>

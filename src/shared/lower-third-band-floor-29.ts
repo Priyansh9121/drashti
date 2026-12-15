@@ -140,3 +140,76 @@ export function blendFloor29(words: string, from: string, to: string): number {
   if (!HEX.test(from) || !HEX.test(to)) return 1;
   return Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => bandFloor29([words], over(to, t, from))));
 }
+
+/*
+ * The moving backgrounds over a band (lower-third-styles.ts) lay pieces over it, behind the words: light (white), the
+ * second colour, or a blend of the two, each at its own strength. Over the band they make one layer, its colour among
+ * those inks and their mixes, never more solid than its strongest place. The words read over every moment of it when
+ * they read over the band with each ink (and each two mixed at every quarter) laid over it at every hundredth up to how
+ * solid it gets: the cap is the last hundredth at which they all still do, a step of 8-bit paint past it included, so
+ * paint rounding a shade up never takes them under.
+ */
+
+const caps = new Map<string, number>();
+
+/** Every colour a layer of `inks` may be: each ink, and each two of them mixed at every quarter. */
+function inkMixes(inks: readonly string[]): string[] {
+  const hex = [...new Set(inks.map((c) => c.toLowerCase()))].filter((c) => HEX.test(c));
+  const mixes = [...hex];
+  for (const [i, a] of hex.entries())
+    for (const b of hex.slice(i + 1)) for (const t of [0.25, 0.5, 0.75]) mixes.push(over(b, t, a));
+  return mixes;
+}
+
+/**
+ * The most a layer of `inks` may be solid over `below` (a band's fills as drawn, bottom first), in hundredths up to
+ * `most`, for words in `words` to read over anything at every strength from none up to it and a step of paint past it.
+ * `most` where nothing need
+ * give way, and where the band alone cannot hold the words: then the colours and the style stand in the way, and the
+ * background is drawn as designed, as such a band keeps its look at 100%.
+ */
+export function inkCap29(
+  words: string,
+  below: readonly BandLayer29[],
+  inks: readonly string[],
+  most: number,
+): number {
+  const top = Number.isFinite(most) ? Math.min(1, Math.max(0, most)) : 1;
+  const key = [
+    words,
+    below.map(({ colour, alpha }) => `${colour}@${String(alpha)}`).join('+'),
+    inks.join(','),
+    String(top),
+  ]
+    .join('|')
+    .toLowerCase();
+  const known = caps.get(key);
+  if (known !== undefined) return known;
+  let cap = top;
+  if (layersReadOverAnything29(words, below)) {
+    const mixes = inkMixes(inks);
+    for (let step = 1; step <= STEPS; step++) {
+      const alpha = Math.min(top, step / STEPS);
+      const painted = Math.min(1, alpha + 1 / 255);
+      if (!mixes.every((colour) => layersReadOverAnything29(words, [...below, { colour, alpha: painted }]))) {
+        cap = (step - 1) / STEPS;
+        break;
+      }
+      if (alpha >= top) break;
+    }
+  }
+  if (caps.size >= 512) caps.clear();
+  caps.set(key, cap);
+  return cap;
+}
+
+/**
+ * `colour` at `alpha` ("#rrggbbaa"), never over `cap`: as hexAlpha writes it (the nearest 255th) where the cap does
+ * not bind, and rounded DOWN to it where it does, so 8-bit paint never draws it a shade over its cap.
+ */
+export function cappedHexAlpha29(colour: string, alpha: number, cap: number): string {
+  const chosen = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 1;
+  const most = Number.isFinite(cap) ? Math.min(1, Math.max(0, cap)) : 1;
+  const byte = chosen <= most ? Math.round(chosen * 255) : Math.floor(most * 255 + 1e-9);
+  return `${colour}${byte.toString(16).padStart(2, '0')}`;
+}
