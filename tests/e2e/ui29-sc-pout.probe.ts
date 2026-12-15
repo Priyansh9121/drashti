@@ -20,7 +20,8 @@ import { makeTestVideo } from './test-media';
 
 /*
  * sc-pout (alpha.29): what the AUDIENCE output costs, per state, on a slow computer's stand-in (this Mac is Apple
- * Silicon: Chromium draws without a graphics chip, DRASHTI_TEST_GPU_COMPOSITING=disabled_software, and the output's
+ * Silicon: Chromium composites in software, --disable-gpu-compositing, Drashti draws as without a graphics chip,
+ * DRASHTI_TEST_GPU_COMPOSITING=disabled_software, and the output's
  * renderer is held at 4x CPU throttling by CDP for the traced window). Five states: (a) a still slide, (b) a lower
  * third on air with its loop running, (c) a slide transition, (d) a background video playing, (e) nothing up: the
  * chosen wallpaper (two pictures going round) between its fades. For each, two windows: unthrottled and untraced, the
@@ -365,10 +366,14 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
   const out = process.env['DRASHTI_POUT_OUT'] ?? mkdtempSync(join(tmpdir(), 'drashti-pout-'));
   mkdirSync(out, { recursive: true });
   const media = mkdtempSync(join(tmpdir(), 'drashti-pout-media-'));
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
-  });
+  // Chromium itself composites and rasters in software (--disable-gpu-compositing), and Drashti takes its own paths
+  // for a computer without a chip (the test switch only says how Chromium draws; it changes nothing in Chromium).
+  const { app } = await launchApp(
+    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software' },
+    undefined,
+    {},
+    ['--disable-gpu-compositing'],
+  );
   const figures: StateFigures[] = [];
   let cdp: CDPSession | null = null;
   try {
@@ -423,6 +428,9 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     const screen = await outputPage(app);
     await outputReady(screen);
     await expect(screen.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+    // How Chromium really draws (its own status, not the test switch's): software compositing expected.
+    const gpu = await app.evaluate(({ app: a }) => a.getGPUFeatureStatus());
+    console.log(`POUT ${label} gpu ${JSON.stringify(gpu)}`);
     const pid = await outputPid(app);
     expect(pid).toBeGreaterThan(0);
     cdp = await screen.context().newCDPSession(screen);
@@ -571,7 +579,7 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     await measure('e-wallpaper');
     writeFileSync(
       join(out, `${label}.json`),
-      JSON.stringify({ label, throttle: THROTTLE, figures }, null, 1),
+      JSON.stringify({ label, throttle: THROTTLE, gpu, figures }, null, 1),
     );
   } finally {
     await cdp?.detach().catch(() => undefined);
