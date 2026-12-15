@@ -3,6 +3,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
+import { CHAT_API } from '../../src/shared/chat';
+import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import {
   chooseMenuItem,
   dropFiles,
@@ -1178,6 +1180,447 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
       expect(faults.motion, 'operatorMotionFaults').toEqual([]);
       expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
       expect(frameVerdict(faults.frames), 'operatorFrameFaults').toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * The close ghosts (alpha.29's M1-07 and M1-09 'close' channels, Bold only). A menu, tooltip, notice or chat that
+ * leaves by the pointer is gone at once, and the owner stands a ghost in its place: a fixed, aria-hidden, inert box
+ * of the surface's colour holding only paint, never a copied word or control (operator-bindings.ts, leave). Keys
+ * make none. These two cases supersede transient-motion.spec.ts :339 and :356, which judged alpha.28's leaving
+ * copies (847a5be00 replaced them with this paint).
+ */
+const GHOST = '[data-operator-motion-paint="ghost"]';
+const BOLD: MotionRun = { label: 'Bold', saved: 'lively', systemReduced: false };
+
+/** A ghost as the owner made it, and what became of it. */
+interface Ghost {
+  hidden: string | null;
+  inert: boolean;
+  words: string;
+  /** Every node in it is paint. */
+  onlyPaint: boolean;
+  focusable: number;
+  position: string;
+  pointerEvents: string;
+  /** Its box as the owner styled it inline: left, top, width, height (with its position and pointer events). */
+  box: number[];
+  /** The leaving surface's box at the pointer's press, rounded as the owner rounds it. */
+  surfaceBox: number[] | null;
+  /** Its own animations running in the first frame after it was made. */
+  runningAtFirstFrame: number | null;
+  /** Where interface motion was switched Off in that frame: when, and the page one frame later. */
+  offAt?: number;
+  afterOff?: { connected: boolean; activeTransient: number; paintNodes: number };
+}
+interface GhostWatch {
+  ghosts: Ghost[];
+  pressBox: number[] | null;
+  stop: () => void;
+}
+type GhostWindow = typeof globalThis & { opmoGhosts?: GhostWatch };
+
+/**
+ * Records each ghost the owner adds to the page as it is made (its attributes, words, nodes and box), with the
+ * leaving surface's box at each pointer press. With `offAtFirstFrame`, interface motion is switched Off in the first
+ * frame a ghost is seen running (the html attribute the app's Motion setting writes, as transient-motion :339 did: the
+ * setting's round trip through the main process can outlast a 90 ms ghost), and the page is read one frame later.
+ */
+async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false): Promise<void> {
+  await page.evaluate(
+    ({ selector, off, symbol }) => {
+      const w = globalThis as GhostWindow;
+      w.opmoGhosts?.stop();
+      const read = () => {
+        const fn: unknown = Reflect.get(document.documentElement, Symbol.for(symbol));
+        return typeof fn === 'function'
+          ? (fn as () => { activeTransient: number; paintNodes: number })()
+          : null;
+      };
+      const state: GhostWatch = { ghosts: [], pressBox: null, stop: () => undefined };
+      const press = () => {
+        // The surface on screen (a closed menu elsewhere in the page has no box).
+        const box = [...document.querySelectorAll(selector)]
+          .map((node) => node.getBoundingClientRect())
+          .find((rect) => rect.width > 0 && rect.height > 0);
+        state.pressBox = box ? [box.left, box.top, box.width, box.height].map(Math.round) : null;
+      };
+      const made = new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes) {
+            if (!(node instanceof HTMLElement) || node.dataset['operatorMotionPaint'] !== 'ghost') continue;
+            const ghost: Ghost = {
+              hidden: node.getAttribute('aria-hidden'),
+              inert: node.inert,
+              words: node.textContent,
+              onlyPaint: [...node.querySelectorAll('*')].every((n) =>
+                n.hasAttribute('data-operator-motion-paint'),
+              ),
+              focusable: node.querySelectorAll('button, a, input, select, textarea, [tabindex]').length,
+              position: node.style.position,
+              pointerEvents: node.style.pointerEvents,
+              box: [node.style.left, node.style.top, node.style.width, node.style.height].map((v) =>
+                Number.parseFloat(v),
+              ),
+              surfaceBox: state.pressBox,
+              runningAtFirstFrame: null,
+            };
+            state.ghosts.push(ghost);
+            requestAnimationFrame(() => {
+              ghost.runningAtFirstFrame = node
+                .getAnimations({ subtree: true })
+                .filter((a) => a.playState === 'running').length;
+              if (!off || !node.isConnected || ghost.runningAtFirstFrame === 0) return;
+              document.documentElement.dataset['interfaceMotion'] = 'off';
+              ghost.offAt = performance.timeOrigin + performance.now();
+              requestAnimationFrame(() => {
+                const o = read();
+                ghost.afterOff = {
+                  connected: node.isConnected,
+                  activeTransient: o?.activeTransient ?? Number.NaN,
+                  paintNodes: o?.paintNodes ?? Number.NaN,
+                };
+              });
+            });
+          }
+      });
+      made.observe(document.body, { childList: true });
+      document.addEventListener('pointerdown', press, true);
+      state.stop = () => {
+        made.disconnect();
+        document.removeEventListener('pointerdown', press, true);
+      };
+      w.opmoGhosts = state;
+    },
+    { selector: surface, off: offAtFirstFrame, symbol: OPERATOR_OWNER },
+  );
+}
+/** The ghosts recorded, read two frames on (so a frame-later reading is in). */
+async function ghostsMade(page: Page): Promise<Ghost[]> {
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+  return page.evaluate(() => {
+    const watch = (globalThis as GhostWindow).opmoGhosts;
+    watch?.stop();
+    return watch?.ghosts ?? [];
+  });
+}
+/** A ghost that is paint alone, hidden from reading and the pointer, standing exactly at its surface's box. */
+function wordlessGhostAtItsSurface(ghost: Ghost | undefined): void {
+  expect(ghost, 'the owner stands a ghost where the surface was').toBeDefined();
+  if (!ghost) return;
+  expect(ghost).toMatchObject({
+    hidden: 'true',
+    inert: true,
+    words: '',
+    onlyPaint: true,
+    focusable: 0,
+    position: 'fixed',
+    pointerEvents: 'none',
+  });
+  expect(ghost.surfaceBox, 'the leaving surface was read at the press').not.toBeNull();
+  expect(ghost.box, 'the ghost stands at the surface’s box').toEqual(ghost.surfaceBox);
+  expect(ghost.runningAtFirstFrame, 'the ghost runs in its first frame').toBeGreaterThan(0);
+}
+/** A surface standing still: no CSS animation or transition of its own, and nothing running in it. */
+const stillness = (el: Locator) =>
+  el.evaluate((node) => {
+    const seen = getComputedStyle(node);
+    return {
+      name: seen.animationName,
+      transition: seen.transitionDuration,
+      running: node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+    };
+  });
+/** A point in `area` where a press lands on nothing that acts (a control, a row, a picture, a show control, a menu). */
+const quietPoint = (area: Locator) =>
+  area.evaluate((node) => {
+    const acts = [
+      'button, a, input, select, textarea, label, summary, [contenteditable]',
+      '[tabindex]:not([tabindex="-1"]), [draggable="true"]',
+      '[role="menu"], [role="menuitem"], [role="button"], [role="tab"], [role="option"], [role="switch"]',
+      '[role="checkbox"], [role="link"], [data-show-control], [data-a11y-picture]',
+      '[data-testid="presentation-row"], [data-testid="playlist-node"]',
+    ].join(', ');
+    const box = node.getBoundingClientRect();
+    for (let y = box.top + 6; y < box.bottom - 6; y += 8)
+      for (let x = box.left + 6; x < box.right - 6; x += 8) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && node.contains(hit) && !hit.closest(acts))
+          return { x, y, hit: `${hit.localName}[${hit.getAttribute('data-testid') ?? ''}]` };
+      }
+    return null;
+  });
+
+interface CloseRun {
+  before: OwnerObservation;
+  after: OwnerObservation;
+  evidence: NativeEvidence;
+  ghosts: Ghost[];
+  own: NativeCall[];
+  faults: ReturnType<typeof guardFaults>;
+}
+/**
+ * One close on its native route: the operator's window in front and shown, the show quiet and the owner idle, the
+ * evidence begun in an idle frame with the ghosts watched, `act` (the leaving, with what the case reads around it),
+ * and the evidence ended in an idle frame, then fed to the guards with the item's close channels as declared. Every
+ * call is paint on transform or opacity, the watched targets keep their boxes, everything is released, no alpha.28
+ * leaving copy is made, and motion and budget are clean.
+ */
+async function closeRun(
+  win: Page,
+  run: MotionRun,
+  label: string,
+  opts: {
+    item: 'M1-07' | 'M1-09';
+    surface: string;
+    watch: Locator[];
+    offAtFirstFrame?: boolean;
+    act: () => Promise<void>;
+  },
+): Promise<CloseRun> {
+  await win.bringToFront();
+  await expect
+    .poll(() =>
+      win.evaluate(() => document.hidden || document.documentElement.dataset['windowVisible'] === 'no'),
+    )
+    .toBe(false);
+  await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+  await ownerIdle(win);
+  await watchGhosts(win, opts.surface, opts.offAtFirstFrame);
+  const before = validOwner(await beginEvidence(win, opts.watch, ['pointerdown'], GHOST), OPERATOR_OWNER);
+  let evidence: NativeEvidence;
+  try {
+    await opts.act();
+    // Where the mode has no close channel, or in Reduced, the frames go on a while: nothing may start in them.
+    if (ownerMode(run) !== 'lively')
+      await letTimePass(win, 400, 'nothing may start in Reduced or where the mode has no close channel');
+    await ownerIdle(win);
+  } finally {
+    evidence = await endEvidence(win, OPERATOR_OWNER);
+  }
+  const after = validOwner(evidence.ownerAtEnd, OPERATOR_OWNER);
+  const ghosts = await ghostsMade(win);
+  const mode = ownerMode(run);
+  const declared = mode === 'off' ? [] : await approvedChannels(win, opts.item, mode, ['close']);
+  const name = `${opts.item} close ${label}`;
+  const faults = guardFaults({
+    name,
+    run,
+    before,
+    after,
+    evidence,
+    declared,
+    pressType: 'pointerdown',
+    setMs: longest(declared),
+  });
+  const own = evidence.calls.filter((call) => call.own);
+  await keep(name, { before, after, evidence, ghosts, faults });
+  console.log(
+    'OPMO',
+    JSON.stringify({
+      item: `${opts.item} close`,
+      run: label,
+      calls: evidence.calls.map((call) => [call.own, call.paintKind, call.properties.join('+'), call.status]),
+      ghosts: ghosts.map((g) => [g.runningAtFirstFrame, g.afterOff ?? null]),
+      frames: evidence.frames.length,
+      faults,
+    }),
+  );
+  for (const call of evidence.calls) {
+    expect(call.paintKind, 'an operator animation on its own paint').not.toBeNull();
+    expect(call.protected).toBe(false);
+    expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
+  }
+  expect(evidence.movedWatched, 'the native targets keep their boxes').toBe(0);
+  expect(after).toMatchObject({
+    activeTransient: 0,
+    activeAmbient: 0,
+    activeTimers: 0,
+    activeFrames: 0,
+    paintNodes: 0,
+  });
+  await expect(win.locator('[data-leaving-host]'), 'no alpha.28 leaving copy').toHaveCount(0);
+  expect(faults.motion, 'operatorMotionFaults').toEqual([]);
+  expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
+  return { before, after, evidence, ghosts, own, faults };
+}
+/** Reduced starts nothing: no animation of any kind, and no factory, timer or frame loop. */
+function startsNothing(r: CloseRun): void {
+  expect(r.evidence.calls).toEqual([]);
+  expect(r.ghosts).toEqual([]);
+  for (const k of ['factoryStarts', 'timerStarts', 'frameStarts', 'knobAnimationStarts'] as const)
+    expect(r.after[k], `Reduced: ${k}`).toBe(r.before[k]);
+  expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+}
+
+test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of Off; Escape makes none (supersedes transient-motion :339)', async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    await openLibrary(win);
+    const sheet = win.getByTestId('library-sheet');
+    const row = sheet.getByTestId('presentation-row').first();
+    const menu = win.getByRole('menu');
+    const open = async () => {
+      await row.click({ button: 'right' });
+      await expect(menu).toBeVisible();
+    };
+    // The menu's own outside close (Menu.tsx: a mousedown outside it), on a spot of the sheet that does nothing.
+    const pressOutside = async () => {
+      const point = await quietPoint(sheet);
+      expect(point, 'a quiet spot in the Library sheet').not.toBeNull();
+      if (!point) return;
+      await win.mouse.click(point.x, point.y);
+      await expect(menu).toHaveCount(0);
+    };
+    const menuClose = { item: 'M1-07' as const, surface: '[role="menu"]', watch: [row] };
+    for (const run of MOTION_RUNS) {
+      await applyRun(win, run);
+      await open();
+      const r = await closeRun(win, run, run.label, { ...menuClose, act: pressOutside });
+      const mode = ownerMode(run);
+      if (mode === 'lively') {
+        expect(r.ghosts).toHaveLength(1);
+        wordlessGhostAtItsSurface(r.ghosts[0]);
+        expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
+        expect(
+          r.own.map((call) => call.status),
+          'the ghost plays to its end',
+        ).toEqual(['finished']);
+        expect(r.after.factoryStarts).toBeGreaterThan(r.before.factoryStarts);
+        expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+      } else if (mode === 'calm') {
+        // M1-07 has no close channel in Calm.
+        expect(r.ghosts).toEqual([]);
+        expect(r.own).toEqual([]);
+      } else startsNothing(r);
+    }
+
+    // Off while the ghost runs: in the next frame nothing of it is left.
+    await applyRun(win, BOLD);
+    await open();
+    const cut = await closeRun(win, BOLD, 'Bold, Off as the ghost runs', {
+      ...menuClose,
+      offAtFirstFrame: true,
+      act: pressOutside,
+    });
+    expect(cut.ghosts).toHaveLength(1);
+    wordlessGhostAtItsSurface(cut.ghosts[0]);
+    expect(cut.ghosts[0]?.offAt, 'Off came while the ghost ran').toBeDefined();
+    expect(cut.ghosts[0]?.afterOff, 'one frame after Off, no ghost is left').toEqual({
+      connected: false,
+      activeTransient: 0,
+      paintNodes: 0,
+    });
+    expect(
+      cut.own.map((call) => call.status),
+      'Off ended the ghost',
+    ).toEqual(['cancelled']);
+    // The app's own setting says Off too; then back to Bold.
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'))).toEqual(
+      { ok: true },
+    );
+    await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'off');
+    await applyRun(win, BOLD);
+
+    // Escape, with the hand just moved over the menu (the owner counts a pointer for 500 ms): a key makes no ghost.
+    await open();
+    const keyed = await closeRun(win, BOLD, 'Bold, Escape after a pointer move', {
+      ...menuClose,
+      act: async () => {
+        const box = await menu.boundingBox();
+        if (!box) throw new Error('the menu has no box');
+        await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await win.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 2);
+        await win.keyboard.press('Escape');
+        await expect(menu).toHaveCount(0);
+      },
+    });
+    expect(keyed.ghosts, 'Escape makes no ghost').toEqual([]);
+    expect(keyed.own).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its card; Off and reduced motion keep chat and tooltips still (supersedes transient-motion :356)', async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchMotionApp(NETWORK_ENV);
+  try {
+    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+    const { port } = await networkOn(win);
+    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+    expect(
+      (await apiCall(port, CHAT_API.name, { method: 'POST', token, body: { name: 'Placeholder Sender' } }))
+        .status,
+    ).toBe(200);
+    const send = async (text: string) => {
+      expect((await apiCall(port, CHAT_API.send, { method: 'POST', token, body: { text } })).status).toBe(
+        200,
+      );
+    };
+    const chat = win.getByTestId('chat-pop');
+    const blackout = win.getByTestId('blackout-button');
+    const tip = win.locator('[role="tooltip"].motionui-tooltip');
+    for (const run of MOTION_RUNS) {
+      await applyRun(win, run);
+      const mode = ownerMode(run);
+      await blackout.focus();
+      const box = await blackout.boundingBox();
+      const r = await closeRun(win, run, run.label, {
+        item: 'M1-09',
+        surface: '[data-testid="chat-pop"]',
+        watch: [blackout],
+        act: async () => {
+          await send(`Placeholder ${run.label} chat`);
+          await expect(chat).toBeVisible();
+          await expect(blackout, 'the chat takes no focus').toBeFocused();
+          expect(await blackout.boundingBox()).toEqual(box);
+          if (mode === 'off')
+            expect(await stillness(chat), 'Reduced: the chat arrives still').toEqual({
+              name: 'none',
+              transition: '0s',
+              running: 0,
+            });
+          // As an operator's hand would, the dismiss comes once the show is quiet and the arrival has ended.
+          await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+          await ownerIdle(win);
+          await win.getByTestId('chat-pop-dismiss').click();
+          await expect(chat).toHaveCount(0);
+          await expect(blackout, 'focus stays on Black-out').toBeFocused();
+          if (mode === 'off') {
+            await ownerIdle(win);
+            await win.getByRole('button', { name: 'Screens', exact: true }).hover();
+            await expect(tip).toBeVisible();
+            expect(await stillness(tip), 'Reduced: the tooltip arrives still').toEqual({
+              name: 'none',
+              transition: '0s',
+              running: 0,
+            });
+            await win.keyboard.press('Escape');
+            await expect(tip).toHaveCount(0);
+          }
+        },
+      });
+      if (mode === 'lively') {
+        expect(r.ghosts).toHaveLength(1);
+        wordlessGhostAtItsSurface(r.ghosts[0]);
+        expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
+        expect(
+          r.own.map((call) => call.status),
+          'the ghost plays to its end',
+        ).toEqual(['finished']);
+        expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+      } else if (mode === 'calm') {
+        // M1-09 has no close channel in Calm.
+        expect(r.ghosts).toEqual([]);
+        expect(r.own).toEqual([]);
+      } else startsNothing(r);
     }
   } finally {
     await app.close();
