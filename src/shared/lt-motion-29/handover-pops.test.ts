@@ -935,7 +935,6 @@ const KNOWN_POPS: readonly KnownPop29[] = [
   k('plate-slant', 'p0', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
   k('plate-slant', 'p1', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
   k('plate-slant', 'p2', 'e', 'json', 'facet outline flattens onto its edge and stays (no opacity track in the JSON out)'),
-  k('sidebar-glint', 'contour', 'b', 'look', 'loop dot jumps between segments: the port runs them p0, p2, p1 (builder look choice)'),
   k('corner-close', 'p2-hl', 'b', 'rounding', 'lccFixed rounds the normalised dash to 3 decimals'),
   k('underline-dual', 'p0-dash', 'b', 'rounding', 'rw2bNum rounds the normalised dash to 3 decimals'),
   k('underline-ink', 'glow', 'b', 'rounding', 'the normalised dash is rounded to 3 decimals'),
