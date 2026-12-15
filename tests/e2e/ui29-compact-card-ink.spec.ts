@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeLibrary, launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  closeLibrary,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -121,7 +128,8 @@ test('G and N: a compact card’s words keep their ink inside the card line’s 
             `${cell}: the cards' words wrap to three lines`,
           ).toBeGreaterThan(0);
           for (const [i, line] of lines.entries()) {
-            if (line.over > 0.5) found.push(`${cell} card ${String(i + 1)}: ink ${line.over.toFixed(2)} px past its box`);
+            if (line.over > 0.5)
+              found.push(`${cell} card ${String(i + 1)}: ink ${line.over.toFixed(2)} px past its box`);
             if (line.whole < Math.min(line.rows, 3) || line.cut > 0)
               found.push(
                 `${cell} card ${String(i + 1)}: ${String(line.whole)} whole and ${String(line.cut)} cut of ${String(line.rows)} lines`,

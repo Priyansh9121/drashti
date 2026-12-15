@@ -91,10 +91,9 @@ describe('the Appearance window’s search and family words (D092)', () => {
       expect(headings, `${family}: a family the window lists`).toContain(family);
       expect(['Default', 'Favourites', 'Your own']).not.toContain(family);
     }
-    const moving = (/data-testid="appearance-moving-words"[^>]*>([\s\S]*?)<\/p>/u.exec(html)?.[1] ?? '').replaceAll(
-      '<!-- -->',
-      '',
-    );
+    const moving = (
+      /data-testid="appearance-moving-words"[^>]*>([\s\S]*?)<\/p>/u.exec(html)?.[1] ?? ''
+    ).replaceAll('<!-- -->', '');
     expect(moving).toContain('Black is still.');
     for (const gone of ['A live appearance', 'slow light', 'graphics chip'])
       expect(moving, 'the Moving words describe alpha.29, whose colour sets are still').not.toContain(gone);

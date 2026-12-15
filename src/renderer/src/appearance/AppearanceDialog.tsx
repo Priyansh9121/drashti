@@ -219,7 +219,9 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const families = [...new Set(all.flatMap((choice) => (choice.family === null ? [] : [choice.family])))];
   // The search names three of this arrangement's own families (D092), never families of the appearances alpha.29 took
   // away, nor Default, Favourites or Your own, which are not families of its colour sets.
-  const named = families.filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY).slice(0, 3);
+  const named = families
+    .filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY)
+    .slice(0, 3);
   const searchHint = named.length > 0 ? `A name or a family: ${named.join(', ')}…` : 'A name or a family…';
   // The approved ten stay first; a starred core retains its star without duplicating its radio.
   const ordinary = all.filter(

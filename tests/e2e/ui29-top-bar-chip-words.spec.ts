@@ -44,7 +44,8 @@ const chipWords = (win: Page) =>
         range.selectNodeContents(name);
         const glyphs = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
         const style = getComputedStyle(name);
-        if (glyphs.length === 0 || style.visibility === 'hidden' || style.clip !== 'auto') return [];
+        if (glyphs.length === 0 || style.visibility === 'hidden' || style.getPropertyValue('clip') !== 'auto')
+          return [];
         const box = chip.getBoundingClientRect();
         // Its words' width on one line, in its own type, for the failure's message.
         const probe = document.createElement('span');
@@ -56,7 +57,7 @@ const chipWords = (win: Page) =>
         return [
           {
             chip: chip.dataset['testid'] ?? chip.getAttribute('aria-label') ?? '?',
-            words: (name.textContent ?? '').trim(),
+            words: name.textContent.trim(),
             room: `${natural.toFixed(1)} px of words, ${String(name.clientWidth)} px for them in a ${box.width.toFixed(0)} px chip`,
             rows: new Set(glyphs.map((r) => Math.round((r.top + r.bottom) / 2))).size,
             over: Math.round(
@@ -88,12 +89,15 @@ for (const layout of LAYOUTS)
         // The fold is measured after layout (top-bar-fold.ts): read the chips once two reads agree.
         let last = '';
         await expect
-          .poll(async () => {
-            const now = JSON.stringify(await chipWords(win));
-            const same = now === last;
-            last = now;
-            return same;
-          }, { message: `${at}: the top bar settled` })
+          .poll(
+            async () => {
+              const now = JSON.stringify(await chipWords(win));
+              const same = now === last;
+              last = now;
+              return same;
+            },
+            { message: `${at}: the top bar settled` },
+          )
           .toBe(true);
         const chips = await chipWords(win);
         expect(chips.length, `${at}: chips with words`).toBeGreaterThan(0);
