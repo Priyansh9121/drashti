@@ -165,7 +165,15 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       native: lnaNative(landed, 1, words.to, words.to, { lottie: 0 }),
       fromWords: words.from,
       nodes: [
-        { id: 'ink', d: inkPath(morphPoints(from, own, v)), opacity: 1, dashArray: '1 0', dashOffset: 0 },
+        // The stroke starts as the outgoing ink: its colour goes from the outgoing look's accent with it.
+        {
+          id: 'ink',
+          d: inkPath(morphPoints(from, own, v)),
+          opacity: 1,
+          dashArray: '1 0',
+          dashOffset: 0,
+          fromInk: Math.min(1, Math.max(0, 1 - v)),
+        },
         { id: 'glow', d, opacity: 0, dashArray: HIGHLIGHT_DASHES, dashOffset: 0 },
       ],
     };
