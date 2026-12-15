@@ -114,10 +114,10 @@ const SIDES: Readonly<Record<string, number>> = {
 };
 
 /**
- * The most triangles the kernel's mesh for these volumes can hold, on a model that only over-counts: a swept profile
- * is its outline swept over segmentsMax segments (2 triangles a side a segment) plus its two end caps; a gap may cut
- * its drawn part in two (twice that), and a lit slice may be one more pass over it (twice again). A chamfered solid's
- * outline of n corners, extruded with at most 3 bevel rings a side, holds under 16 n.
+ * The most triangles the kernel's mesh for these volumes can hold. A swept profile that keys a live channel is drawn
+ * in fixed buffers (max-ornament-live.ts): segmentsMax + 1 + 2 x path points + 16 rings, 2 triangles a side between
+ * rings, the same again for a light pass, and 8 span caps of (sides - 2) triangles; a static sweep holds fewer. A
+ * chamfered solid's outline of n corners, extruded with at most 3 bevel rings a side, holds under 16 n.
  */
 export function maxcTriangles29(volumes: readonly TemplateVolume29[]): number {
   let count = 0;
@@ -128,15 +128,9 @@ export function maxcTriangles29(volumes: readonly TemplateVolume29[]): number {
       continue;
     }
     if (volume.geometry === 'point-field') throw new Error('maxc items have no point fields');
-    const keys = [
-      ...volume.assembly,
-      ...volume.exit,
-      ...volume.takeover.keyframes,
-      ...volume.liveLoop.keyframes,
-    ];
-    const pieces = keys.some((key) => (key.gapLength ?? 0) > 0) ? 2 : 1;
+    const rings = volume.segmentsMax + 1 + 2 * volume.path.length + 16;
     const passes = volume.light ? 2 : 1;
-    count += (2 * sides * volume.segmentsMax + 2 * (sides - 2)) * pieces * passes;
+    count += (rings - 1) * sides * 2 * passes + 8 * (sides - 2);
   }
   return count;
 }
