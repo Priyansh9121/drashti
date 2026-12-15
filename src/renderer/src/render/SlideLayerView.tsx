@@ -268,9 +268,12 @@ function paintUnits(els: Layers, how: Paint, p: number): void {
           (line) => line.dataset['revealEmpty'] === undefined,
         )
       : [];
+  // Only what changed is written (sc-pout, E197): at any frame most lines and words are not yet moving, or are done.
   const place = (el: HTMLElement, f: UnitFrame, scale: number) => {
-    el.style.opacity = String(f.opacity);
-    el.style.top = f.rise === 0 ? '' : `${String(f.rise * scale)}px`;
+    const opacity = String(f.opacity);
+    const top = f.rise === 0 ? '' : `${String(f.rise * scale)}px`;
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    if (el.style.top !== top) el.style.top = top;
   };
   const fresh = lines(els.wordsIn);
   if (how.move === 'lines') {
@@ -296,7 +299,10 @@ function paintUnits(els: Layers, how: Paint, p: number): void {
       place(w, r.in(li, wi, t), how.scaleIn);
     });
   });
-  if (els.wordsOut) els.wordsOut.style.opacity = String(r.out(t));
+  if (els.wordsOut) {
+    const opacity = String(r.out(t));
+    if (els.wordsOut.style.opacity !== opacity) els.wordsOut.style.opacity = opacity;
+  }
 }
 
 /**
@@ -326,11 +332,12 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     : kind === null
       ? null
       : transitionFrame(kind, p, movement);
+  // Only what changed is written (sc-pout, E197): across a dissolve, only the opacities change.
   const set = (el: HTMLDivElement | null, opacity: string, transform: string, clip = '') => {
     if (!el) return;
-    el.style.opacity = opacity;
-    el.style.transform = transform;
-    el.style.clipPath = clip;
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    if (el.style.transform !== transform) el.style.transform = transform;
+    if (el.style.clipPath !== clip) el.style.clipPath = clip;
   };
   const chipless = drawsWithoutChip();
   // Without a graphics chip, a deck's own Push, Cover or Uncover alone (X11): each slide it moves is a layer of its own
@@ -406,8 +413,10 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     out: new Set(pairs.map((pair) => pair.from.id)),
   });
   paintMorphPairs(els.pairs ?? null, pairs, morph ? morphMove(p) : null);
-  if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
-  if (els.black) els.black.style.opacity = frame ? String(frame.black) : '0';
+  const outAbove = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
+  if (els.out && els.out.style.zIndex !== outAbove) els.out.style.zIndex = outAbove;
+  const blackOpacity = frame ? String(frame.black) : '0';
+  if (els.black && els.black.style.opacity !== blackOpacity) els.black.style.opacity = blackOpacity;
   if (kind !== null && how.catalogue && !native) {
     paintCatalogueLayers(els, how.catalogue, p, how, how.catalogueDurationMs);
     return;
