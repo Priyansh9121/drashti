@@ -16,7 +16,6 @@ import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max-light';
 import {
   type Css,
   DEFAULT_ACCENT,
-  hexAlpha,
   type LowerThirdMotion,
   motionAt,
   motionIsFill,
@@ -25,6 +24,7 @@ import {
   styleDrawing,
 } from '../../../shared/lower-third-styles';
 import { type LowerThirdLook, shownLines, showsOn } from '../../../shared/lower-thirds';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import { mediaUrl } from '../../../shared/media';
 import { useMediaAttempt } from './media-attempts';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -1040,10 +1040,11 @@ function LowerThirdPicture({
               '--lt29-accent': look.accent ?? DEFAULT_ACCENT,
             } as CSSProperties)
           : {}),
-        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour and the words' colour.
+        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour (as solid as the slider
+        // says, never under the floor its words read at over any picture) and the words' colour.
         ...(motion29
           ? ({
-              '--lt29-ground': hexAlpha(look.band, look.bandOpacity),
+              '--lt29-ground': lookFill29(look.band, look.bandOpacity, look.text),
               '--lt29-text': look.text,
             } as CSSProperties)
           : {}),
