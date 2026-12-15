@@ -1,0 +1,597 @@
+/**
+ * gold-thread, "Extruded frame" (Max, LT-ANIMATION-REWORKS-29.json item sha 18490e5e…): four shallow extruded
+ * rails meet around the reading ground, leaving one open gap. scene()/frame() are the Pro flat twin: the rail frame
+ * (p0) is drawn as its front faces, its projected depth faces (one-point perspective toward the band centre) and a
+ * reflected segment; the gap's hairline (p1) as a stroked path; the background depth plane (p2) as a projected
+ * polygon. Rails are intervals of one contour parameter, so growth at the joints, the gap and the circulating
+ * highlight are real geometry. `gpu` describes the rails as eight joint-anchored arm volumes plus the back plane.
+ */
+import type { TemplateVolume29, VolumeKeyframe29 } from '../lower-third-template-types-29';
+import {
+  ltLoopMs29,
+  ltSample29,
+  registerLtMotion29,
+  type LtBox29,
+  type LtMotion29,
+  type LtMotionContext29,
+  type LtMotionFrame29,
+  type LtMotionPhase29,
+  type LtNode29,
+  type LtNodeFrame29,
+} from './contract';
+import {
+  LT_MAXC_MATERIAL_29,
+  LT_MAXC_NOMINAL_BOX_29,
+  LT_MAXC_SEGMENTS_MAX_29,
+  LT_MAXC_UNITS_PER_PX_29,
+  clamp01,
+  lerp,
+  ltCalmFade29,
+  ltDepthK29,
+  ltKeys29,
+  ltPath29,
+  ltPerspective29,
+  ltPhaseP29,
+  ltPoints29,
+  ltUnits29,
+  type LtPoint29,
+} from './maxc-shared';
+
+export const GOLD_THREAD_ID_29 = 'gold-thread';
+export const GOLD_THREAD_SHA256_29 = '18490e5ec47231e854a3619d2fdb9c79e4809a2dc5421d285293dcd548948c58';
+
+/** Parts, verbatim (normalised band). */
+export const GOLD_THREAD_PARTS_29 = {
+  p0: { x: 0.01, y: 0.02, width: 0.98, height: 0.96 },
+  p1: { x: 0.72, y: 0.02, width: 0.2, height: 0.008 },
+  p2: { x: 0.02, y: 0.04, width: 0.96, height: 0.92 },
+} as const;
+
+/** Tracks, verbatim. depthPx is authored 1080p px. */
+export const GOLD_THREAD_TRACKS_29 = {
+  in: {
+    ms: 700,
+    railBuildProgress: ltKeys29([0, 0], [460, 1], [700, 1]),
+    depthPx: ltKeys29([0, 0], [320, 5], [700, 5]),
+    gapProgress: ltKeys29([0, 0], [460, 1], [700, 1]),
+    name: ltKeys29([0, 0], [240, 0], [500, 1]),
+    role: ltKeys29([0, 0], [300, 0], [560, 1]),
+  },
+  out: {
+    ms: 420,
+    gapLength: ltKeys29([0, 0.05], [260, 1], [420, 1]),
+    depthPx: ltKeys29([80, 5], [320, 0], [420, 0]),
+    p2Opacity: ltKeys29([160, 1], [420, 0]),
+    name: ltKeys29([0, 1], [140, 0], [420, 0]),
+    role: ltKeys29([0, 1], [160, 0], [420, 0]),
+  },
+  takeover: {
+    ms: 600,
+    cornerContourMorph: ltKeys29([0, 0], [380, 1], [600, 1]),
+    gapProgress: ltKeys29([0, 0], [460, 1], [600, 1]),
+    fromWords: ltKeys29([0, 1], [300, 1], [600, 0]),
+    toWords: ltKeys29([0, 0], [300, 0], [560, 1]),
+  },
+  loop: {
+    ms: 12000,
+    railHighlight: ltKeys29([0, 0], [6000, 1], [12000, 0]),
+    lightOpacity: ltKeys29([0, 0.08], [6000, 0.18], [12000, 0.08]),
+  },
+} as const;
+
+/** Calm, verbatim. */
+export const GOLD_THREAD_CALM_29 = {
+  inMs: 250,
+  outMs: 180,
+  handoverMs: 250,
+  maxOrnamentOpacity: 0.1,
+  loopPeriodMs: 24000,
+} as const;
+
+// ---- Values the JSON does not give (owner's look) ----
+/** Rail face thickness in the band plane, authored 1080p px. */
+export const GOLD_THREAD_RAIL_PX_1080 = 4;
+/** The flat twin's perspective focal length, authored 1080p px; the depth faces recede toward the vanishing point. */
+export const GOLD_THREAD_FOCAL_PX_1080 = 400;
+/** The vanishing point, normalised band (the centre, so every rail shows its inner depth face). */
+export const GOLD_THREAD_VANISH_29 = { x: 0.5, y: 0.5 } as const;
+/** Face shading, as opacity of the accent fill; the back plane is a faint tint of the recess. */
+export const GOLD_THREAD_FACE_OPACITY_29 = { front: 1, depth: 0.5, plane: 0.06 } as const;
+/** Length of the circulating reflected segment, as a fraction of the open rail contour. */
+export const GOLD_THREAD_HIGHLIGHT_LENGTH_29 = 0.08;
+
+/** The landed frame in band px. */
+interface FrameLayout {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+  /** Gap ends on the top rail (x), and the hairline's centre y and stroke width. */
+  readonly g0: number;
+  readonly g1: number;
+  readonly yLine: number;
+  readonly line: number;
+  /** Back plane (p2). */
+  readonly bx0: number;
+  readonly by0: number;
+  readonly bx1: number;
+  readonly by1: number;
+  readonly rail: number;
+  readonly px: number;
+  readonly focal: number;
+  readonly vx: number;
+  readonly vy: number;
+}
+
+function layout(box: LtBox29): FrameLayout {
+  const { width: W, height: H, px } = box;
+  const { p0, p1, p2 } = GOLD_THREAD_PARTS_29;
+  return {
+    x0: p0.x * W,
+    y0: p0.y * H,
+    x1: (p0.x + p0.width) * W,
+    y1: (p0.y + p0.height) * H,
+    g0: p1.x * W,
+    g1: (p1.x + p1.width) * W,
+    yLine: (p1.y + p1.height / 2) * H,
+    line: Math.max(1, p1.height * H),
+    bx0: p2.x * W,
+    by0: p2.y * H,
+    bx1: (p2.x + p2.width) * W,
+    by1: (p2.y + p2.height) * H,
+    rail: GOLD_THREAD_RAIL_PX_1080 * px,
+    px,
+    focal: GOLD_THREAD_FOCAL_PX_1080 * px,
+    vx: GOLD_THREAD_VANISH_29.x * W,
+    vy: GOLD_THREAD_VANISH_29.y * H,
+  };
+}
+
+function mixLayout(a: FrameLayout, b: FrameLayout, t: number): FrameLayout {
+  const out = {} as Record<keyof FrameLayout, number>;
+  for (const key of Object.keys(b) as (keyof FrameLayout)[]) out[key] = lerp(a[key], b[key], t);
+  return out;
+}
+
+/** Every track value one frame needs. */
+export interface GoldThreadState29 {
+  readonly railBuild: number;
+  readonly depthPx: number;
+  readonly gapProgress: number;
+  /** 0.05 (landed) .. 1 (the gap has taken the whole contour). */
+  readonly gapLength: number;
+  readonly morph: number;
+  readonly highlight: number;
+  readonly lightOpacity: number;
+  readonly plane: number;
+  /** Ornament presence 0..1 (the Calm crossfade; 0 for the Reduced out cut). */
+  readonly ornament: number;
+  /** Ornament opacity cap: 1, or Calm's maxOrnamentOpacity. */
+  readonly cap: number;
+  readonly name: number;
+  readonly role: number;
+  readonly fromWords?: number;
+}
+
+const LANDED = {
+  railBuild: 1,
+  depthPx: 5,
+  gapProgress: 1,
+  gapLength: GOLD_THREAD_TRACKS_29.out.gapLength[0]?.value ?? 0.05,
+  morph: 1,
+  highlight: GOLD_THREAD_TRACKS_29.loop.railHighlight[0]?.value ?? 0,
+  lightOpacity: GOLD_THREAD_TRACKS_29.loop.lightOpacity[0]?.value ?? 0,
+  plane: 1,
+  ornament: 1,
+  cap: 1,
+  name: 1,
+  role: 1,
+} as const satisfies GoldThreadState29;
+
+/** The track values for a phase at ms, honouring Calm and Reduced (pure). */
+export function goldThreadState29(
+  phase: LtMotionPhase29,
+  ms: number,
+  ctx: Pick<LtMotionContext29, 'movement' | 'reduced'>,
+): GoldThreadState29 {
+  const T = GOLD_THREAD_TRACKS_29;
+  const cap = GOLD_THREAD_CALM_29.maxOrnamentOpacity;
+  if (ctx.reduced) {
+    if (phase === 'out') return { ...LANDED, ornament: 0, name: 0, role: 0 };
+    if (phase === 'takeover') return { ...LANDED, fromWords: 0 };
+    return LANDED;
+  }
+  if (ctx.movement === 'calm') {
+    const calm = { ...LANDED, cap, lightOpacity: Math.min(cap, LANDED.lightOpacity) };
+    if (phase === 'in') {
+      const f = ltCalmFade29(ms, GOLD_THREAD_CALM_29.inMs);
+      return { ...calm, ornament: f, name: f, role: f };
+    }
+    if (phase === 'out') {
+      const f = 1 - ltCalmFade29(ms, GOLD_THREAD_CALM_29.outMs);
+      return { ...calm, ornament: f, name: f, role: f };
+    }
+    if (phase === 'takeover') {
+      const f = ltCalmFade29(ms, GOLD_THREAD_CALM_29.handoverMs);
+      return { ...calm, name: f, role: f, fromWords: 1 - f };
+    }
+    const at =
+      ltLoopMs29(ms, GOLD_THREAD_CALM_29.loopPeriodMs) * (T.loop.ms / GOLD_THREAD_CALM_29.loopPeriodMs);
+    return {
+      ...calm,
+      highlight: ltSample29(T.loop.railHighlight, at),
+      lightOpacity: Math.min(cap, ltSample29(T.loop.lightOpacity, at)),
+    };
+  }
+  if (phase === 'in') {
+    const railBuild = ltSample29(T.in.railBuildProgress, ms);
+    return {
+      ...LANDED,
+      railBuild,
+      depthPx: ltSample29(T.in.depthPx, ms),
+      gapProgress: ltSample29(T.in.gapProgress, ms),
+      // The loop's resting highlight rides the rails as they grow, so the landed frame is the loop's first frame.
+      lightOpacity: LANDED.lightOpacity * railBuild,
+      name: ltSample29(T.in.name, ms),
+      role: ltSample29(T.in.role, ms),
+    };
+  }
+  if (phase === 'out')
+    return {
+      ...LANDED,
+      gapLength: ltSample29(T.out.gapLength, ms),
+      depthPx: ltSample29(T.out.depthPx, ms),
+      plane: ltSample29(T.out.p2Opacity, ms),
+      name: ltSample29(T.out.name, ms),
+      role: ltSample29(T.out.role, ms),
+    };
+  if (phase === 'takeover') {
+    const words = ltSample29(T.takeover.toWords, ms);
+    return {
+      ...LANDED,
+      morph: ltSample29(T.takeover.cornerContourMorph, ms),
+      gapProgress: ltSample29(T.takeover.gapProgress, ms),
+      name: words,
+      role: words,
+      fromWords: ltSample29(T.takeover.fromWords, ms),
+    };
+  }
+  const at = ltLoopMs29(ms, T.loop.ms);
+  return {
+    ...LANDED,
+    highlight: ltSample29(T.loop.railHighlight, at),
+    lightOpacity: ltSample29(T.loop.lightOpacity, at),
+  };
+}
+
+/** One rail edge of the contour: start point, unit direction, inward normal, length, contour offset. */
+interface Edge {
+  readonly a: LtPoint29;
+  readonly d: LtPoint29;
+  readonly n: LtPoint29;
+  readonly len: number;
+  readonly s: number;
+}
+/** Clockwise from the top-left joint: top, right, bottom, left. */
+function edges(L: FrameLayout): { list: Edge[]; perimeter: number; gapStart: number; gapEnd: number } {
+  const w = L.x1 - L.x0;
+  const h = L.y1 - L.y0;
+  const list: Edge[] = [
+    { a: [L.x0, L.y0], d: [1, 0], n: [0, 1], len: w, s: 0 },
+    { a: [L.x1, L.y0], d: [0, 1], n: [-1, 0], len: h, s: w },
+    { a: [L.x1, L.y1], d: [-1, 0], n: [0, -1], len: w, s: w + h },
+    { a: [L.x0, L.y1], d: [0, -1], n: [1, 0], len: h, s: 2 * w + h },
+  ];
+  return { list, perimeter: 2 * (w + h), gapStart: L.g0 - L.x0, gapEnd: L.g1 - L.x0 };
+}
+
+type Interval = readonly [number, number];
+
+/** The rails' visible contour intervals (contour px), for build progress r and the out gap length. */
+function railIntervals(L: FrameLayout, railBuild: number, gapLength: number): Interval[] {
+  const { list, perimeter: P, gapStart, gapEnd } = edges(L);
+  const r = clamp01(railBuild);
+  const restGap = gapEnd - gapStart;
+  if (r >= 1) {
+    // The gap expands along the rails from its centre: 0.05 is the landed gap (p1), 1 the whole contour.
+    const t = clamp01((gapLength - 0.05) / (1 - 0.05));
+    const gap = lerp(restGap, P, t);
+    const centre = (gapStart + gapEnd) / 2;
+    const open = P - gap;
+    return open > 0 ? [[centre + gap / 2, centre + gap / 2 + open]] : [];
+  }
+  // Rails grow at their four joints. Each joint sends one arm along each of its two rails, to the rail's middle,
+  // except on the top rail, whose arms run to the gap's ends: the one open gap remains.
+  const [top, right, bottom, left] = list;
+  if (!top || !right || !bottom || !left) return [];
+  const arms: Interval[] = [
+    [0, gapStart * r],
+    [top.len - (top.len - gapEnd) * r, top.len],
+    [right.s, right.s + (right.len / 2) * r],
+    [right.s + right.len - (right.len / 2) * r, right.s + right.len],
+    [bottom.s, bottom.s + (bottom.len / 2) * r],
+    [bottom.s + bottom.len - (bottom.len / 2) * r, bottom.s + bottom.len],
+    [left.s, left.s + (left.len / 2) * r],
+    [left.s + left.len - (left.len / 2) * r, P],
+  ];
+  return arms.filter(([a, b]) => b - a > 1e-6);
+}
+
+/** Intersect contour intervals (which may wrap past the perimeter) with each edge: [edge, u0, u1] pieces. */
+function pieces(L: FrameLayout, intervals: readonly Interval[]): { e: Edge; u0: number; u1: number }[] {
+  const { list, perimeter: P } = edges(L);
+  const out: { e: Edge; u0: number; u1: number }[] = [];
+  for (const [a, b] of intervals)
+    for (const shift of [-P, 0, P])
+      for (const e of list) {
+        const u0 = Math.max(e.s, a + shift) - e.s;
+        const u1 = Math.min(e.s + e.len, b + shift) - e.s;
+        if (u1 - u0 > 1e-6) out.push({ e, u0, u1 });
+      }
+  return out;
+}
+
+const at = (e: Edge, u: number, inset = 0, along = 0): LtPoint29 => [
+  e.a[0] + e.d[0] * (u + along) + e.n[0] * inset,
+  e.a[1] + e.d[1] * (u + along) + e.n[1] * inset,
+];
+
+/** Front face (outer contour inward by the rail) and its depth face, mitred at the joints. */
+function railFaces(
+  L: FrameLayout,
+  list: { e: Edge; u0: number; u1: number }[],
+  k: number,
+): { front: LtPoint29[][]; depth: LtPoint29[][] } {
+  const t = L.rail;
+  const vanish: LtPoint29 = [L.vx, L.vy];
+  const front: LtPoint29[][] = [];
+  const depth: LtPoint29[][] = [];
+  for (const { e, u0, u1 } of list) {
+    const length = u1 - u0;
+    const s0 = u0 <= 1e-6 ? Math.min(t, length) : 0;
+    const s1 = u1 >= e.len - 1e-6 ? Math.min(t, length - s0) : 0;
+    const innerA = at(e, u0, t, s0);
+    const innerB = at(e, u1, t, -s1);
+    front.push([at(e, u0), at(e, u1), innerB, innerA]);
+    depth.push([innerA, innerB, ltPerspective29(innerB, vanish, k), ltPerspective29(innerA, vanish, k)]);
+  }
+  return { front, depth };
+}
+
+/** The projected geometry for a state (band px). */
+export interface GoldThreadGeometry29 {
+  readonly front: readonly (readonly LtPoint29[])[];
+  readonly depth: readonly (readonly LtPoint29[])[];
+  readonly highlight: readonly (readonly LtPoint29[])[];
+  readonly hairline: readonly (readonly LtPoint29[])[];
+  readonly hairlineWidth: number;
+  readonly plane: readonly LtPoint29[];
+  /** The visible rail length, contour px. */
+  readonly railLength: number;
+}
+
+export function goldThreadGeometry29(
+  state: GoldThreadState29,
+  box: LtBox29,
+  from: LtBox29 | undefined,
+): GoldThreadGeometry29 {
+  const own = layout(box);
+  const L = state.morph < 1 ? mixLayout(layout(from ?? box), own, clamp01(state.morph)) : own;
+  const k = ltDepthK29(L.focal, state.depthPx * L.px);
+  const visible = railIntervals(L, state.railBuild, state.gapLength);
+  const faces = railFaces(L, pieces(L, visible), k);
+  // The reflected segment circulates the landed open contour and shows only where a rail is.
+  const { perimeter: P, gapStart, gapEnd } = edges(L);
+  const open = P - (gapEnd - gapStart);
+  const span = GOLD_THREAD_HIGHLIGHT_LENGTH_29 * open;
+  const h0 = gapEnd + clamp01(state.highlight) * (open - span);
+  const lit: Interval[] = [];
+  for (const [a, b] of visible)
+    for (const shift of [-P, 0, P]) {
+      const lo = Math.max(a + shift, h0);
+      const hi = Math.min(b + shift, h0 + span);
+      if (hi - lo > 1e-6) lit.push([lo, hi]);
+    }
+  const highlight = railFaces(L, pieces(L, lit), 1).front;
+  // The hairline bridges the gap until the gap opens from its centre (gapProgress 1 = fully open).
+  const centre = (L.g0 + L.g1) / 2;
+  const half = ((L.g1 - L.g0) / 2) * clamp01(state.gapProgress);
+  const halves: [LtPoint29, LtPoint29][] = [
+    [
+      [L.g0, L.yLine],
+      [centre - half, L.yLine],
+    ],
+    [
+      [centre + half, L.yLine],
+      [L.g1, L.yLine],
+    ],
+  ];
+  const hairline = halves.filter(([a, b]) => b[0] - a[0] > 1e-6);
+  // The background depth plane sits at the rails' depth.
+  const vanish: LtPoint29 = [L.vx, L.vy];
+  const corners: LtPoint29[] = [
+    [L.bx0, L.by0],
+    [L.bx1, L.by0],
+    [L.bx1, L.by1],
+    [L.bx0, L.by1],
+  ];
+  const plane = corners.map((p) => ltPerspective29(p, vanish, k));
+  return {
+    front: faces.front,
+    depth: faces.depth,
+    highlight,
+    hairline,
+    hairlineWidth: L.line,
+    plane,
+    railLength: visible.reduce((sum, [a, b]) => sum + (b - a), 0),
+  };
+}
+
+function paint(state: GoldThreadState29, ctx: LtMotionContext29): LtNodeFrame29[] {
+  const g = goldThreadGeometry29(state, ctx.box, ctx.from);
+  const o = state.ornament * state.cap;
+  const F = GOLD_THREAD_FACE_OPACITY_29;
+  return [
+    { id: 'p2', points: ltPoints29(g.plane), opacity: F.plane * state.plane * o },
+    { id: 'p0-depth', d: ltPath29(g.depth), opacity: F.depth * o },
+    { id: 'p0-front', d: ltPath29(g.front), opacity: F.front * o },
+    { id: 'p0-light', d: ltPath29(g.highlight), opacity: state.lightOpacity * state.ornament },
+    { id: 'p1', d: ltPath29(g.hairline, false), opacity: o },
+  ];
+}
+
+const strip = ({ id: _id, ...rest }: LtNodeFrame29) => rest;
+
+function scene(ctx: LtMotionContext29): LtNode29[] {
+  const landed = paint(LANDED, { ...ctx, from: undefined });
+  const rest = (id: string) => strip(landed.find((node) => node.id === id) ?? { id });
+  const width = layout(ctx.box).line;
+  return [
+    { id: 'p2', part: 'p2', kind: 'polygon', fill: 'accent', rest: rest('p2') },
+    { id: 'p0-depth', part: 'p0', kind: 'path', fill: 'accent', rest: rest('p0-depth') },
+    { id: 'p0-front', part: 'p0', kind: 'path', fill: 'accent', rest: rest('p0-front') },
+    { id: 'p0-light', part: 'p0', kind: 'path', fill: 'text', rest: rest('p0-light') },
+    {
+      id: 'p1',
+      part: 'p1',
+      kind: 'path',
+      fill: 'none',
+      stroke: 'accent',
+      strokeWidth: width,
+      rest: rest('p1'),
+    },
+  ];
+}
+
+function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
+  const state = goldThreadState29(phase, ms, ctx);
+  return {
+    native: {
+      name: { op: state.name },
+      role: { op: state.role },
+      // The rail frame replaces the reviewed 'thread' vector: progress 0 draws nothing.
+      lottie: 0,
+    },
+    nodes: paint(state, ctx),
+    ...(phase === 'takeover' && state.fromWords !== undefined ? { fromWords: state.fromWords } : {}),
+  };
+}
+
+/**
+ * p0 as eight arm volumes, each anchored at its joint so an along-axis scale grows it from the joint (the top rail's
+ * arms run to the gap's ends), plus the p2 back plane at the rails' depth. For a measured band.
+ */
+export function goldThreadGpu29(box: LtBox29): TemplateVolume29[] {
+  const L = layout(box);
+  const T = GOLD_THREAD_TRACKS_29;
+  const u = LT_MAXC_UNITS_PER_PX_29 / box.px;
+  const p = (atMs: number, ms: number) => ltPhaseP29(atMs, ms);
+  const depth = (px: number) => px * LT_MAXC_UNITS_PER_PX_29;
+  const midX = (L.x0 + L.x1) / 2;
+  const midY = (L.y0 + L.y1) / 2;
+  const arms: { id: string; joint: LtPoint29; to: LtPoint29 }[] = [
+    { id: 'tl-top', joint: [L.x0, L.y0], to: [L.g0, L.y0] },
+    { id: 'tr-top', joint: [L.x1, L.y0], to: [L.g1, L.y0] },
+    { id: 'tr-right', joint: [L.x1, L.y0], to: [L.x1, midY] },
+    { id: 'br-right', joint: [L.x1, L.y1], to: [L.x1, midY] },
+    { id: 'br-bottom', joint: [L.x1, L.y1], to: [midX, L.y1] },
+    { id: 'bl-bottom', joint: [L.x0, L.y1], to: [midX, L.y1] },
+    { id: 'bl-left', joint: [L.x0, L.y1], to: [L.x0, midY] },
+    { id: 'tl-left', joint: [L.x0, L.y0], to: [L.x0, midY] },
+  ];
+  const takeover = {
+    kind: 'continuous-volume-anchor-remap' as const,
+    mechanism:
+      'cornerContourMorph: the frame corners remap continuously to the incoming contour (0 at 0 ms, 1 at 380 ms of 600)',
+    from: 'previous-volume-anchors' as const,
+    keyframes: T.takeover.cornerContourMorph.map((k) => ({ p: p(k.atMs, T.takeover.ms), z: 0, opacity: 1 })),
+  };
+  const liveLoop = {
+    periodMs: T.loop.ms,
+    activeFraction: 1,
+    activePartOnly: true,
+    wordsAffected: false as const,
+    keyframes: T.loop.railHighlight.map((k) => ({ p: p(k.atMs, T.loop.ms), z: 0, opacity: 1 })),
+  };
+  const volumes: TemplateVolume29[] = arms.map(({ id, joint, to }) => {
+    const [jx, jy] = ltUnits29(box, joint[0], joint[1]);
+    const [tx, ty] = ltUnits29(box, to[0], to[1]);
+    const along = (value: number) =>
+      Math.abs(tx - jx) >= Math.abs(ty - jy) ? { scaleX: value } : { scaleY: value };
+    // railBuildProgress -> along-axis scale, depthPx/5 -> scaleZ: each channel only at its own key times.
+    const assembly: VolumeKeyframe29[] = [
+      { p: 0, z: 0, ...along(0), scaleZ: 0, opacity: 1 },
+      { p: p(320, T.in.ms), z: 0, scaleZ: 1, opacity: 1 },
+      { p: p(460, T.in.ms), z: 0, ...along(1), opacity: 1 },
+      { p: 1, z: 0, ...along(1), scaleZ: 1, opacity: 1 },
+    ];
+    return {
+      id: `gold-thread-p0-${id}`,
+      sourceNode: 'p0',
+      geometry: 'swept-profile',
+      profile: `shallow-rail: ${String(Math.round(L.rail * u * 1e4) / 1e4)} wide`,
+      position: [jx, jy, 0],
+      path: [
+        [0, 0, 0],
+        [tx - jx, ty - jy, 0],
+      ],
+      depth: depth(5),
+      segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
+      material: LT_MAXC_MATERIAL_29,
+      assembly,
+      exit: T.out.depthPx.map((k) => ({ p: p(k.atMs, T.out.ms), z: 0, scaleZ: k.value / 5, opacity: 1 })),
+      takeover,
+      liveLoop,
+    };
+  });
+  // The back plane follows the rails' depth (z = -depthPx) and its own out opacity; z and opacity are required at
+  // every key, so they are sampled from their JSON tracks at the union of the two tracks' key times.
+  const [cx, cy] = ltUnits29(box, (L.bx0 + L.bx1) / 2, (L.by0 + L.by1) / 2);
+  const hw = ((L.bx1 - L.bx0) / 2) * u;
+  const hh = ((L.by1 - L.by0) / 2) * u;
+  const outTimes = [0, 80, 160, 320, 420];
+  volumes.push({
+    id: 'gold-thread-p2',
+    sourceNode: 'p2',
+    geometry: 'chamfered-solid',
+    profile: 'background-depth plane',
+    position: [cx, cy, 0],
+    path: [
+      [-hw, hh, 0],
+      [hw, hh, 0],
+      [hw, -hh, 0],
+      [-hw, -hh, 0],
+    ],
+    depth: depth(1),
+    segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
+    material: LT_MAXC_MATERIAL_29,
+    assembly: T.in.depthPx.map((k) => ({ p: p(k.atMs, T.in.ms), z: -depth(k.value), opacity: 1 })),
+    exit: outTimes.map((ms) => ({
+      p: p(ms, T.out.ms),
+      z: -depth(ltSample29(T.out.depthPx, ms)),
+      opacity: ltSample29(T.out.p2Opacity, ms),
+    })),
+    takeover: {
+      ...takeover,
+      keyframes: takeover.keyframes.map((key) => ({ ...key, z: -depth(5) })),
+    },
+    liveLoop: { ...liveLoop, keyframes: liveLoop.keyframes.map((key) => ({ ...key, z: -depth(5) })) },
+  });
+  return volumes;
+}
+
+export const goldThread29: LtMotion29 = {
+  id: GOLD_THREAD_ID_29,
+  kind: 'rework',
+  sha256: GOLD_THREAD_SHA256_29,
+  owns: ['in', 'out', 'still', 'takeover'],
+  inMs: GOLD_THREAD_TRACKS_29.in.ms,
+  outMs: GOLD_THREAD_TRACKS_29.out.ms,
+  takeoverMs: GOLD_THREAD_TRACKS_29.takeover.ms,
+  loopMs: GOLD_THREAD_TRACKS_29.loop.ms,
+  gpu: goldThreadGpu29(LT_MAXC_NOMINAL_BOX_29),
+  scene,
+  frame,
+};
+
+registerLtMotion29(goldThread29);

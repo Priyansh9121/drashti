@@ -3,5 +3,6 @@
  * The view imports this module once; tests import an item file directly.
  */
 import './beam-gl';
+import './gold-thread';
 
 export { ltMotion29, ltMotionIds29 } from './contract';
