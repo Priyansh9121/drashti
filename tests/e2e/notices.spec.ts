@@ -8,6 +8,16 @@ import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helper
  * bars at its foot, in small words on a see-through card. It takes no room (nothing above it moves when it comes or
  * goes) and never stands in the way: a click on it reaches what is under it, its Dismiss excepted. In Pro Mode and in
  * Simple Mode; each notice here is the one a single click on the mode switch gives. Placeholder words only.
+ *
+ * Pro Mode since alpha.29: the notices stay at the LIVE column's foot (ui29 design-zones/PARITY-PHOTOS.md: "the notice
+ * cards at its foot"), and that foot is now the Sound desk, fixed there and 116 px tall, never moving (BUILD-SPEC.md §1
+ * `right`/`desk`, §5; arrangement-grid.css: the desk slot's flex-basis and height 116 px). So in Pro Mode the notice
+ * stands just above the Sound desk, in the right column's tool slot, the place after the tool's own scroller
+ * (2d2aa5976 "Build live monitor and canonical arranged tool host": ArrangementNotices; eb8aa9072 "Compose canonical
+ * live tools on all eight arrangement grids": `{body}{notices}` in the tool slot). Its foot is 8 px above the desk
+ * (StatusBar.tsx's NoticeArea: pb-2 under the last card in the place, which ends where the desk begins), inside the same
+ * 16 px. It covers none of the desk's controls, and the desk does not move as it comes and goes. Simple Mode keeps
+ * alpha.28's corner just above its bars.
  */
 
 /** Where something is, and how big, in the window. */
@@ -25,11 +35,15 @@ const alphaOf = (colour: string): number => {
   return rgba ? Number(rgba[1]) : 1;
 };
 
+/**
+ * `under` is what the notice's foot stands just above: the bars at the window's foot in Simple Mode (alpha.28), the
+ * Sound desk at the LIVE column's foot in Pro Mode (alpha.29).
+ */
 async function expectSmallSeeThroughInTheCorner(
   win: Page,
   show: () => Promise<void>,
   above: Locator,
-  bars: Locator,
+  under: Locator,
 ): Promise<void> {
   const notice = win.getByTestId('operator-notice');
   await expect(notice).toHaveCount(0);
@@ -39,9 +53,9 @@ async function expectSmallSeeThroughInTheCorner(
   // Nothing above it moved: it takes no room in the window.
   expect(await boxOf(above)).toEqual(before);
   const card = await boxOf(notice);
-  const foot = await boxOf(bars);
+  const foot = await boxOf(under);
   const width = await win.evaluate(() => document.documentElement.clientWidth);
-  // In the bottom-right corner: its right edge near the window's, its foot just above the bars.
+  // In the bottom-right corner: its right edge near the window's, its foot just above the bars (Pro Mode: the desk).
   expect(width - (card.x + card.width)).toBeLessThanOrEqual(24);
   expect(card.y + card.height).toBeLessThanOrEqual(foot.y);
   expect(foot.y - (card.y + card.height)).toBeLessThanOrEqual(16);
@@ -78,16 +92,22 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
   const win = await operatorPage(app);
   await operatorReady(win);
 
-  // Pro Mode: one click on Simple Mode says to double-click it.
+  // Pro Mode: one click on Simple Mode says to double-click it. The notice stands in the right column's tool slot, just
+  // above the Sound desk fixed at its foot (alpha.29), and the desk stays where it was.
   const header = win.getByTestId('app-header');
+  const desk = win.locator('[data-arrangement-slot="desk"]');
+  const place = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
+  const deskBefore = await boxOf(desk);
   await expectSmallSeeThroughInTheCorner(
     win,
     async () => {
       await header.getByRole('button', { name: 'Simple Mode', exact: true }).click();
       await expect(win.getByTestId('operator-notice')).toContainText('Double-click Simple Mode');
+      await expect(place.getByTestId('operator-notice')).toBeVisible();
+      expect(await boxOf(desk)).toEqual(deskBefore);
     },
     win.locator('aside[aria-label="Live"]'),
-    win.getByTestId('layer-bar'),
+    desk,
   );
 
   // Simple Mode: one click on Pro Mode says to double-click it.
