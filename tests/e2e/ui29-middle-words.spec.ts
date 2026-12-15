@@ -131,7 +131,16 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
   // The kirtan's rows in the middle: its first slide LIVE, its second NEXT, each with its group chip.
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).first().click();
   await expect(win.getByTestId('playlist-items')).toBeVisible();
-  await win.getByTestId('playlist-item').filter({ hasText: KIRTAN }).first().click();
+  // The middle's own row: the arranged list column shows the playlist's items too.
+  await win
+    .getByTestId('column-middle')
+    .getByTestId('playlist-item')
+    .filter({ hasText: KIRTAN })
+    .first()
+    .click();
+  await expect(
+    win.getByTestId('column-middle').getByRole('list', { name: `Slides of ${KIRTAN}` }),
+  ).toBeVisible();
   expect(
     await win.evaluate(
       (presentationId) =>
