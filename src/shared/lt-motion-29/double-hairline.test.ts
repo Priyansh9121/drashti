@@ -66,6 +66,8 @@ describe('double-hairline lifecycle', () => {
     expect(peak).toBeLessThanOrEqual(0.1 + 1e-9);
     const red = sampleLtContext29({ reduced: true });
     expect(motion.frame('takeover', 100, red).fromWords).toBe(0);
-    expect(JSON.stringify(motion.frame('still', 0, red))).toBe(JSON.stringify(motion.frame('still', 5000, red)));
+    expect(JSON.stringify(motion.frame('still', 0, red))).toBe(
+      JSON.stringify(motion.frame('still', 5000, red)),
+    );
   });
 });

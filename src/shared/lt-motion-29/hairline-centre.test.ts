@@ -39,7 +39,10 @@ describe('hairline-centre lifecycle', () => {
     const from = { ...sampleLtBox29(), width: 900 };
     const f = motion.frame('takeover', 0, sampleLtContext29({ from }));
     expect(f.native?.accent?.sx).toBe(1);
-    const shifted = { ...from, lines: [{ ...from.lines[0]!, rect: { x: 100, y: 40, width: 300, height: 92 } }] };
+    const shifted = {
+      ...from,
+      lines: [{ ...from.lines[0]!, rect: { x: 100, y: 40, width: 300, height: 92 } }],
+    };
     const f2 = motion.frame('takeover', 0, sampleLtContext29({ from: shifted }));
     expect(f2.native?.accent?.sx).toBeCloseTo(300 / 420, 9);
     expect(motion.frame('takeover', 600, sampleLtContext29({ from: shifted })).native?.accent?.sx).toBe(1);
@@ -55,7 +58,9 @@ describe('hairline-centre lifecycle', () => {
     expect(a?.dashOffset).toBeCloseTo(0.02, 9);
     expect(b?.dashOffset).toBeCloseTo(-(1 - 0.02), 9);
     expect(at(12000)[0]?.dashOffset).toBeCloseTo(-(0.5 - 0.02), 9);
-    expect(JSON.stringify(motion.frame('still', 12500, ctx))).toBe(JSON.stringify(motion.frame('still', 500, ctx)));
+    expect(JSON.stringify(motion.frame('still', 12500, ctx))).toBe(
+      JSON.stringify(motion.frame('still', 500, ctx)),
+    );
   });
 
   it('calm and reduced follow the item rules', () => {
@@ -72,6 +77,8 @@ describe('hairline-centre lifecycle', () => {
     const red = sampleLtContext29({ reduced: true });
     expect(motion.frame('takeover', 100, red).fromWords).toBe(0);
     expect(motion.frame('takeover', 100, red).native?.name?.op).toBe(1);
-    expect(JSON.stringify(motion.frame('still', 0, red))).toBe(JSON.stringify(motion.frame('still', 7000, red)));
+    expect(JSON.stringify(motion.frame('still', 0, red))).toBe(
+      JSON.stringify(motion.frame('still', 7000, red)),
+    );
   });
 });

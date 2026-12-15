@@ -167,7 +167,12 @@ export interface LcaItem {
   scene(g: LcaGeo, ctx: LtMotionContext29): readonly LtNode29[];
   /** v = out track, t = ms into the bold-length out, wo = word opacity. */
   out(v: number, t: number, wo: number, g: LcaGeo, landed: ReturnType<typeof lcaLanded>): LcaPiece;
-  takeover(tk: LcaTakeover, g: LcaGeo, from: LcaGeo | undefined, landed: ReturnType<typeof lcaLanded>): LcaPiece;
+  takeover(
+    tk: LcaTakeover,
+    g: LcaGeo,
+    from: LcaGeo | undefined,
+    landed: ReturnType<typeof lcaLanded>,
+  ): LcaPiece;
   /** v = the loop track (0 -> 1 -> 0), dim = the loop peak opacity. */
   loop(v: number, dim: number, g: LcaGeo): LcaPiece;
 }
@@ -201,7 +206,13 @@ export function makeLcaMotion(item: LcaItem, sha256: string): LtMotion29 {
           const faded = (op: number): ReviewedPose => ({ op: op * wo });
           return finish(
             ctx,
-            { native: { panel: faded(landed.panel), accent: faded(landed.accent), flare: faded(landed.flare) } },
+            {
+              native: {
+                panel: faded(landed.panel),
+                accent: faded(landed.accent),
+                flare: faded(landed.flare),
+              },
+            },
             { name: { op: wo }, role: { op: wo } },
           );
         }
