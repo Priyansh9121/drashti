@@ -54,28 +54,53 @@ const togglesInOrder = (live: Locator) =>
     .locator('[data-testid^="tool-rail-"]')
     .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
 
-async function expectAllFolded(live: Locator): Promise<void> {
-  await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+/*
+ * alpha.29, Pro Mode: alpha.28's complementary "Live" held both the tools and their sections. The Console arrangement
+ * Pro opens in (68105b6ba) keeps the tools in the top bar, one horizontal toolbar (ToolRail.tsx PlacedToolRail, placement
+ * 'topbar'; 2d2aa5976, eb8aa9072, 4dd45994e; ui29 CHANGES-29.md Layout §4, "Top bar: A, D, E, G, H"), and the open
+ * tool's section in its own place under LIVE, the grid's `tool` slot in its right column (ArrangementLive.tsx: "the grid
+ * keeps the tool and fixed Sound desk in their own slots"; design-zones/BUILD-SPEC.md §1, `right`). So the helpers below
+ * take where the toggles are (`live`) and, apart, where the sections are (`sections`): for Pro Mode the top bar and the
+ * whole right column (LIVE, the open tool's place and the Sound desk, all alpha.28's live column held); for Simple Mode,
+ * which keeps alpha.28's live column (SimpleApp.tsx; CHANGES-29 Layout §9), its complementary "Live" for both.
+ */
+const proToolsOf = (win: Page) =>
+  win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="top"]');
+const proSectionsOf = (win: Page) => win.getByTestId('arrangement-grid').getByTestId('column-right');
+
+/**
+ * The operator window's own size as it opens (src/main/windows/operator-window.ts: 1440 × 900), held so the top bar
+ * keeps all ten tools as chips whatever the display: it folds QR code, MIDI and OSC into More only below 1440 px
+ * (ArrangementLiveTools.tsx useCompactTools; tool-rail-layout.ts), where whether it should is the owner's open question.
+ */
+const OPERATOR_OPENS = { width: 1440, height: 900 } as const;
+
+async function expectAllFolded(live: Locator, sections: Locator = live): Promise<void> {
+  await expect(sections.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
   for (const s of SECTIONS) {
     await expect(toggleOf(live, s.id), `${s.title} starts closed`).toHaveAttribute('aria-expanded', 'false');
-    await expect(s.shows(live), `${s.title}'s body is absent`).toHaveCount(0);
-    if (s.also) await expect(s.also(live), `${s.title}'s complete body is absent`).toHaveCount(0);
+    await expect(s.shows(sections), `${s.title}'s body is absent`).toHaveCount(0);
+    if (s.also) await expect(s.also(sections), `${s.title}'s complete body is absent`).toHaveCount(0);
   }
 }
 
-async function expectSelected(live: Locator, id: (typeof SECTIONS)[number]['id']): Promise<void> {
-  await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
+async function expectSelected(
+  live: Locator,
+  id: (typeof SECTIONS)[number]['id'],
+  sections: Locator = live,
+): Promise<void> {
+  await expect(sections.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
   for (const s of SECTIONS) {
     await expect(toggleOf(live, s.id)).toHaveAttribute('aria-expanded', s.id === id ? 'true' : 'false');
     if (s.id === id) {
-      await expect(live.getByTestId(`group-${s.id}-toggle`)).toHaveAttribute('aria-expanded', 'true');
-      await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(1);
-      await expect(s.shows(live), `${s.title} shows its real tool`).toBeVisible();
-      if (s.also) await expect(s.also(live), `${s.title} shows all of it`).toBeVisible();
+      await expect(sections.getByTestId(`group-${s.id}-toggle`)).toHaveAttribute('aria-expanded', 'true');
+      await expect(sections.getByRole('heading', { name: s.title, exact: true })).toHaveCount(1);
+      await expect(s.shows(sections), `${s.title} shows its real tool`).toBeVisible();
+      if (s.also) await expect(s.also(sections), `${s.title} shows all of it`).toBeVisible();
     } else {
-      await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(0);
-      await expect(s.shows(live), `${s.title}'s inactive body is absent`).toHaveCount(0);
-      if (s.also) await expect(s.also(live)).toHaveCount(0);
+      await expect(sections.getByRole('heading', { name: s.title, exact: true })).toHaveCount(0);
+      await expect(s.shows(sections), `${s.title}'s inactive body is absent`).toHaveCount(0);
+      if (s.also) await expect(s.also(sections)).toHaveCount(0);
     }
   }
 }
@@ -142,11 +167,15 @@ test('the selected Pro tool is retained across Simple Mode and back, each mode k
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
+  await sizeOperatorWindow(app, win, OPERATOR_OPENS);
+  // Simple Mode's tools and sections: its live column. Pro Mode's: the top bar and the right column (above).
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  await expectAllFolded(live);
+  const tools = proToolsOf(win);
+  const sections = proSectionsOf(win);
+  await expectAllFolded(tools, sections);
   for (const id of ['messages', 'lower-thirds', 'video-inputs'] as const) {
     await selectLiveTool(win, id);
-    await expectSelected(live, id);
+    await expectSelected(tools, id, sections);
   }
   await setMode(win, 'simple');
   await expect(toggleOf(live, 'stage')).toHaveCount(0);
@@ -155,8 +184,9 @@ test('the selected Pro tool is retained across Simple Mode and back, each mode k
   await toggleOf(live, 'audio').click();
   await expect(toggleOf(live, 'audio')).toHaveAttribute('aria-expanded', 'false');
   await setMode(win, 'pro');
-  expect(await togglesInOrder(live)).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
-  await expectSelected(live, 'video-inputs');
+  // Read as Pro Mode's arranged top bar comes back (it mounts with the grid), the same exact ten in order.
+  await expect.poll(() => togglesInOrder(tools)).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
+  await expectSelected(tools, 'video-inputs', sections);
   await setMode(win, 'simple');
   await expect(toggleOf(live, 'audio')).toHaveAttribute('aria-expanded', 'false');
   await setMode(win, 'pro');
@@ -166,7 +196,7 @@ test('the selected Pro tool is retained across Simple Mode and back, each mode k
   const win2 = await operatorPage(again.app);
   await operatorReady(win2);
   const live2 = win2.getByRole('complementary', { name: 'Live', exact: true });
-  await expectAllFolded(live2);
+  await expectAllFolded(proToolsOf(win2), proSectionsOf(win2));
   await setMode(win2, 'simple');
   await expect(toggleOf(live2, 'audio')).toHaveAttribute('aria-expanded', 'true');
   await expect(live2.getByTestId('music-panel')).toBeVisible();
