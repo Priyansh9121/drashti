@@ -1,7 +1,7 @@
 /**
  * ribbon-gl ("Twisted strip", Max): a narrow ruled strip untwists along a shallow curve below the name. Owns in,
- * out, still and takeover. scene()/frame() are the Pro flat twin; `gpu` describes the same parts for the shared
- * three kernel.
+ * out, still and takeover. scene()/frame() are the Pro flat twin; gpuFor(box) builds the same parts, the FULL design,
+ * for the shared three kernel per measured band (ribbonGlGpu29), and `gpu` is its sample-band snapshot.
  *
  * Every keyframe is verbatim from LT-ANIMATION-REWORKS-29.json, item sha256 1ce447fd…. Values the JSON does not give
  * are the named RIBBON_GL_* constants below (owner look). The strip is real geometry, not a fade:
@@ -20,13 +20,15 @@
  * shader is replaced (native.gl p 0).
  */
 import type { ReviewedPoseFrame } from '../lower-third-29';
-import type { TemplateVolume29 } from '../lower-third-template-types-29';
+import type { Point3D29, TemplateVolume29 } from '../lower-third-template-types-29';
+import { sampleLtBox29 } from './conformance';
 import {
   ltEase29,
   ltLoopMs29,
   ltSample29,
   registerLtMotion29,
   type LtBox29,
+  type LtKey29,
   type LtMotion29,
   type LtMotionContext29,
   type LtMotionFrame29,
@@ -38,7 +40,7 @@ import {
 import {
   bump29,
   ceiling29,
-  gpuZ29,
+  gpuKeys29,
   keys29,
   lerp29,
   points29,
@@ -47,9 +49,16 @@ import {
   rad29,
   round3,
   round6,
-  volumeKeys29,
+  type GpuTrack29,
   type Persp29,
 } from './maxb-ribbon-kit';
+import {
+  LT_GPU_PX_PER_UNIT_29,
+  LT_GPU_SECTION_MIN_29,
+  ltGpuFraction29,
+  ltGpuLength29,
+  ltGpuSpace29,
+} from './gpu';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 /** The authored item, verbatim (normalised band space; times in ms). */
@@ -155,7 +164,7 @@ export const RIBBON_GL_29 = {
 export const RIBBON_GL_PERSPECTIVE_1080 = 1200;
 /** Not in the JSON (owner look): how far the strip's middle bows toward the viewer (the "shallow curve"), 1080p px. */
 export const RIBBON_GL_CURVE_DEPTH_1080 = 60;
-/** Not in the JSON (owner look): quads along the strip (the flat twin's mesh; the GPU volume's segmentsMax). */
+/** Not in the JSON (owner look): quads along the strip (the flat twin's mesh). */
 export const RIBBON_GL_SEGMENTS = 24;
 /** Not in the JSON (owner look): the strip's landed front-face opacity. */
 export const RIBBON_GL_STRIP_OPACITY = 1;
@@ -191,8 +200,6 @@ export const RIBBON_GL_RULES = {
 } as const;
 /** Not in the JSON (owner look): the inks. Strip and depth shadow are the accent, the light is the text colour. */
 export const RIBBON_GL_INKS = { face: 'accent', light: 'text', p1: 'ground', p2: 'accent' } as const;
-/** Not in the JSON (owner look): GPU volume thicknesses and the depth shadow's distance behind, 1080p px. */
-export const RIBBON_GL_GPU_1080 = { stripThickness: 2, railThickness: 2, depthShadowZ: -12 } as const;
 
 const A = RIBBON_GL_29;
 const N = RIBBON_GL_SEGMENTS;
@@ -481,138 +488,197 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   return nodes;
 }
 
-/** The centreline's landed path in GPU space (MAXB_GPU_SPACE_29), relative to the near-end anchor. */
-function gpuCentreline(dy: number): readonly (readonly [number, number, number])[] {
-  return Array.from({ length: 9 }, (_, i) => {
-    const u = i / 8;
-    return [round6(u), round6(dy), gpuZ29(RIBBON_GL_CURVE_DEPTH_1080 * Math.sin(Math.PI * u))] as const;
-  });
+/** Not in the JSON (owner look): points along the GPU strip's centreline (the kernel's most: a smooth twist). */
+export const RIBBON_GL_GPU_POINTS = 64;
+/** Not in the JSON (owner look): the D5-B volumes' look, 1080p px. The strip and shadow are 2 px slabs. */
+export const RIBBON_GL_GPU_LOOK_1080 = { thickness: 2, depthShadowZ: -12 } as const;
+const GPU_MATERIAL = { roughness: 0.42, metalness: 0.35 } as const;
+
+/** The point at `fraction` of a polyline's arc length from its first point (the kernel's places along a path). */
+function alongArc29(path: readonly Point3D29[], fraction: number): Point3D29 {
+  const lengths = [0];
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1] ?? [0, 0, 0], path[i] ?? [0, 0, 0]];
+    lengths.push((lengths[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+  }
+  const goal = fraction * (lengths[lengths.length - 1] ?? 0);
+  let i = 1;
+  while (i < path.length - 1 && (lengths[i] ?? 0) < goal) i++;
+  const [a, b] = [path[i - 1] ?? [0, 0, 0], path[i] ?? [0, 0, 0]];
+  const span = (lengths[i] ?? 0) - (lengths[i - 1] ?? 0);
+  const u = span > 0 ? (goal - (lengths[i - 1] ?? 0)) / span : 0;
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 }
 
-const AXIS_Y = 0.5 - (A.parts.p1.y + A.parts.p1.height / 2);
-const HALF_BREADTH = A.parts.p0.height / 2;
+const centre = (track: readonly LtKey29[], hw: number): GpuTrack29 => ({
+  keys: track,
+  map: (progress) => pulseCentre29(progress, hw),
+});
 
 /**
- * The 3D parts for the shared three kernel (drawn behind every reading ground). TemplateVolume29 moves a whole
- * volume per keyframe, so: extensionProgress and lengthScale are scaleX about the near-end anchor (verbatim keys);
- * torsionDeg is the strip's whole-body roll about its own axis (rotateX), the nearest the kernel can draw to a
- * torsion profile; the travelling torsionExit/torsionPhase pulses, lightOpacity and splineMorph's timing have no
- * channel (the flat twin draws them; the takeover kind is the kernel's own anchor remap).
+ * The FULL design for the shared kernel (decision D5-B), in the band's ONE unit space (gpu.ts ltGpuSpace29: 100
+ * authored px a unit, origin at the band's centre, y up), every channel keyed on its own authored keys:
+ * - p0, the strip: a flat ribbon swept along its bowed centreline (RIBBON_GL_CURVE_DEPTH_1080 toward the viewer), as
+ *   broad as p0 and RIBBON_GL_GPU_LOOK_1080.thickness thick, seen through the flat twin's own perspective
+ *   (RIBBON_GL_PERSPECTIVE_1080 about the band's centre on the axis). in: sweep = extensionProgress from the near end
+ *   and a helicoid twist = torsionDeg. out: a travelling twist pulse (RIBBON_GL_EXIT_TWIST_DEG, half-width
+ *   RIBBON_GL_EXIT_PULSE, its centre pulseCentre29(torsionExit), an affine map) and sweep = lengthScale (contracting
+ *   toward the near end). still: the low pulse (RIBBON_GL_LOOP_TWIST_DEG, RIBBON_GL_LOOP_PULSE) at
+ *   pulseCentre29(torsionPhase). takeover: morph = splineMorph (the outgoing band's strip, paired by id) and a
+ *   helicoid twist = toP0TorsionDeg. Its lit faces: light in the text ink at lightOpacity (the loop's own track; its
+ *   first value outside the loop), weighted by facing RIBBON_GL_LIGHT_DEG, as the flat twin's quads are.
+ * - p1, the ruled centreline: a rail of p1's authored height on the same path and view, resting on the strip's front
+ *   face, in the ground ink at RIBBON_GL_CENTRELINE_OPACITY; it draws and contracts with the strip.
+ * - p2, the depth shadow: a slab as tall as p2 at p2's height, RIBBON_GL_GPU_LOOK_1080.depthShadowZ behind the strip,
+ *   under p2's own stretch of it (its contour: the strip's arc fractions p2 covers), spread by the perspective's ratio
+ *   at each point so that, drawn, it lies where the strip is drawn (the flat twin paints p2 under the strip, clipped to
+ *   the strip's drawn extent). Its drawn part ends at the strip's head: a gap from the head (in: extensionProgress,
+ *   out: lengthScale) to the contour's end, both of its channels affine in that track. At its authored opacity.
+ * Words are never a volume; the reviewed panel stays the reading ground in front of all of it.
  */
-export const RIBBON_GL_GPU_29: readonly TemplateVolume29[] = [
-  {
+export function ribbonGlGpu29(box: LtBox29): readonly TemplateVolume29[] {
+  const s = ltGpuSpace29(box);
+  const { p0, p1, p2 } = A.parts;
+  const axis = p1.y + p1.height / 2;
+  const [x0, axisY] = ltGpuFraction29(s, p0.x, axis);
+  const length = (p0.width * s.width) / LT_GPU_PX_PER_UNIT_29;
+  const bow = ltGpuLength29(RIBBON_GL_CURVE_DEPTH_1080);
+  const path = Array.from({ length: RIBBON_GL_GPU_POINTS }, (_, i): Point3D29 => {
+    const u = i / (RIBBON_GL_GPU_POINTS - 1);
+    return [round6(u * length), 0, round6(bow * Math.sin(Math.PI * u))];
+  });
+  const section = (px1080: number) => Math.max(LT_GPU_SECTION_MIN_29, round6(ltGpuLength29(px1080)));
+  const thickness = section(RIBBON_GL_GPU_LOOK_1080.thickness);
+  const rail = section(p1.height * s.height);
+  const view = {
+    kind: 'perspective',
+    focal: ltGpuLength29(RIBBON_GL_PERSPECTIVE_1080),
+    vanish: [0, round6(axisY)],
+  } as const;
+  const restLight = FIRST_LIGHT;
+  const remap = {
+    kind: 'continuous-volume-anchor-remap',
+    from: 'previous-volume-anchors',
+  } as const;
+  const loop = (keyframes: TemplateVolume29['liveLoop']['keyframes']): TemplateVolume29['liveLoop'] => ({
+    periodMs: A.loop.durationMs,
+    activeFraction: 1,
+    activePartOnly: true,
+    wordsAffected: false,
+    keyframes,
+  });
+  const extension = { keys: A.in.p0ExtensionProgress };
+  const contraction = { keys: A.out.p0LengthScale };
+  const morph = { keys: A.takeover.sharedStripSplineMorph };
+  const strip: TemplateVolume29 = {
     id: 'ribbon-gl-p0',
     sourceNode: 'p0',
-    geometry: 'chamfered-solid',
+    geometry: 'swept-profile',
     profile: 'flat-ribbon',
-    position: [-0.5, round6(AXIS_Y), 0],
-    path: [...gpuCentreline(HALF_BREADTH), ...gpuCentreline(-HALF_BREADTH).slice().reverse()],
-    depth: gpuZ29(RIBBON_GL_GPU_1080.stripThickness),
-    segmentsMax: RIBBON_GL_SEGMENTS,
-    material: { roughness: 0.42, metalness: 0.35, colourRole: 'accent' },
-    assembly: volumeKeys29(A.in.durationMs, 0, {
-      scaleX: { keys: A.in.p0ExtensionProgress },
-      rotateX: { keys: A.in.p0TorsionDeg },
+    position: [round6(x0), round6(axisY), 0],
+    path,
+    depth: section(p0.height * s.height),
+    thickness,
+    segmentsMax: RIBBON_GL_GPU_POINTS,
+    material: { ...GPU_MATERIAL, colourRole: RIBBON_GL_INKS.face },
+    light: { colourRole: RIBBON_GL_INKS.light, edge: 'hard', facing: RIBBON_GL_LIGHT_DEG },
+    view,
+    assembly: gpuKeys29(A.in.durationMs, {
+      sweep: extension,
+      twist: { keys: A.in.p0TorsionDeg },
+      lightOpacity: restLight,
     }),
-    exit: volumeKeys29(A.out.durationMs, 0, { scaleX: { keys: A.out.p0LengthScale } }, A.out.p0TorsionExit),
+    exit: gpuKeys29(A.out.durationMs, {
+      sweep: contraction,
+      twist: RIBBON_GL_EXIT_TWIST_DEG,
+      twistWidth: RIBBON_GL_EXIT_PULSE,
+      twistAt: centre(A.out.p0TorsionExit, RIBBON_GL_EXIT_PULSE),
+      lightOpacity: restLight,
+    }),
     takeover: {
-      kind: 'continuous-volume-anchor-remap',
+      ...remap,
       mechanism:
-        'spline-morph: old and new strip splines share one continuous surface (splineMorph 0@0 1@400 1@600)',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys29(
-        A.takeover.durationMs,
-        0,
-        { rotateX: { keys: A.takeover.toP0TorsionDeg } },
-        A.takeover.sharedStripSplineMorph,
-      ),
+        'spline-morph: the outgoing strip becomes this one as one continuous surface (morph = splineMorph)',
+      keyframes: gpuKeys29(A.takeover.durationMs, {
+        morph,
+        twist: { keys: A.takeover.toP0TorsionDeg },
+        lightOpacity: restLight,
+      }),
     },
-    liveLoop: {
-      periodMs: A.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: true,
-      wordsAffected: false,
-      keyframes: volumeKeys29(A.loop.durationMs, 0, {}, A.loop.p0TorsionPhase),
-    },
-  },
-  {
+    liveLoop: loop(
+      gpuKeys29(A.loop.durationMs, {
+        twist: RIBBON_GL_LOOP_TWIST_DEG,
+        twistWidth: RIBBON_GL_LOOP_PULSE,
+        twistAt: centre(A.loop.p0TorsionPhase, RIBBON_GL_LOOP_PULSE),
+        lightOpacity: { keys: A.loop.p0LightOpacity },
+      }),
+    ),
+  };
+  const centreline: TemplateVolume29 = {
     id: 'ribbon-gl-p1',
     sourceNode: 'p1',
     geometry: 'swept-profile',
     profile: 'rounded-rail',
-    position: [-0.5, round6(AXIS_Y), 0],
-    path: gpuCentreline(0),
-    depth: gpuZ29(RIBBON_GL_GPU_1080.railThickness),
-    segmentsMax: RIBBON_GL_SEGMENTS,
-    material: { roughness: 0.42, metalness: 0.35, colourRole: 'accent' },
-    assembly: volumeKeys29(A.in.durationMs, 0, { scaleX: { keys: A.in.p0ExtensionProgress } }),
-    exit: volumeKeys29(A.out.durationMs, 0, { scaleX: { keys: A.out.p0LengthScale } }),
+    // On the strip's front face, not buried in its slab: the flat twin paints the line over the quads.
+    position: [round6(x0), round6(axisY), round6((thickness + rail) / 2)],
+    path,
+    depth: rail,
+    segmentsMax: RIBBON_GL_GPU_POINTS,
+    material: { ...GPU_MATERIAL, colourRole: RIBBON_GL_INKS.p1 },
+    view,
+    assembly: gpuKeys29(A.in.durationMs, { sweep: extension, opacity: RIBBON_GL_CENTRELINE_OPACITY }),
+    exit: gpuKeys29(A.out.durationMs, { sweep: contraction, opacity: RIBBON_GL_CENTRELINE_OPACITY }),
     takeover: {
-      kind: 'continuous-volume-anchor-remap',
+      ...remap,
       mechanism: 'spline-morph: the centreline follows the shared strip spline',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys29(A.takeover.durationMs, 0, {}, A.takeover.sharedStripSplineMorph),
+      keyframes: gpuKeys29(A.takeover.durationMs, { morph, opacity: RIBBON_GL_CENTRELINE_OPACITY }),
     },
-    liveLoop: {
-      periodMs: A.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: true,
-      wordsAffected: false,
-      keyframes: volumeKeys29(A.loop.durationMs, 0, {}, A.loop.p0TorsionPhase),
-    },
-  },
-  {
+    liveLoop: loop(gpuKeys29(A.loop.durationMs, { opacity: RIBBON_GL_CENTRELINE_OPACITY })),
+  };
+  const [, shadowY] = ltGpuFraction29(s, p2.x, p2.y + p2.height / 2);
+  const behind = -ltGpuLength29(RIBBON_GL_GPU_LOOK_1080.depthShadowZ);
+  // A point `behind` the strip's point (x, z) draws where that point does when its x from the vanishing point (x = 0)
+  // grows by (focal - z + behind) / (focal - z).
+  const spread = (x: number, z: number) => ((x0 + x) * (view.focal - z + behind)) / (view.focal - z);
+  // p2's stretch of the strip, in the strip's contour (its arc fractions), sampled evenly along that arc.
+  const p2Span = [round6((p2.x - p0.x) / p0.width), round6((p2.x + p2.width - p0.x) / p0.width)] as const;
+  const stretch = Array.from({ length: RIBBON_GL_GPU_POINTS }, (_, i) =>
+    alongArc29(path, p2Span[0] + ((p2Span[1] - p2Span[0]) * i) / (RIBBON_GL_GPU_POINTS - 1)),
+  );
+  const [first] = stretch;
+  const shadowX0 = first ? round6(spread(first[0], first[2])) : 0;
+  // The strip's drawn part is [0, head] of its contour: the shadow's gap runs from the head to the contour's end.
+  const toHead = (keys: readonly LtKey29[]) => ({
+    gapAt: { keys, map: (head: number) => (1 + head) / 2 },
+    gapLength: { keys, map: (head: number) => 1 - head },
+  });
+  const shadow: TemplateVolume29 = {
     id: 'ribbon-gl-p2',
     sourceNode: 'p2',
-    geometry: 'chamfered-solid',
+    geometry: 'swept-profile',
     profile: 'flat-ribbon',
-    position: [
-      round6(A.parts.p2.x - 0.5),
-      round6(0.5 - (A.parts.p2.y + A.parts.p2.height / 2)),
-      gpuZ29(RIBBON_GL_GPU_1080.depthShadowZ),
-    ],
-    path: [
-      [0, round6(A.parts.p2.height / 2), 0],
-      [round6(A.parts.p2.width), round6(A.parts.p2.height / 2), 0],
-      [round6(A.parts.p2.width), round6(-A.parts.p2.height / 2), 0],
-      [0, round6(-A.parts.p2.height / 2), 0],
-    ],
-    depth: gpuZ29(RIBBON_GL_GPU_1080.stripThickness),
-    segmentsMax: 1,
-    material: { roughness: 0.42, metalness: 0.35, colourRole: 'accent' },
-    assembly: volumeKeys29(A.in.durationMs, gpuZ29(RIBBON_GL_GPU_1080.depthShadowZ), {
-      scaleX: { keys: A.in.p0ExtensionProgress },
+    position: [shadowX0, round6(shadowY), -behind],
+    path: stretch.map(([x, , z]): Point3D29 => [round6(spread(x, z) - shadowX0), 0, round6(z)]),
+    depth: section(p2.height * s.height),
+    thickness,
+    segmentsMax: RIBBON_GL_GPU_POINTS,
+    material: { ...GPU_MATERIAL, colourRole: RIBBON_GL_INKS.p2 },
+    contour: { span: p2Span, closed: false },
+    view,
+    assembly: gpuKeys29(A.in.durationMs, {
+      ...toHead(A.in.p0ExtensionProgress),
       opacity: { keys: A.in.p2Opacity },
     }),
-    exit: volumeKeys29(A.out.durationMs, gpuZ29(RIBBON_GL_GPU_1080.depthShadowZ), {
-      scaleX: { keys: A.out.p0LengthScale },
-      opacity: LANDED_DEPTH,
-    }),
+    exit: gpuKeys29(A.out.durationMs, { ...toHead(A.out.p0LengthScale), opacity: LANDED_DEPTH }),
     takeover: {
-      kind: 'continuous-volume-anchor-remap',
+      ...remap,
       mechanism: 'spline-morph: the depth shadow follows the shared strip spline',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys29(
-        A.takeover.durationMs,
-        gpuZ29(RIBBON_GL_GPU_1080.depthShadowZ),
-        { opacity: LANDED_DEPTH },
-        A.takeover.sharedStripSplineMorph,
-      ),
+      keyframes: gpuKeys29(A.takeover.durationMs, { morph, opacity: LANDED_DEPTH }),
     },
-    liveLoop: {
-      periodMs: A.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: true,
-      wordsAffected: false,
-      keyframes: volumeKeys29(
-        A.loop.durationMs,
-        gpuZ29(RIBBON_GL_GPU_1080.depthShadowZ),
-        { opacity: LANDED_DEPTH },
-        A.loop.p0TorsionPhase,
-      ),
-    },
-  },
-];
+    liveLoop: loop(gpuKeys29(A.loop.durationMs, { opacity: LANDED_DEPTH })),
+  };
+  return [strip, centreline, shadow];
+}
 
 export const ribbonGl29: LtMotion29 = ltOutFromLoop29({
   id: A.id,
@@ -623,7 +689,8 @@ export const ribbonGl29: LtMotion29 = ltOutFromLoop29({
   outMs: A.out.durationMs,
   takeoverMs: A.takeover.durationMs,
   loopMs: A.loop.durationMs,
-  gpu: RIBBON_GL_GPU_29,
+  gpu: ribbonGlGpu29(sampleLtBox29()),
+  gpuFor: ribbonGlGpu29,
   scene,
   frame,
 });

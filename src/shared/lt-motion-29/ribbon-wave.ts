@@ -1,7 +1,8 @@
 /**
  * ribbon-wave ("Corrugated sheet", Max): a broad shallow sheet uncorrugates behind the lower reading ground. Owns in,
- * out, still and takeover. scene()/frame() are the Pro flat twin; `gpu` describes the same parts for the shared three
- * kernel. Structurally unlike ribbon-gl: a broad two-dimensional sheet with bounded transverse folds (no torsion axis).
+ * out, still and takeover. scene()/frame() are the Pro flat twin; gpuFor(box) builds the same parts, the FULL design,
+ * for the shared three kernel per measured band (ribbonWaveGpu29), and `gpu` is its sample-band snapshot. Structurally
+ * unlike ribbon-gl: a broad two-dimensional sheet with bounded transverse folds (no torsion axis).
  *
  * Every keyframe is verbatim from LT-ANIMATION-REWORKS-29.json, item sha256 419ac38c…. Values the JSON does not give
  * are the named RIBBON_WAVE_* constants below (owner look). The sheet is real geometry, not a fade:
@@ -20,7 +21,8 @@
  * flatten. Words move only through native.name/role; the reviewed lottie 'wave' is replaced (native.lottie 0).
  */
 import type { ReviewedPoseFrame } from '../lower-third-29';
-import type { TemplateVolume29 } from '../lower-third-template-types-29';
+import type { Point3D29, TemplateVolume29 } from '../lower-third-template-types-29';
+import { sampleLtBox29 } from './conformance';
 import {
   ltEase29,
   ltLoopMs29,
@@ -38,7 +40,7 @@ import {
 import {
   ceiling29,
   clamp29,
-  gpuZ29,
+  gpuKeys29,
   keys29,
   lerp29,
   pathOf29,
@@ -47,8 +49,14 @@ import {
   round3,
   round6,
   tri29,
-  volumeKeys29,
 } from './maxb-ribbon-kit';
+import {
+  LT_GPU_PX_PER_UNIT_29,
+  LT_GPU_SECTION_MIN_29,
+  ltGpuFraction29,
+  ltGpuLength29,
+  ltGpuSpace29,
+} from './gpu';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 /** The authored item, verbatim (normalised band space; times in ms). */
@@ -183,8 +191,6 @@ export const RIBBON_WAVE_RULES = {
 } as const;
 /** Not in the JSON (owner look): the inks. Sheet: accent; its upper edge: text; the role ground: ground. */
 export const RIBBON_WAVE_INKS = { sheet: 'accent', edge: 'text', p2: 'ground' } as const;
-/** Not in the JSON (owner look): GPU volume thicknesses, 1080p px. */
-export const RIBBON_WAVE_GPU_1080 = { sheetThickness: 2, railThickness: 2 } as const;
 
 const A = RIBBON_WAVE_29;
 const PANELS = RIBBON_WAVE_SECTIONS * RIBBON_WAVE_FOLDS_PER_SECTION * RIBBON_WAVE_PANELS_PER_FOLD;
@@ -481,118 +487,115 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   return nodes;
 }
 
-/** The corrugated edge at the in's deepest fold, in GPU space (MAXB_GPU_SPACE_29), relative to the left anchor. */
-function gpuEdge(dy: number): readonly (readonly [number, number, number])[] {
-  return Array.from({ length: PANELS + 1 }, (_, j) => [
-    round6(j / PANELS),
-    round6(dy),
-    gpuZ29(DEEPEST_PX * tri29(j / RIBBON_WAVE_PANELS_PER_FOLD)),
-  ]);
-}
-
-const SHEET_CENTRE_Y = 0.5 - (A.parts.p0.y + A.parts.p0.height / 2);
-const HALF_HEIGHT = A.parts.p0.height / 2;
-/** foldDepthPx -> scaleZ of a path authored at the deepest fold (18): a unit change, not a new value. */
-const depthScale = (px: number) => px / DEEPEST_PX;
-/** stackProgress -> scaleX: a sheet folded flat onto one panel is one panel wide (the flat twin's own geometry). */
-const stackScale = (s: number) => lerp29(1, 1 / PANELS, s);
-/** to.p0 unfoldProgress -> scaleZ of the incoming fold (RIBBON_WAVE_TAKEOVER_FOLD_PX), section stagger flattened. */
-const unfoldScale = (u: number) => (1 - u) * depthScale(RIBBON_WAVE_TAKEOVER_FOLD_PX);
+/** Not in the JSON (owner look): the D5-B volumes' look, 1080p px. The sheet is a 2 px slab. */
+export const RIBBON_WAVE_GPU_LOOK_1080 = { thickness: 2 } as const;
+const GPU_MATERIAL = { roughness: 0.45, metalness: 0.3 } as const;
 
 /**
- * The 3D parts for the shared three kernel (drawn behind every reading ground). TemplateVolume29 moves a whole
- * volume per keyframe, so: foldDepthPx is scaleZ of a corrugated path authored at the in's deepest fold; drawProgress
- * is the edge rail's scaleX from its left anchor; stackProgress is scaleX toward one panel's width; p0's out opacity
- * is verbatim. The section-by-section stagger of unfoldProgress, the loop's travelling foldPhase and the takeover's
- * edgeContourMorph timing have no channel (the flat twin draws them; the takeover kind is the kernel's anchor remap).
- * p2 is a reading ground, not an ornament: it is not a GPU volume (the native panel grounds the words there).
+ * The FULL design for the shared kernel (decision D5-B), in the band's ONE unit space (gpu.ts ltGpuSpace29: 100
+ * authored px a unit, origin at the band's centre, y up), every channel keyed on its own authored keys:
+ * - p0, the sheet: a flat ribbon as tall as p0 and RIBBON_WAVE_GPU_LOOK_1080.thickness thick, swept along the band
+ *   from its left end, folded by the kernel as ribbon-wave's own chain (VolumeFold29: the flat twin's PANELS panels,
+ *   RIBBON_WAVE_PANELS_PER_FOLD a fold, RIBBON_WAVE_SECTIONS sections, each panel keeping its length), seen through the
+ *   flat twin's oblique view (ribbonWaveOblique29: depth drawn as height). in: fold = foldDepthPx and foldFlatten =
+ *   unfoldProgress (sections flatten left to right). out: foldStack = stackProgress (the fan onto the first panel)
+ *   and opacity = p0 opacity. still: fold = foldDepthPx and foldPhase. takeover: morph = edgeContourMorph (the
+ *   outgoing band's flat sheet, paired by id) while the incoming fold (RIBBON_WAVE_TAKEOVER_FOLD_PX, carried by the
+ *   same morph, as the flat twin blends its flat and folded contours) flattens with to.p0 unfoldProgress.
+ * - p1, the upper edge: a rail of RIBBON_WAVE_EDGE_STROKE_1080 on the sheet's top edge, folded by the same chain, in
+ *   the text ink at RIBBON_WAVE_EDGE_OPACITY of the sheet's; in: it draws on (sweep = drawProgress).
+ * p2 is the role's reading ground, never a volume: the native panel grounds the words in front of all of it.
  */
-export const RIBBON_WAVE_GPU_29: readonly TemplateVolume29[] = [
-  {
+export function ribbonWaveGpu29(box: LtBox29): readonly TemplateVolume29[] {
+  const s = ltGpuSpace29(box);
+  const { p0, p1 } = A.parts;
+  const length = (p0.width * s.width) / LT_GPU_PX_PER_UNIT_29;
+  const path = Array.from({ length: PANELS + 1 }, (_, j): Point3D29 => [round6((j / PANELS) * length), 0, 0]);
+  const section = (px1080: number) => Math.max(LT_GPU_SECTION_MIN_29, round6(ltGpuLength29(px1080)));
+  const fold = {
+    panels: PANELS,
+    panelsPerFold: RIBBON_WAVE_PANELS_PER_FOLD,
+    sections: RIBBON_WAVE_SECTIONS,
+  };
+  // The flat twin's oblique (ribbonWaveOblique29: p1's authored height over the in's deepest fold), dimensionless,
+  // read in authored px so a band and its hi-dpi twin build the same volumes.
+  const view = { kind: 'oblique', perZ: [0, -(p1.height * s.height) / DEEPEST_PX] } as const;
+  const remap = { kind: 'continuous-volume-anchor-remap', from: 'previous-volume-anchors' } as const;
+  const loop = (keyframes: TemplateVolume29['liveLoop']['keyframes']): TemplateVolume29['liveLoop'] => ({
+    periodMs: A.loop.durationMs,
+    activeFraction: 1,
+    activePartOnly: true,
+    wordsAffected: false,
+    keyframes,
+  });
+  const unfold = {
+    fold: { keys: A.in.p0FoldDepthPx, map: ltGpuLength29 },
+    foldFlatten: { keys: A.in.p0UnfoldProgress },
+  };
+  const stack = { foldStack: { keys: A.out.p0StackProgress } };
+  const morph = A.takeover.sharedSheetEdgeContourMorph;
+  const handover = {
+    morph: { keys: morph },
+    fold: { keys: morph, map: (m: number) => ltGpuLength29(RIBBON_WAVE_TAKEOVER_FOLD_PX) * m },
+    foldFlatten: { keys: A.takeover.toP0UnfoldProgress },
+  };
+  const wave = {
+    fold: { keys: A.loop.p0FoldDepthPx, map: ltGpuLength29 },
+    foldPhase: { keys: A.loop.p0FoldPhase },
+  };
+  const edge = (sheet: number) => RIBBON_WAVE_EDGE_OPACITY * sheet;
+  const [x0, centreY] = ltGpuFraction29(s, p0.x, p0.y + p0.height / 2);
+  const sheet: TemplateVolume29 = {
     id: 'ribbon-wave-p0',
     sourceNode: 'p0',
-    geometry: 'chamfered-solid',
+    geometry: 'swept-profile',
     profile: 'flat-ribbon',
-    position: [-0.5, round6(SHEET_CENTRE_Y), 0],
-    path: [...gpuEdge(HALF_HEIGHT), ...gpuEdge(-HALF_HEIGHT).slice().reverse()],
-    depth: gpuZ29(RIBBON_WAVE_GPU_1080.sheetThickness),
+    position: [round6(x0), round6(centreY), 0],
+    path,
+    depth: section(p0.height * s.height),
+    thickness: section(RIBBON_WAVE_GPU_LOOK_1080.thickness),
     segmentsMax: PANELS,
-    material: { roughness: 0.45, metalness: 0.3, colourRole: 'accent' },
-    assembly: volumeKeys29(
-      A.in.durationMs,
-      0,
-      { scaleZ: { keys: A.in.p0FoldDepthPx, map: depthScale } },
-      A.in.p0UnfoldProgress,
-    ),
-    exit: volumeKeys29(A.out.durationMs, 0, {
-      scaleX: { keys: A.out.p0StackProgress, map: stackScale },
-      opacity: { keys: A.out.p0Opacity },
-    }),
+    material: { ...GPU_MATERIAL, colourRole: RIBBON_WAVE_INKS.sheet },
+    fold,
+    view,
+    assembly: gpuKeys29(A.in.durationMs, { ...unfold, opacity: SHEET }),
+    exit: gpuKeys29(A.out.durationMs, { ...stack, opacity: { keys: A.out.p0Opacity } }),
     takeover: {
-      kind: 'continuous-volume-anchor-remap',
+      ...remap,
       mechanism:
-        'edge-contour-morph: sheet edge contours interpolate (edgeContourMorph 0@0 1@340 1@600) while shallow folds flatten',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys29(
-        A.takeover.durationMs,
-        0,
-        { scaleZ: { keys: A.takeover.toP0UnfoldProgress, map: unfoldScale } },
-        A.takeover.sharedSheetEdgeContourMorph,
-      ),
+        'edge-contour-morph: the outgoing flat sheet becomes this one (morph = edgeContourMorph) while its folds flatten',
+      keyframes: gpuKeys29(A.takeover.durationMs, { ...handover, opacity: SHEET }),
     },
-    liveLoop: {
-      periodMs: A.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: true,
-      wordsAffected: false,
-      keyframes: volumeKeys29(
-        A.loop.durationMs,
-        0,
-        { scaleZ: { keys: A.loop.p0FoldDepthPx, map: depthScale } },
-        A.loop.p0FoldPhase,
-      ),
-    },
-  },
-  {
+    liveLoop: loop(gpuKeys29(A.loop.durationMs, { ...wave, opacity: SHEET })),
+  };
+  const [ex, ey] = ltGpuFraction29(s, p1.x, p1.y);
+  const rail: TemplateVolume29 = {
     id: 'ribbon-wave-p1',
     sourceNode: 'p1',
     geometry: 'swept-profile',
     profile: 'rounded-rail',
-    position: [-0.5, round6(0.5 - A.parts.p1.y), 0],
-    path: gpuEdge(0),
-    depth: gpuZ29(RIBBON_WAVE_GPU_1080.railThickness),
+    position: [round6(ex), round6(ey), 0],
+    path,
+    depth: section(RIBBON_WAVE_EDGE_STROKE_1080),
     segmentsMax: PANELS,
-    material: { roughness: 0.45, metalness: 0.3, colourRole: 'accent' },
-    assembly: volumeKeys29(A.in.durationMs, 0, {
-      scaleX: { keys: A.in.p1DrawProgress },
-      scaleZ: { keys: A.in.p0FoldDepthPx, map: depthScale },
+    material: { ...GPU_MATERIAL, colourRole: RIBBON_WAVE_INKS.edge },
+    fold,
+    view,
+    assembly: gpuKeys29(A.in.durationMs, {
+      ...unfold,
+      sweep: { keys: A.in.p1DrawProgress },
+      opacity: edge(SHEET),
     }),
-    exit: volumeKeys29(A.out.durationMs, 0, {
-      scaleX: { keys: A.out.p0StackProgress, map: stackScale },
-      opacity: { keys: A.out.p0Opacity },
-    }),
+    exit: gpuKeys29(A.out.durationMs, { ...stack, opacity: { keys: A.out.p0Opacity, map: edge } }),
     takeover: {
-      kind: 'continuous-volume-anchor-remap',
-      mechanism: 'edge-contour-morph: the upper edge rail is the interpolating contour',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys29(
-        A.takeover.durationMs,
-        0,
-        { scaleZ: { keys: A.takeover.toP0UnfoldProgress, map: unfoldScale } },
-        A.takeover.sharedSheetEdgeContourMorph,
-      ),
+      ...remap,
+      mechanism: 'edge-contour-morph: the upper edge is the interpolating contour',
+      keyframes: gpuKeys29(A.takeover.durationMs, { ...handover, opacity: edge(SHEET) }),
     },
-    liveLoop: {
-      periodMs: A.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: true,
-      wordsAffected: false,
-      keyframes: volumeKeys29(A.loop.durationMs, 0, {
-        scaleZ: { keys: A.loop.p0FoldDepthPx, map: depthScale },
-      }),
-    },
-  },
-];
+    liveLoop: loop(gpuKeys29(A.loop.durationMs, { ...wave, opacity: edge(SHEET) })),
+  };
+  return [sheet, rail];
+}
 
 export const ribbonWave29: LtMotion29 = ltOutFromLoop29({
   id: A.id,
@@ -603,7 +606,8 @@ export const ribbonWave29: LtMotion29 = ltOutFromLoop29({
   outMs: A.out.durationMs,
   takeoverMs: A.takeover.durationMs,
   loopMs: A.loop.durationMs,
-  gpu: RIBBON_WAVE_GPU_29,
+  gpu: ribbonWaveGpu29(sampleLtBox29()),
+  gpuFor: ribbonWaveGpu29,
   scene,
   frame,
 });
