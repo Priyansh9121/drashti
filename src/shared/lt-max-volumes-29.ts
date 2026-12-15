@@ -7,9 +7,10 @@
  * An item that builds its volumes per band (gpuFor, in the GPU contract's one unit space, lt-motion-29/gpu.ts) is
  * drawn from gpuFor(box) as it is: kernel-ready, every channel its own. Only an item without one falls back to its
  * static `gpu`, placed here; each builder wrote that in its own space, so it is never drawn as it is:
- * - maxc (beam-gl, gold-thread) exports a builder per band, already in this convention;
- * - maxa (gold-sparks, particles-gl) authored a 1280 x 216 reference band: scaled to the band per axis, and
- *   gold-sparks' sweep (drawProgress as scaleX) anchored at path[0];
+ * - maxc (beam-gl, gold-thread) and sc-maxg3's D5-B (gold-sparks, particles-gl) export a builder per band (gpuFor),
+ *   already in this convention;
+ * - an item authored on a reference band (maxa's D5-A, none now) is scaled to the band per axis, a sweep (drawProgress
+ *   as scaleX) anchored at path[0];
  * - maxb (ribbon-gl, ribbon-wave) wrote MAXB_GPU_SPACE_29 (x band widths, y band heights, z authored px / 1080).
  * Then every keyframe list is read per channel (a channel absent at a key is not keyed there, as maxc writes them;
  * maxk's sampler would read it as rest) and each profile is named in the kernel's own words.
@@ -19,10 +20,10 @@ import type { TemplateVolume29, VolumeKeyframe29 } from './lower-third-template-
 import type { Movement } from './looks';
 import { beamGlGpu29 } from './lt-motion-29/beam-gl';
 import { ltSample29, type LtBox29, type LtMotion29, type LtNode29 } from './lt-motion-29/contract';
-import { GOLD_SPARKS_GPU_BAND_29 } from './lt-motion-29/gold-sparks';
+import { goldSparksGpuFor29 } from './lt-motion-29/gold-sparks';
 import { goldThreadGpu29 } from './lt-motion-29/gold-thread';
 import { ltGpuSpace29 } from './lt-motion-29/gpu';
-import { PARTICLES_GL_GPU_BAND_29 } from './lt-motion-29/particles-gl';
+import { particlesGlGpuFor29 } from './lt-motion-29/particles-gl';
 import { ORNAMENT_VOLUME_PROFILES, type OrnamentVolumeProfile } from './max-ornament';
 
 /** Authored 1080p px in one volume unit (the template convention, MAX_VOLUME_PX_PER_UNIT_29). */
@@ -45,8 +46,8 @@ type Space29 =
 export const LT_MAX_VOLUME_SPACES_29: Readonly<Record<string, Space29>> = {
   'beam-gl': { kind: 'built', build: beamGlGpu29 },
   'gold-thread': { kind: 'built', build: goldThreadGpu29 },
-  'gold-sparks': { kind: 'reference', ...GOLD_SPARKS_GPU_BAND_29, sweep: true },
-  'particles-gl': { kind: 'reference', ...PARTICLES_GL_GPU_BAND_29, sweep: false },
+  'gold-sparks': { kind: 'built', build: goldSparksGpuFor29 },
+  'particles-gl': { kind: 'built', build: particlesGlGpuFor29 },
   'ribbon-gl': { kind: 'band-normalised' },
   'ribbon-wave': { kind: 'band-normalised' },
 };
