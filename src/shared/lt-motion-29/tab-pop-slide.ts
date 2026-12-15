@@ -16,6 +16,8 @@ import {
   keys,
   lcaDash,
   lcaDashFade,
+  lcaFromAt,
+  lcaPoseAt,
   lerp,
   registerLca,
   type LcaGeo,
@@ -47,10 +49,13 @@ export const TAB_SEAM_HEIGHT = 0.3;
 export const TAB_SEAM_WIDTH_PX = 12;
 
 const tabRect = (g: LcaGeo) => ({ x: TAB_LEFT_PX * g.px, y: 0, w: TAB_WIDTH_PX * g.px, h: g.H });
-/** Fraction down the tab at which the plate joins it: the middle of the measured text block. */
+/**
+ * Fraction down the tab at which the plate joins it: the middle of the measured text block, from the band's own top
+ * (an outgoing band's rects carry its oy).
+ */
 const seamAt = (g: LcaGeo) => {
   const last = Math.max(g.nameR.y + g.nameR.height, g.roleR.y + g.roleR.height);
-  return clamp01((g.nameR.y + last) / 2 / g.H);
+  return clamp01(((g.nameR.y + last) / 2 - g.oy) / g.H);
 };
 const perimeter = (g: LcaGeo) => {
   const { x, y, w, h } = tabRect(g);
@@ -127,18 +132,31 @@ const item: LcaItem = {
     // The tab keeps its place; the seam where it joins the plate slides to the incoming contour while the
     // incoming ground opens out of the tab, left to right.
     if (cut) return { native: { accent: { op: 1, kind: 'tab' } }, nodes: [] };
+    // Tab, seam and ground start where the outgoing band is drawn (ctx.from x, y) and are carried home with the
+    // morph. A field this phase does not write otherwise is written all through a takeover from a band drawn off
+    // this one on that axis (the view keeps a field's last paint), so it lands exactly home.
+    const at = lcaFromAt(from, v);
+    const offX = from !== undefined && from.ox !== 0;
+    const offY = from !== undefined && from.oy !== 0;
     const seamH = TAB_SEAM_HEIGHT * g.H;
     const frac = lerp(from ? seamAt(from) : seamAt(g), seamAt(g), v);
-    const y = Math.min(g.H - seamH, Math.max(0, frac * g.H - seamH / 2));
+    const y = Math.min(g.H - seamH, Math.max(0, frac * g.H - seamH / 2)) + at.y;
     return {
-      native: { panel: { op: 0 }, accent: { op: 1, kind: 'tab' } },
+      native: { panel: { op: 0 }, accent: lcaPoseAt({ op: 1, kind: 'tab' }, at, g.px) },
       nodes: [
         {
           id: 'ground',
+          ...(offX && { x: at.x }),
+          ...(offY && { y: at.y }),
           opacity: fade,
           clipPath: `inset(0 ${(100 * (1 - clamp01(v))).toFixed(3)}% 0 0)`,
         },
-        { id: 'seam', y, opacity: Math.sin(Math.PI * clamp01(v)) },
+        {
+          id: 'seam',
+          ...(offX && { x: -TAB_SEAM_WIDTH_PX * g.px + at.x }),
+          y,
+          opacity: Math.sin(Math.PI * clamp01(v)),
+        },
       ],
     };
   },

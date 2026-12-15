@@ -15,6 +15,7 @@ import {
   type LtNodeFrame29,
 } from './contract';
 import {
+  rwAway29,
   rwCap29,
   rwClock29,
   rwDraw29,
@@ -47,17 +48,23 @@ const P1 = part('p1');
 const P2 = part('p2');
 
 export function underlineDualBaselineY29(box: LtBox29): number {
-  return P1.y * box.height;
+  return (box.y ?? 0) + P1.y * box.height;
 }
-/** The meander through both points: zero crossings at p1.x and p2.x, in band pixels. */
+/**
+ * The meander through both points: zero crossings at p1.x and p2.x, in band pixels. An outgoing band (ctx.from)
+ * carries its place in x, y, so its meander stands where it is drawn.
+ */
 export function underlineDualCurve29(box: LtBox29): readonly Pt29[] {
   const n = UNDERLINE_DUAL_SAMPLES_29;
+  const left = box.x ?? 0;
+  const top = box.y ?? 0;
   return Array.from({ length: n }, (_, i): Pt29 => {
     const x = P0.x + (i / (n - 1)) * P0.width;
     return [
-      x * box.width,
-      (P1.y + UNDERLINE_DUAL_AMPLITUDE_29 * Math.sin((2 * Math.PI * (x - P1.x)) / (P2.x - P1.x))) *
-        box.height,
+      left + x * box.width,
+      top +
+        (P1.y + UNDERLINE_DUAL_AMPLITUDE_29 * Math.sin((2 * Math.PI * (x - P1.x)) / (P2.x - P1.x))) *
+          box.height,
     ];
   });
 }
@@ -147,7 +154,17 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       dashArray: paint.strokeDasharray,
       dashOffset: Number(paint.strokeDashoffset),
     };
-    dots = [dot('p1', 1), dot('p2', 1)];
+    // The two points start where the outgoing band is drawn (ctx.from x/y) and move home with the meander.
+    const away = rwAway29(ctx, morph);
+    const placed = (id: 'p1' | 'p2', p: typeof P1): LtNodeFrame29 => {
+      const at = dotPaint(box, p);
+      return {
+        ...dot(id, 1),
+        ...(away.x !== 0 && { cx: at.cx + away.x }),
+        ...(away.y !== 0 && { cy: at.cy + away.y }),
+      };
+    };
+    dots = [placed('p1', P1), placed('p2', P2)];
   } else {
     stroke = { id: 'p0', d: rest, opacity: cap(1), transform: 'scaleX(1)', ...rwDraw29(1) };
     dots = [dot('p1', 1), dot('p2', 1)];

@@ -9,6 +9,7 @@ import {
   keys,
   lcaDash,
   lcaDashFade,
+  lcaFromAt,
   lcaLineMorph,
   lerp,
   registerLca,
@@ -34,8 +35,8 @@ export const HAIRLINE_CENTRE_LOOP = keys([
   [12000, 0],
 ]);
 
-const upper = (g: LcaGeo, top: number, bottom: number): LtNodePaint29 => ({
-  x: 0,
+const upper = (g: LcaGeo, top: number, bottom: number, x = 0): LtNodePaint29 => ({
+  x,
   y: top,
   width: g.W,
   height: Math.max(0, bottom - top),
@@ -93,16 +94,19 @@ const item: LcaItem = {
   },
   takeover: ({ v, fade, cut }, g, from) => {
     const m = lcaLineMorph(g, from, v);
+    // The halves start where the outgoing band is drawn (ctx.from x, y; its hairline, ly, already stands there) and
+    // are carried home with the hairline, kept inside this band as it travels.
+    const at = lcaFromAt(from, v);
     const ly = lerp(from ? from.lineY : g.lineY, g.lineY, v);
-    const topEdge = Math.max(0, ly - g.lineY * v);
-    const bottomEdge = Math.min(g.H, ly + g.t + (g.H - g.lineY - g.t) * v);
+    const topEdge = Math.max(at.y, ly - g.lineY * v);
+    const bottomEdge = Math.min(g.H + at.y, ly + g.t + (g.H - g.lineY - g.t) * v);
     return {
       native: { accent: { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } },
       nodes: cut
         ? []
         : [
-            { id: 'upper', ...upper(g, topEdge, ly), opacity: fade },
-            { id: 'lower', ...upper(g, ly + g.t, bottomEdge), opacity: fade },
+            { id: 'upper', ...upper(g, topEdge, ly, at.x), opacity: fade },
+            { id: 'lower', ...upper(g, ly + g.t, bottomEdge, at.x), opacity: fade },
           ],
     };
   },

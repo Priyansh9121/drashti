@@ -30,11 +30,13 @@ import {
   dashOpacity,
   lccClamp01,
   lccFixed,
+  lccFromShift,
   lccKeys,
   lccLanded,
   lccLerp,
   lccOutWords,
   lccReviewedInMs,
+  lccShiftPose,
   lccTakeoverValue,
   lccTime,
 } from './lcc-shared';
@@ -70,7 +72,13 @@ const pad = (r: LtRect29, p: number): LtRect29 => ({
 /** The name ground, role ground and their overlap joint, in band pixels. */
 export function splitCrossGrounds(box: LtBox29): Grounds {
   const p = SPLIT_CROSS_GROUND_PAD_PX * box.px;
-  const nameLine = box.lines[0]?.rect ?? { x: 0, y: 0, width: box.width, height: box.height };
+  // No measured line: the whole band, at its own place (ctx.from carries one in x, y; a measured box has none).
+  const nameLine = box.lines[0]?.rect ?? {
+    x: box.x ?? 0,
+    y: box.y ?? 0,
+    width: box.width,
+    height: box.height,
+  };
   const name = pad(nameLine, p);
   const roleLine = box.lines[1]?.rect;
   // One line: the joint is the strip along the name ground's lower edge.
@@ -190,8 +198,11 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const from = ctx.from ? splitCrossGrounds(ctx.from) : g;
     const toWords = ltSample29(LCC_WORDS_TO, t);
     const grounds = lccClamp01(value / GROUNDS_IN_VALUE);
+    // The native plate is drawn from the start: it starts where the outgoing band is (ctx.from x, y) and eases to
+    // this band's place with the interlock morph (the grounds' own rects come from ctx.from's lines, already there).
+    const panel = lccShiftPose(base.panel, lccFromShift(ctx, value), ctx.box.px);
     return {
-      native: { panel: base.panel, name: { ...base.name, op: toWords }, role: { ...base.role, op: toWords } },
+      native: { panel, name: { ...base.name, op: toWords }, role: { ...base.role, op: toWords } },
       fromWords: ltSample29(LCC_WORDS_FROM, t),
       nodes: [
         { id: 'p0', ...rectPaint(rectLerp(from.name, g.name, value)), opacity: grounds },

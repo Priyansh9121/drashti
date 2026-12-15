@@ -31,9 +31,11 @@ import {
   authoredMs,
   highlightDash,
   keysOf,
+  liftOf,
   modeOf,
   nativeOf,
   outline,
+  panelAt,
   shaOf,
   translateOf,
 } from './rw3a-kit';
@@ -70,9 +72,10 @@ const PART = {
   p1: { x: 0.08, y: 0.62, w: 0.92, h: 0.25 },
   p2: { x: 0.02, y: 0.1, w: 0.96, h: 0.78 },
 };
+/** A part on the band; an outgoing band (ctx.from) carries its place in x, y, so its depth face stands there. */
 const rectOf = (box: LtBox29, p: { x: number; y: number; w: number; h: number }): LtRect29 => ({
-  x: p.x * box.width,
-  y: p.y * box.height,
+  x: (box.x ?? 0) + p.x * box.width,
+  y: (box.y ?? 0) + p.y * box.height,
   width: p.w * box.width,
   height: p.h * box.height,
 });
@@ -228,8 +231,10 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     const morph = at(K.toMorph, t);
     // The depth face starts as the outgoing one: its colour goes from the outgoing look's accent with it.
     const fromInk = Math.min(1, Math.max(0, 1 - morph));
+    // The depth face (rectOf places it) and the native panel start where the outgoing band is drawn (ctx.from x/y)
+    // and ease here with the depth's morph. The pressed grounds are the incoming ones (opacity 0 until 60 ms).
     return {
-      native,
+      native: panelAt(ID, native, liftOf(ctx, morph), ctx.box.px),
       fromWords,
       nodes: paint(
         g,

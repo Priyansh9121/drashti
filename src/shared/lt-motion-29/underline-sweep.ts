@@ -26,11 +26,13 @@ import {
   LCC_WORDS_TO,
   dashOpacity,
   lccClamp01,
+  lccFromShift,
   lccKeys,
   lccLanded,
   lccLerp,
   lccOutWords,
   lccReviewedInMs,
+  lccShiftPose,
   lccTakeoverValue,
   lccTime,
 } from './lcc-shared';
@@ -102,10 +104,12 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const fromLine = ctx.from ? underlineRect(ctx.from) : u;
     const length = lccLerp(fromLine.width, u.width, value);
     const toWords = ltSample29(LCC_WORDS_TO, t);
+    // The line starts where the outgoing band is (ctx.from x, y) and eases to this band's place with the morph.
+    const accent = { ...base.accent, sx: u.width > 0 ? length / u.width : 1, org: '0% 50%', op: 1 };
     return {
       native: {
         panel: base.panel,
-        accent: { ...base.accent, sx: u.width > 0 ? length / u.width : 1, org: '0% 50%', op: 1 },
+        accent: lccShiftPose(accent, lccFromShift(ctx, value), ctx.box.px),
         flare: { ...base.flare, op: 0 },
         name: { ...base.name, op: toWords },
         role: { ...base.role, op: toWords },

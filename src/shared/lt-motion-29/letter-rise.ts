@@ -11,7 +11,7 @@
  * - loop, clusterBaselineRelay: a soft wave of low-opacity light passes beneath the cells, quantised to whole
  *   clusters: each fixed cell dash brightens as the wave passes its centre; nothing moves.
  */
-import { reviewedLowerThird } from '../lower-third-29';
+import { reviewedLowerThird, type ReviewedPoseFrame } from '../lower-third-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -154,6 +154,26 @@ export function baselineOrigin(
   return from && line && cell ? baselineOf(cell, line.rect, from) : b;
 }
 
+/**
+ * Takeover: the retained plate is drawn from the start, so it starts where the outgoing band is (ctx.from x, y, in
+ * band px; a native face's x/y are authored px) and eases to its own place with the baseline morph v. With no
+ * ctx.from, or one at 0, 0, the faces are returned as they are.
+ */
+function fromPlace(native: ReviewedPoseFrame, ctx: LtMotionContext29, v: number): ReviewedPoseFrame {
+  const dx = ((ctx.from?.x ?? 0) * (1 - v)) / ctx.box.px;
+  const dy = ((ctx.from?.y ?? 0) * (1 - v)) / ctx.box.px;
+  const panel = native.panel;
+  if (!panel || (dx === 0 && dy === 0)) return native;
+  return {
+    ...native,
+    panel: {
+      ...panel,
+      ...(dx !== 0 && { x: (panel.x ?? 0) + dx }),
+      ...(dy !== 0 && { y: (panel.y ?? 0) + dy }),
+    },
+  };
+}
+
 function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const box = ctx.box;
   const baselines = cellBaselines(box);
@@ -192,7 +212,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const counts = box.lines.map((line) => line.graphemes.length);
     const opacity = v >= 1 ? 0 : BASELINE_OPACITY * Math.sin(Math.PI * clamp01(v));
     return {
-      native: lnaNative(landed, 1, words.to, words.to),
+      native: fromPlace(lnaNative(landed, 1, words.to, words.to), ctx, v),
       fromWords: words.from,
       nodes: baselines.map((b) => {
         const o = baselineOrigin(b, counts[b.line] ?? 0, ctx.from);

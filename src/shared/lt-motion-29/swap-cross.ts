@@ -6,11 +6,14 @@
 import { paintBoundsMorph29, paintConnectorMorph29, type Rect29 } from '../lower-third-rework-lt4-paint-29';
 import {
   registerRw4,
+  rw4FromOffset,
   rw4LineWidth,
+  rw4Moved,
   rw4PartRect,
   rw4Points,
   rw4Rotate,
   rw4RectPts,
+  type Pt,
   type Rw4Node,
 } from './rw4-kit';
 
@@ -38,6 +41,8 @@ interface State {
   rot3: number;
   sy2: number;
   sy3: number;
+  /** Takeover only: how far the planes and the connector ends still stand toward the outgoing band's place, band px. */
+  off?: Pt;
   /** Takeover only: the outgoing look's share of the rail's (and its segments') colour, 0..1. */
   railFromInk?: number;
   /** Takeover only: the outgoing look's share of the connectors' colour, 0..1. */
@@ -110,6 +115,8 @@ export const swapCross29 = registerRw4<State>({
       segOp: loopOp,
       railRect,
       connXs: morph ? morph.xs : null,
+      // the planes and the connector ends start where the outgoing band is drawn and come home with the connectors
+      off: rw4FromOffset(ctx, connMorph),
       // the retained rail and connectors start as the outgoing ones: their colour goes from the outgoing look's with them
       railFromInk: unit(1 - railMorph),
       connFromInk: unit(1 - connMorph),
@@ -131,9 +138,10 @@ export const swapCross29 = registerRw4<State>({
     const sl = drawn * SWAP_CROSS_SEGMENT_LENGTH;
     const reach = Math.max(0, drawn - sl);
     const out: Rw4Node[] = [];
+    const off: Pt = s.off ?? [0, 0];
 
     const plane = (id: string, rot: number, sy: number): Rw4Node => {
-      const r = rw4PartRect(item, id, box);
+      const r = rw4Moved(rw4PartRect(item, id, box), off);
       // flatten onto the bottom edge: scaleY about y + height
       const h = r.height * sy;
       const flat = { x: r.x, y: r.y + r.height - h, width: r.width, height: h };
@@ -160,9 +168,9 @@ export const swapCross29 = registerRw4<State>({
         // connectors shorten toward the rail
         paint: {
           x1: x,
-          y1: c.y,
+          y1: c.y + off[1],
           x2: x,
-          y2: c.y + c.height * s.connScale,
+          y2: c.y + c.height * s.connScale + off[1],
           opacity: s.connScale > 0 ? 1 : 0,
           ...(s.connFromInk !== undefined && { fromInk: s.connFromInk }),
         },

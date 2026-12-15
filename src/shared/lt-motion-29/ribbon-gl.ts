@@ -40,6 +40,7 @@ import {
 import {
   bump29,
   ceiling29,
+  fromPlace29,
   gpuKeys29,
   keys29,
   lerp29,
@@ -249,6 +250,23 @@ function mixGeometry(a: RibbonGlGeometry29, b: RibbonGlGeometry29, m: number): R
   };
 }
 
+/**
+ * The outgoing band's strip where that band is drawn: ctx.from carries its top-left (x, y) in this band's pixels.
+ * Flat twin only (the GPU strip takes the band's place from its unit space).
+ */
+function placedGeometry(g: RibbonGlGeometry29, from: LtBox29): RibbonGlGeometry29 {
+  const dx = from.x ?? 0;
+  const dy = from.y ?? 0;
+  return {
+    ...g,
+    x0: g.x0 + dx,
+    x1: g.x1 + dx,
+    axisY: g.axisY + dy,
+    persp: { ...g.persp, cx: g.persp.cx + dx, cy: g.persp.cy + dy },
+    shadow: { ...g.shadow, x0: g.shadow.x0 + dx, x1: g.shadow.x1 + dx, y: g.shadow.y + dy },
+  };
+}
+
 /** Which stretch of the full strip is drawn (0..1 of its length) and its torsion (degrees) along that stretch. */
 interface StripPose {
   readonly from: number;
@@ -355,8 +373,14 @@ export function ribbonGlTracks29(phase: LtMotionPhase29, ms: number): Readonly<R
 const LANDED_DEPTH = at(A.in.p2Opacity, A.in.durationMs);
 const FIRST_LIGHT = at(A.loop.p0LightOpacity, 0);
 
-const native = (name: number, role: number, ground: number): ReviewedPoseFrame => ({
-  panel: { op: round3(ground * RIBBON_GL_PANEL_OPACITY) },
+/** The words and the reading ground; a takeover's ground starts where the outgoing band is (place, fromPlace29). */
+const native = (
+  name: number,
+  role: number,
+  ground: number,
+  place: { readonly x?: number; readonly y?: number } = {},
+): ReviewedPoseFrame => ({
+  panel: { op: round3(ground * RIBBON_GL_PANEL_OPACITY), ...place },
   name: { op: round3(name) },
   role: { op: round3(role) },
   // The strip replaces the reviewed lt-ribbon shader: at p 0 it draws nothing.
@@ -448,14 +472,15 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   // Takeover: one continuous strip whose spline remaps from the outgoing band's to this band's.
   const t = ribbonGlTracks29('takeover', ms);
   const to = ribbonGlGeometry29(ctx.box);
-  const from = ctx.from ? ribbonGlGeometry29(ctx.from) : to;
+  // The outgoing strip starts where the outgoing band is drawn (ctx.from's place), as does the reading ground.
+  const from = ctx.from ? placedGeometry(ribbonGlGeometry29(ctx.from), ctx.from) : to;
   const torsion = t['torsionDeg'] ?? 0;
   const words = t['toWords'] ?? 0;
   const morph = t['splineMorph'] ?? 1;
   // The strip starts as the outgoing one: every part's colour goes from the outgoing look's with the remap.
   const fromInk = Math.min(1, Math.max(0, 1 - morph));
   return {
-    native: native(words, words, 1),
+    native: native(words, words, 1, fromPlace29(ctx, morph)),
     nodes: ribbonGlStrip29(
       mixGeometry(from, to, morph),
       { from: 0, to: 1, twistDeg: (s) => torsion * s },

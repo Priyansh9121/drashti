@@ -35,10 +35,12 @@ import {
   emOf,
   highlightDash,
   keysOf,
+  liftOf,
   modeOf,
   nativeOf,
   outline,
   padRuns,
+  panelAt,
   shaOf,
 } from './rw3a-kit';
 import { ltOutFromLoop29 } from './out-from-loop';
@@ -81,7 +83,7 @@ interface Geo {
 }
 const cellRects = (box: LtBox29): LtRect29[] => {
   const line = box.lines[0];
-  return padRuns(line?.graphemes ?? [], emOf(line), box.width).map((r) => ({
+  return padRuns(line?.graphemes ?? [], emOf(line), box).map((r) => ({
     x: r.x,
     y: r.y,
     width: r.width,
@@ -228,11 +230,16 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     const fromWords = at(K.toFrom, t);
     if (mode === 'calm') return { native, nodes: paint(g, LANDED, CALM_ORNAMENT_OP), fromWords };
     const from = ctx.from ? cellRects(ctx.from) : g.cells;
-    const rects = morphRects29(at(K.toMorph, t), from.length ? from : g.cells, g.cells);
+    const morph = at(K.toMorph, t);
+    const rects = morphRects29(morph, from.length ? from : g.cells, g.cells);
+    // The role line and the native panel are drawn from the first frame: they start where the outgoing band is drawn
+    // (ctx.from x/y) and ease here with the cells' morph (the cells morph from the outgoing graphemes, already there).
+    const lift = liftOf(ctx, morph);
+    const placed = { ...g, lineX1: g.lineX1 + lift.x, lineX2: g.lineX2 + lift.x, lineY: g.lineY + lift.y };
     return {
-      native,
+      native: panelAt(ID, native, lift, ctx.box.px),
       fromWords,
-      nodes: paint(g, { ...LANDED, cell: { kind: 'rects', rects }, cellOp: at(K.toCell, t) }, 1),
+      nodes: paint(placed, { ...LANDED, cell: { kind: 'rects', rects }, cellOp: at(K.toCell, t) }, 1),
     };
   }
 
