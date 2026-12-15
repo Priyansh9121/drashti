@@ -42,6 +42,7 @@ import {
 } from './helpers';
 import { logText } from './log-lines';
 import { freePort, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
+import { expectTopBarFold } from './top-bar-fold';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { overlapsVisibleRect } from './visible-overlap';
 import type { Bounds, ClipBounds } from './visible-overlap';
@@ -256,7 +257,9 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
  * The top bar and every control and part in it, each named by its test id (or its name, or what it is) and exactly where
  * it is, to the fraction of a pixel: none of it may move or change size as the line comes or goes, but what is live,
  * which gives the line its room at its end (alpha.28.1: the line last of the states; until then in the status bar, in
- * the version's room, where this measured the bar), so its start alone is held.
+ * the version's room, where this measured the bar), so its start alone is held, and the arranged top bar's tools, which
+ * fold into More for the line as the top bar measures (the lead's ruling C of 16 Dec 2026; top-bar-fold.ts), held
+ * apart by ./top-bar-fold.ts.
  */
 const topBar = (win: Page) =>
   win.evaluate(() => {
@@ -271,6 +274,7 @@ const topBar = (win: Page) =>
     ];
     for (const el of parts) {
       if (el.closest('[data-testid="access-offline-notices"]')) continue;
+      if (el.closest('[data-tool-placement]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName.toLowerCase();
@@ -495,6 +499,8 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     const before = await layout(win);
     expect(before.length).toBeGreaterThan(5);
     const bar = await settledTopBar(win);
+    // The top bar's tools as it measures them before the line (./top-bar-fold.ts).
+    const foldedBefore = await expectTopBarFold(win, 'before the line at 1024 × 645');
     const tries = list.tries;
     stopAnswering(list);
     // Two checks missed (a third on its way): still nothing said, the show going on.
@@ -509,6 +515,9 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     await expect(words).toContainText(/for (9|10) minutes more/u);
     expect(await layout(win), 'nothing moved as the line came').toEqual(before);
     expect(await topBar(win), 'nothing in the top bar moved as the line came').toEqual(bar);
+    // But the tools, folded for the line as the top bar measures: no fewer than before.
+    const foldedWithLine = await expectTopBarFold(win, 'the line at 1024 × 645');
+    expect(foldedWithLine.length, 'tools folded for the line').toBeGreaterThanOrEqual(foldedBefore.length);
     await inTheTopBarStates(win, 'the line at 1024 × 645');
     await oneLineOverNothing(win, 'the line at 1024 × 645');
     await clearOfShowControls(win, line);
@@ -524,6 +533,9 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     await expect(win.getByTestId('app-info')).toBeHidden();
     expect(await layout(win), 'nothing moved as the line went').toEqual(before);
     expect(await topBar(win), 'nothing in the top bar moved as the line went').toEqual(bar);
+    // And the tools as the top bar measures them again: no more folded than with the line.
+    const foldedAfter = await expectTopBarFold(win, 'the line gone at 1024 × 645');
+    expect(foldedAfter.length, 'tools back as the line went').toBeLessThanOrEqual(foldedWithLine.length);
   } finally {
     await app.close();
   }

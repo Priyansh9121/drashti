@@ -5,6 +5,7 @@ import { launchApp, operatorPage, operatorReady, type PageGlobals } from './help
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 
 /*
  * Where the keyboard goes when the control it pressed goes away (alpha.24, lead 2's focus piece; alpha.25 list items
@@ -199,13 +200,6 @@ test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twic
 const RIGHT_COLUMN = '[data-testid="arrangement-grid"] [data-testid="column-right"]';
 const TOP_BAR_TOOLS =
   '[data-testid="arrangement-grid"] [data-arrangement-slot="top"] [role="toolbar"][aria-label="Tools"]';
-
-/**
- * The tools the top bar folds into its More below 1280 px (tool-rail-layout.ts FOLDED, 2d2aa5976; the boundary
- * 0f80bde1a), by design at 1024 (design-zones/BUILD-SPEC.md:199, "At 1024 px, QR, MIDI and OSC fold into More";
- * SC-MORE-REPORT.md; the lead's ruling of 16 Dec 2026), and none from 1280.
- */
-const FOLDED_INTO_MORE: readonly ExpectedLiveTool[] = ['qr-code', 'midi', 'osc'];
 
 /**
  * Where the focused control's ring is cut (item 11): by each part around it that clips what it holds (its overflow not
@@ -483,12 +477,14 @@ for (const help of [false, true])
         ]) {
           await sizeOperatorWindow(app, win, { width: size.width, height: size.height });
           const where = `${tool.name}, ${String(size.width)} × ${String(size.height)}`;
-          // QR code, MIDI and OSC in More at 1024, all ten chips from 1280 (FOLDED_INTO_MORE above).
+          // The top bar's last tools in More at 1024, as it measures the room its live status needs, and all ten chips
+          // at 1410 (top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of QR code, MIDI and OSC below 1280).
+          const inMore: readonly string[] = await expectTopBarFold(win, where);
+          expect(inMore.length > 0, `${where}: tools folded into More`).toBe(size.folds);
           await expect(more, `${where}: More only where the top bar folds`).toHaveCount(size.folds ? 1 : 0);
           // The toolbar's one roving Tab stop is the selected tool's: its chip, or More where More holds it (ToolRail.tsx,
           // 2d2aa5976: a folded tool is no stop while its menu is shut, More is). Focused as before, so it is the stop.
-          const stop =
-            size.folds && FOLDED_INTO_MORE.includes(tool.id) ? 'tool-more' : `tool-rail-${tool.id}`;
+          const stop = inMore.includes(tool.id) ? 'tool-more' : `tool-rail-${tool.id}`;
           await liveColumnToTop(live);
           await toolbar.getByTestId(stop).focus();
           const expected = await liveTabIdentities(win, tool, help);
@@ -541,9 +537,9 @@ for (const help of [false, true])
           // the toolbar with Right (laid along the top bar; tool-rail-layout.ts toolRailKey), and where it folds, onto
           // More, whose Down opens its menu at the first folded tool, and Down on in it (388b23aa8;
           // ui29-tool-more.spec.ts). More, a roving trigger of its own there, keeps its ring too.
-          const inMenu: (typeof EXPECTED_LIVE_TOOLS)[number][] = size.folds
-            ? EXPECTED_LIVE_TOOLS.filter((item) => FOLDED_INTO_MORE.includes(item.id))
-            : [];
+          const inMenu: (typeof EXPECTED_LIVE_TOOLS)[number][] = EXPECTED_LIVE_TOOLS.filter((item) =>
+            inMore.includes(item.id),
+          );
           const chips = EXPECTED_LIVE_TOOLS.filter((item) => !inMenu.includes(item));
           const walk = [
             ...chips.map((item) => ({ id: `tool-rail-${item.id}`, name: item.name, key: 'ArrowRight' })),

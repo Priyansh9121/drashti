@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect } from '@playwright/test';
+import { expectTopBarFold, topBar, topBarFaults } from './top-bar-fold';
 
 /**
  * Messages' insides (operator/MessagesSection.tsx) come lazily as it opens (perf2's 84bebbaa5): there once its list
@@ -46,8 +47,6 @@ export type ExpectedLiveTool =
 
 /** Where each Pro arrangement puts its one Tools toolbar (ArrangementLiveTools.tsx: the Header's, LIVE's, the rail's). */
 const TOOLBAR_SLOT = { topbar: 'top', rail: 'rail', grid: 'live' } as const;
-/** The tools the top bar folds into More where it is narrow (tool-rail-layout.ts FOLDED). */
-const FOLDED_INTO_MORE = ['qr-code', 'midi', 'osc'] as const;
 
 /**
  * Pro Mode's ten tools in one toolbar "Tools", in EXPECTED_LIVE_TOOLS order, one Tab stop in it (roving).
@@ -56,11 +55,11 @@ const FOLDED_INTO_MORE = ['qr-code', 'midi', 'osc'] as const;
  * data-tool-placement, arrangement-grid.ts `tools`; ToolRail.tsx PlacedToolRail; 2d2aa5976, eb8aa9072, 4dd45994e):
  * 'topbar' as chips in the top bar's slot (Console's), 'rail' in the rail's slot, 'grid' at LIVE's top (CHANGES-29.md
  * Layout §4: "Top bar: A, D, E, G, H. Right rail: B, F. Grid above LIVE: C."; BUILD-SPEC.md §2's table); vertical on
- * a rail only, horizontal along a bar (ToolRail.tsx). The top bar folds QR code, MIDI and OSC into More (`tool-more`,
- * its menu `tool-more-menu`, each a menuitem with the same `tool-rail-<id>`) below 1280 px, by design
- * (ArrangementLiveTools.tsx useCompactTools, 0f80bde1a "Keep QR code, MIDI and OSC in the top bar at 1280 px";
- * tool-rail-layout.ts toolRailPartition folds in the top bar only; BUILD-SPEC.md §2: "At 1024 px, QR, MIDI and OSC
- * fold into More"): the ten are the toolbar's and then More's items, in order.
+ * a rail only, horizontal along a bar (ToolRail.tsx). The top bar folds its last tools into More (`tool-more`, its
+ * menu `tool-more-menu`, each a menuitem with the same `tool-rail-<id>`) as it measures the room its live status needs,
+ * never at a fixed width (the lead's rulings of 16 Dec 2026, in place of 0f80bde1a's 1280 px; top-bar-fold.ts,
+ * tool-rail-layout.ts toolRailPartition folds in the top bar only; ./top-bar-fold.ts checks the fold as measured): the
+ * ten are the toolbar's and then More's items, in order, and More's are the fewest the top bar's states need.
  */
 export async function expectProToolInventory(page: Page): Promise<void> {
   const grid = page.getByTestId('arrangement-grid');
@@ -82,7 +81,8 @@ export async function expectProToolInventory(page: Page): Promise<void> {
     scope
       .locator('[data-testid^="tool-rail-"]')
       .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
-  const folds = placement === 'topbar' && (await page.evaluate(() => innerWidth)) < 1280;
+  // The fold as the top bar measures it (none outside the top bar), then the ten in order with exactly those in More.
+  const folded = placement === 'topbar' ? await expectTopBarFold(page, 'Pro Mode’s tools') : [];
   await expect
     .poll(async () => {
       const inMore = await ids(page.getByTestId('tool-more-menu'));
@@ -90,9 +90,9 @@ export async function expectProToolInventory(page: Page): Promise<void> {
     })
     .toEqual({
       tools: EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`),
-      inMore: folds ? FOLDED_INTO_MORE.map((id) => `tool-rail-${id}`) : [],
+      inMore: folded.map((id) => `tool-rail-${id}`),
     });
-  await expect(page.getByTestId('tool-more')).toHaveCount(folds ? 1 : 0);
+  await expect(page.getByTestId('tool-more')).toHaveCount(folded.length > 0 ? 1 : 0);
   await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 }
 
@@ -101,19 +101,20 @@ export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<
   const tool = [...EXPECTED_LIVE_TOOLS, ...SIMPLE_ONLY_LIVE_TOOLS].find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
-  // alpha.29: below 1280 px the top bar folds QR code, MIDI and OSC into its More menu, each its own `tool-rail-<id>`
-  // as a menuitem there (ToolRail.tsx; ArrangementLiveTools.tsx useCompactTools, 0f80bde1a "fold only below the notes'
-  // width"; BUILD-SPEC.md §2: "At 1024 px, QR, MIDI and OSC fold into More", the lead's ruling of 16 Dec that the fold
-  // at 1024 is by design). Such a tool is reached as the operator reaches it, More first, and only where the design
-  // folds it: in the top bar, below 1280 px. Every other trigger is a visible chip or rail button, as before.
+  // alpha.29: the top bar folds its last tools into its More menu where it measures no room for them, each its own
+  // `tool-rail-<id>` as a menuitem there (ToolRail.tsx; top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of
+  // 0f80bde1a's 1280 px). Such a tool is reached as the operator reaches it, More first, and only where the measured
+  // rule folds it: in the top bar, the fewest folded (./top-bar-fold.ts). Every other trigger is a visible chip or rail
+  // button, as before.
   if ((await trigger.getAttribute('role')) === 'menuitem') {
     await expect(page.getByTestId('tool-rail-scroll').locator('..')).toHaveAttribute(
       'data-tool-placement',
       'topbar',
     );
-    expect(await page.evaluate(() => innerWidth), `${id} folded into More only below 1280 px`).toBeLessThan(
-      1280,
-    );
+    expect(
+      topBarFaults(await topBar(page)),
+      `${id} folded into More only where the top bar measures no room for it`,
+    ).toEqual([]);
     if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
       const more = page.getByTestId('tool-more');
       await expect(more).toBeVisible();
