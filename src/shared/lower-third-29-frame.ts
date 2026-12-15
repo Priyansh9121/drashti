@@ -120,6 +120,7 @@ const STRUCTURE = ['kind', 'bar', 'clipBox'] as const;
  * An LtMotion29 frame's native slots over a reviewed frame (contract.ts). A present slot replaces the reviewed
  * item's own pose for that face, keeping only its structure (kind, bar, clipBox) where the slot names none; an absent
  * slot keeps the reviewed item's own. Words, logo (with the name), panel, line grounds, accent, flare and units follow.
+ * A given lottie or gl replaces the reviewed item's own progress for its vector ornament or shader.
  */
 export function mergeReviewedNative29(
   frame: AnimationFrame,
@@ -149,6 +150,9 @@ export function mergeReviewedNative29(
   if (native.nu) parts.nu = native.nu;
   if (native.ru) parts.ru = native.ru;
   if (native.caret) parts.caret = native.caret;
+  // The reviewed item's own vector ornament and shader, where the item says (0 and { p: 0 } draw nothing).
+  if (native.lottie !== undefined) parts.lottie = native.lottie;
+  if (native.gl !== undefined) parts.gl = native.gl;
   const panel = panelSet ? reviewedPose(parts.panel, HIDDEN) : frame.panel;
   const flare = parts.flare?.kind?.startsWith('glint') ? { ...parts.flare, xp: 0, yp: 0 } : parts.flare;
   const words = (line: number): Pose =>
