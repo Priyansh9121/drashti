@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { OrthographicCamera } from 'three';
+import { Mesh, OrthographicCamera } from 'three';
 import { TEMPLATE_DESIGNS_29 } from '../../../shared/lower-third-template-data-29';
 import type { TemplateDesign29 } from '../../../shared/lower-third-template-types-29';
+import {
+  ORNAMENT_VOLUME_PROFILES,
+  type MaxOrnamentSpec,
+  type OrnamentPoint3,
+  type OrnamentVolumeProfile,
+} from '../../../shared/max-ornament';
 import { maxVolumeFrame29, maxVolumeSpec29 } from '../../../shared/max-template-volume-29';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
 import { templateVolumeDrawSize29 } from './max-template-volume-29';
@@ -9,6 +15,7 @@ import { templateVolumeDrawSize29 } from './max-template-volume-29';
 /*
  * SC-RVMAXK: an independent review of the Max volume changes to the shared kernel. Each block pins one finding.
  */
+const PROFILES = [...ORNAMENT_VOLUME_PROFILES];
 type MaxDesign = TemplateDesign29 & { gpu: NonNullable<TemplateDesign29['gpu']> };
 const MAX = TEMPLATE_DESIGNS_29.filter((design): design is MaxDesign => design.gpu !== null);
 const specOf = (design: MaxDesign) => {
@@ -104,5 +111,91 @@ describe('a template volume stays on its flat source node on any output shape (4
     }
     const tall = templateVolumeDrawSize29({ width: 1000, height: 8000 }, reference);
     expect(Math.max(tall.width, tall.height)).toBeLessThanOrEqual(8192);
+  });
+});
+
+const volumeSpec = (
+  geometry: 'swept-profile' | 'chamfered-solid',
+  path: readonly OrnamentPoint3[],
+  profile: OrnamentVolumeProfile = 'flat-ribbon',
+): MaxOrnamentSpec => ({
+  id: 'review-volume',
+  seed: 29,
+  motion: 'beam-gl',
+  material: 'metal',
+  bounds: { x: 0, y: 0, width: 1280, height: 720 },
+  camera: 'fixed-orthographic',
+  nodes: [
+    {
+      id: 'volume',
+      kind: 'volume',
+      geometry,
+      profile,
+      anchor: [640, 360],
+      path,
+      section: 24,
+      segments: 16,
+      roughness: 0.4,
+      metalness: 0.5,
+      fill: '#c8a040',
+      stroke: 'none',
+      strokeWidth: 0,
+      opacity: 1,
+    },
+  ],
+});
+/** Every vertex the volume's meshes hold, in kernel world units. */
+const vertices = (spec: MaxOrnamentSpec) => {
+  const graph = buildMaxOrnamentGraph(spec);
+  if (!graph) throw new Error('Expected a graph');
+  const values: number[] = [];
+  graph.root.traverse((object) => {
+    if (object instanceof Mesh) values.push(...Array.from(object.geometry.getAttribute('position').array));
+  });
+  const triangles = graph.triangles;
+  graph.dispose();
+  return { values, triangles };
+};
+const extent = (values: readonly number[], axis: number) => {
+  const own = values.filter((_, n) => n % 3 === axis);
+  return Math.max(...own) - Math.min(...own);
+};
+
+describe('a swept volume ignores a point that repeats the one before it (no flare, no collapse, no twist)', () => {
+  const A: OrnamentPoint3 = [-100, 0, 0],
+    B: OrnamentPoint3 = [100, 0, 0],
+    UP: OrnamentPoint3 = [0, -100, 0],
+    DOWN: OrnamentPoint3 = [0, 100, 0];
+  it.each(PROFILES)('%s: the same mesh as the path without the repeat', (profile) => {
+    for (const [plain, repeated] of [
+      [
+        [A, B],
+        [A, B, B],
+      ],
+      [
+        [A, B],
+        [A, A, B],
+      ],
+      [
+        [UP, DOWN],
+        [UP, DOWN, DOWN],
+      ],
+      [
+        [A, B, DOWN],
+        [A, B, B, DOWN],
+      ],
+    ] as const) {
+      const want = vertices(volumeSpec('swept-profile', plain, profile));
+      const got = vertices(volumeSpec('swept-profile', repeated, profile));
+      expect(got.values).toEqual(want.values);
+      expect(got.triangles).toBe(want.triangles);
+    }
+  });
+
+  it('the scenario: a ribbon ending on a repeated point keeps its own width there', () => {
+    // Before: the ring at B took the widest mitre (1 / 0.35), a ribbon 2.9x as wide at its end.
+    const width = (path: readonly OrnamentPoint3[]) =>
+      extent(vertices(volumeSpec('swept-profile', path)).values, 1);
+    expect(width([A, B, B])).toBeCloseTo(width([A, B]), 9);
   });
 });

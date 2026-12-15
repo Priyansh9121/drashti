@@ -106,7 +106,13 @@ function sweepPoints(path: readonly V3[], segments: number): V3[] {
 /** The profile swept along the XYZ path, its broad side towards the viewer, mitred at each authored corner. */
 function sweptVolume(node: VolumeNode, path: readonly V3[], size: number): BufferGeometry {
   const outline = profileOutline(node.profile, size);
-  const rings = sweepPoints(path, node.segments);
+  // A point repeating the one before has no direction of its own: it would flare its ring by the widest mitre, collapse
+  // a first ring to a line, or turn a last ring to world x. The validated path keeps at least two distinct points.
+  const distinct = path.filter((point, i) => {
+    const before = path[i - 1];
+    return !before || point.some((value, axis) => value !== before[axis]);
+  });
+  const rings = sweepPoints(distinct, node.segments);
   const positions: number[] = [];
   const index: number[] = [];
   const directions = rings.slice(1).map((point, i) => norm(sub(point, rings[i] ?? point)));
