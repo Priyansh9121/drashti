@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Size } from '../../../shared/scaling';
 import type { Phase2TransitionKind, TransitionShader } from '../../../shared/phase2-transition-registry';
 import { bindTransitionShader } from './transition-shader-binding';
@@ -31,6 +31,8 @@ export function TransitionShaderEffects({
   onFailure: (kind: Phase2TransitionKind, gpu: boolean) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  // Which canvas: a fresh one each time the binding gave its context back and is asked to draw again.
+  const [surface, setSurface] = useState(0);
   const { width, height } = size;
   useLayoutEffect(() => {
     // The effects host is this canvas's parent. Mounted with it in one commit, its ref is not attached yet when this
@@ -56,6 +58,7 @@ export function TransitionShaderEffects({
       onCaptureFailure: () => onFailure(kind, false),
       incoming: () => roots([incomingOrnaments, incoming]),
       outgoing: () => roots([outgoingOrnaments, outgoing]),
+      onCanvasSpent: () => setSurface((value) => value + 1),
     });
     return () => binding?.dispose();
   }, [
@@ -72,10 +75,12 @@ export function TransitionShaderEffects({
     gpu,
     reducedPreview,
     onFailure,
+    surface,
   ]);
   if (scope === 'operator' || (scope === 'preview' && reducedPreview) || !gpu) return null;
   return (
     <canvas
+      key={surface}
       ref={canvas}
       data-transition-shader={shader}
       aria-hidden="true"

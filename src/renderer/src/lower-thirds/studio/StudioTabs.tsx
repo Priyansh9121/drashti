@@ -411,7 +411,7 @@ export function AnimationTab() {
   );
   // The 48 reviewed alpha.29 designs (the lead, 15 Dec 2026): each its own way in, while up and out, found by the same box.
   const own = useMemo(() => findReviewedPicks29(query), [query]);
-  // Re-read when Interface motion, the graphics chip or reduced motion change (the preview reads the same).
+  // Re-read when Appearance's Motion, the graphics chip or reduced motion change (the preview reads the same).
   useReviewedEnvironment(true, true, 'bold');
   const note = reviewedPickNote29(draft.animation, previewFacts());
   const box = useRef<HTMLDivElement>(null);

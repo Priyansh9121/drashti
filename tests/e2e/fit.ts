@@ -82,6 +82,10 @@ const allowed = (given: { names: string[]; mayCut: MayEndInEllipsis[] }) => give
 export const fitFaults = (win: Page, names: string[], mayCut: MayEndInEllipsis[] = []) =>
   win.evaluate(({ names, mayCut }) => {
     const out = new Set<string>();
+    // A layer drawn over the columns on purpose: its parts are measured among themselves, never as lying over the
+    // column under it (the open picker stands over the left column's rows, its own place by design).
+    const PICKER = 'the Wallpaper picker';
+    const acrossLayer = (a: string, b: string) => (a === PICKER) !== (b === PICKER);
     const REGIONS: [string, string][] = [
       ['the header', '[data-header]'],
       ['the left column', '[data-testid="column-left"]'],
@@ -91,6 +95,10 @@ export const fitFaults = (win: Page, names: string[], mayCut: MayEndInEllipsis[]
       ['the bar of clears', '[data-testid="layer-bar"], [data-testid="simple-buttons"]'],
       // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts are in the header,
       // the live column (LIVE's Audio row, the notices' cards), the left column and the bar of clears, checked there.
+      // alpha.29: the Wallpapers panel, alpha.28's in the left column, is in the picker the Wallpaper row opens
+      // (781956238, 33ed72189; CHANGES-29 Layout §5), drawn over the column on the page's body: checked as its own
+      // region while it is open, as the panel was in the column (the lead's ruling, 16 Dec 2026).
+      [PICKER, '[data-testid="wallpaper-picker"]'],
     ];
     const NOTICES = '[data-testid="operator-notice"], [data-testid="import-notice"]';
     const CONTROLS =
@@ -255,6 +263,7 @@ export const fitFaults = (win: Page, names: string[], mayCut: MayEndInEllipsis[]
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
         if (a.el instanceof HTMLLabelElement && a.el.control === b.el) continue;
         if (b.el instanceof HTMLLabelElement && b.el.control === a.el) continue;
+        if (acrossLayer(a.region, b.region)) continue;
         if (!meet(a.seen, b.seen)) continue;
         const outer = within(b.seen, a.seen) ? a : within(a.seen, b.seen) ? b : null;
         const inner = outer === a ? b : a;
@@ -286,7 +295,12 @@ export const fitFaults = (win: Page, names: string[], mayCut: MayEndInEllipsis[]
           const { seen } = inSight(parent, boxOf(rect));
           if (!seen) continue;
           for (const c of controls)
-            if (!c.el.contains(parent) && !parent.contains(c.el) && meet(seen, c.seen))
+            if (
+              !acrossLayer(name, c.region) &&
+              !c.el.contains(parent) &&
+              !parent.contains(c.el) &&
+              meet(seen, c.seen)
+            )
               out.add(`${name}: “${node.textContent.trim().slice(0, 40)}” lies over ${named(c.el)}`);
         }
       }

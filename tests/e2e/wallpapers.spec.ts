@@ -96,9 +96,6 @@ const nothingUp = (screen: Page) => screen.getByTestId('scene').first().getAttri
 const wallpaperPicture = (screen: Page) =>
   screen.locator('[data-testid="wallpaper-picture"][data-wallpaper-role="current"]').first();
 
-const tile = (win: Page, name: string): Locator =>
-  win.getByTestId('wallpapers').getByTestId('wallpaper-tile').filter({ hasText: name });
-
 /**
  * alpha.29 (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b): the picker the Wallpaper
  * row's ▾ opens, holding alpha.28's Wallpapers panel. A click on a tile chooses it and shuts the picker; it stays open
@@ -764,7 +761,10 @@ test('the idle rotation became a wallpaper, not chosen: its quote drawn as a pic
   await expect
     .poll(() => wallpapers(win), { timeout: 30_000, message: 'the quote is drawn into its wallpaper' })
     .toEqual(['Idle rotation (1)']);
-  await expect(tile(win, 'Idle rotation')).toHaveAttribute('aria-pressed', 'false');
+  // Its tile, not chosen, in the Wallpapers panel the Wallpaper row's picker holds (alpha.29: 781956238; see picker).
+  await openPicker(win);
+  await expect(pickerTile(win, 'Idle rotation')).toHaveAttribute('aria-pressed', 'false');
+  await shutPicker(win);
   expect((await state(win)).chosenWallpaper ?? null).toBeNull();
   // The picture: 1920 × 1080, black at its corners, its words light in the middle.
   const look = await win.evaluate(async () => {

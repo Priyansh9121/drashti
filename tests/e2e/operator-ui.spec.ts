@@ -4,6 +4,8 @@ import { expectNoSeriousA11yIssues, settled } from './a11y';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { displayGroupColour, surfaceColour } from '../../src/renderer/src/ui/identity-colours';
+import { contrastRatio, over } from '../../src/shared/contrast';
 import type { PageGlobals } from './helpers';
 import {
   closeLibrary,
@@ -64,6 +66,27 @@ async function rowTops(win: Page): Promise<number[]> {
 }
 
 /**
+ * The surface a group's strip is drawn on, found as the app finds it (alpha.29, 6d606bdb4: Identity.tsx
+ * `adjacentSurface`): from the strip's parent outwards, the first opaque background, with the translucent ones met
+ * on the way laid over it; null if a background cannot be read or none is opaque.
+ */
+function surfaceBehind(backgrounds: readonly string[]): string | null {
+  const layers: { colour: string; alpha: number }[] = [];
+  for (const css of backgrounds) {
+    const found = surfaceColour(css);
+    if (!found) return null;
+    if (found.alpha === 1)
+      return layers.reduceRight((bg, layer) => over(layer.colour, layer.alpha, bg), found.colour);
+    if (found.alpha > 0) layers.push(found);
+  }
+  return null;
+}
+
+/** "#rrggbb" as a computed style gives an opaque colour. */
+const asRgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
+
+/**
  * The slides as rows (Session 55, Part 4: the slide grid went), one slide a row in play order, each group's name where
  * it starts, and each slide's group colour beside it.
  */
@@ -83,14 +106,36 @@ async function expectSlideRows(win: Page, what: string): Promise<void> {
     await win.getByTestId('slide-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-group'))),
   ).toEqual(GROUPS.map(([name]) => name));
   // Each slide's colour strip is its group's colour (verse indigo, chorus teal since Session 26g, bridge
-  // purple).
-  const strips = await win
-    .getByTestId('group-color')
-    .evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
-  const verse = 'rgb(62, 99, 221)';
-  const chorus = 'rgb(18, 165, 148)';
-  const bridge = 'rgb(142, 78, 198)';
-  expect(strips).toEqual([verse, chorus, chorus, verse, verse, verse, bridge, bridge, bridge, bridge]);
+  // purple: shared/group-colors.ts), as alpha.29 draws a saved group colour (6d606bdb4 "Give tools and slide groups
+  // semantic colour identities"; design-zones/BUILD-SPEC.md §4: the 4 px group bar at 3:1 on the middle's surface, a
+  // stored colour untouched and any change for AA on display only, per surface): the saved colour where it has 3:1
+  // against the surface beside it, else its nearest black or white mix that has (identity-colours.ts
+  // `displayGroupColour`), exactly. On Black's middle (#555655, catalogues/console.json) that is rgb(141, 163, 235),
+  // rgb(64, 183, 169) and rgb(189, 151, 221), each lifted toward white; on White's (#c4c4c4) rgb(62, 98, 219),
+  // rgb(13, 121, 109) and rgb(141, 77, 196), each darkened. The surface is read beside each strip, so both hold.
+  const strips = await win.getByTestId('group-color').evaluateAll((els) =>
+    els.map((e) => {
+      const behind: string[] = [];
+      for (let at = e.parentElement; at; at = at.parentElement)
+        behind.push(getComputedStyle(at).backgroundColor);
+      return { drawn: getComputedStyle(e).backgroundColor, behind };
+    }),
+  );
+  const verse = '#3e63dd'; // rgb(62, 99, 221)
+  const chorus = '#12a594'; // rgb(18, 165, 148)
+  const bridge = '#8e4ec6'; // rgb(142, 78, 198)
+  const saved = [verse, chorus, chorus, verse, verse, verse, bridge, bridge, bridge, bridge];
+  expect(strips, `${what}: a colour strip a slide`).toHaveLength(saved.length);
+  const expected = strips.map(({ behind }, i) => {
+    const at = `${what}: slide ${String(i + 1)}'s strip`;
+    const surface = surfaceBehind(behind);
+    expect(surface, `${at}: the surface beside it`).not.toBeNull();
+    const shown = displayGroupColour(saved[i] ?? '', surface ?? '');
+    const ratio = contrastRatio(shown, surface ?? '');
+    expect(ratio, `${at}: ${shown} on ${String(surface)}`).toBeGreaterThanOrEqual(3);
+    return asRgb(shown);
+  });
+  expect(strips.map(({ drawn }) => drawn)).toEqual(expected);
 }
 
 /** Open the placeholder playlist and put the kirtan's second slide live. */
@@ -370,14 +415,22 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await library.focus();
   // The focus ring shows where the keyboard is.
   await expect(library).toBeFocused();
-  // From Direction A's first widths at 1600 (alpha.28 UI P3 and P3b): the playlists 316, the live column 420.
+  // From the first widths at 1600: alpha.29's Console arrangement (6883eeb92 grid, 96a5ae10b sizing;
+  // design-zones/BUILD-SPEC.md §2: 224 · 1fr · 300 at 1024, 258 · 1fr · 340 at 1280, the 1280 ends held above:
+  // arrangement-grid.ts `console` and its `fraction`), the playlists 258, the live column 340 (alpha.28's Direction A:
+  // 316 and 420). Shift+→ widens the playlists by 64 and ← the live column by 16 (Splitter.tsx BIG_STEP, STEP; the live
+  // column grows leftwards, arrangement-columns.ts `grow`), within their most at 1600 (520 and 620).
+  await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1600');
+  await expect(library).toHaveAttribute('aria-valuenow', '258');
+  await expect(live).toHaveAttribute('aria-valuenow', '340');
   await win.keyboard.press('Shift+ArrowRight');
-  await expect(library).toHaveAttribute('aria-valuenow', '380');
+  await expect(library).toHaveAttribute('aria-valuenow', '322');
   await live.focus();
   await win.keyboard.press('ArrowLeft');
-  await expect(live).toHaveAttribute('aria-valuenow', '436');
+  await expect(live).toHaveAttribute('aria-valuenow', '356');
+  // The playlists' column is the splitter's width (the grid's `left` area, ArrangementGrid.tsx `column-left`).
   const leftWidth = await win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width);
-  expect(leftWidth).toBe(380);
+  expect(leftWidth).toBe(322);
   // A button shows a visible focus ring.
   await win.getByRole('button', { name: 'Screens', exact: true }).focus();
   await win.keyboard.press('Shift+Tab');
@@ -394,13 +447,14 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await win2.setViewportSize({ width: 1600, height: 900 });
   await openGroupsKirtan(win2);
   await expectSlideRows(win2, 'the slides after a restart');
+  await expect(win2.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1600');
   await expect(win2.getByRole('separator', { name: 'Resize the playlists' })).toHaveAttribute(
     'aria-valuenow',
-    '380',
+    '322',
   );
   await expect(win2.getByRole('separator', { name: 'Resize the live column' })).toHaveAttribute(
     'aria-valuenow',
-    '436',
+    '356',
   );
   expect(
     await win2.evaluate(async () => (await (globalThis as PageGlobals).drashti.app.getInfo()).name),
