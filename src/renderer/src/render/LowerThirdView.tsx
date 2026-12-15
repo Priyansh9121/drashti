@@ -1184,6 +1184,9 @@ function LowerThirdPicture({
         justifyContent: justify,
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
         pointerEvents: 'none',
+        // Its own stacking, kept to itself: the words and logo it raises above its ornaments are never raised above
+        // what the screen draws after it (messages, the Wallpaper, black-out).
+        isolation: 'isolate',
       }}
     >
       <div
@@ -1318,7 +1321,9 @@ function LowerThirdPicture({
               flex: 'none',
               width: slot,
               height: slot,
-              zIndex: replacing ? 3 : motion29 ? 2 : undefined,
+              // Above every ornament: a motion's overlay (1), and a design's line grounds, which move with their
+              // lines and would otherwise pass over it, being drawn after it (BASICS point 12).
+              zIndex: replacing ? 3 : motion29 ? 2 : 1,
             }}
           >
             <LogoPicture media={logo.media} />
@@ -1391,7 +1396,8 @@ function LowerThirdPicture({
                       data-lt-word-face=""
                       style={{
                         position: 'relative',
-                        zIndex: replacing ? 3 : motion29 ? 2 : undefined,
+                        // Above every ornament, the next line's ground included (drawn after these words).
+                        zIndex: replacing ? 3 : motion29 ? 2 : 1,
                         overflow: 'hidden',
                         // Room past the words, taken back by the margin so nothing moves: their line box is the
                         // Latin font's, and the tops and tails of Gujarati and Hindi vowel signs, and the words
