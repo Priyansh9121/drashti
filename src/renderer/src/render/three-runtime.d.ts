@@ -237,6 +237,8 @@ declare module 'three' {
   export class OrthographicCamera extends Camera {
     readonly isOrthographicCamera: true;
     constructor(left: number, right: number, top: number, bottom: number, near: number, far: number);
+    near: number;
+    far: number;
     left: number;
     right: number;
     top: number;

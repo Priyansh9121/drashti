@@ -13,7 +13,7 @@
 import type { LowerThirdTier } from './lower-third-choreographies';
 import type { Movement } from './looks';
 import { ltEase29 } from './lt-motion-29/contract';
-import { ltGpuChannel29, ltGpuProblems29 } from './lt-motion-29/gpu';
+import { LT_GPU_DEPTH_MAX_29, LT_GPU_REST_29, ltGpuChannel29, ltGpuProblems29 } from './lt-motion-29/gpu';
 import {
   ORNAMENT_BEADS,
   ORNAMENT_VOLUME_PROFILES,
@@ -57,29 +57,26 @@ export interface MaxVolumeSpecOptions29 {
    * drawn: the spec is null and the item shows its Pro flat twin.
    */
   readonly colours?: { readonly text?: string; readonly ground?: string };
+  /**
+   * Draw each volume's anchor z (position[2]) as its resting depth: an LtMotion29 item's volumes. Off for the 80
+   * templates, whose anchor z the reviewed template layer never drew (it keeps their look exactly).
+   */
+  readonly anchorDepth?: boolean;
   readonly seed: number;
   readonly triangleBudget?: number;
 }
 
 const finite = (...values: number[]) => values.every(Number.isFinite);
 
-/**
- * The contract's blocks and channels the kernel does not draw yet. A volume that uses one would draw something else,
- * so the spec is null and the item shows its Pro flat twin. (A morph moves a solid's anchor and a point field's points;
- * a swept profile's path is not drawn yet.)
- */
-const NOT_YET: readonly string[] = [
-  'thickness',
-  'contour',
-  'light',
-  'fold',
-  'view',
+/** Key channels drawn by rebuilding or moving the volume every frame (the kernel's live nodes). */
+const LIVE_CHANNELS = [
   'sweep',
   'skewX',
   'skewY',
   'twist',
   'twistAt',
   'twistWidth',
+  'fold',
   'foldPhase',
   'foldFlatten',
   'foldStack',
@@ -88,18 +85,24 @@ const NOT_YET: readonly string[] = [
   'lightOpacity',
   'lightAt',
   'lightWidth',
-];
-const notYetDrawn = (volume: TemplateVolume29) => {
-  const used = (record: object) =>
-    NOT_YET.some((name) => (record as Readonly<Record<string, unknown>>)[name] !== undefined) ||
-    (volume.geometry === 'swept-profile' && 'morph' in record);
-  return (
-    used(volume) ||
-    [volume.assembly, volume.exit, volume.takeover.keyframes, volume.liveLoop.keyframes].some((keys) =>
-      keys.some(used),
-    )
+] as const;
+
+/**
+ * Whether a volume is one of the kernel's live nodes: it keys a live channel (or, a swept profile, a takeover morph of
+ * its path), or has a contour, light, fold or view. The 80 templates have none of these, so they draw as before.
+ */
+export function isLiveVolume29(volume: TemplateVolume29): boolean {
+  if (volume.geometry === 'point-field') return false;
+  if (volume.contour || volume.light || volume.fold || volume.view) return true;
+  const lists = [volume.assembly, volume.exit, volume.takeover.keyframes, volume.liveLoop.keyframes];
+  return lists.some((keys) =>
+    keys.some(
+      (key) =>
+        LIVE_CHANNELS.some((name) => key[name] !== undefined) ||
+        (volume.geometry === 'swept-profile' && key.morph !== undefined),
+    ),
   );
-};
+}
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /**
@@ -110,19 +113,32 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 export function maxVolumeSpec29(
   id: string,
   volumes: readonly TemplateVolume29[],
-  { reference, accent, colours, seed, triangleBudget }: MaxVolumeSpecOptions29,
+  { reference, accent, colours, anchorDepth, seed, triangleBudget }: MaxVolumeSpecOptions29,
 ): MaxOrnamentSpec | null {
   if (volumes.length === 0 || !finite(reference.width, reference.height)) return null;
-  if (ltGpuProblems29(volumes).length > 0 || volumes.some(notYetDrawn)) return null;
+  if (ltGpuProblems29(volumes).length > 0) return null;
   const k = MAX_VOLUME_PX_PER_UNIT_29;
   const [cx, cy] = [reference.width / 2, reference.height / 2];
   const role = (name: TemplateVolume29['material']['colourRole']) =>
     name === 'accent' ? accent : colours?.[name];
   const nodes: OrnamentNode[] = [];
   for (const volume of volumes) {
-    const [x, y] = volume.position;
+    const [x, y, z] = volume.position;
     const fill = role(volume.material.colourRole);
     if (fill === undefined) return null;
+    const lifted = anchorDepth && z !== 0 ? { lift: z * k } : {};
+    const view = volume.view
+      ? {
+          view:
+            volume.view.kind === 'perspective'
+              ? {
+                  kind: 'perspective' as const,
+                  focal: volume.view.focal * k,
+                  vanish: [cx + volume.view.vanish[0] * k, cy - volume.view.vanish[1] * k] as const,
+                }
+              : { kind: 'oblique' as const, perZ: [volume.view.perZ[0], -volume.view.perZ[1]] as const },
+        }
+      : {};
     if (volume.geometry === 'point-field') {
       const bead = ORNAMENT_BEADS.find((name) => name === volume.profile);
       const [low, high] = volume.path;
@@ -144,12 +160,31 @@ export function maxVolumeSpec29(
         stroke: 'none',
         strokeWidth: 0,
         opacity: 1,
+        ...lifted,
+        ...view,
       });
       continue;
     }
     const profile = ORNAMENT_VOLUME_PROFILES.find((name) => name === volume.profile);
     if (!profile) return null;
+    const light = volume.light;
+    const glow = light ? role(light.colourRole) : undefined;
+    if (light && glow === undefined) return null;
     nodes.push({
+      ...(volume.thickness === undefined ? {} : { thickness: volume.thickness * k }),
+      ...(volume.contour ? { contour: { span: volume.contour.span, closed: volume.contour.closed } } : {}),
+      ...(light && glow !== undefined
+        ? {
+            light: {
+              colour: glow,
+              edge: light.edge,
+              ...(light.facing === undefined ? {} : { facing: (light.facing * Math.PI) / 180 }),
+            },
+          }
+        : {}),
+      ...(volume.fold ? { fold: volume.fold } : {}),
+      ...(isLiveVolume29(volume) ? { live: true } : {}),
+      ...view,
       id: volume.id,
       kind: 'volume',
       geometry: volume.geometry,
@@ -164,6 +199,7 @@ export function maxVolumeSpec29(
       stroke: 'none',
       strokeWidth: 0,
       opacity: 1,
+      ...lifted,
     });
   }
   return readMaxOrnament({
@@ -175,6 +211,8 @@ export function maxVolumeSpec29(
     nodes,
     camera: 'fixed-orthographic',
     ...(triangleBudget === undefined ? {} : { triangleBudget }),
+    // The contract's depth bound: the camera draws every z a volume's keys may reach.
+    zReach: LT_GPU_DEPTH_MAX_29 * k,
   });
 }
 
@@ -249,23 +287,39 @@ export interface MaxVolumeAt29 {
   readonly lengthMs?: number;
 }
 
-/** The authored keyframe pose of one volume at this moment (before the kernel's unit conversion). */
-export function volumePose29(volume: TemplateVolume29, at: MaxVolumeAt29): VolumePose29 {
-  const landed = volume.assembly[volume.assembly.length - 1];
-  if (at.reduced) {
-    if (at.phase === 'out') return { ...REST, opacity: 0 };
-    return sampleVolumeKeys29(landed ? [landed] : [], 1);
-  }
-  if (at.phase === 'in') return sampleVolumeKeys29(volume.assembly, at.p);
-  if (at.phase === 'out') return sampleVolumeKeys29(volume.exit, at.p);
-  if (at.phase === 'takeover') return sampleVolumeKeys29(volume.takeover.keyframes, at.p);
+/**
+ * The key list one volume seeks at this moment and where (null: gone, a Reduced out). Reduced is the landed assembly;
+ * in hold only an active part loops, and every other volume holds its loop's first (resting) key.
+ */
+export function volumeKeysAt29(
+  volume: TemplateVolume29,
+  at: MaxVolumeAt29,
+): { readonly keys: readonly VolumeKeyframe29[]; readonly p: number } | null {
+  if (at.reduced) return at.phase === 'out' ? null : { keys: volume.assembly, p: 1 };
+  if (at.phase === 'in') return { keys: volume.assembly, p: at.p };
+  if (at.phase === 'out') return { keys: volume.exit, p: at.p };
+  if (at.phase === 'takeover') return { keys: volume.takeover.keyframes, p: at.p };
   const loop = volume.liveLoop;
-  // Only an active part loops; every other volume holds its loop's first (resting) key.
-  if (!loop.activePartOnly) return sampleVolumeKeys29(loop.keyframes, 0);
-  return sampleVolumeKeys29(
-    loop.keyframes,
-    at.loopMs === undefined ? at.p : volumeLoopProgress29(volume, at.loopMs),
-  );
+  if (!loop.activePartOnly) return { keys: loop.keyframes, p: 0 };
+  return {
+    keys: loop.keyframes,
+    p: at.loopMs === undefined ? at.p : volumeLoopProgress29(volume, at.loopMs),
+  };
+}
+
+/**
+ * The authored keyframe pose of one volume at this moment (before the kernel's unit conversion). Each channel is read
+ * on its own keys (the GPU contract's reading: ltGpuChannel29), at rest where no key gives it; on the templates, whose
+ * key lists never mix channel sets, this is sampleVolumeKeys29 exactly.
+ */
+export function volumePose29(volume: TemplateVolume29, at: MaxVolumeAt29): VolumePose29 {
+  const seek = volumeKeysAt29(volume, at);
+  if (!seek || seek.keys.length === 0 || !Number.isFinite(seek.p)) return { ...REST, opacity: 0 };
+  return Object.fromEntries(
+    CHANNELS.map(
+      (channel) => [channel, ltGpuChannel29(seek.keys, channel, seek.p) ?? REST[channel]] as const,
+    ),
+  ) as VolumePose29;
 }
 
 /**
@@ -278,6 +332,8 @@ export function maxVolumeFrame29(
   at: MaxVolumeAt29,
 ): OrnamentFrame {
   const unit = ornamentUnit(spec.bounds) * MAX_VOLUME_PX_PER_UNIT_29;
+  // The contract's depth bound in world units (never under the kernel's old 2), all of which the camera draws.
+  const deepest = Math.max(2, LT_GPU_DEPTH_MAX_29 * unit);
   const alpha = clamp(at.alpha ?? 1, 0, 1);
   const turn = (degrees: number) => clamp((degrees * Math.PI) / 180, -Math.PI, Math.PI);
   const previous =
@@ -301,7 +357,10 @@ export function maxVolumeFrame29(
         ? {
             beads: volumeBeads29(volume, {
               phase: at.phase,
-              ms: at.phase === 'hold' ? (at.loopMs ?? 0) : (at.ms ?? p * (at.lengthMs ?? 0)),
+              ms:
+                at.phase === 'hold'
+                  ? (at.loopMs ?? p * volume.liveLoop.periodMs)
+                  : (at.ms ?? p * (at.lengthMs ?? 0)),
               lengthMs: at.lengthMs ?? 0,
               ...(at.reduced ? { reduced: true } : {}),
               ...(pair && morph !== undefined ? { previous: pair } : {}),
@@ -314,7 +373,7 @@ export function maxVolumeFrame29(
       id: volume.id,
       x: clamp(dx, -1, 1),
       y: clamp(dy, -1, 1),
-      z: clamp(pose.z * unit, -2, 2),
+      z: clamp(pose.z * unit, -deepest, deepest),
       rx: turn(pose.rotateX),
       ry: turn(pose.rotateY),
       rz: turn(pose.rotateZ),
@@ -324,9 +383,58 @@ export function maxVolumeFrame29(
       sz: clamp(pose.scaleZ, 0, 2),
       opacity: clamp(pose.opacity * alpha, 0, 1),
       ...beads,
+      ...(isLiveVolume29(volume) || volume.geometry === 'point-field'
+        ? liveChannels29(volume, at, unit, morph === undefined ? undefined : pair, morph)
+        : {}),
     };
   });
   return { nodes, camera: [0, 0, 4], light: [...MAX_VOLUME_LIGHT_29] };
+}
+
+/**
+ * A live volume's channels now, in the kernel's measures: each read on its own keys (at rest where none gives it),
+ * turns in radians, the fold's depth in world units; with a takeover's morph, its path blended from the paired
+ * previous volume's (when both have as many points), in world units about its anchor.
+ */
+function liveChannels29(
+  volume: TemplateVolume29,
+  at: MaxVolumeAt29,
+  unit: number,
+  pair: TemplateVolume29 | undefined,
+  morph: number | undefined,
+): Partial<OrnamentPose> {
+  const seek = volumeKeysAt29(volume, at);
+  if (!seek) return {};
+  const read = (name: (typeof LIVE_CHANNELS)[number]) =>
+    ltGpuChannel29(seek.keys, name, seek.p) ?? LT_GPU_REST_29[name];
+  const share = (name: (typeof LIVE_CHANNELS)[number]) => clamp(read(name), 0, 1);
+  const out: Partial<OrnamentPose> = { skewX: read('skewX'), skewY: read('skewY') };
+  if (volume.geometry !== 'swept-profile') return out;
+  Object.assign(out, {
+    sweep: share('sweep'),
+    twist: (read('twist') * Math.PI) / 180,
+    twistAt: read('twistAt'),
+    twistWidth: read('twistWidth'),
+    fold: read('fold') * unit,
+    foldPhase: read('foldPhase'),
+    foldFlatten: share('foldFlatten'),
+    foldStack: share('foldStack'),
+    gapAt: read('gapAt'),
+    gapLength: share('gapLength'),
+    lightOpacity: share('lightOpacity'),
+    lightAt: read('lightAt'),
+    lightWidth: read('lightWidth'),
+  });
+  if (pair && morph !== undefined && pair.path.length === volume.path.length) {
+    const u = clamp(morph, 0, 1);
+    out.path = volume.path.map((point, i) => {
+      const from = pair.path[i] ?? point;
+      return [0, 1, 2].map(
+        (axis) => ((from[axis] ?? 0) + ((point[axis] ?? 0) - (from[axis] ?? 0)) * u) * unit,
+      ) as [number, number, number];
+    });
+  }
+  return out;
 }
 
 export type MaxVolumeReason29 =

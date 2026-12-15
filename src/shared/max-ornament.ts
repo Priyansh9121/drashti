@@ -11,6 +11,26 @@ export type OrnamentBeadProfile = (typeof ORNAMENT_BEADS)[number];
 export const ORNAMENT_BEADS_MAX = 512;
 /** One bead now: [x, y, z] in world units about its node's anchor (y up), its diameter (world units), opacity. */
 export type OrnamentBead = readonly [x: number, y: number, z: number, diameter: number, opacity: number];
+/**
+ * How a live node's depth reaches the screen, in source px about the bounds (y down), after every other move: a
+ * one-point perspective, (x, y) at vanish + ((x, y) - vanish) x focal / (focal - z); or oblique, (x, y) + perZ x z.
+ */
+export type OrnamentView =
+  { kind: 'perspective'; focal: number; vanish: OrnamentPoint } | { kind: 'oblique'; perZ: OrnamentPoint };
+/** A swept volume's live parts (the Max GPU contract's, in the kernel's measures). */
+export interface OrnamentLiveParts {
+  /** A sheet's thickness toward the viewer (flat ribbon) or a channel's depth, source px. Default: a share of section. */
+  thickness?: number;
+  /** The contour stretch its path covers, [start, end], for gap and light places; closed: places wrap. */
+  contour?: { span: readonly [number, number]; closed: boolean };
+  /** Its lit slice's paint: a colour, a hard or soft edge, and the facing turn (radians, under pi / 2) it favours. */
+  light?: { colour: string; edge: 'hard' | 'soft'; facing?: number };
+  /** Its fold chain (VolumeFold29). */
+  fold?: { panels: number; panelsPerFold: number; sections: number };
+  view?: OrnamentView;
+  /** Rebuilt every frame from its pose (sweep, skew, twist, fold, gap, light, path). */
+  live?: boolean;
+}
 export interface OrnamentBounds {
   x: number;
   y: number;
@@ -32,7 +52,7 @@ export type OrnamentNode = OrnamentPaint &
     | { kind: 'polyline'; points: readonly OrnamentPoint[] }
     | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number }
     | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
-    | {
+    | ({
         /** An authored XYZ volume (the Max TemplateVolume contract), lit with its own finish. */
         kind: 'volume';
         geometry: 'swept-profile' | 'chamfered-solid';
@@ -47,7 +67,9 @@ export type OrnamentNode = OrnamentPaint &
         segments: number;
         roughness: number;
         metalness: number;
-      }
+        /** The anchor's own z in source px (toward the viewer): the volume rests there, plus its pose's z. Default 0. */
+        lift?: number;
+      } & OrnamentLiveParts)
     | {
         /**
          * A point field (the Max TemplateVolume contract's 'point-field'): up to `count` beads, each placed every frame
@@ -66,6 +88,9 @@ export type OrnamentNode = OrnamentPaint &
         count: number;
         roughness: number;
         metalness: number;
+        /** The anchor's own z in source px (toward the viewer), as a volume's. Default 0. */
+        lift?: number;
+        view?: OrnamentView;
       }
   );
 export const MAX_ORNAMENT_MOTIONS = [
@@ -88,6 +113,12 @@ export interface MaxOrnamentSpec {
   camera?: 'orbit' | 'fixed-orthographic';
   /** The most triangles the built scene may hold; a larger one is refused (the caller keeps its fallback). */
   triangleBudget?: number;
+  /**
+   * How far a pose may move a node toward or away from the viewer, in source px. The fixed orthographic camera stands
+   * back and draws at least this deep, plus each node's own depth (its lift, path or box z and half its section), so
+   * nothing within reach is clipped. Default 0.
+   */
+  zReach?: number;
 }
 export interface OrnamentClock {
   phase: 'in' | 'hold' | 'out' | 'takeover';
@@ -112,7 +143,47 @@ export interface OrnamentPose {
   sz?: number;
   /** A point field's beads now (at most its count). Absent: none drawn. */
   beads?: readonly OrnamentBead[];
+  /** A live node's shear about its anchor before its turns: x += skewX y, y += skewY x. */
+  skewX?: number;
+  skewY?: number;
+  /**
+   * A live swept volume's channels (the Max GPU contract's): the drawn part, the twist (radians), the fold (depth in
+   * world units), the gap and the lit slice. Absent: at rest.
+   */
+  sweep?: number;
+  twist?: number;
+  twistAt?: number;
+  twistWidth?: number;
+  fold?: number;
+  foldPhase?: number;
+  foldFlatten?: number;
+  foldStack?: number;
+  gapAt?: number;
+  gapLength?: number;
+  lightOpacity?: number;
+  lightAt?: number;
+  lightWidth?: number;
+  /** A live swept volume's path now (a takeover's morph): world units about its anchor, y up, as many points. */
+  path?: readonly OrnamentPoint3[];
 }
+/** The pose's numeric live channels (each finite when present). */
+export const ORNAMENT_LIVE_CHANNELS = [
+  'skewX',
+  'skewY',
+  'sweep',
+  'twist',
+  'twistAt',
+  'twistWidth',
+  'fold',
+  'foldPhase',
+  'foldFlatten',
+  'foldStack',
+  'gapAt',
+  'gapLength',
+  'lightOpacity',
+  'lightAt',
+  'lightWidth',
+] as const;
 export interface OrnamentFrame {
   nodes: readonly OrnamentPose[];
   camera: readonly [number, number, number];
@@ -131,6 +202,92 @@ const unitRange = (value: unknown): value is number => finite(value) && value >=
 /** Kernel world units per source px: the bounds' longer side spans 1.6 units. */
 export function ornamentUnit(bounds: OrnamentBounds): number {
   return 1.6 / Math.max(bounds.width, bounds.height);
+}
+
+/** A node's view, read (undefined: none; null: unsound). */
+function readView(raw: unknown): OrnamentView | undefined | null {
+  if (raw === undefined) return undefined;
+  if (!record(raw)) return null;
+  const pair = (value: unknown): OrnamentPoint | null =>
+    Array.isArray(value) && value.length === 2 && finite(value[0]) && finite(value[1])
+      ? [value[0], value[1]]
+      : null;
+  if (raw['kind'] === 'perspective') {
+    const vanish = pair(raw['vanish']);
+    const focal = raw['focal'];
+    return vanish && finite(focal) && focal > 0 && focal <= 1e6
+      ? { kind: 'perspective', focal, vanish }
+      : null;
+  }
+  if (raw['kind'] === 'oblique') {
+    const perZ = pair(raw['perZ']);
+    return perZ && Math.abs(perZ[0]) <= 64 && Math.abs(perZ[1]) <= 64 ? { kind: 'oblique', perZ } : null;
+  }
+  return null;
+}
+
+/** A volume node's live parts, read (null: unsound). Contour, light and fold need a swept profile. */
+function readLiveParts(node: Record<string, unknown>, swept: boolean): OrnamentLiveParts | null {
+  const out: OrnamentLiveParts = {};
+  const { thickness, contour, light, fold, live } = node;
+  if (thickness !== undefined) {
+    if (!swept || !finite(thickness) || thickness < 0.5 || thickness > 512) return null;
+    out.thickness = thickness;
+  }
+  if (contour !== undefined) {
+    if (
+      !swept ||
+      !record(contour) ||
+      !Array.isArray(contour['span']) ||
+      typeof contour['closed'] !== 'boolean'
+    )
+      return null;
+    const [a, b] = contour['span'] as unknown[];
+    if (
+      contour['span'].length !== 2 ||
+      !finite(a) ||
+      !finite(b) ||
+      a === b ||
+      Math.abs(a) > 64 ||
+      Math.abs(b) > 64
+    )
+      return null;
+    out.contour = { span: [a, b], closed: contour['closed'] };
+  }
+  if (light !== undefined) {
+    if (!swept || !record(light) || !colour(light['colour']) || light['colour'] === 'none') return null;
+    const edge = light['edge'];
+    const facing = light['facing'];
+    if (
+      (edge !== 'hard' && edge !== 'soft') ||
+      (facing !== undefined && (!finite(facing) || Math.abs(facing) >= Math.PI / 2))
+    )
+      return null;
+    out.light = { colour: light['colour'], edge, ...(facing === undefined ? {} : { facing }) };
+  }
+  if (fold !== undefined) {
+    if (!swept || !record(fold)) return null;
+    const [panels, panelsPerFold, sections] = [fold['panels'], fold['panelsPerFold'], fold['sections']];
+    if (
+      ![panels, panelsPerFold, sections].every((n) => Number.isInteger(n) && (n as number) >= 1) ||
+      (panels as number) > 64 ||
+      (panels as number) % (sections as number) !== 0
+    )
+      return null;
+    out.fold = {
+      panels: panels as number,
+      panelsPerFold: panelsPerFold as number,
+      sections: sections as number,
+    };
+  }
+  const view = readView(node['view']);
+  if (view === null) return null;
+  if (view) out.view = view;
+  if (live !== undefined) {
+    if (typeof live !== 'boolean') return null;
+    if (live) out.live = true;
+  }
+  return out;
 }
 
 /** An internal DTO, never a saved-template migration or an IPC schema. No strings become markup/assets. */
@@ -166,6 +323,8 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
     return null;
   const camera = raw['camera'];
   const triangleBudget = raw['triangleBudget'];
+  const zReach = raw['zReach'];
+  if (zReach !== undefined && (!finite(zReach) || zReach < 0 || zReach > 8192)) return null;
   if (
     (camera !== undefined && camera !== 'orbit' && camera !== 'fixed-orthographic') ||
     (triangleBudget !== undefined &&
@@ -206,6 +365,13 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
       paint.depth = node['depth'];
     }
     if (paint.fill === 'none' && (paint.stroke === 'none' || paint.strokeWidth === 0)) return null;
+    const lift = node['lift'];
+    if (
+      lift !== undefined &&
+      ((node['kind'] !== 'volume' && node['kind'] !== 'points') || !finite(lift) || Math.abs(lift) > 8192)
+    )
+      return null;
+    const lifted = lift === undefined ? {} : { lift };
     const margin = paint.stroke === 'none' ? 0 : paint.strokeWidth / 2;
     const inside = (px: number, py: number) =>
       px - margin >= x && py - margin >= y && px + margin <= x + width && py + margin <= y + height;
@@ -323,7 +489,10 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
         path.push([point[0], point[1], point[2]]);
       }
       if (new Set(path.map((point) => point.join(','))).size < 2) return null;
+      const parts = readLiveParts(node, geometry === 'swept-profile');
+      if (!parts) return null;
       nodes.push({
+        ...parts,
         ...paint,
         kind: 'volume',
         geometry,
@@ -334,6 +503,7 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
         segments,
         roughness,
         metalness,
+        ...lifted,
       });
       vertices += path.length;
     } else if (node['kind'] === 'points') {
@@ -377,8 +547,10 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
         corners.push([corner[0], corner[1], corner[2]]);
       }
       const [low, high] = corners;
-      if (!low || !high) return null;
+      const view = readView(node['view']);
+      if (!low || !high || view === null) return null;
       nodes.push({
+        ...(view ? { view } : {}),
         ...paint,
         kind: 'points',
         bead,
@@ -388,6 +560,7 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
         count,
         roughness,
         metalness,
+        ...lifted,
       });
       vertices += count;
     } else return null;
@@ -402,6 +575,7 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
     nodes,
     ...(camera === undefined ? {} : { camera }),
     ...(triangleBudget === undefined ? {} : { triangleBudget }),
+    ...(zReach === undefined ? {} : { zReach }),
   };
 }
 
@@ -446,6 +620,20 @@ export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is Orn
       if (!finite(pose[key])) return false;
     for (const key of ['sx', 'sy', 'sz'] as const)
       if (pose[key] !== undefined && (!finite(pose[key]) || pose[key] < 0 || pose[key] > 2)) return false;
+    for (const key of ORNAMENT_LIVE_CHANNELS) if (pose[key] !== undefined && !finite(pose[key])) return false;
+    for (const key of ['sweep', 'foldFlatten', 'foldStack', 'gapLength', 'lightOpacity'] as const)
+      if (pose[key] !== undefined && ((pose[key] as number) < 0 || (pose[key] as number) > 1)) return false;
+    const path = pose['path'];
+    if (path !== undefined) {
+      const node = spec.nodes.find((each) => each.id === pose['id']);
+      if (
+        node?.kind !== 'volume' ||
+        !Array.isArray(path) ||
+        path.length !== node.path.length ||
+        !path.every((point) => Array.isArray(point) && point.length === 3 && point.every(finite))
+      )
+        return false;
+    }
     const beads = pose['beads'];
     if (beads !== undefined) {
       const node = spec.nodes.find((each) => each.id === pose['id']);

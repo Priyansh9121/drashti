@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TemplateVolume29, VolumeKeyframe29, VolumePoints29 } from './lower-third-template-types-29';
+import { ltEase29 } from './lt-motion-29/contract';
 import { ltGpuProblems29 } from './lt-motion-29/gpu';
 import { isOrnamentFrame, ornamentUnit } from './max-ornament';
 import { maxVolumeFrame29, maxVolumeSpec29 } from './max-template-volume-29';
@@ -218,7 +219,7 @@ describe('point field on the kernel: spec, frame and roles', () => {
     expect(maxVolumeSpec29('outside', [outside], options)).toBeNull();
   });
 
-  it('keeps a mesh volume that uses a channel the kernel does not draw yet on the Pro twin', () => {
+  it('makes a mesh volume that keys a live channel one of the kernel’s live nodes', () => {
     const rail: TemplateVolume29 = {
       ...field(),
       id: 'rail',
@@ -232,8 +233,18 @@ describe('point field on the kernel: spec, frame and roles', () => {
       assembly: keys({ p: 0 }, { p: 1 }),
       takeover: { ...field().takeover, keyframes: keys({ p: 0 }) },
     };
-    expect(maxVolumeSpec29('rail', [rail], options)).not.toBeNull();
+    const still = maxVolumeSpec29('rail', [rail], options)?.nodes[0];
+    expect(still?.kind === 'volume' && still.live).toBeFalsy();
     const swept = { ...rail, assembly: keys({ p: 0, sweep: 0 }, { p: 1, sweep: 1 }) };
-    expect(maxVolumeSpec29('rail', [swept], options)).toBeNull();
+    const live = maxVolumeSpec29('rail', [swept], options)?.nodes[0];
+    expect(live?.kind === 'volume' && live.live).toBe(true);
+    // Its frames carry the channel, read on its own keys (eased between them).
+    const spec = maxVolumeSpec29('rail', [swept], options);
+    if (!spec) throw new Error('Expected a spec');
+    expect(maxVolumeFrame29(spec, [swept], { phase: 'in', p: 0.5 }).nodes[0]?.sweep).toBeCloseTo(
+      ltEase29(0.5),
+      12,
+    );
+    expect(maxVolumeFrame29(spec, [swept], { phase: 'out', p: 0.5 }).nodes[0]?.sweep).toBe(1);
   });
 });
