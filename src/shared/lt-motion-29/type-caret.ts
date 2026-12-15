@@ -223,7 +223,13 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const seam = typeCaretSeam(ctx.box, ctx.from, ltSample29(TYPE_CARET_TAKEOVER_KEYS, ms));
   return {
     native,
-    nodes: [HIDE_EDGE, { id: 'p1', ...seam.rect, opacity: seam.opacity }, HIDE_HIGHLIGHT],
+    nodes: [
+      HIDE_EDGE,
+      // The seam starts as the outgoing caret: its colour goes from the outgoing look's accent as it moves to this
+      // line's start (said while it is on screen).
+      { id: 'p1', ...seam.rect, opacity: seam.opacity, ...(seam.opacity > 0 && { fromInk: 1 - seam.move }) },
+      HIDE_HIGHLIGHT,
+    ],
     fromWords: words.from,
   };
 }
