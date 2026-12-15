@@ -1,8 +1,9 @@
 import { expect, test, type CDPSession, type ElectronApplication, type Page } from '@playwright/test';
-import { createWriteStream, mkdirSync } from 'node:fs';
+import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals, slidesOf } from './helpers';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -29,6 +30,7 @@ const CATEGORIES = [
   'toplevel',
   'v8.execute',
   'disabled-by-default-v8.cpu_profiler',
+  'disabled-by-default-devtools.timeline.stack',
   'benchmark',
   'cc',
   'gpu',
@@ -275,6 +277,36 @@ else
           }
           await stopTrace(cdp, join(OUT, `${LABEL}--${condition.name}--interactions--${String(rep)}.json`));
           await win.waitForTimeout(500);
+        }
+        if (process.env['PANIM_LIVE'] !== '0') {
+          // A show live, then nothing touched: in Lively the LIVE aura breathes (M1-11) for as long as it is lit.
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+          await setUpPlaceholderShow(win);
+          await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+          const slide = slidesOf(win, KIRTAN).nth(1);
+          const box = await slide.boundingBox();
+          if (!box) throw new Error('No slide to put up');
+          await press(win, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+          await expect(slide).toHaveAttribute('aria-current', 'true');
+          await win.waitForTimeout(1500);
+          const ambient = await win.evaluate(() => {
+            const read: unknown = Reflect.get(
+              document.documentElement,
+              Symbol.for('drashti.operator-motion.observation'),
+            );
+            return typeof read === 'function'
+              ? (read as () => { activeAmbient: number })().activeAmbient
+              : -1;
+          });
+          writeFileSync(join(OUT, `${LABEL}--${condition.name}--live-aura.txt`), `${String(ambient)}\n`);
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+          for (let rep = 0; rep < REPS; rep++) {
+            await startTrace(cdp);
+            await mark(win, `panim:live-idle:${String(rep)}:start`);
+            await win.waitForTimeout(3000);
+            await mark(win, `panim:live-idle:${String(rep)}:end`);
+            await stopTrace(cdp, join(OUT, `${LABEL}--${condition.name}--live--${String(rep)}.json`));
+          }
         }
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       } finally {
