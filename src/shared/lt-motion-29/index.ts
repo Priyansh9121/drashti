@@ -4,3 +4,4 @@
  */
 export { ltMotion29, ltMotionIds29 } from './contract';
 import './glint-twice';
+import './word-cascade-fade';
