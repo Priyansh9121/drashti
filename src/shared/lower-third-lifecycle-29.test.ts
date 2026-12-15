@@ -1,3 +1,4 @@
+import { ribbonLeftSnapshot } from './lower-third-lifecycle-ribbon-left-29';
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
 import { hairlineCentreSnapshot } from './lower-third-lifecycle-hairline-centre-29';
@@ -251,5 +252,37 @@ describe('corner-brackets', () => {
     expect(at(6000).metrics['at']).toBeCloseTo(0.93, 10);
     expect(at(12000).metrics['at']).toBeCloseTo(0.07, 10);
     expect(at(3000).dashes.map((d) => d.part)).toEqual(['accent.contour', 'flare.contour']);
+  });
+});
+
+describe('ribbon-left', () => {
+  const g = { panelWidth: 600 };
+  it('out tailCurlToStrip curls the tail into a short strip that disappears last', () => {
+    const at = (t: number) => ribbonLeftSnapshot('out', t, g);
+    expect(at(0).op).toBe('tailCurlToStrip');
+    expect(at(0).parts.panel?.sx).toBe(1);
+    expect(at(189).value).toBeCloseTo(0.65, 10);
+    expect(at(189).parts.panel?.sx).toBeCloseTo(12 / 600, 10);
+    expect(at(189).parts.panel?.org).toBe('0% 50%');
+    expect(at(189).metrics['stripOpacity']).toBeCloseTo(1, 10);
+    expect(at(304.5).metrics['stripOpacity']).toBeCloseTo(0.5, 10);
+    expect(at(420).parts.panel?.op).toBe(0);
+  });
+  it('takeover surfaceExchange travels one seam across the plate', () => {
+    const at = (t: number) => ribbonLeftSnapshot('takeover', t, g);
+    expect(at(0).metrics['seam']).toBe(0);
+    expect(at(270).metrics['seam']).toBeCloseTo(0.7, 10);
+    expect(at(270).parts.toPanel?.cl).toBe('inset(0 30.000% 0 0)');
+    expect(at(270).parts.panel?.cl).toBe('inset(0 0 0 70.000%)');
+    expect(at(600).parts.toPanel?.cl).toBe('inset(0 0.000% 0 0)');
+    expect(at(600).parts.panel?.cl).toBe('inset(0 0 0 100.000%)');
+  });
+  it('loop ribbonEdgeHighlight advances along the edge and returns', () => {
+    const at = (t: number) => ribbonLeftSnapshot('loop', t, g);
+    expect(at(0).metrics['at']).toBeCloseTo(0.05, 10);
+    expect(at(3000).metrics['at']).toBeCloseTo(0.5, 10);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.95, 10);
+    expect(at(12000).metrics['at']).toBeCloseTo(0.05, 10);
+    expect(at(3000).dashes[0]?.opacity).toBeLessThanOrEqual(0.1);
   });
 });

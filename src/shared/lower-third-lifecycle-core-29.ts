@@ -59,6 +59,10 @@ export interface LifecycleSnapshot {
     toPanel?: ReviewedPose;
     nameGround?: ReviewedPose;
     roleGround?: ReviewedPose;
+    joint?: ReviewedPose;
+    strip0?: ReviewedPose;
+    strip1?: ReviewedPose;
+    strip2?: ReviewedPose;
   };
   /** Word faces: opacity only. `from`/`to` are the outgoing and incoming runs. */
   words: { from: number; to: number };
