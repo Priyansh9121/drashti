@@ -1,3 +1,4 @@
+import { cornerFillSnapshot } from './lower-third-lifecycle-corner-fill-29';
 import { splitCrossSnapshot } from './lower-third-lifecycle-split-cross-29';
 import { tabFlipSnapshot } from './lower-third-lifecycle-tab-flip-29';
 import { ribbonUnfoldSnapshot } from './lower-third-lifecycle-ribbon-unfold-29';
@@ -389,5 +390,39 @@ describe('split-cross', () => {
     expect(at(3000).metrics['corner']).toBe(2);
     expect(at(6000).metrics['at']).toBeCloseTo(0.94, 10);
     expect(at(3000).dashes[0]?.part).toBe('joint.contour');
+  });
+});
+
+describe('corner-fill', () => {
+  it('out triangularStripRelease cuts three diagonal strips that flatten, then fade', () => {
+    const at = (t: number) => cornerFillSnapshot('out', t);
+    expect(at(0).op).toBe('triangularStripRelease');
+    expect(at(0).parts.strip0?.cl).toBe('polygon(0.000% 0%, 66.667% 0%, -33.333% 100%, -100.000% 100%)');
+    expect(at(0).parts.strip2?.cl).toBe('polygon(133.333% 0%, 200.000% 0%, 100.000% 100%, 33.333% 100%)');
+    expect(at(189).value).toBeCloseTo(0.7, 10);
+    expect(at(189).metrics['stripWidth']).toBeCloseTo(0, 10);
+    expect(at(189).parts.strip1?.op).toBeCloseTo(1, 10);
+    expect(at(94.5).metrics['stripWidth']).toBeCloseTo((200 / 3) * 0.5, 10);
+    expect(at(304.5).parts.strip1?.op).toBeCloseTo(0.5, 10);
+    expect(at(420).parts.strip0?.op).toBe(0);
+    // strips never translate
+    expect(at(94.5).parts.strip1?.x).toBeUndefined();
+  });
+  it('takeover polygonUnionMorph expands one union between the corners; ground opaque by 270 ms', () => {
+    const c = { from: { x: 100, y: 0 }, to: { x: 100, y: 100 } };
+    const at = (t: number) => cornerFillSnapshot('takeover', t, c);
+    expect(at(0).metrics).toMatchObject({ cornerX: 100, cornerY: 0, groundOpacity: 0 });
+    expect(at(270).metrics['cornerY']).toBeCloseTo(80, 10);
+    expect(at(270).metrics['groundOpacity']).toBeCloseTo(1, 10);
+    expect(at(600).metrics['cornerY']).toBeCloseTo(100, 10);
+    expect(at(270).parts.joint?.cl).toBe('polygon(0% 0%, 100.000% 0.000%, 100.000% 80.000%)');
+    expect(at(600).parts.toPanel?.cl).toBe('polygon(0% 0%, 200.000% 0%, 100.000% 100%, 0% 100%)');
+  });
+  it('loop diagonalJoinTrace follows the diagonal edge', () => {
+    const at = (t: number) => cornerFillSnapshot('loop', t);
+    expect(at(0).metrics['at']).toBeCloseTo(0.05, 10);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.95, 10);
+    expect(at(12000).metrics['at']).toBeCloseTo(0.05, 10);
+    expect(at(3000).dashes[0]?.part).toBe('panel.edge');
   });
 });
