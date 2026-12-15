@@ -36,8 +36,10 @@
 .arrangement-live [data-testid='live-preview'] {
   container-type: inline-size;
 }
+/* The picture box is the frame's child in practice, and its grandchild in the show: under the zoom's own box
+   (live-zoomable while a zoomable picture is up, a plain box at rest, operator/LiveZoom.tsx). */
 .arrangement-live [data-testid='live-preview'] > .aspect-video,
-.arrangement-live [data-testid='live-zoomable'] > .aspect-video {
+.arrangement-live [data-testid='live-preview'] > * > .aspect-video {
   aspect-ratio: auto;
   height: round(down, calc(100cqw * 9 / 16), 1px);
 }
