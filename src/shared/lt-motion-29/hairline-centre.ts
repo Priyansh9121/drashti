@@ -1,0 +1,123 @@
+/**
+ * hairline-centre (LT-ANIMATION-LIFECYCLES-29.json, item sha256 cace46a1…). Owns out / still / takeover.
+ * out: scaleY (two colour halves close into the retained hairline); takeover: splitHeightMorph (the hairline
+ * persists, the incoming plate halves grow above and below it); loop: bilateralDash (a tiny reflected dash).
+ */
+import { HAIRLINE_DASH_LENGTH } from '../lower-third-lifecycle-hairline-centre-29';
+import { ltSample29, type LtNode29, type LtNodePaint29 } from './contract';
+import {
+  keys,
+  lcaDash,
+  lcaDashFade,
+  lcaLineMorph,
+  lerp,
+  registerLca,
+  LCA_GROUND_IN_KEYS,
+  type LcaGeo,
+  type LcaItem,
+} from './lca-common';
+
+export const HAIRLINE_CENTRE_SHA256 = 'cace46a15acdf9c906472f7db9412164fce386619dc4c770487c0898793c7d4e';
+export const HAIRLINE_CENTRE_OUT = keys([
+  [0, 1],
+  [189, 0.28],
+  [420, 0],
+]);
+export const HAIRLINE_CENTRE_TAKEOVER = keys([
+  [0, 0],
+  [270, 0.8],
+  [600, 1],
+]);
+export const HAIRLINE_CENTRE_LOOP = keys([
+  [0, 0],
+  [6000, 1],
+  [12000, 0],
+]);
+
+const upper = (g: LcaGeo, top: number, bottom: number): LtNodePaint29 => ({
+  x: 0,
+  y: top,
+  width: g.W,
+  height: Math.max(0, bottom - top),
+});
+
+const item: LcaItem = {
+  id: 'hairline-centre',
+  outKeys: HAIRLINE_CENTRE_OUT,
+  takeoverKeys: HAIRLINE_CENTRE_TAKEOVER,
+  loopKeys: HAIRLINE_CENTRE_LOOP,
+  scene: (g) => {
+    const line = (id: string): LtNode29 => ({
+      id,
+      part: 'accent',
+      kind: 'line',
+      stroke: 'text',
+      strokeWidth: g.t,
+      rest: { x1: g.lineX0, y1: g.lineYc, x2: g.lineX1, y2: g.lineYc, opacity: 0 },
+    });
+    return [
+      {
+        id: 'upper',
+        part: 'panel',
+        kind: 'rect',
+        fill: 'ground',
+        rest: { ...upper(g, 0, g.lineY), opacity: 0 },
+      },
+      {
+        id: 'lower',
+        part: 'panel',
+        kind: 'rect',
+        fill: 'ground',
+        rest: { ...upper(g, g.lineY + g.t, g.H), opacity: 0 },
+      },
+      line('dashA'),
+      line('dashB'),
+    ];
+  },
+  out: (v, t, _wo, g, landed) => {
+    const org = `50% ${(100 * g.lineYc) / g.H}%`;
+    const a = ltSample29(LCA_GROUND_IN_KEYS, t);
+    // Two colour halves, each closing (scaleY) about the retained hairline.
+    const up = g.lineY * v;
+    const low = (g.H - g.lineY - g.t) * v;
+    return {
+      native: {
+        panel: { sy: v, org, op: landed.panel },
+        accent: { sx: 1, op: 1, kind: 'line' },
+      },
+      nodes: [
+        { id: 'upper', ...upper(g, g.lineY - up, g.lineY), opacity: a },
+        { id: 'lower', ...upper(g, g.lineY + g.t, g.lineY + g.t + low), opacity: a },
+      ],
+    };
+  },
+  takeover: ({ v, fade, cut }, g, from) => {
+    const m = lcaLineMorph(g, from, v);
+    const ly = lerp(from ? from.lineY : g.lineY, g.lineY, v);
+    const topEdge = Math.max(0, ly - g.lineY * v);
+    const bottomEdge = Math.min(g.H, ly + g.t + (g.H - g.lineY - g.t) * v);
+    return {
+      native: { accent: { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } },
+      nodes: cut
+        ? []
+        : [
+            { id: 'upper', ...upper(g, topEdge, ly), opacity: fade },
+            { id: 'lower', ...upper(g, ly + g.t, bottomEdge), opacity: fade },
+          ],
+    };
+  },
+  loop: (v, dim) => {
+    // bilateralDash: the dash leaves the centre (0.5) towards both ends and returns.
+    const half = 0.5 * v;
+    const o = lcaDashFade(v, dim);
+    const len = HAIRLINE_DASH_LENGTH;
+    return {
+      nodes: [
+        { id: 'dashA', ...lcaDash(0.5 - half - len / 2, 0.5 - half + len / 2, o) },
+        { id: 'dashB', ...lcaDash(0.5 + half - len / 2, 0.5 + half + len / 2, o) },
+      ],
+    };
+  },
+};
+
+export const hairlineCentreMotion = registerLca(item, HAIRLINE_CENTRE_SHA256);
