@@ -153,6 +153,45 @@ describe('point field beads: a pure seek of time (points, trail, emitter)', () =
     expect(at(500)[0]).toBeLessThan(4);
   });
 
+  it('blends from the previous point on its own takeover track at the same points progress', () => {
+    const track = [
+      [0, 0, 0, 1, 1],
+      [10, 0, 0, 1, 1],
+    ] as const;
+    const travelling = {
+      takeover: {
+        kind: 'continuous-volume-anchor-remap' as const,
+        mechanism: 'pathBoundsMorph',
+        from: 'previous-volume-anchors' as const,
+        keyframes: keys({ p: 0, morph: 0, points: 0 }, { p: 1, morph: 1, points: 1 }),
+      },
+    };
+    const v = field({ points: [{ rest: [10, 0, 0, 1, 1], takeover: [...track] }] }, travelling);
+    const previous = field({
+      points: [
+        {
+          rest: [-0.5, 1, 0, 2, 0.5],
+          takeover: [
+            [2, 0, 0, 1, 1],
+            [6, 0, 0, 1, 1],
+          ],
+        },
+      ],
+    });
+    const at = (ms: number) =>
+      volumePointAt29(v, 0, 'takeover', ms, 1000, previous) ?? [Number.NaN, 0, 0, 0, 0];
+    // At progress e both points are e along their own tracks; the morph blends the two places.
+    const e = ltEase29(0.5);
+    const theirs = 2 + 4 * e,
+      own = 10 * e;
+    expect(at(500)[0]).toBeCloseTo(theirs + (own - theirs) * e, 12);
+    expect(at(0)[0]).toBe(2);
+    expect(at(1000)[0]).toBe(10);
+    // Without a takeover track of its own, the previous point is read at rest.
+    const resting = field({ points: [{ rest: [-0.5, 1, 0, 2, 0.5] }] });
+    expect((volumePointAt29(v, 0, 'takeover', 0, 1000, resting) ?? [Number.NaN])[0]).toBe(-0.5);
+  });
+
   it('keeps beads in the box and to segmentsMax; reduced is the landed field (none for out)', () => {
     const wide = field(
       {},

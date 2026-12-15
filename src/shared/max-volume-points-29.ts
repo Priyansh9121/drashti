@@ -57,7 +57,9 @@ const mix = (a: VolumePointState29, b: VolumePointState29, u: number): VolumePoi
 
 /**
  * Point i's state at time t of the phase: its track sought at the phase's `points` channel, else its rest. In a
- * takeover with `morph` keys it blends from the paired previous volume's point (i mod n) at rest.
+ * takeover with `morph` keys it blends from the paired previous volume's point (i mod n) where that point is now: on
+ * its own takeover track at the same `points` progress, or at rest without one (gold-sparks' emitter rides the old
+ * underline at the same progress while the bounds morph).
  */
 export function volumePointAt29(
   volume: TemplateVolume29,
@@ -77,7 +79,11 @@ export function volumePointAt29(
   const others = previous?.points?.points;
   if (morph !== undefined && others && others.length > 0) {
     const from = others[index % others.length];
-    if (from) state = mix(from.rest, state, clamp(morph, 0, 1));
+    if (from) {
+      const theirs = from.takeover;
+      const now = u !== undefined && theirs && theirs.length > 0 ? ltGpuPointAt29(theirs, u) : undefined;
+      state = mix(now ?? from.rest, state, clamp(morph, 0, 1));
+    }
   }
   return state;
 }
