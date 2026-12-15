@@ -46,7 +46,7 @@ export function SaveTemplateDialog() {
   return playlistId ? <SaveTemplate key={playlistId} playlistId={playlistId} /> : null;
 }
 
-function SaveTemplate({ playlistId }: { playlistId: string }) {
+export function SaveTemplate({ playlistId }: { playlistId: string }) {
   const items = usePlaylists((s) => s.items);
   const presentations = useLibrary((s) => s.presentations);
   const node = nodeOf(playlistId);
@@ -144,7 +144,7 @@ export function AddSlotDialog() {
   return open ? <AddSlot /> : null;
 }
 
-function AddSlot() {
+export function AddSlot() {
   const categories = useCategories();
   const [label, setLabel] = useState('Kirtan');
   const [category, setCategory] = useState<string>('Kirtan');
@@ -245,7 +245,11 @@ export function FillSlotDialog() {
   return slot ? <FillSlot key={slot.id} slot={slot} /> : null;
 }
 
-function FillSlot({ slot }: { slot: NonNullable<ReturnType<typeof usePlaylists.getState>['filling']> }) {
+export function FillSlot({
+  slot,
+}: {
+  slot: NonNullable<ReturnType<typeof usePlaylists.getState>['filling']>;
+}) {
   if (slot.category === SHASTRA_SLOT) return <FillWithPassage slot={slot} />;
   return <FillWithPresentation slot={slot} />;
 }
@@ -390,7 +394,11 @@ export function EditSlotDialog() {
   return slot ? <EditSlot key={slot.id} slot={slot} /> : null;
 }
 
-function EditSlot({ slot }: { slot: NonNullable<ReturnType<typeof usePlaylists.getState>['editingSlot']> }) {
+export function EditSlot({
+  slot,
+}: {
+  slot: NonNullable<ReturnType<typeof usePlaylists.getState>['editingSlot']>;
+}) {
   const categories = useCategories();
   const [label, setLabel] = useState(slot.label);
   const [category, setCategory] = useState<string>(slot.category ?? '');
@@ -466,7 +474,11 @@ export function TimerCuesDialog() {
   return item ? <TimerCues key={item.id} item={item} /> : null;
 }
 
-function TimerCues({ item }: { item: NonNullable<ReturnType<typeof usePlaylists.getState>['cuesFor']> }) {
+export function TimerCues({
+  item,
+}: {
+  item: NonNullable<ReturnType<typeof usePlaylists.getState>['cuesFor']>;
+}) {
   const timers = useEngine((s) => s.state?.timers) ?? NO_TIMERS;
   const [cues, setCues] = useState<TimerCue[]>(item.timers);
   const close = () => {

@@ -184,7 +184,7 @@ export function AppearanceDialog() {
   return <AppearanceSheet view={view} />;
 }
 
-function AppearanceSheet({ view }: { view: AppearanceView | null }) {
+export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const { arrangement, chooseArrangement } = useArrangementSelection();
   const problem = useAppearance((s) => s.problem);
   const [making, setMaking] = useState<OwnStart | null>(null);

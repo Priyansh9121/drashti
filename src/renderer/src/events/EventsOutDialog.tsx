@@ -228,7 +228,7 @@ export function EventsOutDialog() {
   return <EventsOutForm view={view} />;
 }
 
-function EventsOutForm({ view }: { view: EventsOutView }) {
+export function EventsOutForm({ view }: { view: EventsOutView }) {
   const [url, setUrl] = useState('');
   const [sending, setSending] = useState(false);
   const [internet, setInternet] = useState(false);

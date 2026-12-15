@@ -41,7 +41,7 @@ function importPack(kind: 'folder' | 'zip') {
   });
 }
 
-function PacksForm({ status }: { status: ModelPacksStatus }) {
+export function PacksForm({ status }: { status: ModelPacksStatus }) {
   const notice = useModelPacks((s) => s.notice);
   const [removing, setRemoving] = useState<InstalledPackView | null>(null);
   const busy = status.importing.phase !== 'idle';
