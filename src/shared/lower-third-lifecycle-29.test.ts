@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
 import { hairlineCentreSnapshot } from './lower-third-lifecycle-hairline-centre-29';
+import { cornerBracketsSnapshot } from './lower-third-lifecycle-corner-brackets-29';
 import { sidebarRiseSnapshot } from './lower-third-lifecycle-sidebar-rise-29';
 import { splitMeetSnapshot } from './lower-third-lifecycle-split-meet-29';
 import { tabPopSlideSnapshot } from './lower-third-lifecycle-tab-pop-slide-29';
@@ -210,5 +211,44 @@ describe('sidebar-rise', () => {
     expect(at(6000).metrics['footStart']).toBeCloseTo(120 / 132, 10);
     expect(at(12000).metrics['at']).toBeCloseTo(0.06, 10);
     expect(at(3000).dashes[0]?.opacity).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe('corner-brackets', () => {
+  it('out bracketStrokeErase erases strokes in place; the end points go last', () => {
+    const at = (t: number) => cornerBracketsSnapshot('out', t);
+    expect(at(0).op).toBe('bracketStrokeErase');
+    expect(at(0).metrics['strokeRemaining']).toBe(1);
+    expect(at(189).value).toBeCloseTo(0.8, 10);
+    expect(at(189).metrics['strokeRemaining']).toBeCloseTo(0, 10);
+    expect(at(189).metrics['endPointOpacity']).toBeCloseTo(1, 10);
+    expect(at(94.5).metrics['strokeRemaining']).toBeCloseTo(0.5, 10);
+    expect(at(304.5).metrics['endPointOpacity']).toBeCloseTo(0.5, 10);
+    expect(at(420).metrics['endPointOpacity']).toBe(0);
+    // nothing slides: no translation on either bracket at any time
+    for (const t of [0, 189, 420]) {
+      expect(at(t).parts.accent?.x).toBeUndefined();
+      expect(at(t).parts.flare?.y).toBeUndefined();
+    }
+  });
+  it('takeover bracketContourMorph keeps the corners and interpolates the arm lengths', () => {
+    const arms = { from: { x: 58, y: 58 }, to: { x: 138, y: 98 } };
+    const at = (t: number) => cornerBracketsSnapshot('takeover', t, arms);
+    expect(at(0).metrics).toMatchObject({ armX: 58, armY: 58 });
+    expect(at(270).metrics['armX']).toBeCloseTo(58 + 80 * 0.76, 10);
+    expect(at(270).metrics['armY']).toBeCloseTo(58 + 40 * 0.76, 10);
+    expect(at(600).metrics).toMatchObject({ armX: 138, armY: 98 });
+    expect(at(270).parts.accent?.org).toBe('0% 0%');
+    expect(at(270).parts.flare?.org).toBe('100% 100%');
+    expect(at(270).parts.accent?.x).toBeUndefined();
+  });
+  it('loop openBracketTrace follows the open contour round the corner', () => {
+    const at = (t: number) => cornerBracketsSnapshot('loop', t);
+    expect(at(0).metrics['at']).toBeCloseTo(0.07, 10);
+    expect(at(3000).metrics['at']).toBeCloseTo(0.5, 10);
+    expect(at(3000).metrics['aroundCorner']).toBe(1);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.93, 10);
+    expect(at(12000).metrics['at']).toBeCloseTo(0.07, 10);
+    expect(at(3000).dashes.map((d) => d.part)).toEqual(['accent.contour', 'flare.contour']);
   });
 });
