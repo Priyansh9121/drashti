@@ -45,7 +45,7 @@ async function start() {
 }
 
 /** The lower third's box on the screen, as one picture's pixels (CSS pixels, decoded here). */
-async function picture(out: Page): Promise<{ width: number; height: number; rgba: Buffer }> {
+async function picture(out: Page): Promise<{ width: number; height: number; rgba: Uint8Array }> {
   const layer = out.getByTestId('lower-third-layer');
   await expect(layer).toHaveCount(1);
   const box = await layer.boundingBox();
@@ -60,7 +60,7 @@ async function picture(out: Page): Promise<{ width: number; height: number; rgba
 }
 
 /** How many pixels differ by more than `within` in any channel. */
-function differing(a: { rgba: Buffer }, b: { rgba: Buffer }, within = 6): number {
+function differing(a: { rgba: Uint8Array }, b: { rgba: Uint8Array }, within = 6): number {
   const n = Math.min(a.rgba.length, b.rgba.length);
   let off = 0;
   for (let i = 0; i < n; i += 4)

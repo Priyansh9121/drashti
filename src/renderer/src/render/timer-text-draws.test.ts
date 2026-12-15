@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TimerState } from '../../../shared/timers';
 
@@ -18,11 +19,11 @@ const h = vi.hoisted(() => ({
   effectIndex: 0,
   queued: [] as (() => void)[],
   draws: 0,
-  again: () => {},
+  again: (): void => undefined,
 }));
 
 vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>();
+  const actual = await importOriginal<typeof React>();
   const slot = <T>(make: () => T): { v: T } => {
     const k = h.index++;
     h.slots[k] ??= { v: make() };
