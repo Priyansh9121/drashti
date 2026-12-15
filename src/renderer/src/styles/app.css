@@ -527,13 +527,17 @@ body.web {
   }
 
   /* LIVE can have no room beyond its scroller's edge. Keep the whole ring inside the control there, even at the
-     end of the scroll, without moving its box or a show control. */
-  [data-testid='live-scroll'] :focus-visible {
+     end of the scroll, without moving its box or a show control. alpha.29's arranged tool slot the same
+     (.arrangement-tool-body, ToolDock.tsx's tool-drawer-scroll in Pro Mode): the open tool left LIVE's scroller for it,
+     and its first controls (Create playlist, New message, Calendar, New timer…) stand at its top edge, where a ring
+     drawn 2 px out was cut by 2 px (focus-keeper.spec.ts, SC-SPECS2 class (a)). */
+  :is([data-testid='live-scroll'], .arrangement-tool-body) :focus-visible {
     outline-offset: -2px;
   }
 
   /* Inside a primary/live fill, its word colour stays legible where the surface's accent ring may not. */
-  [data-testid='live-scroll'] :is([data-variant='primary'], [data-variant='live']):focus-visible {
+  :is([data-testid='live-scroll'], .arrangement-tool-body)
+    :is([data-variant='primary'], [data-variant='live']):focus-visible {
     outline-color: currentColor;
   }
 

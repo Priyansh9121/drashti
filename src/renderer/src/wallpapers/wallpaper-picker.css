@@ -168,9 +168,19 @@
   flex-shrink: 0;
 }
 
-.wallpaper-picker-hint > span {
+/* The line's room goes to its words alone. `> span` gave it to the ?'s room and to the Tooltip's span round the ? as
+   much as to the words, so they had half the line beside an empty box: three rows at 1024 × 645 and two at 1410 × 900
+   for one, which made the picker 31 and 15 px taller, its heading higher, as Help came on (middle-help.spec.ts:152). */
+.wallpaper-picker-hint-words {
   min-width: 0;
   flex: 1;
+}
+
+/* The ? at the hint line's end, and its room while Help is off (WallpapersPanel.tsx keepRoom), each 24 px wide: its
+   24 px target reaches 3 px into the line's 5 px padding above and below, so the line stays 28 px for one row of words,
+   and Help on or off makes it no taller. */
+.wallpaper-picker-hint :is([data-what-is-this], [data-what-is-this-room]) {
+  margin-block: -3px;
 }
 
 @media (forced-colors: none) {
