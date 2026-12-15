@@ -44,6 +44,7 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from '../ui/structure-warm-up';
+import { resolveTransitionDuration } from './catalogue-motion';
 import { engineNow, pauseClock } from './clock';
 import { deckTransitionFrame } from './transition-frame';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from './frames-on-time';
@@ -679,6 +680,10 @@ export function warmScenes(): WarmScene[] {
     // alpha.25).
     for (const kind of TRANSITION_KINDS.filter((k): k is Exclude<TransitionKind, 'cut'> => k !== 'cut')) {
       const all = kind === 'dissolve';
+      // PART through the length the slide layer draws this kind for when looked at, as a lower third's own length is
+      // (catalogue-motion.ts: a Phase 2 kind at most 1.5 s, the rest as asked). One that falls back to the 500 ms
+      // Fade has ended by then: the Fade itself is warmed part-way as `dissolve/<movement>`.
+      const length = resolveTransitionDuration(kind, kind, MAX_TRANSITION_MS);
       transitions.push({
         key: `${kind}/${movement}`,
         look: look(movement),
@@ -701,10 +706,10 @@ export function warmScenes(): WarmScene[] {
                         ? { kind: 'band', strength: 0.6 }
                         : undefined,
                   ),
-                  at - PART * MAX_TRANSITION_MS,
+                  at - PART * length,
                   {
                     kind,
-                    durationMs: MAX_TRANSITION_MS,
+                    durationMs: length,
                   },
                 )
               : layerOf(slide(`${kind}-${movement}-a`, false), at - LONG_AGO),
