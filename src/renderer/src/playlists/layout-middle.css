@@ -54,7 +54,7 @@
     [data-zone='middle']
     :is(
       [data-testid='playlist-item']:not([data-live], [data-last-seconds]),
-      [data-testid='slide-thumb']:not([aria-current])
+      [data-testid='slide-thumb']:not([aria-current], [data-next])
     ):active {
     background-color: var(--d-press, var(--state-press, var(--color-panel-3)));
   }
