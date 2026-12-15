@@ -10,11 +10,17 @@ import { TRANSITION_KINDS } from '../../../shared/model';
 import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import { isAddedTransition } from '../../../shared/transition-registry';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
+import { nextShowing } from './SlideLayerView';
 import { warmScenes } from './WarmUp';
 
 /** The warm-up's moment (`at`), and the moment on it draws every change again (WarmUp.tsx: pauseClock(at + 50)). */
 const AT = 1_800_000_000_000;
 const MOMENT_ON_MS = 50;
+/**
+ * How late a scene may render after the warm-up's moment is set and still take its transition: the clock is paused at
+ * that moment only once the scenes are drawn (WarmUp.tsx), so a loaded page renders them by the clock as it runs.
+ */
+const RENDERED_LATE_MS = 5_000;
 
 describe('the warm-up, part-way where it looks', () => {
   it('catches each kind part-way by its drawn length, with a chip or without; one drawn as the 500 ms Fade has ended', () => {
@@ -29,6 +35,11 @@ describe('the warm-up, part-way where it looks', () => {
         if (!layer || !asked || isDeckNativeTransition(asked))
           throw new Error(`${kind}/${movement}: no slide coming`);
         expect(asked.kind, `${kind}/${movement}`).toBe(kind);
+        // The slide layer takes the transition however late, by the clock, it renders the scene (SlideLayerView.tsx).
+        expect(
+          nextShowing({ on: null, off: null, fade: null }, layer, AT + RENDERED_LATE_MS).fade?.kind,
+          `${kind}/${movement}, rendered ${String(RENDERED_LATE_MS)} ms late`,
+        ).toBe(kind);
         if (isPhase2Transition(kind)) capped++;
         for (const gpuAvailable of [true, false]) {
           const where = `${kind}/${movement}, ${gpuAvailable ? 'with' : 'without'} a chip`;

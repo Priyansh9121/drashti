@@ -682,7 +682,10 @@ export function warmScenes(): WarmScene[] {
       const all = kind === 'dissolve';
       // PART through the length the slide layer draws this kind for when looked at, as a lower third's own length is
       // (catalogue-motion.ts: a Phase 2 kind at most 1.5 s, the rest as asked). One that falls back to the 500 ms
-      // Fade has ended by then: the Fade itself is warmed part-way as `dissolve/<movement>`.
+      // Fade has ended by then: the Fade itself is warmed part-way as `dissolve/<movement>`. It is still asked for
+      // MAX_TRANSITION_MS, the slide layer capping what it draws: a layer takes its transition only while the clock,
+      // unpaused until the warm-up's moment is set, is short of shownAt plus what was asked (SlideLayerView.tsx
+      // nextShowing), so a scene rendered late on a loaded page still takes it (6 s or more past the moment).
       const length = resolveTransitionDuration(kind, kind, MAX_TRANSITION_MS);
       transitions.push({
         key: `${kind}/${movement}`,
@@ -709,7 +712,7 @@ export function warmScenes(): WarmScene[] {
                   at - PART * length,
                   {
                     kind,
-                    durationMs: length,
+                    durationMs: MAX_TRANSITION_MS,
                   },
                 )
               : layerOf(slide(`${kind}-${movement}-a`, false), at - LONG_AGO),
