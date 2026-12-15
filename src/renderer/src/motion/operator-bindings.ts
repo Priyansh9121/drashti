@@ -577,9 +577,19 @@ export function installOperatorMotion(doc: Document): () => void {
   const observer = new win.MutationObserver((records) => {
     sync();
     const addedRows = new Set<HTMLElement>();
+    // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
+    // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
+    const owned = new Map<HTMLElement, boolean>();
+    const elapsedOf = new Map<HTMLElement, HTMLElement | null>();
     for (const record of records) {
       const target = record.target instanceof win.HTMLElement ? record.target : record.target.parentElement;
-      if (!target || target.closest('[data-operator-motion-paint]')) continue;
+      if (!target) continue;
+      let paintOwned = owned.get(target);
+      if (paintOwned === undefined) {
+        paintOwned = target.closest('[data-operator-motion-paint]') !== null;
+        owned.set(target, paintOwned);
+      }
+      if (paintOwned) continue;
       if (record.type === 'attributes') {
         if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement')
           sweep();
@@ -624,16 +634,22 @@ export function installOperatorMotion(doc: Document): () => void {
           if (row.matches('[data-testid="presentation-row"], [data-testid="playlist-node"]'))
             addedRows.add(row);
       }
-      const elapsed = target.closest<HTMLElement>('[data-testid$="-elapsed"]');
+      let elapsed = elapsedOf.get(target);
+      if (elapsed === undefined) {
+        elapsed = target.closest<HTMLElement>('[data-testid$="-elapsed"]');
+        elapsedOf.set(target, elapsed);
+      }
       if (elapsed) roll(elapsed);
     }
-    if (cause() === 'pointer') {
-      const rows = [...addedRows]
-        .filter((row) => operatorTargetSafe(row) && operatorTargetVisible(row))
-        .slice(0, 6);
-      rows
-        .slice(0, 3)
-        .forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
+    // The cascade's first three rows that are safe and seen, in the order they came; no row past them (an opened
+    // Library brings every row at once) is measured, and nothing is measured with motion Off.
+    if (cause() === 'pointer' && mode() !== 'off') {
+      const rows: HTMLElement[] = [];
+      for (const row of addedRows) {
+        if (rows.length === 3) break;
+        if (operatorTargetSafe(row) && operatorTargetVisible(row)) rows.push(row);
+      }
+      rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }
     // Mutations made by our own paint are consumed here; no virtual-row/observer replay.
     observer.takeRecords();
