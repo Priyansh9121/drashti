@@ -5,4 +5,5 @@
 export { ltMotion29, ltMotionIds29 } from './contract';
 import './double-hairline';
 import './hairline-centre';
+import './split-meet';
 import './tab-pop-slide';
