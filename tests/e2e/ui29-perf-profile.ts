@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { MAX_EFFECT_POWER_PREFERENCE, SOFTWARE_RENDERER } from '../../src/shared/capability-profile';
 import { animationById } from '../../src/shared/lower-third-animations';
 import { ALPHA28_DESIGNS } from '../../src/shared/lower-third-designs-28';
 import { MAX_LIGHTS } from '../../src/shared/lower-third-max';
@@ -84,6 +85,23 @@ export async function profileOf(page: Page, expected?: 'capable' | 'light' | 'mi
 
 /** An alpha.28 Max light's clips over its panel. */
 export const LIGHT_CLIPS = '[data-lt-light] video[data-lt-light-clip]';
+
+/**
+ * The GPU a page's WebGL names, asked as the Max effects and the capability probe ask it, and whether it is a graphics
+ * chip (no software renderer). A Max light's clips play only on one, whatever the profile (render/max-light-allowed.ts,
+ * alpha.28: without a chip "Show its Pro version"): CI's Windows runners draw WebGL in software.
+ */
+export const webglChip = (page: Page) =>
+  page.evaluate(
+    ([preference, software]) => {
+      const gl = document.createElement('canvas').getContext('webgl', { powerPreference: preference });
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      const renderer = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      return { renderer, chip: renderer !== '' && !new RegExp(software, 'iu').test(renderer) };
+    },
+    [MAX_EFFECT_POWER_PREFERENCE, SOFTWARE_RENDERER.source] as const,
+  );
 
 /** A lower third on a page: an alpha.28 one's layer, or an alpha.29 template's own root. */
 export const LOWER_THIRD = '[data-testid="lower-third-layer"], [data-lt-template]';
