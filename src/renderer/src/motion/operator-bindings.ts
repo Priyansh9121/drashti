@@ -11,6 +11,7 @@ import {
 } from './operator-spring';
 import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
 import { OPERATOR_NOTICE_SELECTOR, operatorNoticeHost } from './operator-notice';
+import { bandSweepLook, sweepOncePerChange } from './operator-band-sweep';
 import {
   createOperatorRuntime,
   type OperatorItem,
@@ -59,6 +60,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const values = new WeakMap<HTMLElement, string>();
   const toggles = new WeakMap<HTMLElement, boolean>();
   const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
+  const bandSwept = sweepOncePerChange<HTMLElement>(bandSweepLook(root.dataset));
   let gesture: { kind: 'pointer' | 'keyboard'; at: number } = { kind: 'keyboard', at: -Infinity };
   let pressed: HTMLElement | null = null;
   let markerFrom: DOMRect | null = null;
@@ -448,10 +450,18 @@ export function installOperatorMotion(doc: Document): () => void {
   const sweep = () => {
     // Apply the existing 3-target/345ms budget before constructing each paint-only band face.
     const activeMode = mode();
-    if (activeMode === 'off' || cause() !== 'pointer') return;
+    if (activeMode === 'off' || cause() !== 'pointer') {
+      bandSwept.passed();
+      return;
+    }
     let index = 0;
     for (const host of doc.querySelectorAll<HTMLElement>('[data-band] > *')) {
       if (!operatorTargetVisible(host)) continue;
+      // Once a change: one change writes the attributes heard here two or three times (operator-band-sweep.ts).
+      if (!bandSwept.due(host)) {
+        index++;
+        continue;
+      }
       const key = keyFor(host, 'D-02:band-face');
       const channel: OperatorChannel = {
         target: 'band-face',
@@ -493,7 +503,7 @@ export function installOperatorMotion(doc: Document): () => void {
         channels: activeMode === 'lively' ? [channel, move] : [channel],
         surface: true,
       });
-      runtime.play(request);
+      if (runtime.play(request)) bandSwept.swept(host);
       index++;
     }
   };
@@ -597,8 +607,10 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       if (paintOwned) continue;
       if (record.type === 'attributes') {
-        if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement')
+        if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement') {
+          bandSwept.drawn(bandSweepLook(root.dataset));
           sweep();
+        }
         if (record.attributeName === 'aria-checked' && target.getAttribute('role') === 'switch') {
           const checked = target.getAttribute('aria-checked') === 'true';
           const before = toggles.get(target);
