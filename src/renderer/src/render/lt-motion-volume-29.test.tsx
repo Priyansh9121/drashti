@@ -114,6 +114,8 @@ describe('the volume layer: the shared session, the frame loop’s paint, the fl
   };
   const hidden = (o: ReturnType<typeof overlay>) =>
     [...o.parts].filter(([, part]) => part.getAttribute('visibility') === 'hidden').map(([id]) => id);
+  /** D5-A→B update: gold-sparks' flat nodes its D5-B volumes stand in for (the rail, the trail, the emitter). */
+  const GOLD_SPARKS_D5B = ['p2', 'p1-0', 'p1-1', 'p1-2', 'p1-3', 'p1-4', 'p1-5', 'p0'];
 
   it('draws each owned moment on the GPU, hides only the nodes it stands in for, and goes with the overlay', () => {
     const made = backend();
@@ -123,11 +125,13 @@ describe('the volume layer: the shared session, the frame loop’s paint, the fl
     const o = overlay();
     expect(layer.paint({ owned: { phase: 'in', ms: 350 }, overlay: o, alpha: 1, transform: '' })).toBe('max');
     expect(made.draw).toHaveBeenCalledTimes(1);
-    expect(hidden(o)).toEqual(['p2']);
+    // D5-A→B update: the GPU draws the rail, the emitter and its trail (point fields, sc-maxg3): all their flat nodes
+    // are hidden while it does.
+    expect(hidden(o)).toEqual(GOLD_SPARKS_D5B);
     expect(o.parts.get('p2')?.getAttribute(LT_VOLUME_SOURCE_29)).toBe('');
     expect(surface.style.opacity).toBe('');
-    // The emitter and its trail (dots) keep drawing over the rail.
-    expect(o.parts.get('p0')?.getAttribute('visibility')).toBeNull();
+    expect(o.parts.get('p0')?.getAttribute('visibility')).toBe('hidden');
+    expect(o.parts.get('p0')?.getAttribute(LT_VOLUME_SOURCE_29)).toBe('');
     // The same frame again is not drawn again.
     layer.paint({ owned: { phase: 'in', ms: 350 }, overlay: o, alpha: 1, transform: '' });
     expect(made.draw).toHaveBeenCalledTimes(1);
@@ -140,8 +144,14 @@ describe('the volume layer: the shared session, the frame loop’s paint, the fl
       triangleBudget: 18000,
     });
     if (!spec) throw new Error('spec');
+    // D5-A→B update: at the moment the host seeks (its ms too: D5-B's trail is timed in ms, its lag).
     expect(vi.mocked(made.draw).mock.calls[0]?.[1].current).toEqual(
-      maxVolumeFrame29(spec, band.volumes, { phase: 'in', p: 350 / motion.inMs }),
+      maxVolumeFrame29(spec, band.volumes, {
+        phase: 'in',
+        p: 350 / motion.inMs,
+        ms: 350,
+        lengthMs: motion.inMs,
+      }),
     );
     // A takeover's outgoing plate: the canvas fades and moves with the overlay.
     layer.paint({
@@ -157,7 +167,7 @@ describe('the volume layer: the shared session, the frame loop’s paint, the fl
     expect(surface.style.opacity).toBe('0');
     expect(hidden(o)).toEqual([]);
     layer.paint({ owned: { phase: 'out', ms: 200 }, overlay: o, alpha: 1, transform: '' });
-    expect(hidden(o)).toEqual(['p2']);
+    expect(hidden(o)).toEqual(GOLD_SPARKS_D5B);
     layer.dispose();
     expect(made.dispose).toHaveBeenCalledTimes(1);
     expect(hidden(o)).toEqual([]);
