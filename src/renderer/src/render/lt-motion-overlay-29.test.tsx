@@ -208,6 +208,38 @@ describe('the alpha.29 motion overlay (LowerThirdView)', () => {
     expect(draw('hairline-type', 300)).not.toContain('data-lt-motion29');
   });
 
+  it('a takeover to an item that owns one: both pictures, the incoming one with its overlay', () => {
+    const from = layer('plate-shutter', { id: 'outgoing', shownAt: 0 });
+    const to = layer('plate-shutter', { id: 'incoming', shownAt: 5000 });
+    const html = renderToStaticMarkup(
+      createElement(LowerThirdView, {
+        layer: to,
+        off: null,
+        canvas: { width: 1920, height: 1080 },
+        place: 'hall',
+        frozenAt: 5300,
+        takeover: { from, at: 5000, toId: to.id },
+      }),
+    );
+    expect(html.match(/data-lt-replacement-role="from"/gu)).toHaveLength(1);
+    expect(html.match(/data-lt-replacement-role="to"/gu)).toHaveLength(1);
+    const incoming = html.slice(html.indexOf('data-lt-replacement-role="to"'));
+    expect(incoming).toContain('data-lt-motion29="plate-shutter"');
+    // Its own takeover length (600 ms): over by then, one picture is left.
+    const after = renderToStaticMarkup(
+      createElement(LowerThirdView, {
+        layer: to,
+        off: null,
+        canvas: { width: 1920, height: 1080 },
+        place: 'hall',
+        frozenAt: 5000 + plateShutter29.takeoverMs,
+        takeover: { from, at: 5000, toId: to.id },
+      }),
+    );
+    expect(after).not.toContain('data-lt-replacement-role');
+    expect(after.match(/data-testid="lower-third-layer"/gu)).toHaveLength(1);
+  });
+
   it('the warm-up draws one motion part-way through its own in, in a Bold room', () => {
     const scene = warmScenes().find((s) => s.key === `lower-third-motion29/${WARM_LT_MOTION_29}`);
     if (!scene) throw new Error('no warm motion scene');

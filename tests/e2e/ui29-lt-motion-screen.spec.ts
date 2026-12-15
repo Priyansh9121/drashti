@@ -71,6 +71,33 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
     return seen;
   }, ms);
 
+/** A takeover frame by frame: the pictures drawn, the incoming overlay's paint and the outgoing words' opacity. */
+const watchTakeover = (out: Page, ms: number) =>
+  out.evaluate(async (span) => {
+    const seen: { layers: number; roles: string; incoming: string; outgoingWords: string }[] = [];
+    const end = performance.now() + span;
+    while (performance.now() < end) {
+      await new Promise((go) => requestAnimationFrame(go));
+      const roots = [...document.querySelectorAll<HTMLElement>('[data-testid="lower-third-layer"]')];
+      const to = roots.find((r) => r.dataset['ltReplacementRole'] === 'to');
+      const from = roots.find((r) => r.dataset['ltReplacementRole'] === 'from');
+      seen.push({
+        layers: roots.length,
+        roles: roots
+          .map((r) => r.dataset['ltReplacementRole'] ?? '')
+          .filter(Boolean)
+          .join(','),
+        incoming: [...(to?.querySelectorAll('svg[data-lt-motion29] [data-lt29-node]') ?? [])]
+          .map((n) => [...n.attributes].map((a) => `${a.name}=${a.value}`).join(' '))
+          .join(' | '),
+        outgoingWords: [...(from?.querySelectorAll<HTMLElement>('[data-lt-word-face]') ?? [])]
+          .map((w) => w.style.opacity)
+          .join(','),
+      });
+    }
+    return seen;
+  }, ms);
+
 const inputOf = (id: string, n: number) => ({
   ...lowerThirdInputSchema.parse({
     lines: ['Placeholder name', 'Placeholder role'],
@@ -93,7 +120,7 @@ const ids = (): string[] => {
 
 const distinct = (frames: Seen[], key: 'nodes' | 'native') => new Set(frames.map((f) => f[key])).size;
 
-test('every alpha.29 lower-third motion comes in, settles, loops on air and goes out on a screen (Bold), and one in Calm', async () => {
+test('every alpha.29 lower-third motion comes in, settles, loops on air and goes out on a screen (Bold), one in Calm, and (LT29_MOTION_TAKEOVER=1) a takeover', async () => {
   const list = ids();
   test.setTimeout(60_000 + list.length * 20_000);
   const motions = list.map((id) => {
@@ -176,6 +203,52 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
       await expect(out.locator('svg[data-lt-motion29]'), what('the overlay is gone')).toHaveCount(0);
     };
     for (const motion of motions) await run(motion, 'bold');
+    // A takeover (the existing Take: a second one shown while one is up), for the first item that draws its own.
+    // Only with LT29_MOTION_TAKEOVER=1: today no screen passes state.lowerThirdTakeover to LowerThirdView (Scene.tsx),
+    // so on a screen A goes at once and B plays its in (HANDOVER §10b). Turn it on once that is wired.
+    const taking =
+      process.env['LT29_MOTION_TAKEOVER'] === '1'
+        ? motions.find((m) => m.owns.includes('takeover'))
+        : undefined;
+    if (taking) {
+      const what = (phase: string) => `${taking.id} (bold), ${phase}`;
+      await setMovement(app, 'bold');
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+      await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(taking.id, n++) });
+      await expect(out.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still', {
+        timeout: 5_000,
+      });
+      await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(taking.id, n++) });
+      const frames = await watchTakeover(out, taking.takeoverMs + 900);
+      const both = frames.filter((f) => f.roles === 'from,to');
+      expect(
+        both.length,
+        what(
+          `takeover: both drawn (${frames
+            .slice(0, 3)
+            .map((f) => f.roles)
+            .join(' / ')})`,
+        ),
+      ).toBeGreaterThan(2);
+      expect(
+        new Set(both.map((f) => f.incoming)).size,
+        what('takeover: the incoming nodes move'),
+      ).toBeGreaterThan(2);
+      expect(
+        new Set(both.map((f) => f.outgoingWords)).size,
+        what('takeover: the outgoing words go'),
+      ).toBeGreaterThan(1);
+      const settled = frames.at(-1);
+      expect(settled?.roles, what('takeover: one is left')).toBe('');
+      expect(settled?.layers, what('takeover: one is left')).toBe(1);
+      await expect(out.getByTestId('lower-third-layer'), what('takeover: Placeholder name')).toContainText(
+        'Placeholder name',
+      );
+      await dispatch(win, { type: 'hideLowerThird' });
+      await expect(out.getByTestId('lower-third-layer'), what('takeover: then out')).toHaveCount(0, {
+        timeout: 5_000,
+      });
+    }
     const calm = motions[0];
     if (calm) await run(calm, 'calm');
   } finally {
