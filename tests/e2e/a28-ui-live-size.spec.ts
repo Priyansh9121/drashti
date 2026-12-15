@@ -1,8 +1,8 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
@@ -152,6 +152,134 @@ function pinned(where: string, gutter: number, got: number, overlay: number, ciM
     expect(got, `${where}: with CI's Mac's 11 px scrollbars`).toBe(ciMac);
 }
 
+/*
+ * alpha.29, Pro Mode: lead-approved, 16 Dec (ARR-CONSOLE). The lead, under the owner's delegation, ruled that the tests
+ * written for the pre-Console layout are rewritten to the Console's, as strict, and accepted the "LIVE stands" equal
+ * proposed in SC-SPECS2B-REPORT.md's "Needs owner" table. Pro Mode opens in the Console arrangement (68105b6ba) and
+ * mounts no LiveColumn (d10581c36: SimpleApp.tsx alone), so Pro has no `data-still`, no `live-still` block that gives and
+ * no `live-rest`. LIVE is ArrangementLive (`arrangement-live`) in the grid's own LIVE slot (2d2aa5976); the open tool is
+ * in its own `tool` slot under it, scrolling in its drawer (`tool-drawer-scroll`); the Audio and Video levels are in the
+ * Sound desk at the column's foot, the `desk` slot, 116 px (CHANGES-29 Layout §6; SoundDesk.tsx; arrangement-grid.css).
+ * The tools are chips in the top bar, with QR code, MIDI and OSC in More below 1280 px by design (0f80bde1a; BUILD-SPEC
+ * §2; live-tools.ts selectLiveTool reaches them through More). Simple Mode keeps LiveColumn, and its checks are unchanged.
+ * The equals in Pro Mode:
+ * - LIVE stands (data-still true): its slot is whole (scrollHeight ≤ clientHeight) and unscrolled (scrollTop 0), and its
+ *   picture is wholly in sight;
+ * - LIVE did not move: the boxes of LIVE's block, its picture, Back, Next, the desk and the levels in it are unchanged,
+ *   and LIVE's slot and block never scroll;
+ * - the room under LIVE (`live-rest`): the tool slot's clientHeight;
+ * - the block's top up (alpha.28's LIVE_GIVE_PX): LIVE's top against its slot's, 0, as the slot gives nothing; nothing
+ *   given of its spacing: its block as tall as in a tall window as wide.
+ */
+const LIVE_SLOT = '[data-arrangement-slot="live"]';
+
+/** Pro Mode in the Console arrangement: no live column, LIVE's block and picture in their slot. */
+async function expectConsole(win: Page): Promise<void> {
+  await expect(win.getByTestId('arrangement-grid'), 'Pro Mode in the Console arrangement').toHaveAttribute(
+    'data-arrangement',
+    'console',
+  );
+  await expect(win.getByTestId('live-column'), 'no live column in Pro Mode (d10581c36)').toHaveCount(0);
+  const slot = win.locator(LIVE_SLOT);
+  await expect(slot.getByTestId('arrangement-live'), "LIVE's block in its slot").toHaveCount(1);
+  await expect(slot.getByTestId('live-preview'), "LIVE's picture in its slot").toHaveCount(1);
+}
+
+/** LIVE stands in Pro Mode: its slot whole and unscrolled, its picture wholly in sight. */
+async function expectConsoleStands(win: Page, what: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        win.locator(LIVE_SLOT).evaluate((slot) => ({
+          whole: slot.scrollHeight <= slot.clientHeight,
+          scrollTop: slot.scrollTop,
+        })),
+      { message: `${what}: its slot whole and unscrolled` },
+    )
+    .toEqual({ whole: true, scrollTop: 0 });
+  await expect(win.getByTestId('live-preview'), `${what}: its picture wholly in sight`).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+/** LIVE stands: Simple Mode's live column says so (data-still), Pro Mode's slot is whole and unscrolled. */
+async function expectStands(win: Page, pro: boolean, what: string): Promise<void> {
+  if (pro) await expectConsoleStands(win, what);
+  else await expect(win.getByTestId('live-column'), what).toHaveAttribute('data-still', 'true');
+}
+
+/**
+ * Where LIVE's block, its picture, Back, Next, the Sound desk and its levels are (Pro Mode), and whether LIVE's slot or
+ * block has scrolled (it never may).
+ */
+function consoleParts(win: Page) {
+  return win.evaluate(() => {
+    const slot = document.querySelector('[data-arrangement-slot="live"]');
+    const live = slot?.querySelector('[data-testid="arrangement-live"]');
+    const desk = document.querySelector('[data-arrangement-slot="desk"]');
+    const parts: [string, Element | null | undefined][] = [
+      ['arrangement-live', live],
+      ['live-preview', slot?.querySelector('[data-testid="live-preview"]')],
+      ['show-back', slot?.querySelector('[data-testid="show-back"]')],
+      ['show-next', slot?.querySelector('[data-testid="show-next"]')],
+      ['desk', desk],
+      ['sound-levels', desk?.querySelector('[data-testid="sound-levels"]')],
+    ];
+    return {
+      scrolled: [slot, live].map((el) => el?.scrollTop ?? -1),
+      boxes: parts.map(([id, el]) => {
+        const b = el?.getBoundingClientRect();
+        return [id, b?.x, b?.y, b?.width, b?.height];
+      }),
+    };
+  });
+}
+type ConsoleParts = Awaited<ReturnType<typeof consoleParts>>;
+
+/** The parts not found: none may be missing, or an unchanged box would prove nothing. */
+function partsMissing(parts: ConsoleParts): unknown[] {
+  return parts.boxes.filter((box) => box[1] === undefined).map((box) => box[0]);
+}
+
+/**
+ * The same parts in a window `lost` px shorter and as wide: LIVE at the column's top as before, and the desk, which sits
+ * at the column's foot on the bar, that much higher.
+ */
+function consoleShorter(parts: ConsoleParts, lost: number): ConsoleParts {
+  return {
+    ...parts,
+    boxes: parts.boxes.map(([id, x, y, width, height]) =>
+      id === 'desk' || id === 'sound-levels'
+        ? [id, x, Number(y) - lost, width, height]
+        : [id, x, y, width, height],
+    ),
+  };
+}
+
+/** How far LIVE's block's top is above its slot's (px), Pro Mode: 0 everywhere, as the slot gives nothing. */
+function consoleTopUp(win: Page) {
+  return win.locator(LIVE_SLOT).evaluate((slot) => {
+    const live = slot.querySelector('[data-testid="arrangement-live"]');
+    return live ? slot.getBoundingClientRect().top - live.getBoundingClientRect().top : null;
+  });
+}
+
+/** Counts each scroll of LIVE's slot and of its block from now on (a scroll event does not bubble: their own). */
+async function watchLiveScrolls(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const seen = globalThis as typeof globalThis & { liveScrolls?: number };
+    seen.liveScrolls = 0;
+    const slot = document.querySelector('[data-arrangement-slot="live"]');
+    for (const el of [slot, slot?.querySelector('[data-testid="arrangement-live"]')])
+      el?.addEventListener('scroll', () => {
+        seen.liveScrolls = (seen.liveScrolls ?? 0) + 1;
+      });
+  });
+}
+function liveScrolls(win: Page): Promise<number> {
+  return win.evaluate(() => (globalThis as typeof globalThis & { liveScrolls?: number }).liveScrolls ?? -1);
+}
+
 test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the block's top up nowhere since the status bar's room came to the column", async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
@@ -216,17 +344,25 @@ test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the blo
         .toBe(up);
       expect((await given())?.room, `${where}: the room under it`).toBeGreaterThanOrEqual(140);
     }
+    // alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE); 68105b6ba, d10581c36): Pro Mode's step is the Console's equal.
+    // alpha.28 held its block at 1024 × 982 and pinned its top up 0 at 1024 × 700 with LIVE standing. Here LIVE stands
+    // at 1024 × 700 (its slot whole and unscrolled, its picture in sight). Its top is up 0 (the pin; the slot gives
+    // nothing), and nothing is given: LIVE's block, its picture, Back and Next are as in the tall window as wide, and
+    // the desk is as tall, on the bar.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
     await expect(win.getByTestId('simple-mode')).toHaveCount(0);
     await sizeOperatorWindow(app, win, { width: 1024, height: 982 });
-    held = await heldBlock(win);
-    const proUp = await upAt({ width: 1024, height: 700 }, 'Pro Mode, 1024 × 700', 0);
-    await expect(column, 'Pro Mode, 1024 × 700: LIVE stands').toHaveAttribute('data-still', 'true');
-    await expect
-      .poll(async () => (await given())?.up, {
-        message: `Pro Mode, 1024 × 700: its top up ${String(proUp)} px`,
-      })
-      .toBe(proUp);
+    await expectConsole(win);
+    await expectConsoleStands(win, 'Pro Mode, 1024 × 982: LIVE stands');
+    const proHeld = await consoleParts(win);
+    expect(partsMissing(proHeld), "Pro Mode: LIVE's parts and the desk").toEqual([]);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
+    await expectConsoleStands(win, 'Pro Mode, 1024 × 700: LIVE stands');
+    await expect.poll(() => consoleTopUp(win), { message: 'Pro Mode, 1024 × 700: its top up 0 px' }).toBe(0);
+    expect(
+      await consoleParts(win),
+      'Pro Mode, 1024 × 700: nothing given, LIVE as in a tall window, the desk on the bar',
+    ).toEqual(consoleShorter(proHeld, 982 - 700));
   } finally {
     await app.close();
   }
@@ -241,8 +377,11 @@ test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the blo
  * its size, 140 is kept, and where the room is enough nothing moves. Pro Mode with a video input at 700 px (134), and from 1400 wide (112) too.
  * Since alpha.28.1 the status bar's 28 px are the column's: none of these windows is short of 140 by more than a pixel,
  * so none gives of its spacing, and Pro Mode's with a video input at 1400 × 700 (139) gives its top's 2 px alone.
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): Pro Mode is the Console's, its LIVE in the grid's slot, which never
+ * gives (d10581c36). Its windows here are the Console's equal: LIVE stands, nothing given and its top up nowhere (the 2
+ * px at 1400 × 700 was LiveColumn's, LIVE_GIVE_PX), the room under it the tool slot's. Simple Mode is unchanged.
  */
-test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 700, 701 and 702 in Pro Mode, its top up 2 px with the video input at 1400 × 700 alone since the status bar went; nothing of its spacing given where the room is enough', async () => {
+test("wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and 1512 × 720 in Simple Mode, and with a video input at 1280 × 700 and 1400 × 700, 701 and 702 in Pro Mode's Console, its top up nowhere; nothing of its spacing given where the room is enough", async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
   try {
@@ -391,53 +530,118 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       if (!made.ok) throw new Error(made.message);
     });
     await expect(win.getByTestId('input-on-audience')).toBeVisible();
-    const pro = await at({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982', null);
+    // alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): Pro Mode is the Console's (68105b6ba), with no live column
+    // (d10581c36). The video input's button is in LIVE's own slot, in its details (ArrangementLiveTools.tsx
+    // liveAccessory). At each window LIVE stands (its slot whole and unscrolled, its picture in sight; alpha.28's
+    // data-still). Nothing is given: the slot never gives, so there is no `data-give` and the copy's pin is 0. LIVE's
+    // block is as tall as in the tall window as wide, its picture its full size, LIVE, its picture, Back and Next where
+    // they were, and the desk as tall, on the bar. The room under LIVE is the tool slot's clientHeight, 140 at least as
+    // before (`live-rest`). Its top is up 0 everywhere: alpha.28's 2 at 1400 × 700 was LiveColumn's LIVE_GIVE_PX, which
+    // the Console's slot has no equal of.
+    await expectConsole(win);
+    await expect(
+      win.locator(LIVE_SLOT).getByTestId('input-on-audience'),
+      "the video input's button in LIVE's slot",
+    ).toBeVisible();
+    /** LIVE's block's height, its picture's box and the room under it (the tool slot's clientHeight), Pro Mode. */
+    const consoleMeasure = () =>
+      win.locator(LIVE_SLOT).evaluate((slot) => {
+        const live = slot.querySelector('[data-testid="arrangement-live"]');
+        const picture = slot.querySelector('[data-testid="live-preview"]');
+        const tool = document.querySelector('[data-arrangement-slot="tool"]');
+        if (!live || !picture || !tool) return null;
+        const box = picture.getBoundingClientRect();
+        return {
+          block: live.getBoundingClientRect().height,
+          room: tool.clientHeight,
+          picture: { width: Math.round(box.width * 2) / 2, height: Math.round(box.height * 2) / 2 },
+        };
+      });
+    type ConsoleSeen = NonNullable<Awaited<ReturnType<typeof consoleMeasure>>> & {
+      readonly height: number;
+      readonly parts: ConsoleParts;
+    };
+    /** At `size`, LIVE stands (Pro Mode), then measured once. */
+    const consoleAt = async (
+      size: { width: number; height: number },
+      where: string,
+    ): Promise<ConsoleSeen> => {
+      await sizeOperatorWindow(app, win, size);
+      await expectConsoleStands(win, `${where}: LIVE stands, nothing open`);
+      const seen = await consoleMeasure();
+      if (!seen) throw new Error(`${where}: no LIVE in its slot`);
+      const parts = await consoleParts(win);
+      expect(partsMissing(parts), `${where}: LIVE's parts and the desk`).toEqual([]);
+      return { ...seen, height: size.height, parts };
+    };
+    /**
+     * Stands with nothing given (Pro Mode), its block as in `tall` (the same width): the room under it 140 at least,
+     * LIVE's block, picture, Back and Next unmoved, the desk as tall on the bar, its top up 0.
+     */
+    const consoleUntouched = async (
+      size: { width: number; height: number },
+      where: string,
+      tall: ConsoleSeen,
+    ): Promise<void> => {
+      const seen = await consoleAt(size, where);
+      expect(seen.room, `${where}: the room under LIVE, the tool slot's`).toBeGreaterThanOrEqual(140);
+      expect(seen.block, `${where}: nothing given`).toBe(tall.block);
+      expect(seen.picture, `${where}: LIVE's picture its full size`).toEqual(tall.picture);
+      expect(
+        seen.parts,
+        `${where}: LIVE, its picture, Back and Next unmoved, the desk as tall on the bar`,
+      ).toEqual(consoleShorter(tall.parts, tall.height - size.height));
+      await expect.poll(() => consoleTopUp(win), { message: `${where}: its top up 0 px` }).toBe(0);
+    };
+    const pro = await consoleAt({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982');
     // 134 left at 1280 × 700 until alpha.28.1 (6 given), 162 since.
-    await expectAt({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro, 0);
-    await expectAt({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro, 0);
+    await consoleUntouched({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro);
+    await consoleUntouched({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro);
     // From 1400 wide (LIVE 420) its block is 471.5 px: 111.5 under it at 1400 × 700, 28.5 short, half a pixel more than
     // all of its empty spacing with its row (the lead's cap of 28, ~18:2x): that half pixel from the gap under Back and
     // Next (the lead's (c), ~19:3x, no tolerance on 140), 6 px there and 5.5 at 700, never under 5; at 701, 28 short as
     // LIVE judges it, at 702, 27; 152 at 740, nothing given. Since alpha.28.1 the status bar's 28 px more: 139.5 at 1400 ×
     // 700, 139 as LIVE judges it in whole pixels, so its top goes up 2 px there (LIVE_GIVE_PX) and nothing of its spacing
     // or of the gap under Back and Next; 140.5 at 701 and 141.5 at 702, nothing given.
-    const proWide = await at({ width: 1400, height: 982 }, 'Pro Mode with a video input, 1400 × 982', null);
-    /** The gap between Back and Next and the line under them (px), to the top of what that line shows. */
+    // alpha.29: the Console's LIVE is 340 from 1280 wide (BUILD-SPEC §2; arrangement-grid.ts DEFINITIONS.console, the
+    // 1280 endpoints held above, 6883eeb92), and nothing in it gives.
+    const proWide = await consoleAt({ width: 1400, height: 982 }, 'Pro Mode with a video input, 1400 × 982');
+    /*
+     * The gap under Back and Next (px). In alpha.28 it was the 6 px down to the top of what Up next's line shows, the
+     * gap a remainder came out of. In the Console, Up next is over them (ArrangementTransport.tsx), and the gap is their
+     * row's own room under them: 8 px under the 32 px buttons, in a 44 px row (arrangement-live.css
+     * .arrangement-live-actions, padding 4px 12px 8px). Nothing gives from it, so it is 8 in every window (6 − 0 in
+     * alpha.28's words).
+     */
+    const UNDER_BACK_NEXT = 8;
     const underBackNext = () =>
-      block.getByRole('group', { name: 'Next and Back' }).evaluate((grid) => {
-        const line = grid.nextElementSibling;
-        if (!(line instanceof HTMLElement)) return null;
-        return (
-          line.getBoundingClientRect().top +
-          Number.parseFloat(getComputedStyle(line).paddingTop) -
-          grid.getBoundingClientRect().bottom
-        );
-      });
-    expect(await underBackNext(), 'Pro Mode with a video input, 1400 × 982: under Back and Next').toBe(6);
-    const half = await expectAt(
-      { width: 1400, height: 700 },
-      'Pro Mode with a video input, 1400 × 700',
-      proWide,
-      0,
-      undefined,
-      2,
+      win
+        .locator(LIVE_SLOT)
+        .getByRole('group', { name: 'Next and Back' })
+        .evaluate((row) => {
+          const back = row.querySelector('[data-testid="show-back"]');
+          const next = row.querySelector('[data-testid="show-next"]');
+          if (!back || !next) return null;
+          return (
+            row.getBoundingClientRect().bottom -
+            Math.max(back.getBoundingClientRect().bottom, next.getBoundingClientRect().bottom)
+          );
+        });
+    expect(await underBackNext(), 'Pro Mode with a video input, 1400 × 982: under Back and Next').toBe(
+      UNDER_BACK_NEXT,
     );
+    await consoleUntouched({ width: 1400, height: 700 }, 'Pro Mode with a video input, 1400 × 700', proWide);
     expect(
       await underBackNext(),
-      `Pro Mode with a video input, 1400 × 700: ${String(half)} px of the gap under Back and Next`,
-    ).toBe(6 - half);
-    const none = await expectAt(
-      { width: 1400, height: 701 },
-      'Pro Mode with a video input, 1400 × 701',
-      proWide,
-      0,
-    );
+      'Pro Mode with a video input, 1400 × 700: none of the gap under Back and Next given',
+    ).toBe(UNDER_BACK_NEXT);
+    await consoleUntouched({ width: 1400, height: 701 }, 'Pro Mode with a video input, 1400 × 701', proWide);
     expect(
       await underBackNext(),
-      `Pro Mode with a video input, 1400 × 701: ${String(none)} px of the gap under Back and Next`,
-    ).toBe(6 - none);
-    await expectAt({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide, 0);
-    await expectAt({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide, 0);
+      'Pro Mode with a video input, 1400 × 701: none of the gap under Back and Next given',
+    ).toBe(UNDER_BACK_NEXT);
+    await consoleUntouched({ width: 1400, height: 702 }, 'Pro Mode with a video input, 1400 × 702', proWide);
+    await consoleUntouched({ width: 1400, height: 740 }, 'Pro Mode with a video input, 1400 × 740', proWide);
   } finally {
     await app.close();
   }
@@ -447,6 +651,10 @@ test('wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
  * Up to 740 px tall, where an open panel scrolls in its own room under LIVE (live-stand.ts OWN_ROOM_WINDOW): below 700
  * px, where the LIVE block is compact (COMPACT_WINDOW), and from 700 up, the full-size block over it: the lowest such
  * window at 1024 wide, the owner's own 1280 × 720, and the rule's top edge.
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): in Pro Mode the open panel's own room is the Console's tool slot under
+ * LIVE (its drawer, `tool-drawer-scroll`, scrolls), LIVE in its own slot over it, and the levels in the desk under it.
+ * Its checks are the Console's equals (above, at LIVE_SLOT). Chat's panel is taller than its drawer at each size: that
+ * is the room scrolling, never LIVE. Simple Mode is unchanged.
  */
 const OWN_ROOM_SIZES = [
   { width: 1024, height: 645 },
@@ -486,6 +694,26 @@ function liveBlock(win: Page) {
   }));
 }
 
+/** LIVE's block's parts and the room under it (the tool slot's, px), Pro Mode, for the record when a check fails. */
+function consoleBlock(win: Page) {
+  return win.locator(LIVE_SLOT).evaluate((slot) => {
+    const live = slot.querySelector('[data-testid="arrangement-live"]');
+    return {
+      block: live ? Math.round(live.getBoundingClientRect().height) : null,
+      room: document.querySelector('[data-arrangement-slot="tool"]')?.clientHeight ?? null,
+      parts: [...(live?.children ?? [])].map((el) => [
+        el.getAttribute('data-testid') ?? el.getAttribute('class') ?? el.tagName.toLowerCase(),
+        Math.round(el.getBoundingClientRect().height),
+      ]),
+    };
+  });
+}
+
+/** Where LIVE's parts are: Simple Mode's live column (liveParts), Pro Mode's Console (consoleParts). */
+function partsOf(win: Page, pro: boolean) {
+  return pro ? consoleParts(win) : liveParts(win);
+}
+
 for (const mode of ['pro', 'simple'] as const)
   for (const size of OWN_ROOM_SIZES)
     test(`${mode} Mode at ${String(size.width)} × ${String(size.height)}: LIVE stands still as each tool opens, and each panel's controls and its first part are reached in its own room`, async () => {
@@ -499,17 +727,36 @@ for (const mode of ['pro', 'simple'] as const)
           await expect(win.getByTestId('simple-mode')).toBeVisible();
         }
         await sizeOperatorWindow(app, win, size);
+        const pro = mode === 'pro';
         const column = win.getByTestId('live-column');
         await expect(win.getByTestId('live-preview')).toBeVisible();
-        await liveColumnToTop(column);
-        const block = await liveBlock(win);
-        await test.info().attach('live-block.json', {
-          body: JSON.stringify(block, null, 2),
-          contentType: 'application/json',
-        });
-        await expect(column, JSON.stringify(block)).toHaveAttribute('data-still', 'true');
-        const before = await liveParts(win);
+        if (pro) {
+          // alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): the Console's LIVE in its slot, measured as it is (the
+          // slot is never scrolled back here: it must be at its top already).
+          await expectConsole(win);
+          const block = await consoleBlock(win);
+          await test.info().attach('live-block.json', {
+            body: JSON.stringify(block, null, 2),
+            contentType: 'application/json',
+          });
+          await expectConsoleStands(win, JSON.stringify(block));
+        } else {
+          await liveColumnToTop(column);
+          const block = await liveBlock(win);
+          await test.info().attach('live-block.json', {
+            body: JSON.stringify(block, null, 2),
+            contentType: 'application/json',
+          });
+          await expect(column, JSON.stringify(block)).toHaveAttribute('data-still', 'true');
+        }
+        const before = await partsOf(win, pro);
         expect(before.scrolled, 'the column at its top').toEqual([0, 0]);
+        if (pro) {
+          expect(partsMissing(before), "LIVE's parts, the desk and its levels").toEqual([]);
+          await watchLiveScrolls(win);
+          // The ten tools: the top bar's chips, and below 1280 px More's items, by design (0f80bde1a; BUILD-SPEC §2).
+          await expectProToolInventory(win);
+        }
         const tools = [];
         for (const tool of EXPECTED_LIVE_TOOLS)
           if ((await win.getByTestId(`tool-rail-${tool.id}`).count()) === 1) tools.push(tool);
@@ -520,9 +767,10 @@ for (const mode of ['pro', 'simple'] as const)
             'Chat among them',
           ).toEqual(TALL_PANELS);
         for (const tool of tools) {
+          // A tool folded into More (Pro Mode, below 1280 px, by design) is reached through More (selectLiveTool).
           await selectLiveTool(win, tool.id);
-          await expect(column, `${tool.name}: LIVE stands`).toHaveAttribute('data-still', 'true');
-          expect(await liveParts(win), `${tool.name}: LIVE did not move as it opened`).toEqual(before);
+          await expectStands(win, pro, `${tool.name}: LIVE stands`);
+          expect(await partsOf(win, pro), `${tool.name}: LIVE did not move as it opened`).toEqual(before);
           // What it must show whole (Chat's messages, Picture in Picture's first part) is reached in the tools' box it
           // scrolls in, LIVE unmoved: seen whole there once scrolled to where it fits that box, and where it is taller
           // (Picture in Picture's, its line under Show wrapped, at 1024 wide and 700 px tall or less: P4e's "Yes,
@@ -576,7 +824,7 @@ for (const mode of ['pro', 'simple'] as const)
                   })
                   .toBe(true);
               }
-            expect(await liveParts(win), `${tool.name}: its first part reached, LIVE unmoved`).toEqual(
+            expect(await partsOf(win, pro), `${tool.name}: its first part reached, LIVE unmoved`).toEqual(
               before,
             );
           }
@@ -589,11 +837,14 @@ for (const mode of ['pro', 'simple'] as const)
             await control.scrollIntoViewIfNeeded();
             await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
           }
-          await expect(column, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
-          expect(await liveParts(win), `${tool.name}: reaching its controls moved nothing of LIVE`).toEqual(
-            before,
-          );
+          await expectStands(win, pro, `${tool.name}: LIVE still stands`);
+          expect(
+            await partsOf(win, pro),
+            `${tool.name}: reaching its controls moved nothing of LIVE`,
+          ).toEqual(before);
         }
+        if (pro)
+          expect(await liveScrolls(win), "no scroll of LIVE's slot or block as the tools opened").toBe(0);
       } finally {
         await app.close();
       }
@@ -607,6 +858,11 @@ for (const mode of ['pro', 'simple'] as const)
  * whole is (Chat's messages, Picture in Picture's first part), so each is seen whole once scrolled to; LIVE standing
  * still throughout. P4e's check above reaches each panel's first and last control; this one sees every button and
  * control, across and down.
+ * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): in Pro Mode, the Console's equals (at LIVE_SLOT above). LIVE's whole
+ * picture is in its own slot. LIVE's block, with the Sound desk under it where the levels now are (CHANGES-29 Layout
+ * §6), keeps every control inside the column's width, LIVE's slot's. The tool buttons are the top bar's chips, and at
+ * 1008 wide (below 1280 px, by design: 0f80bde1a, BUILD-SPEC §2) More and its items QR code, MIDI and OSC, each whole.
+ * Each open panel is in the tool slot's drawer.
  */
 const WINDOWS_UNSIZED = { width: 1008, height: 681 } as const;
 
@@ -622,37 +878,76 @@ for (const mode of ['pro', 'simple'] as const)
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
       await sizeOperatorWindow(app, win, WINDOWS_UNSIZED);
+      const pro = mode === 'pro';
       const column = win.getByTestId('live-column');
       const picture = win.getByTestId('live-preview');
-      await liveColumnToTop(column);
-      await expect(column).toHaveAttribute('data-still', 'true');
+      if (pro) {
+        await expectConsole(win);
+        await expectConsoleStands(win, 'LIVE stands');
+      } else {
+        await liveColumnToTop(column);
+        await expect(column).toHaveAttribute('data-still', 'true');
+      }
       await expect(picture).toBeInViewport({ ratio: 1 });
       expect(await cutOff(picture), 'LIVE: none of its picture cut off').toMatchObject({
         height: 0,
         width: 0,
       });
-      const before = await liveParts(win);
+      const before = await partsOf(win, pro);
+      if (pro) {
+        expect(partsMissing(before), "LIVE's parts, the desk and its levels").toEqual([]);
+        await watchLiveScrolls(win);
+      }
       // LIVE's own block: every control inside the column's width (the compact rows of P4e, Record's in Simple Mode).
-      const blockOut = await win.getByTestId('live-still').evaluate((block) => {
-        const col = (block.closest('[data-testid="live-column"]') ?? block).getBoundingClientRect();
-        return [...block.querySelectorAll('button, input, select, [role="slider"]')]
-          .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0)
-          .filter((el) => {
-            const b = el.getBoundingClientRect();
-            return b.left < col.left - 0.5 || b.right > col.right + 0.5;
+      // Pro Mode: LIVE's block and the Sound desk under it, with the levels, inside LIVE's slot's width.
+      const blockOut = pro
+        ? await win.locator(LIVE_SLOT).evaluate((slot) => {
+            const col = slot.getBoundingClientRect();
+            const blocks = [
+              slot.querySelector('[data-testid="arrangement-live"]'),
+              document.querySelector('[data-arrangement-slot="desk"]'),
+            ];
+            if (blocks.some((block) => block === null)) return ['no LIVE block or no desk'];
+            return blocks
+              .flatMap((block) => [
+                ...(block?.querySelectorAll('button, input, select, [role="slider"]') ?? []),
+              ])
+              .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0)
+              .filter((el) => {
+                const b = el.getBoundingClientRect();
+                return b.left < col.left - 0.5 || b.right > col.right + 0.5;
+              })
+              .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? '?');
           })
-          .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? '?');
-      });
+        : await win.getByTestId('live-still').evaluate((block) => {
+            const col = (block.closest('[data-testid="live-column"]') ?? block).getBoundingClientRect();
+            return [...block.querySelectorAll('button, input, select, [role="slider"]')]
+              .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0)
+              .filter((el) => {
+                const b = el.getBoundingClientRect();
+                return b.left < col.left - 0.5 || b.right > col.right + 0.5;
+              })
+              .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? '?');
+          });
       expect(blockOut, "LIVE's block: every control inside the column's width").toEqual([]);
-      // The tools' buttons: each brought into sight in the room under LIVE, whole, its words uncut, a 24 px target.
-      const buttons = win
-        .getByRole('toolbar', { name: 'Tools', exact: true })
-        .locator('[data-testid^="tool-rail-"]');
+      // The tools' buttons: each brought into sight in the room under LIVE (Simple Mode) or in the top bar (Pro Mode),
+      // whole, its words uncut, a 24 px target.
+      const toolbar = win.getByRole('toolbar', { name: 'Tools', exact: true });
+      if (pro) {
+        // The ten: the top bar's chips, then More's items at 1008, by design (live-tools.ts expectProToolInventory).
+        await expectProToolInventory(win);
+        expect(
+          await toolbar.evaluate(
+            (el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
+          ),
+          'the tools in the top bar',
+        ).toBe('top');
+      }
+      const buttons = toolbar.locator('[data-testid^="tool-rail-"]');
       const count = await buttons.count();
       expect(count, 'tool buttons').toBeGreaterThan(0);
-      for (let i = 0; i < count; i++) {
-        const button = buttons.nth(i);
-        const name = (await button.getAttribute('data-testid')) ?? String(i);
+      /** A tool button brought into sight: whole there, its words uncut, a 24 px target. */
+      const expectWhole = async (button: Locator, name: string): Promise<void> => {
         await button.scrollIntoViewIfNeeded();
         expect(await cutOff(button), `${name}: whole in sight`).toMatchObject({ height: 0, width: 0 });
         const fit = await button.evaluate((el) => ({
@@ -664,9 +959,35 @@ for (const mode of ['pro', 'simple'] as const)
         }));
         expect(fit.cut, `${name}: its words whole`).toBe(0);
         expect(Math.min(fit.width, fit.height), `${name}: a 24 px target`).toBeGreaterThanOrEqual(24);
+      };
+      for (let i = 0; i < count; i++) {
+        const button = buttons.nth(i);
+        await expectWhole(button, (await button.getAttribute('data-testid')) ?? String(i));
       }
-      expect(await liveParts(win), 'reaching every tool button moved nothing of LIVE').toEqual(before);
+      if (pro) {
+        // More and the tools in its menu at 1008 (QR code, MIDI and OSC fold below 1280 px, by design): More whole in
+        // the top bar, and each item whole in its open menu. The menu is then shut again by More.
+        const more = win.getByTestId('tool-more');
+        await expectWhole(more, 'tool-more');
+        await more.click();
+        const menu = win.getByTestId('tool-more-menu');
+        await expect(menu).toBeVisible();
+        const items = menu.locator('[data-testid^="tool-rail-"]');
+        expect(
+          await items.evaluateAll((all) => all.map((el) => el.getAttribute('data-testid'))),
+          "More's items at 1008",
+        ).toEqual(['tool-rail-qr-code', 'tool-rail-midi', 'tool-rail-osc']);
+        const folded = await items.count();
+        for (let i = 0; i < folded; i++) {
+          const item = items.nth(i);
+          await expectWhole(item, (await item.getAttribute('data-testid')) ?? `More's ${String(i)}`);
+        }
+        await more.click();
+        await expect(menu).toBeHidden();
+      }
+      expect(await partsOf(win, pro), 'reaching every tool button moved nothing of LIVE').toEqual(before);
       // Each tool open in the column: everything it shows inside the column's width, the room never scrolling sideways.
+      // Pro Mode: in the tool slot's drawer under LIVE; a tool folded into More reached through More (selectLiveTool).
       for (const tool of EXPECTED_LIVE_TOOLS) {
         if ((await win.getByTestId(`tool-rail-${tool.id}`).count()) === 0) continue;
         await selectLiveTool(win, tool.id);
@@ -699,9 +1020,10 @@ for (const mode of ['pro', 'simple'] as const)
           out: [],
           tall: [],
         });
-        await expect(column, `${tool.name}: LIVE stands`).toHaveAttribute('data-still', 'true');
-        expect(await liveParts(win), `${tool.name}: LIVE did not move`).toEqual(before);
+        await expectStands(win, pro, `${tool.name}: LIVE stands`);
+        expect(await partsOf(win, pro), `${tool.name}: LIVE did not move`).toEqual(before);
       }
+      if (pro) expect(await liveScrolls(win), "no scroll of LIVE's slot or block").toBe(0);
     } finally {
       await app.close();
     }

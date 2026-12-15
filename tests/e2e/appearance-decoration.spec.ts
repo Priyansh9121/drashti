@@ -1,7 +1,6 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
-import { builtIn } from '../../src/shared/appearance/appearances';
 import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
 import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
 import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
@@ -18,14 +17,14 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  * in Pro Mode and Simple Mode. Black draws exactly as at 9ed5d00 (the values below were read from that build),
  * whatever the colourful ones now draw; White, softened to paper in Session 60 (the owner's Q60-36, Q2 A), draws its
  * own new colours where White always drew everything. Placeholder content only.
+ *
+ * alpha.29: Dhaja and Tiranga are gone with the old appearances and no colour set has a band (their tests retired
+ * below, a lead-approved supersede, 16 Dec); every set draws none (noBand).
  */
 
 /** "#rrggbb" as getComputedStyle writes it. */
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
-
-const style = (l: Locator, prop: string) =>
-  l.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
 /*
  * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone, Black and White's among them; each layout has its own
@@ -98,77 +97,36 @@ async function spaceHeadings(win: Page) {
   return { library, flow: await headingDrawn(win, FLOW_HEADING) };
 }
 
-/** The band's blocks: each one's colour and width. */
-const bandBlocks = (win: Page) =>
-  win.locator('[data-band] > span').evaluateAll((spans) =>
-    spans.map((s) => ({
-      colour: getComputedStyle(s).backgroundColor,
-      width: s.getBoundingClientRect().width,
-    })),
-  );
+/*
+ * Retired, a lead-approved supersede (16 Dec, under the owner's delegation): alpha.29 has no decorated look to draw a
+ * band. The test blocks "dhaja: …" and "tiranga: its header and band in its colours, the states on a panel, the band
+ * hidden from screen readers; axe passes; forced colours take the decoration away" (one per look, from
+ * `for (const id of ['dhaja', 'tiranga'])`, with their helper `bandBlocks`) are removed: Dhaja and Tiranga, the
+ * Session 42 "more colourful appearances", went with the old appearances (CHANGES-29.md Colour §1 "The old appearances
+ * are gone", §4 every other old appearance -> Black or White by that setting). Main starts with the bundled colour
+ * catalogues alone (cf6f14bd1 "Start Main with the twenty bundled colour catalogues", on bc490edcf "Prepare strict
+ * catalogue service mount"; 0fa3a7e34 sc-pstart), so `appearance-dhaja` and `appearance-tiranga` are no menu items, and
+ * the two ids are read as legacy ids, Follow the computer's Black or White (59c653fd4 "Persist arrangement choices";
+ * legacy-appearance-ids.v1.json). No catalogue set has a band: combinationAppearance gives every set `band: []`
+ * (combination-appearance.ts), so vars.ts draws the band 0 px tall (`--band-height: 0px`). That a catalogue set draws no
+ * band is held below, in Pro Mode, by noBand in the Black and White tests and the zones test (Saffron, Festival's Holi
+ * Register, Black, White), and in forced colours for every catalogue set by appearance-professional.spec.ts's family
+ * tests (`[data-band]` hidden).
+ */
 
-for (const id of ['dhaja', 'tiranga']) {
-  test(`${id}: its header and band in its colours, the states on a panel, the band hidden from screen readers; axe passes; forced colours take the decoration away`, async () => {
-    test.setTimeout(120_000);
-    const a = builtIn(id);
-    if (!a) throw new Error(`${id} is not a built-in appearance`);
-    const { app } = await launchApp();
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await helpOn(win);
-    await chooseMenuItem(app, `appearance-${id}`);
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
-    await inAShow(win);
-    const d = a.decoration;
-    const header = win.getByTestId('app-header');
-    expect(await style(header, 'background-color')).toBe(rgb(d.header));
-    expect(await style(header.getByRole('heading', { level: 1 }), 'color')).toBe(rgb(d['on-header']));
-    expect(await style(header.getByTestId('open-stream'), 'color')).toBe(rgb(d['on-header-muted']));
-    // (Its What is this? beside Stream, in the header's own words and edge until alpha.27, went to the Stream panel's
-    // header: ui-top11, the lead's call A. The header has no ? now; top-bar-still.spec.ts holds that.)
-    // LIVE, ON AIR and the network are read on the appearance's panel, never on the header's colour.
-    expect(await style(win.getByTestId('header-states'), 'background-color')).toBe(rgb(a.colours.panel));
-    await expect(win.getByTestId('header-states').getByTestId('live-status')).toBeVisible();
-
-    // The band: its colours side by side, 6 px tall, under the header; no words, and hidden from screen readers.
-    const band = win.locator('[data-band]');
-    await expect(band).toHaveAttribute('aria-hidden', 'true');
-    await expect(band).toHaveText('');
-    expect((await band.boundingBox())?.height).toBe(6);
-    const blocks = await bandBlocks(win);
-    expect(blocks.filter((b) => b.width > 0).map((b) => b.colour)).toEqual(d.band.map(rgb));
-    const widths = blocks.filter((b) => b.width > 0).map((b) => b.width);
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
-
-    // The second colour marks the chosen tab and the chosen row; headings are in theirs.
-    const tab = win.locator('[role="tab"][aria-selected="true"] [data-glide]').first();
-    expect(await style(tab, 'background-color')).toBe(rgb(d.second));
-    expect(await style(win.locator(PANEL_HEADING).first(), 'color')).toBe(rgb(d.heading));
-
-    await expectNoSeriousA11yIssues(win, `${id}: Pro Mode in a show`);
-    await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
-    await expect(win.getByTestId('simple-mode')).toBeVisible();
-    expect(await style(win.getByTestId('simple-mode').locator('header').first(), 'background-color')).toBe(
-      rgb(d.header),
-    );
-    await expect(win.locator('[data-band]')).toBeVisible();
-    await expectNoSeriousA11yIssues(win, `${id}: Simple Mode`);
-
-    // Forced colours (a Windows contrast theme): the system's colours, no band.
-    await win.emulateMedia({ forcedColors: 'active' });
-    await win.evaluate(
-      () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
-    );
-    await expect(win.locator('[data-band]')).toBeHidden();
-    expect(
-      await style(win.getByTestId('simple-mode').locator('header').first(), 'background-color'),
-    ).not.toBe(rgb(d.header));
-    await expectNoSeriousA11yIssues(win, `${id}: Simple Mode in forced colours`, undefined, [
-      'color-contrast',
-    ]);
-    await win.emulateMedia({ forcedColors: 'none' });
-    await app.close();
-  });
+/**
+ * No band (above): a catalogue set has none (`band: []`), so the band under the header is 0 px tall (vars.ts
+ * `--band-height: 0px`; app.css `[data-band] { height: var(--band-height) }`), drawn nowhere, and still hidden from
+ * screen readers (ui/Decoration.tsx Band, in the arranged header's `.arrangement-header-band`, Header.tsx).
+ */
+async function noBand(win: Page, a: Appearance) {
+  expect(a.decoration.band, `${a.name}: no band of its own`).toEqual([]);
+  const band = win.locator('[data-band]');
+  await expect(band).toHaveCount(1);
+  await expect(band).toHaveAttribute('aria-hidden', 'true');
+  await expect(band).toHaveText('');
+  await expect(band).toHaveCSS('height', '0px');
+  await expect(band).toBeHidden();
 }
 
 /*
@@ -396,7 +354,10 @@ async function drawnFor(win: Page, a: Appearance) {
         ? rgb(c['panel-3'])
         : await filledAs(win, `color-mix(in srgb, ${c.fg} 10%, ${c['panel-3']})`),
     ],
-    heading: [rgb(d.heading)],
+    // alpha.29 (fc493e8b14, "Give every column its own words in a colour set"): Audio's heading is on its title strip
+    // in the right column, so it draws in that column's own words on its band, --zone-right-on-band (app.css: a
+    // strip's --color-heading is --zone-on-band-now); was the window's heading colour, d.heading (lead's stale rule).
+    heading: [rgb(token(a, '--zone-right-on-band'))],
     under: PLACES.under,
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
@@ -416,6 +377,7 @@ test('Black, the Console catalogue’s since alpha.29, draws its own colours whe
   const now = await fingerprint(win);
   console.info(`Black: ${JSON.stringify(now)}`);
   expect(now).toEqual(await drawnFor(win, black));
+  await noBand(win, black);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -439,6 +401,7 @@ test('White, the Console catalogue’s since alpha.29 (the paper White gone with
   console.info(`White: ${JSON.stringify(now)}`);
   const c = white.colours;
   expect(now).toEqual(await drawnFor(win, white));
+  await noBand(win, white);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -519,10 +482,10 @@ for (const id of ['saffron', 'console-festival-holi-register', 'black', 'white']
       right: rgb(a.zones.right.panel),
       bar: rgb(a.zones.bar.panel),
       header: d.header === d['header-2'] ? 'none' : gradient(d.header, d['header-2']),
-      strip:
-        d.strip !== a.colours.panel || d['strip-2'] !== a.colours.panel
-          ? gradient(d.strip, d['strip-2'])
-          : 'none',
+      // The open playlist's title strip is in the middle column, which draws its own strips since fc493e8b14 ("Give
+      // every column its own words in a colour set": each column its own band, layout-middle.css): the middle
+      // zone's band, both ends; was the left zone's (vars.ts stripImage).
+      strip: gradient(token(a, '--zone-middle-band'), token(a, '--zone-middle-band')),
       // A lit layer button: its own edge, no fill, and LIVE's frame colour on its dot.
       lit: ['rgba(0, 0, 0, 0)', rgb(token(a, '--clear-slide-edge'))],
       litMark: rgb(token(a, '--zone-right-live-edge')),
@@ -547,6 +510,8 @@ for (const id of ['saffron', 'console-festival-holi-register', 'black', 'white']
         new Set([a.zones.left.panel, a.zones.middle.ink, a.zones.right.panel, a.zones.bar.panel]).size,
       ).toBe(4);
     }
+    // No band, in the plain sets and the festival's namesake alike (the decorated looks retired above).
+    await noBand(win, a);
     await expectNoSeriousA11yIssues(win, `${id}: its zones in a show`);
     await app.close();
   });

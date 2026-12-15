@@ -19,13 +19,7 @@ import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
-import {
-  EXPECTED_LIVE_TOOLS,
-  SIMPLE_ONLY_LIVE_TOOLS,
-  selectLiveTool,
-  visitEachLiveTool,
-  mountLegacyLiveTools,
-} from './live-tools';
+import { EXPECTED_LIVE_TOOLS, SIMPLE_ONLY_LIVE_TOOLS, selectLiveTool, visitEachLiveTool } from './live-tools';
 
 /*
  * "What is this?" on the operator panels (Session 25): the ? on a panel's heading opens its two or
@@ -729,33 +723,47 @@ test('an open card has exactly one position in a whole Tab circuit, through ever
   await app.close();
 });
 
+/*
+ * alpha.29 (lead-approved, 16 Dec: the legacy fixture is retired, d10581c36 and 847a5be00): what MUST-2 guards, a
+ * keyboard opening of an adjacent card closing the older one with backward focus visible, is the Help cards' own
+ * (WhatIsThis.tsx), not a fold's, so it is checked in the built Console window, not a fixture. Its pair was MIDI's and
+ * OSC's sections, adjacent in alpha.28's column (the legacy fixture kept them so after the one-body rail, 5c9296208,
+ * its OSC header between their two ?). The Console's tool slot holds one tool at a time (ToolDock.tsx), so no two tool
+ * sections are adjacent there; the adjacent pair in that right column is LIVE's ? (LivePreview.tsx, LIVE's title line)
+ * and Back and Next's ? (NextBack.tsx, Up next's line), both in the arranged LIVE (ArrangementLive.tsx; 2d2aa5976).
+ * Nothing between them takes the keyboard (Up next's picture and words are not focusable; the live zoom's buttons come
+ * only with a zoomable picture, LiveZoom.tsx), so one Tab from the older card's Got it reaches the next ?, as from
+ * MIDI's ? it reached OSC's before the fixture (62f9b6848); backward, each stop is visible with its ring as before.
+ */
 test('keyboard opening an adjacent card closes the older card and keeps backward focus visible (helpcards MUST-2)', async () => {
   const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await win.setViewportSize(CI_WINDOW);
-  await operatorReady(win);
-  await helpOn(win);
-  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
   try {
-    legacy = await mountLegacyLiveTools(win, test.info());
-    const fixture = legacy.root;
-    const midi = fixture.getByTestId('what-is-this-midi');
-    const osc = fixture.getByTestId('what-is-this-osc');
-    const oscToggle = fixture.getByTestId('group-osc-toggle');
-    await midi.focus();
+    const win = await operatorPage(app);
+    await win.setViewportSize(CI_WINDOW);
+    await operatorReady(win);
+    await helpOn(win);
+    const live = win.getByTestId('what-is-this-live');
+    const nextBack = win.getByTestId('what-is-this-nextback');
+    for (const ask of [live, nextBack])
+      expect(
+        await ask.evaluate(
+          (el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
+        ),
+        'the ? in the arranged LIVE’s slot',
+      ).toBe('live');
+    await live.focus();
     await win.keyboard.press('Enter');
     const card = win.getByTestId('what-is-this');
-    await expect(card).toContainText(PANEL_HELP.midi.text);
+    await expect(card).toContainText(PANEL_HELP.live.text);
+    await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
     await win.keyboard.press('Tab');
-    await expect(oscToggle).toBeFocused();
-    await win.keyboard.press('Tab');
-    await expect(osc).toBeFocused();
+    await expect(nextBack).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(card).toHaveCount(1);
-    await expect(card).toContainText(PANEL_HELP.osc.text);
-    await expect(midi).toHaveAttribute('aria-expanded', 'false');
+    await expect(card).toContainText(PANEL_HELP.nextback.text);
+    await expect(live).toHaveAttribute('aria-expanded', 'false');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-    for (const target of [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle, midi]) {
+    for (const target of [card.getByRole('button', { name: 'Open the manual' }), nextBack, live]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
       expect(
@@ -773,11 +781,7 @@ test('keyboard opening an adjacent card closes the older card and keeps backward
     }
     await expect(card).toHaveCount(1);
   } finally {
-    try {
-      await legacy?.dispose();
-    } finally {
-      await app.close();
-    }
+    await app.close();
   }
 });
 
