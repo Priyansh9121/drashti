@@ -1,7 +1,7 @@
 /**
- * gold-sparks and particles-gl in sc-maxgpu's kernel (8e607e42e, with its point takeover 32002f77e): the adapter
- * accepts each whole item on every band, and its own frames (maxVolumeFrame29: beads from volumeBeads29, a live
- * rail's sweep and takeover path) sit on the flat twin's dots and line.
+ * gold-sparks and particles-gl in sc-maxgpu's kernel (8e607e42e, with its point takeover 32002f77e and 051726a8c):
+ * the adapter accepts each whole item on every band, and its own frames (maxVolumeFrame29: beads from volumeBeads29,
+ * a live rail's sweep and takeover path) sit on the flat twin's dots and line.
  */
 import { describe, expect, it } from 'vitest';
 import type { TemplateVolume29 } from '../lower-third-template-types-29';
@@ -21,12 +21,7 @@ import {
   type LtMotionPhase29,
   type LtNodeFrame29,
 } from './contract';
-import {
-  GOLD_SPARKS_MOTION_29,
-  GOLD_SPARKS_TRAIL_COUNT_29,
-  GOLD_SPARKS_TRAIL_LAG_MS_29,
-  goldSparksGpuFor29,
-} from './gold-sparks';
+import { GOLD_SPARKS_MOTION_29, GOLD_SPARKS_TRAIL_COUNT_29, goldSparksGpuFor29 } from './gold-sparks';
 import { LT_GPU_PX_PER_UNIT_29, ltGpuFraction29, ltGpuShift29, ltGpuSpace29 } from './gpu';
 import { PARTICLES_GL_MOTION_29, particlesGlGpuFor29 } from './particles-gl';
 
@@ -239,9 +234,8 @@ describe("gold-sparks and particles-gl in sc-maxgpu's kernel", () => {
     const ctx = sampleLtContext29({ box, from });
     const volumes = goldSparksGpuFor29(box);
     const previous = shifted(goldSparksGpuFor29(from), from, box);
-    // The morph lands (pathBoundsMorph 1) at this ms; a trail point's place is (count x lag) ms older than its head's.
+    // The morph lands (pathBoundsMorph 1) at this ms.
     const landed = (volumes[1]?.takeover.keyframes.find((k) => k.morph === 1)?.p ?? NaN) * motion.takeoverMs;
-    const deepest = GOLD_SPARKS_TRAIL_COUNT_29 * GOLD_SPARKS_TRAIL_LAG_MS_29;
     for (let ms = 0; ms <= motion.takeoverMs; ms += 10) {
       const frame = motion.frame('takeover', ms, ctx);
       const kernel = kernelFrame(motion.id, box, volumes, 'takeover', ms, motion.takeoverMs, previous);
@@ -252,13 +246,18 @@ describe("gold-sparks and particles-gl in sc-maxgpu's kernel", () => {
       // The emitter blends from where the outgoing emitter is now (its radius is this band's once the morph lands).
       const emitter = kernel.beads.get('volume-p0')?.[0];
       expectBead(emitter, dotOf(box, node(frame.nodes, 'p0')), `${where} p0`, ms >= landed);
-      // The trail, once every trail point's moment is past the morph. Before that the kernel moves the field's anchor
-      // by the present morph while a trail point's place is older (sc-maxgpu has the fix): not pinned here.
-      if (ms >= landed + deepest)
-        (kernel.beads.get('volume-p1') ?? []).forEach((bead, m) => {
-          const i = GOLD_SPARKS_TRAIL_COUNT_29 - 1 - m;
-          expectBead(bead, dotOf(box, node(frame.nodes, `p1-${String(i)}`)), `${where} p1-${String(i)}`);
-        });
+      // The trail: each point where the emitter was, its anchor blended at that moment (051726a8c), along the line
+      // throughout. Its drop into p1 is this band's on the GPU and morphs with the bands in the twin, so the whole bead
+      // is pinned once the morph lands.
+      const trail = kernel.beads.get('volume-p1') ?? [];
+      expect(trail).toHaveLength(GOLD_SPARKS_TRAIL_COUNT_29);
+      trail.forEach((bead, m) => {
+        const i = GOLD_SPARKS_TRAIL_COUNT_29 - 1 - m;
+        const twin = dotOf(box, node(frame.nodes, `p1-${String(i)}`));
+        const at = `${where} p1-${String(i)}`;
+        expect(Math.abs(bead.x - twin.x), `${at} x`).toBeLessThan(0.01);
+        if (ms >= landed) expectBead(bead, twin, at);
+      });
     }
   });
 
