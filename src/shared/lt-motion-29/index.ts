@@ -5,11 +5,11 @@
 import './corner-close';
 import './glint-edge';
 import './glint-twice';
+import './hairline-type';
 import './sidebar-glint';
 import './sidebar-push';
+import './split-stagger';
+import './tab-stack';
 import './underline-dual';
 import './word-cascade-fade';
 export { ltMotion29, ltMotionIds29 } from './contract';
-import './hairline-type';
-import './split-stagger';
-import './tab-stack';
