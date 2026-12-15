@@ -125,6 +125,34 @@ export function installOperatorMotion(doc: Document): () => void {
         });
         doc.body.append(host);
       }
+      // Every channel's frames, curve and time are read before the paint is made: read after it, each read made the
+      // page work out its styles again for the new node (alpha.29 sc-panim). They read only the host's own tokens and
+      // box, which the paint does not change.
+      const inputs = plan.channels.map((channel) => {
+        const frames = plan.frames
+          ? [...plan.frames(channel)]
+          : channel.keyframes.map((key) => {
+              const value =
+                typeof key.value === 'string'
+                  ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
+                      win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
+                    )
+                  : key.value;
+              return value;
+            });
+        if (plan.previous) frames[0] = plan.previous[channel.property];
+        const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
+        const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
+        const numbers = curve?.[1]?.split(',').map(Number);
+        const spring = channel.easingToken === 'spring-snappy';
+        const ease = spring
+          ? operatorSpringProgress
+          : numbers?.length === 4
+            ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
+            : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
+        const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
+        return { channel, frames, ease, duration };
+      });
       const paint = plan.existingPaint
         ? ownToggleKnob(plan.existingPaint)
         : createOperatorPaint(host, plan.kind);
@@ -141,30 +169,8 @@ export function installOperatorMotion(doc: Document): () => void {
         if (plan.detached) host.remove();
       };
       try {
-        for (const channel of plan.channels) {
-          const frames = plan.frames
-            ? [...plan.frames(channel)]
-            : channel.keyframes.map((key) => {
-                const value =
-                  typeof key.value === 'string'
-                    ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
-                        win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
-                      )
-                    : key.value;
-                return value;
-              });
-          if (plan.previous) frames[0] = plan.previous[channel.property];
+        for (const { channel, frames, ease, duration } of inputs) {
           paint.node.style.transformOrigin = plan.origin ?? channel.transformOrigin;
-          const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
-          const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
-          const numbers = curve?.[1]?.split(',').map(Number);
-          const spring = channel.easingToken === 'spring-snappy';
-          const ease = spring
-            ? operatorSpringProgress
-            : numbers?.length === 4
-              ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
-              : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
-          const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
           animationFactoryStarts++;
           if (request.item === 'D-01') knobAnimationStarts++;
           const controls = animate(
