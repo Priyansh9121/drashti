@@ -84,8 +84,10 @@ describe('the Animation tab lists the 48 reviewed designs', () => {
       expect(text(html, 'lower-third-out-chosen')).toBe('Its own way out');
       const note = decode(/data-testid="lower-third-design-note"[^>]*>(.*?)<\/div>/u.exec(html)?.[1] ?? '');
       expect(note).toMatch(/^<p>(Pro|Max): /u);
-      // No document here: Interface motion reads as Calm, as the preview's does.
-      expect(note).toContain('This preview shows only its calm fade: Interface motion is Calm.');
+      // No document here: Appearance's Motion reads as Calm, as the preview's does; said in that window's words.
+      expect(note).toContain(
+        '<p>This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.</p>',
+      );
       // An out of its own chosen since: that is said instead.
       expect(text(draw(id, { outAnimation: 'fade-steady' }), 'lower-third-out-chosen')).toBe('Fade out');
     },
