@@ -22,8 +22,9 @@ import { bubble, openChatSection, operatorSays } from './chat-people';
  * status beside them it folds its last tools into More (`tool-more`, its menu `tool-more-menu`; tool-rail-layout.ts),
  * as many as it measures (top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of BUILD-SPEC.md §2's "At 1024
  * px, QR, MIDI and OSC fold into More" and 0f80bde1a's 1280 px; ./top-bar-fold.ts checks it). The shared live-tools.ts
- * still reads alpha.28's rail (expectProToolInventory: a vertical toolbar holding all ten; selectLiveTool: the trigger
- * visible at once), so these local equals stand in for it here. CI's window pins that the top bar folds there.
+ * reads the same (expectProToolInventory: the toolbar where the arrangement places it, 5b1240a0c4, with the measured
+ * fold; selectLiveTool: a folded tool reached through More, 45dd54aa3); these local equals check it here as well. CI's
+ * window pins that the top bar folds there.
  */
 
 /** The place a node lies in the arranged grid. */
