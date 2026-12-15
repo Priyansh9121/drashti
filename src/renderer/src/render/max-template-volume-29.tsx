@@ -23,6 +23,7 @@ import {
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
 import { effectsChip } from './capability';
+import { leaveThenRelease } from './gpu-release';
 import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
 
 export type MaxVolumeFactory29 = (
@@ -284,8 +285,8 @@ export function MaxTemplateVolumeLayer29({
     return () => {
       live = false;
       register(null);
-      host.dispose();
-      element.remove();
+      // Its GPU context goes once frames without the canvas are on screen: at once, the hall drew one white frame.
+      leaveThenRelease(element, () => host.dispose());
     };
   }, [route.mode, spec, gpu, environment.scope, environment.visible, chip, register, show, three]);
   return (

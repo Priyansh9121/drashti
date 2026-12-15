@@ -10,6 +10,7 @@ import { sampleLtContext29 } from '../../../shared/lt-motion-29/conformance';
 import { maxVolumeFrame29, maxVolumeSpec29 } from '../../../shared/max-template-volume-29';
 import { LowerThirdView } from './LowerThirdView';
 import type { LtMotionTargets29 } from './lt-motion-overlay-29';
+import { GPU_RELEASE_AFTER_MS, leaveThenRelease } from './gpu-release';
 import { createLtVolumeLayer29, LT_VOLUME_SOURCE_29 } from './lt-motion-volume-29';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
 import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
@@ -171,6 +172,37 @@ describe('the volume layer: the shared session, the frame loop’s paint, the fl
     layer.dispose();
     expect(made.dispose).toHaveBeenCalledTimes(1);
     expect(hidden(o)).toEqual([]);
+  });
+
+  it('leaving the page: its flat twin back and its canvas gone at once, its GPU context only 250 ms later (sc-orn12)', () => {
+    vi.useFakeTimers();
+    try {
+      const made = backend();
+      const layer = createLtVolumeLayer29({ ...base, canvas: canvas() }, () => made);
+      if (!layer) throw new Error('Expected a layer');
+      const o = overlay();
+      expect(layer.paint({ owned: { phase: 'in', ms: 350 }, overlay: o, alpha: 1, transform: '' })).toBe(
+        'max',
+      );
+      expect(hidden(o)).toEqual(GOLD_SPARKS_D5B);
+      // As useLtMotionVolume29's cleanup ends it.
+      const element = { remove: vi.fn() };
+      layer.leave();
+      leaveThenRelease(element, () => layer.dispose());
+      expect(hidden(o)).toEqual([]);
+      expect(element.remove).toHaveBeenCalledTimes(1);
+      expect(made.dispose).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(GPU_RELEASE_AFTER_MS - 1);
+      expect(made.dispose).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(made.dispose).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(element.remove).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(made.dispose).mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(hidden(o)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('on a failure, reports Pro, frees the GPU and shows the flat twin again', () => {
