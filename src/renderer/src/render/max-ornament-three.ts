@@ -1,17 +1,25 @@
 import {
   AmbientLight,
   BufferGeometry,
+  CircleGeometry,
   CurvePath,
+  DynamicDrawUsage,
+  Euler,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  IcosahedronGeometry,
+  InstancedBufferAttribute,
+  InstancedMesh,
   LineCurve3,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
   Path,
   PerspectiveCamera,
   PointLight,
+  Quaternion,
   Scene,
   Shape,
   ShapeUtils,
@@ -24,8 +32,10 @@ import {
   ornamentUnit,
   readMaxOrnament,
   type MaxOrnamentSpec,
+  type OrnamentBeadProfile,
   type OrnamentFrame,
   type OrnamentNode,
+  type OrnamentPose,
   type OrnamentVolumeProfile,
 } from '../../../shared/max-ornament';
 
@@ -40,6 +50,34 @@ export const VOLUME_CHANNEL_WALL = 0.2;
 export const VOLUME_RAIL_SIDES = 12;
 /** A chamfered solid's bevel, as a share of its thickness (owner's look). */
 export const VOLUME_CHAMFER = 0.18;
+/** A round bead is an icosphere of this detail (80 triangles); a flat bead a disc of this many sides (owner's look). */
+export const VOLUME_BEAD_DETAIL = 1;
+export const VOLUME_DISC_SIDES = 12;
+/** The instanced attribute that carries each bead's own opacity. */
+export const BEAD_OPACITY = 'beadOpacity';
+
+/** One bead's mesh, 1 across: a round bead, or a disc facing the viewer (+z). */
+function beadGeometry(bead: OrnamentBeadProfile): BufferGeometry {
+  return bead === 'rounded-rail'
+    ? new IcosahedronGeometry(0.5, VOLUME_BEAD_DETAIL)
+    : new CircleGeometry(0.5, VOLUME_DISC_SIDES);
+}
+
+/**
+ * The standard material, with each bead's own opacity (BEAD_OPACITY) multiplied into its alpha: three.js's own shader
+ * chunks, no texture. Used as the bead material's onBeforeCompile.
+ */
+export function beadOpacityShader(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>\nattribute float ${BEAD_OPACITY};\nvarying float vBeadOpacity;`,
+    )
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvBeadOpacity = ${BEAD_OPACITY};`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vBeadOpacity;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vBeadOpacity;');
+}
 
 type V3 = readonly [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -244,6 +282,24 @@ interface Volume {
   group: Group;
   centre: readonly [number, number];
   materials: Material[];
+  /**
+   * A live node (a point field): its group only moves; this places its parts every frame from the pose, through
+   * `place` (the pose's scale and turns about the anchor, relative to the group).
+   */
+  live?: (pose: OrnamentPose, place: Place) => void;
+}
+/** A live node's local point (world units about its anchor, y up) -> [x, y, z] relative to its group, and a size factor. */
+type Place = (x: number, y: number, z: number) => readonly [number, number, number, number];
+
+/** As a static node's group would place it: scale (scale x sx, sy, sz), then turns (XYZ), about the anchor. */
+function placement(pose: OrnamentPose): Place {
+  const e = new Matrix4().compose(
+    new Vector3(0, 0, 0),
+    new Quaternion().setFromEuler(new Euler(pose.rx, pose.ry, pose.rz)),
+    new Vector3(pose.scale * (pose.sx ?? 1), pose.scale * (pose.sy ?? 1), pose.scale * (pose.sz ?? 1)),
+  ).elements;
+  const [a = 1, b = 0, c = 0, , d = 0, f = 1, g = 0, , h = 0, i = 0, j = 1] = e;
+  return (x, y, z) => [a * x + d * y + h * z, b * x + f * y + i * z, c * x + g * y + j * z, 1];
 }
 
 /** CPU scene construction is separate from the explicitly gated WebGL renderer. No texture, font or network asset. */
@@ -266,6 +322,9 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
   scene.add(ambient, key);
   const geometries = new Set<BufferGeometry>();
   const materials = new Set<Material>();
+  const instanced = new Set<InstancedMesh>();
+  // Triangles drawn beyond each geometry's own once (a point field draws its bead `count` times).
+  let repeated = 0;
   const volumes = new Map<string, Volume>();
   const origin = [spec.bounds.x + spec.bounds.width / 2, spec.bounds.y + spec.bounds.height / 2] as const;
   const materialDepth = { metal: 0.12, paper: 0.035, ceramic: 0.1, glass: 0.19 }[spec.material];
@@ -277,6 +336,8 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (const mesh of instanced) mesh.dispose();
+    instanced.clear();
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     geometries.clear();
@@ -284,7 +345,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     volumes.clear();
     scene.remove(root, ambient, key);
   };
-  const material = (colour: string, target: Volume, own?: VolumeNode) => {
+  const material = (colour: string, target: Volume, own?: { metalness: number; roughness: number }) => {
     const made = new MeshStandardMaterial({
       color: colour,
       metalness: own ? own.metalness : (finish[0] ?? 0),
@@ -302,7 +363,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     target.group.add(new Mesh(geometry, material(colour, target, own)));
   };
   const centreOf = (node: OrnamentNode): readonly [number, number] => {
-    if (node.kind === 'volume') return node.anchor;
+    if (node.kind === 'volume' || node.kind === 'points') return node.anchor;
     if (node.kind === 'ellipse') return [node.cx, node.cy];
     if (node.kind === 'rect') return [node.x + node.width / 2, node.y + node.height / 2];
     return [
@@ -321,6 +382,44 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
       };
       volume.group.name = node.id;
       volume.group.position.set(volume.centre[0], volume.centre[1], 0);
+      if (node.kind === 'points') {
+        const bead = beadGeometry(node.bead);
+        geometries.add(bead);
+        const alpha = new InstancedBufferAttribute(new Float32Array(node.count), 1);
+        alpha.setUsage(DynamicDrawUsage);
+        bead.setAttribute(BEAD_OPACITY, alpha);
+        const made = material(node.fill, volume, node);
+        // Beads overlap their own trail and particles: blended, never cutting each other out of the depth buffer.
+        made.depthWrite = false;
+        made.onBeforeCompile = beadOpacityShader;
+        made.customProgramCacheKey = () => 'max-ornament-bead';
+        const mesh = new InstancedMesh(bead, made, node.count);
+        mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        mesh.count = 0;
+        // Its places change every frame; the field's box is inside the bounds the camera frames.
+        mesh.frustumCulled = false;
+        instanced.add(mesh);
+        volume.group.add(mesh);
+        repeated += triangles(bead) * (node.count - 1);
+        const matrix = new Matrix4();
+        volume.live = (pose, place) => {
+          const beads = (pose.beads ?? []).slice(0, node.count);
+          // A bead keeps facing the viewer: the pose turns its place, and scales its size by its own x and y.
+          const size = pose.scale * Math.sqrt(Math.max(0, (pose.sx ?? 1) * (pose.sy ?? 1)));
+          beads.forEach(([x, y, z, diameter, opacity], i) => {
+            const [px, py, pz, k] = place(x, y, z);
+            const across = Math.max(0, diameter * size * k);
+            mesh.setMatrixAt(i, matrix.makeScale(across, across, across).setPosition(px, py, pz));
+            alpha.setX(i, Math.min(1, Math.max(0, opacity)));
+          });
+          mesh.count = beads.length;
+          mesh.instanceMatrix.needsUpdate = true;
+          alpha.needsUpdate = true;
+        };
+        volumes.set(node.id, volume);
+        root.add(volume.group);
+        continue;
+      }
       if (node.kind === 'volume') {
         const path = node.path.map(([x, y, z]) => [x * unit, -y * unit, z * unit] as const);
         const size = node.section * unit;
@@ -410,7 +509,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     dispose();
     throw error;
   }
-  let count = 0;
+  let count = repeated;
   for (const geometry of geometries) count += triangles(geometry);
   if (spec.triangleBudget !== undefined && count > spec.triangleBudget) {
     dispose();
@@ -426,6 +525,15 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
       for (const pose of frame.nodes) {
         const volume = volumes.get(pose.id);
         if (!volume) continue;
+        if (volume.live) {
+          volume.group.position.set(volume.centre[0] + pose.x, volume.centre[1] + pose.y, pose.z);
+          volume.group.rotation.set(0, 0, 0);
+          volume.group.scale.set(1, 1, 1);
+          volume.group.visible = pose.opacity > 0;
+          for (const material of volume.materials) material.opacity = pose.opacity;
+          volume.live(pose, placement(pose));
+          continue;
+        }
         volume.group.position.set(volume.centre[0] + pose.x, volume.centre[1] + pose.y, pose.z);
         volume.group.rotation.set(pose.rx, pose.ry, pose.rz);
         volume.group.scale.set(

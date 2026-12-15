@@ -20,6 +20,7 @@ const valid = (frame: OrnamentFrame) =>
       node.sx ?? 1,
       node.sy ?? 1,
       node.sz ?? 1,
+      ...(node.beads ?? []).flat(),
     ]),
   ].every(Number.isFinite);
 

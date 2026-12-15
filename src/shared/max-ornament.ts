@@ -4,6 +4,13 @@ export type OrnamentPoint3 = readonly [number, number, number];
 /** Cross-sections a template volume may sweep (TemplateVolume29.profile). */
 export const ORNAMENT_VOLUME_PROFILES = ['flat-ribbon', 'open-rectangular-channel', 'rounded-rail'] as const;
 export type OrnamentVolumeProfile = (typeof ORNAMENT_VOLUME_PROFILES)[number];
+/** Beads a point field may draw: a round bead ('rounded-rail') or a flat disc facing the viewer ('flat-ribbon'). */
+export const ORNAMENT_BEADS = ['rounded-rail', 'flat-ribbon'] as const;
+export type OrnamentBeadProfile = (typeof ORNAMENT_BEADS)[number];
+/** The most beads one point field may draw at once. */
+export const ORNAMENT_BEADS_MAX = 512;
+/** One bead now: [x, y, z] in world units about its node's anchor (y up), its diameter (world units), opacity. */
+export type OrnamentBead = readonly [x: number, y: number, z: number, diameter: number, opacity: number];
 export interface OrnamentBounds {
   x: number;
   y: number;
@@ -38,6 +45,25 @@ export type OrnamentNode = OrnamentPaint &
         section: number;
         /** The most path segments the sweep may keep. */
         segments: number;
+        roughness: number;
+        metalness: number;
+      }
+    | {
+        /**
+         * A point field (the Max TemplateVolume contract's 'point-field'): up to `count` beads, each placed every frame
+         * by its pose's `beads`. The pose's move, turns and scales act on the bead places; a disc keeps facing the
+         * viewer.
+         */
+        kind: 'points';
+        bead: OrnamentBeadProfile;
+        /** Pivot in source px (y down). */
+        anchor: OrnamentPoint;
+        /** Two opposite corners of the box every bead stays in, relative to the anchor, in source px (y down). */
+        box: readonly [OrnamentPoint3, OrnamentPoint3];
+        /** A bead's diameter at size 1, in source px. */
+        section: number;
+        /** The most beads drawn at once. */
+        count: number;
         roughness: number;
         metalness: number;
       }
@@ -84,6 +110,8 @@ export interface OrnamentPose {
   sx?: number;
   sy?: number;
   sz?: number;
+  /** A point field's beads now (at most its count). Absent: none drawn. */
+  beads?: readonly OrnamentBead[];
 }
 export interface OrnamentFrame {
   nodes: readonly OrnamentPose[];
@@ -308,6 +336,60 @@ export function readMaxOrnament(raw: unknown): MaxOrnamentSpec | null {
         metalness,
       });
       vertices += path.length;
+    } else if (node['kind'] === 'points') {
+      const bead = ORNAMENT_BEADS.find((id) => id === node['bead']);
+      const [anchor, section, count, box] = [node['anchor'], node['section'], node['count'], node['box']];
+      const [roughness, metalness] = [node['roughness'], node['metalness']];
+      if (
+        !bead ||
+        paint.fill === 'none' ||
+        !Array.isArray(anchor) ||
+        anchor.length !== 2 ||
+        !finite(anchor[0]) ||
+        !finite(anchor[1]) ||
+        !inside(anchor[0], anchor[1]) ||
+        !finite(section) ||
+        section < 0.5 ||
+        section > 512 ||
+        !finite(count) ||
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > ORNAMENT_BEADS_MAX ||
+        !unitRange(roughness) ||
+        !unitRange(metalness) ||
+        !Array.isArray(box) ||
+        box.length !== 2
+      )
+        return null;
+      const [ax, ay] = [anchor[0], anchor[1]];
+      const corners: OrnamentPoint3[] = [];
+      for (const corner of box) {
+        if (
+          !Array.isArray(corner) ||
+          corner.length !== 3 ||
+          !finite(corner[0]) ||
+          !finite(corner[1]) ||
+          !finite(corner[2]) ||
+          Math.abs(corner[2]) > 8192 ||
+          !inside(ax + corner[0], ay + corner[1])
+        )
+          return null;
+        corners.push([corner[0], corner[1], corner[2]]);
+      }
+      const [low, high] = corners;
+      if (!low || !high) return null;
+      nodes.push({
+        ...paint,
+        kind: 'points',
+        bead,
+        anchor: [ax, ay],
+        box: [low, high],
+        section,
+        count,
+        roughness,
+        metalness,
+      });
+      vertices += count;
     } else return null;
     if (vertices > 4096) return null;
   }
@@ -364,6 +446,16 @@ export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is Orn
       if (!finite(pose[key])) return false;
     for (const key of ['sx', 'sy', 'sz'] as const)
       if (pose[key] !== undefined && (!finite(pose[key]) || pose[key] < 0 || pose[key] > 2)) return false;
+    const beads = pose['beads'];
+    if (beads !== undefined) {
+      const node = spec.nodes.find((each) => each.id === pose['id']);
+      if (node?.kind !== 'points' || !Array.isArray(beads) || beads.length > node.count) return false;
+      for (const bead of beads as unknown[]) {
+        if (!Array.isArray(bead) || bead.length !== 5 || !bead.every(finite)) return false;
+        const [, , , diameter, opacity] = bead;
+        if ((diameter ?? -1) < 0 || (opacity ?? -1) < 0 || (opacity ?? 2) > 1) return false;
+      }
+    }
     if (
       Math.abs(pose['x'] as number) > 1 ||
       Math.abs(pose['y'] as number) > 1 ||
