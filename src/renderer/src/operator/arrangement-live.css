@@ -48,6 +48,14 @@
   max-width: 274px;
   justify-self: center;
 }
+/* L's approved preview cap (216 px of frame, arrangement-grid.ts), drawn as the review mock draws it (mock.css's
+   .program, min(width, --pmax)): at 250 px LIVE overran L's 236 px right slot and cut Back, Next and Oops 10-11 px
+   (BASICS point 4). The program keeps LIVE's 12 px sides round the frame. */
+.arrangement-grid[data-arrangement='laptop-deck']
+  .arrangement-live[data-live-presentation='compact']
+  .arrangement-program {
+  max-width: calc(var(--arrangement-preview-max) + 24px);
+}
 .arrangement-live[data-live-presentation='studio'] .arrangement-monitors {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
