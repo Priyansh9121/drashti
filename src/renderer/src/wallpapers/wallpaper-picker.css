@@ -173,6 +173,13 @@
   flex: 1;
 }
 
+/* The ? at the hint line's end, and its room while Help is off (WallpapersPanel.tsx keepRoom): its 24 px target
+   reaches 3 px into the line's 5 px padding above and below, so the line stays 28 px for one line of words, as it was
+   with neither, and Help on or off makes it no taller. */
+.wallpaper-picker-hint :is([data-what-is-this], [data-what-is-this-room]) {
+  margin-block: -3px;
+}
+
 @media (forced-colors: none) {
   .wallpaper-picker [data-wallpaper-choice]:hover {
     background: var(--wallpaper-selected);
