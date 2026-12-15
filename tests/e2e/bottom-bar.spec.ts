@@ -37,10 +37,12 @@ import { makeTestTone } from './test-media';
  */
 
 /**
- * Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key; Lower Thirds
- * between the clears and the covers (alpha.27, the owner's review of 8 Dec, item 12), its words in sight at every
- * width (two lines below 1280 px, read here as one; its icon alone before). Picture in Picture stood beside it until
- * alpha.28 (P7: the top bar's alone since, opening its own window).
+ * Every button lit or on (Clear all, the clears and Black-out), each as its words and key; Lower Thirds between the
+ * clears and the covers (alpha.27, the owner's review of 8 Dec, item 12), its dot and its whole name at every width in
+ * alpha.29's arranged bar (ui29-bottom.ts; alpha.28's short "Thirds" at 1024 px went with it). Picture in Picture stood
+ * beside it until alpha.28 (P7: the top bar's alone since, opening its own window). The Wallpaper is not in the bar
+ * since alpha.29 (BUILD-SPEC section 1, the owner's bottom rule: "wallpaper in bottom left just above clear all"): its
+ * own row in the arrangement's wallpaper slot, read here as `wallpaper`.
  */
 const BAR = [
   'Clear all F1',
@@ -49,10 +51,9 @@ const BAR = [
   'Audio F5',
   'Messages F6',
   'Lower Thirds',
-  // The Help switch at the far end before the covers since alpha.28.1 (the status bar's until then): its ? and its word,
+  // The Help switch at the far end before Black-out since alpha.28.1 (the status bar's until then): its ? and its word,
   // the word for screen readers only below 1280 px (read here all the same).
   '? Help',
-  'Wallpaper F12',
   'Black-out B',
 ];
 
@@ -65,17 +66,8 @@ const AT_REST = [
   'Messages',
   'Lower Thirds',
   '? Help',
-  'Wallpaper F12',
   'Black-out B',
 ];
-
-/**
- * The bar's words at this width: at 1024 px and narrower Lower Thirds shows a short name on one line, a word of its
- * name (alpha.28, the owner on 10 Dec: "Thirds"; Picture in Picture's "Picture" too until it left the bar, P7).
- */
-const SHORT: Readonly<Record<string, string>> = { 'Lower Thirds': 'Thirds' };
-const atWidth = (words: readonly string[], width: number): string[] =>
-  width > 1024 ? [...words] : words.map((w) => SHORT[w] ?? w);
 
 /** The bar's widths the clears are held to: Windows' smallest operator window, CI's, and 1280 × 720. */
 const SIZES = [
@@ -83,6 +75,23 @@ const SIZES = [
   [1024, 645],
   [1280, 720],
 ] as const;
+
+/**
+ * The window at this size, and alpha.29's arrangement grid laid out for it before the bar is read: the grid sizes its
+ * columns from the window's width when it hears the resize (ArrangementGrid.tsx, its `data-window-width`), a frame or
+ * more after the viewport changes, and Clear all's room is the first column's width (arrangement-bottom.css). Read at
+ * once, a busy window can still show the last size's columns (a run read Clear all 212 px wide, 1024's, at 1280).
+ * Simple Mode has no grid.
+ */
+async function sizeTo(win: Page, width: number, height: number): Promise<void> {
+  await win.setViewportSize({ width, height });
+  await win.waitForFunction(
+    (w) =>
+      (document.querySelector('[data-testid="arrangement-grid"]')?.getAttribute('data-window-width') ??
+        String(w)) === String(w),
+    width,
+  );
+}
 
 /** Each layer's clear by its name, with its key. */
 const CLEARS = [
@@ -230,7 +239,7 @@ const HAIR = 0.05;
 async function placesAtEachSize(win: Page, bar: Locator): Promise<Map<number, Place[]>> {
   const places = new Map<number, Place[]>();
   for (const [width, height] of SIZES) {
-    await win.setViewportSize({ width, height });
+    await sizeTo(win, width, height);
     places.set(width, await barPlaces(bar));
   }
   return places;
@@ -246,7 +255,7 @@ async function placesAtEachSize(win: Page, bar: Locator): Promise<Map<number, Pl
 async function stayPut(win: Page, bar: Locator, before: Map<number, Place[]>, where: string): Promise<void> {
   const off = (a: number, b: number | undefined) => Math.round((a - (b ?? Number.NaN)) * 100) / 100;
   for (const [width, height] of SIZES) {
-    await win.setViewportSize({ width, height });
+    await sizeTo(win, width, height);
     const now = await barPlaces(bar);
     const was = before.get(width) ?? [];
     const at = `${where}, at ${String(width)} × ${String(height)}`;
@@ -317,24 +326,31 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   const bar = win.getByTestId('layer-bar');
   // Nothing up, each clear's word whole in one row from 1008 px too (alpha.27: its icon and its word).
   for (const [width, height] of SIZES) {
-    await win.setViewportSize({ width, height });
-    await expect.poll(() => barWords(bar)).toEqual(atWidth(AT_REST, width));
+    await sizeTo(win, width, height);
+    await expect.poll(() => barWords(bar)).toEqual(AT_REST);
     const tall = await oneRow(win, `${width} × ${height}`);
     // Smaller than before (Session 54's bar was 57 px tall with its buttons' keys under their words).
     expect(tall, `${width} × ${height}: the bar's height`).toBeLessThanOrEqual(44);
   }
   await expectNoSeriousA11yIssues(win, 'the bottom bar');
 
-  // Nothing up: every button dimmed, Clear all and the clears off; the Wallpaper and Black-out still pressable.
-  const button = (words: string) => bar.getByRole('button', { name: new RegExp(`^${words}`, 'u') });
+  // Nothing up: every button dimmed, Clear all and the clears off; the Wallpaper and Black-out still pressable. The
+  // Wallpaper is its own row above Clear all (alpha.29, BUILD-SPEC section 1b): its button is read there.
+  const wallpaper = win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-button');
+  const button = (words: string) =>
+    words.startsWith('Wallpaper')
+      ? wallpaper
+      : bar.getByRole('button', { name: new RegExp(`^${words}`, 'u') });
+  await expect(bar.getByTestId('wallpaper-button')).toHaveCount(0);
   for (const words of ['Clear all', 'Clear slide', 'Clear background', 'Clear audio', 'Clear messages'])
     await expect(button(words), words).toBeDisabled();
   // The ticker went after alpha.25: no clear of it.
   await expect(button('Clear ticker')).toHaveCount(0);
-  for (const words of ['Wallpaper', 'Black-out']) {
-    await expect(button(words), words).toBeEnabled();
-    await expect(button(words), words).toHaveAttribute('data-dimmed', 'true');
-  }
+  await expect(button('Black-out')).toBeEnabled();
+  await expect(button('Black-out')).toHaveAttribute('data-dimmed', 'true');
+  // The Wallpaper row off: its words and key in muted (BUILD-SPEC 1b), not lit, pressable.
+  await expect(wallpaper).toBeEnabled();
+  await expect(wallpaper).not.toHaveAttribute('data-lit');
   // Each button says its keys to a screen reader once, as they act now (the single-letter keys on, as they are to
   // begin with): in its name, or in aria-keyshortcuts (a25 item 36).
   await keysSaidOnce(button, 'nothing up');
@@ -346,7 +362,10 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   for (const [[words, key], shown] of CLEARS.map((c, i) => [c, AT_REST[i + 1] ?? ''] as const)) {
     const clear = button(words);
     await expect(clear, words).toHaveAttribute('data-dimmed', 'true');
-    await expect(clear.locator('svg'), words).toBeVisible();
+    // alpha.29's arranged bar: its identity dot and its word (BUILD-SPEC section 1: "a 1 px edge and a dot"), the icon
+    // not drawn (arrangement-bottom.css).
+    await expect(clear.locator('[data-clear-identity-dot]'), words).toBeVisible();
+    await expect(clear.locator('svg'), words).toBeHidden();
     await expect(clear.getByText(shown, { exact: true }), words).toBeVisible();
     expect(words.toLowerCase(), words).toContain(shown.toLowerCase());
     await expect(clear.locator('kbd'), words).toHaveCount(0);
@@ -410,7 +429,7 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   expect((await state(win)).layers.slide?.presentationId).toBe(before.layers.slide?.presentationId);
   await button('Wallpaper is on').click();
   await expect(audience.locator('[data-layer="wallpaper"]')).toHaveCount(0);
-  await expect(button('Wallpaper')).toHaveAttribute('data-dimmed', 'true');
+  await expect(wallpaper).not.toHaveAttribute('data-lit');
   await stayPut(win, bar, atRest, 'the Wallpaper off again');
 
   // Every layer up too (the steps function-keys.spec takes): a background, a message and a sound going round. Every
@@ -431,10 +450,8 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
     await win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
   const lit = BAR;
   for (const [width, height] of SIZES) {
-    await win.setViewportSize({ width, height });
-    await expect
-      .poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` })
-      .toEqual(atWidth(lit, width));
+    await sizeTo(win, width, height);
+    await expect.poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` }).toEqual(lit);
     await oneRow(win, `${width} × ${height}, every layer up`);
   }
   await stayPut(win, bar, atRest, 'every layer up');

@@ -4,7 +4,9 @@
  * (p0) is drawn as its front faces, its projected depth faces (one-point perspective toward the band centre) and a
  * reflected segment; the gap's hairline (p1) as a stroked path; the background depth plane (p2) as a projected
  * polygon. Rails are intervals of one contour parameter, so growth at the joints, the gap and the circulating
- * highlight are real geometry. `gpu` describes the rails as eight joint-anchored arm volumes plus the back plane.
+ * highlight are real geometry. `gpuFor(box)` is the whole design for the shared three kernel (goldThreadGpu29: eight
+ * joint-anchored rail arms on one shared contour, the gap's hairline and the back plane, in the same perspective,
+ * with their growth, depth, gap, circulating light and takeover morph); `gpu` is the sample band's copy.
  */
 import type { TemplateVolume29, VolumeKeyframe29 } from '../lower-third-template-types-29';
 import {
@@ -19,21 +21,22 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import { sampleLtBox29 } from './conformance';
+import { LT_GPU_SECTION_MIN_29, ltGpuLength29, ltGpuPoint29, ltGpuSpace29 } from './gpu';
 import {
   LT_MAXC_MATERIAL_29,
-  LT_MAXC_NOMINAL_BOX_29,
   LT_MAXC_SEGMENTS_MAX_29,
-  LT_MAXC_UNITS_PER_PX_29,
   clamp01,
   lerp,
   ltCalmFade29,
   ltDepthK29,
+  ltGpuKeys29,
   ltKeys29,
+  ltKeysAt29,
+  ltMapKeys29,
   ltPath29,
   ltPerspective29,
-  ltPhaseP29,
   ltPoints29,
-  ltUnits29,
   type LtPoint29,
 } from './maxc-shared';
 
@@ -99,6 +102,8 @@ export const GOLD_THREAD_VANISH_29 = { x: 0.5, y: 0.5 } as const;
 export const GOLD_THREAD_FACE_OPACITY_29 = { front: 1, depth: 0.5, plane: 0.06 } as const;
 /** Length of the circulating reflected segment, as a fraction of the open rail contour. */
 export const GOLD_THREAD_HIGHLIGHT_LENGTH_29 = 0.08;
+/** GPU only: the background depth plane's thickness, authored 1080p px. */
+export const GOLD_THREAD_PLANE_PX_1080 = 1;
 
 /** The landed frame in band px. */
 interface FrameLayout {
@@ -188,8 +193,30 @@ const LANDED = {
   role: 1,
 } as const satisfies GoldThreadState29;
 
-/** The track values for a phase at ms, honouring Calm and Reduced (pure). */
+/**
+ * The track values for a phase at ms, honouring Calm and Reduced (pure). An out taken mid-loop (the contract's
+ * loopMsAtOut) starts from the live loop: the light stays where the loop had it (the out never moves it; its rails, or
+ * Calm's fade, take it away) and its opacity fades from the loop's to the out's own. Its path cannot carry as numbers
+ * (it gains a segment where it turns a corner), so the item carries the highlight itself, not ltOutFromLoop29.
+ */
 export function goldThreadState29(
+  phase: LtMotionPhase29,
+  ms: number,
+  ctx: Pick<LtMotionContext29, 'movement' | 'reduced' | 'loopMsAtOut'>,
+): GoldThreadState29 {
+  const own = ownState(phase, ms, ctx);
+  if (phase !== 'out' || ctx.reduced || ctx.loopMsAtOut === undefined) return own;
+  const loop = ownState('still', ctx.loopMsAtOut, ctx);
+  const length = ctx.movement === 'calm' ? GOLD_THREAD_CALM_29.outMs : GOLD_THREAD_TRACKS_29.out.ms;
+  const w = 1 - clamp01(ms / length);
+  return {
+    ...own,
+    highlight: loop.highlight,
+    lightOpacity: own.lightOpacity + (loop.lightOpacity - own.lightOpacity) * w,
+  };
+}
+
+function ownState(
   phase: LtMotionPhase29,
   ms: number,
   ctx: Pick<LtMotionContext29, 'movement' | 'reduced'>,
@@ -478,106 +505,198 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
 }
 
 /**
- * p0 as eight arm volumes, each anchored at its joint so an along-axis scale grows it from the joint (the top rail's
- * arms run to the gap's ends), plus the p2 back plane at the rails' depth. For a measured band.
+ * The full design on a measured band, in its ONE unit space (gpu.ts), drawn in the flat twin's one-point perspective
+ * (GOLD_THREAD_FOCAL_PX_1080 toward GOLD_THREAD_VANISH_29), so the landed frame projects as the flat twin draws it:
+ * - p0, the rails: eight arms, each a rectangular rail (a flat ribbon GOLD_THREAD_RAIL_PX_1080 wide in the band and
+ *   depthPx deep) along its rail's centreline, from its joint to the rail's middle (the top rail's two arms to the
+ *   gap's ends). The top and bottom arms hold the corners; the side arms start below and above them. Each is anchored
+ *   at its joint with its front face at z 0, so sweep grows it from the joint (railBuildProgress) and scaleZ
+ *   (depthPx / its landed 5) gives and takes its depth behind a fixed front. The arms share one closed contour, the
+ *   flat twin's outer rail contour clockwise from the top-left joint, so one gap (out: gapLength, centred on p1) and
+ *   one hard reflected segment in the text ink (railHighlight round the open contour, lightOpacity) cross them all.
+ * - p1, the gap's hairline: a rounded rail as thick as the flat twin's stroke across the gap; its own gap opens it
+ *   from its centre (gapProgress).
+ * - p2, the background depth plane: a GOLD_THREAD_PLANE_PX_1080 slab, GOLD_THREAD_FACE_OPACITY_29.plane strong, its
+ *   front at the rails' depth (scaleZ with theirs), fading on its own out opacity. Every key gives opacity, so a key
+ *   at the rails' 320 ms would bend that fade: in out the plane keeps its own JSON times (160 and 420 ms, and 80 ms
+ *   where the rails start to flatten), its fade exact and its depth the rails' read there (within 1.8 px of it).
+ * Takeover: every volume morphs from the outgoing band's (cornerContourMorph) while the hairline opens at the gap.
  */
 export function goldThreadGpu29(box: LtBox29): TemplateVolume29[] {
   const L = layout(box);
+  const s = ltGpuSpace29(box);
   const T = GOLD_THREAD_TRACKS_29;
-  const u = LT_MAXC_UNITS_PER_PX_29 / box.px;
-  const p = (atMs: number, ms: number) => ltPhaseP29(atMs, ms);
-  const depth = (px: number) => px * LT_MAXC_UNITS_PER_PX_29;
-  const midX = (L.x0 + L.x1) / 2;
-  const midY = (L.y0 + L.y1) / 2;
-  const arms: { id: string; joint: LtPoint29; to: LtPoint29 }[] = [
-    { id: 'tl-top', joint: [L.x0, L.y0], to: [L.g0, L.y0] },
-    { id: 'tr-top', joint: [L.x1, L.y0], to: [L.g1, L.y0] },
-    { id: 'tr-right', joint: [L.x1, L.y0], to: [L.x1, midY] },
-    { id: 'br-right', joint: [L.x1, L.y1], to: [L.x1, midY] },
-    { id: 'br-bottom', joint: [L.x1, L.y1], to: [midX, L.y1] },
-    { id: 'bl-bottom', joint: [L.x0, L.y1], to: [midX, L.y1] },
-    { id: 'bl-left', joint: [L.x0, L.y1], to: [L.x0, midY] },
-    { id: 'tl-left', joint: [L.x0, L.y0], to: [L.x0, midY] },
-  ];
-  const takeover = {
+  const F = GOLD_THREAD_FACE_OPACITY_29;
+  const units = (px: number) => px / s.bandPxPerUnit;
+  const at = (x: number, y: number) => ltGpuPoint29(s, (box.x ?? 0) + x, (box.y ?? 0) + y);
+  const view = {
+    kind: 'perspective',
+    focal: ltGpuLength29(GOLD_THREAD_FOCAL_PX_1080),
+    vanish: at(L.vx, L.vy),
+  } as const;
+  const thickness = ltGpuLength29(LANDED.depthPx);
+  const depthOf = (px: number) => px / LANDED.depthPx;
+  const morph = { morph: T.takeover.cornerContourMorph };
+  const takeover = (keyframes: VolumeKeyframe29[]) => ({
     kind: 'continuous-volume-anchor-remap' as const,
     mechanism:
-      'cornerContourMorph: the frame corners remap continuously to the incoming contour (0 at 0 ms, 1 at 380 ms of 600)',
+      'cornerContourMorph: the frame corners morph continuously from the outgoing contour (0 at 0 ms, 1 at 380 ms of 600) while the gap opens at its new joint',
     from: 'previous-volume-anchors' as const,
-    keyframes: T.takeover.cornerContourMorph.map((k) => ({ p: p(k.atMs, T.takeover.ms), z: 0, opacity: 1 })),
-  };
-  const liveLoop = {
+    keyframes,
+  });
+  const liveLoop = (moves: boolean, keyframes: VolumeKeyframe29[]) => ({
     periodMs: T.loop.ms,
     activeFraction: 1,
-    activePartOnly: true,
+    activePartOnly: moves,
     wordsAffected: false as const,
-    keyframes: T.loop.railHighlight.map((k) => ({ p: p(k.atMs, T.loop.ms), z: 0, opacity: 1 })),
-  };
-  const volumes: TemplateVolume29[] = arms.map(({ id, joint, to }) => {
-    const [jx, jy] = ltUnits29(box, joint[0], joint[1]);
-    const [tx, ty] = ltUnits29(box, to[0], to[1]);
-    const along = (value: number) =>
-      Math.abs(tx - jx) >= Math.abs(ty - jy) ? { scaleX: value } : { scaleY: value };
-    // railBuildProgress -> along-axis scale, depthPx/5 -> scaleZ: each channel only at its own key times.
-    const assembly: VolumeKeyframe29[] = [
-      { p: 0, z: 0, ...along(0), scaleZ: 0, opacity: 1 },
-      { p: p(320, T.in.ms), z: 0, scaleZ: 1, opacity: 1 },
-      { p: p(460, T.in.ms), z: 0, ...along(1), opacity: 1 },
-      { p: 1, z: 0, ...along(1), scaleZ: 1, opacity: 1 },
-    ];
+    keyframes,
+  });
+
+  // The shared contour, in contour px (the flat twin's edges()): its gap and its reflected segment, as fractions.
+  const { perimeter: P, gapStart, gapEnd } = edges(L);
+  const open = P - (gapEnd - gapStart);
+  const lit = GOLD_THREAD_HIGHLIGHT_LENGTH_29 * open;
+  const lightAt = (highlight: number) => (gapEnd + lit / 2 + highlight * (open - lit)) / P;
+  const light = { lightAt: lightAt(LANDED.highlight), lightWidth: lit / P };
+  const restGap = (gapEnd - gapStart) / P;
+  // 0.05 (landed) is the gap as it stands and 1 the whole contour, as the flat twin maps it.
+  const gapLength = (v: number) =>
+    restGap + (1 - restGap) * clamp01((v - LANDED.gapLength) / (1 - LANDED.gapLength));
+  const w = L.x1 - L.x0;
+  const h = L.y1 - L.y0;
+  const t = L.rail;
+  const [midX, midY] = [(L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2];
+  // Each arm's stretch of the contour runs from its joint's corner (a side arm's rail starts below or above the
+  // corner, which is its top or bottom arm's), so the gap and the light run on round every corner.
+  const arms: { id: string; joint: LtPoint29; to: LtPoint29; span: readonly [number, number] }[] = [
+    { id: 'tl-top', joint: [L.x0, L.y0 + t / 2], to: [L.g0, L.y0 + t / 2], span: [0, gapStart] },
+    { id: 'tr-top', joint: [L.x1, L.y0 + t / 2], to: [L.g1, L.y0 + t / 2], span: [w, gapEnd] },
+    { id: 'tr-right', joint: [L.x1 - t / 2, L.y0 + t], to: [L.x1 - t / 2, midY], span: [w, w + h / 2] },
+    { id: 'br-right', joint: [L.x1 - t / 2, L.y1 - t], to: [L.x1 - t / 2, midY], span: [w + h, w + h / 2] },
+    { id: 'br-bottom', joint: [L.x1, L.y1 - t / 2], to: [midX, L.y1 - t / 2], span: [w + h, w + h + w / 2] },
+    {
+      id: 'bl-bottom',
+      joint: [L.x0, L.y1 - t / 2],
+      to: [midX, L.y1 - t / 2],
+      span: [2 * w + h, w + h + w / 2],
+    },
+    {
+      id: 'bl-left',
+      joint: [L.x0 + t / 2, L.y1 - t],
+      to: [L.x0 + t / 2, midY],
+      span: [2 * w + h, 2 * w + h + h / 2],
+    },
+    {
+      id: 'tl-left',
+      joint: [L.x0 + t / 2, L.y0 + t],
+      to: [L.x0 + t / 2, midY],
+      span: [P, 2 * w + h + h / 2],
+    },
+  ];
+  const rails = arms.map(({ id, joint, to, span }): TemplateVolume29 => {
+    const [jx, jy] = at(joint[0], joint[1]);
+    const [tx, ty] = at(to[0], to[1]);
     return {
       id: `gold-thread-p0-${id}`,
       sourceNode: 'p0',
       geometry: 'swept-profile',
-      profile: `shallow-rail: ${String(Math.round(L.rail * u * 1e4) / 1e4)} wide`,
+      profile: 'flat-ribbon',
       position: [jx, jy, 0],
       path: [
-        [0, 0, 0],
-        [tx - jx, ty - jy, 0],
+        [0, 0, -thickness / 2],
+        [tx - jx, ty - jy, -thickness / 2],
       ],
-      depth: depth(5),
+      depth: units(t),
+      thickness,
       segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
       material: LT_MAXC_MATERIAL_29,
-      assembly,
-      exit: T.out.depthPx.map((k) => ({ p: p(k.atMs, T.out.ms), z: 0, scaleZ: k.value / 5, opacity: 1 })),
-      takeover,
-      liveLoop,
+      contour: { span: [span[0] / P, span[1] / P], closed: true },
+      light: { colourRole: 'text', edge: 'hard' },
+      view,
+      assembly: ltGpuKeys29(T.in.ms, {
+        sweep: T.in.railBuildProgress,
+        scaleZ: ltMapKeys29(T.in.depthPx, depthOf),
+        // The loop's resting highlight rides the rails as they grow (the flat twin's).
+        lightOpacity: ltMapKeys29(T.in.railBuildProgress, (v) => v * LANDED.lightOpacity),
+        ...light,
+      }),
+      exit: ltGpuKeys29(T.out.ms, {
+        gapAt: (gapStart + gapEnd) / 2 / P,
+        gapLength: ltMapKeys29(T.out.gapLength, gapLength),
+        scaleZ: ltMapKeys29(T.out.depthPx, depthOf),
+        lightOpacity: LANDED.lightOpacity,
+        ...light,
+      }),
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.ms, { ...morph, lightOpacity: LANDED.lightOpacity, ...light }),
+      ),
+      liveLoop: liveLoop(
+        true,
+        ltGpuKeys29(T.loop.ms, {
+          ...light,
+          lightAt: ltMapKeys29(T.loop.railHighlight, lightAt),
+          lightOpacity: T.loop.lightOpacity,
+        }),
+      ),
     };
   });
-  // The back plane follows the rails' depth (z = -depthPx) and its own out opacity; z and opacity are required at
-  // every key, so they are sampled from their JSON tracks at the union of the two tracks' key times.
-  const [cx, cy] = ltUnits29(box, (L.bx0 + L.bx1) / 2, (L.by0 + L.by1) / 2);
-  const hw = ((L.bx1 - L.bx0) / 2) * u;
-  const hh = ((L.by1 - L.by0) / 2) * u;
-  const outTimes = [0, 80, 160, 320, 420];
-  volumes.push({
+
+  const line = Math.max(LT_GPU_SECTION_MIN_29, units(L.line));
+  const [hx, hy] = at(L.g0, L.yLine);
+  const hairline: TemplateVolume29 = {
+    id: 'gold-thread-p1',
+    sourceNode: 'p1',
+    geometry: 'swept-profile',
+    profile: 'rounded-rail',
+    position: [hx, hy, 0],
+    path: [
+      [0, 0, -line / 2],
+      [units(L.g1 - L.g0), 0, -line / 2],
+    ],
+    depth: line,
+    segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
+    material: LT_MAXC_MATERIAL_29,
+    view,
+    assembly: ltGpuKeys29(T.in.ms, { gapAt: 0.5, gapLength: T.in.gapProgress }),
+    exit: ltGpuKeys29(T.out.ms, { gapAt: 0.5, gapLength: LANDED.gapProgress }),
+    takeover: takeover(
+      ltGpuKeys29(T.takeover.ms, { ...morph, gapAt: 0.5, gapLength: T.takeover.gapProgress }),
+    ),
+    liveLoop: liveLoop(false, ltGpuKeys29(T.loop.ms, { gapAt: 0.5, gapLength: LANDED.gapProgress })),
+  };
+
+  const [cx, cy] = at((L.bx0 + L.bx1) / 2, (L.by0 + L.by1) / 2);
+  const [hw, hh] = [units(L.bx1 - L.bx0) / 2, units(L.by1 - L.by0) / 2];
+  const slab = ltGpuLength29(GOLD_THREAD_PLANE_PX_1080);
+  const z = -(thickness + slab / 2);
+  const plane: TemplateVolume29 = {
     id: 'gold-thread-p2',
     sourceNode: 'p2',
     geometry: 'chamfered-solid',
-    profile: 'background-depth plane',
+    profile: 'flat-ribbon',
     position: [cx, cy, 0],
     path: [
-      [-hw, hh, 0],
-      [hw, hh, 0],
-      [hw, -hh, 0],
-      [-hw, -hh, 0],
+      [-hw, hh, z],
+      [hw, hh, z],
+      [hw, -hh, z],
+      [-hw, -hh, z],
     ],
-    depth: depth(1),
+    depth: slab,
     segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
     material: LT_MAXC_MATERIAL_29,
-    assembly: T.in.depthPx.map((k) => ({ p: p(k.atMs, T.in.ms), z: -depth(k.value), opacity: 1 })),
-    exit: outTimes.map((ms) => ({
-      p: p(ms, T.out.ms),
-      z: -depth(ltSample29(T.out.depthPx, ms)),
-      opacity: ltSample29(T.out.p2Opacity, ms),
-    })),
-    takeover: {
-      ...takeover,
-      keyframes: takeover.keyframes.map((key) => ({ ...key, z: -depth(5) })),
-    },
-    liveLoop: { ...liveLoop, keyframes: liveLoop.keyframes.map((key) => ({ ...key, z: -depth(5) })) },
-  });
-  return volumes;
+    view,
+    assembly: ltGpuKeys29(T.in.ms, { opacity: F.plane, scaleZ: ltMapKeys29(T.in.depthPx, depthOf) }),
+    exit: ltGpuKeys29(T.out.ms, {
+      opacity: ltMapKeys29(T.out.p2Opacity, (v) => v * F.plane),
+      scaleZ: ltKeysAt29(ltMapKeys29(T.out.depthPx, depthOf), [
+        T.out.depthPx[0]?.atMs ?? 0,
+        ...T.out.p2Opacity.map((key) => key.atMs),
+      ]),
+    }),
+    takeover: takeover(ltGpuKeys29(T.takeover.ms, { opacity: F.plane, ...morph })),
+    liveLoop: liveLoop(false, ltGpuKeys29(T.loop.ms, { opacity: F.plane })),
+  };
+  return [...rails, hairline, plane];
 }
 
 export const goldThread29: LtMotion29 = {
@@ -589,7 +708,8 @@ export const goldThread29: LtMotion29 = {
   outMs: GOLD_THREAD_TRACKS_29.out.ms,
   takeoverMs: GOLD_THREAD_TRACKS_29.takeover.ms,
   loopMs: GOLD_THREAD_TRACKS_29.loop.ms,
-  gpu: goldThreadGpu29(LT_MAXC_NOMINAL_BOX_29),
+  gpu: goldThreadGpu29(sampleLtBox29()),
+  gpuFor: goldThreadGpu29,
   scene,
   frame,
 };

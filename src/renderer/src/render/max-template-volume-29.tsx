@@ -23,7 +23,7 @@ import {
 } from './output-effect-session';
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
-import { drawsWithoutChip } from './chipless';
+import { effectsChip } from './capability';
 
 export type MaxVolumeFactory29 = (
   canvas: HTMLCanvasElement,
@@ -168,8 +168,9 @@ export function MaxTemplateVolumeLayer29({
         : null,
     [design, gpu, accent],
   );
-  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it).
-  const chip = !drawsWithoutChip();
+  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it), and a
+  // capable computer (render/capability.ts): a weak one plays the Pro version, its reason 'no-gpu' as without a chip.
+  const chip = effectsChip();
   const route: MaxVolumeRoute29 = maxVolumeRoute29({
     gpu,
     tier: options.tier,
@@ -284,11 +285,14 @@ export function createLtMotionVolumeHost29(
     volumes: readonly TemplateVolume29[];
     reference: MaxVolumeFrameOf29;
     accent: string;
+    /** The text and ground roles' colours (#rrggbb), for volumes and lights of those roles (else the Pro twin). */
+    text?: string;
+    ground?: string;
     movement: LowerThirdLiveOptions['movement'];
     reduced: boolean;
     seed?: number;
     triangleBudget?: number;
-    /** Takeover: the outgoing item's volumes, whose anchors these remap from. */
+    /** Takeover: the outgoing item's volumes, in this item's frame (ltGpuShift29), which these remap from. */
     previous?: readonly TemplateVolume29[];
     onPro?: () => void;
   },
@@ -315,6 +319,12 @@ export function createLtMotionVolumeHost29(
   const spec = maxVolumeSpec29(options.id, options.volumes, {
     reference: options.reference,
     accent: options.accent,
+    colours: {
+      ...(options.text === undefined ? {} : { text: options.text }),
+      ...(options.ground === undefined ? {} : { ground: options.ground }),
+    },
+    // An item's anchors rest at their own z (the templates' layer keeps its reviewed look without it).
+    anchorDepth: true,
     seed: options.seed ?? 29,
     triangleBudget: options.triangleBudget ?? 18000,
   });
@@ -323,16 +333,16 @@ export function createLtMotionVolumeHost29(
   const progress = (ms: number, length: number) => (length > 0 ? Math.min(1, Math.max(0, ms / length)) : 1);
   return {
     paint(phase, ms, lengths, size) {
+      const lengthMs = phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs;
       const at: MaxVolumeAt29 =
         phase === 'still'
           ? { phase: 'hold', p: 1, loopMs: ms }
           : {
               phase,
               ...(phase === 'takeover' && options.previous ? { previous: options.previous } : {}),
-              p: progress(
-                ms,
-                phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs,
-              ),
+              p: progress(ms, lengthMs),
+              ms: Math.min(Math.max(0, ms), Math.max(0, lengthMs)),
+              lengthMs,
             };
       return host.paint(maxVolumeFrame29(spec, options.volumes, at), size);
     },

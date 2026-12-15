@@ -61,17 +61,18 @@ describe('underline-ink lifecycle (LtMotion29)', () => {
   it('out: openSegmentFade breaks the open edge into segments, then they fade together', () => {
     const period = 1 / INK_SEGMENTS;
     const start = motion.frame('out', 0, ctx);
-    expect(dashes(node(start, 'ink'))).toEqual([Number(period.toFixed(3)), 0]);
+    expect(dashes(node(start, 'ink'))).toEqual([Number(period.toFixed(6)), 0]);
     expect(node(start, 'ink').opacity).toBe(1);
     expect(start.native?.lottie).toBe(0);
     expect(start.native?.name?.op).toBe(1);
-    // 189 ms: the authored 0.72, the break is complete and the segments have not yet faded.
+    // 189 ms: the authored 0.72, the break is complete and the segments have not yet faded; the words have
+    // cleared (D2: the bold out words fade over the out track's first key).
     const mid = motion.frame('out', 189, ctx);
     const [dash, gap] = dashes(node(mid, 'ink'));
     expect(gap).toBeCloseTo(period * INK_GAP_MAX, 3);
     expect(dash).toBeCloseTo(period * (1 - INK_GAP_MAX), 3);
     expect(node(mid, 'ink').opacity).toBe(1);
-    expect(mid.native?.name?.op).toBeCloseTo(1 - 0.72, 12);
+    expect(mid.native?.name?.op).toBeCloseTo(0, 12);
     expect(mid.native?.name?.y ?? 0).toBe(0);
     // Between the keys the segments fade with the authored track.
     const v = ltSample29(UNDERLINE_INK_OUT_KEYS, 300);

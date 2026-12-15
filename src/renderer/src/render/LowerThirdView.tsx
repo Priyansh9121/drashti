@@ -16,7 +16,6 @@ import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max-light';
 import {
   type Css,
   DEFAULT_ACCENT,
-  hexAlpha,
   type LowerThirdMotion,
   motionAt,
   motionIsFill,
@@ -25,6 +24,7 @@ import {
   styleDrawing,
 } from '../../../shared/lower-third-styles';
 import { type LowerThirdLook, shownLines, showsOn } from '../../../shared/lower-thirds';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import { mediaUrl } from '../../../shared/media';
 import { useMediaAttempt } from './media-attempts';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -59,7 +59,12 @@ import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 import { mergeReviewedNative29 } from '../../../shared/lower-third-29-frame';
 // Registers every alpha.29 lower-third motion (the view's one import of the registry).
 import { ltMotion29 } from '../../../shared/lt-motion-29';
-import type { LtBox29, LtMotion29, LtMotionContext29 } from '../../../shared/lt-motion-29/contract';
+import {
+  ltOutContext29,
+  type LtBox29,
+  type LtMotion29,
+  type LtMotionContext29,
+} from '../../../shared/lt-motion-29/contract';
 import {
   LtMotionOverlay29,
   createLtTakeoverShare29,
@@ -408,7 +413,8 @@ function paintBandParts(
     reduced || (drawing !== 'alpha28' && (tier === 'standard' || movement === 'calm')) ? 0 : now - shownAt,
   );
   const options = { movement, tier, reduced, drawing };
-  const into = phase === 'still' ? now - shownAt - liveLength29(layer, animation, 'in', units, options) : t;
+  const landedAt = shownAt + liveLength29(layer, animation, 'in', units, options);
+  const into = phase === 'still' ? now - landedAt : t;
   // An alpha.29 motion (shared/lt-motion-29): the item's own frame for the phases it draws, this same frame loop.
   const own = live29.current;
   const takingAt = replacement?.role === 'to' && replacement.share29 ? replacement.at : undefined;
@@ -433,7 +439,10 @@ function paintBandParts(
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
             ? (ltTakeoverContext29(replacement.share29) ?? own.ctx)
-            : own.ctx,
+            : owned.phase === 'out'
+              ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
+                ltOutContext29(own.ctx, now - t - landedAt)
+              : own.ctx,
         )
       : null;
   const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
@@ -638,6 +647,7 @@ function LowerThirdPicture({
   played = false,
   reduced = false,
   replacement,
+  covered = false,
 }: {
   layer: LowerThirdLayer | null;
   /** The one just hidden, and when (state.lowerThirdOff): its out plays from then. */
@@ -671,6 +681,8 @@ function LowerThirdPicture({
   /** Explicit output comfort only. The operator's MotionChoice is not a producer for this flag. */
   reduced?: boolean;
   replacement?: Replacement | undefined;
+  /** Under Black-out's opaque cover on this screen (Scene): a still one's frame loop waits (sc-pout). */
+  covered?: boolean;
 }) {
   const candidate = layer ?? off?.layer;
   const candidateAnimation = candidate
@@ -783,6 +795,7 @@ function LowerThirdPicture({
   const logo29 = shown?.logo?.media;
   const role29 = replacement?.role;
   const gone29 = phase === 'gone';
+  // Measured again when a lift moves the band with no change of size: a takeover's two origins follow it.
   useLayoutEffect(() => {
     const band = bandRef.current;
     if (!measures29 || !band) return;
@@ -802,7 +815,7 @@ function LowerThirdPicture({
       unheard();
       observer.disconnect();
     };
-  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29]);
+  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29, lift]);
   const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
@@ -892,6 +905,10 @@ function LowerThirdPicture({
       phase === 'still' &&
       (drawing === 'alpha28' ? animation.choreography?.idle !== undefined : tier !== 'standard');
     if (!moving && !idle && !replacing && (phase === 'gone' || motion === 'none')) return;
+    // Under Black-out nobody sees a still one's loop: no frame is asked for (sc-pout). Each frame is the engine's time's,
+    // and every drawing paints its moment before it is shown (below), so uncovered it is where it would have been. An
+    // in, an out or a takeover runs on (each ends on time), and so does one with light clips (videos keep their time).
+    if (covered && !moving && !replacing && !animation.choreography?.light) return;
     const draw: Drawing = {
       phase,
       animation,
@@ -966,6 +983,7 @@ function LowerThirdPicture({
     templateStyle,
     shown,
     takeoverMs,
+    covered,
   ]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
@@ -1067,10 +1085,11 @@ function LowerThirdPicture({
               '--lt29-accent': look.accent ?? DEFAULT_ACCENT,
             } as CSSProperties)
           : {}),
-        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour and the words' colour.
+        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour (as solid as the slider
+        // says, never under the floor its words read at over any picture) and the words' colour.
         ...(motion29
           ? ({
-              '--lt29-ground': hexAlpha(look.band, look.bandOpacity),
+              '--lt29-ground': lookFill29(look.band, look.bandOpacity, look.text),
               '--lt29-text': look.text,
             } as CSSProperties)
           : {}),

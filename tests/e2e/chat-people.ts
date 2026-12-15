@@ -113,9 +113,19 @@ export const sayAs = (port: number, token: string, text: string) =>
 /** The day's chat as a device reads it (GET /api/v1/chat with its token); the status and Drashti's answer. */
 export const readAs = (port: number, token: string) => apiCall(port, CHAT_API.read, { token });
 
-/** The Live column's Chat section in the operator window (a22-chat-operator's). */
+/**
+ * The Chat section in the operator window (a22-chat-operator's), under LIVE where each mode keeps the open tool. Pro Mode
+ * (alpha.29): the arrangement grid's own `tool` slot, under the LIVE monitor, not inside LIVE's complementary
+ * (ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots"; 2d2aa5976, eb8aa9072). Simple
+ * Mode keeps alpha.28's live column (SimpleApp.tsx; ui29 CHANGES-29.md Layout §9), the section inside its complementary
+ * "Live". Each place exists only in its own mode.
+ */
 export const chatSection = (win: Page): Locator =>
-  win.getByRole('complementary', { name: 'Live', exact: true }).getByTestId('section-chat');
+  win
+    .getByTestId('arrangement-grid')
+    .locator('[data-arrangement-slot="tool"]')
+    .or(win.getByTestId('simple-mode').getByRole('complementary', { name: 'Live', exact: true }))
+    .getByTestId('section-chat');
 
 /** The Chat section open, in sight. */
 export async function openChatSection(win: Page): Promise<Locator> {

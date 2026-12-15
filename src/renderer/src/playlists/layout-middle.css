@@ -69,6 +69,41 @@
     color: var(--zone-middle-text, var(--color-muted));
   }
 
+  /* In a colour set the middle's words are its own (styles/app.css), and so are its strips. Three places differ, each
+     measured over the 2,000 sets in src/main/middle-words-contrast.test.ts. With no set drawn, each is the window's
+     words, as before.
+     1. On the window's own washes, a NEXT row's (--color-next-wash) and a card in its last seconds
+        (--color-warning-bg), the words are the window's, the words a set measures on them.
+     2. On its rows' fills (pointed at, pressed, chosen, marked, found and LIVE), the secondary words go to the middle's
+        text, the art director's remedy where they fall short (in 99 to 302 of the sets, by the fill).
+     3. On its title strip, the middle's own band, the words drawn straight on the band are the band's own. A control
+        with a fill of its own keeps the middle's text on it, and a field keeps its placeholder. */
+  [data-zone='middle']
+    :is([data-testid='slide-thumb'][data-next='true'], [data-testid='playlist-item'][data-last-seconds]) {
+    --color-fg: var(--window-words);
+    --color-muted: var(--window-words-muted);
+    --color-faint: var(--window-words-faint);
+    color: var(--color-fg);
+  }
+  [data-zone='middle']
+    :is([data-testid='slide-thumb'], [data-testid='playlist-item']):is(
+      :hover,
+      :active,
+      [aria-current='true'],
+      [data-found],
+      [data-live],
+      .list-row-selected,
+      .list-row-marked,
+      .list-row-drop
+    ):not([data-next='true'], [data-last-seconds]) {
+    --color-muted: var(--middle-words-on-fill);
+    --color-faint: var(--middle-words-faint-on-fill);
+  }
+  [data-zone='middle'] [data-strip] {
+    --color-muted: var(--middle-words-on-band-muted);
+    color: var(--middle-words-on-band);
+  }
+
   /* ---------- Ek: open and friendly ---------- */
 
   /* A stronger warm field on rows and cards. */

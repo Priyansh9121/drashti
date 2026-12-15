@@ -3,6 +3,8 @@
  * Each takes the authored track value (clamped to its own range) plus the part's native geometry and returns plain
  * paint output: CSS transform/clip strings or SVG numbers. No DOM, no clock.
  */
+import { ltDashNum29 } from './lt-dash-29';
+
 export interface Rect29 {
   readonly x: number;
   readonly y: number;
@@ -35,7 +37,7 @@ export function paintDashDetach29(v: number, count = 5, dropPx = 6) {
     dash = cell * (1 - 0.6 * p),
     gap = cell - dash;
   return {
-    strokeDasharray: `${fmt(dash)} ${fmt(gap)}`,
+    strokeDasharray: `${ltDashNum29(dash)} ${ltDashNum29(gap)}`,
     strokeDashoffset: 0,
     transform: `translate(0px, ${fmt(dropPx * p)}px)`,
   };

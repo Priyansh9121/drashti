@@ -31,6 +31,7 @@ import { ProgramView } from './ProgramView';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
+import { capabilityChipChanged, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { useStopFade } from '../render/StopFade';
 import { framesOnTime } from '../render/frames-on-time';
@@ -139,6 +140,8 @@ function Program() {
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
+    // This page's capability profile follows its chip (render/capability.ts, sc-plow).
+    capabilityChipChanged();
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
@@ -273,6 +276,8 @@ function Program() {
 startCapture();
 // Before any picture plays: each is given to the stream's picture clock as its playback starts.
 setPictureClock((v) => pictures.take(v));
+// How much this computer can draw, read once it is idle (render/capability.ts, sc-plow).
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

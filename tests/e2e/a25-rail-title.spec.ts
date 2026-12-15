@@ -42,6 +42,10 @@ async function setHelp(win: Page, on: boolean): Promise<void> {
 
 // The unchanged measurement runs before/after the source change. Receipts associate actual source heads;
 // no generated clone, fabricated baseline or expected pixel gain is used as the observation.
+// alpha.29: Pro's LIVE block is the arranged LIVE (ArrangementLive, the aside "Live", `arrangement-live`) in the grid's
+// `live` slot, where LiveColumn's `live-still` stood (d10581c36 "Mount native arrangement composition in operator App"
+// took LiveColumn out of Pro; 2d2aa5976 "Build live monitor and canonical arranged tool host"; BUILD-SPEC.md §2 A,
+// "right: LIVE, open tool, Sound desk"). Its box is read as live-still's was: Help's switch moves it not at all.
 for (const view of VIEWS)
   test(`production title and Library Help room at ${String(view.width)} × ${String(view.height)}, ${view.splitter}`, async () => {
     const { app } = await launchApp();
@@ -61,6 +65,12 @@ for (const view of VIEWS)
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
       if (view.splitter !== 'default') await splitter.press(view.splitter === 'minimum' ? 'Home' : 'End');
       expect(await win.evaluate(() => [innerWidth, innerHeight])).toEqual([view.width, view.height]);
+      // LIVE's block, in the arranged grid's live slot.
+      expect(
+        await win
+          .getByTestId('arrangement-live')
+          .evaluate((live) => live.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot')),
+      ).toBe('live');
       expect(
         await win.evaluate(() => (globalThis as PageGlobals).drashti.library.setExtras(true)),
       ).toMatchObject({ ok: true });
@@ -92,7 +102,7 @@ for (const view of VIEWS)
               help: await box(header.locator('[data-what-is-this], [data-what-is-this-room]')),
               edit: await box(header.getByTestId('edit-slides')),
               menu: await box(header.getByTestId('presentation-menu')),
-              live: await box(win.getByTestId('live-still')),
+              live: await box(win.getByTestId('arrangement-live')),
               next: await box(win.getByTestId('show-next')),
               back: await box(win.getByTestId('show-back')),
             }),

@@ -33,6 +33,9 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * video's row says what happens when it ends (Wallpaper, Next item, Loop or Freeze), kept per row; in its last 10
  * seconds its row and the time under LIVE turn amber, and the stage shows the time left. The screens are Drashti's
  * pretend displays, set by themselves (Part 1: the first the audience's, the next the stage's), as windows.
+ * Since alpha.29 Pro Mode's Wallpapers panel, alpha.28's, is in the picker the Wallpaper row's ▾ opens, the row at the
+ * left column's foot directly above the bar of clears (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5,
+ * design-zones/BUILD-SPEC.md §1b).
  * Generated pictures, tones and videos only; placeholder names.
  */
 
@@ -96,6 +99,40 @@ const wallpaperPicture = (screen: Page) =>
 const tile = (win: Page, name: string): Locator =>
   win.getByTestId('wallpapers').getByTestId('wallpaper-tile').filter({ hasText: name });
 
+/**
+ * alpha.29 (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b): the picker the Wallpaper
+ * row's ▾ opens, holding alpha.28's Wallpapers panel. A click on a tile chooses it and shuts the picker; it stays open
+ * under its tiles' menu and dialogs; open, it lies over the left column's foot, above the row.
+ */
+const picker = (win: Page): Locator => win.getByTestId('wallpaper-picker');
+
+/** A wallpaper's tile in the open picker. */
+const pickerTile = (win: Page, name: string): Locator =>
+  picker(win).getByTestId('wallpapers').getByTestId('wallpaper-tile').filter({ hasText: name });
+
+/** The picker opened by the ▾ of the Wallpaper row, at the left column's foot (it was shut). */
+async function openPicker(win: Page): Promise<void> {
+  await expect(picker(win)).toHaveCount(0);
+  await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+  await expect(picker(win)).toBeVisible();
+}
+
+/** The picker shut by its Close (×). */
+async function shutPicker(win: Page): Promise<void> {
+  await picker(win).getByTestId('wallpaper-picker-close').click();
+  await expect(picker(win)).toHaveCount(0);
+}
+
+/**
+ * The Undo line's Undo, clicked: the line is the left column's foot, under the open picker, so the picker is shut
+ * first and opened again after.
+ */
+async function undoOnTheLine(win: Page): Promise<void> {
+  await shutPicker(win);
+  await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
+  await openPicker(win);
+}
+
 const row = (win: Page, itemId: string) =>
   win.getByTestId('open-playlist').locator(`[data-item-row="${itemId}"]`).getByTestId('playlist-item');
 
@@ -153,7 +190,7 @@ const addWallpapers = (win: Page, mediaIds: string[]) =>
     return added.ids;
   }, mediaIds);
 
-test('wallpapers in the Playlists panel: pictures dropped or imported, anything else refused with the reason; one chosen, on a screen just plugged in and kept over a restart; Rename and Delete with Undo through the one menu', async () => {
+test('wallpapers in the Wallpaper row’s picker: pictures dropped or imported, anything else refused with the reason; one chosen, on a screen just plugged in and kept over a restart; Rename and Delete with Undo through the one menu', async () => {
   test.setTimeout(240_000);
   const { app, userData } = await launchApp({ ...AUTO, DRASHTI_TEST_UNDO_LINE: '1' });
   const win = await operatorPage(app);
@@ -161,23 +198,34 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await sizeOperatorWindow(app, win, CI_WINDOW);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-wallpapers-'));
 
-  // In the Playlists panel itself, under the playlists, just above the bar of clears; none yet.
-  const section = win.getByRole('region', { name: 'Playlists' }).getByTestId('wallpapers');
+  // In the picker the Wallpaper row's ▾ opens (alpha.29): the row under the playlists, just above the bar of clears,
+  // the picker above the row; none yet.
+  await openPicker(win);
+  const section = picker(win).getByTestId('wallpapers');
   await expect(section).toBeVisible();
-  // Its strip's heading alone: exact since 12 Dec 2026 (alpha.28 UI P2, its empty place's title is a heading too, “No
-  // wallpapers yet”).
-  await expect(section.getByRole('heading', { name: 'Wallpapers', exact: true })).toBeVisible();
+  // Its strip's heading alone, with the picker's count (BUILD-SPEC.md §1b's head: "Wallpapers" and the count): exact
+  // since 12 Dec 2026 (alpha.28 UI P2, its empty place's title is a heading too, “No wallpapers yet”).
+  const heading = section.getByRole('heading', { name: /^Wallpapers ?0$/u });
+  await expect(heading).toBeVisible();
+  await expect(heading.getByTestId('wallpaper-picker-count')).toHaveText('0');
   await expect(section.getByTestId('wallpapers-empty')).toBeVisible();
   const placed = await win.evaluate(() => {
-    const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-    const walls = box('wallpapers');
-    const bar = box('layer-bar');
-    const lists = box('playlists');
-    return walls && bar && lists
-      ? { aboveBar: walls.bottom <= bar.top + 1, underPlaylists: walls.top >= lists.top + 40 }
+    const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    const walls = box('[data-arrangement-slot="wallpaper"]');
+    const choose = box('[data-arrangement-slot="wallpaper"] [data-testid="wallpaper-choose"]');
+    const open = box('[data-testid="wallpaper-picker"]');
+    const bar = box('[data-testid="layer-bar"]');
+    const lists = box('[data-testid="playlists"]');
+    return walls && choose && open && bar && lists
+      ? {
+          aboveBar: walls.bottom <= bar.top + 1,
+          underPlaylists: walls.top >= lists.top + 40,
+          // Above the row's split button, never over it (BUILD-SPEC.md §1b, Place).
+          pickerAboveRow: open.bottom <= choose.top + 1,
+        }
       : null;
   });
-  expect(placed).toEqual({ aboveBar: true, underPlaylists: true });
+  expect(placed).toEqual({ aboveBar: true, underPlaylists: true, pickerAboveRow: true });
   await expectFits(section, 'the wallpapers, none yet, in CI’s window');
 
   // Two pictures dragged in from the Finder or Explorer: a wallpaper each, named as the file is.
@@ -209,8 +257,9 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   }, sunrise);
   await section.getByTestId('wallpapers-import').click();
   await expect(section.getByTestId('wallpaper-tile')).toHaveCount(3);
-  await expect(tile(win, 'Placeholder sunrise')).toBeVisible();
-  // In CI's window the playlists keep most of the column: the wallpapers take at most about half of it.
+  await expect(pickerTile(win, 'Placeholder sunrise')).toBeVisible();
+  // In CI's window the playlists keep most of the column: the wallpapers (the picker's panel, over the column's foot)
+  // take at most about half of it.
   const heights = await win.evaluate(() => {
     const h = (id: string) =>
       document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().height ?? 0;
@@ -220,10 +269,13 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   expect(heights.wallpapers, 'the wallpapers’ height').toBeLessThanOrEqual(heights.playlists);
   await expectFits(section, 'the wallpapers, three of them, in CI’s window');
 
-  // One click chooses it: kept by the library, and in the engine's state for every screen.
-  await expect(tile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'false');
-  await tile(win, 'Placeholder darshan green').click();
-  await expect(tile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
+  // One click chooses it, and shuts the picker (BUILD-SPEC.md §1b, Choosing): kept by the library, and in the engine's
+  // state for every screen.
+  await expect(pickerTile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'false');
+  await pickerTile(win, 'Placeholder darshan green').click();
+  await expect(picker(win)).toHaveCount(0);
+  await openPicker(win);
+  await expect(pickerTile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
   expect(await wallpapers(win)).toEqual([
     'Placeholder darshan blue (1)',
     'Placeholder darshan green * (1)',
@@ -247,8 +299,8 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await expect.poll(() => nothingUp(hall)).toBe('wallpaper');
   await expect(wallpaperPicture(hall)).toHaveAttribute('data-media-id', greenId);
 
-  // Rename, through the one right-click menu, with Undo.
-  await tile(win, 'Placeholder darshan green').click({ button: 'right' });
+  // Rename, through the one right-click menu, with Undo (the picker stays open under the menu and the dialog).
+  await pickerTile(win, 'Placeholder darshan green').click({ button: 'right' });
   const menu = win.getByRole('menu');
   await expect(menu.getByRole('menuitem', { name: 'Rename…' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Delete…' })).toBeVisible();
@@ -256,28 +308,30 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await menu.getByRole('menuitem', { name: 'Rename…' }).click();
   await win.getByTestId('rename-field').fill('Placeholder evening');
   await win.getByTestId('rename-save').click();
-  await expect(tile(win, 'Placeholder evening')).toHaveAttribute('aria-pressed', 'true');
-  await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
-  await expect(tile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
+  await expect(pickerTile(win, 'Placeholder evening')).toHaveAttribute('aria-pressed', 'true');
+  await undoOnTheLine(win);
+  await expect(pickerTile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
 
   // Delete, through the same menu: the chosen one, on the screens, asks first; Undo brings it back, chosen.
-  await tile(win, 'Placeholder darshan green').click({ button: 'right' });
+  await pickerTile(win, 'Placeholder darshan green').click({ button: 'right' });
   await win.getByRole('menu').getByRole('menuitem', { name: 'Delete…' }).click();
   const ask = win.getByTestId('wallpaper-delete-confirm');
   await expect(ask).toContainText('Placeholder darshan green');
   await ask.getByRole('button', { name: 'Delete' }).click();
-  await expect(tile(win, 'Placeholder darshan green')).toHaveCount(0);
+  await expect(pickerTile(win, 'Placeholder darshan green')).toHaveCount(0);
+  await expect(section.getByTestId('wallpaper-tile')).toHaveCount(2);
   expect((await state(win)).chosenWallpaper ?? null).toBeNull();
   await expect.poll(() => nothingUp(hall)).toBe('black');
-  await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
-  await expect(tile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
+  await undoOnTheLine(win);
+  await expect(pickerTile(win, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => nothingUp(hall)).toBe('wallpaper');
   // One not chosen goes at once, with Undo.
-  await tile(win, 'Placeholder darshan blue').click({ button: 'right' });
+  await pickerTile(win, 'Placeholder darshan blue').click({ button: 'right' });
   await win.getByRole('menu').getByRole('menuitem', { name: 'Delete…' }).click();
-  await expect(tile(win, 'Placeholder darshan blue')).toHaveCount(0);
+  await expect(pickerTile(win, 'Placeholder darshan blue')).toHaveCount(0);
+  await expect(section.getByTestId('wallpaper-tile')).toHaveCount(2);
   await expect(ask).toHaveCount(0);
-  await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
+  await undoOnTheLine(win);
   await expect(section.getByTestId('wallpaper-tile')).toHaveCount(3);
   await expectNoSeriousA11yIssues(win, 'the wallpapers', '[data-testid="wallpapers"]');
 
@@ -312,10 +366,11 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
     if (!box) throw new Error('the top bar is not in view');
     await win.mouse.move(box.x + 4, box.y + box.height / 2);
   };
+  // With the picker open (its tiles' menu used).
   const deleteBlue = async () => {
-    await tile(win, 'Placeholder darshan blue').click({ button: 'right' });
+    await pickerTile(win, 'Placeholder darshan blue').click({ button: 'right' });
     await win.getByRole('menu').getByRole('menuitem', { name: 'Delete…' }).click();
-    await expect(tile(win, 'Placeholder darshan blue')).toHaveCount(0);
+    await expect(pickerTile(win, 'Placeholder darshan blue')).toHaveCount(0);
     await expect(line).toContainText('Deleted the wallpaper “Placeholder darshan blue”');
     // Wherever the menu left the pointer, it is not resting on the line, which would hold its time.
     await away();
@@ -324,9 +379,14 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await later(9_000);
   await drawn();
   await expect(line).toContainText('Deleted the wallpaper “Placeholder darshan blue”');
-  // Its Undo, clicked with the mouse, works until then; while the pointer rests on the line its time stands still.
+  // Its Undo, clicked with the mouse, works until then; while the pointer rests on the line its time stands still. The
+  // picker, over the line, is shut first (its Close, away from the line); opened again only once the line has gone, as
+  // opening it would take the pointer from the line.
+  await shutPicker(win);
   await undoOnLine.click();
-  await expect(tile(win, 'Placeholder darshan blue')).toBeVisible();
+  await expect
+    .poll(() => wallpapers(win), { message: 'the Undo line’s Undo brings the wallpaper back' })
+    .toContain('Placeholder darshan blue (1)');
   await expect(line).toBeVisible();
   await later(60_000);
   await drawn();
@@ -339,8 +399,11 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await expect(line).toBeVisible();
   await later(1);
   await expect(line).toHaveCount(0);
+  await openPicker(win);
+  await expect(pickerTile(win, 'Placeholder darshan blue')).toBeVisible();
   // A new change has 10 s of its own. With the keyboard (Tab) on its Undo its time stands still, and the line stays
-  // (nothing takes the keyboard from it) until the keyboard leaves it, then has the 10 s it had left.
+  // (nothing takes the keyboard from it) until the keyboard leaves it, then has the 10 s it had left. The picker stays
+  // open: the keyboard leaving it does not shut it.
   await deleteBlue();
   await undoOnLine.focus();
   await win.keyboard.press('Shift+Tab');
@@ -351,7 +414,7 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await drawn();
   await expect(line).toBeVisible();
   await expect(undoOnLine).toBeFocused();
-  await tile(win, 'Placeholder sunrise').focus();
+  await pickerTile(win, 'Placeholder sunrise').focus();
   await later(9_999);
   await drawn();
   await expect(line).toBeVisible();
@@ -359,7 +422,7 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await expect(line).toHaveCount(0);
   // The line gone, Edit > Undo still brings the wallpaper back.
   await chooseMenuItem(app, 'undo');
-  await expect(tile(win, 'Placeholder darshan blue')).toBeVisible();
+  await expect(pickerTile(win, 'Placeholder darshan blue')).toBeVisible();
   await expect(line).toHaveCount(0);
   // Once more, nothing on the line: there at 9.999 s, gone at 10 s, then Edit > Undo.
   await deleteBlue();
@@ -370,12 +433,13 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await later(1);
   await expect(line).toHaveCount(0);
   await chooseMenuItem(app, 'undo');
-  await expect(tile(win, 'Placeholder darshan blue')).toBeVisible();
+  await expect(pickerTile(win, 'Placeholder darshan blue')).toBeVisible();
   await expect(section.getByTestId('wallpaper-tile')).toHaveCount(3);
   await expect(line).toHaveCount(0);
 
-  // At 1280 × 720 too.
+  // At 1280 × 720 too (the picker open).
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  await expect(picker(win)).toBeVisible();
   await expectFits(section, 'the wallpapers at 1280 × 720');
   await app.close();
 
@@ -383,7 +447,8 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   const again = await relaunchApp(userData, { ...AUTO, DRASHTI_EXTRA_DISPLAYS: '1' });
   const next = await operatorPage(again.app);
   await operatorReady(next);
-  await expect(tile(next, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
+  await openPicker(next);
+  await expect(pickerTile(next, 'Placeholder darshan green')).toHaveAttribute('aria-pressed', 'true');
   const hallAgain = await screenOf(again.app, 'audience');
   await expect.poll(() => nothingUp(hallAgain)).toBe('wallpaper');
   await expect(wallpaperPicture(hallAgain)).toHaveAttribute('data-media-id', greenId);
@@ -434,21 +499,27 @@ test('the chosen wallpaper shows whenever nothing is up: after Clear all and whe
     .toBeNull();
   await expect.poll(() => nothingUp(hall)).toBe('wallpaper');
 
-  // Several pictures in turn: a picture dropped on a wallpaper goes into it, then seconds each and a fade.
+  // Several pictures in turn: a picture dropped on a wallpaper (its tile in the Wallpaper row's picker, alpha.29) goes
+  // into it, then seconds each and a fade (its editor over the picker, which stays open under it).
   const green = join(dir, 'Placeholder green again.png');
   await makeTestImage(win, green, { color: '#14532d' });
-  await dropFiles(win, tile(win, 'Placeholder blue'), [green], { overlay: false });
-  await expect(tile(win, 'Placeholder blue').getByTestId('wallpaper-count')).toHaveText('2');
-  await tile(win, 'Placeholder blue').click({ button: 'right' });
+  await openPicker(win);
+  await dropFiles(win, pickerTile(win, 'Placeholder blue'), [green], { overlay: false });
+  // The picker's tile writes its count in words, "2 pictures" (WallpapersPanel.tsx `{picker ? ' pictures' : ''}`,
+  // 781956238, the approved picker); alpha.28's narrow column wrote the bare number.
+  await expect(pickerTile(win, 'Placeholder blue').getByTestId('wallpaper-count')).toHaveText('2 pictures');
+  await pickerTile(win, 'Placeholder blue').click({ button: 'right' });
   await win.getByRole('menu').getByRole('menuitem', { name: 'Edit wallpaper…' }).click();
   const editor = win.getByTestId('wallpaper-editor');
   await expect(editor.getByTestId('wallpaper-editor-picture')).toHaveCount(2);
+  await expect(picker(win)).toHaveCount(1);
   await editor.getByLabel('Seconds each').fill('3');
   await editor.getByLabel('Fade (seconds)').fill('1');
   await expectFits(editor, 'the wallpaper’s editor in CI’s window');
   await expectNoSeriousA11yIssues(win, 'the wallpaper’s editor', '[data-testid="wallpaper-editor"]');
   await editor.getByTestId('wallpaper-editor-done').click();
   await expect(editor).toHaveCount(0);
+  await expect(picker(win)).toBeVisible();
   const chosen = (await state(win)).chosenWallpaper;
   expect(chosen?.pictures.length).toBe(2);
   expect([chosen?.secondsEach, chosen?.fadeMs]).toEqual([3, 1000]);
@@ -462,9 +533,13 @@ test('the chosen wallpaper shows whenever nothing is up: after Clear all and whe
     .toBe(blueId);
   expect(greenId).not.toBe('');
 
-  // None chosen (a click on the chosen one): black, and a video's last picture stays at its end.
-  await tile(win, 'Placeholder blue').click();
-  await expect(tile(win, 'Placeholder blue')).toHaveAttribute('aria-pressed', 'false');
+  // None chosen (a click on the chosen one, which shuts the picker too): black, and a video's last picture stays at its
+  // end. The picker, over the playlist's rows while open, is shut again before the video's row is clicked.
+  await pickerTile(win, 'Placeholder blue').click();
+  await expect(picker(win)).toHaveCount(0);
+  await openPicker(win);
+  await expect(pickerTile(win, 'Placeholder blue')).toHaveAttribute('aria-pressed', 'false');
+  await shutPicker(win);
   await expect.poll(() => nothingUp(hall)).toBe('black');
   await row(win, videoItem).click();
   await expect.poll(() => videoEnded(win, videoId), { timeout: 20_000 }).toBe(true);
