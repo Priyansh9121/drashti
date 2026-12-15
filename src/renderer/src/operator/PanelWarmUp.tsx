@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { buttonClass } from '../ui/Button';
 import { Loader, Mic, Radio, ScreenShare, Settings, X } from '../ui/icons';
+import { warmStripKinds } from './strip-kinds-warm-up';
 
 /*
  * The Stream panel's own drawing, warmed unseen with the LIVE picture's warm-up (Session 60, X21's second part; the
@@ -174,6 +175,15 @@ function Plain() {
   );
 }
 
+/** A fresh canvas no one sees, in `space`; its pen, or none where the page gives none. */
+function stripCanvas(width: number, height: number, space: PredefinedColorSpace) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const pen = canvas.getContext('2d', { colorSpace: space });
+  return pen ? { pen, source: canvas } : null;
+}
+
 export function PanelWarmUp() {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -184,6 +194,18 @@ export function PanelWarmUp() {
     const { dx, dy } = onWholePixels(box.left, box.top, window.devicePixelRatio);
     if (dx !== 0 || dy !== 0) el.style.transform = `translate(${String(dx)}px, ${String(dy)}px)`;
   }, []);
+  // The panels' title strip's kinds of drawing, in canvases no one sees (strip-kinds-warm-up.ts).
+  useEffect(
+    () =>
+      warmStripKinds({
+        canvas: stripCanvas,
+        frame: (step) => requestAnimationFrame(step),
+        cancel: (id) => {
+          cancelAnimationFrame(id);
+        },
+      }),
+    [],
+  );
   return (
     <div
       ref={root}
