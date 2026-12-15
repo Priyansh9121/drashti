@@ -5,3 +5,4 @@
 export { ltMotion29, ltMotionIds29 } from './contract';
 import './corner-close';
 import './glint-edge';
+import './underline-dual';
