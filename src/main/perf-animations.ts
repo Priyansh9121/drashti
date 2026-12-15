@@ -46,7 +46,10 @@ import {
   windowsMemory,
   type WindowsMemory,
 } from './perf-pointed';
+import { PROGRAM_FPS } from './stream/program-window';
 import { sw } from './switches';
+import { PHASE2_TRANSITIONS, isPhase2Transition } from '../shared/phase2-transition-registry';
+import { CATALOGUE_TRANSITIONS, isAddedTransition } from '../shared/transition-registry';
 
 /*
  * The Performance check's animations scenario (Session 57, item 6; DRASHTI_PERF_SCENARIO=animations, the Performance
@@ -1919,4 +1922,251 @@ async function setVideoOut(op: BrowserWindow | null, on: boolean): Promise<true 
     await sleep(200);
   }
   return `not ${want} within ${String(VIDEO_OUT_LIMIT_MS / 1000)} s (${state || 'no answer'})`;
+}
+
+// ---- alpha.29's slide transitions in Pro and Max (the scope audit's row 13, 15 Dec 2026) -----------------------------
+
+/*
+ * transitions-29 (DRASHTI_PERF_SCENARIO=transitions-29): every alpha.29 slide transition that moves only in Pro or Max,
+ * at its catalogue length, on screens moving Bold (on Calm ones each is the 500 ms Fade: render/catalogue-motion.ts).
+ * The Pro ones are the 17 camera moves (Bold only) and the catalogue's Pro tier; the Max ones its Max tier, WebGL and
+ * 3D, each drawn on the graphics chip where the screen has one and as the Fade where it has none (the summary says
+ * which each screen drew). The animations scenario keeps its own ten and its budget; these have a measuring of their
+ * own, as the lower-thirds rows do. The usual check runs first (slide changes every two seconds through the import);
+ * then each transition is pressed TRANSITION_29_RUNS times, back and forth between its own two slides (placeholder
+ * words and a picture, over a picture background, as bold-transitions has them), and each screen counts its frames
+ * while the transition runs (its own frame callbacks while its slide layer fades) against what it draws a second: a
+ * transition keeps 9 in 10 of them over its whole length on every screen, or it is not smooth.
+ */
+
+/** One alpha.29 transition as transitions-29 plays it. */
+export interface Transition29Row {
+  kind: TransitionKind;
+  tier: 'pro' | 'max';
+  /** Its catalogue length. */
+  ms: number;
+  /** "focus-pull 700 (Pro)". */
+  row: string;
+}
+
+/** Each transition is pressed this many times (two slides of its own, back and forth). */
+export const TRANSITION_29_RUNS = 3;
+
+/** Every alpha.29 transition that moves only in Pro or Max, in the catalogue's order (the Fade is the animations'). */
+export function transitionRows29(): Transition29Row[] {
+  return CATALOGUE_TRANSITIONS.flatMap((t): Transition29Row[] => {
+    if (!isAddedTransition(t.kind)) return [];
+    const tier = PHASE2_TRANSITIONS.find((p) => p.kind === t.kind)?.tier ?? 'pro';
+    if (tier === 'standard') return [];
+    return [
+      {
+        kind: t.kind,
+        tier,
+        ms: t.durationMs,
+        row: `${t.kind} ${String(t.durationMs)} (${tier === 'max' ? 'Max' : 'Pro'})`,
+      },
+    ];
+  });
+}
+
+/**
+ * How long a screen draws a transition it was asked for, as it drew it (render/catalogue-motion.ts,
+ * resolveTransitionDuration): drawn as the Fade instead (Calm, Reduce motion, a Max one with no graphics chip), the
+ * Fade's 500 ms; an alpha.29 one, its own length kept between 300 and 1500 ms.
+ */
+export function drawnMs29(requested: TransitionKind, drawn: string, ms: number): number {
+  if (drawn === 'dissolve') return 500;
+  return isPhase2Transition(requested) ? Math.min(1500, Math.max(300, ms)) : ms;
+}
+
+/** A transition's frames on one screen: its runs, the frames drawn and how long they took, and what it drew them as. */
+export interface Transition29Counted {
+  runs: number;
+  frames: number;
+  ms: number;
+  worst: number;
+  /** How many runs the screen drew as each kind (its own, or the Fade instead). */
+  drawn: Record<string, number>;
+}
+
+/**
+ * How much of a transition's frames a screen drew, over its runs (null: it never saw it run): the lower of its pace
+ * (frames against `fps` a second while it ran) and its frames against its whole length on every run, so one cut
+ * short is caught (as a lower-thirds design's phase is, lower-thirds/perf-lower-thirds.ts keptOfPhase).
+ */
+export function transitionKept29(
+  c: Transition29Counted | undefined,
+  t: Pick<Transition29Row, 'kind' | 'ms'>,
+  fps = 60,
+): number | null {
+  if (!c || c.runs === 0 || c.ms <= 0) return null;
+  const pace = Math.min(1, c.frames / (c.ms / (1000 / fps)));
+  const expected = Object.entries(c.drawn).reduce(
+    (n, [drawn, runs]) => n + runs * Math.max(1, Math.floor((drawnMs29(t.kind, drawn, t.ms) * fps) / 1000)),
+    0,
+  );
+  // The first frame of each run begins it; the counter counts the frames after it.
+  return Math.min(pace, (c.frames + c.runs) / Math.max(1, expected));
+}
+
+/** Each screen counts each transition's frames while its slide layer fades, by the transition it was asked for. */
+export const TRANSITIONS_29_COUNTER = `(() => {
+  const s = {};
+  window.drashtiTransitions29 = s;
+  let on = null;
+  const row = (kind) => (s[kind] = s[kind] || { runs: 0, frames: 0, ms: 0, worst: 0, drawn: {} });
+  const tick = (t) => {
+    let el = null;
+    for (const e of document.querySelectorAll('[data-layer="slide"][data-fading="true"]'))
+      if (e.getAttribute('data-transition-requested')) { el = e; break; }
+    const kind = el ? el.getAttribute('data-transition-requested') : null;
+    if (kind !== (on ? on.kind : null)) {
+      if (on) {
+        const r = row(on.kind);
+        r.runs += 1;
+        r.ms += on.last - on.start;
+        r.drawn[on.drawn] = (r.drawn[on.drawn] || 0) + 1;
+      }
+      on = kind === null ? null : { kind, drawn: el.getAttribute('data-transition') || kind, start: t, last: t };
+    } else if (on) {
+      const r = row(on.kind);
+      r.frames += 1;
+      r.worst = Math.max(r.worst, t - on.last);
+      on.last = t;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})()`;
+const TRANSITIONS_29_READ = `(() => window.drashtiTransitions29 ?? null)()`;
+const TRANSITIONS_29_SCREEN = `(() => ({ visibility: document.visibilityState }))()`;
+
+export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
+  const rows = transitionRows29();
+  const [backgroundPicture = '', slidePicture = ''] = [30, 150].map((hue, i) =>
+    makePicture(deps, `transitions-29-picture-${String(i + 1)}`, hue, null),
+  );
+  // Over a picture background, as bold-transitions and the animations scenario have it.
+  deps.engine.dispatch({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId: backgroundPicture, media: 'image', fit: 'fill', loop: false },
+  });
+  const repo = new PresentationRepo(deps.db);
+  // Two slides for each transition: it goes back and forth between them.
+  const presentationId = repo.insert({
+    libraryId: repo.ensureLibrary('Default'),
+    name: 'Placeholder perf alpha.29 transitions',
+    groups: [
+      {
+        name: '',
+        slides: rows.flatMap((t, i) =>
+          [0, 1].map((side) => ({
+            label: `Placeholder ${t.kind} ${String(side + 1)}`,
+            transition: { kind: t.kind, durationMs: t.ms },
+            elements: [
+              {
+                id: 'picture',
+                kind: 'image' as const,
+                frame: { x: 1240, y: 80, width: 600, height: 338 },
+                mediaId: slidePicture,
+                fit: 'fill' as const,
+              },
+              {
+                id: 'words',
+                kind: 'text' as const,
+                frame: { x: 96, y: 96, width: 1728, height: 888 },
+                text: `Placeholder words ${String(i * 2 + side + 1)}\nA second placeholder line`,
+                lang: 'en' as const,
+                style: WORDS,
+              },
+            ],
+          })),
+        ),
+      },
+    ],
+  });
+  const screens = (): { page: Pick<BrowserWindow, 'webContents'>; fps: number; name: string }[] => {
+    const program = deps.program?.() ?? null;
+    const outputs = deps.outputs();
+    return [
+      ...outputs.map((page, i) => ({
+        page,
+        fps: 60,
+        name: outputs.length === 1 ? 'the hall screen' : `hall screen ${String(i + 1)}`,
+      })),
+      ...(program ? [{ page: program, fps: PROGRAM_FPS, name: 'the stream’s page' }] : []),
+    ];
+  };
+  const everyScreen = (code: string) =>
+    Promise.all(screens().map((s) => s.page.webContents.executeJavaScript(code, true).catch(() => null)));
+  const goLive = (slideIndex: number): EngineCommand => ({ type: 'goLive', presentationId, slideIndex });
+  return {
+    slides: { presentationId: null, everyMs: 2000 },
+    begin: () => Promise.resolve(),
+    end: async () => {
+      deps.setMovement?.('bold');
+      // Up first, unmeasured: the slides' picture loads once, as before a show.
+      deps.engine.dispatch(goLive(1));
+      await sleep(1500);
+      await everyScreen(TRANSITIONS_29_COUNTER);
+      const began = Date.now();
+      for (const [k, t] of rows.entries())
+        for (let i = 0; i < TRANSITION_29_RUNS; i++) {
+          deps.engine.dispatch(goLive(k * 2 + (i % 2)));
+          await sleep(Math.max(t.ms, 500) + SETTLE_MS);
+        }
+      const took = Date.now() - began;
+      const counted = screens();
+      const seen = (await Promise.all(
+        counted.map((s) => s.page.webContents.executeJavaScript(TRANSITIONS_29_READ, true).catch(() => null)),
+      )) as (Record<string, Transition29Counted> | null)[];
+      const said = (await everyScreen(TRANSITIONS_29_SCREEN)) as ({ visibility: string } | null)[];
+      deps.setMovement?.('calm');
+      const percent = (k: number | null) => (k === null ? 'unseen' : `${String(Math.round(k * 100))}%`);
+      const results = rows.map((t) => {
+        let worst: number | null = null;
+        let where: string | null = null;
+        let unseen = false;
+        for (const [i, screen] of seen.entries()) {
+          const kept = transitionKept29(screen?.[t.kind], t, counted[i]?.fps ?? 60);
+          if (kept === null) {
+            unseen = true;
+            where = counted[i]?.name ?? null;
+            break;
+          }
+          if (worst === null || kept < worst) {
+            worst = kept;
+            where = counted[i]?.name ?? null;
+          }
+        }
+        if (unseen) worst = null;
+        // What each screen drew it as, where one drew another kind (the Fade, with no graphics chip).
+        const drew = [
+          ...new Set(
+            seen.flatMap((screen) => Object.keys(screen?.[t.kind]?.drawn ?? {}).filter((d) => d !== t.kind)),
+          ),
+        ];
+        const longest = Math.max(0, ...seen.map((screen) => screen?.[t.kind]?.worst ?? 0));
+        return { ...t, worst, where, smooth: worst !== null && worst >= 0.9, drew, longest };
+      });
+      const rough = results.filter((r) => !r.smooth);
+      const count = (tier: 'pro' | 'max') => rows.filter((r) => r.tier === tier).length;
+      const screensSaid = said
+        .map((s, i) => `${counted[i]?.name ?? 'a screen'} ${s?.visibility ?? 'did not answer'}`)
+        .join('; ');
+      return {
+        checks: [
+          {
+            name: 'every alpha.29 Pro and Max slide transition kept 9 in 10 of its frames over its whole length on every screen (moving Bold)',
+            ok: seen.length > 0 && results.length > 0 && rough.length === 0,
+            detail:
+              rough.length === 0
+                ? `all ${plural(results.length, 'transition')} smooth`
+                : `not smooth: ${rough.map((r) => `${r.row} ${percent(r.worst)}${r.where ? ` (${r.where})` : ''}`).join(', ')}`,
+          },
+        ],
+        summary: `scenario transitions-29: ${plural(seen.length, 'screen')} (the stream’s page last when on; ${screensSaid}), moving Bold, ${plural(results.length, 'transition')} (${String(count('pro'))} Pro, ${String(count('max'))} Max) each pressed ${String(TRANSITION_29_RUNS)} times in ${(took / 60_000).toFixed(1)} min, each one’s frames kept on its worst screen (named where one was not smooth), its longest wait for a frame: ${results.map((r) => `${r.row} ${percent(r.worst)}${!r.smooth && r.where ? ` (${r.where})` : ''} ${String(Math.round(r.longest))} ms${r.drew.length > 0 ? ` [drawn as ${r.drew.join(' / ')}]` : ''}`).join(', ')}`,
+      };
+    },
+  };
 }

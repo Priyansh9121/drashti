@@ -1,0 +1,10 @@
+/* BASICS point 10: "No playlists yet" centred on whole pixels. Its auto margins split the room its note leaves, and an
+   odd number of pixels left put the note and its New playlist and Import buttons half a pixel off (y 375.5 and 411.5
+   at 1024 × 645). The note's box takes the odd pixel (and any fraction) at its foot, out of sight under its last
+   line, so the room left over is even and each margin whole; where the note does not fit, its box is its own. */
+.playlist-empty {
+  container-type: size;
+}
+.playlist-empty-note {
+  height: calc-size(auto, size + mod(max(0px, 100cqh - size), 2px));
+}

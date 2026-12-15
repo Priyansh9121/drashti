@@ -111,13 +111,18 @@ async function dismissStoppedNotice(win: Page, before: string[]) {
  * width, nothing outside it, no words cut): the top bar needs no more than its width, with the screens' count (32 px
  * tall as the group's buttons, 24 wide at least, its pill 24 px tall inside it) and the access line inside it; each status card is whole in the LIVE column's width and needs
  * no more than its own, its controls and its words in sight inside it (a button's words inside the button); Sound is a
- * 24 px button inside LIVE's Audio row, which needs no more than its width; the calendar's 24 px box is inside the left
- * column; and fit.ts finds nothing wrong in the top bar or the LIVE column.
+ * 24 px button inside LIVE's Audio row, which needs no more than its width; the calendar is inside the top bar (alpha.29:
+ * 24 px tall, its 24 px box below 1100 px and in Simple Mode); and fit.ts finds nothing wrong in the top bar or the LIVE
+ * column, the live line apart (cut before any button is).
  */
 async function fits(win: Page, where: string) {
   expect
     .soft(
-      (await fitFaults(win, [])).filter((f) => f.startsWith('the header') || f.startsWith('the live column')),
+      // alpha.29's top bar states (PARITY-PHOTOS item 9, the owner's approved photos): "the line is cut before any
+      // button is", whole in its title; at 1024 px a screen's fault in the count leaves the live line less room.
+      (await fitFaults(win, [], [{ selector: '[data-testid="live-text"]', words: 'Nothing live' }])).filter(
+        (f) => f.startsWith('the header') || f.startsWith('the live column'),
+      ),
       where,
     )
     .toEqual([]);
@@ -215,16 +220,19 @@ async function fits(win: Page, where: string) {
           if (row.scrollWidth > row.clientWidth + 1)
             faults.push(`the Audio row needs ${row.scrollWidth} px of ${row.clientWidth}`);
         }
-        // The calendar, or its held room: in Pro Mode's left column, in Simple Mode's top bar; one of them, once.
+        // The calendar, or its held room: in the top bar in both modes, once (alpha.29, PARITY-PHOTOS item 5: Pro Mode's
+        // top bar date is the Calendar button, its icon and "Sabha · date", the icon alone in alpha.28.1's 24 px box
+        // below 1100 px; Simple Mode's its 24 px icon as before).
         const simple = document.querySelector('[data-testid="simple-mode"]') !== null;
-        const home = simple ? header : left;
+        const home = header;
         const held = '[data-testid="today-calendar"], [data-testid="today-calendar-room"]';
         const today = home.querySelector(held);
         if (document.querySelectorAll(held).length !== 1) faults.push('not one calendar in the window');
-        if (!today) faults.push(`no calendar room in ${simple ? 'the top bar' : 'the left column'}`);
+        if (!today) faults.push('no calendar room in the top bar');
         else {
           const r = today.getBoundingClientRect();
-          if (r.width !== 24 || r.height !== 24)
+          const iconAlone = simple || innerWidth < 1100;
+          if (r.height !== 24 || (iconAlone ? r.width !== 24 : r.width < 24))
             faults.push(`the calendar ${r.width.toFixed(2)} × ${r.height.toFixed(2)}`);
           if (outside(r, home.getBoundingClientRect())) faults.push('the calendar: outside its home');
         }
@@ -365,7 +373,14 @@ for (const mode of ['pro', 'simple'] as const)
       const calendar = win.getByTestId('today-calendar');
       await expect(calendar).toBeVisible();
       const calendarWords = 'Samvat 1001, Month Half Day';
-      await expect.soft(calendar).toHaveAccessibleName(calendarWords);
+      // alpha.29 (PARITY-PHOTOS item 5; header-calendar.test.tsx): Pro Mode's top bar date is the Calendar button, named
+      // as the Calendar and the date it shows, then the day's own words. The date as the window formats it (HeaderCalendar).
+      const shown = await win.evaluate(() =>
+        new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+          new Date(),
+        ),
+      );
+      await expect.soft(calendar).toHaveAccessibleName(`Calendar. Sabha · ${shown} · ${calendarWords}`);
       expect.soft(await tooltipOf(win, calendar)).toContain(calendarWords);
       expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
       // The calendar's place exists before its date arrives (since alpha.28.1 the very box it comes in), so it and Help

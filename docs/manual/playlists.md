@@ -106,7 +106,7 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 
 1. Press **+ New**, then **Repeat Slides**.
 2. Put pictures, decks and presentations in it.
-3. Set **Seconds each** and the **Transition** under its name.
+3. Set **Seconds each** and the **Transition** under its name (and its **Pace**, for one of alpha.29's new transitions).
 4. Press **Start**. LIVE says **Repeating**.
 5. Press **Stop (Esc)** to end it: the slide on the screens stays up.
 

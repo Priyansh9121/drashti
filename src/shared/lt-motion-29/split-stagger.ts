@@ -24,6 +24,7 @@ import {
   type Rw1aPhase,
   type Rw1aTime,
 } from './rw1a-shared';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'split-stagger';
 /** Not in the JSON: corner radius of the two round-rect grounds (x box.px) and their edge outline (x box.px). */
@@ -112,7 +113,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   ];
 }
 
-export const splitStagger29: LtMotion29 = {
+export const splitStagger29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'rework',
   // The item's own sha256 from the pinned JSON (rw1 data carries it as sourceSha256), not the whole file's.
@@ -121,6 +122,6 @@ export const splitStagger29: LtMotion29 = {
   ...rw1aLengths(ID),
   scene,
   frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint),
-};
+});
 
 registerLtMotion29(splitStagger29);

@@ -153,6 +153,80 @@ describe('point field beads: a pure seek of time (points, trail, emitter)', () =
     expect(at(500)[0]).toBeLessThan(4);
   });
 
+  it('blends from the previous point on its own takeover track at the same points progress', () => {
+    const track = [
+      [0, 0, 0, 1, 1],
+      [10, 0, 0, 1, 1],
+    ] as const;
+    const travelling = {
+      takeover: {
+        kind: 'continuous-volume-anchor-remap' as const,
+        mechanism: 'pathBoundsMorph',
+        from: 'previous-volume-anchors' as const,
+        keyframes: keys({ p: 0, morph: 0, points: 0 }, { p: 1, morph: 1, points: 1 }),
+      },
+    };
+    const v = field({ points: [{ rest: [10, 0, 0, 1, 1], takeover: [...track] }] }, travelling);
+    const previous = field({
+      points: [
+        {
+          rest: [-0.5, 1, 0, 2, 0.5],
+          takeover: [
+            [2, 0, 0, 1, 1],
+            [6, 0, 0, 1, 1],
+          ],
+        },
+      ],
+    });
+    const at = (ms: number) =>
+      volumePointAt29(v, 0, 'takeover', ms, 1000, previous) ?? [Number.NaN, 0, 0, 0, 0];
+    // At progress e both points are e along their own tracks; the morph blends the two places.
+    const e = ltEase29(0.5);
+    const theirs = 2 + 4 * e,
+      own = 10 * e;
+    expect(at(500)[0]).toBeCloseTo(theirs + (own - theirs) * e, 12);
+    expect(at(0)[0]).toBe(2);
+    expect(at(1000)[0]).toBe(10);
+    // Without a takeover track of its own, the previous point is read at rest.
+    const resting = field({ points: [{ rest: [-0.5, 1, 0, 2, 0.5] }] });
+    expect((volumePointAt29(v, 0, 'takeover', 0, 1000, resting) ?? [Number.NaN])[0]).toBe(-0.5);
+  });
+
+  it('puts every bead, a lagged one too, at mix(old anchor + old point, anchor + point) at its own moment', () => {
+    const v = field({ points: [{ rest: [4, 0.5, 0, 1, 1] }], trail, drawPoints: true });
+    // The previous field's anchor is 1.4 right and 2 up in this frame: its places lie outside this field's own box.
+    const previous = field({ points: [{ rest: [2, 0.2, 0, 1, 1] }] }, { position: [-3.6, 2, 0] });
+    const place = (ms: number) => {
+      const m = ltEase29(ms / 1000);
+      return [3.4 + (4 - 3.4) * m, 2.2 + (0.5 - 2.2) * m];
+    };
+    const [deep, near, head] = volumeBeads29(v, { phase: 'takeover', ms: 300, lengthMs: 1000, previous });
+    // Trail point k is where the point was (k + 1) x 100 ms ago, anchor remap included, moved by its offset.
+    expect(deep?.[0]).toBeCloseTo(place(100)[0] ?? Number.NaN, 12);
+    expect(deep?.[1]).toBeCloseTo((place(100)[1] ?? Number.NaN) - 0.2, 12);
+    expect(near?.[0]).toBeCloseTo(place(200)[0] ?? Number.NaN, 12);
+    expect(near?.[1]).toBeCloseTo((place(200)[1] ?? Number.NaN) - 0.1, 12);
+    expect(head?.[0]).toBeCloseTo(place(300)[0] ?? Number.NaN, 12);
+    expect(head?.[1]).toBeCloseTo(place(300)[1] ?? Number.NaN, 12);
+    // In the kernel frame the field's node stays on its own anchor; the beads carry the remap.
+    const spec = maxVolumeSpec29('sparks', [v], {
+      reference: { width: 1280, height: 720 },
+      accent: '#c9a227',
+      seed: 29,
+    });
+    if (!spec) throw new Error('Expected a spec');
+    const node = maxVolumeFrame29(spec, [v], {
+      phase: 'takeover',
+      p: 0.3,
+      ms: 300,
+      lengthMs: 1000,
+      previous: [previous],
+    }).nodes[0];
+    expect([node?.x, node?.y]).toEqual([0, 0]);
+    const unit = ornamentUnit(spec.bounds) * 100;
+    expect(node?.beads?.[2]?.[1]).toBeCloseTo((place(300)[1] ?? Number.NaN) * unit, 12);
+  });
+
   it('keeps beads in the box and to segmentsMax; reduced is the landed field (none for out)', () => {
     const wide = field(
       {},

@@ -2,10 +2,11 @@
  * beam-gl, "Sheared volume" (Max, LT-ANIMATION-REWORKS-29.json item sha 09c6591c…): a shallow 3D volume carries
  * light along a skewed lower edge. scene()/frame() are the Pro flat twin: the volume (p0) is drawn as its projected
  * faces (front, top, light), the front edge (p1) as a line and the end face (p2) as a polygon, all projected from 3D
- * band points with one-point perspective (BEAM_GL_FOCAL_PX_1080 / BEAM_GL_DEPTH_PX_1080). `gpu` describes p0 as one
- * swept volume for the shared three kernel.
+ * band points with one-point perspective (BEAM_GL_FOCAL_PX_1080 / BEAM_GL_DEPTH_PX_1080). `gpuFor(box)` is the whole
+ * design for the shared three kernel (beamGlGpu29: the volume, its front edge and its end face, in the same
+ * perspective, with its sweep, shear, depth, light front and takeover morph); `gpu` is the sample band's copy.
  */
-import type { TemplateVolume29 } from '../lower-third-template-types-29';
+import type { TemplateVolume29, VolumeKeyframe29 } from '../lower-third-template-types-29';
 import {
   ltLoopMs29,
   ltSample29,
@@ -18,23 +19,24 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import { sampleLtBox29 } from './conformance';
+import { LT_GPU_SECTION_MIN_29, ltGpuLength29, ltGpuPoint29, ltGpuSpace29 } from './gpu';
 import {
   LT_MAXC_MATERIAL_29,
-  LT_MAXC_NOMINAL_BOX_29,
   LT_MAXC_SEGMENTS_MAX_29,
-  LT_MAXC_UNITS_PER_PX_29,
   clamp01,
   lerp,
   ltCalmFade29,
   ltDepthK29,
+  ltGpuKeys29,
   ltKeys29,
+  ltMapKeys29,
   ltPath29,
   ltPerspective29,
-  ltPhaseP29,
   ltPoints29,
-  ltUnits29,
   type LtPoint29,
 } from './maxc-shared';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const BEAM_GL_ID_29 = 'beam-gl';
 export const BEAM_GL_SHA256_29 = '09c6591c3551edb4128f6744ed0f929f2c22db535e7ff6bc3b9ed5777b6279cb';
@@ -99,6 +101,8 @@ export const BEAM_GL_EDGE_OPACITY_29 = 0.55;
 export const BEAM_GL_LIGHT_WIDTH_29 = 0.08;
 /** The light's opacity while the takeover's light front crosses (the loop's peak lightOpacity). */
 export const BEAM_GL_TAKEOVER_LIGHT_OPACITY_29 = 0.2;
+/** GPU only: how far the end face's plate (p2) runs past the volume's head, units (the kernel's thinnest section). */
+export const BEAM_GL_END_PLATE_29 = LT_GPU_SECTION_MIN_29;
 
 /** The landed volume in band px, derived from the JSON parts and the two named depth constants. */
 interface BeamLayout {
@@ -393,67 +397,187 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   };
 }
 
-/** p0 as one swept volume (the sheared cross-section swept along the band), for a measured band. */
+/**
+ * The full design as three swept volumes on a measured band, in its ONE unit space (gpu.ts), drawn in one-point
+ * perspective from the flat twin's own vanishing point and focal length, so the landed volume projects onto the JSON
+ * parts as the flat twin does:
+ * - p0, the volume: a flat-ribbon section as tall as the front face and BEAM_GL_DEPTH_PX_1080 thick, its front face at
+ *   z 0 (it reaches back to z -depth). Anchored at its left end on its bottom edge, so skewX (shear * W / H) leans it
+ *   with that edge fixed and scaleZ (depthScale) collapses its depth onto the front face. sweep draws it on from its
+ *   left end (extrusionProgress in, lengthScale out). The light front is a hard lit slice in the text ink
+ *   (lightFront at lightAt, BEAM_GL_LIGHT_WIDTH_29 wide, lightOpacity).
+ * - p1, the front edge: a text-ink ribbon BEAM_GL_EDGE_OPACITY_29 strong lying on the front face at the line's height,
+ *   swept, sheared and morphed with the volume.
+ * - p2, the end face: a plate of p0's section just past p0's head, BEAM_GL_END_PLATE_29 long. It shares p0's anchor,
+ *   section and shear; its own sweep and gap keep only its last stretch drawn, so it rides the head exactly
+ *   (advanceProgress in, lengthScale out).
+ * Takeover: every volume morphs from the outgoing band's (crossSectionMorph) while the light front crosses.
+ */
 export function beamGlGpu29(box: LtBox29): TemplateVolume29[] {
   const L = layout(box);
-  const u = LT_MAXC_UNITS_PER_PX_29 / box.px;
-  const [ax, ay] = ltUnits29(box, L.x0, (L.yF + L.yB) / 2);
-  const length = (L.x1 - L.x0) * u;
+  const s = ltGpuSpace29(box);
   const T = BEAM_GL_TRACKS_29;
-  const p = (atMs: number, ms: number) => ltPhaseP29(atMs, ms);
+  const units = (px: number) => px / s.bandPxPerUnit;
+  const at = (x: number, y: number) => ltGpuPoint29(s, (box.x ?? 0) + x, (box.y ?? 0) + y);
+  const [ax, ay] = at(L.x0, L.yB);
+  const span = units(L.x1 - L.x0);
+  const height = units(L.yB - L.yF);
+  const thickness = ltGpuLength29(BEAM_GL_DEPTH_PX_1080);
+  const plate = BEAM_GL_END_PLATE_29;
+  const view = {
+    kind: 'perspective',
+    focal: ltGpuLength29(BEAM_GL_FOCAL_PX_1080),
+    vanish: at(L.vx, L.vy),
+  } as const;
+  // The JSON's shear is in the normalised band (dx / W = shear * dy / H); in units it is shear * W / H.
+  const skew = (shear: number) => Math.min(4, Math.max(-4, shear * L.aspect));
+  const skewX = { in: ltMapKeys29(T.in.shear, skew), landed: skew(LANDED.shear) };
+  // The lit slice rides the drawn part: its centre is lightFront of the way along it (the flat twin's), which is
+  // lightFront of the whole path whenever the light moves (the volume is whole then).
+  const light = { lightAt: LANDED.lightFront, lightWidth: BEAM_GL_LIGHT_WIDTH_29 };
+  const morph = { morph: T.takeover.crossSectionMorph };
+  const takeover = (keyframes: VolumeKeyframe29[]) => ({
+    kind: 'continuous-volume-anchor-remap' as const,
+    mechanism:
+      'crossSectionMorph: the shared volume cross-section morphs from the outgoing band to the destination lower edge (0 at 0 ms, 1 at 360 ms of 600) while the light front crosses',
+    from: 'previous-volume-anchors' as const,
+    keyframes,
+  });
+  const liveLoop = (moves: boolean, keyframes: VolumeKeyframe29[]) => ({
+    periodMs: T.loop.ms,
+    activeFraction: 1,
+    activePartOnly: moves,
+    wordsAffected: false as const,
+    keyframes,
+  });
+  const base = {
+    geometry: 'swept-profile' as const,
+    profile: 'flat-ribbon',
+    position: [ax, ay, 0] as const,
+    segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
+    view,
+  };
+  // p2 runs past p0's head by its own length: drawn [0, (a * span + plate) / length], its gap cuts [0, a * span].
+  const length2 = span + plate;
+  const head = (a: number) => (a * span + plate) / length2;
+  const cut = (a: number) => (a * span) / length2 - 0.5;
   return [
     {
+      ...base,
       id: 'beam-gl-p0',
       sourceNode: 'p0',
-      geometry: 'swept-profile',
-      profile: `sheared-cross-section: height ${String(Math.round((L.yB - L.yF) * u * 1e4) / 1e4)}, landed shear 0.02 (normalised band)`,
-      // Anchored at the volume's left end, so scaleX extrudes (in) and shortens (out) from that end.
-      position: [ax, ay, 0],
       path: [
-        [0, 0, 0],
-        [length, 0, 0],
+        [0, height / 2, -thickness / 2],
+        [span, height / 2, -thickness / 2],
       ],
-      depth: BEAM_GL_DEPTH_PX_1080 * LT_MAXC_UNITS_PER_PX_29,
-      segmentsMax: LT_MAXC_SEGMENTS_MAX_29,
+      depth: height,
+      thickness,
       material: LT_MAXC_MATERIAL_29,
-      // extrusionProgress -> scaleX (its own keys).
-      assembly: T.in.extrusionProgress.map((k) => ({
-        p: p(k.atMs, T.in.ms),
-        z: 0,
-        scaleX: k.value,
-        opacity: 1,
-      })),
-      // depthScale -> scaleZ and lengthScale -> scaleX, each only at its own key times.
-      exit: [
-        { p: 0, z: 0, scaleZ: 1, opacity: 1 },
-        { p: p(180, T.out.ms), z: 0, scaleX: 1, opacity: 1 },
-        { p: p(240, T.out.ms), z: 0, scaleZ: 0, opacity: 1 },
-        { p: 1, z: 0, scaleX: 0, scaleZ: 0, opacity: 1 },
+      light: { colourRole: 'text', edge: 'hard' },
+      assembly: ltGpuKeys29(T.in.ms, {
+        sweep: T.in.extrusionProgress,
+        skewX: skewX.in,
+        // The loop's resting light rides the volume as it is built (the flat twin's).
+        lightOpacity: ltMapKeys29(T.in.extrusionProgress, (v) => v * LANDED.lightOpacity),
+        ...light,
+      }),
+      exit: ltGpuKeys29(T.out.ms, {
+        sweep: T.out.lengthScale,
+        scaleZ: T.out.depthScale,
+        skewX: skewX.landed,
+        lightOpacity: LANDED.lightOpacity,
+        ...light,
+      }),
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.ms, {
+          ...morph,
+          skewX: skewX.landed,
+          ...light,
+          lightAt: T.takeover.lightFront,
+          lightOpacity: BEAM_GL_TAKEOVER_LIGHT_OPACITY_29,
+        }),
+      ),
+      liveLoop: liveLoop(
+        true,
+        ltGpuKeys29(T.loop.ms, {
+          skewX: skewX.landed,
+          ...light,
+          lightAt: T.loop.lightFront,
+          lightOpacity: T.loop.lightOpacity,
+        }),
+      ),
+    },
+    {
+      ...base,
+      id: 'beam-gl-p1',
+      sourceNode: 'p1',
+      path: [
+        [0, units(L.yB - L.yLine), LT_GPU_SECTION_MIN_29 / 2],
+        [span, units(L.yB - L.yLine), LT_GPU_SECTION_MIN_29 / 2],
       ],
-      takeover: {
-        kind: 'continuous-volume-anchor-remap',
-        mechanism:
-          'crossSectionMorph: the shared volume cross-section remaps to the destination lower edge (0 at 0 ms, 1 at 360 ms of 600)',
-        from: 'previous-volume-anchors',
-        keyframes: T.takeover.crossSectionMorph.map((k) => ({
-          p: p(k.atMs, T.takeover.ms),
-          z: 0,
-          opacity: 1,
-        })),
-      },
-      liveLoop: {
-        periodMs: T.loop.ms,
-        activeFraction: 1,
-        activePartOnly: true,
-        wordsAffected: false,
-        // The light front crosses without moving the bounds: the volume itself is still.
-        keyframes: T.loop.lightFront.map((k) => ({ p: p(k.atMs, T.loop.ms), z: 0, opacity: 1 })),
-      },
+      depth: Math.max(LT_GPU_SECTION_MIN_29, units(L.line)),
+      thickness: LT_GPU_SECTION_MIN_29,
+      material: { ...LT_MAXC_MATERIAL_29, colourRole: 'text' },
+      assembly: ltGpuKeys29(T.in.ms, {
+        opacity: BEAM_GL_EDGE_OPACITY_29,
+        sweep: T.in.extrusionProgress,
+        skewX: skewX.in,
+      }),
+      exit: ltGpuKeys29(T.out.ms, {
+        opacity: BEAM_GL_EDGE_OPACITY_29,
+        sweep: T.out.lengthScale,
+        skewX: skewX.landed,
+      }),
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.ms, { opacity: BEAM_GL_EDGE_OPACITY_29, ...morph, skewX: skewX.landed }),
+      ),
+      liveLoop: liveLoop(
+        false,
+        ltGpuKeys29(T.loop.ms, { opacity: BEAM_GL_EDGE_OPACITY_29, skewX: skewX.landed }),
+      ),
+    },
+    {
+      ...base,
+      id: 'beam-gl-p2',
+      sourceNode: 'p2',
+      path: [
+        [0, height / 2, -thickness / 2],
+        [length2, height / 2, -thickness / 2],
+      ],
+      depth: height,
+      thickness,
+      material: LT_MAXC_MATERIAL_29,
+      assembly: ltGpuKeys29(T.in.ms, {
+        sweep: ltMapKeys29(T.in.advanceProgress, head),
+        gapAt: ltMapKeys29(T.in.advanceProgress, cut),
+        gapLength: 1,
+        skewX: skewX.in,
+      }),
+      exit: ltGpuKeys29(T.out.ms, {
+        sweep: ltMapKeys29(T.out.lengthScale, head),
+        gapAt: ltMapKeys29(T.out.lengthScale, cut),
+        gapLength: 1,
+        scaleZ: T.out.depthScale,
+        skewX: skewX.landed,
+      }),
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.ms, {
+          ...morph,
+          sweep: head(1),
+          gapAt: cut(1),
+          gapLength: 1,
+          skewX: skewX.landed,
+        }),
+      ),
+      liveLoop: liveLoop(
+        false,
+        ltGpuKeys29(T.loop.ms, { sweep: head(1), gapAt: cut(1), gapLength: 1, skewX: skewX.landed }),
+      ),
     },
   ];
 }
 
-export const beamGl29: LtMotion29 = {
+export const beamGl29: LtMotion29 = ltOutFromLoop29({
   id: BEAM_GL_ID_29,
   kind: 'rework',
   sha256: BEAM_GL_SHA256_29,
@@ -462,9 +586,10 @@ export const beamGl29: LtMotion29 = {
   outMs: BEAM_GL_TRACKS_29.out.ms,
   takeoverMs: BEAM_GL_TRACKS_29.takeover.ms,
   loopMs: BEAM_GL_TRACKS_29.loop.ms,
-  gpu: beamGlGpu29(LT_MAXC_NOMINAL_BOX_29),
+  gpu: beamGlGpu29(sampleLtBox29()),
+  gpuFor: beamGlGpu29,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(beamGl29);

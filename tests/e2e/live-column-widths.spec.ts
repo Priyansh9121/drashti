@@ -17,6 +17,19 @@ import { sizeOperatorWindow } from './window-size';
  * alpha.28 UI P5 (Direction A; the owner's "B, picture below", 11 Dec): in Pro and Simple Mode alike Next is 1.8 times
  * as wide as Back, to half a pixel, the next picture on the line under them, and both keys (← and Space) show at every
  * width, the column's least included: stricter than before, when the keys could leave a narrow column together.
+ *
+ * alpha.29, Pro Mode: Pro opens in the Console arrangement (68105b6ba), whose right column is the arranged grid's LIVE
+ * column, LiveColumn (`live-column`, `live-still`) being Simple Mode's alone since d10581c36 (Simple Mode keeps
+ * alpha.28's layout: ui29 CHANGES-29.md Layout §9). In that column (design-zones/BUILD-SPEC.md §1 `right`): LIVE's
+ * block in its `live` slot (ArrangementLive.tsx `arrangement-live`), with Up next and its picture, then Back, Next and
+ * Oops "under the program in a `1fr 1.6fr auto` grid" (BUILD-SPEC.md §1; 2d2aa5976, arrangement-live.css
+ * `.arrangement-live-actions`), so Next is 1.6 times as wide as Back there, to the same half pixel; the open tool
+ * (Audio here) in its `tool` slot under LIVE (eb8aa9072); and the Sound desk in its `desk` slot, holding the levels'
+ * Sound on switches (CHANGES-29.md Layout §6). The tools' buttons, with their running statuses, are the top bar's chips
+ * (ToolRail.tsx placement 'topbar'). Its splitter keeps the live column's numbers at 1280 (arrangement-columns.ts,
+ * 6883eeb92, 96a5ae10b): least 300 (the column's 1024 width), most 620 (the window less the middle's 400 and the
+ * playlists' least 224, up to 620), and its first width, which Enter puts back, 340 (arrangement-grid.ts console
+ * [300, 340], held from 1280).
  */
 
 /**
@@ -35,6 +48,53 @@ const FIRST_WIDTH = 380;
 /** Next's width to Back's (alpha.28 UI P5). */
 const RATIO = 1.8;
 
+/** Where a mode keeps what is measured under LIVE, and its live column's numbers. */
+interface Places {
+  /** The buttons whose contents are measured at each width. */
+  buttons: string;
+  /** What holds Back, Next and the next picture. */
+  live: string;
+  /** What holds Audio's body. */
+  audio: string;
+  /** What holds the tools' buttons, each running one's status on its own. */
+  tools: string;
+  least: number;
+  most: number;
+  first: number;
+  /** Next's width to Back's. */
+  ratio: number;
+}
+
+/** Simple Mode: alpha.28's live column (Layout.tsx's RIGHT), as before. */
+const SIMPLE: Places = {
+  buttons:
+    '[data-testid="live-column"] [data-testid="live-still"] button, [data-testid="live-column"] [data-testid="audio-group"] button',
+  live: '[data-testid="live-column"]',
+  audio: '[data-testid="live-column"]',
+  tools: '[data-testid="live-column"]',
+  least: LEAST,
+  most: MOST,
+  first: FIRST_WIDTH,
+  ratio: RATIO,
+};
+
+/**
+ * Pro Mode (alpha.29): the Console arrangement's right column, LIVE's block in its `live` slot, Audio's body in the
+ * `tool` slot under it and the Sound desk's switches in the `desk` slot; the tools in the top bar's toolbar; Next 1.6
+ * times Back (BUILD-SPEC.md §1); the column's least, most and first width at 1280 (arrangement-columns.ts).
+ */
+const PRO: Places = {
+  buttons:
+    '[data-arrangement-slot="live"] [data-testid="arrangement-live"] button, [data-arrangement-slot="desk"] button, [data-arrangement-slot="tool"] [data-testid="audio-group"] button',
+  live: '[data-arrangement-slot="live"]',
+  audio: '[data-arrangement-slot="tool"]',
+  tools: '[data-arrangement-slot="top"] [data-testid="tool-rail-scroll"]',
+  least: 300,
+  most: 620,
+  first: 340,
+  ratio: 1.6,
+};
+
 interface Measured {
   /** What is wrong at this width, in words that stay the same from width to width. */
   faults: string[];
@@ -50,12 +110,12 @@ interface Measured {
 
 /**
  * What at this width runs past its own padding, lies over another of Back, Next and the next picture, or where Next is
- * not RATIO times as wide as Back. Each button's contents are its children in the flow (its words, icons and key), each one's
+ * not its mode's ratio times as wide as Back. Each button's contents are its children in the flow (its words, icons and key), each one's
  * box (a text's own box) inside the button's box less its edge and padding, to half a pixel.
  */
-const measure = (win: Page, buttons: string) =>
+const measure = (win: Page, places: Places) =>
   win.evaluate(
-    ({ buttons, ratio }): Measured => {
+    ({ buttons, live, tools, ratio }): Measured => {
       const faults: string[] = [];
       const sizes: Record<string, string> = {};
       let audio = 0;
@@ -104,9 +164,8 @@ const measure = (win: Page, buttons: string) =>
       // A running tool's status on its button's one line, inside it (alpha.28, ui29 P4c, in place of alpha.27's line of
       // rooms, each a 24 px target: the owner's review of 8 Dec, item 1, a second line was an empty box under the
       // sliders). The button is the target, at its 28 px; the status may never take a second line or run out of it.
-      for (const mark of document.querySelectorAll<HTMLElement>(
-        '[data-testid="live-column"] [data-tool-status]',
-      )) {
+      // Where the tools' buttons are: Simple Mode's live column, Pro Mode's top bar (alpha.29).
+      for (const mark of document.querySelectorAll<HTMLElement>(`${tools} [data-tool-status]`)) {
         const button = mark.closest('button');
         if (!button) {
           faults.push(`${named(mark)} is in no tool's button`);
@@ -126,7 +185,7 @@ const measure = (win: Page, buttons: string) =>
       }
       // Back, Next and the next picture: side by side, none over another, Back and Next the same width.
       const row = ['show-back', 'show-next', 'next-up']
-        .map((id) => document.querySelector(`[data-testid="live-column"] [data-testid="${id}"]`))
+        .map((id) => document.querySelector(`${live} [data-testid="${id}"]`))
         .filter((el): el is Element => el !== null && shown(el))
         .map((el) => ({ el, box: el.getBoundingClientRect() }));
       row.forEach(({ el, box }, i) => {
@@ -142,7 +201,7 @@ const measure = (win: Page, buttons: string) =>
         faults.push('Back, Next or the next picture is not shown');
         return { faults, sizes, keys: { back: false, next: false }, audio, measured };
       }
-      // Next 1.8 times Back's width (alpha.28 UI P5).
+      // Next 1.8 times Back's width (alpha.28 UI P5; Simple Mode), 1.6 times in Pro Mode's arranged LIVE (BUILD-SPEC §1).
       if (Math.abs(next.box.width - ratio * back.box.width) > 0.5) {
         const fault = `Next is not ${String(ratio)} times as wide as Back`;
         faults.push(fault);
@@ -154,7 +213,7 @@ const measure = (win: Page, buttons: string) =>
       };
       return { faults, sizes, keys: { back: keyShown(back.el), next: keyShown(next.el) }, audio, measured };
     },
-    { buttons, ratio: RATIO },
+    { buttons: places.buttons, live: places.live, tools: places.tools, ratio: places.ratio },
   );
 
 /** Widths as runs: 336–356, 360. */
@@ -180,7 +239,7 @@ function runs(widths: readonly number[]): string {
  */
 async function sweep(
   win: Page,
-  buttons: string,
+  places: Places,
   required: readonly string[],
 ): Promise<{ faults: string[]; keysAt: number[] }> {
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -189,12 +248,12 @@ async function sweep(
   // bring the window's resize event to the columns late).
   await expect(splitter, 'the live column can be widened to its most').toHaveAttribute(
     'aria-valuemax',
-    String(MOST),
+    String(places.most),
   );
-  await expect(splitter).toHaveAttribute('aria-valuemin', String(LEAST));
+  await expect(splitter).toHaveAttribute('aria-valuemin', String(places.least));
   await splitter.focus();
   await splitter.press('Home');
-  await expect(splitter).toHaveAttribute('aria-valuenow', String(LEAST));
+  await expect(splitter).toHaveAttribute('aria-valuenow', String(places.least));
   const box = await splitter.boundingBox();
   if (!box) throw new Error('the live column’s splitter is not on the screen');
   const x = Math.round(box.x + box.width / 2);
@@ -207,11 +266,11 @@ async function sweep(
   const unmeasured = new Map<string, number[]>();
   await win.mouse.move(x, y);
   await win.mouse.down();
-  for (let width = LEAST; width <= MOST; width++) {
+  for (let width = places.least; width <= places.most; width++) {
     // Leftwards widens the live column, a pixel at a time.
-    await win.mouse.move(x - (width - LEAST), y);
+    await win.mouse.move(x - (width - places.least), y);
     await expect(splitter).toHaveAttribute('aria-valuenow', String(width));
-    const at = await measure(win, buttons);
+    const at = await measure(win, places);
     for (const fault of at.faults) {
       const known = seen.get(fault);
       if (known) known.widths.push(width);
@@ -241,40 +300,39 @@ async function sweep(
 }
 
 /** Back's and Next's keys at the live column's first width and at its most. */
-async function keysAtFirstAndMost(win: Page): Promise<void> {
+async function keysAtFirstAndMost(win: Page, places: Places): Promise<void> {
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
   for (const [key, width] of [
-    ['Enter', String(FIRST_WIDTH)],
-    ['End', String(MOST)],
+    ['Enter', String(places.first)],
+    ['End', String(places.most)],
   ] as const) {
     await splitter.focus();
     await splitter.press(key);
     await expect(splitter).toHaveAttribute('aria-valuenow', width);
     for (const id of ['show-back', 'show-next'])
       await expect(
-        win.getByTestId('live-column').getByTestId(id).locator('kbd'),
+        win.locator(places.live).getByTestId(id).locator('kbd'),
         `${id}'s key with the live column at ${width} px`,
       ).toBeVisible();
   }
 }
 
-const BUTTONS =
-  '[data-testid="live-column"] [data-testid="live-still"] button, [data-testid="live-column"] [data-testid="audio-group"] button';
-
-test('Pro Mode: at every width of the live column, Back, Next, the next picture, Oops, the Sound on switches and Audio’s buttons each hold their contents inside their padding, Next 1.8 times as wide as Back and side by side, and both keys shown at every width', async () => {
+test('Pro Mode: at every width of the live column, Back, Next, the next picture, Oops, the Sound on switches and Audio’s buttons each hold their contents inside their padding, Next 1.6 times as wide as Back and side by side, and both keys shown at every width', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await helpOn(win);
   await sizeOperatorWindow(app, win, WINDOW);
-  await expect(win.getByTestId('live-column').getByTestId('show-oops')).toBeVisible();
-  // Audio, a section under LIVE folded at each start (alpha.22), opened to measure its buttons.
+  // Oops beside Back and Next in LIVE's own slot (alpha.29: BUILD-SPEC.md §1, "Back, Next and Oops sit under the
+  // program"; ArrangementTransport.tsx `live-transport`).
+  await expect(win.locator(PRO.live).getByTestId('live-transport').getByTestId('show-oops')).toBeVisible();
+  // Audio, a tool folded at each start (alpha.22), opened to measure its buttons: in the open tool's place under LIVE.
   await openSection(win, 'audio');
-  await expect(win.getByTestId('live-column').getByTestId('music-empty').getByRole('button')).toHaveCount(3);
-  const { faults, keysAt } = await sweep(win, BUTTONS, ['show-back', 'show-next', 'show-oops']);
+  await expect(win.locator(PRO.audio).getByTestId('music-empty').getByRole('button')).toHaveCount(3);
+  const { faults, keysAt } = await sweep(win, PRO, ['show-back', 'show-next', 'show-oops']);
   expect(faults, 'what runs past its padding or lies over another, and where').toEqual([]);
   expect(keysAt.length, 'Back’s and Next’s keys show somewhere').toBeGreaterThan(0);
-  await keysAtFirstAndMost(win);
+  await keysAtFirstAndMost(win, PRO);
   await app.close();
 });
 
@@ -290,9 +348,9 @@ test('Simple Mode: at every width of the live column, Back, Next, the next pictu
   // Simple Mode's Audio opens as before; opened here in case it was left folded.
   await openSection(win, 'audio');
   await expect(win.getByTestId('live-column').getByTestId('music-empty').getByRole('button')).toHaveCount(3);
-  const { faults, keysAt } = await sweep(win, BUTTONS, ['show-back', 'show-next']);
+  const { faults, keysAt } = await sweep(win, SIMPLE, ['show-back', 'show-next']);
   expect(faults, 'what runs past its padding or lies over another, and where').toEqual([]);
   expect(keysAt.length, 'Back’s and Next’s keys show somewhere').toBeGreaterThan(0);
-  await keysAtFirstAndMost(win);
+  await keysAtFirstAndMost(win, SIMPLE);
   await app.close();
 });

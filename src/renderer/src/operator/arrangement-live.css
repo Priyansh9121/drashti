@@ -43,26 +43,19 @@
   aspect-ratio: auto;
   height: round(down, calc(100cqw * 9 / 16), 1px);
 }
-.arrangement-live[data-live-presentation='compact'] .arrangement-program {
+/* Each layout's approved preview cap (arrangement-grid.ts's preview, the grid's --arrangement-preview-max: the frame's
+   width, from 1024 to 1280 px of window), drawn as the review mock draws it (mock.css's .program, min(width, --pmax)):
+   the program keeps LIVE's 12 px sides round the frame and stands centred in its slot. Before this only L took its
+   cap; Q's LIVE was 436 px against 216, S's 250 against 176, and a compact LIVE up to 250 whatever its cap. A layout
+   with no cap (A-D, F, H) has none there, which leaves this max-width invalid at computed-value time and so none
+   (CSS Variables, section 3.1): its picture keeps its slot's whole width, as before. */
+.arrangement-program {
   width: 100%;
-  max-width: 274px;
-  justify-self: center;
-}
-/* L's approved preview cap (216 px of frame, arrangement-grid.ts), drawn as the review mock draws it (mock.css's
-   .program, min(width, --pmax)): at 250 px LIVE overran L's 236 px right slot and cut Back, Next and Oops 10-11 px
-   (BASICS point 4). The program keeps LIVE's 12 px sides round the frame. */
-.arrangement-grid[data-arrangement='laptop-deck']
-  .arrangement-live[data-live-presentation='compact']
-  .arrangement-program {
   max-width: calc(var(--arrangement-preview-max) + 24px);
+  justify-self: center;
 }
 .arrangement-live[data-live-presentation='studio'] .arrangement-monitors {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.arrangement-live[data-live-presentation='big'] .arrangement-program {
-  width: 100%;
-  max-width: clamp(494px, calc(50.78125vw - 26px), 624px);
-  justify-self: center;
 }
 .arrangement-next {
   min-width: 0;

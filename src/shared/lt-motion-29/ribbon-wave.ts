@@ -57,6 +57,7 @@ import {
   ltGpuLength29,
   ltGpuSpace29,
 } from './gpu';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 /** The authored item, verbatim (normalised band space; times in ms). */
 export const RIBBON_WAVE_29 = {
@@ -592,7 +593,7 @@ export function ribbonWaveGpu29(box: LtBox29): readonly TemplateVolume29[] {
   return [sheet, rail];
 }
 
-export const ribbonWave29: LtMotion29 = {
+export const ribbonWave29: LtMotion29 = ltOutFromLoop29({
   id: A.id,
   kind: 'rework',
   sha256: A.sha256,
@@ -605,6 +606,6 @@ export const ribbonWave29: LtMotion29 = {
   gpuFor: ribbonWaveGpu29,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(ribbonWave29);

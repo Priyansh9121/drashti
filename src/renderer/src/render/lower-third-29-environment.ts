@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Movement } from '../../../shared/looks';
 import type { OutputEffectOptions } from './output-effect-session';
+import { drawsWithoutChip } from './chipless';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const inactive = () => '';
@@ -16,7 +17,10 @@ function snapshot(): string {
   return [
     document.body.classList.contains('operator') ? 'operator' : 'output',
     root['interfaceMotion'] ?? 'calm',
-    root['chip'] ?? 'unknown',
+    // A page that draws the show (an output, the stream's page) is told how it draws in its context, as its slide
+    // transitions read it (render/chipless.ts), and never sets data-chip; every other page keeps its own word.
+    root['chip'] ??
+      (document.body.classList.contains('output') ? (drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
     document.visibilityState === 'hidden' || root['windowVisible'] === 'no' ? 'hidden' : 'visible',
     reduced ? 'yes' : 'no',
   ].join('|');

@@ -264,9 +264,23 @@ test('the Stage screen in Simple Mode: the message and the stage’s timers; its
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
-  const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  const toggle = live.getByTestId('tool-rail-stage');
-  const panel = live.getByTestId('stage-message-control');
+  // Where each mode keeps the Stage screen tool. Pro Mode (alpha.29, the Console arrangement: 68105b6ba): its chip in
+  // the top bar's Tools toolbar (ToolRail.tsx placement 'topbar'; 2d2aa5976, 4dd45994e; ui29 CHANGES-29.md Layout §4;
+  // never folded into More: only QR code, MIDI and OSC are, below 1280 px), its panel in the grid's own `tool` slot
+  // under LIVE (eb8aa9072; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots").
+  // Simple Mode keeps alpha.28's live column, both inside its complementary "Live" (SimpleApp.tsx; CHANGES-29.md Layout
+  // §9). Each place exists only in its own mode (App.tsx mounts SimpleApp or ProApp), so either finds the one there.
+  const grid = win.getByTestId('arrangement-grid');
+  const live = win.getByTestId('simple-mode').getByRole('complementary', { name: 'Live', exact: true });
+  const toggle = grid
+    .locator('[data-arrangement-slot="top"]')
+    .getByRole('toolbar', { name: 'Tools', exact: true })
+    .getByTestId('tool-rail-stage')
+    .or(live.getByTestId('tool-rail-stage'));
+  const panel = grid
+    .locator('[data-arrangement-slot="tool"]')
+    .getByTestId('stage-message-control')
+    .or(live.getByTestId('stage-message-control'));
   const colours = () => panel.getByRole('combobox', { name: 'Colours of the stage message' });
   // Its colours chosen in Pro Mode (kept on this computer for the next message), then folded again.
   await toggle.click();

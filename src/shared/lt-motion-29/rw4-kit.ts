@@ -23,6 +23,7 @@ import {
   type LtNodePaint29,
   type LtRect29,
 } from './contract';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 /** Not in the JSON: the thinnest an authored hairline is allowed to render, in 1080p px (a part height of 0.008 would otherwise be ~1.7px). */
 export const RW4_LINE_MIN_PX = 1;
@@ -226,7 +227,8 @@ export function buildRw4Motion<S>(spec: Rw4Spec<S>): LtMotion29 {
 }
 
 export function registerRw4<S>(spec: Rw4Spec<S>): LtMotion29 {
-  const motion = buildRw4Motion(spec);
+  // Its out starts from the live loop pose when taken mid-loop (out-from-loop.ts).
+  const motion = ltOutFromLoop29(buildRw4Motion(spec));
   registerLtMotion29(motion);
   return motion;
 }

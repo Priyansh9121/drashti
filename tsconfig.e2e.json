@@ -8,6 +8,7 @@
   "include": [
     "tests/**/*",
     "src/shared/**/*",
+    "src/renderer/src/render/three-runtime.d.ts",
     "src/main/db/seed.ts",
     "src/main/db/presentations.ts",
     "src/main/db/database.ts",

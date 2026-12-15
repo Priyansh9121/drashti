@@ -41,6 +41,7 @@ import {
   padRuns,
   shaOf,
 } from './rw3a-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'letter-drop';
 const K = {
@@ -242,7 +243,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   return { ...base, nodes: paint(g, { ...LANDED, relay: at(K.loopRelay, t), edgeOp: at(K.loopOp, t) }, 1) };
 }
 
-export const letterDrop29: LtMotion29 = {
+export const letterDrop29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'rework',
   sha256: shaOf(ID),
@@ -253,5 +254,5 @@ export const letterDrop29: LtMotion29 = {
   loopMs: LOOP_MS,
   scene: sceneNodes,
   frame,
-};
+});
 registerLtMotion29(letterDrop29);

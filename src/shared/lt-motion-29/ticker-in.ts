@@ -17,6 +17,7 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const k = (...pairs: readonly (readonly [number, number])[]): readonly LtKey29[] =>
   pairs.map(([atMs, value]) => ({ atMs, value }));
@@ -288,7 +289,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   return paint(ctx, st, 1, 1, {});
 }
 
-export const tickerIn29: LtMotion29 = {
+export const tickerIn29: LtMotion29 = ltOutFromLoop29({
   id: 'ticker-in',
   kind: 'rework',
   sha256: 'd7a9032f79267f6f58124de446d0b77ff330cda27285145290f847e32b2f456e',
@@ -299,6 +300,6 @@ export const tickerIn29: LtMotion29 = {
   loopMs: TICKER_IN_MS.loop,
   scene: tickerInScene,
   frame,
-};
+});
 
 registerLtMotion29(tickerIn29);

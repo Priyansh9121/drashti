@@ -741,11 +741,21 @@ for (const [mode, layout] of withEachLayout(['pro', 'simple'] as const, () => CI
       },
       { refused: REFUSED, text: LONG.notice },
     );
-    const place = win.getByTestId('live-column').getByTestId('notice-place');
+    // The notices' place at the LIVE column's foot. Pro Mode (alpha.29, the Console arrangement): ArrangementNotices'
+    // place in the grid's own `tool` slot, after the open tool's scroller, just above the Sound desk (2d2aa5976 "Build
+    // live monitor and canonical arranged tool host"; eb8aa9072, the tool slot's `{body}{notices}`; ui29
+    // design-zones/PARITY-PHOTOS.md: "the notice cards at its foot"), as notices.spec.ts and import-notices.spec.ts
+    // read it; LiveColumn (`live-column`) is Simple Mode's alone since d10581c36. What LIVE's column scrolls in to its
+    // top is, in Pro Mode, that slot (the open tool's scroll box in it); Simple Mode's is its complementary "Live".
+    const tool = win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]');
+    const place =
+      mode === 'pro'
+        ? tool.getByTestId('notice-place')
+        : win.getByTestId('live-column').getByTestId('notice-place');
     await expect(place.getByTestId('import-notice')).toHaveCount(4);
     await expect(place.getByText('1 more import notice', { exact: true })).toBeVisible();
     await expect(place.getByTestId('operator-notice')).toBeVisible();
-    const live = win.getByRole('complementary', { name: 'Live', exact: true });
+    const live = mode === 'pro' ? tool : win.getByRole('complementary', { name: 'Live', exact: true });
     // Drashti's shortest window: 540 px high (the window's least, App.tsx).
     for (const size of [CI_WINDOW, { width: 1024, height: 540 }]) {
       const where = `${String(size.width)} × ${String(size.height)}`;
