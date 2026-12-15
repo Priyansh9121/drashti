@@ -17,6 +17,12 @@ export interface ShaderBindingOptions extends OutputEffectOptions {
   incoming: () => readonly HTMLElement[];
   outgoing: () => readonly HTMLElement[];
   onCaptureFailure?: () => void;
+  /**
+   * Asked to draw again after it gave this canvas's context back (its words settled and it was sought back, or its page
+   * was hidden and shown again mid-run). A released context never draws again, so the caller mounts a fresh canvas and
+   * binds again; until then the Fade. Never a failure: only a real loss or a failed creation is.
+   */
+  onCanvasSpent?: () => void;
 }
 export interface TransitionShaderBinding {
   paint(
@@ -55,7 +61,9 @@ export function bindTransitionShader(
   let disposed = false,
     failed = false,
     superseded = false,
-    dirty = true;
+    dirty = true,
+    spent = false,
+    asked = false;
   let intersecting = options.scope !== 'preview' || typeof IntersectionObserver === 'undefined';
   let controller: AbortController | null = null;
   let generation = 0;
@@ -75,7 +83,11 @@ export function bindTransitionShader(
   const release = () => {
     const previous = session;
     session = null;
-    previous?.dispose();
+    if (previous) {
+      previous.dispose();
+      // Its backend's release loses this canvas's context for good (output-effect-three).
+      spent = true;
+    }
     restore();
   };
   const stopCapture = () => {
@@ -173,6 +185,13 @@ export function bindTransitionShader(
         if (pending || progress >= 1) stopCapture();
         release();
         return 'settled';
+      }
+      if (spent) {
+        if (!asked) {
+          asked = true;
+          options.onCanvasSpent?.();
+        }
+        return 'pending';
       }
       if (
         dirty ||
