@@ -66,6 +66,11 @@ export async function owner(page: Page, key = OPERATOR_OWNER): Promise<OwnerObse
     const read: unknown = Reflect.get(document.documentElement, Symbol.for(symbol));
     return typeof read === 'function' ? (read as () => OwnerObservation)() : null;
   }, key);
+  return validOwner(value, key);
+}
+
+/** An owner's observation, with every counter a number. */
+export function validOwner(value: OwnerObservation | null, key = OPERATOR_OWNER): OwnerObservation {
   expect(value, `the actual ${key} owner is installed`).not.toBeNull();
   if (!value) throw new Error(`Missing ${key}`);
   for (const counter of [
@@ -164,6 +169,8 @@ export interface NativeEvidence {
   persistentWillChanges: number;
   lingeringAnimations: number;
   hostStylesRestored: boolean;
+  /** The owner's observation in the frame the evidence ended (null without an owner's key). */
+  ownerAtEnd: OwnerObservation | null;
 }
 
 interface Collector {
@@ -344,7 +351,10 @@ export async function beginEvidence(
       const isPaint = (node: Node) =>
         node instanceof Element && node.closest('[data-operator-motion-paint]') !== null;
       const tick = (at: number) => {
-        c.frames.push(epoch(at));
+        // Chromium can run a frame's callbacks twice with the same begin-frame time (no new frame is made): a frame
+        // counts once, when its time moves on.
+        const time = epoch(at);
+        if (time > (c.frames.at(-1) ?? -Infinity)) c.frames.push(time);
         const paints = [...document.querySelectorAll<HTMLElement>('[data-operator-motion-paint]')];
         const signature = paints
           .map((node) => {
@@ -392,7 +402,8 @@ export async function beginEvidence(
             return `${transform}|${style.opacity}|${box.x.toFixed(1)},${box.y.toFixed(1)}`;
           })
           .join(';');
-        if (signature !== c.last) c.changes.push(c.frames.length - 1);
+        if (signature !== c.last && c.changes.at(-1) !== c.frames.length - 1)
+          c.changes.push(c.frames.length - 1);
         c.last = signature;
         // A native change (a sheet mounting, a notice pushing its row down, a Layout change, a scroll) moves boxes by
         // itself, at once: boxes are measured again from that frame. So does the app's own CSS motion (a transition or
@@ -480,11 +491,44 @@ export async function watchTargets(page: Page, targets: Locator[]): Promise<void
 }
 
 /** Stop the collector (its hooks restored) and read what it saw. */
-export async function endEvidence(page: Page): Promise<NativeEvidence> {
-  return page.evaluate(() => {
+/**
+ * Ends the evidence. With an owner's key, it ends in the same frame the page sees that owner idle (no transient,
+ * ambient, timer, frame loop or paint), so a motion that comes round again by itself (M1-10's next second) is not
+ * caught half-way by the round trip from the test; after 3 s it ends anyway, and the idle checks after it say so.
+ */
+export async function endEvidence(page: Page, key?: string): Promise<NativeEvidence> {
+  return page.evaluate(async (symbol) => {
     const w = globalThis as typeof globalThis & { opmoEvidence?: Collector; opmoWatch?: Element[] };
     const c = w.opmoEvidence;
     if (!c) throw new Error('sc-opmo evidence was never started');
+    const observe = () => {
+      if (symbol === null) return null;
+      const read: unknown = Reflect.get(document.documentElement, Symbol.for(symbol));
+      return typeof read === 'function' ? (read as () => OwnerObservation)() : null;
+    };
+    if (symbol !== null) {
+      const idle = () => {
+        const o = observe() as Record<string, number> | null;
+        return (
+          o !== null &&
+          [
+            o['activeTransient'],
+            o['activeAmbient'],
+            o['activeTimers'],
+            o['activeFrames'],
+            o['paintNodes'],
+          ].every((n) => n === 0)
+        );
+      };
+      const until = performance.now() + 3000;
+      await new Promise<void>((done) => {
+        const check = () => {
+          if (idle() || performance.now() > until) done();
+          else requestAnimationFrame(check);
+        };
+        check();
+      });
+    }
     c.restore();
     delete w.opmoEvidence;
     const lingering = c.animations.filter(
@@ -514,8 +558,9 @@ export async function endEvidence(page: Page): Promise<NativeEvidence> {
       persistentWillChanges: persistent,
       lingeringAnimations: lingering,
       hostStylesRestored: restored,
+      ownerAtEnd: observe(),
     };
-  });
+  }, key ?? null);
 }
 
 /** The approved token-backed length of each of an item's channels in this mode, read from the live document. */

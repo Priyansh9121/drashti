@@ -30,6 +30,7 @@ import {
   owner,
   ownerIdle,
   ownerMode,
+  validOwner,
   type MotionRun,
   type NativeEvidence,
   type OwnerObservation,
@@ -162,6 +163,23 @@ const editorFacts = (ed: Page) =>
     fine: matchMedia('(hover: hover) and (pointer: fine)').matches,
     forced: matchMedia('(forced-colors: active)').matches,
   }));
+/**
+ * The editor window's own show clock, read only. Its knob owner's observation has no sinceShow (the operator's has),
+ * so it is read from the show-changed module the editor page preloads, the one instance its owner reads, by the name
+ * the build keeps.
+ */
+const editorSinceShow = (ed: Page) =>
+  ed.evaluate(async () => {
+    const href = document.querySelector<HTMLLinkElement>(
+      'link[rel="modulepreload"][href*="/show-changed-"]',
+    )?.href;
+    if (!href) return Number.NaN;
+    const loaded = (await import(href)) as Record<string, unknown>;
+    const since = Object.values(loaded).find(
+      (v): v is () => number => typeof v === 'function' && v.name === 'sinceShowChanged',
+    );
+    return since ? since() : Number.NaN;
+  });
 /** Every gate the Inspector's knob owner reads from the switch itself (editor-toggle-bindings.ts, read). */
 const knobGates = (toggle: Locator) =>
   toggle.evaluate((button) => {
@@ -506,7 +524,7 @@ const CASES: ItemCase[] = [
       expect(problem).toBe('');
       await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
     },
-    arm: async ({ win }) => [win.getByTestId('live-dot'), win.locator('#live-preview-title')],
+    arm: ({ win }) => Promise.resolve([win.getByTestId('live-dot'), win.locator('#live-preview-title')]),
     trigger: async ({ win }) => {
       const box = await win.locator('#live-preview-title').boundingBox();
       if (!box) throw new Error('LIVE’s title is not on screen');
@@ -704,7 +722,9 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
     if (c.ambient && mode === 'lively') {
       await expect.poll(async () => (await owner(page, key)).activeAmbient).toBe(1);
       during = await owner(page, key);
-      // The operator's next key ends the loop at once, and it never starts again from the keyboard.
+      // The loop breathes a while, so its frames are seen, then the operator's next key ends it at once, and it never
+      // starts again from the keyboard.
+      await letTimePass(page, 400, 'the ambient loop breathes before the key');
       await page.keyboard.press('Shift');
       await ownerIdle(page, key);
       await letTimePass(page, 1200, 'a keyboard-only gap must not restart the ambient loop');
@@ -713,9 +733,10 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
     }
     await ownerIdle(page, key);
   } finally {
-    evidence = await endEvidence(page);
+    evidence = await endEvidence(page, key);
   }
-  const after = await owner(page, key);
+  // The owner as the evidence ended, in the same frame: a motion that comes round again by itself starts after it.
+  const after = validOwner(evidence.ownerAtEnd, key);
   return { before, after, during, evidence };
 }
 
@@ -894,34 +915,80 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
       const flips: number[] = [];
       expect(before).toMatchObject({ systemReduced: run.systemReduced });
       let evidence: NativeEvidence | null = null;
-      // By design no knob starts within 800 ms of a show change in its own window (any engine message it applies),
-      // nor for a flip more than 500 ms after the press. A refusal with one of those seen is recorded and the toggle
-      // tried again, at most twice; any other refusal fails below, with every gate the owner reads kept.
+      let sinceShowAtPress = Number.NaN;
+      let pressedAt = Number.NaN;
+      // By design no knob starts within 800 ms of a show change in its own window (its show clock, read at the
+      // press, or an engine message it applies before the flip), nor for a flip more than 500 ms after the press.
+      // A refusal with one of those seen is recorded and the toggle tried again, at most twice; any other refusal
+      // fails below, with every gate the owner reads kept.
       for (let attempt = 0; attempt < 3; attempt++) {
         // The operator is at the editor: its window in front and shown (a covered window is hidden to Chromium).
         await ed.bringToFront();
         await expect.poll(() => editorFacts(ed)).toMatchObject({ hidden: false, opened: true, fine: true });
-        // The switch well inside the Inspector, its scroll settled: a click's own scroll into view lands after the
-        // press, and by design any scroll ends the knob's pending press.
-        await toggle.evaluate((el) => {
-          el.scrollIntoView({ block: 'center' });
-        });
-        await ed.evaluate(
-          () =>
-            new Promise<void>((done) => {
-              requestAnimationFrame(() => requestAnimationFrame(() => done()));
-            }),
-        );
-        await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+        // The editor's show clock past its quiet window. It restarts on every engine message the editor applies and
+        // on the engine's first answer as the editor connects, which can come shortly before the first press.
+        await expect
+          .poll(() => editorSinceShow(ed), 'the editor’s show clock past its quiet window')
+          .toBeGreaterThan(800);
         await ownerIdle(ed, EDITOR_OWNER);
         before = await owner(ed, EDITOR_OWNER);
         facts.push({ ...(await editorFacts(ed)), ...(await knobGates(toggle)) });
         const checked = await toggle.getAttribute('aria-checked');
-        // When the switch's state flips, on the calls' clock: the knob follows a press only within 500 ms of it.
-        await toggle.evaluate((button) => {
+        // When the switch's state flips, on the calls' clock (the knob follows a press only within 500 ms of it), and
+        // what the knob owner reads at the press and at the flip: kept for the report when nothing glides.
+        await toggle.evaluate(async (button) => {
+          const href = document.querySelector<HTMLLinkElement>(
+            'link[rel="modulepreload"][href*="/show-changed-"]',
+          )?.href;
+          const loaded = href ? ((await import(href)) as Record<string, unknown>) : {};
+          const since = Object.values(loaded).find(
+            (v): v is () => number => typeof v === 'function' && v.name === 'sinceShowChanged',
+          );
+          const knobOf = () => button.querySelector('[data-toggle-track] > span');
+          const at = {
+            press: null as Record<string, unknown> | null,
+            flip: null as Record<string, unknown> | null,
+          };
+          let pressed: Element | null = null;
           Reflect.set(globalThis, 'opmoFlip', null);
+          Reflect.set(globalThis, 'opmoAt', at);
+          const root = document.documentElement;
+          const read = () => ({
+            hidden: document.hidden,
+            windowVisible: root.dataset['windowVisible'] ?? null,
+            opened: root.hasAttribute('data-opened'),
+            motion: root.dataset['interfaceMotion'] ?? null,
+            reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            fine: matchMedia('(hover: hover) and (pointer: fine)').matches,
+            checked: button.getAttribute('aria-checked'),
+            connected: button.isConnected,
+            knobBox: (() => {
+              const box = knobOf()?.getBoundingClientRect();
+              return box ? [box.x, box.y, box.width, box.height].map(Math.round) : null;
+            })(),
+          });
+          // The editor's show clock as the press reaches the window, before the knob owner reads it.
+          window.addEventListener(
+            'pointerdown',
+            () => {
+              Reflect.set(at, 'sinceShowAtPress', since?.() ?? null);
+            },
+            { capture: true, once: true },
+          );
+          const press = (event: Event) => {
+            if (
+              !(event.target instanceof Element) ||
+              event.target.closest('button[role="switch"]') !== button
+            )
+              return;
+            pressed = knobOf();
+            at.press = read();
+            document.removeEventListener('pointerdown', press, true);
+          };
+          document.addEventListener('pointerdown', press, true);
           const watch = new MutationObserver(() => {
             Reflect.set(globalThis, 'opmoFlip', performance.timeOrigin + performance.now());
+            at.flip = { ...read(), sameKnob: pressed !== null && knobOf() === pressed };
             watch.disconnect();
           });
           watch.observe(button, { attributes: true, attributeFilter: ['aria-checked'] });
@@ -933,21 +1000,33 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
           if (mode === 'off') await letTimePass(ed, 400, 'nothing may start in Reduced');
           await ownerIdle(ed, EDITOR_OWNER);
         } finally {
-          evidence = await endEvidence(ed);
+          evidence = await endEvidence(ed, EDITOR_OWNER);
         }
         shows = await ed.evaluate(() => [...(Reflect.get(globalThis, 'opmoEngine') as number[])]);
         const flipAt = await ed.evaluate(() => Reflect.get(globalThis, 'opmoFlip') as number | null);
         const pressAt = evidence.presses.find((p) => p.type === 'pointerdown')?.at ?? Number.NaN;
+        pressedAt = pressAt;
         const flipMs = flipAt === null ? Number.NaN : flipAt - pressAt;
         flips.push(Math.round(flipMs));
-        const quiet = shows.some((t) => t > pressAt - 800 && t <= (flipAt ?? pressAt));
+        const atPressAndFlip = await ed.evaluate(
+          () => Reflect.get(globalThis, 'opmoAt') as Record<string, unknown>,
+        );
+        const read = atPressAndFlip['sinceShowAtPress'];
+        sinceShowAtPress = typeof read === 'number' ? read : Number.NaN;
+        facts.push({
+          pressAt: Math.round(pressAt),
+          shows: shows.map(Math.round).filter((t) => t > pressAt - 2000),
+          atPressAndFlip,
+        });
+        const quiet =
+          sinceShowAtPress <= 800 || shows.some((t) => t > pressAt - 800 && t <= (flipAt ?? pressAt));
         // A flip later than 500 ms after the press is, by design, not the pointer's (a loaded machine can make it so).
         const late = flipMs >= 500;
         if (mode === 'off' || evidence.calls.length > 0 || (!quiet && !late)) break;
         refused.push(attempt);
       }
       if (!evidence) throw new Error('No Inspector evidence');
-      const after = await owner(ed, EDITOR_OWNER);
+      const after = validOwner(evidence.ownerAtEnd, EDITOR_OWNER);
       const declared =
         mode === 'off'
           ? []
@@ -968,11 +1047,12 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
         declared,
         pressType: 'pointerdown',
         setMs: Math.max(0, ...declared.map((d) => d.durationMs)),
-        // The show clock was past its quiet window at the press: a start sits in it only within 800 ms after a
-        // show change seen during the run.
-        // A start sits in the editor's quiet window when it comes within 800 ms of an engine message there.
-        quietStarts: evidence.calls.filter((call) =>
-          shows.some((t) => t <= call.startedAt && call.startedAt - t <= 800),
+        // A start sits in the editor's quiet window when its show clock, read at the press and run on to the start,
+        // is 800 ms or less, or an engine message came there within 800 ms before it.
+        quietStarts: evidence.calls.filter(
+          (call) =>
+            sinceShowAtPress + (call.startedAt - pressedAt) <= 800 ||
+            shows.some((t) => t <= call.startedAt && call.startedAt - t <= 800),
         ).length,
       });
       console.log(
