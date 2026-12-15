@@ -199,3 +199,37 @@ describe('a swept volume ignores a point that repeats the one before it (no flar
     expect(width([A, B, B])).toBeCloseTo(width([A, B]), 9);
   });
 });
+
+describe('a chamfered solid whose path travels only in z is a post, never an empty mesh', () => {
+  it.each(PROFILES)('%s: real triangles, every vertex finite, a section wide on the page', (profile) => {
+    const unit = 1.6 / 1280;
+    const { values, triangles } = vertices(
+      volumeSpec(
+        'chamfered-solid',
+        [
+          [0, 0, 0],
+          [0, 0, 40],
+        ],
+        profile,
+      ),
+    );
+    expect(triangles).toBeGreaterThan(0);
+    expect(values.length).toBeGreaterThan(0);
+    expect(values.every(Number.isFinite)).toBe(true);
+    expect(extent(values, 0)).toBeCloseTo(24 * unit, 6);
+    expect(extent(values, 1)).toBeCloseTo(24 * unit, 6);
+    expect(extent(values, 2)).toBeGreaterThan(0);
+  });
+
+  it('a bar along a page path is unchanged (the same mesh as before this fix)', () => {
+    const bar = vertices(
+      volumeSpec('chamfered-solid', [
+        [-100, 0, 0],
+        [100, 0, 20],
+      ]),
+    );
+    expect(bar.values.every(Number.isFinite)).toBe(true);
+    expect(extent(bar.values, 0)).toBeCloseTo(200 * (1.6 / 1280), 6);
+    expect(extent(bar.values, 1)).toBeCloseTo(24 * (1.6 / 1280), 6);
+  });
+});

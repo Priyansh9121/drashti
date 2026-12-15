@@ -170,13 +170,15 @@ function chamferedVolume(node: VolumeNode, path: readonly V3[], size: number): B
     const a = corners[0] ?? [0, 0],
       b = corners[corners.length - 1] ?? a;
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const l = Math.hypot(dx, dy) || 1;
-    const [px, py] = [(-dy / l) * (size / 2), (dx / l) * (size / 2)];
+    const l = Math.hypot(dx, dy);
+    // A path that travels only in z is one point on the page: a post of the section's size there, never no mesh.
+    const [px, py] = l > 0 ? [(-dy / l) * (size / 2), (dx / l) * (size / 2)] : [0, size / 2];
+    const ex = l > 0 ? 0 : size / 2;
     corners = [
-      [a[0] + px, a[1] + py],
-      [b[0] + px, b[1] + py],
-      [b[0] - px, b[1] - py],
-      [a[0] - px, a[1] - py],
+      [a[0] - ex + px, a[1] + py],
+      [b[0] + ex + px, b[1] + py],
+      [b[0] + ex - px, b[1] - py],
+      [a[0] - ex - px, a[1] - py],
     ];
   }
   if (area(corners) < 0) corners = [...corners].reverse();
