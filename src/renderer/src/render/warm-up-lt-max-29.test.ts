@@ -65,10 +65,14 @@ describe('the warm-up’s one Max warm path', () => {
       if (!motion) continue;
       for (const box of BANDS) {
         const band = ltBandVolumes29(motion, box);
+        // D5-A→B update: the look's text and ground colours and anchors at their own depth, as the mount gives them
+        // (beam-gl's and gold-thread's own volumes have text-ink lights and parts).
         const spec = band
           ? maxVolumeSpec29(motion.id, band.volumes, {
               reference: band.reference,
               accent: '#c9a227',
+              colours: { text: '#ffffff', ground: '#101828' },
+              anchorDepth: true,
               seed: 29,
               triangleBudget: 18000,
             })
