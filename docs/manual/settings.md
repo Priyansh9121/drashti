@@ -49,7 +49,7 @@ The appearances before alpha.29 (the colour combos, **Festivals**, **Jewels**, *
 
 **How:**
 
-1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once.
+1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once. They are listed as the Appearance window lists them: **Follow the Computer**, the ten under **Default**, each family once, then **Your own**.
 2. Or choose **Appearance…** and look under **Colours**: each is a small picture of this window, in its family. Type a word of its name or its family in **Find an appearance** to see only those.
 3. Press **Favourite** to keep the one chosen at the top, under **Favourites**. Press it again to take it off.
 4. It stays chosen in this arrangement when Drashti starts again.

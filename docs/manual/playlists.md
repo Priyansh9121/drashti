@@ -196,6 +196,8 @@ If a wallpaper says **Picture missing**, press **Find…** and choose its folder
 
 A picture that says **Convert picture**, such as HEIC, needs converting in **Media**. Until then the screens leave it out and the wallpaper's other pictures go round. LIVE explains when the wallpaper makes the screens black, including under **F12**.
 
+In Pro Mode, since alpha.29, the wallpapers are in a picker: the **Wallpaper** button under the playlists shows the one in use, and the arrow beside it, **Choose the wallpaper**, opens them all, the one in use marked **In use**. A wallpaper with a picture missing or to convert is marked in the picker, with its notice and **Find…** at the top, and on the button's small picture too while the picker is shut (rest the mouse on the button to read why). With **Help** on, the picker has its own **?**, and **Got it** leaves the picker open. A video's **When it ends** choices are there from the start, before the picker is ever opened.
+
 ![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen](../screenshots/wallpapers.png)
 
 ## Sabha flow
