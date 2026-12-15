@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Movement } from '../../../shared/looks';
 import type { OutputEffectOptions } from './output-effect-session';
-import { drawsWithoutChip } from './chipless';
+import { drawsWithoutChip, subscribeDrawsWithoutChip } from './chipless';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const inactive = () => '';
@@ -41,10 +41,13 @@ function subscribe(changed: () => void): () => void {
     });
     query.addEventListener('change', notify);
     document.addEventListener('visibilitychange', notify);
+    // A page that draws the show is told its chip in its context (render/chipless.ts), not on its root.
+    const chipless = subscribeDrawsWithoutChip(notify);
     disconnect = () => {
       root.disconnect();
       query.removeEventListener('change', notify);
       document.removeEventListener('visibilitychange', notify);
+      chipless();
       media = null;
     };
   }
