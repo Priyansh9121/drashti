@@ -759,6 +759,7 @@ function LowerThirdPicture({
   const logo29 = shown?.logo?.media;
   const role29 = replacement?.role;
   const gone29 = phase === 'gone';
+  // Measured again when a lift moves the band with no change of size: a takeover's two origins follow it.
   useLayoutEffect(() => {
     const band = bandRef.current;
     if (!measures29 || !band) return;
@@ -778,7 +779,7 @@ function LowerThirdPicture({
       unheard();
       observer.disconnect();
     };
-  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29]);
+  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29, lift]);
   const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
