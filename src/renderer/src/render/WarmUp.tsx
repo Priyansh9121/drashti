@@ -312,6 +312,12 @@ export const WARM_LOWER_THIRDS = [
 
 /** The alpha.29 lower-third motion the warm-up draws (any registered one when it is not). */
 export const WARM_LT_MOTION_29 = 'plate-shutter';
+/**
+ * The alpha.29 Max lower-third motion the warm-up draws with its GPU volumes (lt-motion-volume-29.tsx): both the
+ * kernel's geometries (a chamfered solid and a swept rail) and a fading part, so the first Max one on air does not
+ * hitch making its context, shaders and geometry.
+ */
+export const WARM_LT_MAX_29 = 'ribbon-gl';
 
 /**
  * The native Cover's shaded AA/analytic-clip pipeline, drawn with a canvas resource (X12 wide, traced). An image
@@ -789,6 +795,34 @@ export function warmScenes(): WarmScene[] {
                 where: 'both',
                 animation: warmMotion.id,
                 shownAt: at - warmMotion.inMs * PART,
+              }
+            : null,
+        },
+      }),
+    });
+  // And a Max one part-way through its in: its GPU volumes on the screens' shared output-effect session (its context,
+  // the kernel's shaders and both geometries made here, not on air), its flat twin where there is no chip.
+  const warmMax =
+    ltMotion29(WARM_LT_MAX_29) ??
+    ltMotionIds29()
+      .map((id) => ltMotion29(id))
+      .find((m) => m?.gpu !== undefined);
+  if (warmMax)
+    list.push({
+      key: `lower-third-motion29/${warmMax.id}`,
+      look: look('bold'),
+      state: (during, at) => ({
+        ...base,
+        layers: {
+          ...base.layers,
+          lowerThird: during
+            ? {
+                id: `${W}-lower-third-motion29-max`,
+                lines: ['Placeholder name', 'Placeholder role'],
+                look: DEFAULT_LOWER_THIRD_LOOK,
+                where: 'both',
+                animation: warmMax.id,
+                shownAt: at - warmMax.inMs * PART,
               }
             : null,
         },
