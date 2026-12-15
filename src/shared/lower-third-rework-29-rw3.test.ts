@@ -10,6 +10,10 @@ import {
 } from './lower-third-rework-29-rw3';
 import type { ReworkPhase29 } from './lower-third-rework-types-29-rw3';
 
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
 type Row = readonly [ReworkPhase29, string, string, number, number];
 // Expected values are copied from LT-ANIMATION-REWORKS-29.json (sha f3513cf1...), start / mid-keyframe / end per item.
 const CASES: Record<string, readonly Row[]> = {
@@ -126,11 +130,16 @@ describe('rework designs rw3 (LT-ANIMATION-REWORKS-29)', () => {
       it.each(rows)('%s %s %s @%ims = %f', (phase, target, property, ms, expected) => {
         const track = design?.[phase].tracks.find((t) => t.target === target && t.property === property);
         expect(track).toBeDefined();
-        expect(sampleReworkTrack29(track!, ms)).toBeCloseTo(expected, 9);
-        expect(reworkSnapshot29(design!, phase, ms).get(`${target}|${property}`)).toBeCloseTo(expected, 9);
+        expect(sampleReworkTrack29(must(track), ms)).toBeCloseTo(expected, 9);
+        expect(reworkSnapshot29(must(design), phase, ms).get(`${target}|${property}`)).toBeCloseTo(
+          expected,
+          9,
+        );
       });
       it('eases inside a segment and holds outside the keyframes', () => {
-        const track = design!.in.tracks.find((t) => t.property === 'opacity' && t.target === 'name')!;
+        const track = must(
+          must(design).in.tracks.find((t) => t.property === 'opacity' && t.target === 'name'),
+        );
         expect(sampleReworkTrack29(track, -50)).toBe(0);
         expect(sampleReworkTrack29(track, 9999)).toBe(1);
         const mid = sampleReworkTrack29(track, 370);
@@ -139,14 +148,14 @@ describe('rework designs rw3 (LT-ANIMATION-REWORKS-29)', () => {
         expect(mid).toBeLessThan(1);
       });
       it('Calm uses its own lengths and moves only word faces; Reduced yields nothing', () => {
-        expect(reworkPhaseLengthMs(design!, 'in', 'calm')).toBe(250);
-        expect(reworkPhaseLengthMs(design!, 'out', 'calm')).toBe(180);
-        const calm = reworkSnapshot29(design!, 'in', 250, 'calm');
+        expect(reworkPhaseLengthMs(must(design), 'in', 'calm')).toBe(250);
+        expect(reworkPhaseLengthMs(must(design), 'out', 'calm')).toBe(180);
+        const calm = reworkSnapshot29(must(design), 'in', 250, 'calm');
         expect([...calm.keys()].sort()).toEqual(['name|opacity', 'role|opacity']);
         expect(calm.get('name|opacity')).toBe(1);
-        expect(reworkSnapshot29(design!, 'in', 100, 'reduced').size).toBe(0);
-        expect(reworkSnapshot29(design!, 'loop', 6000, 'calm').size).toBe(0);
-        expect(reworkPhaseLengthMs(design!, 'loop', 'reduced')).toBe(0);
+        expect(reworkSnapshot29(must(design), 'in', 100, 'reduced').size).toBe(0);
+        expect(reworkSnapshot29(must(design), 'loop', 6000, 'calm').size).toBe(0);
+        expect(reworkPhaseLengthMs(must(design), 'loop', 'reduced')).toBe(0);
       });
     });
   }
