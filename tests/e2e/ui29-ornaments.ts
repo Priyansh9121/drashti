@@ -43,6 +43,12 @@ export interface LowerThirdLook {
   covers: OrnamentCover[];
   /** Text, pictures or glyph elements in the layer that are neither its words nor the user's logo. */
   symbols: string[];
+  /** Each word box shown: how opaque it is drawn, and at how many of its grid points it is drawn (not clipped). */
+  read: { word: string; shown: number; hit: number; of: number }[];
+  /** The layer's text drawn at least 95 % opaque, in order, without spaces (each line must be in it when settled). */
+  text: string;
+  /** Which ornament parts are in the layer now (a Max light, GPU volumes, a flare, a vector plane…). */
+  parts: string[];
 }
 
 /** One lower third on an output, now: what is drawn above its words and its logo. */
@@ -56,8 +62,21 @@ export function lookAtLowerThird(lines: readonly string[]): LowerThirdLook {
     points: 0,
     covers: [],
     symbols: [],
+    read: [],
+    text: '',
+    parts: [],
   };
   if (!root) return none;
+  const ornamentParts: readonly (readonly [string, string])[] = [
+    ['motion29 overlay', 'svg[data-lt-motion29]'],
+    ['template vector plane', '[data-lt29-ornaments] svg'],
+    ['template GPU volumes', '[data-lt29-ornaments] canvas'],
+    ['max light', '[data-lt-light] video'],
+    ['flare', '[data-lt-flare]'],
+    ['gpu face', '[data-lt-gpu-face] canvas'],
+    ['live ray', '[data-lt-live-ornament]'],
+    ['accent', '[data-lt-accent]'],
+  ];
   const style = document.createElement('style');
   style.textContent =
     '[data-testid="lower-third-layer"], [data-testid="lower-third-layer"] * { pointer-events: auto !important; }';
@@ -135,6 +154,11 @@ export function lookAtLowerThird(lines: readonly string[]): LowerThirdLook {
   };
   const out: LowerThirdLook = {
     ...none,
+    symbols: [],
+    read: [],
+    parts: ornamentParts
+      .filter(([, selector]) => root.querySelector(selector) !== null)
+      .map(([part]) => part),
     phase: root.dataset['ltPhase'] ?? '',
     overlay: root.querySelector('svg[data-lt-motion29]') !== null,
   };
@@ -145,6 +169,8 @@ export function lookAtLowerThird(lines: readonly string[]): LowerThirdLook {
     const text = (n.textContent ?? '').replace(/\s+/gu, '');
     if (text !== '' && !allowed.replace(/\s+/gu, '').includes(text))
       out.symbols.push(`text "${text.slice(0, 24)}" in ${name(n.parentElement ?? root)}`);
+    const parent = n.parentElement;
+    if (text !== '' && parent && parent.getClientRects().length > 0 && seen(parent) >= 0.95) out.text += text;
   }
   for (const el of root.querySelectorAll(
     'img, image, use, text, foreignObject, symbol, object, embed, iframe',
@@ -162,14 +188,18 @@ export function lookAtLowerThird(lines: readonly string[]): LowerThirdLook {
       out.words++;
       if (isLogo(w)) out.logo = true;
       const label = isLogo(w) ? '(logo)' : w.textContent.trim().slice(0, 24);
+      const read = { word: label, shown: Math.round(seen(w) * 1000) / 1000, hit: 0, of: 0 };
+      out.read.push(read);
       for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9])
         for (const fy of [0.25, 0.5, 0.75]) {
           const x = r.left + r.width * fx;
           const y = r.top + r.height * fy;
           if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
           out.points++;
+          read.of++;
           const hits = document.elementsFromPoint(x, y);
           if (!hits.some((el) => el === w || w.contains(el))) continue; // clipped out here: nothing to cover
+          read.hit++;
           for (const el of hits) {
             if (el === w || w.contains(el) || el.contains(w)) break; // reached the word: nothing above it
             if (!root.contains(el)) continue; // another layer of the screen
