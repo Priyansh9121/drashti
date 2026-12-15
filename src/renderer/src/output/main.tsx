@@ -26,6 +26,7 @@ import { DisplayNumber } from './SetupCards';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
+import { capabilityChipChanged, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { LiveHere, StagePreviewPage } from '../render/live-here';
 import { useStopFade } from '../render/StopFade';
@@ -272,6 +273,8 @@ function Output() {
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
+    // This screen's capability profile follows its chip (render/capability.ts, sc-plow).
+    capabilityChipChanged();
   }, [chipless]);
   const [testThrow, setTestThrow] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -468,6 +471,8 @@ function Output() {
 
 // Tests only (a test switch's, never an installed Drashti's): the motion probe's record of this screen's frames.
 startMotionProbeIfAsked(AUDIENCE_TRACKS);
+// How much this computer's screens can draw, read once it is idle (render/capability.ts, sc-plow).
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

@@ -404,8 +404,8 @@ import { capturedPixelOrder } from './library/pixel-order';
 import { PdfEditor } from './library/pdf-editor';
 import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { createMountedAppearanceService } from './appearance/appearance-service';
-import { BUNDLED_CATALOGUES } from './appearance/bundled-catalogues';
+import { createBundledAppearanceService } from './appearance/appearance-service';
+import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
@@ -1054,8 +1054,9 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .optional(),
 });
 // alpha.29: each arrangement's own colours come from its bundled catalogue (all twenty, at least 100 each, checked
-// strictly before any saved choice is read; bundled-catalogues.ts).
-const appearance = createMountedAppearanceService(
+// strictly before any saved choice is read; bundled-catalogues.ts). sc-pstart: the build ran that check on these very
+// texts and gave their digest; texts with any other digest are checked in full here (appearance/catalogue-texts.ts).
+const appearance = createBundledAppearanceService(
   {
     userData: app.getPath('userData'),
     // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
@@ -1078,7 +1079,8 @@ const appearance = createMountedAppearanceService(
       log.info(line);
     },
   },
-  BUNDLED_CATALOGUES,
+  BUNDLED_CATALOGUE_TEXTS,
+  BUILD_CHECKED_CATALOGUES,
 );
 handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
 /** File > Run Ahead of Other Programs (Windows; a choice for this computer, kept and applied at once). */

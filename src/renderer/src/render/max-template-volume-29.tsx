@@ -23,7 +23,7 @@ import {
 } from './output-effect-session';
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
-import { drawsWithoutChip } from './chipless';
+import { effectsChip } from './capability';
 
 export type MaxVolumeFactory29 = (
   canvas: HTMLCanvasElement,
@@ -168,8 +168,9 @@ export function MaxTemplateVolumeLayer29({
         : null,
     [design, gpu, accent],
   );
-  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it).
-  const chip = !drawsWithoutChip();
+  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it), and a
+  // capable computer (render/capability.ts): a weak one plays the Pro version, its reason 'no-gpu' as without a chip.
+  const chip = effectsChip();
   const route: MaxVolumeRoute29 = maxVolumeRoute29({
     gpu,
     tier: options.tier,
