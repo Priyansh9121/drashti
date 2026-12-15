@@ -4,5 +4,6 @@
  */
 import './letter-spread';
 import './ticker-band';
+import './type-caret';
 
 export { ltMotion29, ltMotionIds29 } from './contract';
