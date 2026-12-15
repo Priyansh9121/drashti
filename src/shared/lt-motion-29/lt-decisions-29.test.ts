@@ -19,6 +19,7 @@ import { HAIRLINE_CENTRE_OUT } from './hairline-centre';
 import { LCA_OUT_WORD_FADE_MS } from './lca-common';
 import { SPLIT_MEET_OUT } from './split-meet';
 import { TAB_POP_SLIDE_OUT } from './tab-pop-slide';
+import { TICKER_BAND_MOTION, TICKER_BAND_ROLE_CLEAR, tickerBandRect } from './ticker-band';
 
 const lifecycles = (): LtMotion29[] =>
   ltMotionIds29()
@@ -117,5 +118,29 @@ describe("D2: the lca out words fade over the out track's first key (189 ms, was
     const [reducedName] = words(id, 210, reduced);
     expect(reducedName).toBeCloseTo(half, 12);
     expect(words(id, 420, reduced)).toEqual([0, 0]);
+  });
+});
+
+describe('ticker-band: the role clears at out value 0.7 (about 63 ms; 0.5 cleared it in about 33 ms)', () => {
+  const ctx = sampleLtContext29();
+  const at = (ms: number) => {
+    const f = TICKER_BAND_MOTION.frame('out', ms, ctx);
+    const band = f.nodes?.find((n) => n.id === 'p0');
+    return { role: f.native?.role?.op, name: f.native?.name?.op, height: band?.height };
+  };
+
+  it('the role fades over the first ~63 ms, then the band narrows into its seam by 189 ms while the name holds', () => {
+    expect(TICKER_BAND_ROLE_CLEAR).toBe(0.7);
+    const full = tickerBandRect(ctx.box).height;
+    expect(at(0)).toEqual({ role: 1, name: 1, height: full });
+    // The eased out track reaches 0.7 where ltEase29 is 0.875, at 0.33125 of the first 189 ms span: 62.60625 ms.
+    expect(at(33).role).toBeGreaterThan(0);
+    expect(at(62).role).toBeGreaterThan(0);
+    expect(at(62)).toMatchObject({ name: 1, height: full });
+    expect(at(63)).toMatchObject({ role: 0, name: 1 });
+    const narrowing = at(120).height ?? NaN;
+    expect(narrowing).toBeLessThan(full);
+    expect(narrowing).toBeGreaterThan(3);
+    expect(at(189)).toEqual({ role: 0, name: 1, height: 3 });
   });
 });
