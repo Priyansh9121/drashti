@@ -248,10 +248,10 @@ test('under LIVE: no More tools section, ten named tools in the top bar’s one 
   await expect(more).toBeFocused();
   await win.keyboard.press('ArrowUp');
   await expect(menu.getByTestId('tool-rail-osc')).toBeFocused();
-  // And round: past the last tool Down comes round the menu to its first; Escape back to More, and Right comes round the
-  // toolbar to the first tool.
+  // And round: past the last tool Down comes round the menu to its first (the first the top bar folds, as measured);
+  // Escape back to More, and Right comes round the toolbar to the first tool.
   await win.keyboard.press('ArrowDown');
-  await expect(menu.getByTestId('tool-rail-qr-code')).toBeFocused();
+  await expect(menu.getByTestId(`tool-rail-${measured[0] ?? 'none'}`)).toBeFocused();
   await win.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
