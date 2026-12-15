@@ -538,7 +538,7 @@ export function particlesGlGpuFor29(box: LtBox29): readonly TemplateVolume29[] {
       geometry: 'point-field',
       profile: 'rounded-rail',
       position: [ltGpuRound29(centre[0]), ltGpuRound29(centre[1]), ltGpuRound29(Z + z)],
-      path: ltGpuFieldBox29(points, undefined, bead),
+      path: ltGpuFieldBox29(points, undefined),
       depth: bead,
       segmentsMax: points.length,
       material: PARTICLES_GL_GPU_MATERIAL_29,

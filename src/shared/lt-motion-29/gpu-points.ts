@@ -99,13 +99,13 @@ export function ltGpuState29([x, y, z, size, opacity]: VolumePointState29): Volu
 }
 
 /**
- * The box (two opposite corners, relative to the anchor) every point, trail point and bead stays inside: its points'
- * states over every phase, moved by the trail's offsets, padded by the widest bead's radius.
+ * The box (two opposite corners, relative to the anchor) every point and trail point stays inside: its points' states
+ * over every phase, moved by the trail's offsets. It holds places, not beads: the kernel keeps each bead's centre in
+ * it, and the whole box must lie inside the band, so a point on the band's edge has its box edge there too.
  */
 export function ltGpuFieldBox29(
   points: readonly VolumePoint29[],
   trail: VolumeTrail29 | undefined,
-  depth: number,
 ): readonly [Point3D29, Point3D29] {
   const states = points.flatMap((point) => [
     point.rest,
@@ -115,15 +115,11 @@ export function ltGpuFieldBox29(
     ...(point.liveLoop ?? []),
   ]);
   const offsets: readonly Point3D29[] = [[0, 0, 0], ...(trail?.points.map((p) => p.offset) ?? [])];
-  const size = Math.max(...states.map((s) => s[3]), ...(trail?.points.map((p) => p.size) ?? []));
-  const pad = (depth * size) / 2;
   const low = [0, 1, 2].map(
-    (axis) =>
-      Math.min(...states.map((s) => s[axis] ?? 0)) + Math.min(...offsets.map((o) => o[axis] ?? 0)) - pad,
+    (axis) => Math.min(...states.map((s) => s[axis] ?? 0)) + Math.min(...offsets.map((o) => o[axis] ?? 0)),
   );
   const high = [0, 1, 2].map(
-    (axis) =>
-      Math.max(...states.map((s) => s[axis] ?? 0)) + Math.max(...offsets.map((o) => o[axis] ?? 0)) + pad,
+    (axis) => Math.max(...states.map((s) => s[axis] ?? 0)) + Math.max(...offsets.map((o) => o[axis] ?? 0)),
   );
   const corner = (c: number[]): Point3D29 => [
     ltGpuRound29(c[0] ?? 0),
