@@ -95,7 +95,7 @@ describe('hearing every ask for a frame on the page', () => {
   it('hears each ask before passing it on, and gives the page its own back', () => {
     const passed: FrameRequestCallback[] = [];
     const page = {
-      requestAnimationFrame(tick: FrameRequestCallback) {
+      requestAnimationFrame: (tick: FrameRequestCallback) => {
         passed.push(tick);
         return passed.length;
       },

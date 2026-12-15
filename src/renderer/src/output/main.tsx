@@ -220,7 +220,9 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
         window.drashtiLateFrames = (window.drashtiLateFrames ?? 0) + 1;
       },
     );
-    wakeLateCount = counter.wake;
+    wakeLateCount = () => {
+      counter.wake();
+    };
     // A new revision wakes it as it comes, before it is drawn: a change that took long to draw is counted.
     const offRev = useEngine.subscribe((s, was) => {
       if (s.rev !== was.rev) counter.wake();

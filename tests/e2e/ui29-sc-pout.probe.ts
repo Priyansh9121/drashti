@@ -198,8 +198,7 @@ function readTrace(file: string, pid: number, wallMs: number) {
   const events = Array.isArray(raw) ? raw : (raw.traceEvents ?? []);
   const threads = new Map<number, string>();
   for (const e of events)
-    if (e.ph === 'M' && e.name === 'thread_name' && e.pid === pid)
-      threads.set(e.tid, String(e.args?.name ?? ''));
+    if (e.ph === 'M' && e.name === 'thread_name' && e.pid === pid) threads.set(e.tid, e.args?.name ?? '');
   const mainTid = [...threads.entries()].find(([, n]) => n === 'CrRendererMain')?.[0] ?? -1;
   const compositorTid = [...threads.entries()].find(([, n]) => n === 'Compositor')?.[0] ?? -1;
   const mine = events.filter((e) => e.pid === pid);
