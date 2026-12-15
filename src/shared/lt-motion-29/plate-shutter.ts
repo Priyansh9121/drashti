@@ -375,6 +375,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
         opacity: 1,
         dashArray: 'none',
         dashOffset: 0,
+        // The seam starts as the outgoing one: its colour goes from the outgoing look's with the morph.
+        fromInk: Math.min(1, Math.max(0, 1 - m)),
       },
       light(ctx, 0),
     ],
