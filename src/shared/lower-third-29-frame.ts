@@ -1,5 +1,7 @@
 import type { AnimationFrame, LowerThirdAnimation, Pose } from './lower-third-animations';
 import type { Movement } from './looks';
+import { reworkProvider29 } from './lower-third-rework-29';
+import './lower-third-rework-lt4-provider-29';
 import {
   reviewedLowerThird,
   type ReviewedLowerThird,
@@ -35,6 +37,7 @@ export function reviewedPose(raw: ReviewedPose | undefined, fallback = REST): Po
   if ((raw.sx !== undefined && raw.sx !== 1) || (raw.sy !== undefined && raw.sy !== 1))
     transforms.push(`scale(${number(raw.sx ?? 1)}, ${number(raw.sy ?? 1)})`);
   if (raw.r) transforms.push(`rotate(${number(raw.r)}deg)`);
+  if (raw.rx) transforms.push(`perspective(1200px) rotateX(${number(raw.rx)}deg)`);
   return {
     opacity: clamp(raw.op ?? 1),
     transform: transforms.join(' '),
@@ -58,13 +61,16 @@ export const lowerThirdFadeEase = (x: number) => {
 };
 
 export function reviewedFrame(
-  item: ReviewedLowerThird,
+  authored: ReviewedLowerThird,
   phase: 'in' | 'out' | 'still',
   t: number,
   units: number,
   movement: Movement,
 ): AnimationFrame {
   const calm = movement === 'calm';
+  // Rework hook: a registered rework supplies its own lengths and pose; calm keeps the existing path.
+  const rework = calm ? undefined : reworkProvider29(authored.id);
+  const item = rework ? { ...authored, inMs: rework.inMs, outMs: rework.outMs } : authored;
   const length = phase === 'still' ? 1 : reviewedLength(item, phase, movement);
   const elapsed = clamp(t / length);
   const p = phase === 'still' || calm ? 1 : phase === 'in' ? elapsed : 1 - elapsed;
@@ -72,7 +78,7 @@ export function reviewedFrame(
     !calm && phase === 'still' && item.idle
       ? { turn: (Math.max(0, t) % item.idle.periodMs) / item.idle.periodMs }
       : null;
-  const raw = item.pose(p, idle);
+  const raw = rework ? rework.pose(phase, t) : item.pose(p, idle);
   const parts: ReviewedPoseFrame = calm
     ? { ...raw, lottie: undefined, gl: undefined, caret: undefined }
     : raw;
