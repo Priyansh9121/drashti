@@ -7,6 +7,7 @@ import { mergeReviewedNative29, reviewedFrame } from '../../../shared/lower-thir
 import { reviewedLowerThird } from '../../../shared/lower-third-29';
 import { sampleLtContext29 } from '../../../shared/lt-motion-29/conformance';
 import {
+  ltMotion29,
   ltMotionIds29,
   registerLtMotion29,
   unregisterLtMotion29,
@@ -76,6 +77,17 @@ const draw = (animation: string, at: number, more: Record<string, unknown> = {})
       ...more,
     }),
   );
+
+/** Runs `fn` with `id` unregistered (the stack registers all 48 reviewed ids), then puts the stack's own item back. */
+function withoutLtMotion29<T>(id: string, fn: () => T): T {
+  const own = ltMotion29(id);
+  if (own) unregisterLtMotion29(id);
+  try {
+    return fn();
+  } finally {
+    if (own) registerLtMotion29(own);
+  }
+}
 
 describe('the alpha.29 motion overlay (LowerThirdView)', () => {
   it('registers plate-shutter through the one registry the view imports', () => {
@@ -190,22 +202,26 @@ describe('the alpha.29 motion overlay (LowerThirdView)', () => {
     expect(draw('plate-shutter', 100, { movement: 'calm' })).toContain('data-lt-motion29="plate-shutter"');
     expect(draw('plate-shutter', 100, { reduced: true })).toContain('data-lt-motion29="plate-shutter"');
     for (const id of ['hairline-type', 'ribbon-left', 'slide-left-steady']) {
-      const html = draw(id, 300);
-      expect(html).not.toContain('data-lt-motion29');
-      expect(html).not.toContain('--lt29-ground');
-      expect(html).not.toMatch(/z-index:2/u);
+      withoutLtMotion29(id, () => {
+        const html = draw(id, 300);
+        expect(html).not.toContain('data-lt-motion29');
+        expect(html).not.toContain('--lt29-ground');
+        expect(html).not.toMatch(/z-index:2/u);
+      });
     }
   });
 
   it('an id registered by a test is drawn the same way, and unregistered again draws natively', () => {
-    const motion: LtMotion29 = { ...plateShutter29, id: 'hairline-type' };
-    registerLtMotion29(motion);
-    try {
-      expect(draw('hairline-type', 300)).toContain('data-lt-motion29="hairline-type"');
-    } finally {
-      unregisterLtMotion29('hairline-type');
-    }
-    expect(draw('hairline-type', 300)).not.toContain('data-lt-motion29');
+    withoutLtMotion29('hairline-type', () => {
+      const motion: LtMotion29 = { ...plateShutter29, id: 'hairline-type' };
+      registerLtMotion29(motion);
+      try {
+        expect(draw('hairline-type', 300)).toContain('data-lt-motion29="hairline-type"');
+      } finally {
+        unregisterLtMotion29('hairline-type');
+      }
+      expect(draw('hairline-type', 300)).not.toContain('data-lt-motion29');
+    });
   });
 
   it('a takeover to an item that owns one: both pictures, the incoming one with its overlay', () => {

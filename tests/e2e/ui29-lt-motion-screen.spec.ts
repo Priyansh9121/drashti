@@ -174,13 +174,11 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
       if (motion.owns.includes('still')) {
         expect(last?.shown, what('still: the overlay is shown on air')).toBe('');
         if (movement === 'bold' && motion.loopMs > 0) {
-          const loop = await watch(out, 1500);
+          // A loop may move overlay nodes or only the native faces it owns (plate-breath swells only the native accent).
+          const stills = (await watch(out, 1500)).filter((f) => f.phase === 'still');
           expect(
-            distinct(
-              loop.filter((f) => f.phase === 'still'),
-              'nodes',
-            ),
-            what('still: its on-air loop moves the nodes over 1.5 s'),
+            Math.max(distinct(stills, 'nodes'), distinct(stills, 'native')),
+            what('still: its on-air loop moves the picture over 1.5 s'),
           ).toBeGreaterThan(1);
         }
       }
@@ -197,8 +195,12 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
             .join(' / ')})`,
         ),
       ).toBeGreaterThan(1);
+      // An owned out may move overlay nodes or only the native faces (tab-pop-slide contracts panel + accent).
       if (movement === 'bold' && motion.owns.includes('out'))
-        expect(distinct(outs, 'nodes'), what('out: the nodes move as it goes')).toBeGreaterThan(1);
+        expect(
+          Math.max(distinct(outs, 'nodes'), distinct(outs, 'native')),
+          what('out: the picture moves as it goes'),
+        ).toBeGreaterThan(1);
       expect(going.at(-1)?.phase, what('out: the layer is gone')).toBe('none');
       await expect(out.locator('svg[data-lt-motion29]'), what('the overlay is gone')).toHaveCount(0);
     };
