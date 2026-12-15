@@ -20,7 +20,9 @@ import {
   ltReadingGround29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
+  paintLtFrame29,
   paintLtNode29,
+  type LtMotionTargets29,
   type LtPaintable29,
   type LtPaintStyle29,
 } from './lt-motion-overlay-29';
@@ -159,6 +161,47 @@ describe('the outgoing look inks in a takeover (D4)', () => {
     const kept = standIn({ 'data-lt29-fill': 'fromGround' });
     paintLtNode29(kept, { opacity: 0.5 });
     expect(kept.writes).toEqual(['style.opacity=0.5']);
+  });
+
+  it('a frame loop paints fromInk from what it last painted (sc-pout): the inks are read once per set of targets', () => {
+    const reads: string[] = [];
+    const node = standIn({ 'data-lt29-fill': 'fromGround', 'data-lt29-stroke': 'accent' });
+    const read = node.getAttribute.bind(node);
+    const counted: LtPaintable29 = {
+      style: node.style,
+      setAttribute: node.setAttribute.bind(node),
+      getAttribute: (name) => {
+        reads.push(name);
+        return read(name);
+      },
+    };
+    const targets = (): LtMotionTargets29 => ({
+      svg: { style: { opacity: '', transform: '' } } as never,
+      nodes: new Map([['p0', counted]]),
+    });
+    const drawing = targets();
+    const half = 'color-mix(in srgb, var(--lt29-from-ground) 50%, var(--lt29-ground))';
+    paintLtFrame29(drawing, { nodes: [{ id: 'p0', fromInk: 0.5 }] });
+    expect(reads).toEqual(['data-lt29-fill', 'data-lt29-stroke']);
+    expect(node.writes).toEqual([
+      `style.fill=${half}`,
+      'style.stroke=color-mix(in srgb, var(--lt29-from-accent) 50%, var(--lt29-accent))',
+    ]);
+    // The same share again: nothing read, nothing written.
+    paintLtFrame29(drawing, { nodes: [{ id: 'p0', fromInk: 0.5 }] });
+    expect(reads).toHaveLength(2);
+    expect(node.writes).toHaveLength(2);
+    // The share goes on: written, still without a read.
+    paintLtFrame29(drawing, { nodes: [{ id: 'p0', fromInk: 0 }] });
+    expect(reads).toHaveLength(2);
+    expect(node.writes.slice(2)).toEqual([
+      'style.fill=var(--lt29-ground)',
+      'style.stroke=var(--lt29-accent)',
+    ]);
+    // A new drawing reads the inks again (React may have drawn others).
+    paintLtFrame29(targets(), { nodes: [{ id: 'p0', fromInk: 0 }] });
+    expect(reads.slice(2)).toEqual(['data-lt29-fill', 'data-lt29-stroke']);
+    expect(node.writes).toHaveLength(4);
   });
 
   it('a takeover: the incoming overlay draws in the outgoing look, the outgoing overlay in its own', () => {
