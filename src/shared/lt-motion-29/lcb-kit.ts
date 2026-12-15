@@ -155,12 +155,21 @@ function native(rest: ReviewedPoseFrame, geom: LcbGeom, nameOp: number, roleOp: 
   };
 }
 
-const idCache = new WeakMap<LtBox29, readonly string[]>();
+/**
+ * Scene ids per item, then per measured band. Per item first: the four items share this kit, and the view keeps
+ * one band object while its measure is unchanged, so a band alone would hand one item another item's ids.
+ */
+const idCache = new WeakMap<LcbDef, WeakMap<LtBox29, readonly string[]>>();
 function nodeFrames(def: LcbDef, ctx: LtMotionContext29, shown: readonly LtNodeFrame29[]): LtNodeFrame29[] {
-  let ids = idCache.get(ctx.box);
+  let byBox = idCache.get(def);
+  if (!byBox) {
+    byBox = new WeakMap();
+    idCache.set(def, byBox);
+  }
+  let ids = byBox.get(ctx.box);
   if (!ids || ids.length === 0) {
     ids = def.scene(ctx).map((n) => n.id);
-    idCache.set(ctx.box, ids);
+    byBox.set(ctx.box, ids);
   }
   const have = new Set(shown.map((n) => n.id));
   return [...shown, ...ids.filter((id) => !have.has(id)).map((id) => ({ id, opacity: 0 }))];
