@@ -62,7 +62,6 @@ const LOOP_MS = 12000;
 const CALM_ORNAMENT_OP = 0.1;
 const RULE = { y: 0.02, h: 0.008 };
 const CONN = { y: 0.06, h: 0.22 };
-const CELL = { y: 0.3, h: 0.4 };
 
 interface Geo {
   W: number;
@@ -79,12 +78,15 @@ interface Geo {
 function geo(box: LtBox29): Geo {
   const line = box.lines[0];
   const words = line?.words ?? [];
+  // Cells sit on the measured words (x, y, width, height), padded 0.35em; only the rule is band-relative.
   const cells = padRuns(words, emOf(line), box.width).map((r) => ({
     x: r.x,
-    y: CELL.y * box.height,
+    y: r.y,
     width: r.width,
-    height: CELL.h * box.height,
+    height: r.height,
   }));
+  const connY1 = CONN.y * box.height;
+  const top = Math.min(...cells.map((c) => c.y), Number.POSITIVE_INFINITY);
   return {
     W: box.width,
     H: box.height,
@@ -92,7 +94,7 @@ function geo(box: LtBox29): Geo {
     ruleY: (RULE.y + RULE.h / 2) * box.height,
     ruleW: RULE.h * box.height,
     connY1: CONN.y * box.height,
-    connY2: (CONN.y + CONN.h) * box.height,
+    connY2: Number.isFinite(top) ? Math.max(connY1 + box.px, top) : (CONN.y + CONN.h) * box.height,
     centres: cells.map(centreX),
     cells,
     radius: CELL_RADIUS_PX_29 * box.px,

@@ -65,14 +65,12 @@ const OUT_MS = 420;
 const TAKEOVER_MS = 600;
 const LOOP_MS = 12000;
 const CALM_ORNAMENT_OP = 0.1;
-const DOT = { y: 0.2, h: 0.02 };
-const CELL = { y: 0.08, h: 0.46 };
+const DOT = { h: 0.02 };
 const LINE = { y: 0.75, h: 0.008 };
 
 interface Geo {
   px: number;
   cells: LtRect29[];
-  dotY: number;
   dotR: number;
   radius: number;
   lineY: number;
@@ -84,9 +82,9 @@ const cellRects = (box: LtBox29): LtRect29[] => {
   const line = box.lines[0];
   return padRuns(line?.graphemes ?? [], emOf(line), box.width).map((r) => ({
     x: r.x,
-    y: CELL.y * box.height,
+    y: r.y,
     width: r.width,
-    height: CELL.h * box.height,
+    height: r.height,
   }));
 };
 function geo(box: LtBox29): Geo {
@@ -94,10 +92,9 @@ function geo(box: LtBox29): Geo {
   return {
     px: box.px,
     cells: cellRects(box),
-    dotY: (DOT.y + DOT.h / 2) * box.height,
     dotR: (DOT.h / 2) * box.height,
     radius: CELL_RADIUS_PX_29 * box.px,
-    lineY: (LINE.y + LINE.h / 2) * box.height,
+    lineY: role ? role.y + role.height : (LINE.y + LINE.h / 2) * box.height,
     lineX1: role ? role.x : 0,
     lineX2: role ? role.x + role.width : box.width,
     lineW: LINE.h * box.height,
@@ -116,7 +113,7 @@ interface State {
 const LANDED: State = { dotOp: 0, cell: { kind: 'in', v: 1 }, cellOp: 1, draw: 1, relay: 0, edgeOp: 0 };
 
 function cellPaint(g: Geo, s: State, i: number, r: LtRect29): LtRect29 & { rx: number } {
-  const dot = { x: centreX(r), y: g.dotY };
+  const dot = { x: centreX(r), y: r.y + r.height / 2 };
   if (s.cell.kind === 'rects') {
     const m = s.cell.rects[i] ?? r;
     return { x: m.x, y: m.y, width: m.width, height: m.height, rx: g.radius };
@@ -133,7 +130,7 @@ function paint(g: Geo, s: State, mul: number): LtNodeFrame29[] {
       id: `p0-${i}`,
       opacity: s.dotOp * mul,
       cx: centreX(r),
-      cy: g.dotY,
+      cy: r.y + r.height / 2,
       r: g.dotR,
     });
   });

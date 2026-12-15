@@ -82,10 +82,16 @@ interface Geo {
   p1: LtRect29;
   p2: LtRect29;
 }
+/** The two grounds take their y and height from the measured line they sit behind; x/width stay authored. */
+const onLine = (box: LtBox29, p: (typeof PART)['p0'], index: number): LtRect29 => {
+  const r = rectOf(box, p);
+  const line = box.lines[index];
+  return line ? { ...r, y: line.rect.y, height: line.rect.height } : r;
+};
 const geo = (box: LtBox29): Geo => ({
   px: box.px,
-  p0: rectOf(box, PART.p0),
-  p1: rectOf(box, PART.p1),
+  p0: onLine(box, PART.p0, 0),
+  p1: onLine(box, PART.p1, 1),
   p2: rectOf(box, PART.p2),
 });
 
