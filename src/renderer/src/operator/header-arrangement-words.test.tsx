@@ -80,6 +80,8 @@ function measure(width: number, crowded: boolean, words: boolean, states = state
     has: width - icons,
     full: states,
     floor: states,
+    badgeGives: 0,
+    badgeIcon: false,
     wordsRoom,
   };
 }
@@ -110,7 +112,11 @@ describe('the arranged top bar’s words with the tools in it', () => {
     expect(need(false, false) - PX.onAir).toBeLessThanOrEqual(1440);
     // So at 1440 the measured rule shows no words, and off air folds no tool.
     for (const crowded of [false, true]) expect(topBarRoom(measure(1440, crowded, true)).words).toBe(false);
-    expect(topBarRoom(measure(1440, false, false, PX.live + PX.line))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(measure(1440, false, false, PX.live + PX.line))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+    });
   });
 });
 

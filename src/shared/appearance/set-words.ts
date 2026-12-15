@@ -306,26 +306,50 @@ export const liveRing = (
 
 /**
  * The two lines between the columns (operator/arrangement-columns.ts: `list`, the playlists' edge, and `live`, LIVE's):
- * in each arrangement, the zone each is drawn in and the zones it stands between, along its length.
+ * in each arrangement, the zone each is drawn in and the two columns it stands between along each part of its length.
  * arrangement-divider-sides.test.ts holds this to the grid.
  */
 export interface DividerSide {
   readonly zone: SetZone;
-  readonly between: readonly SetZone[];
+  readonly between: readonly (readonly [SetZone, SetZone])[];
 }
 export const DIVIDER_COLUMNS = ['list', 'live'] as const;
 type Dividers = Readonly<Record<(typeof DIVIDER_COLUMNS)[number], DividerSide>>;
 const PLAIN: Dividers = {
-  list: { zone: 'left', between: ['left', 'middle'] },
-  live: { zone: 'middle', between: ['middle', 'right'] },
+  list: { zone: 'left', between: [['left', 'middle']] },
+  live: { zone: 'middle', between: [['middle', 'right']] },
 };
 const WIDE_LIVE: Dividers = {
-  list: { zone: 'left', between: ['left', 'right', 'middle'] },
-  live: { zone: 'right', between: ['right', 'side', 'middle'] },
+  list: {
+    zone: 'left',
+    between: [
+      ['left', 'right'],
+      ['left', 'middle'],
+    ],
+  },
+  live: {
+    zone: 'right',
+    between: [
+      ['right', 'side'],
+      ['middle', 'side'],
+    ],
+  },
 };
 const SIDE_AFTER: Dividers = {
-  list: { zone: 'left', between: ['left', 'middle', 'right'] },
-  live: { zone: 'middle', between: ['middle', 'side', 'right'] },
+  list: {
+    zone: 'left',
+    between: [
+      ['left', 'middle'],
+      ['left', 'right'],
+    ],
+  },
+  live: {
+    zone: 'middle',
+    between: [
+      ['middle', 'side'],
+      ['right', 'side'],
+    ],
+  },
 };
 export const DIVIDER_SIDES: Readonly<Record<string, Dividers>> = {
   console: PLAIN,
@@ -337,42 +361,70 @@ export const DIVIDER_SIDES: Readonly<Record<string, Dividers>> = {
   'lyrics-desk': PLAIN,
   'room-to-read': PLAIN,
   mirror: {
-    list: { zone: 'middle', between: ['middle', 'left'] },
-    live: { zone: 'right', between: ['right', 'middle'] },
+    list: { zone: 'middle', between: [['middle', 'left']] },
+    live: { zone: 'right', between: [['right', 'middle']] },
   },
   studio: WIDE_LIVE,
   'big-live': WIDE_LIVE,
   'companion-desk': SIDE_AFTER,
   'video-watch': SIDE_AFTER,
   'media-workbench': {
-    list: { zone: 'left', between: ['left', 'middle'] },
-    live: { zone: 'side', between: ['side', 'right'] },
+    list: { zone: 'left', between: [['left', 'middle']] },
+    live: { zone: 'side', between: [['side', 'right']] },
   },
   'laptop-deck': {
-    list: { zone: 'left', between: ['left', 'middle', 'right'] },
-    live: { zone: 'right', between: ['right', 'side'] },
+    list: {
+      zone: 'left',
+      between: [
+        ['left', 'middle'],
+        ['left', 'right'],
+      ],
+    },
+    live: { zone: 'right', between: [['right', 'side']] },
   },
   'stage-cues': {
-    list: { zone: 'left', between: ['left', 'middle'] },
-    live: { zone: 'right', between: ['right', 'left'] },
+    list: { zone: 'left', between: [['left', 'middle']] },
+    live: { zone: 'right', between: [['right', 'left']] },
   },
   'cross-desk': {
-    list: { zone: 'middle', between: ['middle', 'left', 'side'] },
-    live: { zone: 'left', between: ['left', 'right', 'desk'] },
+    list: {
+      zone: 'middle',
+      between: [
+        ['middle', 'left'],
+        ['side', 'left'],
+      ],
+    },
+    live: {
+      zone: 'left',
+      between: [
+        ['left', 'right'],
+        ['left', 'desk'],
+      ],
+    },
   },
   'inner-spine': {
-    list: { zone: 'left', between: ['left', 'top'] },
-    live: { zone: 'middle', between: ['middle', 'right'] },
+    list: { zone: 'left', between: [['left', 'top']] },
+    live: { zone: 'middle', between: [['middle', 'right']] },
   },
   'broadcast-bridge': {
-    list: { zone: 'left', between: ['left', 'right', 'middle', 'desk'] },
-    live: { zone: 'middle', between: ['middle', 'side'] },
+    list: {
+      zone: 'left',
+      between: [
+        ['left', 'right'],
+        ['left', 'middle'],
+        ['left', 'desk'],
+      ],
+    },
+    live: { zone: 'middle', between: [['middle', 'side']] },
   },
   'paired-bays': {
-    list: { zone: 'left', between: ['left', 'top'] },
-    live: { zone: 'right', between: ['right', 'side'] },
+    list: { zone: 'left', between: [['left', 'top']] },
+    live: { zone: 'right', between: [['right', 'side']] },
   },
 };
+
+/** Two columns 3:1 apart show their boundary without a line (the lead's rule for the lines between columns). */
+export const COLUMNS_APART_MIN = MARK_CONTRAST_MIN;
 
 const worstOn = (colour: string, grounds: readonly string[]) =>
   Math.min(...grounds.map((ground) => contrastRatio(colour, ground)));
@@ -419,22 +471,51 @@ export function lineBetween(colour: string, grounds: readonly string[], least = 
   return oklabMix(end, reaching, colour);
 }
 
-/** The line between the columns (`list` or `live`) in a set: lineBetween on the columns it stands between. */
+/**
+ * A line between columns in a set. A column boundary shows at 3:1: the line stands 3:1 off both columns of every part
+ * of its length whose two columns are closer than 3:1 to each other. Where it can stand 3:1 off every column it runs
+ * beside, it does (lineBetween on them all); else it clears the close pairs only. A line already 3:1 off every column
+ * it runs beside is kept (undefined).
+ */
+const lineFor = (
+  tokens: Readonly<Record<string, string>>,
+  key: string,
+  ownRole: string,
+  between: DividerSide['between'],
+): string | undefined => {
+  const zones = [...new Set(between.flat())];
+  if (!zones.every((zone) => tokens[`--zone-${zone}-surface`] !== undefined)) return undefined;
+  return once(tokens, key, () => {
+    const surface = (zone: SetZone) => role(tokens, `--zone-${zone}-surface`);
+    const own = role(tokens, ownRole);
+    const close = between.filter(([a, b]) => contrastRatio(surface(a), surface(b)) < COLUMNS_APART_MIN);
+    const clears = (line: string) =>
+      close.every((pair) => pair.every((zone) => contrastRatio(line, surface(zone)) >= MARK_CONTRAST_MIN));
+    const everywhere = lineBetween(own, zones.map(surface));
+    const line = clears(everywhere) ? everywhere : lineBetween(own, [...new Set(close.flat())].map(surface));
+    return line === own ? undefined : line;
+  });
+};
+
+/** The arrangement's line between the columns (`list` or `live`), drawn in its zone's edge. */
 export const dividerLine = (
   set: { readonly arrangement?: string; readonly tokens: Readonly<Record<string, string>> },
   column: (typeof DIVIDER_COLUMNS)[number],
 ): string | undefined => {
   const side = set.arrangement === undefined ? undefined : DIVIDER_SIDES[set.arrangement]?.[column];
-  if (!side?.between.every((zone) => set.tokens[`--zone-${zone}-surface`] !== undefined)) return undefined;
-  return once(set.tokens, `divider ${column}`, () => {
-    const own = role(set.tokens, `--zone-${side.zone}-edge`);
-    const line = lineBetween(
-      own,
-      side.between.map((zone) => role(set.tokens, `--zone-${zone}-surface`)),
-    );
-    return line === own ? undefined : line;
-  });
+  return side && lineFor(set.tokens, `divider ${column}`, `--zone-${side.zone}-edge`, side.between);
 };
+
+/**
+ * Simple Mode's and Practice's columns (operator/Layout.tsx): left, middle and right in every set, their two splitters
+ * drawn in the window's field (the left zone's edge).
+ */
+export const LAYOUT_SIDES: Dividers = PLAIN;
+export const layoutLine = (
+  tokens: Readonly<Record<string, string>>,
+  column: (typeof DIVIDER_COLUMNS)[number],
+): string | undefined =>
+  lineFor(tokens, `layout ${column}`, '--zone-left-edge', LAYOUT_SIDES[column].between);
 
 /** The accent drawn as words or a mark in a zone (.text-accent): the set's accent, readable on the zone's grounds. */
 export const accentWords = (
@@ -498,8 +579,10 @@ export function setWordVars(
   vars['--set-words-window'] = set ? role(set.tokens, '--zone-left-text') : 'initial';
   vars['--set-heading-window'] = set ? windowHeading(set.tokens, base) : 'initial';
   vars['--set-onair-words'] = set ? onairWords(set.tokens) : 'initial';
-  for (const column of DIVIDER_COLUMNS)
+  for (const column of DIVIDER_COLUMNS) {
     vars[`--set-divider-${column}`] = (set ? dividerLine(set, column) : undefined) ?? 'initial';
+    vars[`--set-layout-line-${column}`] = (set ? layoutLine(set.tokens, column) : undefined) ?? 'initial';
+  }
   const done = Object.freeze(vars);
   // A set's tokens are frozen with it, so this is worked out once (the Appearance window draws a hundred sets).
   if (set) wordVarsCache[base].set(set.tokens, done);

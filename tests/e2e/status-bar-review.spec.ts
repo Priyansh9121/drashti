@@ -606,6 +606,22 @@ for (const mode of ['pro', 'simple'] as const)
           controls.length,
           `${mode} ${size.width}: the space buttons beside the calendar`,
         ).toBeGreaterThan(0);
+        // alpha.29 (badcdf7ba "Place Header controls and Calendar to match parity photos"; design-zones/PARITY-PHOTOS.md
+        // item 5; HeaderCalendar.tsx): Pro Mode's calendar is the top bar's Calendar button, there with or without a
+        // calendar, its icon and "Sabha · <date>" from 1100 px, named as the Calendar and that date, then the day's own
+        // words (as MUST-2 reads it since 0b8f74760); Simple Mode keeps its 24 px icon, its words its name, as before.
+        const pro = mode === 'pro';
+        const shown = await win.evaluate(() =>
+          new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+            new Date(),
+          ),
+        );
+        const box = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return [r.width, r.height];
+        };
+        // Pro Mode's box before any calendar came: the date's words alone, so a day's words never widen it.
+        const proBox = pro ? await win.getByTestId('today-calendar').evaluate(box) : null;
         for (const [index, day] of [
           statusDay(),
           {
@@ -623,14 +639,15 @@ for (const mode of ['pro', 'simple'] as const)
           if (mode === 'simple') await statusMode(win, 'simple');
           const words = `${samvatLine(day, 'en')}${festivalsLine(day, 'en') ? ` · ${festivalsLine(day, 'en')}` : ''}`;
           const calendar = win.getByTestId('today-calendar');
-          await expect(calendar).toHaveAccessibleName(words);
+          await expect(calendar).toHaveAccessibleName(pro ? `Calendar. Sabha · ${shown} · ${words}` : words);
           expect.soft(await tooltipOf(win, calendar)).toContain(words);
           await expect.poll(neighbours).toEqual(before);
           expect.soft(await neighbours()).toEqual(before);
           expect.soft(await beside()).toEqual(controls);
           // 24 px at every width since alpha.28.1 (the status bar drew short words from 1536 px): its words are its name
-          // and its tooltip, checked above.
-          expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
+          // and its tooltip, checked above. alpha.29's Pro Mode: 24 px tall, as wide as it was before any calendar came.
+          if (proBox) expect.soft(await calendar.evaluate(box)).toEqual([proBox[0], 24]);
+          else expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
           await fits(win, `${mode} ${size.width}: calendar ${index}`);
         }
         if (mode === 'simple') await statusMode(win, 'pro');
@@ -641,8 +658,13 @@ for (const mode of ['pro', 'simple'] as const)
             if (!result.ok) throw new Error(result.message);
           }
         });
-        await expect(win.getByTestId('today-calendar')).toHaveCount(0);
-        if (mode === 'simple') await statusMode(win, 'simple');
+        // alpha.29: Pro Mode's Calendar button stays, its name the date's alone (above); Simple Mode's goes, its room held.
+        await expect(win.getByTestId('today-calendar')).toHaveCount(1);
+        await expect(win.getByTestId('today-calendar')).toHaveAccessibleName(`Calendar. Sabha · ${shown}`);
+        if (mode === 'simple') {
+          await statusMode(win, 'simple');
+          await expect(win.getByTestId('today-calendar')).toHaveCount(0);
+        }
         await expect.poll(neighbours).toEqual(before);
         expect.soft(await neighbours()).toEqual(before);
         expect.soft(await beside()).toEqual(controls);

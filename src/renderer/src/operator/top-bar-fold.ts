@@ -6,11 +6,14 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
  *   1. the group's words and Picture in Picture's words and ↗ become icons;
  *   2. a long live line (anything but "Nothing live": a deck's name · slide, a picture's name; the sound's name too)
  *      shortens, its full words in its title, down to the room "Nothing live" takes;
- *   3. only then do tools fold into More, from the last (OSC, MIDI, QR code, Video in, …), so the chips and More's menu
+ *   3. the network's badge (Phones on) gives up its words for its icon and count, its words in its tooltip and for
+ *      screen readers, as below 1280 px (the lead's ruling of 16 Dec 2026, after operator-fit:276 found its words over
+ *      the Audio chip at 1280);
+ *   4. only then do tools fold into More, from the last (OSC, MIDI, QR code, Video in, …), so the chips and More's menu
  *      together keep the tools' order.
- * "Nothing live", LIVE's or Off's badge and the on-air states (the stream's, the network's, OSC's, the access line) are
- * always drawn whole. As the tools fold only for that floor, going live or off never moves a chip. દૃષ્ટિ keeps its
- * own 1440 px (header-arrangement.css).
+ * "Nothing live", LIVE's or Off's badge and the on-air states (the stream's, OSC's, the access line, the network's
+ * badge when not listening) are always drawn whole. As the tools fold only for that floor, going live or off never
+ * moves a chip. દૃષ્ટિ keeps its own 1440 px (header-arrangement.css).
  */
 
 /** A chip's width in the top bar (tool-rail-placement.css: each chip, and More, 60 px), until one is measured. */
@@ -24,6 +27,9 @@ export const UNFOLD_MARGIN = 16;
 
 /** On the arranged header while its group's words fit (header-arrangement.css shows them only then, from 1440 px). */
 export const WORDS_FIT = 'data-header-words-fit';
+
+/** On the arranged header while the network's badge has no room for its words (header-arrangement.css hides them). */
+export const NETWORK_ICON = 'data-header-network-icon';
 
 /**
  * How many of `count` tools to fold, `folded` folded now, where the top bar's states lack `short` px to be drawn whole
@@ -57,21 +63,30 @@ export interface TopBarMeasure {
   full: number;
   /** The states' width with a long live line shortened to the room "Nothing live" takes, every other part whole. */
   floor: number;
+  /** How much narrower the network's badge is as its icon and count (0 with none, or none to give). */
+  badgeGives: number;
+  /** Whether the network's badge is its icon and count now. */
+  badgeIcon: boolean;
   /** How much wider the group and Picture in Picture are with their words than as icons (0 where they have none). */
   wordsRoom: number;
 }
 
 /**
- * The give-way order for one measure: the fewest tools folded for the floor, and the words only where no tool is folded
- * and the whole line fits beside them (each back only with UNFOLD_MARGIN to spare).
+ * The give-way order for one measure: the fewest tools folded for the floor with the network's badge as its icon; the
+ * badge's words where they fit beside the floor, the tools as folded; and the group's words only where no tool is
+ * folded and the whole line fits beside them. Each comes back only with UNFOLD_MARGIN to spare.
  */
-export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean } {
-  const folds = topBarFolds(m.count, m.folded, m.floor - m.has, m.chip);
-  if (folds > 0 || m.wordsRoom <= 0) return { folds, words: false };
-  // The states' width with every tool back in the toolbar and the words shown.
+export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean; badgeIcon: boolean } {
+  const gives = Math.max(0, m.badgeGives);
+  const folds = topBarFolds(m.count, m.folded, m.floor - gives - m.has, m.chip);
   const toolbar = (n: number) => m.chip * (n === 0 ? m.count : m.count - n + 1);
-  const room = m.has + toolbar(m.folded) - toolbar(0) - m.wordsRoom;
-  return { folds, words: room >= m.full + (m.words ? 0 : UNFOLD_MARGIN) };
+  // The states' width with the tools folded as now decided.
+  const states = m.has + toolbar(m.folded) - toolbar(folds);
+  const badgeIcon = gives > 0 && (folds > 0 || states < m.floor + (m.badgeIcon ? UNFOLD_MARGIN : 0));
+  if (folds > 0 || m.wordsRoom <= 0) return { folds, words: false, badgeIcon };
+  // The states' width with every tool back in the toolbar and the words shown.
+  const room = states - m.wordsRoom;
+  return { folds, words: room >= m.full + (m.words ? 0 : UNFOLD_MARGIN), badgeIcon };
 }
 
 let pen: CanvasRenderingContext2D | null = null;
@@ -89,10 +104,11 @@ function wordsWidth(part: HTMLElement, words: string): number {
 /**
  * The top bar's states' (`[data-header-states]`, the 1fr between the Calendar and the tools) widest (max-content) and
  * floor, each with a pixel so no sub-pixel is cut: the floor less what each `[data-top-shortens]` part (a long live
- * line) may give, down to the width of the words it names. Read with the width set for the moment and put back, so
- * nothing is drawn or observed changed.
+ * line) may give, down to the width of the words it names; and what the network's badge gives as its icon and count
+ * (its `[data-network-words]` in the flow; none where they are already its words for screen readers alone). Read with
+ * the width set for the moment and put back, so nothing is drawn or observed changed.
  */
-export function topBarStatesNeed(states: HTMLElement): { full: number; floor: number } {
+export function topBarStatesNeed(states: HTMLElement): { full: number; floor: number; badgeGives: number } {
   const own = states.style.width;
   states.style.width = 'max-content';
   const full = states.getBoundingClientRect().width;
@@ -101,8 +117,11 @@ export function topBarStatesNeed(states: HTMLElement): { full: number; floor: nu
     const width = part.getBoundingClientRect().width;
     gives += Math.max(0, width - wordsWidth(part, part.getAttribute('data-top-shortens') ?? ''));
   }
+  let badgeGives = 0;
+  for (const part of states.querySelectorAll<HTMLElement>('[data-network-words]'))
+    if (getComputedStyle(part).position !== 'absolute') badgeGives += part.getBoundingClientRect().width;
   states.style.width = own;
-  return { full: full + 1, floor: full - gives + 1 };
+  return { full: full + 1, floor: full - gives + 1, badgeGives };
 }
 
 /** The group's and Picture in Picture's width together (the parts that have words). */
@@ -148,7 +167,11 @@ export function useTopBarFolds(
       const chip = host
         .querySelector('[role="toolbar"] .placed-tool-trigger, [role="toolbar"] .placed-tool-more')
         ?.getBoundingClientRect().width;
-      const { full, floor } = topBarStatesNeed(states);
+      // The states' need with the badge's words in it, the header put back as it was.
+      const badgeIcon = header.hasAttribute(NETWORK_ICON);
+      header.toggleAttribute(NETWORK_ICON, false);
+      const { full, floor, badgeGives } = topBarStatesNeed(states);
+      header.toggleAttribute(NETWORK_ICON, badgeIcon);
       const next = topBarRoom({
         count,
         folded: folded.current,
@@ -158,9 +181,12 @@ export function useTopBarFolds(
         has: states.getBoundingClientRect().width + (words ? wordsRoom : 0),
         full,
         floor,
+        badgeGives,
+        badgeIcon,
         wordsRoom,
       });
       header.toggleAttribute(WORDS_FIT, next.words);
+      header.toggleAttribute(NETWORK_ICON, next.badgeIcon);
       setFolds(next.folds);
     };
     measure();
@@ -175,6 +201,7 @@ export function useTopBarFolds(
       sizes.disconnect();
       said.disconnect();
       header.removeAttribute(WORDS_FIT);
+      header.removeAttribute(NETWORK_ICON);
     };
   }, [on, rail, count]);
   return on ? folds : null;
