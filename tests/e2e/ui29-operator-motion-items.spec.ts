@@ -1212,6 +1212,10 @@ interface Ghost {
   surfaceBox: number[] | null;
   /** Its own animations running in the first frame after it was made. */
   runningAtFirstFrame: number | null;
+  /** When it was made, the frames in which it was in the page, and the first frame it was gone (the calls' clock). */
+  madeAt: number;
+  framesShown: number;
+  goneAt: number | null;
   /** The leaving surface as drawn at the pointer's press, with the window's own colours then. */
   surfaceDrawn: SurfaceDrawn | null;
   /** What the ghost painted in its first frame: its own box, and its face (the paint inside it). */
@@ -1310,8 +1314,19 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
               runningAtFirstFrame: null,
               surfaceDrawn: state.pressDrawn,
               painted: null,
+              madeAt: performance.timeOrigin + performance.now(),
+              framesShown: 0,
+              goneAt: null,
             };
             state.ghosts.push(ghost);
+            const shown = () => {
+              if (!node.isConnected) {
+                ghost.goneAt = performance.timeOrigin + performance.now();
+                return;
+              }
+              ghost.framesShown++;
+              requestAnimationFrame(shown);
+            };
             requestAnimationFrame(() => {
               ghost.runningAtFirstFrame = node
                 .getAnimations({ subtree: true })
@@ -1334,6 +1349,7 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
                 };
               });
             });
+            requestAnimationFrame(shown);
           }
       });
       made.observe(document.body, { childList: true });
@@ -1441,6 +1457,26 @@ async function wearColourSet(win: Page, base: 'dark' | 'light'): Promise<{ id: s
   if (base === 'dark') expect(lightness, 'a dark colour set').toBeLessThan(0.4);
   else expect(lightness, 'a light colour set').toBeGreaterThan(0.6);
   return { id: pick.id, lightness };
+}
+/**
+ * The ghost is drawn for its whole close, not one frame: its one animation runs its full declared time to its end,
+ * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
+ */
+function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[]): void {
+  expect(own, 'one close animation').toHaveLength(1);
+  const call = own[0];
+  expect(ghost, 'a ghost').toBeDefined();
+  if (!ghost || !call) return;
+  const full = call.durationMs ?? Number.POSITIVE_INFINITY;
+  expect(call.status, 'the close runs to its end').toBe('finished');
+  expect((call.endedAt ?? 0) - call.startedAt, 'the close runs its full time').toBeGreaterThanOrEqual(
+    full - 1,
+  );
+  expect(ghost.framesShown, 'the ghost is drawn in more than one frame').toBeGreaterThanOrEqual(2);
+  expect(ghost.goneAt, 'the ghost leaves the page after').not.toBeNull();
+  expect((ghost.goneAt ?? 0) - ghost.madeAt, 'the ghost stands for the whole close').toBeGreaterThanOrEqual(
+    full - 1,
+  );
 }
 /** A surface standing still: no CSS animation or transition of its own, and nothing running in it. */
 const stillness = (el: Locator) =>
@@ -1607,6 +1643,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
         paintsItsSurface(r.ghosts[0]);
+        runsItsWholeClose(r.ghosts[0], r.own);
         expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
         darkGhost = r.ghosts[0];
         expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
@@ -1629,6 +1666,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
     expect(lit.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
+    runsItsWholeClose(lit.ghosts[0], lit.own);
     expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
     expect(
       lit.own.map((call) => call.status),
@@ -1754,6 +1792,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
         paintsItsSurface(r.ghosts[0]);
+        runsItsWholeClose(r.ghosts[0], r.own);
         expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
         darkGhost = r.ghosts[0];
         expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
@@ -1774,6 +1813,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
     expect(lit.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
+    runsItsWholeClose(lit.ghosts[0], lit.own);
     expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
     expect(
       lit.own.map((call) => call.status),

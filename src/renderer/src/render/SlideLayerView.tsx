@@ -29,7 +29,7 @@ import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
 import { effectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
-import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
+import { drawnSlideTransition } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
@@ -934,20 +934,21 @@ export function SlideLayerView({
       ),
     [on, off, languages],
   );
-  const cataloguePolicy =
-    isAddedTransition(requestedKind) || reduced || (requestedKind === 'words' && on?.slide.kirtan === true);
-  const kind =
-    fade !== null && !native && requestedKind !== 'cut' && cataloguePolicy
-      ? resolveTransitionKind(requestedKind, {
-          movement,
-          prefersReducedMotion: reduced,
-          kirtan: on?.slide.kirtan,
-          sharedRefrain: commonRefrain.length > 0,
-          gpuAvailable: surfaceScope !== 'operator' && effectsChip() && !effectFailures.gpu,
-          failedKinds: effectFailures.kinds,
-        })
-      : requestedKind;
-  const ms = native ? requestedMs : resolveTransitionDuration(requestedKind, kind, requestedMs);
+  // What it draws, and for how long: the fade below runs for `ms`, and the layer shows it (data-transition-ms).
+  const { kind, ms } = drawnSlideTransition({
+    fading: fade !== null,
+    requested: requestedKind,
+    requestedMs,
+    native: native !== undefined,
+    kirtan: on?.slide.kirtan,
+    policy: {
+      movement,
+      prefersReducedMotion: reduced,
+      sharedRefrain: commonRefrain.length > 0,
+      gpuAvailable: surfaceScope !== 'operator' && effectsChip() && !effectFailures.gpu,
+      failedKinds: effectFailures.kinds,
+    },
+  });
   const catalogueKind =
     fade !== null && !native && slides === 'designed' && isAddedTransition(kind) ? kind : undefined;
   // How its words move while it runs (Session 27): never word by word on a kirtan's slide; slides as designed
@@ -1212,6 +1213,8 @@ export function SlideLayerView({
       data-fade-start={fade?.start ?? undefined}
       data-transition={fading ? kind : undefined}
       data-transition-requested={fading ? requestedKind : undefined}
+      // How long it runs as drawn (alpha.29's policy may lengthen or clamp what was asked): flash-pixels times by it.
+      data-transition-ms={fading ? ms : undefined}
       // A deck's own transition (Session 57): which of PowerPoint's it draws (X15's EF-5: the warm-up's tests name it).
       data-deck-effect={fading && native ? native.deckEffect : undefined}
       // The two slides blend with each other only, then go over the background as one; a slide coming

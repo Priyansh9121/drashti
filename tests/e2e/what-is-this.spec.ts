@@ -20,6 +20,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
 import { EXPECTED_LIVE_TOOLS, SIMPLE_ONLY_LIVE_TOOLS, selectLiveTool, visitEachLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 
 /*
  * "What is this?" on the operator panels (Session 25): the ? on a panel's heading opens its two or
@@ -510,7 +511,13 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     await expect(dialog).toBeVisible();
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    // The focus back on what stands for the tool in the top bar: its chip, or More where the top bar measures no room
+    // for it and folds it (lead-approved, 16 Dec: the measured fold, ./top-bar-fold.ts; ToolRail.tsx "A closed folded
+    // tool returns focus to its visible More trigger, never a hidden menu item"). At 1410 × 900 with a show running the
+    // fold can now take the last tools, where alpha.29's 1280 px rule never folded any.
+    const folded = (await trigger.getAttribute('role')) === 'menuitem';
+    if (folded) expect(await expectTopBarFold(win, `${tool.name}, back from ${other}`)).toContain(tool.id);
+    await expect(folded ? win.getByTestId('tool-more') : trigger).toBeFocused();
     await selectLiveTool(win, tool.id);
     await expect(ownCard, 'reopening a stable root never resurrects its old card').toHaveCount(0);
     await expect(ownAsk).toHaveAttribute('aria-expanded', 'false');

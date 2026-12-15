@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
@@ -160,8 +161,9 @@ function pinned(where: string, gutter: number, got: number, overlay: number, ciM
  * no `live-rest`. LIVE is ArrangementLive (`arrangement-live`) in the grid's own LIVE slot (2d2aa5976); the open tool is
  * in its own `tool` slot under it, scrolling in its drawer (`tool-drawer-scroll`); the Audio and Video levels are in the
  * Sound desk at the column's foot, the `desk` slot, 116 px (CHANGES-29 Layout §6; SoundDesk.tsx; arrangement-grid.css).
- * The tools are chips in the top bar, with QR code, MIDI and OSC in More below 1280 px by design (0f80bde1a; BUILD-SPEC
- * §2; live-tools.ts selectLiveTool reaches them through More). Simple Mode keeps LiveColumn, and its checks are unchanged.
+ * The tools are chips in the top bar, its last ones in More where the top bar measures no room for them (./top-bar-fold.ts;
+ * the lead's rulings of 16 Dec 2026, in place of 0f80bde1a's below 1280 px; live-tools.ts selectLiveTool reaches them
+ * through More). Simple Mode keeps LiveColumn, and its checks are unchanged.
  * The equals in Pro Mode:
  * - LIVE stands (data-still true): its slot is whole (scrollHeight ≤ clientHeight) and unscrolled (scrollTop 0), and its
  *   picture is wholly in sight;
@@ -754,7 +756,7 @@ for (const mode of ['pro', 'simple'] as const)
         if (pro) {
           expect(partsMissing(before), "LIVE's parts, the desk and its levels").toEqual([]);
           await watchLiveScrolls(win);
-          // The ten tools: the top bar's chips, and below 1280 px More's items, by design (0f80bde1a; BUILD-SPEC §2).
+          // The ten tools: the top bar's chips, and More's items as the top bar measures its fold (./top-bar-fold.ts).
           await expectProToolInventory(win);
         }
         const tools = [];
@@ -767,7 +769,7 @@ for (const mode of ['pro', 'simple'] as const)
             'Chat among them',
           ).toEqual(TALL_PANELS);
         for (const tool of tools) {
-          // A tool folded into More (Pro Mode, below 1280 px, by design) is reached through More (selectLiveTool).
+          // A tool folded into More (Pro Mode, as the top bar measures) is reached through More (selectLiveTool).
           await selectLiveTool(win, tool.id);
           await expectStands(win, pro, `${tool.name}: LIVE stands`);
           expect(await partsOf(win, pro), `${tool.name}: LIVE did not move as it opened`).toEqual(before);
@@ -860,8 +862,9 @@ for (const mode of ['pro', 'simple'] as const)
  * control, across and down.
  * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): in Pro Mode, the Console's equals (at LIVE_SLOT above). LIVE's whole
  * picture is in its own slot. LIVE's block, with the Sound desk under it where the levels now are (CHANGES-29 Layout
- * §6), keeps every control inside the column's width, LIVE's slot's. The tool buttons are the top bar's chips, and at
- * 1008 wide (below 1280 px, by design: 0f80bde1a, BUILD-SPEC §2) More and its items QR code, MIDI and OSC, each whole.
+ * §6), keeps every control inside the column's width, LIVE's slot's. The tool buttons are the top bar's chips, and where
+ * the top bar measures no room for its last tools at 1008 wide, More and exactly the measured fold's items, each whole
+ * (./top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of 0f80bde1a's QR code, MIDI and OSC below 1280 px).
  * Each open panel is in the tool slot's drawer.
  */
 const WINDOWS_UNSIZED = { width: 1008, height: 681 } as const;
@@ -964,9 +967,14 @@ for (const mode of ['pro', 'simple'] as const)
         const button = buttons.nth(i);
         await expectWhole(button, (await button.getAttribute('data-testid')) ?? String(i));
       }
-      if (pro) {
-        // More and the tools in its menu at 1008 (QR code, MIDI and OSC fold below 1280 px, by design): More whole in
-        // the top bar, and each item whole in its open menu. The menu is then shut again by More.
+      // Pro Mode: the tools the top bar folds into More at 1008, as it measures the room its live status needs, the
+      // fewest from the last, never one alone (./top-bar-fold.ts; 9f117c0018; the lead's rulings of 16 Dec 2026, in place
+      // of 0f80bde1a's QR code, MIDI and OSC below 1280 px).
+      const inMore = pro ? await expectTopBarFold(win, 'the top bar at 1008 × 681') : [];
+      if (pro) await expect(win.getByTestId('tool-more')).toHaveCount(inMore.length > 0 ? 1 : 0);
+      if (inMore.length > 0) {
+        // More whole in the top bar, and each of its items whole in its open menu, exactly the measured fold's, in
+        // order. The menu is then shut again by More.
         const more = win.getByTestId('tool-more');
         await expectWhole(more, 'tool-more');
         await more.click();
@@ -975,8 +983,8 @@ for (const mode of ['pro', 'simple'] as const)
         const items = menu.locator('[data-testid^="tool-rail-"]');
         expect(
           await items.evaluateAll((all) => all.map((el) => el.getAttribute('data-testid'))),
-          "More's items at 1008",
-        ).toEqual(['tool-rail-qr-code', 'tool-rail-midi', 'tool-rail-osc']);
+          "More's items at 1008: the measured fold's",
+        ).toEqual(inMore.map((id) => `tool-rail-${id}`));
         const folded = await items.count();
         for (let i = 0; i < folded; i++) {
           const item = items.nth(i);
