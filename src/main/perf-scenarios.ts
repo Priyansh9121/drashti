@@ -7,7 +7,7 @@ import type { Db } from './db/database';
 import { PresentationRepo } from './db/presentations';
 import { FIRST_BOLD_MARK } from '../shared/perf-marks';
 import { lowerThirdsScenario } from './lower-thirds/perf-lower-thirds';
-import { animationsScenario } from './perf-animations';
+import { animationsScenario, transitions29Scenario } from './perf-animations';
 import { makePicture, makeVideo, type Video } from './perf-fixtures';
 import type { PerfCheck } from './perftest';
 import { plural } from '../shared/text';
@@ -51,6 +51,9 @@ import { plural } from '../shared/text';
  *   half each. lower-thirds-29-pro and lower-thirds-29-max (the alpha.29 scope audit's row 13): the 48 reviewed
  *   motions as Pro draws them and a Pro takeover; the six Max motions and the 80 Max templates with their GPU volumes
  *   and a Max takeover. Every lower-thirds scenario plays its rows on screens moving Bold.
+ * - transitions-29 (the scope audit's row 13; main/perf-animations.ts): after the import, every alpha.29 slide
+ *   transition that moves only in Pro or Max, on screens moving Bold, each pressed three times: the frames each screen
+ *   drew over its whole length.
  *
  * The videos are FFmpeg's test pattern with a tone, made by the bundled
  * FFmpeg in the check's throwaway library. Besides the usual checks, each
@@ -75,6 +78,7 @@ export const PERF_SCENARIOS = [
   'lower-thirds-29-more',
   'lower-thirds-29-pro',
   'lower-thirds-29-max',
+  'transitions-29',
   'animations',
 ] as const;
 export type PerfScenario = (typeof PERF_SCENARIOS)[number];
@@ -394,6 +398,8 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
     case 'lower-thirds-29-pro':
     case 'lower-thirds-29-max':
       return lowerThirdsScenario(deps, name);
+    case 'transitions-29':
+      return transitions29Scenario(deps);
     case 'animations':
       return animationsScenario(deps);
   }
