@@ -143,6 +143,20 @@ async function measured(
         { timeout: 60_000 },
       )
       .toBe(true);
+    // The LIVE picture's warm-up, where it runs (a graphics chip): its marks (render/WarmUp.tsx), once it has ended.
+    const warms = condition !== 'swgpu';
+    if (warms)
+      await expect
+        .poll(
+          () =>
+            win.evaluate(() =>
+              performance
+                .getEntriesByType('mark')
+                .some((m) => /^drashti-warm-up:live-(end|cut)$/u.test(m.name)),
+            ),
+          { timeout: 30_000 },
+        )
+        .toBe(true);
     const page = await win.evaluate(() => {
       const paint = (name: string) =>
         performance.getEntriesByName(name).find((e) => e.entryType === 'paint')?.startTime ?? null;
@@ -153,6 +167,11 @@ async function measured(
         fcp: paint('first-contentful-paint'),
         dcl: nav?.domContentLoadedEventEnd ?? null,
         load: nav?.loadEventEnd ?? null,
+        // The LIVE warm-up as it began to draw and as it ended.
+        liveWarmBegan: performance.getEntriesByName('drashti-warm-up:live', 'mark')[0]?.startTime ?? null,
+        liveWarmEnded:
+          performance.getEntriesByType('mark').find((m) => /^drashti-warm-up:live-(end|cut)$/u.test(m.name))
+            ?.startTime ?? null,
       };
     });
     const at = (t: number | null) => (t === null ? null : Math.round(page.origin + t - began));
@@ -178,6 +197,8 @@ async function measured(
       operatorDcl: at(page.dcl),
       operatorLoaded: ms(phases, /^operator window loaded$/u),
       operatorInteractive: Number.isNaN(drawn) ? null : drawn,
+      liveWarmUpBegan: warms ? at(page.liveWarmBegan) : null,
+      liveWarmUpEnded: warms ? at(page.liveWarmEnded) : null,
       outputOpened: lineAt(userData, /Opening output /u, began),
       outputWarmUpMs: warmUp ? Math.round(Number(warmUp[1]) * 1000) : null,
       outputFirstFrame: ms(phases, /first painted revision/u),
