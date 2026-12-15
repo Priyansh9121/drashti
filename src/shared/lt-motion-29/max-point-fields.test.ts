@@ -511,7 +511,11 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
     }
   });
 
-  it('leaves the Pro twin and the words exactly as they were (scene and every frame, base 5356992e5)', () => {
+  // Pinned at the stack the D5-B work sits on (3f96feedb0): ltv2's outgoing look (35173195a, 3bffd1b38) and the out from
+  // the live loop (e71c87736) changed the twin itself after the first base (5356992e5). These digests are the stack's
+  // own source's, computed apart from this branch under the test's runtime (Electron's node), and this branch's equal
+  // them: D5-B leaves the twin and the words exactly as the stack draws them.
+  it('leaves the Pro twin and the words exactly as they were (scene and every frame, the stack at 3f96feedb0)', () => {
     /** Two FNV-1a passes and the length: a fingerprint of the twin's every value. */
     const digest = (text: string) => {
       let a = 0x811c9dc5;
@@ -541,7 +545,7 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
         }
       return digest(JSON.stringify(out));
     };
-    expect(twin(GOLD_SPARKS_MOTION_29)).toBe('899f10f578731202:700795');
-    expect(twin(PARTICLES_GL_MOTION_29)).toBe('b9c321bfa28c7b78:4074254');
+    expect(twin(GOLD_SPARKS_MOTION_29)).toBe('708dd07318f3aff6:710483');
+    expect(twin(PARTICLES_GL_MOTION_29)).toBe('5a6dcb0d9d581e64:4156126');
   });
 });
