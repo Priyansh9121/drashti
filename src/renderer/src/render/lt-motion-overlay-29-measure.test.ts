@@ -2,9 +2,10 @@
  * measureLtBox29 on a fake layout (the unit project has no DOM): each UTF-16 code unit is ADVANCE px wide, so a
  * measured rect says exactly which characters it spans.
  * - A space is no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
+ * - Conjuncts stay whole on an engine before Unicode 15.1 (joinConjuncts), in the measure and in the letter units.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cutIntoUnits, LOWER_THIRD_ANIMATIONS } from '../../../shared/lower-third-animations';
+import { cutIntoUnits, joinConjuncts, LOWER_THIRD_ANIMATIONS } from '../../../shared/lower-third-animations';
 import { measureLtBox29 } from './lt-motion-overlay-29';
 
 const ADVANCE = 4;
@@ -77,14 +78,43 @@ function letterUnits(text: string): string[] {
   return (cutIntoUnits([text], letter).pieces[0] ?? []).flatMap((p) => (p.unit === null ? [] : [p.text]));
 }
 
-describe('measureLtBox29: graphemes are letters', () => {
-  beforeEach(() => {
-    vi.stubGlobal('NodeFilter', { SHOW_TEXT: 4 });
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+const RealSegmenter = Intl.Segmenter;
+/** Where an engine before Unicode 15.1 (no GB9c) ends a grapheme: after a virama (and a ZWJ) before a consonant. */
+const OLD_ENGINE_BREAK = /(?<=[\u094d\u0acd]\u200d?)(?=[\u0915-\u0939\u0a95-\u0ab9])/u;
+/** Intl.Segmenter as such an engine (an older Safari or Android WebView) cuts graphemes: conjuncts split. */
+class OldEngineSegmenter {
+  private readonly real: Intl.Segmenter;
+  private readonly grapheme: boolean;
+  constructor(locales?: string | string[], options?: Intl.SegmenterOptions) {
+    this.real = new RealSegmenter(locales, options);
+    this.grapheme = (options?.granularity ?? 'grapheme') === 'grapheme';
+  }
+  segment(text: string): Intl.SegmentData[] {
+    const all = [...this.real.segment(text)];
+    if (!this.grapheme) return all;
+    return all.flatMap((s) => {
+      let index = s.index;
+      return s.segment.split(OLD_ENGINE_BREAK).map((segment) => {
+        const piece = { ...s, segment, index };
+        index += segment.length;
+        return piece;
+      });
+    });
+  }
+}
+const useEngine = (segmenter: unknown) => {
+  Object.defineProperty(Intl, 'Segmenter', { value: segmenter, writable: true, configurable: true });
+};
 
+beforeEach(() => {
+  vi.stubGlobal('NodeFilter', { SHOW_TEXT: 4 });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  useEngine(RealSegmenter);
+});
+
+describe('measureLtBox29: graphemes are letters', () => {
   it('measures no space as a grapheme: grapheme n is letter unit n', () => {
     const box = measureLtBox29(fakeBand(LINES), 1);
     expect(box.lines.map((line) => line.graphemes.length)).toEqual([5, 15]);
@@ -119,5 +149,78 @@ describe('measureLtBox29: graphemes are letters', () => {
     expect(box.lines[1]?.words.map((w) => w.width / ADVANCE)).toEqual([7, 8]);
     expect(box.lines[0]?.rect).toEqual({ x: 48, y: 24, width: 15 * ADVANCE, height: 92 });
     expect([box.width, box.height, box.px]).toEqual([1100, 208, 1]);
+  });
+});
+
+describe('conjuncts stay whole on an engine before Unicode 15.1 (joinConjuncts)', () => {
+  /** Segments in a row from their texts. */
+  const run = (parts: readonly string[]) => {
+    let index = 0;
+    return parts.map((segment) => {
+      const s = { index, segment };
+      index += segment.length;
+      return s;
+    });
+  };
+  const joined = (parts: readonly string[]) => joinConjuncts(run(parts)).map((s) => s.segment);
+
+  it('joins a cluster ending in a virama to the consonant cluster after it, and nothing else', () => {
+    expect(joined(['શ્', 'રી'])).toEqual(['શ્રી']);
+    expect(joined(['ક્', 'ષે', 'ત્', 'ર', 'પા', 'લ'])).toEqual(['ક્ષે', 'ત્ર', 'પા', 'લ']);
+    expect(joined(['સ્', 'ત્', 'રી'])).toEqual(['સ્ત્રી']);
+    expect(joined(['स्', 'त्', 'री'])).toEqual(['स्त्री']);
+    // ZWJ keeps the half form in the conjunct; ZWNJ asks for the explicit virama, which stays on its own base.
+    expect(joined(['ક્\u200d', 'ષ'])).toEqual(['ક્\u200dષ']);
+    expect(joined(['ક્\u200c', 'ષ'])).toEqual(['ક્\u200c', 'ષ']);
+    // A virama before a space, a digit or a Latin letter stays where it is.
+    expect(joined(['ક્', ' ', 'ષ'])).toEqual(['ક્', ' ', 'ષ']);
+    expect(joined(['ક્', '2', 'k'])).toEqual(['ક્', '2', 'k']);
+    // A joined cluster keeps its own start.
+    expect(joinConjuncts(run(['સ', 'ભ્', 'યા'])).map((s) => [s.index, s.segment])).toEqual([
+      [0, 'સ'],
+      [1, 'ભ્યા'],
+    ]);
+  });
+
+  it('changes nothing where the engine keeps conjuncts (Electron)', () => {
+    for (const text of [
+      'શ્રી ક્ષેત્રપાલ',
+      'દ્વારકાધીશ',
+      'સ્ત્રી ધર્મ',
+      'ક્\u200dષ ક્\u200cષ',
+      'Shri શ્રી 2026',
+    ]) {
+      const real = [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(text)];
+      expect(joinConjuncts(real), text).toEqual(real);
+    }
+  });
+
+  it('the stand-in engine does split conjuncts, as such an engine does', () => {
+    useEngine(OldEngineSegmenter);
+    const cut = [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment('શ્રી ક્ષેત્રપાલ')];
+    expect(cut.map((s) => s.segment)).toEqual(['શ્', 'રી', ' ', 'ક્', 'ષે', 'ત્', 'ર', 'પા', 'લ']);
+  });
+
+  it("keeps the view's letter units whole there (cutIntoUnits)", async () => {
+    const want = LINES.map((line) => letterUnits(line.text));
+    expect(want[0]).toEqual(['શ્રી', 'ક્ષે', 'ત્ર', 'પા', 'લ']);
+    useEngine(OldEngineSegmenter);
+    vi.resetModules();
+    const fresh = await import('../../../shared/lower-third-animations');
+    const letter = fresh.LOWER_THIRD_ANIMATIONS.find((a) => a.unit === 'letter');
+    if (!letter) throw new Error('no letter animation');
+    const units = fresh
+      .cutIntoUnits(
+        LINES.map((line) => line.text),
+        letter,
+      )
+      .pieces.map((pieces) => pieces.flatMap((p) => (p.unit === null ? [] : [p.text])));
+    expect(units).toEqual(want);
+  });
+
+  it('measures the same whole clusters there (measureLtBox29)', () => {
+    const real = measureLtBox29(fakeBand(LINES), 1);
+    useEngine(OldEngineSegmenter);
+    expect(measureLtBox29(fakeBand(LINES), 1)).toEqual(real);
   });
 });

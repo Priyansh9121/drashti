@@ -1,4 +1,5 @@
 import { createElement, type CSSProperties, type ReactElement } from 'react';
+import { joinConjuncts } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
@@ -209,7 +210,9 @@ interface Segment {
 }
 function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: string): Segment[] {
   if (typeof Intl.Segmenter !== 'function') return [];
-  return Array.from(new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text));
+  const all = new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text);
+  // Conjuncts whole on an engine before Unicode 15.1 too, as the view's letter units (cutIntoUnits).
+  return granularity === 'grapheme' ? joinConjuncts(all) : Array.from(all);
 }
 
 /**
