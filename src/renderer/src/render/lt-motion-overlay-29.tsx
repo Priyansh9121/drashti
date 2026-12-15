@@ -176,7 +176,7 @@ function NodeElement({ node }: { node: LtNode29 }): ReactElement {
     ...(stroked(node) && {
       pathLength: 1,
       vectorEffect: 'non-scaling-stroke',
-      strokeLinecap: 'butt',
+      strokeLinecap: node.linecap ?? 'butt',
       ...(node.strokeWidth !== undefined && { strokeWidth: node.strokeWidth }),
     }),
     // Its colour inks: what a takeover frame's fromInk mixes with the outgoing look's (paintLtNode29).

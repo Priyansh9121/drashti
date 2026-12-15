@@ -211,6 +211,8 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
       fill: 'none',
       stroke: 'accent',
       strokeWidth,
+      // The native vector's ink stroke ends round (native-vector-ornament-29); its copy ends as it does.
+      linecap: 'round',
       rest: { d, opacity: 0, dashArray: '1 0', dashOffset: 0 },
     },
     // The on-air highlight that follows the same open path.

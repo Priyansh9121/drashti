@@ -146,6 +146,11 @@ export interface LtNode29 {
   readonly stroke?: LtInk29;
   /** Band pixels. */
   readonly strokeWidth?: number;
+  /**
+   * How a stroke's ends (and its dashes' ends) are drawn; default 'butt'. A copy of a native vector's stroke takes the
+   * native stroke's cap, so the copy and the vector it stands for end alike (sweep A114).
+   */
+  readonly linecap?: 'butt' | 'round' | 'square';
   /** Geometry and paint when landed (the end of 'in'). */
   readonly rest: LtNodePaint29;
 }
