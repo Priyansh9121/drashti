@@ -1,3 +1,4 @@
+import { splitCrossSnapshot } from './lower-third-lifecycle-split-cross-29';
 import { tabFlipSnapshot } from './lower-third-lifecycle-tab-flip-29';
 import { ribbonUnfoldSnapshot } from './lower-third-lifecycle-ribbon-unfold-29';
 import { ribbonLeftSnapshot } from './lower-third-lifecycle-ribbon-left-29';
@@ -352,5 +353,41 @@ describe('tab-flip', () => {
     expect(at(6000).metrics['tilt']).toBeGreaterThan(0);
     expect(at(12000).metrics['tilt']).toBe(0);
     expect(at(3000).dashes[0]?.part).toBe('accent.face');
+  });
+});
+
+describe('split-cross', () => {
+  const g = { from: { x: 300, w: 100 }, to: { x: 340, w: 60 } };
+  it('out fourEdgeRelease opens the joint into four edge pieces that fade independently', () => {
+    const at = (t: number) => splitCrossSnapshot('out', t, g);
+    expect(at(0).op).toBe('fourEdgeRelease');
+    expect(at(0).parts.joint?.op).toBe(1);
+    expect(at(189).value).toBeCloseTo(0.6, 10);
+    expect(at(189).parts.joint?.op).toBeCloseTo(0, 10);
+    expect(at(189).metrics['pieceLength']).toBeCloseTo(0.3, 10);
+    for (const edge of ['top', 'right', 'bottom', 'left'])
+      expect(at(189).metrics[`${edge}Opacity`]).toBeCloseTo(1, 10);
+    // 0.7 on the track: top piece gone, right still fading
+    const t07 = 189 + (0.1 / 0.4) * 231;
+    expect(at(t07).metrics['topOpacity']).toBeCloseTo(0, 10);
+    expect(at(t07).metrics['rightOpacity']).toBeCloseTo(1, 10);
+    expect(at(420).metrics['leftOpacity']).toBeCloseTo(0, 10);
+  });
+  it('takeover interlockMorph keeps one continuous joint and re-interlocks the grounds', () => {
+    const at = (t: number) => splitCrossSnapshot('takeover', t, g);
+    expect(at(0).metrics).toMatchObject({ jointX: 300, jointW: 100, nameGroundRight: 400 });
+    expect(at(270).metrics['jointX']).toBeCloseTo(300 + 40 * 0.78, 10);
+    expect(at(270).metrics['jointW']).toBeCloseTo(100 - 40 * 0.78, 10);
+    expect(at(600).metrics).toMatchObject({ jointX: 340, jointW: 60, roleGroundLeft: 340 });
+    expect(at(600).parts.joint).toMatchObject({ x: 0, sx: 1 });
+    for (const t of [0, 270, 600]) expect(at(t).parts.joint?.op).toBe(1);
+  });
+  it('loop jointCornerTrace follows the joint contour round its corners', () => {
+    const at = (t: number) => splitCrossSnapshot('loop', t, g);
+    expect(at(0).metrics['at']).toBeCloseTo(0.06, 10);
+    expect(at(3000).metrics['at']).toBeCloseTo(0.5, 10);
+    expect(at(3000).metrics['corner']).toBe(2);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.94, 10);
+    expect(at(3000).dashes[0]?.part).toBe('joint.contour');
   });
 });
