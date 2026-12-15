@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import type { Size } from '../../../shared/scaling';
@@ -30,6 +30,8 @@ export function TransitionReworkEffects({
     canvas = useRef<HTMLCanvasElement>(null),
     root = useRef<HTMLDivElement>(null);
   const id = useId();
+  // Which canvas: a fresh one each time the binding gave its surface back and is asked to draw again.
+  const [canvasMount, setCanvasMount] = useState(0);
   const { width, height } = size;
   useLayoutEffect(() => {
     // The effects host is this layer's parent. Mounted with it in one commit, its ref is not attached yet when this
@@ -65,9 +67,10 @@ export function TransitionReworkEffects({
       },
       words: () =>
         [outgoing.current, incoming.current].filter((root): root is HTMLDivElement => root !== null),
+      onCanvasSpent: () => setCanvasMount((value) => value + 1),
     });
     return () => binding?.dispose();
-  }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, reducedPreview, onFailure]);
+  }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, reducedPreview, onFailure, canvasMount]);
   if (scope === 'operator' || (scope === 'preview' && reducedPreview)) return null;
   return (
     <div
@@ -83,6 +86,7 @@ export function TransitionReworkEffects({
         style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}
       />
       <canvas
+        key={canvasMount}
         ref={canvas}
         width={width}
         height={height}
