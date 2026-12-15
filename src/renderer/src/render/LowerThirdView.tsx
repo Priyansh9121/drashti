@@ -85,6 +85,7 @@ import {
 } from './lt-motion-overlay-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
+import { ltLineClip29 } from './lt-line-clip-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -391,6 +392,24 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
   if (showing && targets.flare) targets.flare.style.opacity = '0';
 }
 
+/**
+ * A frame whose panel clip (band percentages) is moved into each line's own box (ltLineClip29), for a look whose
+ * lines each carry a ground of their own (fill 'lines': [data-lt-design-line], inset 0 in its [data-lt-line], whose
+ * box the measured band has).
+ */
+function lineClipped(frame: AnimationFrame, box: LtBox29): AnimationFrame {
+  const line = frame.line;
+  if (!line) return frame;
+  return {
+    ...frame,
+    line: (i: number) => {
+      const pose = line(i);
+      const rect = box.lines[i]?.rect;
+      return rect && pose.clip ? { ...pose, clip: ltLineClip29(pose.clip, rect, box) } : pose;
+    },
+  };
+}
+
 function paintBandParts(
   targets: PaintTargets,
   {
@@ -456,7 +475,13 @@ function paintBandParts(
               : own.ctx,
         )
       : null;
-  const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  const merged = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  // An item's own panel clip on a look drawn line by line (no panel of its own): each line's ground is cut where the
+  // band's panel would be (sweep A246). A reviewed item's own poses keep their clips as approved.
+  const base =
+    own && ownFrame?.native?.panel?.cl !== undefined && !targets.panel && targets.lines.length > 0
+      ? lineClipped(merged, own.ctx.box)
+      : merged;
   const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
   const transfer = replacement
     ? lowerThirdTakeoverFrame(
