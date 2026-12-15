@@ -59,6 +59,11 @@ export interface LtVolumeLayer29 {
   paint(at: LtVolumePaint29): 'max' | 'pro';
   /** Frames actually drawn. */
   readonly drawn: number;
+  /**
+   * The flat-twin node ids hidden at this moment, their volumes drawing them (as of the last paint): the frame loop
+   * need not paint them (sc-pout). None when it does not draw (a phase it does not own, Pro, or left).
+   */
+  readonly hiding: ReadonlySet<string>;
   /** Shows the flat twin again at once; the GPU stays until dispose (a layer leaving the page, gpu-release.ts). */
   leave(): void;
   /** Frees the GPU and shows the flat twin again. */
@@ -159,6 +164,9 @@ export function createLtVolumeLayer29(
   const lengths = { inMs: motion.inMs, outMs: motion.outMs, takeoverMs: motion.takeoverMs };
   let mode: 'max' | 'pro' = 'max';
   let seen: LtMotionTargets29 | null = null;
+  const replaced: ReadonlySet<string> = new Set(options.replaced);
+  const none: ReadonlySet<string> = new Set();
+  let hiding = none;
   // Asked for at the takeover's frames until known (the outgoing band is measured by its own picture's commit).
   let previous: readonly TemplateVolume29[] | null = null;
   // The takeover's outgoing look, and each twin node's last said share of it (an absent node keeps its last paint).
@@ -214,19 +222,25 @@ export function createLtVolumeLayer29(
       style(drawing ? (alpha >= 1 ? '' : String(Math.max(0, alpha))) : '0', drawing ? transform : '');
       // Hidden only while the volumes stand in for them: before the first owned frame, and after a failure, they show.
       show(overlay, drawing);
+      hiding = drawing && overlay ? replaced : none;
       return mode;
     },
     get drawn() {
       return host.drawn;
     },
+    get hiding() {
+      return hiding;
+    },
     leave() {
       show(seen, false);
       seen = null;
+      hiding = none;
     },
     dispose() {
       host.dispose();
       show(seen, false);
       seen = null;
+      hiding = none;
     },
   };
 }

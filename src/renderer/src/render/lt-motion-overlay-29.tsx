@@ -432,14 +432,22 @@ export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29, writ
   }
 }
 
-/** Write one frame() to the retained nodes. An absent node keeps its last paint. */
-export function paintLtFrame29(targets: LtMotionTargets29, frame: LtMotionFrame29): void {
+/**
+ * Write one frame() to the retained nodes. An absent node keeps its last paint, and so does one `skip` names (a Max
+ * item's flat twin, hidden while its volumes draw it: sc-pout): it gets the frame in full once it is painted again.
+ */
+export function paintLtFrame29(
+  targets: LtMotionTargets29,
+  frame: LtMotionFrame29,
+  skip?: ReadonlySet<string>,
+): void {
   let written = writtenBy.get(targets);
   if (!written) {
     written = new Map();
     writtenBy.set(targets, written);
   }
   for (const node of frame.nodes ?? []) {
+    if (skip?.has(node.id)) continue;
     const element = targets.nodes.get(node.id);
     if (!element) continue;
     let mine = written.get(element);
