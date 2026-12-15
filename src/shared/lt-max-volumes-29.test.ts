@@ -17,6 +17,7 @@ import { LT_MOTION_PHASES_29, ltSample29, type LtBox29, type LtMotion29 } from '
 import { sampleLtBox29, sampleLtContext29 } from './lt-motion-29/conformance';
 import { GOLD_SPARKS_PARTS_29 } from './lt-motion-29/gold-sparks';
 import { PARTICLES_GL_PARTS_29 } from './lt-motion-29/particles-gl';
+import { ltGpuChannel29 } from './lt-motion-29/gpu';
 import { ORNAMENT_VOLUME_PROFILES } from './max-ornament';
 import { maxVolumeFrame29, maxVolumeSpec29 } from './max-template-volume-29';
 
@@ -40,12 +41,20 @@ const BANDS: readonly LtBox29[] = [
   { ...sampleLtBox29(), width: 1500, height: 160, px: 1 },
 ];
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
+// D5-A→B update: the kernel is given the look's text and ground colours and anchors at their own depth, as the mount
+// gives them (beam-gl and gold-thread's own volumes have text-ink lights and parts, which need the text colour).
 const specOf = (id: string, box: LtBox29) => {
   const band = ltBandVolumes29(motionOf(id), box);
   if (!band) throw new Error(`${id}: no volumes`);
   return {
     band,
-    spec: maxVolumeSpec29(id, band.volumes, { reference: band.reference, accent: '#c8a24a', seed: 29 }),
+    spec: maxVolumeSpec29(id, band.volumes, {
+      reference: band.reference,
+      accent: '#c8a24a',
+      colours: { text: '#ffffff', ground: '#101828' },
+      anchorDepth: true,
+      seed: 29,
+    }),
   };
 };
 
@@ -133,7 +142,7 @@ describe('the Max items’ volumes on a measured band (maxk’s convention)', ()
     const shadow = placed.find((v) => v.id === 'ribbon-gl-p2');
     near(shadow?.position[2] ?? NaN, -0.12);
     near(shadow?.depth ?? NaN, 0.02);
-    for (const key of shadow?.assembly ?? []) near(key.z, -0.12);
+    for (const key of shadow?.assembly ?? []) near(key.z ?? 0, -0.12);
     // Their keys were keyed in full: read per channel, each list keeps its values.
     for (const [i, volume] of placed.entries()) {
       const own = source[i];
@@ -141,29 +150,41 @@ describe('the Max items’ volumes on a measured band (maxk’s convention)', ()
         own?.assembly.map((k) => ({ ...k, z: 0 })),
       );
       volume.assembly.forEach((k, j) => {
-        expect(k.z / 10.8).toBeCloseTo(own?.assembly[j]?.z ?? NaN, 9);
+        expect((k.z ?? 0) / 10.8).toBeCloseTo(own?.assembly[j]?.z ?? NaN, 9);
       });
     }
   });
 
+  // D5-A→B update: maxc's two items now build their own volumes per band (gpuFor, sc-maxg1), already in the kernel's
+  // words and every channel at its own JSON times; they are drawn as they are, not placed here.
   it('maxc: built on the band itself, each profile in the kernel’s words, each channel at its own keys', () => {
+    for (const id of ['beam-gl', 'gold-thread'] as const)
+      for (const box of BANDS) {
+        const volumes = ltBandVolumes29(motionOf(id), box)?.volumes ?? [];
+        expect(volumes).toEqual(motionOf(id).gpuFor?.(box));
+        for (const volume of volumes)
+          expect(ORNAMENT_VOLUME_PROFILES as readonly string[]).toContain(volume.profile);
+      }
     const box = sampleLtBox29();
     const thread = ltBandVolumes29(motionOf('gold-thread'), box)?.volumes ?? [];
     const arm = thread.find((v) => v.id === 'gold-thread-p0-tl-top');
     if (!arm) throw new Error('arm');
-    expect(arm.profile).toBe('rounded-rail');
+    expect(arm.profile).toBe('flat-ribbon');
+    expect(thread.find((v) => v.id === 'gold-thread-p1')?.profile).toBe('rounded-rail');
     expect(thread.find((v) => v.id === 'gold-thread-p2')?.profile).toBe('flat-ribbon');
     expect(ltBandVolumes29(motionOf('beam-gl'), box)?.volumes[0]?.profile).toBe('flat-ribbon');
-    // Built on this band's own layout, not the nominal band the static field holds (the sample band is that one).
+    // Built on this band's own layout, not the sample band the static field holds.
     const wide = ltBandVolumes29(motionOf('gold-thread'), BANDS[2] ?? box)?.volumes[0];
     expect(wide?.position).not.toEqual(motionOf('gold-thread').gpu?.[0]?.position);
-    // railBuildProgress keys at 0 and 460 ms of 700; depth at 320 ms. At 320 the arm is part built, not whole
-    // (maxk's sampler reads an absent channel as rest, 1).
+    // railBuildProgress (the sweep) keys at 0 and 460 ms of 700; depth (scaleZ) at 320 ms. At 320 the arm is part
+    // built, not whole: its sweep is read from its own keys, absent at the depth's key.
     const at320 = arm.assembly.find((k) => Math.abs(k.p - 320 / 700) < 1e-6);
-    expect(at320?.scaleX).toBeGreaterThan(0);
-    expect(at320?.scaleX).toBeLessThan(1);
+    expect(at320?.sweep).toBeUndefined();
+    const sweep = ltGpuChannel29(arm.assembly, 'sweep', 320 / 700) ?? NaN;
+    expect(sweep).toBeGreaterThan(0);
+    expect(sweep).toBeLessThan(1);
     close(
-      at320?.scaleX ?? NaN,
+      sweep,
       ltSample29(
         [
           { atMs: 0, value: 0 },
@@ -273,22 +294,31 @@ describe('which flat-twin nodes a volume stands in for while the GPU draws', () 
     };
   };
 
+  // D5-A→B update: beam-gl's and gold-thread's own volumes draw every part, p0's light in its light block too (whose
+  // flat light would otherwise draw twice); a dot is a volume's only where it is a point field.
   it('each item: its volumes’ own parts, never a dot nor a light', () => {
     const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${String(i)}`);
     expect(replaced('gold-sparks').ids).toEqual(['p2']);
     expect(replaced('particles-gl').ids).toEqual(['p2']);
-    expect(replaced('beam-gl').ids).toEqual(['p0-top', 'p0-front']);
-    expect(replaced('gold-thread').ids).toEqual(['p2', 'p0-depth', 'p0-front']);
+    expect(replaced('beam-gl').ids).toEqual(['p0-top', 'p0-front', 'p0-light', 'p1', 'p2']);
+    expect(replaced('gold-thread').ids).toEqual(['p2', 'p0-depth', 'p0-front', 'p0-light', 'p1']);
     expect(replaced('ribbon-gl').ids).toEqual(['p2', ...range('p0-', 24), 'p1']);
     expect(replaced('ribbon-wave').ids).toEqual([...range('p0-', 36), 'p1']);
   });
 
+  // D5-A→B update: a light keeps drawing unless its part's volume has a light block (beam-gl's and gold-thread's p0);
+  // an item placed from its static gpu (no gpuFor) still keeps parts its volumes cannot draw.
   it.each(MAX_IDS)('%s: what the volumes cannot draw keeps drawing over them', (id) => {
     const { nodes, ids } = replaced(id);
     const kept = nodes.filter((node) => !ids.includes(node.id));
-    expect(kept.length).toBeGreaterThan(0);
+    if (!motionOf(id).gpuFor) expect(kept.length).toBeGreaterThan(0);
+    const volumes = ltBandVolumes29(motionOf(id), sampleLtContext29().box)?.volumes ?? [];
+    const lit = new Set(volumes.filter((v) => v.light).map((v) => v.sourceNode));
+    const points = new Set(volumes.filter((v) => v.geometry === 'point-field').map((v) => v.sourceNode));
     for (const node of nodes) {
-      if (node.kind === 'dot' || /(?:^|-)light(?:-|$)/u.test(node.id)) expect(ids).not.toContain(node.id);
+      if (node.kind === 'dot' && !points.has(node.part)) expect(ids).not.toContain(node.id);
+      if (/(?:^|-)light(?:-|$)/u.test(node.id))
+        expect(ids.includes(node.id), node.id).toBe(lit.has(node.part));
     }
   });
 });

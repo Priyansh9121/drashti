@@ -4,7 +4,9 @@
  * authored 1080p px a unit, origin at the band's centre, y up, path relative to the anchor, scale about the anchor.
  * Pure: no DOM, clock, GPU or randomness.
  *
- * Each builder wrote its volumes in its own space, so `motion.gpu` (static data) is never drawn as it is:
+ * An item that builds its volumes per band (gpuFor, in the GPU contract's one unit space, lt-motion-29/gpu.ts) is
+ * drawn from gpuFor(box) as it is: kernel-ready, every channel its own. Only an item without one falls back to its
+ * static `gpu`, placed here; each builder wrote that in its own space, so it is never drawn as it is:
  * - maxc (beam-gl, gold-thread) exports a builder per band, already in this convention;
  * - maxa (gold-sparks, particles-gl) authored a 1280 x 216 reference band: scaled to the band per axis, and
  *   gold-sparks' sweep (drawProgress as scaleX) anchored at path[0];
@@ -19,6 +21,7 @@ import { beamGlGpu29 } from './lt-motion-29/beam-gl';
 import { ltSample29, type LtBox29, type LtMotion29, type LtNode29 } from './lt-motion-29/contract';
 import { GOLD_SPARKS_GPU_BAND_29 } from './lt-motion-29/gold-sparks';
 import { goldThreadGpu29 } from './lt-motion-29/gold-thread';
+import { ltGpuSpace29 } from './lt-motion-29/gpu';
 import { PARTICLES_GL_GPU_BAND_29 } from './lt-motion-29/particles-gl';
 import { ORNAMENT_VOLUME_PROFILES, type OrnamentVolumeProfile } from './max-ornament';
 
@@ -114,7 +117,8 @@ function placed(
     path = path.map(([x, y, z]) => [x - start[0], y - start[1], z - start[2]] as const);
   }
   const keys = (list: readonly VolumeKeyframe29[]) =>
-    keyZ === 1 ? list : list.map((key) => ({ ...key, z: key.z * keyZ }));
+    // A key without z rests at 0 (the GPU contract's rest), which scales to 0.
+    keyZ === 1 ? list : list.map((key) => ({ ...key, z: (key.z ?? 0) * keyZ }));
   return {
     ...volume,
     position,
@@ -179,11 +183,28 @@ export interface LtBandVolumes29 {
   readonly reference: { readonly width: number; readonly height: number };
 }
 
-/** A Max item's volumes on this measured band, ready for maxk's adapter; null where it has none (or no band). */
+/** Whether an item has GPU volumes: built per band (gpuFor), or static (gpu). */
+export function ltHasVolumes29(motion: LtMotion29 | null | undefined): boolean {
+  return (
+    motion !== null && motion !== undefined && (motion.gpuFor !== undefined || (motion.gpu?.length ?? 0) > 0)
+  );
+}
+
+/**
+ * A Max item's volumes on this measured band, ready for maxk's adapter; null where it has none (or no band). An item's
+ * own gpuFor(box) first, in the band's one unit space (ltGpuSpace29, the same frame as `reference`); else its static
+ * `gpu`, placed on the band here (the fallback).
+ */
 export function ltBandVolumes29(motion: LtMotion29, box: LtBox29): LtBandVolumes29 | null {
+  if (!(box.px > 0) || !(box.width > 0) || !(box.height > 0)) return null;
+  if (motion.gpuFor) {
+    const built = motion.gpuFor(box);
+    if (built.length === 0) return null;
+    const space = ltGpuSpace29(box);
+    return { volumes: built, reference: { width: space.width, height: space.height } };
+  }
   const gpu = motion.gpu;
   if (!gpu || gpu.length === 0) return null;
-  if (!(box.px > 0) || !(box.width > 0) || !(box.height > 0)) return null;
   const width = box.width / box.px;
   const height = box.height / box.px;
   const space = LT_MAX_VOLUME_SPACES_29[motion.id];
@@ -202,12 +223,23 @@ export function ltBandVolumes29(motion: LtMotion29, box: LtBox29): LtBandVolumes
   return { volumes: volumes.map(kernelReady), reference: { width, height } };
 }
 
+/** A flat-twin node that draws a part's light (its id names it: p0-light, p0-light-2). */
+const LIGHT_NODE = /(?:^|-)light(?:-|$)/u;
+
 /**
- * Whether a volume stands in for this flat-twin node while the GPU draws: a node of a volume's own source part, but
- * never a dot (a point field: no volume geometry) nor a light (no light channel), which keep drawing over it.
+ * Whether a volume stands in for this flat-twin node while the GPU draws: a node of a volume's own source part. Its
+ * dots only where that part's volume is a point field (which draws them as beads), and its lights only where that
+ * part's volume has a light block (which draws the light); otherwise they keep drawing over the volume.
  */
-export function ltVolumeReplaces29(node: LtNode29, sources: ReadonlySet<string>): boolean {
-  return sources.has(node.part) && node.kind !== 'dot' && !/(?:^|-)light(?:-|$)/u.test(node.id);
+export function ltVolumeReplaces29(
+  node: LtNode29,
+  sources: ReadonlySet<string>,
+  drawn: { readonly lit?: ReadonlySet<string>; readonly points?: ReadonlySet<string> } = {},
+): boolean {
+  if (!sources.has(node.part)) return false;
+  if (node.kind === 'dot') return drawn.points?.has(node.part) === true;
+  if (LIGHT_NODE.test(node.id)) return drawn.lit?.has(node.part) === true;
+  return true;
 }
 
 /** The flat-twin node ids the volumes stand in for, in scene order. */
@@ -216,7 +248,13 @@ export function ltVolumeReplacedNodes29(
   volumes: readonly TemplateVolume29[],
 ): string[] {
   const sources = new Set(volumes.map((volume) => volume.sourceNode));
-  return nodes.filter((node) => ltVolumeReplaces29(node, sources)).map((node) => node.id);
+  const lit = new Set(
+    volumes.filter((volume) => volume.light !== undefined).map((volume) => volume.sourceNode),
+  );
+  const points = new Set(
+    volumes.filter((volume) => volume.geometry === 'point-field').map((volume) => volume.sourceNode),
+  );
+  return nodes.filter((node) => ltVolumeReplaces29(node, sources, { lit, points })).map((node) => node.id);
 }
 
 /**
@@ -233,7 +271,7 @@ export function ltReplacesReviewedOrnament29(
     motion !== null &&
     motion !== undefined &&
     motion.id === reviewedId &&
-    (motion.gpu?.length ?? 0) > 0 &&
+    ltHasVolumes29(motion) &&
     (['in', 'out', 'still'] as const).every((phase) => motion.owns.includes(phase))
   );
 }
