@@ -92,7 +92,7 @@ async function prepared(build: Build): Promise<string> {
   await setUpScreen(win, 'Main Hall', 1);
   await outputPage(app);
   await expect
-    .poll(() => lastStartPhases(userData).some((p) => /first painted revision/u.test(p.what)), {
+    .poll(() => lastStartPhases(userData).some((p) => p.what.includes('first painted revision')), {
       timeout: 30_000,
     })
     .toBe(true);
@@ -139,7 +139,7 @@ async function measured(
       .poll(
         () =>
           instanceLines(userData).some((l) => DRAWN.test(l)) &&
-          lastStartPhases(userData).some((p) => /first painted revision/u.test(p.what)),
+          lastStartPhases(userData).some((p) => p.what.includes('first painted revision')),
         { timeout: 60_000 },
       )
       .toBe(true);
