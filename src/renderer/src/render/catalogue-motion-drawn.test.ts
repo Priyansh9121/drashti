@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Movement } from '../../../shared/looks';
-import type { TransitionKind } from '../../../shared/model';
+import { TRANSITION_KINDS, type TransitionKind } from '../../../shared/model';
 import { drawnSlideTransition } from './catalogue-motion';
 
 /**
@@ -52,6 +52,20 @@ describe('the length a slide layer draws (and shows as data-transition-ms)', () 
   it('word by word on a kirtan is drawn line by line, at its own length', () => {
     expect(drawn('words', 800, 'bold', { kirtan: true })).toEqual({ kind: 'line-cascade', ms: 800 });
     expect(drawn('words', 800, 'bold')).toEqual({ kind: 'words', ms: 800 });
+  });
+
+  it("Calm: a kirtan's word by word fades whole, as Line cascade and Word rise do (the final Calm policy)", () => {
+    expect(drawn('words', 800, 'calm', { kirtan: true })).toEqual({ kind: 'dissolve', ms: 800 });
+    expect(drawn('words', 800, 'calm')).toEqual({ kind: 'words', ms: 800 });
+  });
+
+  it('Calm draws no transition as Focus pull, on a kirtan or not (alpha.29: a Calm Look draws Pro and Max as Fade)', () => {
+    const pulled = TRANSITION_KINDS.flatMap((kind) =>
+      [false, true]
+        .filter((kirtan) => drawn(kind, 800, 'calm', { kirtan }).kind === 'focus-pull')
+        .map((kirtan) => `${kind}${kirtan ? ' (a kirtan)' : ''}`),
+    );
+    expect(pulled).toEqual([]);
   });
 
   it('with no transition running, the kind asked, never resolved', () => {
