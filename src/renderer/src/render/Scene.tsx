@@ -678,6 +678,8 @@ const SceneBody = memo(function SceneBody({
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}
                   canvas={canvas}
+                  // Under Black-out's cover (drawn below, at once and opaque): a still one's loop waits (sc-pout).
+                  covered={(state.blackout || heldCover === 'blackout') && !keyed}
                   // The room's Movement, as the preview and every other layer here (owner ruling 15 Dec 2026).
                   movement={look.movement}
                   place={matte === null ? place : 'stream'}
