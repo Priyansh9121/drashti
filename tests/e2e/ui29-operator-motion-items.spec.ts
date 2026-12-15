@@ -814,6 +814,9 @@ for (const c of CASES)
           cutAndPlayedAgain.push(played.evidence.calls.map((call) => [call.paintKind, call.status]));
           played = await playOnce(c, ctx, run);
         }
+        // A096: a roll under way plays whole through a show change; one due in the quiet window is skipped, never cut.
+        if (c.againWhenCutByShow)
+          expect(cutAndPlayedAgain, 'a roll under way is never cut by a show change').toEqual([]);
         const { before, after, during, evidence } = played;
         const own = ownOf(evidence);
         const silent = mode === 'off' || c.silentIn?.includes(mode);
