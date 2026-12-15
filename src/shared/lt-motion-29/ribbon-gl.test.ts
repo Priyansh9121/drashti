@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ltMotion29, type LtMotionFrame29, type LtNodeFrame29 } from './contract';
 import { ltMotionProblems29, sampleLtBox29, sampleLtContext29 } from './conformance';
-import {
-  RIBBON_GL_GPU_29,
-  RIBBON_GL_SEGMENTS,
-  ribbonGl29,
-  ribbonGlGeometry29,
-  ribbonGlTracks29,
-} from './ribbon-gl';
+import { pulseCentre29 } from './maxb-ribbon-kit';
+import { RIBBON_GL_SEGMENTS, ribbonGl29, ribbonGlGeometry29, ribbonGlTracks29 } from './ribbon-gl';
 
 const ctx = sampleLtContext29();
 const node = (f: LtMotionFrame29, id: string): LtNodeFrame29 => {
@@ -142,24 +137,126 @@ describe('ribbon-gl (Twisted strip)', () => {
         expect(o).toBeLessThanOrEqual(0.1);
   });
 
-  it('describes its 3D parts for the shared kernel with the authored keys', () => {
-    expect(RIBBON_GL_GPU_29.map((v) => v.sourceNode)).toEqual(['p0', 'p1', 'p2']);
-    const strip = RIBBON_GL_GPU_29[0];
-    if (!strip) throw new Error('no strip volume');
-    expect(strip.assembly).toContainEqual({ p: 0, z: 0, rotateX: 140, scaleX: 0, opacity: 1 });
-    expect(strip.assembly).toContainEqual({ p: 0.657143, z: 0, rotateX: 0, scaleX: 1, opacity: 1 });
-    expect(strip.assembly.find((k) => k.p === 0.628571)?.scaleX).toBe(1);
-    expect(strip.exit.map((k) => k.p)).toEqual([0, 0.333333, 0.666667, 1]);
-    expect(strip.exit.find((k) => k.p === 0)?.scaleX).toBe(1);
-    expect(strip.exit.find((k) => k.p === 0.333333)?.scaleX).toBe(1);
-    expect(strip.exit.find((k) => k.p === 1)?.scaleX).toBe(0);
-    expect(strip.takeover.keyframes.map((k) => [k.p, k.rotateX])).toContainEqual([0.6, 0]);
-    expect(strip.takeover.keyframes[0]?.rotateX).toBe(30);
-    expect(strip.liveLoop.keyframes.map((k) => k.p)).toEqual([0, 0.5, 1]);
-    const depth = RIBBON_GL_GPU_29[2];
-    expect(depth?.assembly.find((k) => k.p === 0.6)?.opacity).toBe(0.15);
-    expect(depth?.assembly.find((k) => k.p === 0.114286)?.opacity).toBe(0);
-    for (const v of RIBBON_GL_GPU_29)
+  it('describes its 3D parts for the shared kernel with the authored keys (D5-B, sample band)', () => {
+    // D5-A -> D5-B: the full design in the ONE unit space (1 unit = 100 authored px, band centre, y up), each
+    // channel keyed only at its own authored keys. Three volumes, as before.
+    const gpu = ribbonGl29.gpu ?? [];
+    expect(gpu.map((v) => [v.id, v.sourceNode, v.geometry, v.profile])).toEqual([
+      ['ribbon-gl-p0', 'p0', 'swept-profile', 'flat-ribbon'],
+      ['ribbon-gl-p1', 'p1', 'swept-profile', 'rounded-rail'],
+      ['ribbon-gl-p2', 'p2', 'swept-profile', 'flat-ribbon'],
+    ]);
+    const [strip, rail, depth] = gpu;
+    if (!strip || !rail || !depth) throw new Error('no volumes');
+    const loop = { periodMs: 12000, activeFraction: 1, activePartOnly: true, wordsAffected: false };
+    // p0: the strip, its lit faces and its twist.
+    expect(strip).toMatchObject({
+      position: [-5.5, -0.32032, 0],
+      depth: 0.416,
+      thickness: 0.02,
+      segmentsMax: 64,
+      material: { roughness: 0.42, metalness: 0.35, colourRole: 'accent' },
+      light: { colourRole: 'text', edge: 'hard', facing: 30 },
+      view: { kind: 'perspective', focal: 12, vanish: [0, -0.32032] },
+      liveLoop: loop,
+    });
+    expect(strip.path).toHaveLength(64);
+    expect([strip.path[0], strip.path[63]]).toEqual([
+      [0, 0, 0],
+      [11, 0, 0],
+    ]);
+    expect(Math.max(...strip.path.map(([, , z]) => z))).toBeCloseTo(0.6, 3);
+    expect(strip.assembly).toEqual([
+      { p: 0, sweep: 0, twist: 140, lightOpacity: 0.08 },
+      { p: 440 / 700, sweep: 1 },
+      { p: 460 / 700, twist: 0 },
+      { p: 1, sweep: 1, twist: 0 },
+    ]);
+    expect(strip.exit).toEqual([
+      { p: 0, twist: 140, twistWidth: 0.2, twistAt: pulseCentre29(0, 0.2), lightOpacity: 0.08 },
+      { p: 140 / 420, sweep: 1 },
+      { p: 280 / 420, twistAt: pulseCentre29(1, 0.2) },
+      { p: 1, sweep: 0, twistAt: pulseCentre29(1, 0.2) },
+    ]);
+    expect(strip.takeover).toMatchObject({
+      kind: 'continuous-volume-anchor-remap',
+      from: 'previous-volume-anchors',
+      keyframes: [
+        { p: 0, morph: 0, twist: 30, lightOpacity: 0.08 },
+        { p: 360 / 600, twist: 0 },
+        { p: 400 / 600, morph: 1 },
+        { p: 1, morph: 1, twist: 0 },
+      ],
+    });
+    expect(strip.takeover.keyframes).toHaveLength(4);
+    expect(strip.liveLoop.keyframes).toEqual([
+      { p: 0, twist: 14, twistWidth: 0.25, twistAt: -0.25, lightOpacity: 0.08 },
+      { p: 0.5, twistAt: 1.25, lightOpacity: 0.18 },
+      { p: 1, twistAt: -0.25, lightOpacity: 0.08 },
+    ]);
+    // p1: the centreline on the strip's front face.
+    expect(rail).toMatchObject({
+      position: [-5.5, -0.32032, 0.01832],
+      depth: 0.01664,
+      segmentsMax: 64,
+      material: { colourRole: 'ground' },
+      view: strip.view,
+      liveLoop: { ...loop, keyframes: [{ p: 0, opacity: 0.6 }] },
+    });
+    expect(rail.path).toEqual(strip.path);
+    expect(rail.assembly).toEqual([
+      { p: 0, sweep: 0, opacity: 0.6 },
+      { p: 440 / 700, sweep: 1 },
+      { p: 1, sweep: 1 },
+    ]);
+    expect(rail.exit).toEqual([
+      { p: 0, opacity: 0.6 },
+      { p: 140 / 420, sweep: 1 },
+      { p: 1, sweep: 0 },
+    ]);
+    expect(rail.takeover.keyframes).toEqual([
+      { p: 0, morph: 0, opacity: 0.6 },
+      { p: 400 / 600, morph: 1 },
+      { p: 1, morph: 1 },
+    ]);
+    // p2: the depth shadow, 12 px behind the strip under p2's stretch of it (the strip's contour 0.02..0.98), spread by
+    // the view's ratio; its drawn part ends at the strip's head (a gap from the head to the end).
+    expect(depth).toMatchObject({
+      depth: 0.052,
+      thickness: 0.02,
+      segmentsMax: 64,
+      material: { colourRole: 'accent' },
+      contour: { span: [0.02, 0.98], closed: false },
+      view: strip.view,
+      liveLoop: { ...loop, keyframes: [{ p: 0, opacity: 0.15 }] },
+    });
+    // From 2% to 98% of the strip's arc (z 0.037396 there), its x spread by (12 - z + 0.12) / (12 - z).
+    expect(depth.position[0]).toBeCloseTo(-5.334553, 6);
+    expect(depth.position.slice(1)).toEqual([-0.3796, -0.12]);
+    expect(depth.path).toHaveLength(64);
+    expect(depth.path[0]?.[0]).toBe(0);
+    expect(depth.path[0]?.[2]).toBeCloseTo(0.037396, 6);
+    expect(depth.path[63]?.[0]).toBeCloseTo(10.669106, 6);
+    expect(depth.path[63]?.[2]).toBeCloseTo(0.037396, 6);
+    expect(depth.path.every(([, y]) => y === 0)).toBe(true);
+    expect(depth.assembly).toEqual([
+      { p: 0, gapAt: 0.5, gapLength: 1 },
+      { p: 80 / 700, opacity: 0 },
+      { p: 420 / 700, opacity: 0.15 },
+      { p: 440 / 700, gapAt: 1, gapLength: 0 },
+      { p: 1, gapAt: 1, gapLength: 0, opacity: 0.15 },
+    ]);
+    expect(depth.exit).toEqual([
+      { p: 0, opacity: 0.15 },
+      { p: 140 / 420, gapAt: 1, gapLength: 0 },
+      { p: 1, gapAt: 0.5, gapLength: 1 },
+    ]);
+    expect(depth.takeover.keyframes).toEqual([
+      { p: 0, morph: 0, opacity: 0.15 },
+      { p: 400 / 600, morph: 1 },
+      { p: 1, morph: 1 },
+    ]);
+    for (const v of gpu)
       for (const k of [...v.assembly, ...v.exit, ...v.takeover.keyframes, ...v.liveLoop.keyframes])
         for (const n of Object.values(k)) expect(Number.isFinite(n)).toBe(true);
   });
