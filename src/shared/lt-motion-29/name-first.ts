@@ -263,7 +263,14 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
     native: native({ accent: settled ? 1 : 0, name: words, role: words }, { panel: groundPose(box, ground) }),
     nodes: paint(ctx, {
       'ground-role': { id: 'ground-role', opacity: words },
-      contour: { id: 'contour', opacity: settled ? 0 : 1, d: rectPath(contour), dashArray: '1 0' },
+      // The contour starts on the outgoing name: its colour goes from the outgoing look's accent as it remaps.
+      contour: {
+        id: 'contour',
+        opacity: settled ? 0 : 1,
+        d: rectPath(contour),
+        dashArray: '1 0',
+        fromInk: 1 - remap,
+      },
     }),
     fromWords: to(LND_WORDS_FROM_KEYS),
   };
