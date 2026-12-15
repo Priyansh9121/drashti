@@ -8,6 +8,11 @@ import { sizeOperatorWindow } from './window-size';
  * Both side columns at their least, as the owner keeps them (22 Nov 2026, alpha.20.1 at his 1410 × 900: "dont like the
  * design here. frontend issue."): the Wallpapers heading whole beside its buttons, a deleted playlist's undo note
  * whole with its Undo, and Back, Next and the next picture each whole in their row. Placeholder names only.
+ *
+ * alpha.29 (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b): the Wallpapers panel's
+ * heading and Import… are the head of the picker the Wallpaper row's ▾ opens, over the foot of the same column, 6 px in
+ * from its sides; the row itself (Wallpaper, F12, ▾) is what the column's foot shows. Each is checked at the column's
+ * least. The least widths come from the arrangement (arrangement-columns.ts; 96a5ae10b), Home on each splitter, as before.
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
@@ -63,19 +68,37 @@ test('both side columns at their least, at the owner’s 1410 × 900: the Wallpa
   const right = 'aside[aria-label="Live"]';
   await expect(win.locator(left)).toBeVisible();
 
-  // The Wallpapers heading and its buttons.
-  const wallpapers = win.getByTestId('wallpapers-import');
-  await expect(wallpapers).toBeVisible();
+  // The Wallpaper row at the column's foot: its main part's words and key (not its picture) and ▾, each whole there.
   expect(
     await cutOrOver(
       win,
-      left,
-      '[data-testid="wallpapers-import"], [data-testid="wallpapers-import"] ~ button, h2:has(+ [data-testid="wallpapers-import"])',
+      '[data-arrangement-slot="wallpaper"]',
+      '[data-testid="wallpaper-button"], [data-testid="wallpaper-button"] > :not([aria-hidden="true"]), [data-testid="wallpaper-choose"]',
     ),
-    'the Wallpapers heading',
+    'the Wallpaper row',
   ).toEqual([]);
+
+  // The Wallpapers heading and its buttons (Import… and Close), the head of the picker its ▾ opens.
+  await win.getByTestId('wallpaper-choose').click();
+  const picker = '[data-testid="wallpaper-picker"]';
+  await expect(win.locator(picker)).toBeVisible();
+  const wallpapers = win.locator(picker).getByTestId('wallpapers-import');
+  await expect(wallpapers).toBeVisible();
+  const head = [
+    '[data-testid="wallpapers-import"]',
+    '[data-testid="wallpapers-import"] ~ button',
+    'h2:has(+ [data-testid="wallpapers-import"])',
+    '[data-testid="wallpaper-picker-close"]',
+  ]
+    .map((part) => `${picker} ${part}`)
+    .join(', ');
+  expect(await cutOrOver(win, left, head), 'the Wallpapers heading').toEqual([]);
+  expect(await cutOrOver(win, picker, head), 'the Wallpapers heading, in its picker').toEqual([]);
   // Import… keeps its name, its words shown or not.
   await expect(win.getByRole('button', { name: 'Import…' }).and(wallpapers)).toHaveCount(1);
+  // The picker shut (Esc), so the playlists it lies over take the pointer again, as alpha.28's column did.
+  await win.keyboard.press('Escape');
+  await expect(win.locator(picker)).toHaveCount(0);
 
   // A deleted playlist's note, with Undo.
   await win.evaluate(() =>
@@ -88,7 +111,14 @@ test('both side columns at their least, at the owner’s 1410 × 900: the Wallpa
   await win.getByTestId('remove-confirm').getByRole('button', { name: 'Delete' }).click();
   const undo = win.getByTestId('undo-removal');
   await expect(undo).toContainText('Deleted playlist “Placeholder Evening Kirtan”');
-  expect(await cutOrOver(win, left, '[data-testid="undo-removal"] > *'), 'the undo note').toEqual([]);
+  // Its own parts, each whole and none over another. alpha.29's approved notice motion paints the note's arrival with a
+  // span of its own appended to it (799092628 "Include native Undo host in approved notice motion"; operator-paint.ts:
+  // `data-operator-motion-paint`, aria-hidden, inert, absolute at inset -2 px behind the note), a picture of the
+  // note, not a part of it, so it is not one of the parts measured.
+  expect(
+    await cutOrOver(win, left, '[data-testid="undo-removal"] > :not([data-operator-motion-paint])'),
+    'the undo note',
+  ).toEqual([]);
 
   // Back, Next and the next picture.
   expect(
