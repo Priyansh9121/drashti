@@ -75,18 +75,29 @@ describe('ticker-band lifecycle (roleBandToSeam / roleBandContourMorph / dottedB
     const take = { ...ctx, from };
     const a = tickerBandRect(from);
     const b = tickerBandRect(ctx.box);
-    expect(node(motion.frame('takeover', 0, take).nodes, 'p0')).toEqual({ id: 'p0', ...a, opacity: 1 });
+    // The band's share of the outgoing look (fromInk) goes with its contour, 1 -> 0.
+    expect(node(motion.frame('takeover', 0, take).nodes, 'p0')).toEqual({
+      id: 'p0',
+      ...a,
+      opacity: 1,
+      fromInk: 1,
+    });
     const mid = node(motion.frame('takeover', 270, take).nodes, 'p0');
-    expect(mid).toEqual({ id: 'p0', ...tickerBandMorph(ctx.box, from, 0.78), opacity: 1 });
+    expect(mid).toEqual({ id: 'p0', ...tickerBandMorph(ctx.box, from, 0.78), opacity: 1, fromInk: 1 - 0.78 });
     expect(mid?.width).toBeCloseTo(a.width + (b.width - a.width) * 0.78, 9);
     const end = motion.frame('takeover', 600, take);
-    expect(node(end.nodes, 'p0')).toEqual({ id: 'p0', ...b, opacity: 1 });
+    expect(node(end.nodes, 'p0')).toEqual({ id: 'p0', ...b, opacity: 1, fromInk: 0 });
     expect(motion.frame('takeover', 0, take).fromWords).toBe(1);
     expect(motion.frame('takeover', 270, take).native?.role?.op).toBe(0);
     expect(motion.frame('takeover', 560, take).native?.role?.op).toBe(1);
     expect(end.fromWords).toBe(0);
-    // No measured outgoing band: the band stays on this item's own contour.
-    expect(node(motion.frame('takeover', 0, ctx).nodes, 'p0')).toEqual({ id: 'p0', ...b, opacity: 1 });
+    // No measured outgoing band: the band stays on this item's own contour, still in the outgoing look at first.
+    expect(node(motion.frame('takeover', 0, ctx).nodes, 'p0')).toEqual({
+      id: 'p0',
+      ...b,
+      opacity: 1,
+      fromInk: 1,
+    });
   });
 
   it('loop: a dim dotted path under the static role band travels and returns', () => {

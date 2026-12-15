@@ -25,6 +25,12 @@
   font-size: 11px;
   line-height: 12px;
 }
+/* The top bar's chips are 50 px tall in its 54 px (y = 2): a ring drawn 2 px out of a chip ran 2 px past the window's
+   top. Inside the chip there, as LIVE's controls keep theirs (app.css), over its 2 px padding, so no chip moves or
+   grows (focus-keeper.spec.ts, SC-SPECS2 class (a)). */
+.placed-tools[data-tool-placement='topbar'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
+  outline-offset: -2px;
+}
 .placed-tools .placed-tool-name {
   display: block;
   max-width: 100%;

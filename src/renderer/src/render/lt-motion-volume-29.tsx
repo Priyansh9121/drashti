@@ -23,8 +23,10 @@ import type {
   LtNodeFrame29,
 } from '../../../shared/lt-motion-29/contract';
 import { ltTakeoverContext29, type LtMotionTargets29, type LtTakeoverShare29 } from './lt-motion-overlay-29';
+import { maxEffectsAllowed } from './capability';
 import { createLtMotionVolumeHost29, type MaxVolumeFactory29 } from './max-template-volume-29';
 import type { OutputEffectOptions } from './output-effect-session';
+import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
 
 /*
  * A reviewed-48 Max item's GPU volumes (an LtMotion29 with `gpu`) on the band, for LowerThirdView: maxk's reviewed host
@@ -256,6 +258,9 @@ export function useLtMotionVolume29(input: {
   const stage = useRef<HTMLDivElement>(null);
   // A kernel failure (construction, shader, a lost context) keeps this item on its flat twin for this picture.
   const [failedFor, setFailedFor] = useState<string | null>(null);
+  // three.js, loaded the first time a page needs it (three-effects.ts, sc-pstart): until then no host is made, so the
+  // flat twin shows, as before the first host; a failed load is a kernel failure.
+  const [three, setThree] = useState<ThreeBackends | null>(threeBackendsNow);
   const band = useMemo(() => (motion && box ? ltBandVolumes29(motion, box) : null), [motion, box]);
   // By content, like the nodes below: the look is a new object whenever the layer is.
   const colours = look ? ltVolumeColours29(look, accent) : {};
@@ -296,6 +301,23 @@ export function useLtMotionVolume29(input: {
   useLayoutEffect(() => {
     const holder = stage.current;
     if (!drawable || !holder || !motion) return;
+    // Where the session refuses every Max effect (capability.ts) the host fails before any backend, as it always did:
+    // nothing is loaded for it.
+    if (!three && maxEffectsAllowed()) {
+      const id = motion.id;
+      let waiting = true;
+      loadThreeBackends().then(
+        (backends) => {
+          if (waiting) setThree(backends);
+        },
+        () => {
+          if (waiting) setFailedFor(id);
+        },
+      );
+      return () => {
+        waiting = false;
+      };
+    }
     const canvas = holder.ownerDocument.createElement('canvas');
     canvas.setAttribute('data-lt29-max-canvas', '');
     canvas.setAttribute('aria-hidden', 'true');
@@ -372,6 +394,7 @@ export function useLtMotionVolume29(input: {
     role,
     movement,
     reduced,
+    three,
   ]);
   if (!ltHasVolumes29(motion) || tier !== 'max') return { element: null, layer };
   const reason = route.mode === 'max' && !band ? 'no-volumes' : route.reason;

@@ -3,19 +3,28 @@
  *
  * One light point (p0, point-emitter) writes an open underline (p2, open-path) and leaves six trailing points
  * that recede in depth (p1, point-field). scene()/frame() are the automatic Pro flat twin: the emitter and the
- * trail are fixed-seed dots, the underline is one stroked open path. `gpu` carries the 3D volumes the template
- * volume type can express (the underline as a swept rail); the point parts stay flat (see the report).
+ * trail are fixed-seed dots, the underline is one stroked open path. Max draws the same design on the GPU:
+ * gpuFor(box) gives the underline as a swept rail and the emitter and its trail as point fields (see GPU below).
  *
  * Trail mechanism: trail point i sits where the trail head was i * GOLD_SPARKS_TRAIL_LAG_MS_29 earlier on the
  * same track, so the six points are always behind the emitter in its direction of travel (also when the loop
  * turns round), and recede into the p1 band with depth (smaller, dimmer, further from the line).
  */
 import type { ReviewedPoseFrame } from '../lower-third-29';
-import type { TemplateVolume29, VolumeKeyframe29 } from '../lower-third-template-types-29';
+import type {
+  Point3D29,
+  TemplateVolume29,
+  VolumeKeyframe29,
+  VolumePoint29,
+  VolumePointState29,
+  VolumeTrail29,
+} from '../lower-third-template-types-29';
+import { sampleLtBox29 } from './conformance';
 import {
   ltLoopMs29,
   ltSample29,
   registerLtMotion29,
+  type LtBox29,
   type LtKey29,
   type LtMotion29,
   type LtMotionContext29,
@@ -24,6 +33,21 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import {
+  LT_GPU_PX_PER_UNIT_29,
+  LT_GPU_SECTION_MIN_29,
+  ltGpuFraction29,
+  ltGpuLength29,
+  ltGpuSpace29,
+} from './gpu';
+import {
+  ltGpuFieldBox29,
+  ltGpuKeys29,
+  ltGpuRound29,
+  ltGpuState29,
+  ltGpuTimeOf29,
+  ltGpuTrack29,
+} from './gpu-points';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 export const GOLD_SPARKS_ID_29 = 'gold-sparks';
@@ -102,8 +126,16 @@ export const GOLD_SPARKS_EMITTER_OPACITY_29 = 1;
 export const GOLD_SPARKS_PANEL_OPACITY_29 = 0.9;
 /** Fixed seed for the trail's depth offsets. */
 export const GOLD_SPARKS_SEED_29 = 29;
-/** GPU volumes are static data: authored on this reference band (scene px), origin at its centre, y up. */
-export const GOLD_SPARKS_GPU_BAND_29 = { width: 1280, height: 216, unitPx: 100 } as const;
+/**
+ * GPU only: how far the deepest trail point recedes behind the emitter, authored px (its share d of it). The flat twin
+ * shows that depth as size, opacity and the drop into the p1 band only.
+ */
+export const GOLD_SPARKS_TRAIL_DEPTH_PX_29 = 24;
+/**
+ * GPU only: states per out track: the particles' fade sampled along the edge drain, 64 straight pieces (near the
+ * landing the fade is steep against the drain).
+ */
+export const GOLD_SPARKS_GPU_OUT_STATES_29 = 65;
 export const GOLD_SPARKS_GPU_Z_29 = 0;
 export const GOLD_SPARKS_GPU_MATERIAL_29 = {
   roughness: 0.42,
@@ -361,9 +393,14 @@ export function goldSparksFrame29(
       return { native: words(1, 1), nodes: paint(loopState(ms, ctx.box, T.loop.durationMs)) };
     case 'takeover': {
       const incoming = ltSample29(T.takeover.toWords, ms);
+      // The emitter and its trail start on the outgoing underline: their colour goes from the outgoing look's
+      // with the bounds morph. The underline (p2) is this item's own, drawn again from nothing.
+      const fromInk = Math.min(1, Math.max(0, 1 - ltSample29(T.takeover.emitterPathBoundsMorph, ms)));
       return {
         native: native(incoming, incoming, GOLD_SPARKS_PANEL_OPACITY_29),
-        nodes: paint(takeoverState(ms, ctx.box, ctx.from ?? ctx.box)),
+        nodes: paint(takeoverState(ms, ctx.box, ctx.from ?? ctx.box)).map((node) =>
+          node.id === 'p2' ? node : { ...node, fromInk },
+        ),
         fromWords: round(ltSample29(T.takeover.fromWords, ms)),
       };
     }
@@ -394,70 +431,181 @@ export function goldSparksScene29(ctx: LtMotionContext29): LtNode29[] {
   ];
 }
 
-// ---- GPU: the 3D parts the template volume type can express ----
-const G = GOLD_SPARKS_GPU_BAND_29;
-const unit = (scenePx: number) => round(scenePx / G.unitPx);
-/** Phase-fraction keyframes from a verbatim track (held before its first key, as the sampler holds). */
-function volumeKeys(
-  track: readonly LtKey29[],
-  durationMs: number,
-  pose: (value: number) => Omit<VolumeKeyframe29, 'p' | 'z'>,
-): VolumeKeyframe29[] {
-  const first = track[0];
-  const out: VolumeKeyframe29[] = [];
-  if (first && first.atMs > 0) out.push({ p: 0, z: GOLD_SPARKS_GPU_Z_29, ...pose(first.value) });
-  for (const k of track)
-    out.push({ p: round(k.atMs / durationMs), z: GOLD_SPARKS_GPU_Z_29, ...pose(k.value) });
-  return out;
-}
-const sweep = (value: number) => ({ scaleX: value, opacity: 1 });
-const fade = (value: number) => ({ opacity: value });
+// ---- GPU: the whole design as volumes, per measured band (gpu.ts's ONE unit space) ----
+/** The emitter's line (band fraction, y down): p0's centre line. */
+const EY = P0.y + P0.height / 2;
+/** When the edge drain lands (its first key at its last value): 320 ms. */
+const DRAIN_LANDS_MS =
+  T.out.p0EdgeDrain.find((key) => key.value === T.out.p0EdgeDrain[T.out.p0EdgeDrain.length - 1]?.value)
+    ?.atMs ?? T.out.durationMs;
+/**
+ * Out's volume opacity: 1 while the emitter drains, then the fade's last share (0.2 % at 320 ms) to 0 at the end.
+ * Keyed at the drain's own times, so it never bends the drain's curve.
+ */
+const OUT_OPACITY: readonly LtKey29[] = [
+  { atMs: 0, value: 1 },
+  { atMs: DRAIN_LANDS_MS, value: 1 },
+  { atMs: T.out.durationMs, value: 0 },
+];
 
 /**
- * p2 (open-path) as a swept rounded rail along the underline. scaleX carries drawProgress (the sweep fraction
- * from path[0]); the point emitter (p0) and the trail field (p1) cannot be expressed as volumes (no x/y track,
- * no point geometry) and stay with the flat twin.
+ * The volumes for one measured band, in its ONE unit space (ltGpuSpace29(box)):
+ * - volume-p2, the open underline: a swept rounded rail, drawn on from its start edge by `sweep` (drawProgress);
+ * - volume-p1, the depth trail: a field of one head, not drawn, that leads six trail points
+ *   (lagMs GOLD_SPARKS_TRAIL_LAG_MS_29), each receding toward its seeded depth in the p1 band (and in z);
+ * - volume-p0, the emitter: a one-point field on the line.
+ * Each `points` channel is an authored progress track, verbatim (in: pathProgress / trailProgress; takeover:
+ * to.p2 drawProgress, with pathBoundsMorph as `morph`; loop: pathProgress, with particleOpacity as the volume's
+ * opacity; out: edgeDrain). Out's particle fade rides on each state, read at the moment the drain reaches it; once
+ * the drain lands, its last 0.2 % is the volume's opacity (OUT_OPACITY), so both out tracks are drawn as authored.
  */
-export const GOLD_SPARKS_GPU_29: readonly TemplateVolume29[] = [
-  {
-    id: 'volume-p2',
-    sourceNode: 'p2',
-    geometry: 'swept-profile',
-    profile: 'rounded-rail',
-    position: [
-      unit((P2.x + P2.width / 2 - 0.5) * G.width),
-      unit((0.5 - (P2.y + P2.height / 2)) * G.height),
-      GOLD_SPARKS_GPU_Z_29,
-    ],
-    path: [
-      [unit((-P2.width / 2) * G.width), 0, 0],
-      [unit((P2.width / 2) * G.width), 0, 0],
-    ],
-    depth: unit(P2.height * G.height),
-    segmentsMax: GOLD_SPARKS_GPU_SEGMENTS_29,
-    material: GOLD_SPARKS_GPU_MATERIAL_29,
-    assembly: volumeKeys(T.in.p2DrawProgress, T.in.durationMs, sweep),
-    exit: volumeKeys(T.out.p2Opacity, T.out.durationMs, fade),
-    takeover: {
-      kind: 'continuous-volume-anchor-remap',
-      mechanism:
-        'pathBoundsMorph: the same emitter bridges the two underline bounds before a fixed-word handover',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys(T.takeover.toP2DrawProgress, T.takeover.durationMs, sweep),
-    },
-    liveLoop: {
-      periodMs: T.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: false,
-      wordsAffected: false,
-      // p2 has no loop track: the rail holds its landed pose while the flat emitter follows it.
-      keyframes: [
-        { p: 0, z: GOLD_SPARKS_GPU_Z_29, scaleX: 1, opacity: 1 },
-        { p: 1, z: GOLD_SPARKS_GPU_Z_29, scaleX: 1, opacity: 1 },
+export function goldSparksGpuFor29(box: LtBox29): readonly TemplateVolume29[] {
+  const space = ltGpuSpace29(box);
+  const W = space.width / LT_GPU_PX_PER_UNIT_29;
+  const H = space.height / LT_GPU_PX_PER_UNIT_29;
+  const Z = GOLD_SPARKS_GPU_Z_29;
+  const line = ltGpuFraction29(space, P0.x + P0.width / 2, EY);
+  // A state on the line at progress e (0 its start edge, 1 its end), relative to the line's centre.
+  const on = (e: number, opacity: number): VolumePointState29 => [(e - 0.5) * P0.width * W, 0, 0, 1, opacity];
+  const across = (opacity: (e: number) => number) => ltGpuTrack29(2, (e) => on(e, opacity(e)));
+  const out = ltGpuTrack29(GOLD_SPARKS_GPU_OUT_STATES_29, (d) =>
+    on(1 - d, ltSample29(T.out.p1ParticleOpacity, ltGpuTimeOf29(T.out.p0EdgeDrain, d))),
+  );
+  const emitter: VolumePoint29 = {
+    rest: ltGpuState29(on(1, GOLD_SPARKS_EMITTER_OPACITY_29)),
+    assembly: across(() => GOLD_SPARKS_EMITTER_OPACITY_29),
+    exit: out,
+    takeover: across(() => GOLD_SPARKS_EMITTER_OPACITY_29),
+    // The loop's dim opacity is the volume's own (particleOpacity on its keys).
+    liveLoop: across(() => 1),
+  };
+  const head: VolumePoint29 = {
+    rest: ltGpuState29(on(1, 1)),
+    // In, the trail's opacity is its own progress (as the flat twin).
+    assembly: across((e) => e),
+    exit: out,
+    takeover: across(() => 1),
+    liveLoop: across(() => 1),
+  };
+  const trail: VolumeTrail29 = {
+    lagMs: GOLD_SPARKS_TRAIL_LAG_MS_29,
+    points: Array.from({ length: N }, (_, i) => {
+      const d = (i + 1) / N;
+      const depthY = lerp(P1.y, P1.y + P1.height, DEPTH[i] ?? 0.5);
+      return {
+        offset: [
+          0,
+          ltGpuRound29(-(depthY - EY) * d * H),
+          ltGpuRound29(-d * ltGpuLength29(GOLD_SPARKS_TRAIL_DEPTH_PX_29)),
+        ] as const,
+        size: ltGpuRound29(lerp(GOLD_SPARKS_TRAIL_NEAR_RADIUS_29, GOLD_SPARKS_TRAIL_FAR_RADIUS_29, d)),
+        opacity: ltGpuRound29(lerp(1, GOLD_SPARKS_TRAIL_FAR_OPACITY_29, d)),
+      };
+    }),
+  };
+  const bead = ltGpuRound29(Math.max(LT_GPU_SECTION_MIN_29, P0.height * H));
+  const anchor: Point3D29 = [ltGpuRound29(line[0]), ltGpuRound29(line[1]), Z];
+  const takeover = (keyframes: readonly VolumeKeyframe29[]) => ({
+    kind: 'continuous-volume-anchor-remap' as const,
+    mechanism:
+      'pathBoundsMorph: the same emitter bridges the two underline bounds before a fixed-word handover',
+    from: 'previous-volume-anchors' as const,
+    keyframes,
+  });
+  // A part that moves on air loops (activePartOnly); one with no loop track holds its first key.
+  const loop = (keyframes: readonly VolumeKeyframe29[], moves = false) => ({
+    periodMs: T.loop.durationMs,
+    activeFraction: 1,
+    activePartOnly: moves,
+    wordsAffected: false as const,
+    keyframes,
+  });
+  const fieldKeys = (inProgress: readonly LtKey29[]) => ({
+    assembly: ltGpuKeys29(T.in.durationMs, { z: Z, points: inProgress }),
+    exit: ltGpuKeys29(T.out.durationMs, { z: Z, points: T.out.p0EdgeDrain, opacity: OUT_OPACITY }),
+    takeover: takeover(
+      ltGpuKeys29(T.takeover.durationMs, {
+        z: Z,
+        points: T.takeover.toP2DrawProgress,
+        morph: T.takeover.emitterPathBoundsMorph,
+      }),
+    ),
+    liveLoop: loop(
+      ltGpuKeys29(T.loop.durationMs, {
+        z: Z,
+        points: T.loop.p0PathProgress,
+        opacity: T.loop.p1ParticleOpacity,
+      }),
+      true,
+    ),
+  });
+  const centre = ltGpuFraction29(space, P2.x + P2.width / 2, P2.y + P2.height / 2);
+  const half = ltGpuRound29((P2.width / 2) * W);
+  return [
+    {
+      id: 'volume-p2',
+      sourceNode: 'p2',
+      geometry: 'swept-profile',
+      profile: 'rounded-rail',
+      position: [ltGpuRound29(centre[0]), ltGpuRound29(centre[1]), Z],
+      path: [
+        [-half, 0, 0],
+        [half, 0, 0],
       ],
+      depth: ltGpuRound29(Math.max(LT_GPU_SECTION_MIN_29, P2.height * H)),
+      segmentsMax: GOLD_SPARKS_GPU_SEGMENTS_29,
+      material: GOLD_SPARKS_GPU_MATERIAL_29,
+      assembly: ltGpuKeys29(T.in.durationMs, { z: Z, sweep: T.in.p2DrawProgress }),
+      exit: ltGpuKeys29(T.out.durationMs, { z: Z, opacity: T.out.p2Opacity }),
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.durationMs, {
+          z: Z,
+          sweep: T.takeover.toP2DrawProgress,
+          morph: T.takeover.emitterPathBoundsMorph,
+        }),
+      ),
+      // p2 has no loop track: the rail holds its landed pose while the emitter follows it.
+      liveLoop: loop(
+        ltGpuKeys29(T.loop.durationMs, {
+          z: Z,
+          sweep: [
+            { atMs: 0, value: 1 },
+            { atMs: T.loop.durationMs, value: 1 },
+          ],
+        }),
+      ),
     },
-  },
-];
+    {
+      id: 'volume-p1',
+      sourceNode: 'p1',
+      geometry: 'point-field',
+      profile: 'rounded-rail',
+      position: anchor,
+      path: ltGpuFieldBox29([head], trail),
+      depth: bead,
+      segmentsMax: N,
+      material: GOLD_SPARKS_GPU_MATERIAL_29,
+      points: { points: [head], drawPoints: false, trail },
+      ...fieldKeys(T.in.p1TrailProgress),
+    },
+    {
+      id: 'volume-p0',
+      sourceNode: 'p0',
+      geometry: 'point-field',
+      profile: 'rounded-rail',
+      position: anchor,
+      path: ltGpuFieldBox29([emitter], undefined),
+      depth: bead,
+      segmentsMax: 1,
+      material: GOLD_SPARKS_GPU_MATERIAL_29,
+      points: { points: [emitter], drawPoints: true },
+      ...fieldKeys(T.in.p0PathProgress),
+    },
+  ];
+}
+
+/** The sample band's volumes (a snapshot for tests and docs; a screen draws gpuFor(its own band)). */
+export const GOLD_SPARKS_GPU_29: readonly TemplateVolume29[] = goldSparksGpuFor29(sampleLtBox29());
 
 export const GOLD_SPARKS_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: GOLD_SPARKS_ID_29,
@@ -469,6 +617,7 @@ export const GOLD_SPARKS_MOTION_29: LtMotion29 = ltOutFromLoop29({
   takeoverMs: T.takeover.durationMs,
   loopMs: T.loop.durationMs,
   gpu: GOLD_SPARKS_GPU_29,
+  gpuFor: goldSparksGpuFor29,
   scene: goldSparksScene29,
   frame: goldSparksFrame29,
 });

@@ -1,6 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { BLACK, WHITE, BUILT_IN, builtIn } from '../../src/shared/appearance/appearances';
+import type { Appearance } from '../../src/shared/appearance/appearances';
+import { builtIn, familyOf } from '../../src/shared/appearance/appearances';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { settled } from './a11y';
 import {
   chooseMenuItem,
@@ -14,7 +18,6 @@ import {
 } from './helpers';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { saralSide } from './saral-sides';
 
 const DESKS = [
   ['broadcast', 'Broadcast'],
@@ -189,16 +192,39 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
  * Native palette and actual CSS-resolved ring/frame paint on every named appearance and both Follow bases. The columns
  * are Direction A's (alpha.28 UI P1, a28-ui-frame.spec.ts): full-bleed, with no edge, ground ring, rounded panel or
  * inset of their own; the divider's line between two columns is the one line.
+ *
+ * alpha.29: Pro Mode's columns are the Console arrangement's (68105b6ba DEFAULT_ARRANGEMENT 'console'; 6883eeb92 the
+ * grid, ArrangementGrid.tsx), read where each part now is:
+ * - the native layer bar: the arranged bottom strip's LayerBar, `layer-bar` (6d21cc92d; alpha.28's first
+ *   `[data-zone="bar"]` was that same bar, and the strip's slot now comes before it with the same zone);
+ * - the columns: `column-left` and `column-middle` are the grid's slots, each painting its zone's catalogue surface as
+ *   supplied (arrangement-grid.css `.arrangement-slot[data-zone=…] { background: var(--zone-…-surface) }`, 6883eeb92;
+ *   appearance-service.ts now(): "Curated paints are supplied verbatim", bc490edcf), so a side column is its zone's
+ *   surface with no Saral warmth mixed in (layout-left.css only warms --color-panel, which no slot paints). The right
+ *   column (`column-right`, `.arrangement-right`) paints nothing of its own: its LIVE is in its own slot straight inside
+ *   it, on the right zone's surface, as a11y-gaps:83 reads it (986e18f23), so that slot is the right column's paint and
+ *   the surface LIVE's ring and frame lie on;
+ * - each column's inner room, with no inset (margins 0): the list column (`.arrangement-list-column`,
+ *   ArrangementLeftColumn.tsx), the middle's `main` (Middle.tsx), and LIVE's slot. Depth's inner viewport
+ *   (`[data-depth-column-content]`, Layout.tsx) is not in the grid, so the square clip is the column's own, as alpha.28's
+ *   left column's already was (overflow-hidden): the left slot's `overflow: hidden` (arrangement-grid.css
+ *   `.arrangement-slot`), the middle's and the right column's `overflow: clip` (look-depth.css, unchanged);
+ * - the divider lines: the grid's splitters, laid over the columns at their boundary (ArrangementGrid.tsx
+ *   `data-arrangement-divider` "list" and "live", 96a5ae10b; as a11y-gaps:305 reads them), no longer each column's next
+ *   sibling; each line is its zone's field (`bg-field` in the divider's own `data-zone`, app.css);
+ * - LIVE's frame: the arranged LIVE draws it in `--zone-right-live-edge` (arrangement-live.css; 2d2aa5976), and Depth's
+ *   ring round it is still `--state-live-ring` (look-depth.css).
  */
-async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): Promise<void> {
+async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   const native = await win.evaluate(() => {
     const header = document.querySelector('[data-header]');
-    const bar = document.querySelector('[data-zone="bar"]');
+    const bar = document.querySelector('[data-testid="layer-bar"]');
     const right = document.querySelector('[data-testid="column-right"]');
-    const lines = ['left', 'middle'].map((zone) =>
-      document.querySelector(`[data-zone="${zone}"] + [role="separator"] > span`),
+    const live = right?.querySelector(':scope > [data-arrangement-slot="live"]') ?? null;
+    const lines = ['list', 'live'].map((column) =>
+      document.querySelector(`[data-arrangement-divider="${column}"] > [role="separator"] > span`),
     );
-    if (!header || !bar || !right || lines.some((line) => !line))
+    if (!header || !bar || !right || !live || lines.some((line) => !line))
       throw new Error('Missing real operator palette surfaces');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
@@ -217,32 +243,40 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
       visibility: 'hidden',
       pointerEvents: 'none',
       backgroundColor: 'var(--state-live-ring)',
-      borderTopColor: 'var(--color-live-edge)',
+      borderTopColor: 'var(--zone-right-live-edge)',
     });
     document.body.append(rootProbe);
-    right.append(ringProbe);
+    live.append(ringProbe);
     try {
+      const rooms: Record<string, string> = {
+        left: ':scope > .arrangement-list-column',
+        middle: ':scope > main',
+        right: ':scope > [data-arrangement-slot="live"]',
+      };
       const columns = ['left', 'middle', 'right'].map((zone) => {
         const column = document.querySelector(`[data-testid="column-${zone}"]`);
         if (!column) throw new Error(`Missing real ${zone} column`);
-        const room = column.querySelector(':scope > [data-depth-column-content], :scope > main');
+        const room = column.querySelector(rooms[zone] ?? ':scope > *');
         if (!room) throw new Error(`Missing square ${zone} inner room`);
         const edge = getComputedStyle(column, '::before');
         const inner = getComputedStyle(room);
+        const own = getComputedStyle(column);
         return {
           zone,
-          paint: getComputedStyle(column).backgroundColor,
-          edgeShadow: getComputedStyle(column).boxShadow,
+          // The right column's paint is its LIVE slot's (above); the other two are their slots' own.
+          paint: getComputedStyle(zone === 'right' ? room : column).backgroundColor,
+          edgeShadow: own.boxShadow,
           ring: {
             content: edge.content,
             z: edge.zIndex,
             pointer: edge.pointerEvents,
             radius: edge.borderTopLeftRadius,
           },
+          // Its room's inset, and the column's own square clip (above).
           room: {
             margins: [inner.marginTop, inner.marginRight, inner.marginBottom, inner.marginLeft],
-            x: inner.overflowX,
-            y: inner.overflowY,
+            x: own.overflowX,
+            y: own.overflowY,
           },
         };
       });
@@ -255,7 +289,7 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
         lines: lines.map((line) => (line ? getComputedStyle(line).backgroundColor : '')),
         ring: getComputedStyle(ringProbe).backgroundColor,
         frame: getComputedStyle(ringProbe).borderTopColor,
-        surface: getComputedStyle(right).backgroundColor,
+        surface: getComputedStyle(live).backgroundColor,
       };
     } finally {
       ringProbe.remove();
@@ -274,10 +308,15 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
   expect(native.columns).toHaveLength(3);
   // The side columns as Saral, the default Layout, warms them: re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's
   // Layouts; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
+  // alpha.29: each its zone's catalogue surface as supplied, in every set (the arranged slots' own paint, above; a set's
+  // panel-2 is that surface, combination-appearance.ts), so no Saral warmth and no exception for White.
   const sides = {
-    left: await saralSide(win, appearance.id, appearance.zones.left['panel-2'], appearance.colours.next),
-    right: await saralSide(win, appearance.id, appearance.zones.right['panel-2'], appearance.colours.next),
+    left: rgb(appearance.zones.left['panel-2']),
+    right: rgb(appearance.zones.right['panel-2']),
   };
+  // The square clip, the column's own (above): an arrangement slot's `hidden` for the left, Depth's `clip` for the middle
+  // and the right column, as alpha.28 (the left column overflow-hidden, the middle and live column clip).
+  const clips = { left: 'hidden', middle: 'clip', right: 'clip' } as const;
   for (const column of native.columns) {
     if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
       throw new Error(`Unknown column ${column.zone}`);
@@ -288,8 +327,8 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
     expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
     expect(column.room, `${appearance.name}: ${column.zone} full-bleed square inner room`).toEqual({
       margins: ['0px', '0px', '0px', '0px'],
-      x: 'clip',
-      y: 'clip',
+      x: clips[column.zone],
+      y: clips[column.zone],
     });
   }
   // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
@@ -347,17 +386,73 @@ async function markedWords(win: Page, hit: Locator, where: string): Promise<void
   expect(computedRatio(p.words, p.fill), `${where}: ${JSON.stringify(p)}`).toBeGreaterThanOrEqual(4.5);
 }
 
-async function litCovers(win: Page, simple: boolean, live: string, where: string): Promise<void> {
-  for (const id of simple
-    ? ['simple-blackout', 'simple-wallpaper']
-    : ['blackout-button', 'wallpaper-button']) {
+/**
+ * A cover (Black-out, Wallpaper) and how it is drawn lit: its fill and its words, and how it says it is off.
+ *
+ * Simple Mode keeps alpha.28's bar (CHANGES-29 Layout §9; LayerBar.tsx, not arranged): each cover lit in LIVE's red
+ * (`ON`: bg-live, text-white) and `data-dimmed` while off. Pro Mode is the Console arrangement's (68105b6ba):
+ * - Black-out is in the arranged bottom strip (6d21cc92d; BUILD-SPEC.md §0a, "Black-out in the end cell"), still the bar's
+ *   cover button (`data-dimmed` while off), lit in its catalogue roles: `--zone-right-live-label` fill, which is LIVE's
+ *   red (a set's `live`, combination-appearance.ts), with `--zone-right-on-live-label` words and the
+ *   `--zone-right-live-edge` edge (arrangement-bottom.css);
+ * - Wallpaper is the Wallpaper row's main part at the left column's foot (781956238; CHANGES-29 Layout §5; BUILD-SPEC.md
+ *   §1b), `wallpaper-button` (WallpaperRow.tsx), which has no dimmed look: it is off with no `data-lit`. Lit, it takes
+ *   the colour contract's own Wallpaper roles on the list column (5b5035753 "Use Wallpaper roles on their actual
+ *   surfaces", with its unit test ui29-left-roles.test.ts; wallpaper-row.css): `--wallpaper-toggle-fill` with
+ *   `--wallpaper-on-toggle` words, and its 1 px `--wallpaper-edge`.
+ * Every other check on a cover is unchanged: a 1 px solid edge, its box held while lit, the lit edge 3:1 on what is under
+ * it and the lit words 4.5:1 on its fill.
+ */
+interface Cover {
+  readonly id: string;
+  readonly fill: string;
+  readonly words: string;
+  readonly off: 'dimmed' | 'unlit';
+}
+
+/** One of a Console colour set's own catalogue tokens, as supplied (combination-appearance.ts keeps them on the set). */
+function token(a: Appearance, name: string): string {
+  const value = a.combination?.tokens[name];
+  if (value === undefined) throw new Error(`${a.id} has no ${name}: it is not a Console colour set`);
+  return value;
+}
+
+const proCovers = (a: Appearance): Cover[] => [
+  {
+    id: 'blackout-button',
+    fill: rgb(token(a, '--zone-right-live-label')),
+    words: rgb(token(a, '--zone-right-on-live-label')),
+    off: 'dimmed',
+  },
+  {
+    id: 'wallpaper-button',
+    fill: rgb(token(a, '--wallpaper-toggle-fill')),
+    words: rgb(token(a, '--wallpaper-on-toggle')),
+    off: 'unlit',
+  },
+];
+
+const simpleCovers = (a: Appearance): Cover[] =>
+  ['simple-blackout', 'simple-wallpaper'].map((id): Cover => ({
+    id,
+    fill: rgb(a.colours.live),
+    words: 'rgb(255, 255, 255)',
+    off: 'dimmed',
+  }));
+
+async function litCovers(win: Page, covers: readonly Cover[], where: string): Promise<void> {
+  for (const { id, fill, words, off } of covers) {
     const cover = win.getByTestId(id);
-    await expect(cover).toHaveAttribute('data-dimmed', 'true');
+    const isOff = () =>
+      off === 'dimmed'
+        ? expect(cover).toHaveAttribute('data-dimmed', 'true')
+        : expect(cover).not.toHaveAttribute('data-lit');
+    await isOff();
     const before = await cover.boundingBox();
     await cover.click();
     await expect(cover).toHaveAttribute('data-lit', 'true');
-    await expect(cover).toHaveCSS('background-color', rgb(live));
-    await expect(cover).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(cover).toHaveCSS('background-color', fill);
+    await expect(cover).toHaveCSS('color', words);
     const p = await paints(cover);
     expect(p.width, `${where}: ${id} border width`).toBe('1px');
     expect(p.style, `${where}: ${id} border style`).toBe('solid');
@@ -368,34 +463,60 @@ async function litCovers(win: Page, simple: boolean, live: string, where: string
     ).toBeGreaterThanOrEqual(3);
     expect(computedRatio(p.words, p.fill), `${where}: ${id} lit words`).toBeGreaterThanOrEqual(4.5);
     await cover.click();
-    await expect(cover).toHaveAttribute('data-dimmed', 'true');
+    await isOff();
   }
 }
 
-// The shared consumers must remain compatible with all 68 named appearances and both Follow bases.
-const CONTRAST_LOOKS = [
-  ...BUILT_IN.map((a) => ({ a, source: null })),
-  ...(['dark', 'light'] as const).map((source) => ({ a: source === 'dark' ? BLACK : WHITE, source })),
+/*
+ * The shared consumers must remain compatible with all 68 named appearances and both Follow bases.
+ *
+ * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone; each layout has its own colour sets, the same ten
+ * defaults among them): every colour set the menu lists in Console, the arrangement Pro opens in (68105b6ba), as the
+ * app presents them (appearance-service.ts listFor: combinations.list(arrangement).map(combinationAppearance);
+ * bc490edcf, 0a52754d5), and both Follow bases, which are the catalogue's Black and White (Colour §3;
+ * combination-selection.ts RUNTIME_COLOUR_POLICY). Every set gets every check, one family to a launch (as
+ * appearance-drawing.spec.ts, d8f4441da), the sets in their families as the menu heads them (familyOf: the ten
+ * defaults under Default, then the catalogue's own families); Follow dark and Follow light each a launch of its own, as
+ * before.
+ */
+const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+
+function colourSet(id: string): Appearance {
+  const a = CATALOGUE.find((one) => one.id === id);
+  if (!a) throw new Error(`${id} is not in the Console catalogue`);
+  return a;
+}
+
+interface ContrastLook {
+  readonly a: Appearance;
+  readonly source: 'dark' | 'light' | null;
+}
+
+const CONTRAST_GROUPS: readonly { group: string; looks: readonly ContrastLook[] }[] = [
+  ...[...new Set(CATALOGUE.map(familyOf))].map((family) => {
+    const sets = CATALOGUE.filter((a) => familyOf(a) === family);
+    return {
+      group: `${family} (${sets.map((a) => a.name).join(', ')})`,
+      looks: sets.map((a): ContrastLook => ({ a, source: null })),
+    };
+  }),
+  ...(['dark', 'light'] as const).map((source) => ({
+    group: `Follow ${source}`,
+    looks: [{ a: colourSet(source === 'dark' ? 'black' : 'white'), source }],
+  })),
 ];
 
-for (const { a, source } of CONTRAST_LOOKS) {
-  const name = source ? `Follow ${source}` : a.name;
-  test(`${name}: search marks in all three row states and lit covers in Pro and Simple meet contrast`, async () => {
+for (const { group, looks } of CONTRAST_GROUPS) {
+  test(`${group}: search marks in all three row states and lit covers in Pro and Simple meet contrast`, async () => {
+    test.setTimeout(60_000 * looks.length);
     const { app } = await launchApp(OWN_APPEARANCE);
     try {
       const win = await operatorPage(app);
       await win.setViewportSize({ width: 1024, height: 645 });
       await win.emulateMedia({ reducedMotion: 'reduce' });
       await operatorReady(win);
-      await chooseMenuItem(app, `appearance-${source ? 'follow' : a.id}`);
-      if (source)
-        await app.evaluate(({ nativeTheme }, value) => {
-          nativeTheme.themeSource = value;
-        }, source);
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-      await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-      await depthPalette(win, a);
-      // Three genuine library results: a title, slide text and a kirtan detail, plus an unrelated selection.
+      // Three genuine library results: a title, slide text and a kirtan detail, plus an unrelated selection (once a
+      // launch, for every set in it).
       await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;
         for (const [title, words] of [
@@ -418,34 +539,64 @@ for (const { a, source } of CONTRAST_LOOKS) {
           }
         }
       });
-      await openLibrary(win);
-      await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder neutral selection' }).click();
-      await win.getByTestId('library-search').fill('contrastprobe');
-      const hits = win.getByTestId('search-hit');
-      await expect(hits).toHaveCount(3);
-      await expect(hits.getByTestId('search-line')).toHaveCount(1);
-      await expect(hits.getByTestId('search-detail')).toHaveCount(1);
-      for (const title of ['Contrastprobe title', 'Placeholder text result', 'Placeholder detail result']) {
-        const hit = hits.filter({ hasText: title });
-        await expect(hit).not.toHaveAttribute('aria-current', 'true');
-        await win.mouse.move(0, 0);
-        await expect.poll(() => hit.evaluate((el) => el.matches(':hover'))).toBe(false);
-        await markedWords(win, hit, `${name}, ${title}, idle`);
-        await hit.hover();
-        await expect.poll(() => hit.evaluate((el) => el.matches(':hover'))).toBe(true);
-        await markedWords(win, hit, `${name}, ${title}, hover`);
-        await hit.click();
-        await expect(hit).toHaveAttribute('aria-current', 'true');
-        await win.mouse.move(0, 0);
-        await markedWords(win, hit, `${name}, ${title}, selected`);
+      for (const { a, source } of looks) {
+        const name = source ? `Follow ${source}` : a.name;
+        await test.step(name, async () => {
+          // Back to Pro Mode from the last set's Simple Mode: only Pro Mode chooses an appearance (main/index.ts).
+          if (await win.getByTestId('simple-mode').isVisible()) {
+            expect(
+              await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro')),
+            ).toMatchObject({ ok: true });
+            await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+            await expect(win.getByTestId('arrangement-grid')).toBeVisible();
+          }
+          await chooseMenuItem(app, `appearance-${source ? 'follow' : a.id}`);
+          if (source)
+            await app.evaluate(({ nativeTheme }, value) => {
+              nativeTheme.themeSource = value;
+            }, source);
+          await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
+          await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+          await depthPalette(win, a);
+          await openLibrary(win);
+          // As at a start: no search yet (the last set's is cleared), the unrelated presentation selected.
+          await win.getByTestId('library-search').fill('');
+          await win
+            .getByTestId('presentation-row')
+            .filter({ hasText: 'Placeholder neutral selection' })
+            .click();
+          await win.getByTestId('library-search').fill('contrastprobe');
+          const hits = win.getByTestId('search-hit');
+          await expect(hits).toHaveCount(3);
+          await expect(hits.getByTestId('search-line')).toHaveCount(1);
+          await expect(hits.getByTestId('search-detail')).toHaveCount(1);
+          for (const title of [
+            'Contrastprobe title',
+            'Placeholder text result',
+            'Placeholder detail result',
+          ]) {
+            const hit = hits.filter({ hasText: title });
+            await expect(hit).not.toHaveAttribute('aria-current', 'true');
+            await win.mouse.move(0, 0);
+            await expect.poll(() => hit.evaluate((el) => el.matches(':hover'))).toBe(false);
+            await markedWords(win, hit, `${name}, ${title}, idle`);
+            await hit.hover();
+            await expect.poll(() => hit.evaluate((el) => el.matches(':hover'))).toBe(true);
+            await markedWords(win, hit, `${name}, ${title}, hover`);
+            await hit.click();
+            await expect(hit).toHaveAttribute('aria-current', 'true');
+            await win.mouse.move(0, 0);
+            await markedWords(win, hit, `${name}, ${title}, selected`);
+          }
+          await closeLibrary(win);
+          await litCovers(win, proCovers(a), `${name}, Pro Mode`);
+          expect(
+            await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple')),
+          ).toMatchObject({ ok: true });
+          await expect(win.getByTestId('simple-buttons')).toBeVisible();
+          await litCovers(win, simpleCovers(a), `${name}, Simple Mode`);
+        });
       }
-      await closeLibrary(win);
-      await litCovers(win, false, a.colours.live, `${name}, Pro Mode`);
-      expect(
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple')),
-      ).toMatchObject({ ok: true });
-      await expect(win.getByTestId('simple-buttons')).toBeVisible();
-      await litCovers(win, true, a.colours.live, `${name}, Simple Mode`);
     } finally {
       await app.close();
     }

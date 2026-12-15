@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../../../shared/chat';
+import { cutText } from '../../../shared/text';
 
 export const CHAT_POP_MS = 10_000;
 /** Its fade uses the operator transient exit token, read by ChatPop.tsx and its CSS. */
@@ -50,17 +51,15 @@ export function popAfter(
   };
 }
 
-/** Bound the words without cutting a grapheme; CSS also clamps wrapped text to two lines. */
+/**
+ * Bound the words without cutting a letter (cutText: a conjunct whole on an older browser's engine too, and whole
+ * letters where there is no Intl.Segmenter); CSS also clamps wrapped text to two lines.
+ */
 export function popText(text: string): string {
   const lines = text.split('\n');
   const two = lines.slice(0, 2).join('\n');
   if (two.length < CHAT_POP_CHARS && lines.length <= 2) return two;
-  let kept = '';
-  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(two)) {
-    if (kept.length + segment.length > CHAT_POP_CHARS - 1) break;
-    kept += segment;
-  }
-  return `${kept.trimEnd()}…`;
+  return `${cutText(two, CHAT_POP_CHARS - 1).trimEnd()}…`;
 }
 
 export function popWords(pop: ChatPop): { from: string; text: string; more: string | null } {

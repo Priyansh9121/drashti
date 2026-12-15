@@ -10,7 +10,9 @@ import { contrastRatio } from '../shared/contrast';
  * A slide's group chip in the middle under every alpha.29 colour set (the a11y run's shard 3: 4.23:1 in Black's, three
  * axe failures). Its ground stays a resting row's --d-rest (middle-look.test.ts; styles/layouts.css): a set draws with
  * the original row formulas (appearance-service.ts supplies the legacy Depth vars for a curated set), so in the middle
- * zone that is the middle's surface with the window's words mixed in. Its words are the middle's own text there
+ * zone that is the middle's surface with the zone's words mixed in: the window's when this was written, the middle's
+ * own since the lead's batch 2 gave the middle its own words (styles/app.css), so the ground is measured as it is drawn
+ * now (the lead's batch 3). Its words are the middle's own text there
  * (playlists/layout-middle.css), the art director's remedy where the secondary words fall short (layout-contrast.test.ts):
  * at 4.5:1 on that ground in each of the twenty catalogues' sets, a dark base's and a light one's.
  */
@@ -77,7 +79,7 @@ const catalogues = () => {
 };
 
 describe('a slide’s group chip under every alpha.29 colour set', () => {
-  it('takes the middle’s own text in the middle zone, on the ground it always had', () => {
+  it('takes the middle’s own text in the middle zone, on a resting row’s ground', () => {
     const middle = flat(css('playlists/layout-middle.css'));
     expect(middle).toContain(
       "[data-zone='middle'] [data-testid='slide-group'] { color: var(--zone-middle-text, var(--color-muted)); }",
@@ -91,9 +93,14 @@ describe('a slide’s group chip under every alpha.29 colour set', () => {
     expect(flat(css('styles/look-depth.css'))).toContain(
       '--state-row: var(--depth-current-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));',
     );
+    // The words mixed into that ground in the middle: its own (batch 2).
+    expect(flat(css('styles/app.css'))).toContain('--color-fg: var(--middle-words);');
+    expect(flat(css('styles/app.css'))).toContain(
+      '--middle-words: var(--zone-middle-text, var(--color-fg));',
+    );
   });
 
-  it('its words at 4.5:1 on a resting row’s --d-rest in the middle, every set of all twenty catalogues', () => {
+  it('its words at 4.5:1 on a resting row’s --d-rest in the middle as drawn now, every set of all twenty catalogues', () => {
     const all = catalogues();
     expect(all.map((c) => c.arrangement).sort()).toEqual([...DRAFT_ARRANGEMENTS].sort());
     const low: string[] = [];
@@ -103,12 +110,13 @@ describe('a slide’s group chip under every alpha.29 colour set', () => {
         const a = combinationAppearance(entry);
         // In [data-zone='middle']: its panel the middle's (app.css), the window's words (--color-fg) as they are.
         const panel = a.zones.middle.panel;
-        const rest = a.base === 'dark' ? srgb(a.colours.fg, 0.03, panel) : oklab(panel, 0.94, a.colours.fg);
         const words = entry.tokens['--zone-middle-text'];
         if (words === undefined) {
           low.push(`${catalogue.arrangement}/${entry.id}: no --zone-middle-text`);
           continue;
         }
+        // The middle's --color-fg is its own words (styles/app.css: --middle-words), so --d-rest mixes those.
+        const rest = a.base === 'dark' ? srgb(words, 0.03, panel) : oklab(panel, 0.94, words);
         const r = contrastRatio(words, rest);
         measured += 1;
         if (r < 4.5)

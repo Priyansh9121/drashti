@@ -2,6 +2,7 @@ import type { Appearance } from './appearances';
 import { BAND_MAX, COLOUR_TOKENS, DECORATION_TOKENS } from './appearances';
 import { brandGold } from './brand';
 import { nextFlame } from './flame';
+import { setWordVars } from './set-words';
 import { wordmarkColours } from './wordmark';
 import { ZONE_TOKENS, ZONES } from './zones';
 
@@ -57,6 +58,9 @@ export function appearanceVars(a: Appearance): Record<string, string> {
   vars['--band-height'] = band.length > 0 ? BAND_HEIGHT : '0px';
   for (const zone of ZONES)
     for (const name of ZONE_TOKENS) vars[`--zone-${zone}-${name}`] = a.zones[zone][name];
+  // alpha.29: a colour set's danger words for each zone, readable on the zone's own grounds (set-words.ts); 'initial'
+  // in any other appearance, so the window's own are drawn.
+  Object.assign(vars, setWordVars(a.combination, a.base));
   vars['--header-image'] = headerImage(a);
   vars['--strip-image'] = stripImage(a);
   const wordmark = wordmarkColours(a);

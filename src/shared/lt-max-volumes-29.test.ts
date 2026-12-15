@@ -17,7 +17,7 @@ import { LT_MOTION_PHASES_29, ltSample29, type LtBox29, type LtMotion29 } from '
 import { sampleLtBox29, sampleLtContext29 } from './lt-motion-29/conformance';
 import { GOLD_SPARKS_PARTS_29 } from './lt-motion-29/gold-sparks';
 import { PARTICLES_GL_PARTS_29 } from './lt-motion-29/particles-gl';
-import { ltGpuChannel29 } from './lt-motion-29/gpu';
+import { LT_GPU_SECTION_MIN_29, ltGpuChannel29 } from './lt-motion-29/gpu';
 import { ORNAMENT_VOLUME_PROFILES } from './max-ornament';
 import { maxVolumeFrame29, maxVolumeSpec29 } from './max-template-volume-29';
 
@@ -89,70 +89,84 @@ describe('the Max items’ volumes on a measured band (maxk’s convention)', ()
     }
   });
 
-  it('maxa: the 1280 x 216 reference band stretches to the band per axis, gold-sparks’ sweep from path[0]', () => {
-    // maxa writes its units to 3 places (0.1 authored px): read to that.
+  // D5-A→B update: gold-sparks and particles-gl build their volumes per band (gpuFor, sc-maxg3), drawn as built, as maxc's
+  // are; the 1280 x 216 reference band is gone. Each underline still runs across its part, gold-sparks' drawn on by its
+  // sweep from path[0] (its left end), particles-gl's centred and never swept (opacity only).
+  it('maxa: built on the band itself (D5-B), gold-sparks’ underline swept from its left end, particles-gl’s centred', () => {
+    // Units to 3 places (0.1 authored px), as before.
     const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 3);
     for (const box of BANDS) {
       const [W, H] = [box.width / box.px, box.height / box.px];
-      const sparks = ltBandVolumes29(motionOf('gold-sparks'), box)?.volumes[0];
-      const p2 = GOLD_SPARKS_PARTS_29.p2;
-      if (!sparks) throw new Error('gold-sparks');
-      // The anchor is the underline's start (its left end), the path runs from it across the part.
-      near(sparks.position[0], ((p2.x - 0.5) * W) / 100);
-      near(sparks.position[1], ((0.5 - (p2.y + p2.height / 2)) * H) / 100);
-      expect(sparks.path[0]).toEqual([0, 0, 0]);
-      near(sparks.path[1]?.[0] ?? 0, (p2.width * W) / 100);
-      near(sparks.depth, (p2.height * H) / 100);
-      const axis = ltBandVolumes29(motionOf('particles-gl'), box)?.volumes[0];
-      const q2 = PARTICLES_GL_PARTS_29.p2;
-      if (!axis) throw new Error('particles-gl');
-      // The axis keeps its centre anchor (opacity only: no sweep).
-      near(axis.position[0], ((q2.x + q2.width / 2 - 0.5) * W) / 100);
-      near(axis.path[0]?.[0] ?? 0, (-q2.width / 2) * (W / 100));
+      for (const [id, part] of [
+        ['gold-sparks', GOLD_SPARKS_PARTS_29.p2],
+        ['particles-gl', PARTICLES_GL_PARTS_29.p2],
+      ] as const) {
+        const volumes = ltBandVolumes29(motionOf(id), box)?.volumes ?? [];
+        expect(volumes).toEqual(motionOf(id).gpuFor?.(box));
+        for (const volume of volumes)
+          expect(ORNAMENT_VOLUME_PROFILES as readonly string[]).toContain(volume.profile);
+        const rail = volumes.find((v) => v.sourceNode === 'p2');
+        if (!rail) throw new Error(`${id}: p2`);
+        // Its ends are the part's, its anchor the part's centre (y up), its depth the part's height.
+        near(rail.position[0] + (rail.path[0]?.[0] ?? NaN), ((part.x - 0.5) * W) / 100);
+        near(
+          rail.position[0] + (rail.path[rail.path.length - 1]?.[0] ?? NaN),
+          ((part.x + part.width - 0.5) * W) / 100,
+        );
+        near(rail.position[1], ((0.5 - (part.y + part.height / 2)) * H) / 100);
+        near(rail.depth, Math.max(LT_GPU_SECTION_MIN_29, (part.height * H) / 100));
+      }
     }
-    // A sweep from path[0]: the kernel's scale about the anchor grows it from its left end.
+    // A sweep from path[0]: the kernel draws the rail from its start, undrawn as it starts to come in, whole once in,
+    // never scaled across. particles-gl's axis has no sweep in any phase.
     const { band, spec } = specOf('gold-sparks', sampleLtBox29());
     if (!spec) throw new Error('spec');
-    const node = spec.nodes[0];
-    if (node?.kind !== 'volume') throw new Error('volume');
-    for (const v of node.path[0] ?? []) near(v, 0);
-    expect(maxVolumeFrame29(spec, band.volumes, { phase: 'in', p: 0 }).nodes[0]?.sx).toBe(0);
+    const at = band.volumes.findIndex((v) => v.sourceNode === 'p2');
+    for (const [p, sweep] of [
+      [0, 0],
+      [1, 1],
+    ] as const) {
+      const node = maxVolumeFrame29(spec, band.volumes, { phase: 'in', p }).nodes[at];
+      expect(node?.sweep).toBe(sweep);
+      expect(node?.sx).toBe(1);
+    }
+    const axis = ltBandVolumes29(motionOf('particles-gl'), sampleLtBox29())?.volumes.find(
+      (v) => v.sourceNode === 'p2',
+    );
+    if (!axis) throw new Error('particles-gl');
+    for (const keys of [axis.assembly, axis.exit, axis.takeover.keyframes, axis.liveLoop.keyframes]) {
+      expect(keys.length).toBeGreaterThan(0);
+      for (const key of keys) expect(key.sweep).toBeUndefined();
+    }
   });
 
-  it('maxb: MAXB_GPU_SPACE_29 (band widths, band heights, px/1080) in 100 px units', () => {
-    const box = sampleLtBox29();
-    const source = motionOf('ribbon-gl').gpu ?? [];
-    const placed = ltBandVolumes29(motionOf('ribbon-gl'), box)?.volumes ?? [];
-    for (const [i, volume] of placed.entries()) {
-      const own = source[i];
-      if (!own) throw new Error('volume');
-      close(volume.position[0], (own.position[0] * box.width) / 100);
-      close(volume.position[1], (own.position[1] * box.height) / 100);
-      close(volume.position[2], (own.position[2] * 1080) / 100);
-      close(volume.depth, (own.depth * 1080) / 100);
-      own.path.forEach(([x, y, z], k) => {
-        close(volume.path[k]?.[0] ?? NaN, (x * box.width) / 100);
-        close(volume.path[k]?.[1] ?? NaN, (y * box.height) / 100);
-        close(volume.path[k]?.[2] ?? NaN, (z * 1080) / 100);
-      });
-    }
-    // The depth shadow sits 12 authored px behind, 2 px thick: -0.12 and 0.02 units, in its keys too (to 4 places:
-    // maxb stores -12/1080 rounded to 6, -0.011111).
-    const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 4);
+  // D5-A→B update (sc-maxg2): maxb's two items now build their own FULL design per band (gpuFor), in the one unit
+  // space with every channel at its own keys; they are drawn as they are, not placed here.
+  it('maxb: ribbon-gl and ribbon-wave build their own volumes per band (gpuFor), handed on as they are', () => {
+    for (const id of ['ribbon-gl', 'ribbon-wave'] as const)
+      for (const box of BANDS) {
+        const motion = motionOf(id);
+        const band = ltBandVolumes29(motion, box);
+        expect(band?.reference).toEqual({ width: box.width / box.px, height: box.height / box.px });
+        // Exactly the item's own build for this band: no rescale, no re-keying (every channel at its own keys).
+        expect(band?.volumes).toEqual(motion.gpuFor?.(box));
+        expect(band?.volumes).toHaveLength(id === 'ribbon-gl' ? 3 : 2);
+      }
+    // The depth shadow sits 12 authored px behind, 2 px thick: -0.12 and 0.02 units, its anchor's resting depth (no
+    // key moves it: z is at rest in every key).
+    const placed = ltBandVolumes29(motionOf('ribbon-gl'), sampleLtBox29())?.volumes ?? [];
     const shadow = placed.find((v) => v.id === 'ribbon-gl-p2');
-    near(shadow?.position[2] ?? NaN, -0.12);
-    near(shadow?.depth ?? NaN, 0.02);
-    for (const key of shadow?.assembly ?? []) near(key.z ?? 0, -0.12);
-    // Their keys were keyed in full: read per channel, each list keeps its values.
-    for (const [i, volume] of placed.entries()) {
-      const own = source[i];
-      expect(volume.assembly.map((k) => ({ ...k, z: 0 }))).toEqual(
-        own?.assembly.map((k) => ({ ...k, z: 0 })),
-      );
-      volume.assembly.forEach((k, j) => {
-        expect((k.z ?? 0) / 10.8).toBeCloseTo(own?.assembly[j]?.z ?? NaN, 9);
-      });
-    }
+    expect(shadow?.position[2]).toBe(-0.12);
+    expect(shadow?.thickness).toBe(0.02);
+    for (const key of [...(shadow?.assembly ?? []), ...(shadow?.exit ?? [])]) expect(key.z).toBeUndefined();
+    // The full design's live channels reach the kernel: the strip's sweep, twist and light, the sheet's fold.
+    const strip = placed.find((v) => v.id === 'ribbon-gl-p0');
+    expect(strip?.assembly.some((k) => k.sweep !== undefined && k.twist !== undefined)).toBe(true);
+    expect(strip?.liveLoop.keyframes.some((k) => k.lightOpacity !== undefined)).toBe(true);
+    const sheet = ltBandVolumes29(motionOf('ribbon-wave'), sampleLtBox29())?.volumes.find(
+      (v) => v.id === 'ribbon-wave-p0',
+    );
+    expect(sheet?.assembly.some((k) => k.fold !== undefined && k.foldFlatten !== undefined)).toBe(true);
   });
 
   // D5-A→B update: maxc's two items now build their own volumes per band (gpuFor, sc-maxg1), already in the kernel's
@@ -232,19 +246,26 @@ describe('the Max items’ volumes on a measured band (maxk’s convention)', ()
   });
 
   it('fits a path past the kernel’s 64 points by dropping only the points on a straight run (the same shape)', () => {
-    // Every Max item's paths fit on every band; ribbon-wave's sheet outline (a point per panel, 74) is fitted.
+    // Every Max item's paths fit on every band. D5-A→B update (sc-maxg2): ribbon-wave's sheet is its own 37-point
+    // path (the kernel folds it: fold panels), handed on unfitted.
     for (const id of MAX_IDS)
       for (const box of BANDS)
         for (const volume of ltBandVolumes29(motionOf(id), box)?.volumes ?? [])
           expect(volume.path.length, `${id} ${volume.id}`).toBeLessThanOrEqual(LT_KERNEL_PATH_MAX_29);
-    const sheet = motionOf('ribbon-wave').gpu?.find((v) => v.id === 'ribbon-wave-p0');
-    const fitted = ltBandVolumes29(motionOf('ribbon-wave'), sampleLtBox29())?.volumes.find(
+    const sheet = ltBandVolumes29(motionOf('ribbon-wave'), sampleLtBox29())?.volumes.find(
       (v) => v.id === 'ribbon-wave-p0',
     );
-    expect(sheet?.path.length).toBe(74);
-    expect(fitted?.path.length).toBe(38);
+    expect(sheet?.path).toEqual(motionOf('ribbon-wave').gpuFor?.(sampleLtBox29())[0]?.path);
+    expect(sheet?.path.length).toBe(37);
+    // A corrugated outline with a point per panel (D5-A's sheet: each fold's corner and the midpoint of its straight
+    // run), 75 points, is fitted to its 38 corners.
+    const outline = Array.from({ length: 75 }, (_, i): readonly [number, number, number] =>
+      i % 2 === 0 ? [i / 2, 0, ((i / 2) % 2) * 0.18] : [i / 2, 0, 0.09],
+    );
+    const fitted = ltKernelPath29(outline);
+    expect(fitted).toHaveLength(38);
     // A dropped point lies on the kept outline: each fold's corner stays, each midpoint goes.
-    const kept = fitted?.path ?? [];
+    const kept = fitted;
     const onKept = ([x, y, z]: readonly [number, number, number]) =>
       kept.some((a, i) => {
         const b = kept[i + 1];
@@ -258,11 +279,8 @@ describe('the Max items’ volumes on a measured band (maxk’s convention)', ()
           Math.abs(z - (a[2] + t * (b[2] - a[2]))) < 1e-4
         );
       });
-    const scaled = (sheet?.path ?? []).map(
-      ([x, y, z]) =>
-        [(x * sampleLtBox29().width) / 100, (y * sampleLtBox29().height) / 100, (z * 1080) / 100] as const,
-    );
-    expect(scaled.every(onKept)).toBe(true);
+    expect(outline.every(onKept)).toBe(true);
+    expect(fitted.filter((_, i) => i > 0 && i < 37).every(([x]) => Number.isInteger(x))).toBe(true);
     // A path that fits, and one with no straight run, are left as they are.
     const short = [
       [0, 0, 0],
@@ -295,14 +313,20 @@ describe('which flat-twin nodes a volume stands in for while the GPU draws', () 
   };
 
   // D5-A→B update: beam-gl's and gold-thread's own volumes draw every part, p0's light in its light block too (whose
-  // flat light would otherwise draw twice); a dot is a volume's only where it is a point field.
+  // flat light would otherwise draw twice); a dot is a volume's only where it is a point field: gold-sparks' emitter
+  // and trail and particles-gl's two layers (D5-B, sc-maxg3), each part drawn on the GPU.
   it('each item: its volumes’ own parts, never a dot nor a light', () => {
     const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${String(i)}`);
-    expect(replaced('gold-sparks').ids).toEqual(['p2']);
-    expect(replaced('particles-gl').ids).toEqual(['p2']);
+    expect(replaced('gold-sparks').ids).toEqual(['p2', ...range('p1-', 6), 'p0']);
+    expect(replaced('particles-gl').ids).toEqual([...range('p1-', 32), 'p2', ...range('p0-', 24)]);
     expect(replaced('beam-gl').ids).toEqual(['p0-top', 'p0-front', 'p0-light', 'p1', 'p2']);
     expect(replaced('gold-thread').ids).toEqual(['p2', 'p0-depth', 'p0-front', 'p0-light', 'p1']);
-    expect(replaced('ribbon-gl').ids).toEqual(['p2', ...range('p0-', 24), 'p1']);
+    // D5-A→B update (sc-maxg2): ribbon-gl's strip has a light block, so it draws p0's lit faces too.
+    expect(replaced('ribbon-gl').ids).toEqual([
+      'p2',
+      ...range('p0-', 24).flatMap((face, i) => [face, `p0-light-${String(i)}`]),
+      'p1',
+    ]);
     expect(replaced('ribbon-wave').ids).toEqual([...range('p0-', 36), 'p1']);
   });
 

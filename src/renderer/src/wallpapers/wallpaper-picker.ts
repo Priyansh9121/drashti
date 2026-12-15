@@ -45,6 +45,26 @@ export function wallpaperGridIndex(current: number, key: string, count: number, 
   if (key === 'ArrowUp' && current - columns >= 0) return current - columns;
   return current;
 }
+/**
+ * Whether a press outside the picker's own box leaves it open: on its ▾ (which toggles it itself), in a menu or dialog
+ * of its own (a wallpaper's menu, its editor, Delete's question: portals over it), or in the open card of its own ?
+ * (Help's card is a portal too: alpha.28's panel stayed in sight as Got it closed its card, so the picker does).
+ */
+export function pickerKeeps(
+  target: Element,
+  picker: Pick<Element, 'contains' | 'querySelector'> | null,
+  opener: Pick<Element, 'contains'> | null,
+): boolean {
+  if (picker?.contains(target) || opener?.contains(target)) return true;
+  if (target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return true;
+  const card = target.closest('[data-testid="what-is-this"]');
+  return (
+    card !== null &&
+    card.id !== '' &&
+    picker?.querySelector(`[aria-controls="${CSS.escape(card.id)}"]`) != null
+  );
+}
+
 /** Closing remains an immediate native command, independent of optional operator paint. */
 export function dismissWallpaperPicker(node: HTMLElement | null, onClose: () => void): void {
   try {

@@ -44,15 +44,55 @@ export const SIMPLE_ONLY_LIVE_TOOLS = [
 export type ExpectedLiveTool =
   (typeof EXPECTED_LIVE_TOOLS)[number]['id'] | (typeof SIMPLE_ONLY_LIVE_TOOLS)[number]['id'];
 
+/** Where each Pro arrangement puts its one Tools toolbar (ArrangementLiveTools.tsx: the Header's, LIVE's, the rail's). */
+const TOOLBAR_SLOT = { topbar: 'top', rail: 'rail', grid: 'live' } as const;
+/** The tools the top bar folds into More where it is narrow (tool-rail-layout.ts FOLDED). */
+const FOLDED_INTO_MORE = ['qr-code', 'midi', 'osc'] as const;
+
+/**
+ * Pro Mode's ten tools in one toolbar "Tools", in EXPECTED_LIVE_TOOLS order, one Tab stop in it (roving).
+ *
+ * alpha.29: Pro is arranged (Console by default, 68105b6ba), and the arrangement places the toolbar (the grid's
+ * data-tool-placement, arrangement-grid.ts `tools`; ToolRail.tsx PlacedToolRail; 2d2aa5976, eb8aa9072, 4dd45994e):
+ * 'topbar' as chips in the top bar's slot (Console's), 'rail' in the rail's slot, 'grid' at LIVE's top (CHANGES-29.md
+ * Layout §4: "Top bar: A, D, E, G, H. Right rail: B, F. Grid above LIVE: C."; BUILD-SPEC.md §2's table); vertical on
+ * a rail only, horizontal along a bar (ToolRail.tsx). The top bar folds QR code, MIDI and OSC into More (`tool-more`,
+ * its menu `tool-more-menu`, each a menuitem with the same `tool-rail-<id>`) below 1280 px, by design
+ * (ArrangementLiveTools.tsx useCompactTools, 0f80bde1a "Keep QR code, MIDI and OSC in the top bar at 1280 px";
+ * tool-rail-layout.ts toolRailPartition folds in the top bar only; BUILD-SPEC.md §2: "At 1024 px, QR, MIDI and OSC
+ * fold into More"): the ten are the toolbar's and then More's items, in order.
+ */
 export async function expectProToolInventory(page: Page): Promise<void> {
+  const grid = page.getByTestId('arrangement-grid');
+  await expect(grid).toBeVisible();
+  const placement = await grid.getAttribute('data-tool-placement');
+  if (placement !== 'topbar' && placement !== 'rail' && placement !== 'grid')
+    throw new Error(`Pro Mode's tools have no known place: data-tool-placement=${String(placement)}`);
   const rail = page.getByRole('toolbar', { name: 'Tools', exact: true });
   await expect(rail).toBeVisible();
-  await expect(rail).toHaveAttribute('aria-orientation', 'vertical');
+  await expect(rail.locator('..')).toHaveAttribute('data-tool-placement', placement);
+  await expect(rail).toHaveAttribute('aria-orientation', placement === 'rail' ? 'vertical' : 'horizontal');
   expect(
-    await rail
+    await rail.evaluate(
+      (el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
+    ),
+    `the tools where the arrangement places them (${placement})`,
+  ).toBe(TOOLBAR_SLOT[placement]);
+  const ids = (scope: Locator) =>
+    scope
       .locator('[data-testid^="tool-rail-"]')
-      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid'))),
-  ).toEqual(EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`));
+      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
+  const folds = placement === 'topbar' && (await page.evaluate(() => innerWidth)) < 1280;
+  await expect
+    .poll(async () => {
+      const inMore = await ids(page.getByTestId('tool-more-menu'));
+      return { tools: [...(await ids(rail)), ...inMore], inMore };
+    })
+    .toEqual({
+      tools: EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`),
+      inMore: folds ? FOLDED_INTO_MORE.map((id) => `tool-rail-${id}`) : [],
+    });
+  await expect(page.getByTestId('tool-more')).toHaveCount(folds ? 1 : 0);
   await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 }
 

@@ -209,6 +209,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const fromXs = boundariesOf(fromCells);
   const fromY = ctx.from ? pathY(ctx.from) : y;
   const m = v('shared.relay', 'boundaryMapMorph', t);
+  const fromShare = rw2bNum(Math.min(1, Math.max(0, 1 - m)));
   const bridge =
     fromXs.length >= 2 && xs.length >= 2 ? boundaryMapMorph29(pathPts(fromXs, fromY), pathPts(xs, y), m) : '';
   const n = Math.max(fromXs.length, xs.length);
@@ -220,8 +221,16 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     fromWords: rw2bNum(v('from.words', 'opacity', t)),
     nodes: [
       ...cellNodes(cells, (c) => ({ ...cellRect(c), clipPath: depositClip29(deposit), opacity: 1 })),
-      relayDot(box, morphed, 1, relayOp),
-      { id: 'p2', d: bridge, dashArray: '1 1', dashOffset: 0, opacity: rw2bNum(rw2bOrnament(1, ctx)) },
+      // The relay starts on the outgoing word boundaries: its colour goes from the outgoing look's accent with it.
+      { ...relayDot(box, morphed, 1, relayOp), fromInk: fromShare },
+      {
+        id: 'p2',
+        d: bridge,
+        dashArray: '1 1',
+        dashOffset: 0,
+        opacity: rw2bNum(rw2bOrnament(1, ctx)),
+        fromInk: fromShare,
+      },
     ],
   };
 }

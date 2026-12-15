@@ -52,13 +52,13 @@ export function performanceModeFrom(argv: readonly string[]): PerformanceMode | 
 
 /**
  * Which way Main tells its pages to draw. A packaged Drashti reads its computer. A self-test draws as it always has
- * (the Performance check measures what it always has), unless the check asks for a profile (DRASHTI_PERF_PROFILE);
+ * (the Performance check measures what it always has), unless the check asks for a profile (DRASHTI_PERF_MODE);
  * development and the end-to-end tests likewise, unless a test asks (DRASHTI_TEST_PERFORMANCE).
  */
 export function performanceModeFor(run: {
   packaged: boolean;
   selfTest: boolean;
-  /** DRASHTI_PERF_PROFILE, as the switches give it (a packaged Drashti only under the performance check). */
+  /** DRASHTI_PERF_MODE, as the switches give it (a packaged Drashti only under the performance check). */
   perfAsk: string | undefined;
   /** DRASHTI_TEST_PERFORMANCE, as the switches give it (never a packaged Drashti). */
   testAsk: string | undefined;

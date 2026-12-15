@@ -102,6 +102,9 @@ interface State {
   stemOp: number;
   joinScaleX: number;
   point: { cx: number; cy: number; op: number };
+  /** Takeover only: the outgoing look's share of the stem's and the cap's colour (they morph from the outgoing). */
+  stemFromInk?: number;
+  capFromInk?: number;
 }
 
 /**
@@ -173,12 +176,14 @@ function nodes(ctx: LtMotionContext29, s: State): LtNodeFrame29[] {
       opacity: ornamentOp(ctx, s.stemOp),
       transform: `scale(1, ${String(s.stemScaleY)})`,
       origin: SIDEBAR_GLINT_STEM_ORIGIN,
+      ...(s.stemFromInk !== undefined && { fromInk: s.stemFromInk }),
     },
     {
       id: 'p1',
       ...r(s.cap),
       opacity: ornamentOp(ctx, s.capOp),
       transform: `translate(0px, ${String(s.capDy)}px)`,
+      ...(s.capFromInk !== undefined && { fromInk: s.capFromInk }),
     },
     {
       id: 'p2',
@@ -215,11 +220,15 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     if (ctx.reduced) return { native: words(1, 1), nodes: nodes(ctx, s), fromWords: 0 };
     const t = phaseMs(ctx, ms, SIDEBAR_GLINT_TAKEOVER_MS, LT_CALM_TAKEOVER_MS_29);
     const K = SIDEBAR_GLINT_KEYS.takeover;
+    const capMorph = ltSample29(K.capBoundsMorph, t);
+    const m = ltSample29(K.toP0HeightMorph, t);
+    // The cap and the stem start as the outgoing ones: their colour goes from the outgoing look's with them.
+    s.capFromInk = Math.min(1, Math.max(0, 1 - capMorph));
+    s.stemFromInk = Math.min(1, Math.max(0, 1 - m));
     if (ctx.from) {
       const from = ctx.from;
-      s.cap = lerpRect(partRect(SIDEBAR_GLINT_PARTS.p1, from), s.cap, ltSample29(K.capBoundsMorph, t));
+      s.cap = lerpRect(partRect(SIDEBAR_GLINT_PARTS.p1, from), s.cap, capMorph);
       const fromStem = partRect(SIDEBAR_GLINT_PARTS.p0, from);
-      const m = ltSample29(K.toP0HeightMorph, t);
       s.stem = {
         ...s.stem,
         y: lerp(fromStem.y, s.stem.y, m),

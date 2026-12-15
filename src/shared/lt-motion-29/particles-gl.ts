@@ -3,8 +3,8 @@
  *
  * Two seeded point layers (p0 front, p1 back) gather onto a horizontal current whose axis is a line (p2). The
  * back layer draws behind the axis and the front layer in front of it, smaller/dimmer behind for parallax.
- * scene()/frame() are the automatic Pro flat twin: every point is a fixed-seed dot, the axis one line. `gpu`
- * carries the axis as a swept rail; the two point fields cannot be expressed as template volumes (see report).
+ * scene()/frame() are the automatic Pro flat twin: every point is a fixed-seed dot, the axis one line. Max draws the
+ * same design on the GPU: gpuFor(box) gives the axis as a swept rail and the two layers as point fields (see GPU).
  *
  * Mechanisms:
  * - gatherProgress: each point travels from its seeded scattered spot in its layer to its seeded place on the
@@ -16,11 +16,18 @@
  * - contourMapMorph: the same seeded points remap from their places on the outgoing band's current to this one's.
  */
 import type { ReviewedPoseFrame } from '../lower-third-29';
-import type { TemplateVolume29, VolumeKeyframe29 } from '../lower-third-template-types-29';
+import type {
+  TemplateVolume29,
+  VolumeKeyframe29,
+  VolumePoint29,
+  VolumePointState29,
+} from '../lower-third-template-types-29';
+import { sampleLtBox29 } from './conformance';
 import {
   ltLoopMs29,
   ltSample29,
   registerLtMotion29,
+  type LtBox29,
   type LtKey29,
   type LtMotion29,
   type LtMotionContext29,
@@ -29,6 +36,14 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import {
+  LT_GPU_PX_PER_UNIT_29,
+  LT_GPU_SECTION_MIN_29,
+  ltGpuFraction29,
+  ltGpuLength29,
+  ltGpuSpace29,
+} from './gpu';
+import { ltGpuFieldBox29, ltGpuKeys29, ltGpuRound29, ltGpuState29, ltGpuTrack29 } from './gpu-points';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 export const PARTICLES_GL_ID_29 = 'particles-gl';
@@ -113,8 +128,12 @@ export const PARTICLES_GL_BACK_DRAIN_RADIUS_29 = 0.4;
 export const PARTICLES_GL_PANEL_OPACITY_29 = 0.85;
 /** Fixed seed for both layers. */
 export const PARTICLES_GL_SEED_29 = 4829;
-/** GPU volumes are static data: authored on this reference band (scene px), origin at its centre, y up. */
-export const PARTICLES_GL_GPU_BAND_29 = { width: 1280, height: 216, unitPx: 100 } as const;
+/** GPU only: the layers' depth either side of the axis, authored px (back behind it, front before it). */
+export const PARTICLES_GL_LAYER_Z_PX_29 = 12;
+/** GPU only: how far depthDrain carries a point further in z, authored px (front nearer, back deeper). */
+export const PARTICLES_GL_DRAIN_Z_PX_29 = 48;
+/** GPU only: states per gather and current track (16 straight pieces of the twin's curve). */
+export const PARTICLES_GL_GPU_STATES_29 = 17;
 export const PARTICLES_GL_GPU_Z_29 = 0;
 export const PARTICLES_GL_GPU_MATERIAL_29 = {
   roughness: 0.42,
@@ -420,9 +439,14 @@ export function particlesGlFrame29(
       return { native: words(1, 1), nodes: paint(loopState(ms, box, T.loop.durationMs), box) };
     case 'takeover': {
       const incoming = ltSample29(T.takeover.toWords, ms);
+      // The seeded points start on the outgoing current: their colour goes from the outgoing look's with the
+      // remap. The axis (p2) is the incoming's own, faded in.
+      const fromInk = Math.min(1, Math.max(0, 1 - ltSample29(T.takeover.pointsContourMapMorph, ms)));
       return {
         native: native(incoming, incoming, PARTICLES_GL_PANEL_OPACITY_29),
-        nodes: paint(takeoverState(ms, box, ctx.from ?? box), box),
+        nodes: paint(takeoverState(ms, box, ctx.from ?? box), box).map((node) =>
+          node.id === 'p2' ? node : { ...node, fromInk },
+        ),
         fromWords: round(ltSample29(T.takeover.fromWords, ms)),
       };
     }
@@ -445,63 +469,138 @@ export function particlesGlScene29(ctx: LtMotionContext29): LtNode29[] {
   });
 }
 
-// ---- GPU: the 3D parts the template volume type can express ----
-const G = PARTICLES_GL_GPU_BAND_29;
-const unit = (scenePx: number) => round(scenePx / G.unitPx);
-/** Phase-fraction keyframes from a verbatim track (held before its first key, as the sampler holds). */
-function volumeKeys(track: readonly LtKey29[], durationMs: number): VolumeKeyframe29[] {
-  const first = track[0];
-  const out: VolumeKeyframe29[] = [];
-  if (first && first.atMs > 0) out.push({ p: 0, z: PARTICLES_GL_GPU_Z_29, opacity: first.value });
-  for (const k of track)
-    out.push({ p: round(k.atMs / durationMs), z: PARTICLES_GL_GPU_Z_29, opacity: k.value });
-  return out;
+// ---- GPU: the whole design as volumes, per measured band (gpu.ts's ONE unit space) ----
+/**
+ * The volumes for one measured band, in its ONE unit space (ltGpuSpace29(box)):
+ * - volume-p2, the current's axis: a swept rounded rail at the band's own place (morph 1 through the takeover);
+ * - volume-p1 and volume-p0, the back and front layers: point fields of the flat twin's own seeded points, behind
+ *   and in front of the axis (PARTICLES_GL_LAYER_Z_PX_29), each point on its twin dot's track.
+ * Each `points` channel is an authored track, verbatim: in gatherProgress, out depthDrain, loop currentPhase (with
+ * maxOpacity as the volume's opacity); the takeover keeps every point at rest and remaps by contourMapMorph (`morph`).
+ */
+export function particlesGlGpuFor29(box: LtBox29): readonly TemplateVolume29[] {
+  const space = ltGpuSpace29(box);
+  const W = space.width / LT_GPU_PX_PER_UNIT_29;
+  const H = space.height / LT_GPU_PX_PER_UNIT_29;
+  const Z = PARTICLES_GL_GPU_Z_29;
+  const geo = geoOf(box);
+  // A part that moves on air loops (activePartOnly); one with no loop track holds its first key.
+  const loop = (keyframes: readonly VolumeKeyframe29[], moves = false) => ({
+    periodMs: T.loop.durationMs,
+    activeFraction: 1,
+    activePartOnly: moves,
+    wordsAffected: false as const,
+    keyframes,
+  });
+  const takeover = (keyframes: readonly VolumeKeyframe29[]) => ({
+    kind: 'continuous-volume-anchor-remap' as const,
+    mechanism:
+      'contourMapMorph: the same seeded particles remap between the two accent contours without resetting the current',
+    from: 'previous-volume-anchors' as const,
+    keyframes,
+  });
+
+  const layerVolume = (layer: Layer): TemplateVolume29 => {
+    const L = LAYER[layer];
+    const g = geo[layer];
+    const front = layer === 'p0';
+    const z = (front ? 1 : -1) * ltGpuLength29(PARTICLES_GL_LAYER_Z_PX_29);
+    const drainZ = (front ? 1 : -1) * ltGpuLength29(PARTICLES_GL_DRAIN_Z_PX_29);
+    const centre = ltGpuFraction29(space, L.part.x + L.part.width / 2, L.part.y + L.part.height / 2);
+    // A twin place (band px, y down) relative to the layer's anchor, in units.
+    const at = (pt: Pt, dz: number, size: number, opacity: number): VolumePointState29 => {
+      const [x, y] = ltGpuFraction29(space, pt.x / box.width, pt.y / box.height);
+      return [x - centre[0], y - centre[1], dz, size, opacity];
+    };
+    const points = SEEDS[layer].map((s): VolumePoint29 => {
+      const landed = gathered(s, g);
+      return {
+        rest: ltGpuState29(at(landed, 0, 1, REST * L.opacity)),
+        assembly: ltGpuTrack29(PARTICLES_GL_GPU_STATES_29, (q) => {
+          const from = scattered(s, g);
+          const op = REST * q + PARTICLES_GL_GATHER_PEAK_OPACITY_29 * Math.sin(Math.PI * q);
+          return at({ x: lerp(from.x, landed.x, q), y: lerp(from.y, landed.y, q) }, 0, 1, op * L.opacity);
+        }),
+        exit: ltGpuTrack29(2, (d) =>
+          at(
+            { x: landed.x, y: lerp(landed.y, g.y0 + L.drainEdge * g.h, d) },
+            d * drainZ,
+            lerp(1, L.drainRadius, d),
+            REST * L.opacity * (1 - d),
+          ),
+        ),
+        // The loop's opacity is the volume's own (maxOpacity on its keys); a point keeps its layer's share.
+        liveLoop: ltGpuTrack29(PARTICLES_GL_GPU_STATES_29, (phase) =>
+          at(inCurrent(s, g, phase), 0, 1, L.opacity),
+        ),
+      };
+    });
+    const bead = ltGpuRound29(Math.max(LT_GPU_SECTION_MIN_29, 2 * ltGpuLength29(L.radiusPx)));
+    const gather = front ? T.in.p0GatherProgress : T.in.p1GatherProgress;
+    const drain = front ? T.out.p0DepthDrain : T.out.p1DepthDrain;
+    return {
+      id: `volume-${layer}`,
+      sourceNode: layer,
+      geometry: 'point-field',
+      profile: 'rounded-rail',
+      position: [ltGpuRound29(centre[0]), ltGpuRound29(centre[1]), ltGpuRound29(Z + z)],
+      path: ltGpuFieldBox29(points, undefined),
+      depth: bead,
+      segmentsMax: points.length,
+      material: PARTICLES_GL_GPU_MATERIAL_29,
+      points: { points, drawPoints: true },
+      assembly: ltGpuKeys29(T.in.durationMs, { z: Z, points: gather }),
+      exit: ltGpuKeys29(T.out.durationMs, { z: Z, points: drain }),
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.durationMs, { z: Z, morph: T.takeover.pointsContourMapMorph }),
+      ),
+      liveLoop: loop(
+        ltGpuKeys29(T.loop.durationMs, { z: Z, points: T.loop.currentPhase, opacity: T.loop.maxOpacity }),
+        true,
+      ),
+    };
+  };
+
+  const centre = ltGpuFraction29(space, P2.x + P2.width / 2, P2.y + P2.height / 2);
+  const half = ltGpuRound29((P2.width / 2) * W);
+  return [
+    {
+      id: 'volume-p2',
+      sourceNode: 'p2',
+      geometry: 'swept-profile',
+      profile: 'rounded-rail',
+      position: [ltGpuRound29(centre[0]), ltGpuRound29(centre[1]), Z],
+      path: [
+        [-half, 0, 0],
+        [half, 0, 0],
+      ],
+      depth: ltGpuRound29(Math.max(LT_GPU_SECTION_MIN_29, P2.height * H)),
+      segmentsMax: PARTICLES_GL_GPU_SEGMENTS_29,
+      material: PARTICLES_GL_GPU_MATERIAL_29,
+      assembly: ltGpuKeys29(T.in.durationMs, { z: Z, opacity: T.in.p2Opacity }),
+      exit: ltGpuKeys29(T.out.durationMs, { z: Z, opacity: T.out.p2Opacity }),
+      // The current holds: the axis is drawn at this band's place from the start (the flat twin's own).
+      takeover: takeover(
+        ltGpuKeys29(T.takeover.durationMs, { z: Z, opacity: T.takeover.toP2Opacity, morph: 1 }),
+      ),
+      // p2 has no loop track: the axis holds while the points drift in the current.
+      liveLoop: loop(
+        ltGpuKeys29(T.loop.durationMs, {
+          z: Z,
+          opacity: [
+            { atMs: 0, value: 1 },
+            { atMs: T.loop.durationMs, value: 1 },
+          ],
+        }),
+      ),
+    },
+    layerVolume('p1'),
+    layerVolume('p0'),
+  ];
 }
 
-/**
- * p2 (the current axis line) as a swept rounded rail. The two point fields (p0, p1) have no template volume
- * geometry (no point instances, no x/y track for gather/drain/drift) and stay with the flat twin.
- */
-export const PARTICLES_GL_GPU_29: readonly TemplateVolume29[] = [
-  {
-    id: 'volume-p2',
-    sourceNode: 'p2',
-    geometry: 'swept-profile',
-    profile: 'rounded-rail',
-    position: [
-      unit((P2.x + P2.width / 2 - 0.5) * G.width),
-      unit((0.5 - (P2.y + P2.height / 2)) * G.height),
-      PARTICLES_GL_GPU_Z_29,
-    ],
-    path: [
-      [unit((-P2.width / 2) * G.width), 0, 0],
-      [unit((P2.width / 2) * G.width), 0, 0],
-    ],
-    depth: unit(P2.height * G.height),
-    segmentsMax: PARTICLES_GL_GPU_SEGMENTS_29,
-    material: PARTICLES_GL_GPU_MATERIAL_29,
-    assembly: volumeKeys(T.in.p2Opacity, T.in.durationMs),
-    exit: volumeKeys(T.out.p2Opacity, T.out.durationMs),
-    takeover: {
-      kind: 'continuous-volume-anchor-remap',
-      mechanism:
-        'contourMapMorph: the same seeded particles remap between the two accent contours without resetting the current',
-      from: 'previous-volume-anchors',
-      keyframes: volumeKeys(T.takeover.toP2Opacity, T.takeover.durationMs),
-    },
-    liveLoop: {
-      periodMs: T.loop.durationMs,
-      activeFraction: 1,
-      activePartOnly: false,
-      wordsAffected: false,
-      // p2 has no loop track: the axis holds while the flat points drift in the current.
-      keyframes: [
-        { p: 0, z: PARTICLES_GL_GPU_Z_29, opacity: 1 },
-        { p: 1, z: PARTICLES_GL_GPU_Z_29, opacity: 1 },
-      ],
-    },
-  },
-];
+/** The sample band's volumes (a snapshot for tests and docs; a screen draws gpuFor(its own band)). */
+export const PARTICLES_GL_GPU_29: readonly TemplateVolume29[] = particlesGlGpuFor29(sampleLtBox29());
 
 export const PARTICLES_GL_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: PARTICLES_GL_ID_29,
@@ -513,6 +612,7 @@ export const PARTICLES_GL_MOTION_29: LtMotion29 = ltOutFromLoop29({
   takeoverMs: T.takeover.durationMs,
   loopMs: T.loop.durationMs,
   gpu: PARTICLES_GL_GPU_29,
+  gpuFor: particlesGlGpuFor29,
   scene: particlesGlScene29,
   frame: particlesGlFrame29,
 });
