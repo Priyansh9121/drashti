@@ -443,9 +443,15 @@ function paintBandParts(
     phase === 'in' || phase === 'out' ? lowerThirdLiveLength(animation, phase, units, options) : 0;
   const reviewedAt = owned && length > 0 && reviewedLength > 0 ? (into * reviewedLength) / length : into;
   const live = lowerThirdLiveFrame(animation, phase, reviewedAt, units, options);
+  // A takeover's incoming frame: the share's, computed once a moment for both pictures (sc-perf E086).
+  const shared =
+    owned?.phase === 'takeover' && replacement?.share29?.motion === own?.motion
+      ? replacement?.share29
+      : undefined;
   const ownFrame =
     own && owned
-      ? own.motion.frame(
+      ? (shared?.frame(owned.ms, now) ??
+        own.motion.frame(
           owned.phase,
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
@@ -454,7 +460,7 @@ function paintBandParts(
               ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
                 ltOutContext29(own.ctx, now - t - landedAt)
               : own.ctx,
-        )
+        ))
       : null;
   const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
   const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
@@ -514,8 +520,9 @@ function paintBandParts(
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
     const opacity = alpha === 1 ? '' : String(alpha);
     if (overlay.svg.style.opacity !== opacity) overlay.svg.style.opacity = opacity;
-    if (faces && offset) overlay.svg.style.transform = offset;
-    else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
+    // Compared first, as the opacity is (sc-perf E088).
+    const transform = faces && offset ? offset : '';
+    if (overlay.svg.style.transform !== transform) overlay.svg.style.transform = transform;
   }
   // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
   own?.volume.current?.paint({
