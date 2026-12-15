@@ -25,6 +25,13 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * with the rooms held (fit.ts's fitFaults). The icon-alone buttons' tooltips begin with their names (uitop's rule for
  * the top bar). And the first playlist's keyboard ring is drawn whole: the list it scrolls in had cut its top.
  * Placeholder names only.
+ *
+ * alpha.29, Pro Mode (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5: "Wallpaper is a button with a picker. The
+ * picker does exactly what alpha.28's Wallpapers panel does"; design-zones/BUILD-SPEC.md §1b): the Wallpapers panel,
+ * its heading (Wallpapers, Import… and Close) and its ?, is in the picker the Wallpaper row's ▾ (`wallpaper-choose`)
+ * opens at the left column's foot, no longer under the playlists. So the Wallpapers' heading and Import… are read with
+ * the picker open, where its ? is drawn at the end of the picker's hint line (WallpapersPanel.tsx `picker`), not in the
+ * heading; the picker is shut again (Close) before the library is opened.
  */
 
 /** The owner's own window (22 Nov 2026, alpha.20.1 on his Mac), in CSS pixels (operator-fit.spec.ts's). */
@@ -111,13 +118,13 @@ async function chooseInLibrary(win: Page, name: string): Promise<void> {
 
 /**
  * Help turned on, then off again, by the status bar's switch (as an operator's click does, the focus left where it
- * was): each heading's parts read at rest, with Help on (its ? in sight) and with Help off again, and each read the
- * same.
+ * was): each heading's parts read at rest, with Help on (its ? in sight: in the heading, or in `askIn`, the place that
+ * draws it, where that is not the heading) and with Help off again, and each read the same.
  */
 async function helpMovesNothing(
   win: Page,
   where: string,
-  headings: { name: string; strip: Locator; ask: string }[],
+  headings: { name: string; strip: Locator; ask: string; askIn?: Locator }[],
 ): Promise<void> {
   const help = win.getByTestId('help-toggle');
   await expect(help).toHaveAttribute('aria-pressed', 'false');
@@ -131,7 +138,7 @@ async function helpMovesNothing(
     expect(atRest[h.name]?.length ?? 0, `${where}: the ${h.name}' parts measured`).toBeGreaterThanOrEqual(2);
   await help.dispatchEvent('click');
   await expect(help).toHaveAttribute('aria-pressed', 'true');
-  for (const h of headings) await expect(h.strip.getByTestId(h.ask)).toBeVisible();
+  for (const h of headings) await expect((h.askIn ?? h.strip).getByTestId(h.ask)).toBeVisible();
   await laidOut(win);
   expect.soft(await read(), `${where}: with Help on`).toEqual(atRest);
   await help.dispatchEvent('click');
@@ -151,29 +158,45 @@ for (const size of [CI_WINDOW, OWNERS_WINDOW])
     await setUpPlaceholderShow(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const playlists = win.getByTestId('playlists').locator('[data-strip]').first();
-    const wallpapers = win.getByTestId('wallpapers').locator('[data-strip]').first();
+    // The Wallpapers panel in the Wallpaper row's picker (alpha.29), opened by its ▾ and shut by its Close.
+    const picker = win.getByTestId('wallpaper-picker');
+    const openPicker = async () => {
+      await expect(picker).toHaveCount(0);
+      await win.getByTestId('wallpaper-choose').click();
+      await expect(picker).toBeVisible();
+    };
+    const shutPicker = async () => {
+      await picker.getByTestId('wallpaper-picker-close').click();
+      await expect(picker).toHaveCount(0);
+    };
+    const wallpapers = picker.getByTestId('wallpapers').locator('[data-strip]').first();
     const slides = win.getByTestId('slide-grid').locator('[data-strip]').first();
     const middle = win.getByTestId('column-middle');
     const header = middle.getByTestId('playlist-title').locator('..');
 
-    // The Wallpapers' Import… shows its icon alone in a narrow column: its tooltip begins with its name.
-    const wallpapersImport = win.getByTestId('wallpapers-import');
+    // The Wallpapers' Import… shows its icon alone in a narrow column (alpha.29: a narrow picker, BUILD-SPEC.md §1b):
+    // its tooltip begins with its name.
+    await openPicker();
+    const wallpapersImport = picker.getByTestId('wallpapers-import');
     await expect(wallpapersImport).toHaveAccessibleName('Import…');
     await expect.soft(wallpapersImport).toHaveAttribute('title', 'Import…: bring pictures in as wallpapers');
+    await shutPicker();
 
     for (const columns of ['as they open', 'at their least'] as const) {
       if (columns === 'at their least') await columnsAtTheirLeast(win);
       const where = `${String(size.width)} × ${String(size.height)}, the columns ${columns}`;
 
-      // A presentation with no arrangement chosen in the library: the playlists' and Wallpapers' headings in the left
-      // column, the slides' in the middle.
+      // A presentation with no arrangement chosen in the library: the playlists' heading in the left column, the
+      // Wallpapers' in the picker its foot opens (alpha.29), the slides' in the middle.
       await chooseInLibrary(win, WELCOME);
       await expect(slides.getByTestId('arrangement')).toHaveCount(0);
+      await openPicker();
       await helpMovesNothing(win, `${where}, ${WELCOME} chosen`, [
         { name: 'playlists', strip: playlists, ask: 'what-is-this-playlists' },
-        { name: 'Wallpapers', strip: wallpapers, ask: 'what-is-this-wallpapers' },
+        { name: 'Wallpapers', strip: wallpapers, ask: 'what-is-this-wallpapers', askIn: picker },
         { name: 'slides', strip: slides, ask: 'what-is-this-slides' },
       ]);
+      await shutPicker();
       // In the owner's window and CI's, as they open, its name, the ?, Edit slides and its menu on one row with Help
       // on (at 1024 × 645 the menu had gone to a second row and every slide row down 36 px).
       if (columns === 'as they open') {

@@ -7,6 +7,7 @@ import { preloadStudioFonts } from '../../render/studio-fonts';
 import { reportRenderError } from '../../ui/render-errors';
 import { WindowBoundary } from '../../ui/WindowBoundary';
 import { StudioApp } from './StudioApp';
+import { followCapability } from '../../render/capability';
 
 /*
  * The Lower Thirds studio (Session 55, Part 16): a window of its own for making lower thirds, with a live preview
@@ -18,6 +19,8 @@ if (!root) throw new Error('Missing #root');
 // Its own fonts and the studio's at once (it shows them all), so the preview draws each font from its first frame.
 void preloadFonts();
 preloadStudioFonts();
+// How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+followCapability();
 const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>
   window.drashti.app.renderError(report);
 createRoot(root, {

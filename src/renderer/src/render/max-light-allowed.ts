@@ -1,11 +1,15 @@
+import { SOFTWARE_RENDERER } from '../../../shared/capability-profile';
+import { maxEffectsAllowed, webglReading } from './capability';
+
 /**
  * Whether this page may play a Max lower third's light (alpha.28): only a Drashti window that plays media (a phone's
  * page has no Drashti bridge; the studio's plays no media) on a computer with a graphics chip (no software renderer). Elsewhere the same template plays its Pro
  * version (the owner, 10 Dec 2026: "Show its Pro version"). Asked once a page, when a Max lower third first draws.
+ * WebGL's renderer comes from the page's one capability probe (render/capability.ts, sc-plow), and a computer that is
+ * not capable (its clips are VP9 with alpha, decoded without the graphics chip's help on an Intel Mac) plays the Pro
+ * version too.
  */
 let allowed: boolean | undefined;
-
-const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/iu;
 
 export function maxLightAllowed(): boolean {
   if (allowed !== undefined) return allowed;
@@ -16,12 +20,8 @@ export function maxLightAllowed(): boolean {
     document.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')?.content ?? '';
   if (policy.includes("media-src 'none'")) return allowed;
   try {
-    const gl = document.createElement('canvas').getContext('webgl');
-    if (!gl) return allowed;
-    const info = gl.getExtension('WEBGL_debug_renderer_info');
-    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    allowed = renderer !== '' && !SOFTWARE.test(renderer);
+    const renderer = webglReading()?.renderer ?? '';
+    allowed = renderer !== '' && !SOFTWARE_RENDERER.test(renderer) && maxEffectsAllowed();
   } catch {
     allowed = false;
   }

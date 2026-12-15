@@ -1,7 +1,12 @@
 import { DRAFT_ARRANGEMENTS, type DraftArrangement } from './combination-manifest';
 import { isApprovedArrangementId } from './arrangement-registration';
 import { resolveColourChoice, type ColourChoice } from './combination-selection';
-import { parseDraftCatalogue, type DraftCatalogue, type DraftCombination } from './draft-combination-schema';
+import {
+  parseDraftCatalogue,
+  rebuildCheckedCatalogue,
+  type DraftCatalogue,
+  type DraftCombination,
+} from './draft-combination-schema';
 export interface CatalogueRegistry {
   readonly arrangements: readonly DraftArrangement[];
   catalogue(arrangement: DraftArrangement): DraftCatalogue;
@@ -18,6 +23,19 @@ function freeze<T>(value: T): T {
 
 /** Structural loading only: installation also requires the sole common checker's full R1–R8 receipt. */
 export function createCatalogueRegistry(input: unknown): CatalogueRegistry {
+  return registryOf(input, parseDraftCatalogue);
+}
+
+/**
+ * createCatalogueRegistry for catalogues whose texts the build checked with it (sc-pstart, alpha.29): the same
+ * registry, each catalogue rebuilt in the strict parse's shape instead of parsed again. Only
+ * createBuildCheckedCombinationProvider calls this.
+ */
+export function createBuildCheckedCatalogueRegistry(input: unknown): CatalogueRegistry {
+  return registryOf(input, rebuildCheckedCatalogue);
+}
+
+function registryOf(input: unknown, read: (catalogue: unknown) => DraftCatalogue): CatalogueRegistry {
   if (input === null || typeof input !== 'object' || Array.isArray(input))
     throw new Error('Expected all twenty own catalogues.');
   const records = input as Record<string, unknown>;
@@ -29,7 +47,7 @@ export function createCatalogueRegistry(input: unknown): CatalogueRegistry {
   const data = new Map<DraftArrangement, DraftCatalogue>();
   const entries = new Map<DraftArrangement, Map<string, DraftCombination>>();
   for (const id of DRAFT_ARRANGEMENTS) {
-    const catalogue = parseDraftCatalogue(records[id]);
+    const catalogue = read(records[id]);
     if (catalogue.arrangement !== id) throw new Error('A catalogue must belong to its own arrangement.');
     data.set(id, freeze(catalogue));
     entries.set(id, new Map(catalogue.combinations.map((entry) => [entry.id, entry])));

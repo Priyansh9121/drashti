@@ -4,6 +4,8 @@
  * the paint output: SVG path text, dash values, a CSS clip or a rect. No DOM, no clock, no randomness. Dash values
  * follow the template painter's pathLength=1 convention ('0.14 1' dash, offset -p * 0.86).
  */
+import { ltDashNum29 } from './lt-dash-29';
+
 export type Pt29 = readonly [number, number];
 export interface Rect29 {
   readonly x: number;
@@ -60,7 +62,7 @@ export function curveFlatten29(curve: readonly Pt29[], baselineY: number, t: num
 /** dashProgress / highlightProgress with dashOpacity / highlightOpacity: one short dash travelling a path. */
 export function dashPaint29(progress: number, opacity: number): DashPaint29 {
   const p = clamp(progress);
-  return { strokeDasharray: '0.14 1', strokeDashoffset: num(-p * 0.86), opacity: clamp(opacity) };
+  return { strokeDasharray: '0.14 1', strokeDashoffset: ltDashNum29(-p * 0.86), opacity: clamp(opacity) };
 }
 
 /** relayProgress (construct): dot i of n switches on in sequence; opacity ramps 0..1 as the relay passes it. */

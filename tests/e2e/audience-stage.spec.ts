@@ -462,15 +462,18 @@ async function onAirAndRec(
 /**
  * The window at this size once the columns have taken it: Layout.tsx reads the width on `resize`, after Playwright's
  * change (gate4's macOS run 46978121290 measured 1145 > 1024 44 ms after 1280 → 1024). As a25-ui1-depth-targets'
- * sizeColumns waits: the live column's splitter has this width's maximum (Layout.tsx: room − middle − least left).
- * alpha.28 moved Layout's numbers on purpose: P1 (2999e6865) gave each column divider 1 px of room (20 before) and P3
- * (814c4c690) the playlists a least of 242 (220 before), so at 1024 the most is 380 (364 before), at 1280 still 620.
+ * sizeColumns waits: the live column's splitter has this width's maximum (room − middle − least left).
+ * alpha.29 moved the numbers on purpose: Pro Mode's columns are the console arrangement's (6883eeb92 grid, 96a5ae10b
+ * sizing; ui29 design-zones/BUILD-SPEC.md §2: 224 · 1fr · 300 at 1024), and its splitters lie over the columns with no
+ * room of their own (arrangement-grid.css `.arrangement-divider`), so the most is the window less the 400 px middle and
+ * the playlists' least 224 (arrangement-columns.ts `liveMax`; arrangement-columns.test.tsx: [224, '1fr', 400] at 1024):
+ * 400 at 1024 (alpha.28: 380, Layout.tsx's 1 px dividers and least 242), at 1280 still 620.
  */
 async function atSize(win: Page, width: number, height: number): Promise<void> {
   await win.setViewportSize({ width, height });
   await expect(win.getByRole('separator', { name: 'Resize the live column', exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, width - 2 * 1 - 400 - 242)),
+    String(Math.min(620, width - 400 - 224)),
   );
 }
 

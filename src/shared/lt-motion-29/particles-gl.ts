@@ -44,6 +44,7 @@ import {
   ltGpuSpace29,
 } from './gpu';
 import { ltGpuFieldBox29, ltGpuKeys29, ltGpuRound29, ltGpuState29, ltGpuTrack29 } from './gpu-points';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const PARTICLES_GL_ID_29 = 'particles-gl';
 export const PARTICLES_GL_SHA256_29 = 'c620e690c36891d93a59e8d2868905d12c32b6e45d5c03d914c31bb7a9630303';
@@ -596,7 +597,7 @@ export function particlesGlGpuFor29(box: LtBox29): readonly TemplateVolume29[] {
 /** The sample band's volumes (a snapshot for tests and docs; a screen draws gpuFor(its own band)). */
 export const PARTICLES_GL_GPU_29: readonly TemplateVolume29[] = particlesGlGpuFor29(sampleLtBox29());
 
-export const PARTICLES_GL_MOTION_29: LtMotion29 = {
+export const PARTICLES_GL_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: PARTICLES_GL_ID_29,
   kind: 'rework',
   sha256: PARTICLES_GL_SHA256_29,
@@ -609,6 +610,6 @@ export const PARTICLES_GL_MOTION_29: LtMotion29 = {
   gpuFor: particlesGlGpuFor29,
   scene: particlesGlScene29,
   frame: particlesGlFrame29,
-};
+});
 
 registerLtMotion29(PARTICLES_GL_MOTION_29);

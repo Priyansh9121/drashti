@@ -13,8 +13,8 @@ import {
   operatorReady,
   relaunchApp,
 } from './helpers';
-import { CI_WINDOW, liveColumnToTop } from './window-size';
-import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
+import { CI_WINDOW, columnsLaidOutFor, liveColumnToTop } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): the status bar's Help
@@ -490,6 +490,42 @@ test('in forced colours (a contrast theme), Help pressed and not pressed look di
   await app.close();
 });
 
+/*
+ * alpha.29, Pro Mode: Pro opens in the Console arrangement (68105b6ba), whose tools are chips in the top bar's one
+ * horizontal toolbar (ToolRail.tsx PlacedToolRail, placement 'topbar', `tool-rail-scroll`; 2d2aa5976, eb8aa9072,
+ * 4dd45994e; ui29 CHANGES-29.md Layout §4), and below 1280 px QR code, MIDI and OSC are folded into its More
+ * (`tool-more`, its menu `tool-more-menu`; ArrangementLiveTools.tsx useCompactTools, 0f80bde1a; BUILD-SPEC.md §2: "At
+ * 1024 px, QR, MIDI and OSC fold into More"). The open tool's panel lies in the grid's own `tool` slot under LIVE
+ * (`tool-drawer-scroll` in it; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots"),
+ * not in LIVE's complementary as in alpha.28's live column, which Simple Mode keeps (CHANGES-29.md Layout §9).
+ * live-tools.ts's expectProToolInventory still reads alpha.28's vertical rail beside LIVE, so these local equals read
+ * the top bar.
+ */
+
+/** The place a node lies in the arranged grid. */
+const placeOf = (node: Locator) =>
+  node.evaluate((el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null);
+
+/**
+ * Pro Mode's tools: exactly the ten EXPECTED_LIVE_TOOLS names, in order, the top bar's chips and then More's items
+ * where it folds some (whether it does at the window's size is not read here), along one horizontal toolbar in the top
+ * slot, one Tab stop in it.
+ */
+async function expectTopBarTools(win: Page): Promise<void> {
+  const bar = win.getByRole('toolbar', { name: 'Tools', exact: true });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute('aria-orientation', 'horizontal');
+  expect(await placeOf(bar), 'the tools in the top bar').toBe('top');
+  const ids = (scope: Locator) =>
+    scope
+      .locator('[data-testid^="tool-rail-"]')
+      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
+  await expect
+    .poll(async () => [...(await ids(bar)), ...(await ids(win.getByTestId('tool-more-menu')))])
+    .toEqual(EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`));
+  await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
+}
+
 for (const mode of ['pro', 'simple'] as const)
   for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
     test(`turning Help on or off moves no root, heading, action or show control with ${tool.name} selected in ${mode} Mode at 1024 × 645 and 1410 × 900`, async () => {
@@ -511,23 +547,37 @@ for (const mode of ['pro', 'simple'] as const)
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
-      // Pro Mode's rail holds exactly the tools EXPECTED_LIVE_TOOLS names, in order, so neither Show a Window nor Show a
-      // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the rail draws them.
-      if (mode === 'pro') await expectProToolInventory(win);
+      // Pro Mode's tools are exactly the ones EXPECTED_LIVE_TOOLS names, in order, so neither Show a Window nor Show a
+      // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the top bar draws them
+      // (alpha.29; alpha.28's rail beside LIVE until then).
+      if (mode === 'pro') await expectTopBarTools(win);
+      // A tool the top bar folds into More is chosen through More, as the operator does (live-tools.ts selectLiveTool).
       await selectLiveTool(win, tool.id);
       // Timers is on the side again (alpha.28 UI P11): its Show is under LIVE as before alpha.27, and holds still too.
       await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(
         tool.id === 'timers' ? 1 : 0,
       );
       const help = win.getByTestId('help-toggle');
-      const live = win.getByRole('complementary', { name: 'Live' });
+      // Under LIVE, where each mode keeps the open tool: Pro Mode's grid `tool` slot (alpha.29), Simple Mode's live
+      // column, its complementary "Live" (alpha.28).
+      const live =
+        mode === 'pro'
+          ? win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]')
+          : win.getByRole('complementary', { name: 'Live' });
       for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
         const where = `${mode} Mode, ${tool.name}, at ${String(size.width)} × ${String(size.height)}`;
         await win.setViewportSize(size);
         await expect
           .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
           .toEqual([size.width, size.height]);
-        // The open tool's reveals at this size done (drawn), then LIVE's column put back at its top, and that drawn.
+        if (mode === 'pro') {
+          // The arranged grid takes its columns from the window's resize event (a frame or more later), then the open
+          // tool's panel in the `tool` slot under LIVE.
+          await columnsLaidOutFor(win, size.width);
+          expect(await placeOf(win.getByTestId(`tool-slot-${tool.id}`)), `${where}: its panel`).toBe('tool');
+        }
+        // The open tool's reveals at this size done (drawn), then LIVE's column (Pro Mode: the open tool's place under
+        // LIVE) put back at its top, and that drawn.
         await drawn(win);
         await liveColumnToTop(live);
         await drawn(win);

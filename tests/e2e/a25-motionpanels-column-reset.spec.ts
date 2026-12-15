@@ -15,6 +15,24 @@ const SIZES = [
   { width: 1399, reset: 380, max: 620, shiftLeft: 380, arrowRight: 364 },
   { width: 1400, reset: 420, max: 620, shiftLeft: 380, arrowRight: 364 },
 ] as const;
+/*
+ * alpha.29, Pro Mode (Simple Mode keeps alpha.28's Layout above: ui29 CHANGES-29.md Layout §9): the console arrangement's
+ * columns (6883eeb92 grid, 96a5ae10b sizing; design-zones/BUILD-SPEC.md §2: 224 · 1fr · 300 at 1024, 258 · 1fr · 340 at
+ * 1280, linear between, the 1280 endpoints held above). The splitters lie over the columns with no room of their own
+ * (arrangement-grid.css `.arrangement-divider`), so the live column's most is the window less the 400 px middle and the
+ * playlists' least 224, up to 620 (arrangement-columns.ts `liveMax`; arrangement-columns.test.tsx: [224, '1fr', 400] at
+ * 1024), and its default (Enter, a double-click: stored null) is 300 + 40 × (width − 1024) / 256, between 300 and 340
+ * (arrangement-grid.ts `fraction`), which no window clamps. Its least stays 300.
+ */
+const PRO_SIZES = [
+  { width: 1008, reset: 300, max: 384, shiftLeft: 380, arrowRight: 364 },
+  { width: 1024, reset: 300, max: 400, shiftLeft: 380, arrowRight: 364 },
+  { width: 1039, reset: 302.34375, max: 415, shiftLeft: 380, arrowRight: 364 },
+  { width: 1040, reset: 302.5, max: 416, shiftLeft: 380, arrowRight: 364 },
+  { width: 1280, reset: 340, max: 620, shiftLeft: 380, arrowRight: 364 },
+  { width: 1399, reset: 340, max: 620, shiftLeft: 380, arrowRight: 364 },
+  { width: 1400, reset: 340, max: 620, shiftLeft: 380, arrowRight: 364 },
+] as const;
 const LIVE = 'Resize the live column';
 const STORED_WIDTH = 'drashti.ui.layout.right';
 const PLAYLISTS = 'Resize the playlists';
@@ -52,8 +70,9 @@ async function overflowingPlaylists(win: Page) {
   await expect(win.getByTestId('playlist-node').filter({ hasText: /^Placeholder reset /u })).toHaveCount(40);
 }
 
-function geometry(win: Page, expectedWidth: number) {
-  return win.evaluate((expected) => {
+function geometry(win: Page, expectedWidth: number, pro: boolean) {
+  const given = { expected: expectedWidth, pro, playlists: PLAYLISTS };
+  return win.evaluate(({ expected, pro, playlists }) => {
     interface Box {
       left: number;
       top: number;
@@ -104,7 +123,8 @@ function geometry(win: Page, expectedWidth: number) {
     const widths = columns.map((el) => el.getBoundingClientRect().width);
     if (widths[2] !== expected)
       faults.push(`Actual LIVE width ${String(widths[2])}, expected fixed ${String(expected)}`);
-    for (const [i, min] of [242, 400, 300].entries()) {
+    // The playlists' least: Simple Mode's alpha.28 242; Pro Mode's 224, the console arrangement's 1024 width.
+    for (const [i, min] of [pro ? 224 : 242, 400, 300].entries()) {
       if ((widths[i] ?? 0) < min - 0.5) faults.push(`Column ${String(i)} is below ${String(min)}`);
     }
     const separators = [
@@ -156,9 +176,15 @@ function geometry(win: Page, expectedWidth: number) {
     });
     for (const el of separators) {
       const r = el.getBoundingClientRect();
-      const before = el.previousElementSibling?.getBoundingClientRect();
-      const after = el.nextElementSibling?.getBoundingClientRect();
       const name = el.getAttribute('aria-label') ?? 'Unnamed splitter';
+      // Simple Mode (alpha.28's Layout): the columns either side are its own neighbours, 1 px apart (its line's room),
+      // and its target ends where the next column starts. Pro Mode (alpha.29's arrangement grid): it lies over the two
+      // columns it divides (the playlists | the middle, the middle | LIVE), which touch, and its 1 px line is the next
+      // column's first pixel (ArrangementGrid.tsx: its 1 px layer at the columns' boundary, arrangement-grid.css).
+      const pair: readonly [number, number] | null = pro ? (name === playlists ? [0, 1] : [1, 2]) : null;
+      const before = (pair ? columns[pair[0]] : el.previousElementSibling)?.getBoundingClientRect();
+      const after = (pair ? columns[pair[1]] : el.nextElementSibling)?.getBoundingClientRect();
+      const line = pro ? { room: 0, over: 1 } : { room: 1, over: 0 };
       // alpha.28 UI (Direction A): 24 px back over the column before it and its own 1 px line (ui/splitter-targets.css).
       if (r.width !== 25 || r.height < 24)
         faults.push(`${name}: target is not 25px wide and at least 24px tall`);
@@ -166,8 +192,8 @@ function geometry(win: Page, expectedWidth: number) {
         !before ||
         !after ||
         Math.abs(before.right - r.left - 24) > 0.5 ||
-        Math.abs(after.left - before.right - 1) > 0.5 ||
-        Math.abs(r.right - after.left) > 0.5
+        Math.abs(after.left - before.right - line.room) > 0.5 ||
+        Math.abs(r.right - after.left - line.over) > 0.5
       )
         faults.push(`${name}: protected overlap/gap changed`);
       for (let y = r.top + 4; y <= r.bottom - 4; y += 16) {
@@ -181,8 +207,9 @@ function geometry(win: Page, expectedWidth: number) {
       for (const track of tracks)
         if (meet(r, track)) faults.push(`${name}: overlaps a scrollbar track/thumb`);
     }
-    // Two 1 px dividers (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
-    if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + 2 - innerWidth) > 1)
+    // Simple Mode: two 1 px dividers (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE). Pro Mode: none,
+    // the splitters lying over the columns (alpha.29's arrangement grid).
+    if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + (pro ? 0 : 2) - innerWidth) > 1)
       faults.push('Columns and gaps do not fill viewport');
     if (columns.some((el) => el.scrollWidth > el.clientWidth + 1)) faults.push('A column scrolls sideways');
     if (document.documentElement.scrollWidth > innerWidth + 1) faults.push('The window scrolls sideways');
@@ -207,20 +234,20 @@ function geometry(win: Page, expectedWidth: number) {
       controlsMeasured: targets.length,
       scrollbarTracks: tracks,
     };
-  }, expectedWidth);
+  }, given);
 }
 
-async function widthIs(win: Page, width: number) {
+async function widthIs(win: Page, width: number, pro: boolean) {
   const splitter = win.getByRole('separator', { name: LIVE, exact: true });
   await expect(splitter).toHaveAttribute('aria-valuemin', '300');
   await expect(splitter).toHaveAttribute('aria-valuenow', String(width));
   await expect
     .poll(
-      async () => (await geometry(win, width)).faults,
+      async () => (await geometry(win, width, pro)).faults,
       `Independent geometry at LIVE width ${String(width)}`,
     )
     .toEqual([]);
-  return geometry(win, width);
+  return geometry(win, width, pro);
 }
 
 for (const mode of ['pro', 'simple'] as const) {
@@ -236,7 +263,8 @@ for (const mode of ['pro', 'simple'] as const) {
       await overflowingPlaylists(win);
       const splitter = win.getByRole('separator', { name: LIVE, exact: true });
       const measurements: unknown[] = [];
-      for (const size of SIZES) {
+      const pro = mode === 'pro';
+      for (const size of pro ? PRO_SIZES : SIZES) {
         await resize(app, win, size.width, size.max);
         for (const [key, width] of [
           ['Enter', size.reset],
@@ -250,11 +278,11 @@ for (const mode of ['pro', 'simple'] as const) {
           ['ArrowRight', 300],
         ] as const) {
           await splitter.press(key);
-          const actual = await widthIs(win, width);
+          const actual = await widthIs(win, width, pro);
           measurements.push({ action: key, ...actual });
         }
         await splitter.dblclick();
-        const actual = await widthIs(win, size.reset);
+        const actual = await widthIs(win, size.reset, pro);
         measurements.push({ action: 'double-click', ...actual });
         await splitter.focus();
         await expect(splitter).toBeFocused();
@@ -274,6 +302,9 @@ for (const mode of ['pro', 'simple'] as const) {
 
   // P3b (alpha.28 UI, Direction A): Enter and a double-click store the default itself (null), not a number, so it
   // follows the window: 420 from 1400 px wide, 380 below. A width the operator chose stays his in every window.
+  // alpha.29's Pro Mode keeps the rule (96a5ae10b: the live column's reset stores null, arrangement-columns.test.tsx
+  // "preserves the existing live-null/default"), its default the console arrangement's (PRO_SIZES' note): 300 at 1024,
+  // 302.5 at 1040, 340 from 1280 and 339.84375 a pixel under it (1279), as alpha.28's 420 from 1400 and 380 at 1399.
   test(`${mode}: viewport clamping preserves the preference, and Enter and double-click store the default (null), which follows the window's width`, async () => {
     const { app } = await launchApp();
     try {
@@ -291,51 +322,60 @@ for (const mode of ['pro', 'simple'] as const) {
           .poll(() => win.evaluate((key) => localStorage.getItem(key), STORED_WIDTH))
           .toBe(JSON.stringify(width));
       };
+      const pro = mode === 'pro';
+      // This mode's numbers: the most at 1024 and 1040, the default there, the wide default's first width and the
+      // default there, a pixel under it and the default there, and Shift+ArrowRight from the wide default (Pro Mode's
+      // 340 − 64 stops at the least, 300).
+      const at = pro
+        ? { most1024: 400, most1040: 416, at1024: 300, at1040: 302.5, wide: 1280, wideIs: 340 }
+        : { most1024: 380, most1040: 396, at1024: 380, at1040: 380, wide: 1400, wideIs: 420 };
+      const under = pro ? { width: 1279, is: 339.84375, chosen: 300 } : { width: 1399, is: 380, chosen: 356 };
       // alpha.28 UI (Direction A): from 1024 no window clamps the default (380; 1024 allows 380), so
-      // the clamping is shown with the widest preference, End's 620 at 1280.
+      // the clamping is shown with the widest preference, End's 620 at 1280. alpha.29's Pro Mode: none clamps its default
+      // either (300 to 340; 1024 allows 400).
       await resize(app, win, 1280, 620);
       await splitter.press('End');
-      await widthIs(win, 620);
+      await widthIs(win, 620, pro);
       await storedIs(620);
-      await resize(app, win, 1024, 380);
-      await widthIs(win, 380);
+      await resize(app, win, 1024, at.most1024);
+      await widthIs(win, at.most1024, pro);
       await storedIs(620);
-      await resize(app, win, 1040, 396);
-      await widthIs(win, 396);
+      await resize(app, win, 1040, at.most1040);
+      await widthIs(win, at.most1040, pro);
       await storedIs(620);
       await splitter.press('Enter');
-      await widthIs(win, 380);
+      await widthIs(win, at.at1040, pro);
       await storedIs(null);
       for (const reset of ['Enter', 'double-click'] as const) {
-        await resize(app, win, 1024, 380);
+        await resize(app, win, 1024, at.most1024);
         await splitter.press('Home');
-        await widthIs(win, 300);
+        await widthIs(win, 300, pro);
         await storedIs(300);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
         // U02 (the lead's ruling A, 2 Dec): the default is stored, and shown whole (no allowed window clamps it now).
-        await widthIs(win, 380);
+        await widthIs(win, at.at1024, pro);
         await storedIs(null);
         // The default follows the window's width, and stays the default.
-        await resize(app, win, 1400, 620);
-        await widthIs(win, 420);
+        await resize(app, win, at.wide, 620);
+        await widthIs(win, at.wideIs, pro);
         await storedIs(null);
-        await resize(app, win, 1399, 620);
-        await widthIs(win, 380);
+        await resize(app, win, under.width, 620);
+        await widthIs(win, under.is, pro);
         await storedIs(null);
         // A width chosen in a wide window is kept in a narrower one: no longer the default.
         await resize(app, win, 1512, 620);
-        await widthIs(win, 420);
+        await widthIs(win, at.wideIs, pro);
         await splitter.press('Shift+ArrowRight');
-        await widthIs(win, 356);
-        await storedIs(356);
-        await resize(app, win, 1399, 620);
-        await widthIs(win, 356);
-        await storedIs(356);
+        await widthIs(win, under.chosen, pro);
+        await storedIs(under.chosen);
+        await resize(app, win, under.width, 620);
+        await widthIs(win, under.chosen, pro);
+        await storedIs(under.chosen);
         await resize(app, win, 1512, 620);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
-        await widthIs(win, 420);
+        await widthIs(win, at.wideIs, pro);
         await storedIs(null);
       }
     } finally {

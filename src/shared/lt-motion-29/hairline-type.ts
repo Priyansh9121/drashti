@@ -27,6 +27,7 @@ import {
   type Rw1aPhase,
   type Rw1aTime,
 } from './rw1a-shared';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'hairline-type';
 /** Not in the JSON: the share of the reveal timeline one cell's own reveal takes; cells start staggered left to right. */
@@ -172,7 +173,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   return nodes;
 }
 
-export const hairlineType29: LtMotion29 = {
+export const hairlineType29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'rework',
   // The item's own sha256 from the pinned JSON (rw1 data carries it as sourceSha256), not the whole file's.
@@ -181,6 +182,6 @@ export const hairlineType29: LtMotion29 = {
   ...rw1aLengths(ID),
   scene,
   frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint),
-};
+});
 
 registerLtMotion29(hairlineType29);
