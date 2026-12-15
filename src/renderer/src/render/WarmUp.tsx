@@ -33,6 +33,7 @@ import {
 import { CHOREOGRAPHIES, type ChoreographyId } from '../../../shared/lower-third-choreographies';
 import { ALPHA28_DESIGNS } from '../../../shared/lower-third-designs-28';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import { ltMotion29, ltMotionIds29 } from '../../../shared/lt-motion-29';
 import {
   makeStructurePicture,
   paintStructuralWarmUp,
@@ -308,6 +309,9 @@ export const WARM_LOWER_THIRDS = [
   'word-rise-band-slide-steady',
   'letter-pop-band-wipe-steady',
 ];
+
+/** The alpha.29 lower-third motion the warm-up draws (any registered one when it is not). */
+export const WARM_LT_MOTION_29 = 'plate-shutter';
 
 /**
  * The native Cover's shaded AA/analytic-clip pipeline, drawn with a canvas resource (X12 wide, traced). An image
@@ -764,6 +768,31 @@ export function warmScenes(): WarmScene[] {
           },
         };
       },
+    });
+  // An alpha.29 lower-third motion (shared/lt-motion-29) part-way through its own in, in a Bold room: its SVG overlay
+  // over the band (filled polygons and stroked lines on the screens' frame loop), so the first one on air does not
+  // hitch. One is enough: every item draws the same few SVG shapes.
+  const warmMotion = ltMotion29(WARM_LT_MOTION_29) ?? ltMotion29(ltMotionIds29()[0] ?? '');
+  if (warmMotion)
+    list.push({
+      key: `lower-third-motion29/${warmMotion.id}`,
+      look: look('bold'),
+      state: (during, at) => ({
+        ...base,
+        layers: {
+          ...base.layers,
+          lowerThird: during
+            ? {
+                id: `${W}-lower-third-motion29`,
+                lines: ['Placeholder name', 'Placeholder role'],
+                look: DEFAULT_LOWER_THIRD_LOOK,
+                where: 'both',
+                animation: warmMotion.id,
+                shownAt: at - warmMotion.inMs * PART,
+              }
+            : null,
+        },
+      }),
     });
   // Every moving background of the Lower Thirds studio (Session 58, Q58-18): one scene of small lower thirds, each
   // background at the moments of its loop where every piece shows, from the registry, so one added there is warmed

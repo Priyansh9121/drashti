@@ -47,6 +47,12 @@ export interface LtLineBox29 {
 
 /** The band as measured at commit. */
 export interface LtBox29 {
+  /**
+   * ctx.from only: the outgoing band's top-left in the incoming band's pixels (its line, word and grapheme rects are
+   * already translated by it). Absent (every measured ctx.box): 0, 0.
+   */
+  readonly x?: number;
+  readonly y?: number;
   readonly width: number;
   readonly height: number;
   /** One authored 1080p pixel, in band pixels (canvas height / 1080). */

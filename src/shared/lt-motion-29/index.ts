@@ -22,6 +22,7 @@ import './particles-gl';
 import './plate-breath';
 import './plate-drop';
 import './plate-iris';
+import './plate-shutter';
 import './plate-slant';
 import './ribbon-gl';
 import './ribbon-left';
