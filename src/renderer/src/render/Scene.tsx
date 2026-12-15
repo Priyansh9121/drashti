@@ -679,6 +679,8 @@ const SceneBody = memo(function SceneBody({
                   off={state.lowerThirdOff}
                   // The Take's one predecessor (engine state, runtime only): a Pro or Max one takes over from it.
                   takeover={state.lowerThirdTakeover ?? null}
+                  // The Takes into it: a rapid Take carries a running handover on; a hide during one takes both out.
+                  takeovers={state.lowerThirdTakeovers ?? null}
                   canvas={canvas}
                   // Under Black-out's cover (drawn below, at once and opaque): a still one's loop waits (sc-pout).
                   covered={(state.blackout || heldCover === 'blackout') && !keyed}

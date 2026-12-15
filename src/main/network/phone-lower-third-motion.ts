@@ -59,7 +59,12 @@ export function engineForOlderPhone(
   if (message.kind === 'snapshot') {
     const live = lowerThird && compatibleLayer(lowerThird, page);
     const leaving = compatibleExit(state.lowerThirdOff, page);
-    if (live === lowerThird && leaving === state.lowerThirdOff && !Object.hasOwn(state, 'lowerThirdTakeover'))
+    if (
+      live === lowerThird &&
+      leaving === state.lowerThirdOff &&
+      !Object.hasOwn(state, 'lowerThirdTakeover') &&
+      !Object.hasOwn(state, 'lowerThirdTakeovers')
+    )
       return message;
     // That page has no handover renderer. Never send its unknown predecessor animation IDs or new state field.
     const projected = {
@@ -68,6 +73,7 @@ export function engineForOlderPhone(
       lowerThirdOff: leaving,
     };
     delete projected.lowerThirdTakeover;
+    delete projected.lowerThirdTakeovers;
     return {
       ...message,
       state: projected,
@@ -75,7 +81,9 @@ export function engineForOlderPhone(
   }
 
   // engineDescend sends each changed layer whole. Keep all other ops and the original revision.
-  const nativeOps = message.ops.filter((op) => op.path[0] !== 'lowerThirdTakeover');
+  const nativeOps = message.ops.filter(
+    (op) => op.path[0] !== 'lowerThirdTakeover' && op.path[0] !== 'lowerThirdTakeovers',
+  );
   let ops: typeof message.ops | undefined = nativeOps.length === message.ops.length ? undefined : nativeOps;
   for (const [i, op] of nativeOps.entries()) {
     const [field, layer] = op.path;
