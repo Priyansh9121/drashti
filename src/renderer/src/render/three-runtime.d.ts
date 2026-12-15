@@ -166,6 +166,10 @@ declare module 'three' {
   export class CircleGeometry extends BufferGeometry {
     constructor(radius?: number, segments?: number, thetaStart?: number, thetaLength?: number);
   }
+  export class Color {
+    set(value: string): this;
+    getHexString(): string;
+  }
   export class Material {
     opacity: number;
     transparent: boolean;
@@ -181,6 +185,7 @@ declare module 'three' {
   }
   export class MeshBasicMaterial extends Material {
     constructor(options: { color: string; transparent: boolean; opacity: number });
+    color: Color;
   }
   export class MeshStandardMaterial extends Material {
     constructor(options: {
@@ -191,6 +196,7 @@ declare module 'three' {
       opacity: number;
       depthWrite: boolean;
     });
+    color: Color;
   }
   export class Texture {
     needsUpdate: boolean;
