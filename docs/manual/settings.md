@@ -14,7 +14,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 - **F Studio**: preview and LIVE side by side, with tools beside them.
 - **G Big LIVE**: a large LIVE preview above a strip of slides.
 - **H Cue list**: slides in a list, with their groups and words.
-- **I Companion desk**: slides above a compact LIVE preview, with tools beside them.
+- **I Companion desk**: slides above a compact LIVE preview, with tools beside them. (Its name is only a name: Companion and a Stream Deck reach Drashti over **OSC control** in any arrangement.)
 - **J Reading desk**: a broad reading column beside slides and a compact LIVE preview.
 - **K Media workbench**: tools and Sound between the slides and the far-right LIVE preview.
 - **L Laptop deck**: wide slides above a compact LIVE and tool deck.
@@ -27,7 +27,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 - **S Broadcast bridge**: a compact LIVE above a workbench of slides and tools, with Sound along the foot.
 - **T Paired bays**: slides and reading beside a tool rail, and LIVE and the tools in paired bays.
 
-The tool buttons are in the top bar in **A**, **D**, **E**, **G**, **H**, **K**, **L**, **Q** and **S**; in a rail down the side in **B**, **F**, **I**, **M**, **N**, **O**, **P**, **R** and **T**; and in a grid above LIVE in **C** and **J**. In the top bar, a window narrower than 1440 px puts **QR code**, **MIDI controller** and **OSC control** under **More**. The open tool's button has a gold bar. Each arrangement remembers the colours you last chose in it. Arrangements are for Pro Mode: Simple Mode keeps its own plain window, in the chosen colours.
+The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail down the side in B, F, I, M, N, O, P, R and T; and in a grid above LIVE in C and J. In the top bar, a window narrower than 1440 px puts **QR code**, **MIDI controller** and **OSC control** under **More**. The open tool's button has a gold bar. Each arrangement remembers the colours you last chose in it. Arrangements are for Pro Mode: Simple Mode keeps its own plain window, in the chosen colours.
 
 **When you would use it.** To suit the desk: a large LIVE for a video night, room to read for a katha, the tools at hand for a busy show.
 
