@@ -38,6 +38,11 @@ const ONLY = (process.env['DRASHTI_POUT_STATES'] ?? '')
   .split(',')
   .map((x) => x.trim())
   .filter(Boolean);
+/** DRASHTI_POUT_PROFILE: states whose traced window is also CPU-profiled (their letters): the top functions by self time. */
+const PROFILED = (process.env['DRASHTI_POUT_PROFILE'] ?? '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean);
 const wanted = (state: string) => ONLY.length === 0 || ONLY.some((x) => state.startsWith(x));
 const SETTLE_MS = 2500;
 const FADE_MS = 4000;
@@ -279,6 +284,31 @@ function readTrace(file: string, pid: number, wallMs: number) {
   };
 }
 
+interface ProfileNode {
+  id: number;
+  callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number };
+}
+
+/** A CPU profile's functions by self time (ms), the top ones, each with where it is in the bundle. */
+function topFunctions(profile: { nodes: ProfileNode[]; samples?: number[]; timeDeltas?: number[] }) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map<string, number>();
+  const samples = profile.samples ?? [];
+  const deltas = profile.timeDeltas ?? [];
+  for (let i = 0; i < samples.length; i++) {
+    const node = byId.get(samples[i] ?? -1);
+    if (!node) continue;
+    const f = node.callFrame;
+    const where = f.url.replace(/^.*\//u, '');
+    const key = `${f.functionName || '(anonymous)'} ${where}:${String(f.lineNumber + 1)}:${String(f.columnNumber + 1)}`;
+    self.set(key, (self.get(key) ?? 0) + (deltas[i + 1] ?? deltas[i] ?? 0) / 1000);
+  }
+  return [...self.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 25)
+    .map(([k, ms]) => `${r1(ms)} ms ${k}`);
+}
+
 /** Who asks the output for frames over `ms`: each requestAnimationFrame's caller and its callback's start. */
 async function frameAskers(page: Page, ms: number): Promise<[string, number][]> {
   type Asked = typeof globalThis & {
@@ -323,6 +353,8 @@ interface StateFigures {
   trace: ReturnType<typeof readTrace>;
   askers: [string, number][];
   wallMs: number;
+  /** The traced window's top functions by self time (DRASHTI_POUT_PROFILE). */
+  profile?: string[];
 }
 
 test('sc-pout: the audience output, per state, at 4x CPU throttling without a graphics chip (figures only)', async () => {
@@ -418,6 +450,12 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
       const file = join(out, `${label}-${state}.trace.json`);
       await throttle(THROTTLE);
       await startTrace(app);
+      const profiled = PROFILED.some((x) => state.startsWith(x)) && cdp !== null;
+      if (profiled) {
+        await cdp?.send('Profiler.enable');
+        await cdp?.send('Profiler.setSamplingInterval', { interval: 200 });
+        await cdp?.send('Profiler.start');
+      }
       const cpu2 = await cpuNow(app);
       const t2 = Date.now();
       if (during) await during(1);
@@ -428,6 +466,9 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
       );
       const cpu3 = await cpuNow(app);
       const wall2 = Date.now() - t2;
+      const profile = profiled
+        ? topFunctions((await cdp?.send('Profiler.stop'))?.profile ?? { nodes: [] })
+        : undefined;
       await stopTrace(app, file);
       await throttle(1);
       const trace = readTrace(file, pid, wall2);
@@ -441,6 +482,7 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
         trace,
         askers,
         wallMs: wall,
+        ...(profile ? { profile } : {}),
       };
       figures.push(row);
       console.log(`POUT ${label} ${JSON.stringify(row)}`);
