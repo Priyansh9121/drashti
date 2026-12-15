@@ -19,11 +19,12 @@ import { sizeOperatorWindow } from './window-size';
  * Sound column's divider also reached a control 4 px back (SC-RUN1-LEFT-REPORT.md); the playlists' divider took the
  * rail chips' first pixel in Inner spine (R) and Paired bays (T) until 7fcb0cb5f3's successor.
  *
- * One sweep: the 20 arrangements at 1024 × 645, 1280 × 720, 1440 × 900 (the owner's 13" MacBooks), 1512 × 982 and
- * 1920 × 1080, with nothing open in the middle, then an empty playlist, a playlist (its strip and rows), and a
- * presentation's slides there. The controls are what targets-24.spec.ts counts as one, with the lists' rows. A scrollbar is its own width where the system draws it in the layout, or, where it
- * overlays (macOS's default), 11 px along the scroller's end when it scrolls (a25-ui1-depth-targets.spec.ts's track).
- * Placeholder names only.
+ * One sweep, a test for each window size (so the release run's parts balance and a failure names its size): the 20
+ * arrangements at 1024 × 645, 1280 × 720, 1440 × 900 (the owner's 13" MacBooks), 1512 × 982 and 1920 × 1080, with
+ * nothing open in the middle, then an empty playlist, a playlist (its strip and rows), and a presentation's slides
+ * there. The controls are what targets-24.spec.ts counts as one, with the lists' rows. A scrollbar is its own width
+ * where the system draws it in the layout, or, where it overlays (macOS's default), 11 px along the scroller's end when
+ * it scrolls (a25-ui1-depth-targets.spec.ts's track). Placeholder names only.
  */
 
 const SIZES = [
@@ -147,58 +148,61 @@ const sweep = (win: Page) =>
     return { dividers: dividers.length, faults: [...new Set(faults)] };
   }, CONTROLS);
 
-test('alpha.29 Pro: every divider in every arrangement at 1024, 1280, 1440, 1512 and 1920 keeps an unbroken target of at least 24 × 24 px that holds its line and covers no control and no scrollbar', async () => {
-  test.setTimeout(600_000);
-  const { app } = await launchApp();
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await win.evaluate(
-      async ({ first, deck }) => {
-        const d = (globalThis as PageGlobals).drashti;
-        const words = await d.library.newFromWords(
-          deck,
-          Array.from({ length: 24 }, (_, i) => `Placeholder slide ${String(i + 1)}`).join('\n\n'),
-        );
-        if (!words.ok) throw new Error(words.message);
-        for (let i = 1; i <= 30; i++) {
-          const made = await d.playlists.create(
-            i === 1 ? first : `Placeholder ${String(i).padStart(2, '0')}`,
-            null,
-            false,
+for (const size of SIZES)
+  test(`alpha.29 Pro: every divider in every arrangement at ${String(size.width)} × ${String(size.height)} keeps an unbroken target of at least 24 × 24 px that holds its line and covers no control and no scrollbar`, async () => {
+    test.setTimeout(240_000);
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await win.evaluate(
+        async ({ first, deck }) => {
+          const d = (globalThis as PageGlobals).drashti;
+          const words = await d.library.newFromWords(
+            deck,
+            Array.from({ length: 24 }, (_, i) => `Placeholder slide ${String(i + 1)}`).join('\n\n'),
           );
-          if (!made.ok) throw new Error(made.message);
-          if (i === 1) {
-            const added = await d.playlists.addItems(
-              made.ids[0] ?? '',
+          if (!words.ok) throw new Error(words.message);
+          for (let i = 1; i <= 30; i++) {
+            const made = await d.playlists.create(
+              i === 1 ? first : `Placeholder ${String(i).padStart(2, '0')}`,
               null,
-              Array.from({ length: 30 }, () => ({ kind: 'presentation' as const, presentationId: words.id })),
+              false,
             );
-            if (!added.ok) throw new Error(added.message);
+            if (!made.ok) throw new Error(made.message);
+            if (i === 1) {
+              const added = await d.playlists.addItems(
+                made.ids[0] ?? '',
+                null,
+                Array.from({ length: 30 }, () => ({
+                  kind: 'presentation' as const,
+                  presentationId: words.id,
+                })),
+              );
+              if (!added.ok) throw new Error(added.message);
+            }
           }
+        },
+        { first: PLAYLIST, deck: DECK },
+      );
+      await sizeOperatorWindow(app, win, size);
+      for (const middle of ['nothing', 'an empty playlist', 'a playlist', 'a presentation'] as const) {
+        if (middle === 'nothing') {
+          await closePlaylistIfOpen(win);
+          await expect(win.getByTestId('open-playlist')).toHaveCount(0);
+        } else if (middle !== 'a presentation') {
+          await win
+            .getByTestId('playlist-node')
+            .filter({ hasText: middle === 'a playlist' ? PLAYLIST : EMPTY })
+            .click();
+          await expect(win.getByTestId('open-playlist')).toBeVisible();
+        } else {
+          await closePlaylistIfOpen(win);
+          await openLibrary(win);
+          await win.getByTestId('presentation-row').filter({ hasText: DECK }).click();
+          await closeLibrary(win);
+          await expect(win.getByTestId('slide-grid')).toBeVisible();
         }
-      },
-      { first: PLAYLIST, deck: DECK },
-    );
-    for (const middle of ['nothing', 'an empty playlist', 'a playlist', 'a presentation'] as const) {
-      if (middle === 'nothing') {
-        await closePlaylistIfOpen(win);
-        await expect(win.getByTestId('open-playlist')).toHaveCount(0);
-      } else if (middle !== 'a presentation') {
-        await win
-          .getByTestId('playlist-node')
-          .filter({ hasText: middle === 'a playlist' ? PLAYLIST : EMPTY })
-          .click();
-        await expect(win.getByTestId('open-playlist')).toBeVisible();
-      } else {
-        await closePlaylistIfOpen(win);
-        await openLibrary(win);
-        await win.getByTestId('presentation-row').filter({ hasText: DECK }).click();
-        await closeLibrary(win);
-        await expect(win.getByTestId('slide-grid')).toBeVisible();
-      }
-      for (const size of SIZES) {
-        await sizeOperatorWindow(app, win, size);
         for (const id of ARRANGEMENTS) {
           expect(
             await win.evaluate(
@@ -218,8 +222,7 @@ test('alpha.29 Pro: every divider in every arrangement at 1024, 1280, 1440, 1512
           expect.soft(got.faults, at).toEqual([]);
         }
       }
+    } finally {
+      await app.close();
     }
-  } finally {
-    await app.close();
-  }
-});
+  });
