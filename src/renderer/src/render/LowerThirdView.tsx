@@ -1295,6 +1295,9 @@ function LowerThirdPicture({
                                 inset: '10% 0',
                                 pointerEvents: 'none',
                                 opacity: 0,
+                                // Behind the letters it types, as the role bar (BASICS point 12: words above every
+                                // ornament); this box is their own stacking context, so it stays above the panel.
+                                zIndex: -1,
                               }}
                             >
                               <span
