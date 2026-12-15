@@ -122,14 +122,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
   gap: 6px;
-  padding: 6px 12px 8px;
+  /* 4 px over the 32 px buttons, so the row stays 44 px and nothing under it moves (L's LIVE has no room to spare). */
+  padding: 4px 12px 8px;
 }
 [data-live-presentation='compact'] .arrangement-live-actions {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .arrangement-live-actions > button {
   min-width: 0;
-  height: 30px;
+  /* BASICS point 7: Back, Next and Oops on the 32 px control token (the review mock's), never 30. */
+  height: 32px;
   gap: 3px;
   padding: 0 6px;
   border-color: var(--zone-right-edge);
