@@ -115,6 +115,9 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     p2x = rw1aValue(ID, 'loop', 'p2', 'pathProgress', t.ms) * (box.width - shuttle.width);
     p2op = rw1aValue(ID, 'loop', 'p2', 'opacity', t.ms);
   }
+  // Takeover: the baseline and the cells that morph from the outgoing ones start as the outgoing parts; their colour
+  // goes from the outgoing look's with them.
+  const fromShare = Math.min(1, Math.max(0, 1 - lm));
   const nodes: LtNodeFrame29[] = [
     {
       id: 'p0',
@@ -125,6 +128,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
       dashArray: '1 1',
       dashOffset: -erase,
       opacity: cap(1),
+      ...(phase === 'takeover' && { fromInk: fromShare }),
     },
   ];
   const own = graphemes(box);
@@ -135,8 +139,10 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     const fromG = outgoing[i];
     let r = to;
     let op = 1;
+    let fromInk: number | undefined = phase === 'takeover' ? 0 : undefined;
     if (phase === 'takeover' && fromG) {
       r = lerpRect(cellRect(fromG, outgoingBox), to, lm);
+      fromInk = fromShare;
     } else if (phase === 'in' || phase === 'takeover') {
       const local = cellLocal(reveal, i, own.length);
       r = { ...to, x: to.x - (1 - local) * travel };
@@ -144,7 +150,12 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     } else if (phase === 'out') {
       r = { ...to, y: to.y + to.height - to.height * sy, height: to.height * sy };
     }
-    nodes.push({ id: `p1-${String(i)}`, ...rectPaint(r), opacity: cap(op) });
+    nodes.push({
+      id: `p1-${String(i)}`,
+      ...rectPaint(r),
+      opacity: cap(op),
+      ...(fromInk !== undefined && { fromInk }),
+    });
   });
   nodes.push({
     id: 'p2',
