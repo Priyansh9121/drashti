@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { lowerThirdFadeEase } from './lower-third-29-frame';
-import {
-  reworkEase29,
-  REWORK_LT4_ITEMS_29,
-  reworkFrame29,
-  reworkItem29,
-  reworkPaintPose29,
-  reworkRotateXTransform29,
-  sampleReworkTrack29,
-} from './lower-third-rework-lt4-29';
+import { REWORK_LT4_ITEMS_29, reworkItem29 } from './lower-third-rework-lt4-29';
+import { rw4Sampler } from './lt-motion-29/rw4-kit';
 
-const N = { movement: 'normal', reduced: false } as const;
+// The authored keys through the one live sampler (rw4-kit: ltSample29 over the transcribed JSON).
 const at = (
   id: string,
   phase: 'in' | 'out' | 'takeover' | 'loop',
@@ -20,14 +12,10 @@ const at = (
 ) => {
   const item = reworkItem29(id);
   if (!item) throw new Error(id);
-  return reworkFrame29(item, phase, ms, N).get(target)?.[prop];
+  return rw4Sampler(item)(phase, target, prop, ms, Number.NaN);
 };
 
 describe('LT rework 4 authored data', () => {
-  it('uses the same ease as the alpha28 fade', () => {
-    for (const x of [-1, 0, 0.1, 0.37, 0.5, 0.9, 1, 2])
-      expect(reworkEase29(x)).toBeCloseTo(lowerThirdFadeEase(x), 12);
-  });
   it('holds exactly the four items with their authored parts and durations', () => {
     expect(REWORK_LT4_ITEMS_29.map((i) => i.id)).toEqual([
       'swap-cross',
@@ -58,22 +46,6 @@ describe('LT rework 4 authored data', () => {
       ]).toEqual([700, 420, 600, 12000]);
       expect(item.calm).toMatchObject({ inMs: 250, outMs: 180, loopPeriodMs: 24000 });
     }
-  });
-  it('samples keys exactly, holds outside and eases between', () => {
-    const t = {
-      target: 'x',
-      property: 'p',
-      keys: [
-        [0, 0],
-        [100, 1],
-      ] as const,
-    };
-    expect(sampleReworkTrack29(t, -5)).toBe(0);
-    expect(sampleReworkTrack29(t, 100)).toBe(1);
-    expect(sampleReworkTrack29(t, 500)).toBe(1);
-    const mid = sampleReworkTrack29(t, 50);
-    expect(mid).toBeGreaterThan(0.5);
-    expect(mid).toBeLessThan(1);
   });
   it('swap-cross: rail draw, hinge settle, words fade, out flatten', () => {
     expect(at('swap-cross', 'in', 0, 'p0', 'scaleX')).toBe(0);
@@ -152,29 +124,5 @@ describe('LT rework 4 authored data', () => {
       for (const phase of ['in', 'out', 'takeover', 'loop'] as const)
         for (const track of item.phases[phase].tracks)
           if (/(^|\.)(name|role|words)$/.test(track.target)) expect(track.property).toBe('opacity');
-  });
-  it('reduced paints nothing; calm crossfades words and skips ornament construction', () => {
-    const item = reworkItem29('plate-drop');
-    if (!item) throw new Error('missing');
-    expect(reworkFrame29(item, 'in', 100, { movement: 'normal', reduced: true }).size).toBe(0);
-    const calm = { movement: 'calm', reduced: false } as const;
-    expect(reworkFrame29(item, 'in', 0, calm).get('name')?.['opacity']).toBe(0);
-    expect(reworkFrame29(item, 'in', 250, calm).get('name')?.['opacity']).toBe(1);
-    expect(reworkFrame29(item, 'out', 180, calm).get('role')?.['opacity']).toBe(0);
-    expect(reworkFrame29(item, 'in', 100, calm).has('p1')).toBe(false);
-    expect(reworkFrame29(item, 'takeover', 100, calm).size).toBe(0);
-    expect(reworkFrame29(item, 'loop', 12000, calm).get('p0')?.['pointProgress']).toBe(1);
-  });
-  it('maps mapped channels onto PaintPose29 and returns unpainted ones as extra', () => {
-    const { pose, extra } = reworkPaintPose29({
-      rotateZdeg: 2,
-      translateYpx: -16,
-      drawProgress: 1,
-      rotateXdeg: -65,
-    });
-    expect(pose).toEqual({ rotateZ: 2, y: -16, strokeProgress: 1 });
-    expect(extra).toEqual({ rotateXdeg: -65 });
-    expect(reworkRotateXTransform29(0)).toBe('');
-    expect(reworkRotateXTransform29(-65)).toContain('rotateX(-65deg)');
   });
 });

@@ -1,8 +1,5 @@
 import type { AnimationFrame, LowerThirdAnimation, Pose } from './lower-third-animations';
 import type { Movement } from './looks';
-import { reworkProvider29 } from './lower-third-rework-29';
-import './lower-third-rework-lt4-provider-29';
-import { ltMotion29 } from './lt-motion-29/contract';
 import {
   reviewedLowerThird,
   type ReviewedLowerThird,
@@ -62,18 +59,14 @@ export const lowerThirdFadeEase = (x: number) => {
 };
 
 export function reviewedFrame(
-  authored: ReviewedLowerThird,
+  item: ReviewedLowerThird,
   phase: 'in' | 'out' | 'still',
   t: number,
   units: number,
   movement: Movement,
 ): AnimationFrame {
   const calm = movement === 'calm';
-  // rw4's interim rework hook: a registered rework supplies its own lengths and pose; calm keeps the existing path.
-  // An id with an LtMotion29 (lt-motion-29/contract.ts) never takes it: the view draws that item, over this item's
-  // own reviewed pose (mergeReviewedNative29). The registry is filled only where lt-motion-29/index.ts is imported.
-  const rework = calm || ltMotion29(authored.id) ? undefined : reworkProvider29(authored.id);
-  const item = rework ? { ...authored, inMs: rework.inMs, outMs: rework.outMs } : authored;
+  // An item's alpha.29 motion (lt-motion-29) is drawn by the view over this reviewed pose (mergeReviewedNative29).
   const length = phase === 'still' ? 1 : reviewedLength(item, phase, movement);
   const elapsed = clamp(t / length);
   const p = phase === 'still' || calm ? 1 : phase === 'in' ? elapsed : 1 - elapsed;
@@ -81,7 +74,7 @@ export function reviewedFrame(
     !calm && phase === 'still' && item.idle
       ? { turn: (Math.max(0, t) % item.idle.periodMs) / item.idle.periodMs }
       : null;
-  const raw = rework ? rework.pose(phase, t) : item.pose(p, idle);
+  const raw = item.pose(p, idle);
   const parts: ReviewedPoseFrame = calm
     ? { ...raw, lottie: undefined, gl: undefined, caret: undefined }
     : raw;

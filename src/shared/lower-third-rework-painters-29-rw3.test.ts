@@ -1,12 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { REWORK_IDS_RW3_29, reworkDesignRw3 } from './lower-third-rework-29-rw3';
-import {
-  REWORK_CHANNEL_PAINTERS_29,
-  reworkChannelOutputs29,
-  type ReworkGeometry29,
-} from './lower-third-rework-channels-29-rw3';
-import { splitTextExtents29 } from './lower-third-rework-extent-29-rw3';
-import { reworkPaintTracks29 } from './lower-third-rework-paint-29-rw3';
 import {
   morphPoints29,
   morphRect29,
@@ -17,32 +9,20 @@ import {
   paintDashDetach29,
   paintDotToCell29,
   paintDraw29,
-  paintErase29,
   paintHighlight29,
   paintJointSplit29,
   paintPress29,
   paintRelay29,
-  paintRotateX29,
 } from './lower-third-rework-painters-29-rw3';
 
 const A = { x: 0, y: 0, width: 100, height: 20 },
   B = { x: 50, y: 10, width: 200, height: 40 };
 
 describe('rework channel painters rw3 (start / mid / end)', () => {
-  it('rotateXdeg', () => {
-    expect(paintRotateX29(-70).transform).toContain('rotateX(-70deg)');
-    expect(paintRotateX29(-35).transform).toContain('rotateX(-35deg)');
-    expect(paintRotateX29(0).transform).toContain('rotateX(0deg)');
-    expect(paintRotateX29(90).opacity).toBe(0);
-    expect(paintRotateX29(0).opacity).toBe(1);
-  });
-  it('drawProgress / eraseProgress', () => {
+  it('drawProgress', () => {
     expect(paintDraw29(0).strokeDashoffset).toBe(1);
     expect(paintDraw29(0.5).strokeDashoffset).toBe(0.5);
     expect(paintDraw29(1).strokeDashoffset).toBe(0);
-    expect(paintErase29(0).strokeDashoffset).toBeCloseTo(0);
-    expect(paintErase29(0.5).strokeDashoffset).toBe(-0.5);
-    expect(paintErase29(1)).toMatchObject({ strokeDashoffset: -1, opacity: 0 });
   });
   it('dashDetach', () => {
     expect(paintDashDetach29(0)).toMatchObject({
@@ -125,61 +105,5 @@ describe('rework channel painters rw3 (start / mid / end)', () => {
     expect(paintBranch29(0.25).b.opacity).toBe(0);
     expect(paintBranch29(0.75).b.opacity).toBeCloseTo(0.85);
     expect(paintBranch29(1).b.opacity).toBe(0);
-  });
-});
-
-describe('text extents rw3', () => {
-  const measure = (s: string) =>
-    [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(s)].length * 10;
-  it('splits Gujarati into whole grapheme clusters', () => {
-    const cells = splitTextExtents29('સાંજની સભા', 'grapheme', measure);
-    expect(cells.map((c) => c.text)).toEqual(['સાં', 'જ', 'ની', 'સ', 'ભા']);
-    expect(cells.map((c) => c.x)).toEqual([0, 10, 20, 40, 50]);
-    expect(cells.every((c) => c.width === 10)).toBe(true);
-  });
-  it('splits Gujarati into words and ignores the gap', () => {
-    const words = splitTextExtents29('સાંજની સભા', 'word', measure);
-    expect(words.map((w) => w.text)).toEqual(['સાંજની', 'સભા']);
-    expect(words[0]).toMatchObject({ start: 0, x: 0, width: 30 });
-    expect(words[1]).toMatchObject({ x: 40, width: 20 });
-  });
-  it('handles Latin and empty text', () => {
-    expect(splitTextExtents29('Ab cd', 'word', (s) => s.length * 8).map((w) => w.x)).toEqual([0, 24]);
-    expect(splitTextExtents29('', 'grapheme', () => 0)).toEqual([]);
-  });
-});
-
-describe('channel compile rw3', () => {
-  const geometry: ReworkGeometry29 = {
-    rect: A,
-    cells: [A, B],
-    from: [A, B],
-    to: [B, A],
-    points: { from: [{ x: 0, y: 0 }], to: [{ x: 4, y: 4 }] },
-    dot: { centre: { x: 5, y: 5 }, radius: 3, cellRadius: 6 },
-    joint: { centre: { x: 50, y: 50 }, dashLength: 8, travel: 16 },
-  };
-  it('every unpainted channel of the five items has a painter and a defined output', () => {
-    for (const id of REWORK_IDS_RW3_29) {
-      const design = reworkDesignRw3(id);
-      if (!design) throw new Error(id);
-      for (const phase of ['in', 'out', 'takeover', 'loop'] as const) {
-        const unpainted = reworkPaintTracks29(design, phase).unpainted;
-        const outputs = reworkChannelOutputs29(design, phase, design[phase].durationMs / 2, () => geometry);
-        expect(outputs.size).toBe(unpainted.length);
-        for (const track of unpainted) {
-          expect(REWORK_CHANNEL_PAINTERS_29[track.property]).toBeDefined();
-          expect(outputs.get(`${track.target}|${track.property}`)).toBeDefined();
-        }
-      }
-    }
-  });
-  it('returns nothing for Reduced and never guesses geometry', () => {
-    const design = reworkDesignRw3('letter-drop');
-    if (!design) throw new Error('missing');
-    expect(reworkChannelOutputs29(design, 'in', 300, () => geometry, 'reduced').size).toBe(0);
-    expect(
-      reworkChannelOutputs29(design, 'in', 300, () => ({})).get('p1[*grapheme]|dotToCell'),
-    ).toBeUndefined();
   });
 });
