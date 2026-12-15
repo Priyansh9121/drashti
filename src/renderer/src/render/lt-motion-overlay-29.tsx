@@ -24,7 +24,8 @@ import type {
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
 import type { LT_FROM_INKS_29 } from '../../../shared/lt-motion-29/contract';
-import { DEFAULT_ACCENT, hexAlpha } from '../../../shared/lower-third-styles';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
+import { DEFAULT_ACCENT } from '../../../shared/lower-third-styles';
 import type { LowerThirdLook } from '../../../shared/lower-thirds';
 import type { ArrivalFilter } from './font-arrivals';
 import { facesChange, familiesIn, fontFamilyFor } from './fonts';
@@ -80,7 +81,8 @@ export function ltLookInks29(
   look: Pick<LowerThirdLook, 'band' | 'bandOpacity' | 'accent' | 'text'>,
 ): LtLookInks29 {
   return {
-    ground: hexAlpha(look.band, look.bandOpacity),
+    // Never under the floor its words read at over any picture, as the band was drawn before the takeover (D159).
+    ground: lookFill29(look.band, look.bandOpacity, look.text),
     accent: look.accent ?? DEFAULT_ACCENT,
     text: look.text,
   };
