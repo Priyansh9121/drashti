@@ -3,7 +3,11 @@ import type { RefObject } from 'react';
 import { animationById } from '../../../../shared/lower-third-animations';
 import { fontChoice, LOWER_THIRD_FONT_CHOICES, nearestWeight } from '../../../../shared/lower-third-fonts';
 import { ANIMATION_QUICK_WORDS, findAnimations } from '../../../../shared/lower-third-search';
-import { findReviewedPicks29, studioAnimationName } from '../../../../shared/lower-third-picker-29';
+import {
+  findReviewedPicks29,
+  reviewedPickNote29,
+  studioAnimationName,
+} from '../../../../shared/lower-third-picker-29';
 import {
   OFFERED_MOTIONS,
   outName,
@@ -22,6 +26,7 @@ import {
   WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
 import { mediaUrl } from '../../../../shared/media';
+import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../../ui/Field';
@@ -377,6 +382,16 @@ function AnimationList({
 const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' : 's'} ${way}`;
 const designs = (n: number) => `${String(n)} design${n === 1 ? '' : 's'}`;
 
+/** What the preview can show here (render/lower-third-29-environment.ts decides from the same), for the note. */
+function previewFacts() {
+  const root = typeof document === 'undefined' ? undefined : document.documentElement.dataset;
+  return {
+    motion: root?.['interfaceMotion'] ?? 'calm',
+    chip: root?.['chip'],
+    reduced: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  };
+}
+
 /**
  * How it comes in and goes out (Session 58, the owner's simpler search): one box at the top finds the ways in and the
  * ways out together, by their names and plain words ("slide up slow", "soft", "from below"), with quick words under
@@ -396,6 +411,9 @@ export function AnimationTab() {
   );
   // The 48 reviewed alpha.29 designs (the lead, 15 Dec 2026): each its own way in, while up and out, found by the same box.
   const own = useMemo(() => findReviewedPicks29(query), [query]);
+  // Re-read when Interface motion, the graphics chip or reduced motion change (the preview reads the same).
+  useReviewedEnvironment(true, true, 'bold');
+  const note = reviewedPickNote29(draft.animation, previewFacts());
   const box = useRef<HTMLDivElement>(null);
   const inList = useRef<HTMLUListElement>(null);
   const outList = useRef<HTMLUListElement>(null);
@@ -438,6 +456,13 @@ export function AnimationTab() {
             {studioAnimationName(draft.animation)}
           </span>
         </p>
+        {note && (
+          <div data-testid="lower-third-design-note" className="space-y-0.5 text-xs text-muted">
+            {note.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        )}
         <AnimationList
           items={ins}
           chosen={draft.animation}

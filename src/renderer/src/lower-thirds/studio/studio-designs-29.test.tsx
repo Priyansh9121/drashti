@@ -9,7 +9,7 @@ import { AnimationTab } from './StudioTabs';
 
 /*
  * sc-picker (15 Dec 2026): the Studio's Animation tab lists the 48 reviewed alpha.29 designs by name, apart from the
- * library's ways in and out (whose lists and counts stay as they were), and names the chosen one.
+ * library's ways in and out (whose lists and counts stay as they were), and says plainly what the chosen one is.
  */
 
 const studio = vi.hoisted((): { draft: unknown } => ({ draft: null }));
@@ -67,19 +67,27 @@ describe('the Animation tab lists the 48 reviewed designs', () => {
       `${String(OFFERED_LIST.length)} ways in, ${String(OFFERED_LIST.length)} ways out`,
     );
     expect(text(html, 'lower-third-out-chosen')).toBe('As it came in, backwards');
+    expect(html).not.toContain('data-testid="lower-third-design-note"');
   });
 
-  it.each([...LOWER_THIRD_29_IDS])('%s chosen: pressed, named, going out its own way', (id) => {
-    const html = draw(id);
-    const name = reviewedPickName29(id) ?? '';
-    expect(
-      rows(html, 'lower-third-design')
-        .filter((d) => d.pressed)
-        .map((d) => d.id),
-    ).toEqual([id]);
-    expect(text(html, 'lower-third-animation-chosen')).toBe(name);
-    expect(text(html, 'lower-third-out-chosen')).toBe('Its own way out');
-    // An out of its own chosen since: that is said instead.
-    expect(text(draw(id, { outAnimation: 'fade-steady' }), 'lower-third-out-chosen')).toBe('Fade out');
-  });
+  it.each([...LOWER_THIRD_29_IDS])(
+    '%s chosen: pressed, named, going out its own way, its tier said plainly',
+    (id) => {
+      const html = draw(id);
+      const name = reviewedPickName29(id) ?? '';
+      expect(
+        rows(html, 'lower-third-design')
+          .filter((d) => d.pressed)
+          .map((d) => d.id),
+      ).toEqual([id]);
+      expect(text(html, 'lower-third-animation-chosen')).toBe(name);
+      expect(text(html, 'lower-third-out-chosen')).toBe('Its own way out');
+      const note = decode(/data-testid="lower-third-design-note"[^>]*>(.*?)<\/div>/u.exec(html)?.[1] ?? '');
+      expect(note).toMatch(/^<p>(Pro|Max): /u);
+      // No document here: Interface motion reads as Calm, as the preview's does.
+      expect(note).toContain('This preview shows only its calm fade: Interface motion is Calm.');
+      // An out of its own chosen since: that is said instead.
+      expect(text(draw(id, { outAnimation: 'fade-steady' }), 'lower-third-out-chosen')).toBe('Fade out');
+    },
+  );
 });

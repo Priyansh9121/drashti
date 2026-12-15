@@ -6,15 +6,17 @@ import {
   REVIEWED_PICKS_29,
   REWORK_NAMES_29,
   reviewedPickName29,
+  reviewedPickNote29,
   studioAnimationName,
 } from './lower-third-picker-29';
+import { REVIEWED_LOWER_THIRD_TIERS_29 } from './lower-third-tier-data-29';
 import { LT_REWORK_DATA_29_RW1 } from './lt-rework-data-29-rw1';
 import { ltMotion29, ltMotionIds29 } from './lt-motion-29';
 import type { LtMotion29 } from './lt-motion-29/contract';
 
 /*
  * sc-picker (15 Dec 2026): an operator can choose each of the 48 reviewed lower thirds in the Studio, by a readable
- * name. The 48 are LOWER_THIRD_29_IDS, every one an LtMotion29 (lt-motion-29/index.ts).
+ * name, with its tier said plainly. The 48 are LOWER_THIRD_29_IDS, every one an LtMotion29 (lt-motion-29/index.ts).
  */
 
 const IDS = [...LOWER_THIRD_29_IDS];
@@ -89,5 +91,35 @@ describe('the 48 in the Studio: each by a readable name, never its id', () => {
     expect(reviewedPickName29('slide-left-steady')).toBeNull();
     expect(studioAnimationName('slide-left-steady')).toBe('Slide in from left');
     expect(studioAnimationName('no-such-animation')).toBe(animationById('no-such-animation').name);
+  });
+});
+
+describe('the 48 in the Studio: each tier said plainly', () => {
+  it.each(IDS)('%s: its tier said plainly, and why the preview shows less, where it does', (id) => {
+    const tier = REVIEWED_LOWER_THIRD_TIERS_29[id];
+    const lively = reviewedPickNote29(id, { motion: 'lively', chip: 'yes', reduced: false });
+    expect(lively).toHaveLength(1);
+    expect(lively?.[0]).toMatch(tier === 'max' ? /^Max: .*graphics chip.*Pro version\.$/u : /^Pro: /u);
+    expect(reviewedPickNote29(id, { motion: 'calm', chip: 'yes', reduced: false })?.[1]).toMatch(
+      /only its calm fade: Interface motion is Calm/u,
+    );
+    expect(reviewedPickNote29(id, { motion: undefined, chip: 'yes', reduced: false })?.[1]).toMatch(
+      /Interface motion is Calm/u,
+    );
+    expect(reviewedPickNote29(id, { motion: 'lively', chip: 'no', reduced: false })?.[1]).toMatch(
+      /only its calm fade: this computer draws without a graphics chip/u,
+    );
+    expect(reviewedPickNote29(id, { motion: 'off', chip: 'yes', reduced: false })?.[1]).toMatch(
+      /holds it still: Interface motion is Off/u,
+    );
+    expect(reviewedPickNote29(id, { motion: 'lively', chip: 'yes', reduced: true })?.[1]).toMatch(
+      /holds it still: this computer asks for reduced motion/u,
+    );
+  });
+
+  it('says nothing for an animation that is not one of the 48', () => {
+    const facts = { motion: 'calm', chip: 'yes', reduced: false };
+    expect(reviewedPickNote29('slide-left-steady', facts)).toBeNull();
+    expect(reviewedPickNote29('fade-steady', facts)).toBeNull();
   });
 });

@@ -103,3 +103,37 @@ export function findReviewedPicks29(query: string): readonly ReviewedPick29[] {
     asked.every((w) => (INDEX[i] ?? []).some((has) => has.startsWith(w))),
   );
 }
+
+/** What decides what the Studio's preview can show of one (render/lower-third-29-environment.ts reads the same). */
+export interface PreviewFacts29 {
+  /** Interface motion: 'calm', 'lively' or 'off'. */
+  motion: string | undefined;
+  /** Whether Chromium draws with a graphics chip ('yes'). */
+  chip: string | undefined;
+  /** The computer asks for reduced motion. */
+  reduced: boolean;
+}
+
+/**
+ * Plain words under the Animation tab while one of the 48 is chosen: its tier (Max's 3D needs a graphics chip; without
+ * one it plays as Pro), and why the preview shows less than it does, where it does.
+ */
+export function reviewedPickNote29(id: string, facts: PreviewFacts29): readonly string[] | null {
+  const item = reviewedLowerThird(id);
+  if (!item || item.tier === 'standard') return null;
+  const tier =
+    item.tier === 'max'
+      ? 'Max: drawn in 3D on a computer with a graphics chip; without one, it plays its flat Pro version.'
+      : 'Pro: it plays its own way in, its own life while up, and its own way out.';
+  const preview =
+    facts.motion === 'off'
+      ? 'This preview holds it still: Interface motion is Off.'
+      : facts.reduced
+        ? 'This preview holds it still: this computer asks for reduced motion.'
+        : facts.motion !== 'lively'
+          ? 'This preview shows only its calm fade: Interface motion is Calm. Choose Lively in Appearance to see it play.'
+          : facts.chip !== 'yes'
+            ? 'This preview shows only its calm fade: this computer draws without a graphics chip.'
+            : null;
+  return preview ? [tier, preview] : [tier];
+}
