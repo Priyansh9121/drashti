@@ -89,15 +89,20 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
    * Where what follows a divider's line starts on the boundary's own pixel, the divider stands one back, on the last
    * pixel of the column before, its 24 px target wholly in the 24 px that column keeps empty there, so no control
    * past the line loses a pixel to it: the tool rail after the list (R, T), whose chips run across its whole width,
-   * and the playlists after a divider (D, O, Q), whose open playlist's rows run across theirs (arrangement-grid.css).
+   * the playlists after a divider (D, O, Q), whose open playlist's rows run across theirs, and the column that starts
+   * with the tools' grid (C, J), whose chips start on its first pixel (arrangement-grid.css).
    */
   const lineBack = (divider: (typeof columns.dividers)[number]) =>
     afterLeft(divider).has('rail') ||
-    grid.areas.some(
-      (row) =>
-        row.split(' ')[divider.boundaryIndex] === 'left' &&
-        row.split(' ')[divider.boundaryIndex - 1] !== 'left',
-    );
+    grid.areas.some((row) => {
+      const cells = row.split(' ');
+      const before = cells[divider.boundaryIndex - 1];
+      const next = cells[divider.boundaryIndex];
+      return (
+        (before !== 'left' && next === 'left') ||
+        (grid.tools === 'grid' && before !== 'right' && next === 'right')
+      );
+    });
   /** The list's body ends short of the line where a divider's target straddles it (arrangement-left.css). */
   const beforeLine = onColumnResize && columns.dividers.some(pastLine) ? '' : undefined;
   const gutter = (area: string) =>
