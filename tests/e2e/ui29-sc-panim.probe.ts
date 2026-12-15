@@ -119,7 +119,9 @@ async function settled(win: Page, motion: Condition['motion']): Promise<void> {
 const surfaces = (win: Page) =>
   win.evaluate(() => {
     const out: string[] = [];
-    const roots = document.querySelectorAll('[data-motion], [data-leaving], .motionui-chat-pop, .motionui-tooltip');
+    const roots = document.querySelectorAll(
+      '[data-motion], [data-leaving], .motionui-chat-pop, .motionui-tooltip',
+    );
     roots.forEach((root, r) => {
       const held = root.matches(':has([data-show-control])') ? ' held' : '';
       [root, ...root.querySelectorAll('*')].forEach((el, i) => {
@@ -140,7 +142,8 @@ const madeUp = (win: Page) =>
     host.style.cssText = 'position:fixed;left:-9999px;top:0;width:40px;height:40px;overflow:hidden';
     host.innerHTML = [
       `<div data-motion="pop" id="held"><button data-show-control>a</button><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"><path d="M0 0h4" style="${moving}"></path></svg></span><div data-motion="pop" id="nested"><i style="${moving}"></i></div></div>`,
-      `<div data-motion="sheet" id="free"><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"></svg></span><div data-motion="pop" id="inner-held"><b data-show-control style="${moving}"></b><i style="${moving}"></i></div></div>`,
+      `<div data-motion="sheet" id="free"><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"></svg></span><div data-motion="pop" id="inner-free"><i style="${moving}"></i></div></div>`,
+      `<div data-motion="sheet" id="outer-held"><div data-motion="pop" id="inner-held"><b data-show-control style="${moving}"></b><i style="${moving}"></i></div><span style="${moving}"></span></div>`,
       `<div data-leaving="pop" id="leaving-held"><button data-show-control>b</button><span style="${moving}"><svg viewBox="0 0 4 4" style="${moving}"></svg></span></div>`,
       `<div data-leaving="pop" id="leaving-free"><span style="${moving}"></span></div>`,
       `<div data-show-control id="in-control"><div data-leaving="pop"><span style="${moving}"></span></div></div>`,
