@@ -1,14 +1,15 @@
 import type { CSSProperties } from 'react';
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { ChosenWallpaper } from '../../../shared/wallpapers';
 import { wallpaperFrame } from '../../../shared/wallpapers';
-import { engineNow } from './clock';
+import { engineNow, onClockJump } from './clock';
 import { EASE } from './easing';
 import { useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { Looked } from './picture-looks';
 import { PreviewPicture, usePreviewsOnly } from './previews';
-import { useNow } from './useNow';
+import { wakeAt } from './wake-at';
+import { nextWallpaperLook } from './wallpaper-look';
 
 /*
  * The chosen wallpaper on a screen (Session 55, Part 6; render/NothingUp.tsx draws it whenever nothing is up, and under
@@ -82,9 +83,20 @@ export function WallpaperView({
   /** The picture up has come and can be drawn (Q60-31 (3)). */
   onDrawn?: () => void;
 }) {
-  // Which pictures are up, drawn again as it steps on (a tenth of a second late at most, when the incoming picture is
-  // already whole); the fade itself is painted frame by frame below.
-  const now = useNow(wallpaper.pictures.length > 1 ? 100 : 60_000);
+  // Which pictures are up, drawn again as it steps on, and just before each fade so its frames are painted from its
+  // start (nextWallpaperLook); the fade itself is painted frame by frame below. Nothing in between (sc-pout): a timer
+  // wakes it at the next look, and a clock jump (held, or its offset set) at once.
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const now = engineNow();
+  const look = nextWallpaperLook(wallpaper, now);
+  useEffect(() => {
+    const off = onClockJump(redraw);
+    const cancel = look === null ? null : wakeAt(look, engineNow, redraw);
+    return () => {
+      cancel?.();
+      off();
+    };
+  }, [look]);
   const frame = wallpaperFrame(wallpaper, now);
   const rootRef = useRef<HTMLDivElement>(null);
   // What is drawn, for the frame-by-frame painting: read at every frame, so a frame asked for before a drawing never
