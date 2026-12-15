@@ -150,7 +150,10 @@ describe('ribbon-wave (Corrugated sheet)', () => {
     expect(start.fromWords).toBe(1);
     expect(node(start, 'p2').opacity).toBe(0);
     const end = ribbonWave29.frame('takeover', 600, c);
-    expect(end.nodes).toEqual(ribbonWave29.frame('in', 700, ctx).nodes);
+    // Landed, in this item's own look again: the sheet's share of the outgoing look (fromInk) back at 0.
+    expect(end.nodes).toEqual(
+      ribbonWave29.frame('in', 700, ctx).nodes?.map((n) => (n.id === 'p2' ? n : { ...n, fromInk: 0 })),
+    );
     expect(end.fromWords).toBe(0);
   });
 
