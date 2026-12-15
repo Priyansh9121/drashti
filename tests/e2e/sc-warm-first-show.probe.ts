@@ -138,6 +138,12 @@ async function firstShow(build: 'before' | 'after', variant: (typeof VARIANTS)[n
   }
 }
 
+/** When the longest frame ended, counted from the push: the frames' lengths up to and with it. */
+const worstAt = (intervals: readonly number[]) => {
+  const worst = intervals.indexOf(Math.max(...intervals));
+  return intervals.slice(0, worst + 1).reduce((sum, d) => sum + d, 0);
+};
+
 const quantile = (values: readonly number[], q: number) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(q * (sorted.length - 1)))] ?? Number.NaN;
@@ -159,6 +165,8 @@ test('sc-warm: the first template on air, before and after the template warm-up'
           template: variant.id,
           frames: seen.intervals.length,
           worstMs: Math.round(Math.max(...seen.intervals) * 10) / 10,
+          // When the worst frame ended, from the push (ms): with the template's first frame, or later in its in.
+          worstAtMs: Math.round(worstAt(seen.intervals)),
           p95Ms: Math.round(quantile(seen.intervals, 0.95) * 10) / 10,
           medianMs: Math.round(quantile(seen.intervals, 0.5) * 10) / 10,
           over33: seen.intervals.filter((d) => d > 33.4).length,
