@@ -49,6 +49,8 @@ interface Picture {
 interface Frame {
   /** performance.now() at the frame. */
   t: number;
+  /** The computer's clock at the frame: the engine's, for a screen on the computer the engine runs on. */
+  now: number;
   pictures: Picture[];
   /** A Max light's clips on the page (video[data-lt-light-clip]). */
   clips: number;
@@ -69,6 +71,7 @@ const watch = (out: Page, ms: number): Promise<Frame[]> =>
       const roots = [...document.querySelectorAll<HTMLElement>('[data-testid="lower-third-layer"]')];
       frames.push({
         t: performance.now(),
+        now: Date.now(),
         clips: document.querySelectorAll('video[data-lt-light-clip]').length,
         pictures: roots.map((root) => {
           const lines = [...root.querySelectorAll('[data-lt-line]')];
@@ -90,7 +93,7 @@ const watch = (out: Page, ms: number): Promise<Frame[]> =>
   }, ms);
 
 /** No frame (a fallback where a list is empty). */
-const NONE: Frame = { t: 0, pictures: [], clips: 0 };
+const NONE: Frame = { t: 0, now: 0, pictures: [], clips: 0 };
 const of = (frame: Frame, id: string) => frame.pictures.find((p) => p.id === id);
 const roles = (frame: Frame) => frame.pictures.map((p) => p.role).join(',');
 const alone = (frame: Frame, id: string) =>
@@ -117,7 +120,7 @@ const templateInput = (design: (typeof TEMPLATE_DESIGNS_29)[number], id: string,
 type Input = ReturnType<typeof inputOf>;
 
 /** What a takeover drew, for the report (console: TAKEOVER-SEEN). */
-const summary = (frames: Frame[], a: string, b: string, lightSeeks: number) => {
+const summary = (frames: Frame[], a: string, b: string, lightSeeks: number, shownAt = 0) => {
   const both = frames.filter((f) => roles(f) === 'from,to');
   const sums = both.map((f) => (of(f, a)?.words ?? 0) + (of(f, b)?.words ?? 0));
   const first = frames.findIndex((f) => of(f, b) !== undefined);
@@ -136,6 +139,8 @@ const summary = (frames: Frame[], a: string, b: string, lightSeeks: number) => {
     maxGapMs: round(Math.max(0, ...frames.slice(1).map((f, i) => f.t - (frames[i]?.t ?? f.t)))),
     lightClips: Math.max(0, ...frames.map((f) => f.clips)),
     lightSeeks,
+    // How long after the engine showed B (its shownAt, the takeover's clock) the screen first drew it.
+    deliveredMs: first >= 0 && shownAt > 0 ? round((frames[first]?.now ?? 0) - shownAt) : null,
   };
 };
 
@@ -294,8 +299,14 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
       const frames = await watch(out, ms);
       const lightSeeks = await seeks(true);
+      const shownAt = await win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.lowerThird?.shownAt ?? 0,
+      );
       up = input;
-      console.info(`TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, a, input.id, lightSeeks) })}`);
+      console.info(
+        `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, a, input.id, lightSeeks, shownAt) })}`,
+      );
       return { frames, a, b: input.id, lightSeeks };
     };
     const id = () => `takeover-${String(n++)}`;
